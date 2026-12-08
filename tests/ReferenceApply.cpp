@@ -183,7 +183,7 @@ namespace
         return 0;
     }
 
-    // A track's own fields (TracksValue.h: what writeTrackElement() writes of a TRACK's, or of the MASTER's) whose description
+    // A track's own fields (TreeForm.h: what writeTrackElement() writes of a TRACK's, or of the MASTER's) whose description
     // says they count as no change (Schema.h: isUncountedProperty()): what a pass of what is counted leaves as the song holds
     // them (keepUncounted()). Read from the descriptions, once: the properties a value with every field set writes, each asked.
     const std::vector<juce::Identifier>& getUncountedFields (bool master)
@@ -820,7 +820,7 @@ namespace
 
         if (then.isValid() && ! findStandIns (then).empty())
         {
-            const auto live = writeSongPart (getSongState (song), schema::MIDILINKS);
+            const auto live = test::toValueTree (writeSongPart (getSongState (song), schema::MIDILINKS));
             then = then.createCopy();
 
             for (int i = then.getNumChildren(); --i >= 0;)
@@ -865,7 +865,7 @@ namespace
 
         if (then.isValid() && ! findStandIns (then).empty())
         {
-            const auto live = writeSongPart (getSongState (song), schema::SECTIONS);
+            const auto live = test::toValueTree (writeSongPart (getSongState (song), schema::SECTIONS));
             then = then.createCopy();
 
             for (int i = then.getNumChildren(); --i >= 0;)

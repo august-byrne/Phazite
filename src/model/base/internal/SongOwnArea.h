@@ -13,7 +13,7 @@
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongValues.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 
@@ -94,7 +94,6 @@ struct SongState;
 template <ElementView View>
 void readHeldSongOwnIn (const View& song, SongState&);
 extern template void readHeldSongOwnIn (const NodeView&, SongState&);
-extern template void readHeldSongOwnIn (const TreeView&, SongState&);
 extern template void readHeldSongOwnIn (const ElementTree&, SongState&);
 bool holdSameSongOwn (const SongState&, const SongState&);
 } // namespace phazite

@@ -2,7 +2,7 @@
 // The song whole, or a part of it whole, as the elements a file holds: what needs the song or a part of it with everything it
 // holds as elements (a save, a version's pieces, a comparison, a merge, the clipboard, a duplicate, an export) asks these. The
 // song is values (model/base/internal/SongValues.h); these write its file's form from a state of it, one function for each
-// kind of element, into any sink (ElementSink.h: a project file's text, a tree), in WholeState.cpp: the root (PHAZITE) with
+// kind of element, into any sink (ElementSink.h: a project file's text, the model's own tree), in WholeState.cpp: the root (PHAZITE) with
 // the song's own properties and its count of IDs (SongOwnValue.h), then its places in the description's order, each where
 // the state holds it, each written by its area's writer (TempoMapValue.h, ChordLaneValue.h, MidiLinksValue.h, CurveValues.h,
 // SectionsValue.h, SongOwnValue.h); each TRACK with, in this order, its own properties (TracksValue.h), its switches
@@ -21,7 +21,7 @@
 #include "model/base/internal/SongValues.h"
 #include "model/devices/ParameterRef.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include "model/base/internal/ElementView.h"
 
 #include <cstdint>
 #include <optional>
@@ -30,43 +30,36 @@ namespace phazite
 {
 class Song;
 
-// The song as a tree that holds everything the song holds, written from its state (SongState.h: writeSongTree (getSongState
-// (song))). A copy no one else holds, which any thread may then read. Message thread.
-juce::ValueTree copyWholeSong (const Song&);
-
-// A clip of the song by its ID, as a CLIP element that holds everything the song holds of it (an invalid tree for a clip that
-// isn't the song's): what reads a clip as a file would hold it (the tests). Message thread.
-juce::ValueTree copyWholeClip (const Song&, ClipID);
-
 // The song whole as values at one moment (SongState.h: SongState, getSongState()), kept for what must write or compare the
 // song later than it takes it, or on another thread (a save in the background and the copy a project compares itself with:
 // model/project/internal/Project.h; a version's song, split on the history's thread; what a frozen track's file holds:
-// model/mixer/internal/Freeze.h), with writeProjectText(), writeSongTree() and readSongElements(), its converters to and
-// from the file's form, which write it where it is used: the message thread takes the state alone. copyWholeSong() is
-// writeSongTree (getSongState (song)).
+// model/mixer/internal/Freeze.h), with writeProjectText(), writeSongInto() (ElementTree.h: writeElementTree()) and
+// readSongElements(), its converters to and from the file's form, which write it where it is used: the message thread takes
+// the state alone.
 //
 // One device, container or chain of a state, as a DEVICE, CONTAINER or CHAIN element that holds everything the state holds of
 // it, as whole state writes it (with what the store, the windows' places and modulation hold of it and of what is in it):
 // what a preset and a copy of a device take of one device. An invalid tree for an ID the state hasn't. Any thread.
-juce::ValueTree writeDeviceTree (const SongState&, DeviceID);
+ElementTree writeDeviceTree (const SongState&, DeviceID);
 
-// The song whole of a state into a sink defined above the writers (ElementSink.h: VirtualSink), as writeSongTree() writes it
-// into a tree, but for a clip the sink writes itself from what it kept (VirtualSink::writeKeptClip()): what cuts a version's
-// pieces from a state (model/versions/internal/SongPieces.h: splitSong()). Any thread.
+// The song whole of a state into a sink defined above the writers (ElementSink.h: VirtualSink), as writeProjectText() writes
+// it into a file's text, but for a clip the sink writes itself from what it kept (VirtualSink::writeKeptClip()): what cuts a
+// version's pieces from a state (model/versions/internal/SongPieces.h: splitSong()), and what writes the model's own tree of
+// it (ElementTree.h: writeElementTree()). Any thread.
 class VirtualSink;
 void writeSongInto (VirtualSink&, const SongState&);
 
-// How many whole songs were written as trees from a state since the program started (writeSongTree(): a version's, a
-// comparison's, a test's), and how many as a project file's text (writeProjectText(): a save's), each with how many of them
-// on the message thread: what the performance tests count (tests/PerformanceGateTests.cpp), as the song is written on the
-// thread that uses it (a save's writer, the versions' thread). Any thread.
-struct SongTreesWritten
+// How many whole songs were written from a state into a sink since the program started (writeSongInto(): a version's pieces,
+// a merge's or a comparison's tree, a test's), and how many as a project file's text (writeProjectText(): a save's), each
+// with how many of them on the message thread: what the performance tests count (tests/PerformanceGateTests.cpp), as the
+// song is written on the thread that uses it (a save's writer, the versions' thread). Any thread.
+struct SongsWritten
 {
     int all = 0, onMessageThread = 0;
 };
 
-SongTreesWritten countSongTreesWritten();
-SongTreesWritten countSongTextsWritten();
+SongsWritten countSongsWritten();
+SongsWritten countSongTextsWritten();
 
 // The halves of a comparison of the song with a copy of it (Project's comparisons with its saved copy, the frozen tracks'
 // FreezeKeeper), compared as values (the same value, or two alike), or none in either. Any thread. Each area's, defined in its

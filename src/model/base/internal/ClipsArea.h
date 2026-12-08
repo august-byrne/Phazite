@@ -12,7 +12,7 @@
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/WholeState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 
@@ -41,7 +41,6 @@ struct SongValues::ClipsTeller final : ValueArea<SongClips>::Listener
 template <ElementView View>
 void readHeldClipsIn (const View& song, SongState&);
 extern template void readHeldClipsIn (const NodeView&, SongState&);
-extern template void readHeldClipsIn (const TreeView&, SongState&);
 extern template void readHeldClipsIn (const ElementTree&, SongState&);
 
 // The largest ID the clips' area holds below schema::maxID (IDsHeld.h): each clip's ID and its alias group's. 0 for none.

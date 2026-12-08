@@ -35,7 +35,6 @@
 #include "model/mixer/ContainerValues.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <cstdint>
 #include <functional>
@@ -199,26 +198,14 @@ bool holdsItsLists (const SongDevices&);
 template <ElementView View>
 DevicePlace readDevicePlace (const View& element);
 extern template DevicePlace readDevicePlace (const NodeView&);
-extern template DevicePlace readDevicePlace (const TreeView&);
 extern template DevicePlace readDevicePlace (const ElementTree&);
-
-inline DevicePlace readDevicePlace (const juce::ValueTree& element)
-{
-    return readDevicePlace (TreeView (element));
-}
 
 // What an element is: a DEVICE of a plug-in (its type deviceIsPlugin) or else one of Phazite's own (whatever its type, known
 // or not), a CONTAINER or a CHAIN; none for any other element.
 template <ElementView View>
 std::optional<DeviceValue::Form> readDeviceForm (const View& element);
 extern template std::optional<DeviceValue::Form> readDeviceForm (const NodeView&);
-extern template std::optional<DeviceValue::Form> readDeviceForm (const TreeView&);
 extern template std::optional<DeviceValue::Form> readDeviceForm (const ElementTree&);
-
-inline std::optional<DeviceValue::Form> readDeviceForm (const juce::ValueTree& element)
-{
-    return readDeviceForm (TreeView (element));
-}
 
 // A device, a container or a chain read from its element at a place, as Phazite's code always read it (model/mixer/,
 // model/devices/ before the value): its ID as readID() reads one; a DEVICE's switch and sidechain, and Phazite's own device's
@@ -231,7 +218,7 @@ inline std::optional<DeviceValue::Form> readDeviceForm (const juce::ValueTree& e
 // for a DEVICE of a type Phazite doesn't know (nor a plug-in), which every reader of the song left out of what plays and the
 // loader takes away. Called by the song's check (tests/SongCheck.cpp) and the tests alone, against readHeldDevice(). Counted
 // (countDevicesReadAsValues()).
-std::optional<DeviceValue> readDeviceValue (const juce::ValueTree& element, const DevicePlace&);
+std::optional<DeviceValue> readDeviceValue (const ElementTree& element, const DevicePlace&);
 
 // The same as the song holds it: what enters the devices' area (a file's as the song is made of its state, a
 // version's devices and a merge's choice). Its ID one the song can count on from (more than 0 and below schema::maxID), else
@@ -244,13 +231,7 @@ std::optional<DeviceValue> readDeviceValue (const juce::ValueTree& element, cons
 template <ElementView View>
 std::optional<DeviceValue> readHeldDevice (const View& element, const DevicePlace&);
 extern template std::optional<DeviceValue> readHeldDevice (const NodeView&, const DevicePlace&);
-extern template std::optional<DeviceValue> readHeldDevice (const TreeView&, const DevicePlace&);
 extern template std::optional<DeviceValue> readHeldDevice (const ElementTree&, const DevicePlace&);
-
-inline std::optional<DeviceValue> readHeldDevice (const juce::ValueTree& element, const DevicePlace& place)
-{
-    return readHeldDevice (TreeView (element), place);
-}
 
 // What readHeldDevice() reads of an element but Phazite's own device's values set by hand and sounds, which it leaves empty:
 // its own properties as the song holds them, read without a map made, and not counted (countDevicesReadAsValues()): what the
@@ -259,13 +240,7 @@ inline std::optional<DeviceValue> readHeldDevice (const juce::ValueTree& element
 template <ElementView View>
 std::optional<DeviceValue> readHeldDeviceFields (const View& element, const DevicePlace&);
 extern template std::optional<DeviceValue> readHeldDeviceFields (const NodeView&, const DevicePlace&);
-extern template std::optional<DeviceValue> readHeldDeviceFields (const TreeView&, const DevicePlace&);
 extern template std::optional<DeviceValue> readHeldDeviceFields (const ElementTree&, const DevicePlace&);
-
-inline std::optional<DeviceValue> readHeldDeviceFields (const juce::ValueTree& element, const DevicePlace& place)
-{
-    return readHeldDeviceFields (TreeView (element), place);
-}
 
 // A device's, a container's or a chain's element, new, as Phazite's writers write one (model/mixer/Mixer.cpp,
 // Containers.cpp, model/devices/Parameters.cpp, model/presets/Presets.cpp), without what the value doesn't cover and without
@@ -276,27 +251,25 @@ inline std::optional<DeviceValue> readHeldDeviceFields (const juce::ValueTree& e
 // parameter's ID (a choice by its name: SavedValues.h, toSavedValue()); a CONTAINER's name always, its switch only while off,
 // its mix only below 1, its split only while not layers and its instrument only while it is one; a CHAIN's name always, its
 // volume and pan only while not 0, its crossover only while it has one, and each end of its ranges only while not the
-// range's end. Each number the float it is (SongText.h: writeValue() writes it in the fewest digits that read back as it).
-juce::ValueTree writeDeviceElement (const DeviceValue&);
-
-// The same into any sink (ElementSink.h), in two parts, as whole state writes a device with what the other areas hold of it:
+// range's end. Each number the float it is (SongText.h: writeValue() writes it in the fewest digits that read back as it). As the
+// model's own tree (ElementTree.h); and into any sink (ElementSink.h), in two parts, as whole state writes a device with what
+// the other areas hold of it:
 // the element's type; its own properties, in the element begun last; and its SOUNDS and VALUES (Phazite's own devices').
+ElementTree writeDeviceElementTree (const DeviceValue&);
 const schema::Element& getDeviceElementType (const DeviceValue&) noexcept;
 template <ElementSink Sink>
 void writeDeviceProperties (Sink&, const DeviceValue&);
 template <ElementSink Sink>
 void writeDeviceSounds (Sink&, const DeviceValue&);
 extern template void writeDeviceProperties (TextSink&, const DeviceValue&);
-extern template void writeDeviceProperties (TreeSink&, const DeviceValue&);
 extern template void writeDeviceProperties (VirtualSink&, const DeviceValue&);
 extern template void writeDeviceProperties (ElementListSink&, const DeviceValue&);
 extern template void writeDeviceSounds (TextSink&, const DeviceValue&);
-extern template void writeDeviceSounds (TreeSink&, const DeviceValue&);
 extern template void writeDeviceSounds (VirtualSink&, const DeviceValue&);
 extern template void writeDeviceSounds (ElementListSink&, const DeviceValue&);
 
 // A DEVICE's, a CONTAINER's or a CHAIN's element of a song's tree made to hold what the song holds of it, as Phazite writes
-// that (writeDeviceElement() of what readHeldDevice() reads of it), each property compared as text (SongText.h:
+// that (writeDeviceElementTree() of what readHeldDevice() reads of it), each property compared as text (SongText.h:
 // isSameValue()): of its own properties, each the value covers (the top of this header) set where it holds another text
 // than the writer writes (a number's finer digits, "0.30000001" for a mix of 0.3; a switch as "yes"), added where the
 // writer writes one it hasn't (a plug-in's or a chain's name, written empty), taken away where the writer writes none (one
@@ -309,10 +282,11 @@ extern template void writeDeviceSounds (ElementListSink&, const DeviceValue&);
 // already (SongLoader.h: makeDocumentConsistent(), keepNumbers()). Nothing for an element that holds nothing else, nor for one
 // readHeldDevice() reads none of. Whether it changed. Allocates nothing for an element that needs no change (every
 // element Phazite's writers wrote): its properties, its VALUES and its SOUNDS are looked through as they are, and only where
-// its VALUES or its SOUNDS need writing again is it read whole (counted: countDevicesReadAsValues()). The loader's, for
-// every device, container and chain (makeDocumentConsistent()), so that each of a song that went through it reads the same as
-// readDeviceValue() reads it and as readHeldDevice() does, and is the element writeDeviceElement() writes of that.
-bool keepDeviceAsHeld (juce::ValueTree element);
+// its VALUES or its SOUNDS need writing again is it read whole (counted: countDevicesReadAsValues()). For the tests' tree form
+// alone, every device, container and chain (tests/TestSongTrees.cpp: makeConsistent()), so that each reads the same as
+// readDeviceValue() reads it and as readHeldDevice() does, and is the element writeDeviceElementTree() writes of that. The
+// loader keeps no element: it reads a file's devices as the song holds them (readHeldDevice()).
+bool keepDeviceAsHeld (ElementTree element);
 
 // Every device, container and chain of a song's tree (PHAZITE): each TRACK's (in the track list, a folder's before the tracks
 // in it) and the MASTER's, each channel's DEVICEs and CONTAINERs in its element's order, each CONTAINER's CHAINs and each
@@ -323,13 +297,7 @@ bool keepDeviceAsHeld (juce::ValueTree element);
 template <ElementView View>
 SongDevices readDevicesFields (const View& song);
 extern template SongDevices readDevicesFields (const NodeView&);
-extern template SongDevices readDevicesFields (const TreeView&);
 extern template SongDevices readDevicesFields (const ElementTree&);
-
-inline SongDevices readDevicesFields (const juce::ValueTree& song)
-{
-    return readDevicesFields (TreeView (song));
-}
 
 // A device, a container or a chain with one of its own properties given a value as readHeldDevice() reads one, or taken
 // away (a void value: as if the element hadn't it): of its element (DEVICE, CONTAINER, CHAIN: a property the value covers of
@@ -347,45 +315,23 @@ bool setDeviceProperty (DeviceValue&, const juce::Identifier& element, const juc
 template <ElementView View>
 DeviceID readDeviceElementID (const View& element); // a DEVICE's, a CONTAINER's (deviceID), a CHAIN's (chainID)
 extern template DeviceID readDeviceElementID (const NodeView&);
-extern template DeviceID readDeviceElementID (const TreeView&);
 extern template DeviceID readDeviceElementID (const ElementTree&);
 
-inline DeviceID readDeviceElementID (const juce::ValueTree& element)
-{
-    return readDeviceElementID (TreeView (element));
-}
-
-juce::String readDeviceType (const juce::ValueTree& device); // deviceType, as written (deviceIsPlugin for a plug-in)
+juce::String readDeviceType (const ElementTree& device); // deviceType, as written (deviceIsPlugin for a plug-in)
 
 template <ElementView View>
 PluginIdentity readPluginIdentity (const View& device);
 extern template PluginIdentity readPluginIdentity (const NodeView&);
-extern template PluginIdentity readPluginIdentity (const TreeView&);
 extern template PluginIdentity readPluginIdentity (const ElementTree&);
-
-inline PluginIdentity readPluginIdentity (const juce::ValueTree& device)
-{
-    return readPluginIdentity (TreeView (device));
-}
 
 template <ElementView View>
 juce::String readDeviceElementName (const View& element); // a CONTAINER's (containerName), a CHAIN's (chainName)
 extern template juce::String readDeviceElementName (const NodeView&);
-extern template juce::String readDeviceElementName (const TreeView&);
 extern template juce::String readDeviceElementName (const ElementTree&);
-
-inline juce::String readDeviceElementName (const juce::ValueTree& element)
-{
-    return readDeviceElementName (TreeView (element));
-}
-
-// One of a SOUNDS' properties, empty for none (what the sounds' loaders take: model/devices/internal/DrumKit.h,
-// SamplerSound.h, Wavetables.h).
-juce::String readSoundsProperty (const juce::ValueTree& sounds, const juce::Identifier& property);
 
 // The IDs of what an owner's element lists, in its order (readDeviceElementID()): a TRACK's or the MASTER's DEVICEs and
 // CONTAINERs, a CONTAINER's CHAINs, a CHAIN's DEVICEs; none for another element.
-std::vector<DeviceID> readDeviceList (const juce::ValueTree& owner);
+std::vector<DeviceID> readDeviceList (const ElementTree& owner);
 
 // Whether a song holds a device or a container with this ID, and with chainsToo a container's chain too (an invalid ID: no),
 // without a value made of its devices and without an allocation: what the selection asks of the devices it names and of an

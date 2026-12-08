@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The versions' differences of two songs written as trees, as the model compared them before it kept no tree (ReferenceDiff.h).
 #include "ReferenceDiff.h"
+#include "TreeForm.h"
 
 #include "model/base/Numbers.h"
 #include "model/base/internal/Schema.h"

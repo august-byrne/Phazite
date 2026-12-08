@@ -72,10 +72,10 @@ sends, automation, modulators and macros, sections and the chord lane.
   may not be back yet.
 - **The song whole** is a state (`SongState.h`), a copy of every area's value at one moment, cheap to take and safe to
   read on any thread. A file's elements are the song's form alone: written from a state by one function for each kind
-  of element, as a project file's text where a save needs it (`writeProjectText()`, with no tree between) and as a
-  tree where a version's piece, the clipboard or a comparison needs one (`writeSongTree()`); and read into a state as the
-  song is made, the file's text by Phazite's own reader of XML, the elements made consistent by the loader and each
-  area read by its reader (`readSongText()`, `loadSong()`: `src/model/project/internal/SongLoader.h`). A save in the
+  of element, as a project file's text where a save needs it (`writeProjectText()`, with no tree between) and into any
+  other sink (`writeSongInto()`): a version's pieces, or the model's own tree where a merge needs one
+  (`ElementTree.h`: `writeElementTree()`); and read into a state as the song is made, the file's text by Phazite's own
+  reader of XML, the elements made consistent by the loader and each area read by its reader (`readSongText()`, `loadSong()`: `src/model/project/internal/SongLoader.h`). A save in the
   background, an autosave, a version and the changes' worker take a state on the message thread and write on their own
   threads.
 - **Time edits** make a section longer or shorter rather than cutting it in two.
@@ -414,8 +414,8 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
 - `src/model/base/Song.h`: the song, its undo history, `Song::makeID()`, `Song::storeDeviceStates()`.
 - `src/model/base/internal/Schema.h`: every name the song holds.
 - `src/model/base/internal/SongValues.h`: the song's values, an area for each part, with the recipe for a new one;
-  `SongState.h`: the song whole as a state, and its file's form (`writeProjectText()`, `writeSongTree()`,
-  `readSongElements()`); `model/project/internal/SongLoader.h`: the loader.
+  `SongState.h`: the song whole as a state, and its file's form (`writeProjectText()`, `WholeState.h`: `writeSongInto()`,
+  `readSongElements()`; the model's own tree of it, `ElementTree.h`); `model/project/internal/SongLoader.h`: the loader.
 - `src/model/commands/internal/Undo.h`: undo steps, `phazite::undo()` and `redo()`.
 - `src/model/transport/TempoValues.h` (`TimeSignature`, `Bars`), `src/engine/core/TempoMap.h`,
   `src/devices/dsp/NoteValues.h`: time.

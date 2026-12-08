@@ -5,6 +5,7 @@
 #include "internal/WholeState.h"
 
 #include <algorithm>
+#include <juce_events/juce_events.h>
 #include <utility>
 #include <vector>
 
@@ -90,7 +91,6 @@ void takeClipNotes (NotesByClip& notes, const SongClips& clips, const ClipValue&
 }
 
 template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const NodeView&);
-template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const TreeView&);
 template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const ElementTree&);
 
 //==============================================================================

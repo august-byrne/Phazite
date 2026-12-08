@@ -12,7 +12,7 @@
 #include "model/base/internal/Selection.h"
 #include "model/base/internal/SongValues.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 #include <map>
@@ -147,7 +147,7 @@ bool setClipFiles (Song&, const juce::String& path, const juce::String& newPath)
 
 // Copies a track's clips onto another (a copy of it, as Duplicate makes one: model/arrangement/internal/Tracks.h,
 // duplicateTracks()): each copy where its clip is in the song, added after the clips the other holds (a fresh copy holds
-// none), in the track's order, with the ID the copy gave it (ids: an old ID to its new one, as Schema.h's giveNewIDs() gives
+// none), in the track's order, with the ID the copy gave it (ids: an old ID to its new one, as Schema.h's CopiedIDs hold
 // them; a new one for a clip they don't name) and its notes, shared until either is edited; as aliases (each copy in its
 // clip's alias group), or each in none.
 void copyTrackClips (Song&, TrackID from, TrackID to, const std::map<std::uint64_t, std::uint64_t>& ids, bool asAliases);

@@ -98,8 +98,8 @@ void removeSlice (Song&, DeviceID, int slice);
 // a sampler on a track.
 ClipID writeSliceNotes (Song&, DeviceID, Selection*);
 
-// Loads what its device's SOUNDS in the song name into a sampler: its file, if it can be read, or else the factory sound it
-// names, or the first; and its slices changed by hand.
-void loadSamplerSound (devices::Sampler&, const Song&, const juce::ValueTree& sounds);
-void loadSamplerSlices (devices::Sampler&, const juce::ValueTree& sounds);
+// Loads what its device's sounds name (the device's value, as the song holds it) into a sampler: its file, if it can be read,
+// or else the factory sound it names, or the first; and its slices changed by hand.
+void loadSamplerSound (devices::Sampler&, const Song&, const DeviceValue& device);
+void loadSamplerSlices (devices::Sampler&, const DeviceValue& device);
 } // namespace phazite

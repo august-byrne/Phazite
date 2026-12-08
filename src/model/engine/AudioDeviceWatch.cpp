@@ -3,6 +3,7 @@
 #include "AudioDevices.h"
 
 #include <algorithm>
+#include <juce_events/juce_events.h>
 #include <utility>
 
 namespace phazite

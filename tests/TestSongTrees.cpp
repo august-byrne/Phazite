@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TestSongTrees.h"
+#include "TreeForm.h"
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ElementSink.h"
@@ -18,7 +19,7 @@ namespace phazite
 std::optional<SongState> loadSongTree (const juce::ValueTree& song, const juce::File& projectFolder, ReadAs read)
 {
     DocumentSink sink;
-    copyElement (TreeView (song), sink);
+    copyElement (test::toElementTree (song), sink);
     auto document = sink.take();
     return loadSong (document, projectFolder, read);
 }
@@ -76,8 +77,9 @@ namespace
 
     // Each element of a tree that the loader made consistent as the song holds it, read and written back by its area's one rule
     // (the song's own, modulators and macros, sends, devices with their store, tracks with their switches and view), only through
-    // what can hold it (never a clip's notes).
-    void keepAsHeld (juce::ValueTree tree)
+    // what can hold it (never a clip's notes). On the model's copy of the whole tree, made once: a copy for each element made
+    // the tests that make big songs consistent grow as the square of the song.
+    void keepAsHeld (ElementTree tree)
     {
         for (auto child : tree)
         {
@@ -121,12 +123,14 @@ void makeConsistent (juce::ValueTree& song, const juce::File& projectFolder, Rea
 void makeConsistent (juce::ValueTree& song, const juce::File& projectFolder, ReadAs read, const schema::Tables& tables)
 {
     DocumentSink sink;
-    copyElement (TreeView (song), sink);
+    copyElement (test::toElementTree (song), sink);
     auto document = sink.take();
     makeDocumentConsistent (document, projectFolder, read, tables);
     writeBack (document, document.getRoot(), song);
 
-    keepSongOwnAsHeld (song);
-    keepAsHeld (song);
+    const auto copy = test::toElementTree (song);
+    keepSongOwnAsHeld (copy);
+    keepAsHeld (copy);
+    test::syncInto (song, copy);
 }
 } // namespace phazite

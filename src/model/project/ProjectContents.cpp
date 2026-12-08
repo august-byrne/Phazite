@@ -87,7 +87,7 @@ void setProjectNotes (ProjectContext& context, const juce::String& text)
 
     const UndoStep step (*song, words::steps::changeNotes);
     auto own = getSongOwn (*song);
-    own.notes = text; // written only while not empty (SongOwnValue.h: writeSongOwnInto())
+    own.notes = text; // written only while not empty (SongOwnValue.h: writeSongOwnProperties())
     setSongOwn (*song, std::move (own));
 }
 

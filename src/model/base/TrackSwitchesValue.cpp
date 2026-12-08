@@ -206,24 +206,15 @@ bool holdsSwitchesOf (const TrackSwitches& switches, std::uint64_t key)
            || switches.modes.find (key) != nullptr;
 }
 
-void readSwitchesOf (const juce::ValueTree& element, TrackSwitches& switches)
+void readSwitchesOf (const ElementTree& element, TrackSwitches& switches)
 {
-    readInto (TreeView (element), switches, false);
+    readInto (element, switches, false);
 }
 
 template <ElementView View>
 void readHeldSwitchesOf (const View& element, TrackSwitches& switches)
 {
     readInto (element, switches, true);
-}
-
-void writeSwitchesInto (juce::ValueTree& element, const TrackSwitches& switches)
-{
-    if (const auto key = findKey (TreeView (element), true))
-    {
-        TreeSink into (element);
-        writeSwitches (into, switches, *key, element.hasType (schema::TRACK));
-    }
 }
 
 void writeSwitchesInto (ElementTree& element, const TrackSwitches& switches)
@@ -258,13 +249,12 @@ void writeSwitches (Sink& out, const TrackSwitches& switches, std::uint64_t key,
 }
 
 template void writeSwitches (TextSink&, const TrackSwitches&, std::uint64_t, bool);
-template void writeSwitches (TreeSink&, const TrackSwitches&, std::uint64_t, bool);
 template void writeSwitches (VirtualSink&, const TrackSwitches&, std::uint64_t, bool);
 template void writeSwitches (PropertySink&, const TrackSwitches&, std::uint64_t, bool);
 
-bool keepSwitchesAsHeld (juce::ValueTree element)
+bool keepSwitchesAsHeld (ElementTree element)
 {
-    const auto key = findKey (TreeView (element), true);
+    const auto key = findKey (element, true);
 
     if (! key.has_value())
         return false;
@@ -280,7 +270,7 @@ bool keepSwitchesAsHeld (juce::ValueTree element)
         if (! isSwitch (element, property))
             continue;
 
-        const auto& there = element[property];
+        const auto& there = element.getValue (property);
 
         if (property == schema::trackAutomationMode.getName())
         {
@@ -302,15 +292,10 @@ bool keepSwitchesAsHeld (juce::ValueTree element)
 
     for (auto i = element.getNumProperties(); --i >= 0;)
         if (const auto property = element.getPropertyName (i); isSwitch (element, property))
-            element.removeProperty (property, nullptr);
+            element.removeProperty (property);
 
     writeSwitchesInto (element, held);
     return true;
-}
-
-bool isSwitchProperty (const juce::ValueTree& element, const juce::Identifier& property)
-{
-    return (element.hasType (schema::TRACK) || element.hasType (schema::MASTER)) && isSwitch (element, property);
 }
 
 bool isSwitchProperty (const ElementTree& element, const juce::Identifier& property)
@@ -346,18 +331,13 @@ std::optional<SavedAutomationMode> readSavedAutomationMode (const View& element)
 }
 
 template void readHeldSwitchesOf (const NodeView&, TrackSwitches&);
-template void readHeldSwitchesOf (const TreeView&, TrackSwitches&);
 template void readHeldSwitchesOf (const ElementTree&, TrackSwitches&);
 template bool readTrackMute (const NodeView&);
-template bool readTrackMute (const TreeView&);
 template bool readTrackMute (const ElementTree&);
 template bool readTrackSolo (const NodeView&);
-template bool readTrackSolo (const TreeView&);
 template bool readTrackSolo (const ElementTree&);
 template bool readTrackFrozen (const NodeView&);
-template bool readTrackFrozen (const TreeView&);
 template bool readTrackFrozen (const ElementTree&);
 template std::optional<SavedAutomationMode> readSavedAutomationMode (const NodeView&);
-template std::optional<SavedAutomationMode> readSavedAutomationMode (const TreeView&);
 template std::optional<SavedAutomationMode> readSavedAutomationMode (const ElementTree&);
 } // namespace phazite

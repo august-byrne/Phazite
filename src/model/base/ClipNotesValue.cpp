@@ -108,25 +108,20 @@ namespace
     }
 } // namespace
 
-int readChannel (const juce::ValueTree& element, const juce::Identifier& property)
-{
-    return readChannelNumber (Held::ofVar (element[property]));
-}
-
 template <ElementView View>
 int readChannel (const View& element, const schema::Name& property)
 {
     return readChannelNumber (element[property]);
 }
 
-void writeChannel (juce::ValueTree& element, const juce::Identifier& property, int channel)
+void writeChannel (ElementTree& element, const juce::Identifier& property, int channel)
 {
     jassert (channel == keepChannel (channel)); // kept within 1 to 16 where the value was made
 
     if (channel = keepChannel (channel); channel == 1)
-        element.removeProperty (property, nullptr);
+        element.removeProperty (property);
     else
-        element.setProperty (property, channel, nullptr);
+        element.setProperty (property, channel);
 }
 
 namespace
@@ -246,17 +241,6 @@ NoteValues readNoteValues (const View& note)
 
 namespace
 {
-    TreeView toView (const juce::ValueTree& element)
-    {
-        return TreeView (element);
-    }
-
-    template <ElementView View>
-    const View& toView (const View& element)
-    {
-        return element;
-    }
-
     // NOTE and CONTROL elements read into a clip's value, each kind in its order; anything else left out.
     template <typename Elements>
     ClipNotes readEvents (const Elements& elements)
@@ -267,7 +251,7 @@ namespace
 
         for (const auto& element : elements)
         {
-            const auto child = toView (element);
+            const auto& child = element;
 
             if (child.hasType (schema::NOTE))
             {
@@ -292,14 +276,14 @@ ClipNotes readClipNotes (const View& clipState)
     return readEvents (clipState);
 }
 
+template int readChannel (const NodeView&, const schema::Name&);
+template int readChannel (const ElementTree&, const schema::Name&);
 template NoteValues readNoteValues (const NodeView&);
-template NoteValues readNoteValues (const TreeView&);
 template NoteValues readNoteValues (const ElementTree&);
 template ClipNotes readClipNotes (const NodeView&);
-template ClipNotes readClipNotes (const TreeView&);
 template ClipNotes readClipNotes (const ElementTree&);
 
-ClipNotes readClipNotes (const std::vector<juce::ValueTree>& events)
+ClipNotes readClipNotes (const std::vector<ElementTree>& events)
 {
     return readEvents (events);
 }
@@ -311,14 +295,7 @@ void writeClipEvents (Sink& out, const ClipNotes& value)
     immer::for_each (value.controls, [&out] (const ControlValues& control) { writeControl (out, control); });
 }
 
-void writeClipNotes (const ClipNotes& value, juce::ValueTree& clip)
-{
-    TreeSink into (clip);
-    writeClipEvents (into, value);
-}
-
 template void writeClipEvents (TextSink&, const ClipNotes&);
-template void writeClipEvents (TreeSink&, const ClipNotes&);
 template void writeClipEvents (VirtualSink&, const ClipNotes&);
 template void writeClipEvents (ElementListSink&, const ClipNotes&);
 

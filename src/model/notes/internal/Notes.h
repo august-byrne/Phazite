@@ -10,6 +10,7 @@
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Selection.h"
 #include "model/notes/NoteValues.h"
 #include "model/notes/internal/NoteElements.h"
@@ -140,7 +141,7 @@ void scaleClipContent (Song&, const std::vector<ClipID>&, double factor);
 // alias group, so that the group's clips on other tracks take it too (a line put back, taken from a version or restored).
 // Nothing where the clip holds it already. In the song's undo history, or outside it while the song is written outside it
 // (Song::OutsideHistory).
-void makeClipNotesLike (Song&, ClipID, const juce::ValueTree& otherClip);
+void makeClipNotesLike (Song&, ClipID, const ElementTree& otherClip);
 
 // One value of a note of a clip set, or taken away (a void value: as if its element hadn't it), in the song's undo history,
 // and the note in each of the clip's aliases made like it: a merge's clash on a note's value chosen (model/versions/VersionsModel.h,

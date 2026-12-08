@@ -26,19 +26,19 @@ namespace
         return number.has_value() && std::isfinite (*number) ? *number : absent;
     }
 
-    TempoEntry readTempo (const juce::ValueTree& tempo)
+    TempoEntry readTempo (const ElementTree& tempo)
     {
         const TempoEntry none;
-        return { BeatPosition::fromBeats (readOr (tempo[schema::mapBeat], 0.0)), readOr (tempo[schema::bpm], none.bpm),
-                 juce::jlimit (-1.0f, 1.0f, (float) readOr (tempo[schema::tempoCurve], stepCurve)) };
+        return { BeatPosition::fromBeats (readOr (tempo.getValue (schema::mapBeat), 0.0)), readOr (tempo.getValue (schema::bpm), none.bpm),
+                 juce::jlimit (-1.0f, 1.0f, (float) readOr (tempo.getValue (schema::tempoCurve), stepCurve)) };
     }
 
-    SignatureEntry readSignature (const juce::ValueTree& signature)
+    SignatureEntry readSignature (const ElementTree& signature)
     {
         const SignatureEntry none;
-        return { BeatPosition::fromBeats (readOr (signature[schema::mapBeat], 0.0)),
-                 toWhole<int> (readOr (signature[schema::numerator], none.numerator)),
-                 toWhole<int> (readOr (signature[schema::denominator], none.denominator)) };
+        return { BeatPosition::fromBeats (readOr (signature.getValue (schema::mapBeat), 0.0)),
+                 toWhole<int> (readOr (signature.getValue (schema::numerator), none.numerator)),
+                 toWhole<int> (readOr (signature.getValue (schema::denominator), none.denominator)) };
     }
 
     // A kind's entries, read in the element's order and sorted stably by beat, so that two at one beat stay in the element's
@@ -198,17 +198,17 @@ TempoMapValue makeDefaultTempoMap()
     return { immer::flex_vector<TempoEntry> { TempoEntry {} }, immer::flex_vector<SignatureEntry> { SignatureEntry {} } };
 }
 
-TempoMapValue readTempoMapValue (const juce::ValueTree& tempoMap)
+TempoMapValue readTempoMapValue (const ElementTree& tempoMap)
 {
     return { readTempoEntries (tempoMap), readSignatureEntries (tempoMap) };
 }
 
-immer::flex_vector<TempoEntry> readTempoEntries (const juce::ValueTree& tempoMap)
+immer::flex_vector<TempoEntry> readTempoEntries (const ElementTree& tempoMap)
 {
     return readKind<TempoEntry> (tempoMap, schema::TEMPO, readTempo);
 }
 
-immer::flex_vector<SignatureEntry> readSignatureEntries (const juce::ValueTree& tempoMap)
+immer::flex_vector<SignatureEntry> readSignatureEntries (const ElementTree& tempoMap)
 {
     return readKind<SignatureEntry> (tempoMap, schema::TIMESIGNATURE, readSignature);
 }
@@ -222,7 +222,6 @@ TempoMapValue readHeldTempoMap (const View& tempoMap)
 }
 
 template TempoMapValue readHeldTempoMap (const NodeView&);
-template TempoMapValue readHeldTempoMap (const TreeView&);
 template TempoMapValue readHeldTempoMap (const ElementTree&);
 
 bool isHeldAsTheSongHoldsIt (const TempoMapValue& value)
@@ -285,15 +284,7 @@ void writeTempoMapEntries (Sink& out, const TempoMapValue& value)
                      });
 }
 
-void writeTempoMap (const TempoMapValue& value, juce::ValueTree& tempoMap)
-{
-    jassert (tempoMap.hasType (schema::TEMPOMAP));
-    TreeSink into (tempoMap);
-    writeTempoMapEntries (into, value);
-}
-
 template void writeTempoMapEntries (TextSink&, const TempoMapValue&);
-template void writeTempoMapEntries (TreeSink&, const TempoMapValue&);
 template void writeTempoMapEntries (VirtualSink&, const TempoMapValue&);
 template void writeTempoMapEntries (ElementListSink&, const TempoMapValue&);
 

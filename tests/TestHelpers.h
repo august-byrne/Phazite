@@ -2,6 +2,7 @@
 // Shared includes and helpers for Phazite's tests.
 #pragma once
 
+#include "TreeForm.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/internal/AudioWork.h"
@@ -156,9 +157,9 @@ void waitForVersionsWrites();
 // new project's file, or none with why in error.
 juce::File saveCopyAs (Project&, const juce::File& parentFolder, const juce::String& name, juce::String& error);
 
-// The song whole, as a save, a version or a comparison takes it (model/base/internal/WholeState.h: copyWholeSong()), wherever
-// a test means the whole song as its file holds it. Message thread. Called by its full name: the model's has the same
-// parameters.
+// The song whole, as a save, a version or a comparison takes it (its state, written as a tree: TreeForm.h, copyWholeSong()),
+// wherever a test means the whole song as its file holds it. Message thread. Called by its full name: TreeForm.h's has the
+// same parameters.
 inline juce::ValueTree copyWholeSong (const Song& song)
 {
     return phazite::copyWholeSong (song);

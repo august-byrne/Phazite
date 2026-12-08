@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <juce_events/juce_events.h>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -161,7 +162,6 @@ void readHeldDeviceStoreIn (const View& song, SongState& into)
 }
 
 template void readHeldDeviceStoreIn (const NodeView&, SongState&);
-template void readHeldDeviceStoreIn (const TreeView&, SongState&);
 template void readHeldDeviceStoreIn (const ElementTree&, SongState&);
 
 //==============================================================================

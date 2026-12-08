@@ -21,8 +21,8 @@
 namespace phazite
 {
 //==============================================================================
-// The song whole of a state, as writeSongTree() writes it (WholeState.h: writeSongInto()): each value as the song's writers
-// set it (a switch, a number as a double, a text; a whole number as an int64, where writeSongTree() makes an int of an int's),
+// The song whole of a state, as the song's writers write it into any sink (WholeState.h: writeSongInto()): each value as they
+// set it (a switch, a number as a double, a text; a whole number as an int64, where an int's sink, the tests' tree, keeps an int),
 // each element's properties in the order they are set. A version's song as the store reads it whole is such a tree too
 // (VersionStore.h: readSong(), SongPieces.h: joinSong()).
 ElementTree writeElementTree (const SongState&);
@@ -37,8 +37,19 @@ SongState readElementTree (const ElementTree& consistent);
 class VirtualSink;
 ElementTree writeElementTreeOf (const std::function<void (VirtualSink&)>& write);
 
+// The same into an element given (a writer of properties and children in the element begun last: DeviceStoreValue.h,
+// writeStoreProperties()): the properties it sets set on it (one it holds set again in its place), the elements it begins
+// appended after those it holds.
+void writeElementTreeInto (const ElementTree& into, const std::function<void (VirtualSink&)>& write);
+
 // How many elements writeElementTree() wrote since the program started, on any thread: what the speed gates count of a merge.
 std::int64_t countElementsWritten() noexcept;
+
+// How many trees the model's writers made since the program started (a new root, a whole song or a part: writeElementTree(),
+// writeElementTreeOf(); not an element written into, writeElementTreeInto()), on any thread, and on the thread that asks:
+// what the speed gates count of a save's path, whatever writes the tree (tests/PerformanceGateTests.cpp).
+int countTreesMade() noexcept;
+int countTreesMadeOnThisThread() noexcept;
 
 // The song's next ID, past every ID it holds (Schema.h: findNextID()).
 std::uint64_t findNextID (const ElementTree& song);

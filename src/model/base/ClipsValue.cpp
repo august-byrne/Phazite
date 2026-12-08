@@ -389,15 +389,7 @@ void writeClip (Sink& out, const ClipValue& value, const ClipNotes* notes)
     out.end();
 }
 
-juce::ValueTree writeClipElement (const ClipValue& value, const ClipNotes* notes)
-{
-    TreeSink sink;
-    writeClip (sink, value, notes);
-    return sink.take();
-}
-
 template void writeClip (TextSink&, const ClipValue&, const ClipNotes*);
-template void writeClip (TreeSink&, const ClipValue&, const ClipNotes*);
 template void writeClip (VirtualSink&, const ClipValue&, const ClipNotes*);
 template void writeClip (ElementListSink&, const ClipValue&, const ClipNotes*);
 
@@ -458,7 +450,7 @@ ClipValue keepWithinClip (ClipValue value)
     value.fadeOut.bend = juce::jlimit (-1.0f, 1.0f, value.fadeOut.bend);
 
     // Its takes: none, or the one it plays among them (what a file holds of them is written only with a count: ClipsValue.h,
-    // writeClipElement()).
+    // writeClip()).
     if (value.takes <= 0)
     {
         const ClipValue none;
@@ -480,6 +472,5 @@ bool setClipProperty (ClipValue& value, const juce::Identifier& property, const 
 }
 
 template ClipValue readClipValue (const NodeView&);
-template ClipValue readClipValue (const TreeView&);
 template ClipValue readClipValue (const ElementTree&);
 } // namespace phazite

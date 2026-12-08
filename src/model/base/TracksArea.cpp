@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <juce_events/juce_events.h>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -579,10 +580,8 @@ void readHeldTracksIn (const View& song, SongState& into)
 }
 
 template void readHeldTrackLeavesIn (const NodeView&, SongState&);
-template void readHeldTrackLeavesIn (const TreeView&, SongState&);
 template void readHeldTrackLeavesIn (const ElementTree&, SongState&);
 template void readHeldTracksIn (const NodeView&, SongState&);
-template void readHeldTracksIn (const TreeView&, SongState&);
 template void readHeldTracksIn (const ElementTree&, SongState&);
 
 //==============================================================================
@@ -662,9 +661,9 @@ bool holdSameTrackList (const SongState& a, const SongState& b, TrackID folder)
 }
 
 //==============================================================================
-SongTracks readHeldTracks (const juce::ValueTree& song)
+SongTracks readHeldTracks (const ElementTree& song)
 {
-    return readHeldAll (TreeView (song));
+    return readHeldAll (song);
 }
 
 std::uint64_t countTrackElementsWalked() noexcept

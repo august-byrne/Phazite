@@ -25,7 +25,7 @@ namespace phazite::test
 // parameters' values if given.
 SongPieces splitAsReference (const juce::ValueTree&, const PluginParameterValues& = {});
 
-// The same of a song's state, written as a tree (WholeState.h: writeSongTree()): what every split of a state is compared
+// The same of a song's state, written as a tree (TreeForm.h: writeSongTree()): what every split of a state is compared
 // with in the tests (SongPieces.h: setSplitReference()).
 SongPieces splitStateAsReference (const SongState&, const PluginParameterValues&);
 } // namespace phazite::test

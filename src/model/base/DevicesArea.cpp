@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <juce_events/juce_events.h>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -377,7 +378,6 @@ void readHeldDevicesIn (const View& song, SongState& into)
 }
 
 template void readHeldDevicesIn (const NodeView&, SongState&);
-template void readHeldDevicesIn (const TreeView&, SongState&);
 template void readHeldDevicesIn (const ElementTree&, SongState&);
 
 //==============================================================================

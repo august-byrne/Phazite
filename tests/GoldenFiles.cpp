@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
+#include "model/base/WholeFile.h"
+#include "model/base/internal/SongState.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/internal/Mixer.h"
+
+#include <juce_cryptography/juce_cryptography.h>
 
 #include <algorithm>
 #include <charconv>
@@ -634,5 +638,22 @@ TrackID addReturnWithBuiltInEffect (Song& song, TrackID sender, const char* type
 {
     findOwnDeviceType (typeID); // offered, as the browser offers it
     return addReturnWithOwnEffect (song, sender, typeID);
+}
+
+SongFingerprint takeSongFingerprint (const SongState& state, const juce::File& soundsFolder)
+{
+    // The sounds' folder as the song names a file there (WholeFile.h: writeSongPath(), "~/" and the rest under the home
+    // folder, a run's own temporary folder) made one word before the text is read, as normaliseProject() makes its full path.
+    juce::MemoryOutputStream out;
+    writeProjectText (out, state);
+    auto written = out.toString();
+
+    if (soundsFolder != juce::File())
+        written = written.replace (writeSongPath (soundsFolder), "$SOUNDS");
+
+    const auto xml = juce::parseXML (written);
+    REQUIRE (xml != nullptr);
+    const auto text = toGoldenText (*normaliseProject (*xml, soundsFolder), "a song");
+    return { juce::SHA256 (text.toRawUTF8(), text.getNumBytesAsUTF8()).toHexString().substring (0, 16), text.getNumBytesAsUTF8() };
 }
 } // namespace phazite::test

@@ -17,7 +17,7 @@
 #include "model/base/internal/TracksValue.h"
 #include "model/base/internal/WholeState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 #include <optional>
@@ -148,10 +148,8 @@ void readHeldTrackLeavesIn (const View& song, SongState&);
 template <ElementView View>
 void readHeldTracksIn (const View& song, SongState&);
 extern template void readHeldTrackLeavesIn (const NodeView&, SongState&);
-extern template void readHeldTrackLeavesIn (const TreeView&, SongState&);
 extern template void readHeldTrackLeavesIn (const ElementTree&, SongState&);
 extern template void readHeldTracksIn (const NodeView&, SongState&);
-extern template void readHeldTracksIn (const TreeView&, SongState&);
 extern template void readHeldTracksIn (const ElementTree&, SongState&);
 
 // A song's tracks as its tree holds them (a file's, a whole copy's), read as the song holds
@@ -159,7 +157,7 @@ extern template void readHeldTracksIn (const ElementTree&, SongState&);
 // in its element's order; of two of one ID, the first, without what is in it; one whose ID the song can't count on left out
 // with what is in it; and the master (as a song without a MASTER has it, where it has none). What readSongElements() reads once,
 // and the tests.
-SongTracks readHeldTracks (const juce::ValueTree& song);
+SongTracks readHeldTracks (const ElementTree& song);
 
 // How many TRACK elements the tracks' reading of a tree looked at in its walks (readHeldTracks()), by every song
 // since the program started: for the speed gates (tests/PerformanceGateTests.cpp), which count what an edit makes it walk

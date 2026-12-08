@@ -729,8 +729,9 @@ comes back as a branch from that version, showing only what the other DAW change
   `juce::ValueTree`; the merge's list writes them on the history's thread and Merge merges the same), the merged song
   read back into a state (not for the list, which shows the clashes alone); every merge in the tests compared with the
   merge of their trees it replaced (`tests/MergeAlike.h`). A clash keeps its three elements as the model's trees, and the
-  choices read the three songs' (`AreaClashes.h`: `MergeSides`, the trees the merge wrote). The versions hold no
-  `juce::ValueTree`: a version read is a state, or the Document of one read in part (`SongPieces.h`: `JoinedSong`).
+  choices read the three songs' (`AreaClashes.h`: `MergeSides`, the trees the merge wrote). The versions, and the
+  whole model, hold no `juce::ValueTree` (`tools/check-architecture.sh`:
+  `model-juce-trees`): a version read is a state, or the Document of one read in part (`SongPieces.h`: `JoinedSong`).
 - `src/model/commands/UndoHistory.h`: the undo history as the view lists it.
 - `src/engine/nodes/Comparison.h`: a bounce played after the master.
 - `src/ui/versions/VersionsView.h`, `BranchPicker.h`; `src/ui/shell/ActivityBar.h`, `StatusBar.h`, `TopBar.h` (A/B).

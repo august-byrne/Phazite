@@ -5,6 +5,7 @@
 #include "internal/Schema.h"
 
 #include <algorithm>
+#include <juce_events/juce_events.h>
 #include <utility>
 
 namespace phazite
@@ -65,7 +66,6 @@ void readHeldSectionsIn (const View& song, SongState& into)
 }
 
 template void readHeldSectionsIn (const NodeView&, SongState&);
-template void readHeldSectionsIn (const TreeView&, SongState&);
 template void readHeldSectionsIn (const ElementTree&, SongState&);
 
 //==============================================================================

@@ -12,7 +12,7 @@
 
 namespace phazite::test
 {
-// What the song holds of a track as its element, written whole (model/base/internal/WholeState.h: copyWholeSong(), the
+// What the song holds of a track as its element, written whole (TreeForm.h: copyWholeSong(), the
 // element found in it by the track's ID; the MASTER's for the master's ID): what a test reads a property (a name, a volume, a
 // fader's ID, a key, a height, a mute, a frozen switch) or a child (its LANES) of. An invalid tree for a track the song
 // hasn't. A copy: what a test writes into it changes nothing in the song. Its body is what the tracks' pieces change.

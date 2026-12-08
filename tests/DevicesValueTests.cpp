@@ -291,7 +291,7 @@ TEST_CASE ("Devices value: the golden project's devices read the same both ways,
                               ++inFile;
                           });
 
-    // Read as the song holds them (SongState.h: readSongTree(), of a copy the loader made consistent), before the song is
+    // Read as the song holds them (TreeForm.h: readSongTree(), of a copy the loader made consistent), before the song is
     // made of the file's tree.
     auto consistent = file.createCopy();
     phazite::makeConsistent (consistent);

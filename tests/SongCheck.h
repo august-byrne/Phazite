@@ -36,7 +36,7 @@
 //           ONE sound (the same, not two alike); each kind of the tempo map not empty and in the order of its beats; every
 //           number within its description's range (Schema.h); and what each other area holds as its readers keep it
 //   state   the state read back from the song's whole copy is the state the song holds
-//   reopened the song's file's text, opened as a project opens it (the loader, then SongState.h: readSongTree()), writes
+//   reopened the song's file's text, opened as a project opens it (SongLoader.h: readSongText(), the loader), writes
 //           the same text, word for word, and that text opened again is the same state; but for a song whose IDs reach the
 //           mark the loader renumbers from (Schema.h: renumberMark). Of findSongProblems() alone (a song as it would open),
 //           never of findValueProblems(), whose songs hold what they keep while open

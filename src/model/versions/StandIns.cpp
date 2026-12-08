@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/StandIns.h"
+#include "internal/ApplySong.h"
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/Schema.h"
 
@@ -105,9 +106,11 @@ namespace
         if (element.hasType (schema::CURVE))
             standIn.parameter = readCurveParameter (element);
 
-        for (int i = 0; i < element.getNumProperties(); ++i)
-            if (const auto name = element.getPropertyName (i); name != schema::versions::missing)
-                standIn.properties.set (name, element.getProperty (i).text());
+        // Its properties only while the tests compare the calls (StandIns.h: properties).
+        if (getApplyReference() != nullptr)
+            for (int i = 0; i < element.getNumProperties(); ++i)
+                if (const auto name = element.getPropertyName (i); name != schema::versions::missing)
+                    standIn.properties.set (name, element.getProperty (i).text());
 
         return standIn;
     }

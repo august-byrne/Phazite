@@ -3,6 +3,8 @@
 #include "internal/SongRange.h"
 #include "internal/Tracks.h"
 
+#include <juce_events/juce_events.h>
+
 namespace phazite
 {
 struct SongRange::Impl

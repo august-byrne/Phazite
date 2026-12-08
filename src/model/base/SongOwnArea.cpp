@@ -7,6 +7,7 @@
 #include "internal/WholeState.h"
 
 #include <cstdint>
+#include <juce_events/juce_events.h>
 #include <optional>
 #include <utility>
 
@@ -186,7 +187,6 @@ void readHeldSongOwnIn (const View& song, SongState& into)
 }
 
 template void readHeldSongOwnIn (const NodeView&, SongState&);
-template void readHeldSongOwnIn (const TreeView&, SongState&);
 template void readHeldSongOwnIn (const ElementTree&, SongState&);
 
 //==============================================================================

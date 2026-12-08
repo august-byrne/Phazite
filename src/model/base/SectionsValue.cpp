@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "model/base/internal/SectionsValue.h"
 #include "model/base/Song.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/SongValues.h"
@@ -109,10 +110,8 @@ SectionsValue readHeldSections (const View& sectionsElement)
 }
 
 template std::optional<SectionValue> readHeldSection (const NodeView&);
-template std::optional<SectionValue> readHeldSection (const TreeView&);
 template std::optional<SectionValue> readHeldSection (const ElementTree&);
 template SectionsValue readHeldSections (const NodeView&);
-template SectionsValue readHeldSections (const TreeView&);
 template SectionsValue readHeldSections (const ElementTree&);
 
 SectionsValue keepSectionsHeld (const SectionsValue& value)
@@ -204,22 +203,13 @@ void writeSectionEntries (Sink& out, const SectionsValue& value)
     immer::for_each (value.sections, [&out] (const SectionValue& section) { writeSection (out, section); });
 }
 
-juce::ValueTree writeSectionElement (const SectionValue& section)
+ElementTree writeSectionElementTree (const SectionValue& section)
 {
-    TreeSink sink;
-    writeSection (sink, section);
-    return sink.take();
+    return writeElementTreeOf ([&section] (VirtualSink& sink) { writeSection (sink, section); });
 }
 
 template void writeSectionEntries (TextSink&, const SectionsValue&);
-template void writeSectionEntries (TreeSink&, const SectionsValue&);
 template void writeSectionEntries (VirtualSink&, const SectionsValue&);
 template void writeSectionEntries (ElementListSink&, const SectionsValue&);
 
-void writeSections (const SectionsValue& value, juce::ValueTree& sectionsCopy)
-{
-    jassert (sectionsCopy.hasType (schema::SECTIONS));
-    immer::for_each (value.sections,
-                     [&sectionsCopy] (const SectionValue& section) { sectionsCopy.appendChild (writeSectionElement (section), nullptr); });
-}
 } // namespace phazite

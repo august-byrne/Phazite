@@ -3,7 +3,7 @@
 // curves by the parameter each automates, in the order the song made them; and the conversion between those values and the
 // AUTOMATION element with its CURVE and POINT children (Schema.h), the one place that reads and writes those by name. The
 // song holds its curves as one such value in an area of its values (SongValues.h: SongValues::curves, CurvesArea.h), which
-// the song's file form writes into an AUTOMATION while it has any (SongState.h: writeSongTree()); automation's code
+// the song's file form writes into an AUTOMATION while it has any (SongState.h: writeProjectText(), WholeState.h: writeSongInto()); automation's code
 // (model/automation/internal/Automation.h) reads and changes them.
 //
 // Its own header, beside SongValues.h and TempoMapValue.h (one header for each area's values): the model's base includes no
@@ -18,7 +18,6 @@
 #include "model/devices/ParameterRef.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -111,13 +110,7 @@ std::optional<ParameterRef> readCurveKeyText (const juce::String&);
 template <ElementView View>
 ParameterRef readCurveParameter (const View& curve);
 extern template ParameterRef readCurveParameter (const NodeView&);
-extern template ParameterRef readCurveParameter (const TreeView&);
 extern template ParameterRef readCurveParameter (const ElementTree&);
-
-inline ParameterRef readCurveParameter (const juce::ValueTree& curve)
-{
-    return readCurveParameter (TreeView (curve));
-}
 
 // A curve's value read from its CURVE element as the song holds a curve (an invalid tree reads as one without points;
 // Schema.h's descriptions: SongText.h, readDescribed()): each point's beat within 0 and the longest song (0 where it has
@@ -130,13 +123,7 @@ inline ParameterRef readCurveParameter (const juce::ValueTree& curve)
 template <ElementView View>
 CurveValue readHeldCurve (const View& curve, std::uint64_t* nextKey = nullptr);
 extern template CurveValue readHeldCurve (const NodeView&, std::uint64_t*);
-extern template CurveValue readHeldCurve (const TreeView&, std::uint64_t*);
 extern template CurveValue readHeldCurve (const ElementTree&, std::uint64_t*);
-
-inline CurveValue readHeldCurve (const juce::ValueTree& curve, std::uint64_t* nextKey = nullptr)
-{
-    return readHeldCurve (TreeView (curve), nextKey);
-}
 
 // The song's curves read from its AUTOMATION as the song holds them (readHeldCurve()), each CURVE child in the element's
 // order, one for each parameter (the first; the loader keeps the first: makeDocumentConsistent()), each point given a key from
@@ -144,13 +131,7 @@ inline CurveValue readHeldCurve (const juce::ValueTree& curve, std::uint64_t* ne
 template <ElementView View>
 SongCurves readHeldCurves (const View& automation, std::uint64_t& nextKey);
 extern template SongCurves readHeldCurves (const NodeView&, std::uint64_t&);
-extern template SongCurves readHeldCurves (const TreeView&, std::uint64_t&);
 extern template SongCurves readHeldCurves (const ElementTree&, std::uint64_t&);
-
-inline SongCurves readHeldCurves (const juce::ValueTree& automation, std::uint64_t& nextKey)
-{
-    return readHeldCurves (TreeView (automation), nextKey);
-}
 
 // How many points were read into curves' values (readHeldCurve()) or compared one by one with another curve's (CurveValue's
 // ==, where the two aren't shared) since Phazite started, on any thread: for the tests that an edit of several points of a
@@ -158,17 +139,15 @@ inline SongCurves readHeldCurves (const juce::ValueTree& automation, std::uint64
 // compared only where one changed (tests/FreezeTests.cpp).
 std::uint64_t countCurvePointsRead() noexcept;
 
-// A curve appended to an AUTOMATION element (outside any song: SongState.h, writeSongTree()) as a CURVE, as automation's code
-// writes one: its device's ID as text ("1042") and its parameter; then its POINTs, each with its beat and value, and its
-// curve only while it isn't 0 (a point's key never). And the song's curves, each so, in their order.
-void writeCurveElement (const ParameterRef&, const CurveValue&, juce::ValueTree& automationCopy);
-void writeCurves (const SongCurves&, juce::ValueTree& automationCopy);
-
-// The same into any sink (ElementSink.h), in the AUTOMATION begun last.
+// A curve written into any sink (ElementSink.h) as a CURVE, as automation's code writes one: its device's ID as text ("1042")
+// and its parameter; then its POINTs, each with its beat and value, and its curve only while it isn't 0 (a point's key never).
+// And the song's curves, each so, in their order, in the AUTOMATION begun last.
+template <ElementSink Sink>
+void writeCurve (Sink&, const ParameterRef&, const CurveValue&);
+extern template void writeCurve (VirtualSink&, const ParameterRef&, const CurveValue&);
 template <ElementSink Sink>
 void writeCurveEntries (Sink&, const SongCurves&);
 extern template void writeCurveEntries (TextSink&, const SongCurves&);
-extern template void writeCurveEntries (TreeSink&, const SongCurves&);
 extern template void writeCurveEntries (VirtualSink&, const SongCurves&);
 extern template void writeCurveEntries (ElementListSink&, const SongCurves&);
 } // namespace phazite

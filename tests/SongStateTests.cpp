@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The song whole as one value (model/base/internal/SongState.h): a song's state written as its
-// file's tree (writeSongTree()) is the song's whole copy (WholeState.h: copyWholeSong(), which every save, version and copy
-// writes the song's file form by), element for element in their order, each property as the file writes it; and read back
-// (readSongTree(), what the song takes its values from as it opens), it is the state it was, area by area (identity aside), so
+// file's tree (TreeForm.h: writeSongTree(), the tests' tree of what every save, version and copy writes the song's file form
+// by: WholeState.h, writeSongInto()) is the song's whole copy (TreeForm.h: copyWholeSong()), element for element in their
+// order, each property as the file writes it; and read back (TreeForm.h: readSongTree(), through what the song takes its
+// values in by as it opens: SongState.h, readSongElements()), it is the state it was, area by area (identity aside), so
 // that the two converters lose nothing either way. For the golden projects, the example songs, a
 // random song after each of 200 edits and the benchmark's big song; the inconsistent tests' files, the fuzzer's and every
 // other song the check is asked of are compared the same way by the check itself (SongCheck.cpp: checkSongState()). And a

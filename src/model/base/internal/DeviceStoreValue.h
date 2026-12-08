@@ -21,7 +21,6 @@
 #include "model/base/internal/ValueArea.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -206,8 +205,9 @@ DeviceStore copyEntriesTo (DeviceStore into, const DeviceStore& from, const Copi
 // program as an int reads it, none for none (one below 0 kept as it is: what reads it takes it as 0); its format ID and
 // version as their text, none for none and an empty one; each VALUE by its parameter's text, its value as a float reads it
 // (0 for none), the first of two of one parameter (which the loader leaves none of), each the song's; a chain's mute and
-// solo each where it reads as true. Nothing for any other element, nor for one without an ID.
-void readStoreOf (const juce::ValueTree& element, DeviceStore&);
+// solo each where it reads as true. Nothing for any other element, nor for one without an ID. For the tests alone, against
+// readHeldStoreOf() (tests/DeviceStoreValueTests.cpp); here, as the store's reading is this area's own.
+void readStoreOf (const ElementTree& element, DeviceStore&);
 
 // The same as the song holds it, which everything that enters the store will read (a file's as the song is made of its state, a
 // version's devices and a merge's choice): the same as readStoreOf() but each VALUE's value by its description (Schema.h:
@@ -215,21 +215,16 @@ void readStoreOf (const juce::ValueTree& element, DeviceStore&);
 template <ElementView View>
 void readHeldStoreOf (const View& element, DeviceStore&);
 extern template void readHeldStoreOf (const NodeView&, DeviceStore&);
-extern template void readHeldStoreOf (const TreeView&, DeviceStore&);
 extern template void readHeldStoreOf (const ElementTree&, DeviceStore&);
 
-inline void readHeldStoreOf (const juce::ValueTree& element, DeviceStore& store)
-{
-    readHeldStoreOf (TreeView (element), store);
-}
-
-// The store's entries of one item written into its element, which holds none of them (DevicesValue.h: writeDeviceElement()
-// writes one so), as Phazite's writers write them (model/plugins/PluginInstances.cpp: write(); model/devices/Parameters.cpp;
-// model/mixer/Containers.cpp): of a DEVICE, its state in base 64 (none for none), its format ID, its version and its program,
-// each only where the store holds one, then its VALUEs, each the song's alone (never a held one), sorted by their parameters
-// (numbers as numbers: "2" before "10"), each made with its parameter, then its value; of a CHAIN, its mute and solo, each
-// only while on. Nothing for an element of another type, nor for an item the store holds nothing of.
-void writeStoreInto (juce::ValueTree& element, const DeviceStore&, DeviceID);
+// The store's entries of one item written into its element, which holds none of them (DevicesValue.h:
+// writeDeviceElementTree() writes one so), as Phazite's writers write them (model/plugins/PluginInstances.cpp: write();
+// model/devices/Parameters.cpp; model/mixer/Containers.cpp): of a DEVICE, its state in base 64 (none for none), its format
+// ID, its version and its program, each only where the store holds one, then its VALUEs, each the song's alone (never a
+// held one), sorted by their parameters (numbers as numbers: "2" before "10"), each made with its parameter, then its
+// value; of a CHAIN, its mute and solo, each only while on. Nothing for an element of another type, nor for an item the
+// store holds nothing of.
+void writeStoreInto (const ElementTree& element, const DeviceStore&, DeviceID);
 
 // The same into any sink (ElementSink.h), in two parts, as whole state writes an item: the properties, in the element begun
 // last (a CHAIN's mute and solo, or a plug-in's DEVICE's state, format ID, version and program); and a plug-in's VALUEs.
@@ -238,10 +233,8 @@ void writeStoreProperties (Sink&, const DeviceStore&, DeviceID, bool chain);
 template <ElementSink Sink>
 void writeStoreValues (Sink&, const DeviceStore&, DeviceID);
 extern template void writeStoreProperties (TextSink&, const DeviceStore&, DeviceID, bool);
-extern template void writeStoreProperties (TreeSink&, const DeviceStore&, DeviceID, bool);
 extern template void writeStoreProperties (VirtualSink&, const DeviceStore&, DeviceID, bool);
 extern template void writeStoreValues (TextSink&, const DeviceStore&, DeviceID);
-extern template void writeStoreValues (TreeSink&, const DeviceStore&, DeviceID);
 extern template void writeStoreValues (VirtualSink&, const DeviceStore&, DeviceID);
 
 // A plug-in's VALUE children's parameters in the order writeStoreInto() writes them: whether one goes before another. By
@@ -256,32 +249,28 @@ bool isPluginParameterBefore (const juce::String& a, const juce::String& b);
 template <ElementView View>
 std::optional<WindowPlace> readWindowPlaceOf (const View& device);
 extern template std::optional<WindowPlace> readWindowPlaceOf (const NodeView&);
-extern template std::optional<WindowPlace> readWindowPlaceOf (const TreeView&);
 extern template std::optional<WindowPlace> readWindowPlaceOf (const ElementTree&);
 
-inline std::optional<WindowPlace> readWindowPlaceOf (const juce::ValueTree& device)
-{
-    return readWindowPlaceOf (TreeView (device));
-}
-void writeWindowPlaceInto (juce::ValueTree& device, WindowPlace);
+void writeWindowPlaceInto (const ElementTree& device, WindowPlace);
 template <ElementSink Sink>
 void writeWindowPlace (Sink&, WindowPlace);
 extern template void writeWindowPlace (TextSink&, WindowPlace);
-extern template void writeWindowPlace (TreeSink&, WindowPlace);
 extern template void writeWindowPlace (VirtualSink&, WindowPlace);
 
 // A DEVICE's or a CHAIN's store and window's place taken out of it (keepStoreAsHeld(), before it writes them back): the
 // store's properties and the window's of a DEVICE and its VALUE children, a CHAIN's mute and
 // solo. Nothing for another element.
-void takeStoreOutOf (juce::ValueTree element);
+void takeStoreOutOf (ElementTree element);
 
-// A DEVICE or a CHAIN of a file being opened made to hold what the song holds of the store and the window's place, as Phazite
-// writes it (model/project/internal/SongLoader.h: makeDocumentConsistent(); the one rule, readHeldStoreOf()'s): what it holds read as
-// the song holds it, taken out and written back (writeStoreInto(), writeWindowPlaceInto()), the store's under its own ID. So a
-// plug-in's VALUEs come sorted by their parameters after its other children, a chain's switch written off goes, a state that
-// isn't base 64 of some bytes and an empty format ID or version go, and nothing of the store stays on a device that isn't a
-// plug-in. An element written so already, as every file Phazite wrote holds them, is left as it is, found so without an
-// allocation (isStoreWrittenAsHeld()). Whether it changed it.
-bool keepStoreAsHeld (juce::ValueTree element);
-bool isStoreWrittenAsHeld (const juce::ValueTree& element);
+// A DEVICE or a CHAIN made to hold what the song holds of the store and the window's place, as Phazite writes it (the one
+// rule, readHeldStoreOf()'s): what it holds read as the song holds it, taken out and written back (writeStoreInto(),
+// writeWindowPlaceInto()), the store's under its own ID. So a plug-in's VALUEs come sorted by their parameters after its
+// other children, a chain's switch written off goes, a state that isn't base 64 of some bytes and an empty format ID or
+// version go, and nothing of the store stays on a device that isn't a plug-in. An element written so already, as every file
+// Phazite wrote holds them, is left as it is, found so without an allocation (isStoreWrittenAsHeld()). Whether it changed
+// it. For the tests' tree form alone (tests/TestSongTrees.cpp: makeConsistent()), with takeStoreOutOf(), writeStoreInto()
+// and writeWindowPlaceInto() above, which only it calls of the model's code: the loader keeps no element, and reads a file's
+// store as the song holds it (readHeldStoreOf()).
+bool keepStoreAsHeld (ElementTree element);
+bool isStoreWrittenAsHeld (const ElementTree& element);
 } // namespace phazite

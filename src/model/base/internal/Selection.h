@@ -12,6 +12,7 @@
 #include "model/devices/ParameterRef.h"
 
 #include <cstdint>
+#include <juce_events/juce_events.h>
 #include <vector>
 
 namespace phazite

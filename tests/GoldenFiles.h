@@ -24,8 +24,14 @@
 #include "UiTestHelpers.h"
 #include "model/base/Song.h"
 
+#include <cstddef>
 #include <functional>
 #include <memory>
+
+namespace phazite
+{
+struct SongState;
+}
 
 namespace phazite::test
 {
@@ -138,4 +144,16 @@ void checkNoUserName (const juce::String& what, const juce::XmlElement& save);
 DeviceID addBuiltInDevice (Song&, TrackID channel, const char* typeID);
 DeviceID setBuiltInInstrument (Song&, TrackID, const char* typeID);
 TrackID addReturnWithBuiltInEffect (Song&, TrackID sender, const char* typeID);
+
+//==============================================================================
+// A song as the versions' golden numbers pin it (tests/golden/versions/): its project file's text normalised as a saved
+// project is (N1 to N7 above, with soundsFolder as the project's folder, and $SOUNDS where the song names it from the home
+// folder: a run's own temporary folder), by the first 16 digits of its SHA-256 and its length in bytes.
+struct SongFingerprint
+{
+    juce::String sha256;
+    std::size_t length = 0;
+};
+
+SongFingerprint takeSongFingerprint (const SongState&, const juce::File& soundsFolder);
 } // namespace phazite::test

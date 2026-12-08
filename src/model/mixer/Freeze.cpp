@@ -38,6 +38,7 @@
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/model-mixer.h>
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
 
 #include <algorithm>
 #include <functional>

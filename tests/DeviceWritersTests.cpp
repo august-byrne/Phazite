@@ -90,7 +90,7 @@ std::function<void()> inStep (phazite::Song& song, const juce::String& name, std
 }
 
 // An element with every ID it holds or names written as the order in which it first appears ("#0", "#1"...), as text: what
-// two elements hold alike but for the IDs a copy gives (Schema.h: giveNewIDs()) and in the same order, compared. Written as a
+// two elements hold alike but for the IDs a copy gives (Schema.h: CopiedIDs) and in the same order, compared. Written as a
 // project file writes it (SongText.h: writeProjectText()), each element's properties in the order of their names, so that the
 // order they were set in is no difference (an element written from its value, a copy's, sets them in its writer's order); its
 // children in their order, which is.

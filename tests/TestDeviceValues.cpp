@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TestDeviceValues.h"
+#include "TreeForm.h"
 
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/DevicesArea.h"
@@ -111,7 +112,7 @@ juce::ValueTree copyDevice (const Song& song, DeviceID id)
 {
     // Its element with what it holds, made whole (the store's, a window's place, a container's macros), as a whole copy of the
     // song writes it.
-    return phazite::findDevice (song, id) != nullptr ? writeDeviceTree (getSongState (song), id) : juce::ValueTree();
+    return phazite::findDevice (song, id) != nullptr ? toValueTree (writeDeviceTree (getSongState (song), id)) : juce::ValueTree();
 }
 
 bool hasDevice (const Song& song, DeviceID id)

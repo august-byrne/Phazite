@@ -926,7 +926,8 @@ TEST_CASE ("A pad's file and a wavetable's are read once while anything holds wh
     const auto drums = song.setInstrument (song.firstTrack, DrumSampler::typeID);
     auto& s = *phazite::findSong (song.context);
     REQUIRE (phazite::setPadSound (s, drums, 36, sample));
-    const auto sounds = phazite::test::copyDevice (s, drums).getChildWithName (phazite::schema::SOUNDS);
+    REQUIRE (phazite::findDevice (s, drums) != nullptr);
+    const auto sounds = *phazite::findDevice (s, drums); // the device's value, whose sounds the loader reads
 
     DrumSampler first, second;
     phazite::loadPadSound (first, s, sounds, 36);

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The song whole, as values, at one moment: every area of the song's values (SongValues.h) as it was when it was taken, and
 // the converters between it and the file's form of the song (Schema.h): writeProjectText(), the file's text written from it;
-// writeSongTree(), the same as a tree (a whole copy of the song: WholeState.h, copyWholeSong()); and readSongElements(), the
-// areas read from the elements the loader made consistent (model/project/internal/SongLoader.h: loadSong()), which a song is
-// made of (Song.h: Song (SongState)).
+// writeSongPart(), one of the root's elements as the model's own tree (WholeState.h: writeSongInto(), the song whole into any
+// sink); and readSongElements(), the areas read from the elements the loader made consistent
+// (model/project/internal/SongLoader.h: loadSong()), which a song is made of (Song.h: Song (SongState)).
 //
 // Any thread may read a state once taken, while the message thread goes on changing the song: each member is a value that
 // shares what it holds and changes none of it (immer's containers, juce::String, the store's bytes behind a std::shared_ptr to
 // a const block), whose counts of what shares it are atomic (immer's memory policy as it comes, but for its list of free
 // nodes, which CMakeLists.txt turns off, as Immer.h explains: nothing turns its thread safety off, IMMER_NO_THREAD_SAFETY;
 // juce::String's and std::shared_ptr's are atomic too);
-// none is a juce::ValueTree, a juce::var that could hold an object, or a pointer into the song.
+// none is a tree, a juce::var that could hold an object, or a pointer into the song.
 #pragma once
 
 #include "model/base/internal/ChordLaneValue.h"
@@ -31,7 +31,7 @@
 #include "model/base/internal/TracksOutside.h"
 #include "model/base/internal/TracksValue.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 
@@ -80,29 +80,22 @@ SongState getSongState (const Song&);
 // As a project file's text (ElementSink.h: TextSink), written into the stream as the elements are made, with no tree between:
 // what a save writes, on its writer's thread. Any thread.
 void writeProjectText (juce::OutputStream&, const SongState&);
-// As a tree no one else holds (ElementSink.h: TreeSink), the same elements: what the versions, the comparisons and the tests
-// take. Any thread.
-juce::ValueTree writeSongTree (const SongState&);
 
-// One of the root's elements written whole from a state, as writeSongTree() writes it (its TRACKS with every track, its
-// TEMPOMAP with the map, its SECTIONS with the sections...): an invalid tree for one the state's root doesn't hold (a MIDILINKS
-// without links, a CHORDLANE not placed) or one that isn't the root's own place (LASTKEY, PIANOROLL and MERGING are the song's
-// own, written by writeSongTree() alone). What asks a part of the song whole that is one of them asks it here (a version's
-// MIDI links and sections compared with the song's: model/versions/ApplySong.cpp). Any thread.
-juce::ValueTree writeSongPart (const SongState&, const juce::Identifier& type);
+// One of the root's elements written whole from a state, as the model's own tree (ElementView.h: ElementTree), as
+// writeProjectText() writes it (its TRACKS with every track, its TEMPOMAP with the map, its SECTIONS with the sections...): an
+// invalid tree for one the state's root doesn't hold (a MIDILINKS without links, a CHORDLANE not placed) or one that isn't
+// the root's own place (LASTKEY, PIANOROLL and MERGING are the song's
+// own, written with the root alone). What asks a part of the song whole that is one of them asks it here (the tests' reference
+// of a version's MIDI links and sections compared with the song's: tests/ReferenceApply.cpp). Any thread.
+ElementTree writeSongPart (const SongState&, const juce::Identifier& type);
 
 // A state read from a song's elements as the loader made them consistent (model/project/internal/SongLoader.h), through any
-// view (ElementView.h: a Document's, a tree's), each area by its reader as the song holds it (the areas' readHeld<Area>In(), a
-// line each, in the order of the areas, the song's own first: each element read once, nothing changed), and its curves'
-// points given keys from 1 (CurveValues.h: PointValue; never saved nor compared). What a song is made of as it opens. Any
-// thread.
+// view (ElementView.h: a Document's, the model's own tree's), each area by its reader as the song holds it (the areas'
+// readHeld<Area>In(), a line each, in the order of the areas, the song's own first: each element read once, nothing
+// changed), and its curves' points given keys from 1 (CurveValues.h: PointValue; never saved nor compared). What a song is
+// made of as it opens. Any thread.
 template <ElementView View>
 SongState readSongElements (const View& consistent);
 extern template SongState readSongElements (const NodeView&);
-extern template SongState readSongElements (const TreeView&);
 extern template SongState readSongElements (const ElementTree&);
-
-// The same of a tree (the tests'; a version's song given the changes' worker as a tree, read on the history's thread:
-// model/versions/internal/ChangesWorker.h).
-SongState readSongTree (const juce::ValueTree& consistent);
 } // namespace phazite

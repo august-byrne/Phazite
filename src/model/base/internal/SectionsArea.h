@@ -10,7 +10,7 @@
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/WholeState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 #include <vector>
@@ -46,7 +46,6 @@ std::vector<SectionID> findSectionsChanged (const SectionsValue& before, const S
 template <ElementView View>
 void readHeldSectionsIn (const View& song, SongState&);
 extern template void readHeldSectionsIn (const NodeView&, SongState&);
-extern template void readHeldSectionsIn (const TreeView&, SongState&);
 extern template void readHeldSectionsIn (const ElementTree&, SongState&);
 
 // The largest ID the sections' area holds below schema::maxID (IDsHeld.h): each section's. 0 for none.

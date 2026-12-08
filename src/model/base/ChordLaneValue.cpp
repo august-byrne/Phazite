@@ -99,7 +99,6 @@ ChordLaneValue readHeldChordLane (const View& lane)
 }
 
 template ChordLaneValue readHeldChordLane (const NodeView&);
-template ChordLaneValue readHeldChordLane (const TreeView&);
 template ChordLaneValue readHeldChordLane (const ElementTree&);
 
 ChordLaneValue keepChordsApart (const ChordLaneValue& lane)
@@ -200,15 +199,7 @@ void writeChordLaneEntries (Sink& out, const ChordLaneValue& value)
                      });
 }
 
-void writeChordLane (const ChordLaneValue& value, juce::ValueTree& lane)
-{
-    jassert (lane.hasType (schema::CHORDLANE));
-    TreeSink into (lane);
-    writeChordLaneEntries (into, value);
-}
-
 template void writeChordLaneEntries (TextSink&, const ChordLaneValue&);
-template void writeChordLaneEntries (TreeSink&, const ChordLaneValue&);
 template void writeChordLaneEntries (VirtualSink&, const ChordLaneValue&);
 template void writeChordLaneEntries (ElementListSink&, const ChordLaneValue&);
 } // namespace phazite

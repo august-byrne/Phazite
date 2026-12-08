@@ -9,7 +9,7 @@
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/WholeState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 
@@ -40,6 +40,5 @@ struct SongValues::CurvesTeller final : ValueArea<SongCurves>::Listener
 template <ElementView View>
 void readHeldCurvesIn (const View& song, SongState&, std::uint64_t& nextPointKey);
 extern template void readHeldCurvesIn (const NodeView&, SongState&, std::uint64_t&);
-extern template void readHeldCurvesIn (const TreeView&, SongState&, std::uint64_t&);
 extern template void readHeldCurvesIn (const ElementTree&, SongState&, std::uint64_t&);
 } // namespace phazite

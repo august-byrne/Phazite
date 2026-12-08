@@ -407,7 +407,7 @@ TEST_CASE ("Tempo map value: entries at one beat keep the order they came in, re
     CHECK_FALSE (copy.isSameAs (value));
     CHECK (copy == value);
     CHECK (phazite::makeDefaultTempoMap() == phazite::readTempoMapValue (juce::ValueTree (schema::TEMPOMAP)));
-    CHECK (phazite::makeDefaultTempoMap() == phazite::readTempoMapValue ({}));
+    CHECK (phazite::makeDefaultTempoMap() == phazite::readTempoMapValue (juce::ValueTree()));
 }
 
 TEST_CASE ("Tempo map value: a merge's clash sets each property of a tempo and of a time signature as the element held it, "

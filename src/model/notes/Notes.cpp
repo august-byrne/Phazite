@@ -1150,7 +1150,7 @@ void scaleClipContent (Song& song, const std::vector<ClipID>& clips, double fact
 }
 
 //==============================================================================
-void makeClipNotesLike (Song& song, ClipID clip, const juce::ValueTree& otherClip)
+void makeClipNotesLike (Song& song, ClipID clip, const ElementTree& otherClip)
 {
     // The other's value, as one value of the clip's group: nothing where it holds that already.
     if (! isMidiClip (song, clip))

@@ -10,6 +10,7 @@
 #include "MergeAlike.h"
 #include "RandomEdits.h"
 #include "ReferenceDiff.h"
+#include "SongCheck.h"
 #include "TestSong.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
@@ -711,10 +712,20 @@ TEST_CASE ("A version whose song is no song (a track's piece, as another tool co
     REQUIRE (waitForVersionHistory (s.context));
     REQUIRE (phazite::getVersionHistory (s.context)->findVersion (notASong) != nullptr);
 
+    // The refused merge leaves the song as it was, and the undo history with no step of it.
+    const auto stateBefore = phazite::getSongState (*phazite::findSong (s.context));
+    const auto& undoHistory = phazite::findSong (s.context)->getHistory();
+    const auto doneBefore = undoHistory.countDone();
+    const auto aheadBefore = undoHistory.countAhead();
+    const auto undoNameBefore = undoHistory.getUndoName();
     CHECK_FALSE (finished (s.context, [&s] { return phazite::mergeBranch (s.context, "theirs"); }));
     CHECK (phazite::getReadingProblem (s.context).contains ("Nothing was merged"));
     CHECK (phazite::getReadingProblem (s.context).contains ("can't be read"));
     CHECK_FALSE (phazite::isMerging (s.context));
+    CHECK (findStateDifferences (stateBefore, phazite::getSongState (*phazite::findSong (s.context))).empty());
+    CHECK (undoHistory.countDone() == doneBefore);
+    CHECK (undoHistory.countAhead() == aheadBefore);
+    CHECK (undoHistory.getUndoName() == undoNameBefore);
 
     // A merge of it waiting in the song (as a song from anyone could hold one), from the song as it was at Second.
     auto song = phazite::test::copyWholeSong (*phazite::findSong (s.context));

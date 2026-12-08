@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <juce_events/juce_events.h>
 #include <memory>
 #include <optional>
 #include <utility>

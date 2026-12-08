@@ -104,20 +104,6 @@ namespace
                     each (*value);
     }
 
-    // A device's sounds as a SOUNDS element (those of the properties from `first` on, `count` of them): what the sounds'
-    // loaders take (DrumKit.h, Wavetables.h, SamplerSound.h).
-    juce::ValueTree makeSoundsElement (const DeviceValue& device, int first, int count)
-    {
-        const auto& properties = getSoundPropertiesOf (std::string_view (device.type.toRawUTF8()));
-        juce::ValueTree sounds (schema::SOUNDS);
-
-        for (auto i = first; i < first + count && i < (int) properties.size(); ++i)
-            if (const auto* sound = device.sounds.find ((std::uint16_t) i))
-                sounds.setProperty (properties[(size_t) i], *sound, nullptr);
-
-        return sounds;
-    }
-
     // A note's or a controller's MIDI channel, as the engine takes it: the song's 1 to 16 as 0 to 15.
     std::uint8_t toEngineChannel (int channel)
     {
@@ -2292,31 +2278,29 @@ void SongPlayer::loadSounds (engine::DeviceNode& node, const DeviceValue& device
     // What a drum sampler's pads, a synth's oscillators, a sampler and a reverb's Impulse space play: the song's SOUNDS name it as the
     // plug-in's state does.
     soundLoads.fetch_add (1, std::memory_order_relaxed);
-    const auto sounds =
-        makeSoundsElement (deviceState, 0, (int) getSoundPropertiesOf (std::string_view (deviceState.type.toRawUTF8())).size());
     auto& processor = node.getRunner().getProcessor();
     const auto type = node.getDeviceInfo().typeID;
 
     if (type == devices::DrumSampler::typeID)
         for (int pad = 0; pad < devices::DrumSampler::numPads; ++pad)
-            loadPadSound (static_cast<devices::DrumSampler&> (processor), song, sounds, pad);
+            loadPadSound (static_cast<devices::DrumSampler&> (processor), song, deviceState, pad);
 
     if (type == devices::Synth::typeID)
         for (int osc = 0; osc < devices::Synth::numOscillators; ++osc)
-            loadOscillatorTable (static_cast<devices::Synth&> (processor), song, sounds, osc);
+            loadOscillatorTable (static_cast<devices::Synth&> (processor), song, deviceState, osc);
 
     // A sampler's instrument the one loaded already (a session's loads, or a render's own), never read here.
     if (type == devices::Sampler::typeID)
     {
-        loadSamplerSound (static_cast<devices::Sampler&> (processor), song, sounds);
-        loadSamplerSlices (static_cast<devices::Sampler&> (processor), sounds);
+        loadSamplerSound (static_cast<devices::Sampler&> (processor), song, deviceState);
+        loadSamplerSlices (static_cast<devices::Sampler&> (processor), deviceState);
         giveInstrument (static_cast<devices::Sampler&> (processor),
                         findLoadedInstrument (song, getDeviceSound (deviceState, schema::samplerInstrument), false));
     }
 
     // The reverb's sound file, for its Impulse space.
     if (type == devices::Reverb::typeID)
-        loadReverbSound (static_cast<devices::Reverb&> (processor), song, sounds);
+        loadReverbSound (static_cast<devices::Reverb&> (processor), song, deviceState);
 }
 
 void SongPlayer::takeInstrument (const juce::File& file, std::shared_ptr<const devices::SamplerInstrument> instrument)
@@ -2735,21 +2719,8 @@ void SongPlayer::loadSoundsChanged (engine::DeviceNode& node, const DeviceValue&
 
     soundLoads.fetch_add (1, std::memory_order_relaxed);
 
-    // What a loader reads of the device's sounds, as an element made of the value after (those of the properties from `first`
-    // on, `count` of them), nothing of the song read: the loaders take a SOUNDS element (DrumKit.h, Wavetables.h,
-    // SamplerSound.h).
-    const auto& properties = getSoundPropertiesOf (std::string_view (now.type.toRawUTF8()));
-    const auto makeSounds = [&properties, &now] (int first, int count)
-    {
-        juce::ValueTree sounds (schema::SOUNDS);
-
-        for (auto i = first; i < first + count && i < (int) properties.size(); ++i)
-            if (const auto* sound = now.sounds.find ((std::uint16_t) i))
-                sounds.setProperty (properties[(size_t) i], *sound, nullptr);
-
-        return sounds;
-    };
-
+    // What a loader reads of the device's sounds: the value after, nothing of the song read (DrumKit.h, Wavetables.h,
+    // SamplerSound.h, ReverbSound.h).
     auto& processor = node.getRunner().getProcessor();
     const auto type = node.getDeviceInfo().typeID;
 
@@ -2765,7 +2736,7 @@ void SongPlayer::loadSoundsChanged (engine::DeviceNode& node, const DeviceValue&
 
         for (const auto pad : pads)
             if (juce::isPositiveAndBelow (pad, devices::DrumSampler::numPads))
-                loadPadSound (static_cast<devices::DrumSampler&> (processor), song, makeSounds (pad * perPad, perPad), pad);
+                loadPadSound (static_cast<devices::DrumSampler&> (processor), song, now, pad);
     }
 
     if (type == devices::Synth::typeID)
@@ -2777,19 +2748,17 @@ void SongPlayer::loadSoundsChanged (engine::DeviceNode& node, const DeviceValue&
 
         for (const auto osc : oscillators)
             if (juce::isPositiveAndBelow (osc, devices::Synth::numOscillators))
-                loadOscillatorTable (static_cast<devices::Synth&> (processor), song, makeSounds (osc * 2, 2), osc);
+                loadOscillatorTable (static_cast<devices::Synth&> (processor), song, now, osc);
     }
 
     // A sampler's sound and its file (and with them its slices), or its slices by hand alone, which change as they are
     // dragged, without reading its sound again.
     if (type == devices::Sampler::typeID)
     {
-        const auto sounds = makeSounds (0, (int) properties.size());
-
         if (indices.contains (0) || indices.contains (1))
-            loadSamplerSound (static_cast<devices::Sampler&> (processor), song, sounds);
+            loadSamplerSound (static_cast<devices::Sampler&> (processor), song, now);
 
-        loadSamplerSlices (static_cast<devices::Sampler&> (processor), sounds);
+        loadSamplerSlices (static_cast<devices::Sampler&> (processor), now);
 
         // Its instrument: the one loaded already, or none until it arrives (takeInstrument()).
         if (indices.contains (findSoundIndex (devices::Sampler::typeID, schema::samplerInstrument)))
@@ -2799,7 +2768,7 @@ void SongPlayer::loadSoundsChanged (engine::DeviceNode& node, const DeviceValue&
 
     // The reverb's sound file, for its Impulse space.
     if (type == devices::Reverb::typeID)
-        loadReverbSound (static_cast<devices::Reverb&> (processor), song, makeSounds (0, (int) properties.size()));
+        loadReverbSound (static_cast<devices::Reverb&> (processor), song, now);
 }
 
 //==============================================================================

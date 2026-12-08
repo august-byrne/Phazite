@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/MidiTap.h"
 
+#include <juce_events/juce_events.h>
+
 namespace phazite
 {
 MidiTap::MidiTap() = default;

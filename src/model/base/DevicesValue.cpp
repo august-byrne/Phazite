@@ -8,6 +8,7 @@
 #include "model/base/Numbers.h"
 #include "model/base/Song.h"
 #include "model/base/WholeFile.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/SavedValues.h"
 #include "model/base/internal/Schema.h"
@@ -392,7 +393,7 @@ namespace
         return device.hasType (schema::DEVICE) ? TrackID::fromRaw (readIDOf (device[schema::deviceSidechain])) : TrackID();
     }
 
-    float readDeviceMix (const TreeView& element)
+    float readDeviceMix (const ElementTree& element)
     {
         return element.hasType (schema::DEVICE) || element.hasType (schema::CONTAINER)
                    ? toFloat (readNumber (element[schema::deviceMix], 1.0))
@@ -411,17 +412,17 @@ namespace
         return container.hasType (schema::CONTAINER) && container[schema::containerInstrument].isOn();
     }
 
-    float readChainVolume (const TreeView& chain)
+    float readChainVolume (const ElementTree& chain)
     {
         return chain.hasType (schema::CHAIN) ? toFloat (readNumber (chain[schema::channelVolume], 0.0)) : 0.0f;
     }
 
-    float readChainPan (const TreeView& chain)
+    float readChainPan (const ElementTree& chain)
     {
         return chain.hasType (schema::CHAIN) ? toFloat (readNumber (chain[schema::channelPan], 0.0)) : 0.0f;
     }
 
-    std::optional<float> readChainCrossover (const TreeView& chain)
+    std::optional<float> readChainCrossover (const ElementTree& chain)
     {
         if (! chain.hasType (schema::CHAIN))
             return std::nullopt;
@@ -430,7 +431,7 @@ namespace
         return hertz.has_value() && std::isfinite (*hertz) ? std::optional<float> (toFloat (*hertz)) : std::nullopt;
     }
 
-    NoteRange readChainKeys (const TreeView& chain)
+    NoteRange readChainKeys (const ElementTree& chain)
     {
         if (! chain.hasType (schema::CHAIN))
             return allKeys;
@@ -438,7 +439,7 @@ namespace
         return { readWhole (chain[schema::chainLowKey], allKeys.low), readWhole (chain[schema::chainHighKey], allKeys.high) };
     }
 
-    NoteRange readChainVelocities (const TreeView& chain)
+    NoteRange readChainVelocities (const ElementTree& chain)
     {
         if (! chain.hasType (schema::CHAIN))
             return allVelocities;
@@ -542,8 +543,8 @@ namespace
         return value;
     }
 
-    // Each of an element's own properties as Phazite's writers write it (writeDeviceElement(): which, and when), given to
-    // `each` as its name and its value, in the writer's order: the one list of them, which the writer and the loader's rule
+    // Each of an element's own properties as Phazite's writers write it (writeDeviceElementTree(): which, and when), given to
+    // `each` as its name and its value, in the writer's order: the one list of them, which the writer and the held rule
     // (keepDeviceAsHeld()) both go by. Nothing allocated for a value of what the value holds (a text shares its own).
     template <typename Each>
     void forEachWrittenProperty (const DeviceValue& value, Each&& each)
@@ -636,7 +637,8 @@ namespace
     }
 
     // Whether the value covers a property of an element of a form (the top of DevicesValue.h): what the writer may write of
-    // it (forEachWrittenProperty()), which the loader's rule makes the element hold as the writer writes it, and nothing else.
+    // it (forEachWrittenProperty()), which the held rule (keepDeviceAsHeld()) makes the element hold as the writer writes it,
+    // and nothing else.
     bool isCovered (Form form, const juce::Identifier& property)
     {
         const auto isAmong = [&property] (std::initializer_list<const juce::Identifier*> list)
@@ -673,8 +675,8 @@ namespace
     }
 
     // Whether an element's own properties the value covers are those the writer writes of what it holds (held), each as the
-    // same text (SongText.h: isSameValue()), and no other: what the loader's rule leaves as it is. Nothing allocated.
-    bool holdsPropertiesAsWritten (const juce::ValueTree& element, const DeviceValue& held)
+    // same text (SongText.h: isSameValue()), and no other: what the held rule (keepDeviceAsHeld()) leaves as it is. Nothing allocated.
+    bool holdsPropertiesAsWritten (const ElementTree& element, const DeviceValue& held)
     {
         auto written = 0;
         auto same = true;
@@ -701,7 +703,7 @@ namespace
 
     // The element's own properties the value covers made those the writer writes of what it holds: each set where it is
     // another text, each the writer leaves out taken away; the others left as they are. Whether any changed.
-    bool keepPropertiesAsWritten (juce::ValueTree& element, const DeviceValue& held)
+    bool keepPropertiesAsWritten (ElementTree& element, const DeviceValue& held)
     {
         auto changed = false;
         std::vector<juce::Identifier> written;
@@ -714,7 +716,7 @@ namespace
                                     if (const auto* there = element.getPropertyPointer (property);
                                         there == nullptr || ! isSameValue (*there, value))
                                     {
-                                        element.setProperty (property, value, nullptr);
+                                        element.setProperty (property, value);
                                         changed = true;
                                     }
                                 });
@@ -725,7 +727,7 @@ namespace
 
             if (isCovered (held.form, property) && std::find (written.begin(), written.end(), property) == written.end())
             {
-                element.removeProperty (property, nullptr);
+                element.removeProperty (property);
                 changed = true;
             }
         }
@@ -737,7 +739,7 @@ namespace
     // a value of a parameter its type has, as the song holds it (SavedValues.h: readHeldSavedValue(): none at its default,
     // within its range...), written as the writer writes it (a choice by its name, any other by its number, compared as
     // text), at least one, and nothing else. Nothing allocated: a choice's name compared as it is, not made a text.
-    bool holdsValuesAsWritten (const juce::ValueTree& values, const devices::DeviceInfo& info)
+    bool holdsValuesAsWritten (const ElementTree& values, const devices::DeviceInfo& info)
     {
         if (values.getNumProperties() == 0 || values.getNumChildren() > 0)
             return false;
@@ -751,7 +753,7 @@ namespace
                 return false;
 
             const auto& parameter = info.parameters[(size_t) index];
-            const auto& saved = values[name];
+            const auto& saved = values.getValue (name);
             const auto held = readHeldSavedValue (parameter, saved);
 
             if (! held.has_value())
@@ -778,7 +780,7 @@ namespace
 
     // Whether one of Phazite's own devices' SOUNDS holds sounds as the writer writes them: each of a property its type has,
     // none empty, at least one, and nothing else. Nothing allocated.
-    bool holdsSoundsAsWritten (const juce::ValueTree& sounds, std::string_view typeID)
+    bool holdsSoundsAsWritten (const ElementTree& sounds, std::string_view typeID)
     {
         const auto* table = findSoundTable (typeID);
 
@@ -789,7 +791,8 @@ namespace
         {
             const auto name = sounds.getPropertyName (i);
 
-            if (table->indices.find (name.getCharPointer().getAddress()) == table->indices.end() || sounds[name].toString().isEmpty())
+            if (table->indices.find (name.getCharPointer().getAddress()) == table->indices.end()
+                || sounds.getValue (name).toString().isEmpty())
                 return false;
         }
 
@@ -798,7 +801,7 @@ namespace
 
     // Whether an element holds what another does, written as text: the same type, the same properties, each written the
     // same (SongText.h: isSameValue()), and the same children in the same order, each so.
-    bool isWrittenAs (const juce::ValueTree& element, const juce::ValueTree& written)
+    bool isWrittenAs (const ElementTree& element, const ElementTree& written)
     {
         if (element.getType() != written.getType() || element.getNumProperties() != written.getNumProperties()
             || element.getNumChildren() != written.getNumChildren())
@@ -809,7 +812,7 @@ namespace
             const auto name = written.getPropertyName (i);
             const auto* held = element.getPropertyPointer (name);
 
-            if (held == nullptr || ! isSameValue (*held, written[name]))
+            if (held == nullptr || ! isSameValue (*held, written.getValue (name)))
                 return false;
         }
 
@@ -1165,9 +1168,8 @@ std::optional<DeviceValue::Form> readDeviceForm (const View& element)
     return std::nullopt;
 }
 
-std::optional<DeviceValue> readDeviceValue (const juce::ValueTree& tree, const DevicePlace& place)
+std::optional<DeviceValue> readDeviceValue (const ElementTree& element, const DevicePlace& place)
 {
-    const TreeView element (tree);
     auto value = readIdentity (element, place);
 
     if (! value.has_value())
@@ -1283,30 +1285,30 @@ void writeDeviceSounds (Sink& out, const DeviceValue& value)
     }
 }
 
-juce::ValueTree writeDeviceElement (const DeviceValue& value)
+ElementTree writeDeviceElementTree (const DeviceValue& value)
 {
-    TreeSink sink;
-    sink.begin (getDeviceElementType (value));
-    writeDeviceProperties (sink, value);
-    writeDeviceSounds (sink, value);
-    sink.end();
-    return sink.take();
+    return writeElementTreeOf (
+        [&value] (VirtualSink& sink)
+        {
+            sink.begin (getDeviceElementType (value));
+            writeDeviceProperties (sink, value);
+            writeDeviceSounds (sink, value);
+            sink.end();
+        });
 }
 
 template void writeDeviceProperties (TextSink&, const DeviceValue&);
-template void writeDeviceProperties (TreeSink&, const DeviceValue&);
 template void writeDeviceProperties (VirtualSink&, const DeviceValue&);
 template void writeDeviceProperties (ElementListSink&, const DeviceValue&);
 template void writeDeviceSounds (TextSink&, const DeviceValue&);
-template void writeDeviceSounds (TreeSink&, const DeviceValue&);
 template void writeDeviceSounds (VirtualSink&, const DeviceValue&);
 template void writeDeviceSounds (ElementListSink&, const DeviceValue&);
 
-bool keepDeviceAsHeld (juce::ValueTree element)
+bool keepDeviceAsHeld (ElementTree element)
 {
     // Its own properties first, read without its values set by hand or its sounds (no map made), and rewritten only where
     // one isn't as the writer writes it.
-    const auto fields = readHeldFields (TreeView (element), {});
+    const auto fields = readHeldFields (element, {});
 
     if (! fields.has_value())
         return false;
@@ -1318,7 +1320,7 @@ bool keepDeviceAsHeld (juce::ValueTree element)
     {
         for (auto sounds = element.getChildWithName (schema::SOUNDS); sounds.isValid(); sounds = element.getChildWithName (schema::SOUNDS))
         {
-            element.removeChild (sounds, nullptr);
+            element.removeChild (sounds);
             changed = true;
         }
     }
@@ -1337,7 +1339,7 @@ bool keepDeviceAsHeld (juce::ValueTree element)
     // Read whole as readHeldFields() read it: one.
     if (const auto held = needsWriting ? readHeldDevice (element, readDevicePlace (element)) : std::nullopt; held.has_value())
     {
-        const auto written = writeDeviceElement (*held);
+        const auto written = writeDeviceElementTree (*held);
 
         for (const auto* type : { &schema::SOUNDS, &schema::VALUES })
         {
@@ -1348,9 +1350,9 @@ bool keepDeviceAsHeld (juce::ValueTree element)
                 continue;
 
             if (kept.isValid())
-                child.copyPropertiesAndChildrenFrom (kept, nullptr);
+                child.copyPropertiesAndChildrenFrom (kept);
             else
-                element.removeChild (child, nullptr);
+                element.removeChild (child);
 
             changed = true;
         }
@@ -1587,9 +1589,9 @@ DeviceID readDeviceElementID (const View& element)
                : DeviceID();
 }
 
-juce::String readDeviceType (const juce::ValueTree& device)
+juce::String readDeviceType (const ElementTree& device)
 {
-    return device.hasType (schema::DEVICE) ? device[schema::deviceType].toString() : juce::String();
+    return device.hasType (schema::DEVICE) ? device.getValue (schema::deviceType).toString() : juce::String();
 }
 
 template <ElementView View>
@@ -1616,39 +1618,26 @@ juce::String readDeviceElementName (const View& element)
 }
 
 template DevicePlace readDevicePlace (const NodeView&);
-template DevicePlace readDevicePlace (const TreeView&);
 template DevicePlace readDevicePlace (const ElementTree&);
 template std::optional<DeviceValue::Form> readDeviceForm (const NodeView&);
-template std::optional<DeviceValue::Form> readDeviceForm (const TreeView&);
 template std::optional<DeviceValue::Form> readDeviceForm (const ElementTree&);
 template std::optional<DeviceValue> readHeldDevice (const NodeView&, const DevicePlace&);
-template std::optional<DeviceValue> readHeldDevice (const TreeView&, const DevicePlace&);
 template std::optional<DeviceValue> readHeldDevice (const ElementTree&, const DevicePlace&);
 template std::optional<DeviceValue> readHeldDeviceFields (const NodeView&, const DevicePlace&);
-template std::optional<DeviceValue> readHeldDeviceFields (const TreeView&, const DevicePlace&);
 template std::optional<DeviceValue> readHeldDeviceFields (const ElementTree&, const DevicePlace&);
 template SongDevices readDevicesFields (const NodeView&);
-template SongDevices readDevicesFields (const TreeView&);
 template SongDevices readDevicesFields (const ElementTree&);
 template DeviceID readDeviceElementID (const NodeView&);
-template DeviceID readDeviceElementID (const TreeView&);
 template DeviceID readDeviceElementID (const ElementTree&);
 template PluginIdentity readPluginIdentity (const NodeView&);
-template PluginIdentity readPluginIdentity (const TreeView&);
 template PluginIdentity readPluginIdentity (const ElementTree&);
 template juce::String readDeviceElementName (const NodeView&);
-template juce::String readDeviceElementName (const TreeView&);
 template juce::String readDeviceElementName (const ElementTree&);
 
-juce::String readSoundsProperty (const juce::ValueTree& sounds, const juce::Identifier& property)
-{
-    return sounds.hasType (schema::SOUNDS) ? sounds[property].toString() : juce::String();
-}
-
-std::vector<DeviceID> readDeviceList (const juce::ValueTree& owner)
+std::vector<DeviceID> readDeviceList (const ElementTree& owner)
 {
     std::vector<DeviceID> ids;
-    const auto isListed = [&owner] (const juce::ValueTree& child)
+    const auto isListed = [&owner] (const ElementTree& child)
     {
         if (owner.hasType (schema::TRACK) || owner.hasType (schema::MASTER))
             return child.hasType (schema::DEVICE) || child.hasType (schema::CONTAINER);

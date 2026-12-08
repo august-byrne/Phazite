@@ -7,8 +7,10 @@
 // itself and back; and a version read without one of its pieces, a plug-in's state or a run of notes or points, as a damaged
 // store gives it, whose stand-ins leave what each held as the song has it, compared with the tree form given the tree the
 // store joins. Each change is one step, whose Undo gives the song as it was and whose Redo the song as the change left it;
-// every call here is undone and redone in both forms too (EveryApplyUndone).
+// every call here is undone and redone in both forms too (EveryApplyUndone). What the random songs' calls make is pinned
+// as golden numbers too (tests/golden/versions/applies.json), recorded while the comparison passed.
 #include "ApplyAlike.h"
+#include "GoldenFiles.h"
 #include "RandomEdits.h"
 #include "ReferenceApply.h"
 #include "ReferenceDiff.h"
@@ -61,6 +63,42 @@ juce::String writeText (const phazite::Song& song)
     return writeText (phazite::getSongState (song));
 }
 
+// The songs the random songs' case makes, pinned as golden numbers (tests/golden/versions/applies.json) while each call is
+// compared with the tree form's: for each change in order, what it was and the song after it (takeSongFingerprint():
+// GoldenFiles.h, the sounds' folder as $PROJECT). Recorded while a case holds one (Pinning).
+struct Pinned
+{
+    juce::File soundsFolder;
+    juce::StringArray lines;
+
+    void add (const juce::String& what, const phazite::Song& song)
+    {
+        const auto after = takeSongFingerprint (phazite::getSongState (song), soundsFolder);
+        lines.add ("    [ " + juce::JSON::toString (what) + ", " + juce::JSON::toString (after.sha256) + ", "
+                   + juce::String ((juce::uint64) after.length) + " ]");
+    }
+
+    // The golden file's text: what it is, then the changes.
+    juce::String write() const
+    {
+        return "{\n  \"about\": \"The songs ApplyAlikeTests.cpp's random songs are made like each other into, as golden numbers: for "
+               "each change, what it was and the song after it, its normalised text by the first 16 digits of its SHA-256 and its "
+               "length. Regenerate with PHAZITE_UPDATE_GOLDEN=1 (CLAUDE.md).\",\n  \"changes\": [\n"
+               + lines.joinIntoString (",\n") + "\n  ]\n}\n";
+    }
+};
+
+Pinned* pinning = nullptr;
+
+// What a case pins while it lasts.
+struct Pinning
+{
+    explicit Pinning (Pinned& pinned) { pinning = &pinned; }
+    ~Pinning() { pinning = nullptr; }
+    Pinning (const Pinning&) = delete;
+    Pinning& operator= (const Pinning&) = delete;
+};
+
 // A change made in one step of its own, compared with the tree form as every call is; then its Undo gives the song as it was,
 // and its Redo the song as the change left it.
 void checkStep (phazite::Song& song, const juce::String& what, const std::function<void()>& change)
@@ -75,6 +113,9 @@ void checkStep (phazite::Song& song, const juce::String& what, const std::functi
     }
 
     const auto after = writeSong (song, SongPart::undoable);
+
+    if (pinning != nullptr)
+        pinning->add (what, song);
 
     if (song.getHistory().countDone() == steps)
     {
@@ -259,12 +300,16 @@ struct RepresentativeProject
 };
 } // namespace
 
-TEST_CASE ("Applied as values: random songs that went on from each other are made like each other as the tree form makes them")
+// In the golden suite too: the songs these calls make are pinned as golden numbers (Pinned).
+TEST_CASE ("Applied as values: random songs that went on from each other are made like each other as the tree form makes them"
+           * doctest::test_suite ("golden"))
 {
     const EveryApplyUndone undone;
     TemporaryFolder sounds, cache;
     const auto comparedBefore = countAppliesCompared();
     const auto differingBefore = countAppliesDiffering();
+    Pinned pinned { sounds.folder, {} };
+    const Pinning pinningThem (pinned);
 
     for (int i = 0; i < 12; ++i)
     {
@@ -288,6 +333,10 @@ TEST_CASE ("Applied as values: random songs that went on from each other are mad
 
     CHECK (countAppliesCompared() > comparedBefore);
     CHECK (countAppliesDiffering() == differingBefore);
+
+    // And what they made, as the golden numbers pinned it.
+    checkGoldenText ("versions/applies.json", pinned.write(),
+                     [] (const juce::String& expected, const juce::String& actual) { return compareLines (expected, actual, 40); });
 }
 
 TEST_CASE ("Applied as values: the representative song, with its plug-ins, is made like random edits of itself and back as the "

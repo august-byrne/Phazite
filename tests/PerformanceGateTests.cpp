@@ -1879,10 +1879,10 @@ TEST_CASE ("Performance gate: the loader's rule for the devices allocates nothin
     phazite::writeProjectText (text, phazite::test::copyWholeSong (*opened));
     const auto xml = juce::parseXML (text.toString());
     REQUIRE (xml != nullptr);
-    const auto state = juce::ValueTree::fromXml (*xml);
+    const auto state = phazite::test::toElementTree (juce::ValueTree::fromXml (*xml)); // the model's own tree, as its rule takes
 
-    std::vector<juce::ValueTree> elements;
-    const std::function<void (const juce::ValueTree&)> collect = [&collect, &elements] (const juce::ValueTree& tree)
+    std::vector<phazite::ElementTree> elements;
+    const std::function<void (const phazite::ElementTree&)> collect = [&collect, &elements] (const phazite::ElementTree& tree)
     {
         for (const auto& child : tree)
         {
@@ -1920,7 +1920,7 @@ TEST_CASE ("Performance gate: the loader's rule for the devices allocates nothin
             for (const auto& element : elements)
                 if (const auto held = phazite::readHeldDevice (element, phazite::readDevicePlace (element));
                     held.has_value() && held->form == phazite::DeviceValue::Form::own)
-                    phazite::writeDeviceElement (*held);
+                    phazite::writeDeviceElementTree (*held);
         });
 
     MESSAGE ("The loader's rule over " << elements.size() << " devices, containers and chains: " << *allocations
@@ -1940,10 +1940,10 @@ TEST_CASE ("Performance gate: the loader's rule for the devices' store allocates
     // soloed), every DEVICE and CHAIN of it as it is read from its text.
     const auto xml = phazite::test::readXml (phazite::test::getGoldenFolder().getChildFile ("projects/representative.xml"));
     REQUIRE (xml != nullptr);
-    const auto state = juce::ValueTree::fromXml (*xml);
+    const auto state = phazite::test::toElementTree (juce::ValueTree::fromXml (*xml)); // the model's own tree, as its rule takes
 
-    std::vector<juce::ValueTree> elements;
-    const std::function<void (const juce::ValueTree&)> collect = [&collect, &elements] (const juce::ValueTree& tree)
+    std::vector<phazite::ElementTree> elements;
+    const std::function<void (const phazite::ElementTree&)> collect = [&collect, &elements] (const phazite::ElementTree& tree)
     {
         for (const auto& child : tree)
         {
@@ -2609,9 +2609,9 @@ TEST_CASE ("Performance gate: the loader's rule allocates nothing for a send Pha
     phazite::writeProjectText (text, phazite::test::copyWholeSong (*song));
     const auto xml = juce::parseXML (text.toString());
     REQUIRE (xml != nullptr);
-    const auto state = juce::ValueTree::fromXml (*xml);
-    std::vector<juce::ValueTree> elements;
-    const std::function<void (const juce::ValueTree&)> collect = [&collect, &elements] (const juce::ValueTree& tree)
+    const auto state = phazite::test::toElementTree (juce::ValueTree::fromXml (*xml)); // the model's own tree, as its rule takes
+    std::vector<phazite::ElementTree> elements;
+    const std::function<void (const phazite::ElementTree&)> collect = [&collect, &elements] (const phazite::ElementTree& tree)
     {
         for (const auto& child : tree)
         {
@@ -2952,28 +2952,29 @@ TEST_CASE ("Performance gate: what an edit and a save allocate grows as the song
                           [&]
                           {
                               juce::MemoryOutputStream text;
-                              phazite::writeProjectText (text, phazite::test::copyWholeSong (song));
+                              phazite::writeProjectText (text, phazite::getSongState (song));
                           })
                           .value_or (0);
         CHECK (phazite::test::holdsExactTrackOrder (song));
         return counts;
     };
 
-    // Measured (2026-11-19, Windows), 16 / 64 tracks: a note added with its new plan 3,779 / 13,229; a save 8,721 / 34,309;
-    // the song's text alone 6,431 / 25,534.
+    // Measured (2026-12-08, Windows, Debug), 16 / 64 tracks: a note added with its new plan 3,687 / 12,846; a save 134 / 267;
+    // the song's text alone 78 / 207 (a save and the text written straight from the song's state, with no tree between, a
+    // couple either way from run to run).
     const auto small = countsFor (16), big = countsFor (64); // four times the tracks
     MESSAGE ("Allocations, 16 tracks / 64 tracks: a note added with its new plan "
              << small.edit << " / " << big.edit << "; a save " << small.save << " / " << big.save << "; the song's text alone "
              << small.text << " / " << big.text);
 
-    // Four times the song: about four times the work (3.5 and 3.9 measured), and well short of the 16 times that work which
-    // grows as the square of the song makes.
+    // Four times the song: at most about four times the work (3.5 and 2.0 measured), and well short of the 16 times that work
+    // which grows as the square of the song makes.
     CAPTURE (small.plans);
     CAPTURE (big.plans);
     CHECK (big.edit < small.edit * 6);
     CHECK (big.save < small.save * 6);
 
-    // A save writes the song's text once, with what it keeps of the song beside it (1.34 times the text's allocations
+    // A save writes the song's text once, with what it keeps of the song beside it (1.29 times the text's allocations
     // measured): the text written twice would make it 2.3.
     CHECK (big.save * 4 < big.text * 7);
 }
@@ -4364,8 +4365,8 @@ TEST_CASE ("Performance gate: an edit has the versions compare the one track it 
     REQUIRE (phazite::test::waitForVersionHistory (s.context));
     REQUIRE (phazite::countChanges (phazite::test::withChangesIn (s.context)) == 0);
 
-    // The rounds compare on the history's thread: nothing compared on the message thread, and no tree of the song written there
-    // (WholeState.h: countSongTreesWritten()), which takes the song's state alone (ChangesWorker.cpp: take()).
+    // The rounds compare on the history's thread: nothing compared on the message thread, and no whole song written there into
+    // any sink (WholeState.h: countSongsWritten()), which takes the song's state alone (ChangesWorker.cpp: take()).
     struct Counts
     {
         juce::int64 compared, onMessageThread;
@@ -4375,7 +4376,7 @@ TEST_CASE ("Performance gate: an edit has the versions compare the one track it 
     const auto count = []
     {
         return Counts { phazite::ChangesWorker::countTracksCompared(), phazite::countElementsComparedOnMessageThread(),
-                        phazite::countSongTreesWritten().onMessageThread };
+                        phazite::countSongsWritten().onMessageThread };
     };
 
     // A version just saved of the song as it is: no changes, known without a round.
@@ -4761,9 +4762,9 @@ TEST_CASE ("Performance gate: a save, a save in the background, an autosave, a c
     // Each writes its file's text from the song's state as it is made (SongState.h: writeProjectText(), ElementSink.h:
     // TextSink), once each (countSongTextsWritten()), with no tree between, of the whole song or a part. Counted where the
     // save's path runs, so that nothing else can count by chance (the history's thread, its snapshots and the changes'
-    // rounds, make trees of their own meanwhile): the trees any TreeSink began on the message thread for a save made there
-    // (ElementSink.h: countTreesMadeOnThisThread()), and on the writers' threads for one made in the background
-    // (Project::countTreesMadeByWriters()).
+    // rounds, make trees of their own meanwhile): the trees the model's writers made on the message thread for a save made
+    // there (ElementTree.h: countTreesMadeOnThisThread(); the model keeps no juce::ValueTree), and on the writers' threads for
+    // one made in the background (Project::countTreesMadeByWriters()).
     phazite::test::TestSong s;
     const auto built = phazite::test::buildBenchmarkSong (s, 2, 4.0);
     auto& song = getSong (s);
@@ -4958,7 +4959,7 @@ TEST_CASE ("Performance gate: a song of 40 modulators and 200 automated paramete
 TEST_CASE ("Performance gate: a drawn lane of 10,000 points taken into the song's values as it opens makes far fewer allocations "
            "than points")
 {
-    // A song made of its file's state (SongState.h: readSongTree()) reads its
+    // A song made of its file's state (ElementTree.h: readElementTree()) reads its
     // file's curves into the curves' value (CurvesArea.h, readHeldCurves()), each point given a key, the points put into the
     // value's leaves many at a time.
     constexpr auto numPoints = 10000;
@@ -4975,9 +4976,10 @@ TEST_CASE ("Performance gate: a drawn lane of 10,000 points taken into the song'
     juce::ValueTree automation (phazite::schema::AUTOMATION);
     automation.appendChild (curve, nullptr);
     state.appendChild (automation, nullptr);
+    const auto tree = phazite::test::toElementTree (state); // the model's own tree, as its reader takes, made before counting
     phazite::Song::Ptr song;
     const auto allocations =
-        phazite::test::countAllocations ([&state, &song] { song = new phazite::Song (phazite::readSongTree (state)); });
+        phazite::test::countAllocations ([&tree, &song] { song = new phazite::Song (phazite::readElementTree (tree)); });
 
     if (! allocations.has_value())
         return; // nothing counted on this build
@@ -4986,7 +4988,7 @@ TEST_CASE ("Performance gate: a drawn lane of 10,000 points taken into the song'
 
     // Measured (2026-12-01, Windows, Debug): 1,443 allocations for 10,000 points, the state read and the song made of it (the
     // value's leaves and nodes, the other areas, the song's own parts); 1,338 on 2026-11-22 for the adoption alone, the song
-    // made before: fewer than one for five points.
+    // made before: fewer than one for five points. 1,514 on 2026-12-08, read from the model's own tree.
     MESSAGE ("Allocations: " << *allocations << " for " << numPoints << " points");
     CHECK (*allocations * 5 < numPoints);
 }
@@ -5658,14 +5660,14 @@ TEST_CASE ("Performance gate: the song whole taken as a value allocates nothing 
 
 TEST_CASE ("Performance gate: the song whole written from its state allocates no more than one and a half copies of its tree")
 {
-    // copyWholeSong() writes the song from its state alone (SongState.h: writeSongTree()), where it copied the song's tree, its
+    // The song's tree is written from its state alone (ElementTree.h: writeElementTree()), where it copied the song's tree, its
     // empty places, and wrote the state's values in (the old path, gone since the saved copy and the versions take states):
     // on the gates' song of 40 tracks, no more allocations than the tree it writes takes to copy whole, with room.
     phazite::test::TestSong s;
     phazite::test::buildBenchmarkSong (s, 40);
     const auto state = phazite::getSongState (getSong (s));
-    juce::ValueTree tree;
-    const auto written = phazite::test::countAllocations ([&] { tree = phazite::writeSongTree (state); });
+    phazite::ElementTree tree; // the model's own tree, which its writers make
+    const auto written = phazite::test::countAllocations ([&] { tree = phazite::writeElementTree (state); });
 
     if (! written.has_value())
         return; // nothing counted on this build
@@ -5673,7 +5675,8 @@ TEST_CASE ("Performance gate: the song whole written from its state allocates no
     // Against the least a tree of the same song can be made with, measured beside it on the same build, so that every system
     // whose allocations are counted checks one bound, whatever its allocator: the written tree copied whole, an allocation for
     // each element, its properties and its children, nothing else. Measured 2026-11-24 on MSVC's Debug build: 18,177 written,
-    // 18,330 copied (0.99 times; the old path made 18,578). Bound at one and a half times the copy, room for another system's
+    // 18,330 copied (0.99 times; the old path made 18,578), as juce::ValueTree; 2026-12-08, the model's own tree: 35,603
+    // written, 35,237 copied (1.01 times; 70,214 written while its lists grew a doubling at a time). Bound at one and a half times the copy, room for another system's
     // containers: the tree written once more, or copied after it is written, makes twice the copy or more, and fails.
     const auto copied = phazite::test::countAllocations ([&tree] { juce::ignoreUnused (tree.createCopy()); });
     REQUIRE (copied.has_value());
@@ -5753,8 +5756,8 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
     // What takes the song whole takes its state on the message thread (SongState.h: getSongState()) and writes its tree where
     // the work is done (the writer's thread of a save in the background and of an autosave: model/project/internal/
     // Project.h; the history's thread of a version, a branch's song left and a merge: model/versions/), or compares it there
-    // (the changes' rounds, which write no tree). Counted: whole songs written as trees on the message thread (WholeState.h:
-    // countSongTreesWritten()), around each, and what the changes' round compared there (SongDiff.h:
+    // (the changes' rounds, which write no tree). Counted: whole songs written on the message thread into any sink, a
+    // tree or a version's pieces (WholeState.h: countSongsWritten()), around each, and what the changes' round compared there (SongDiff.h:
     // countElementsComparedOnMessageThread()), none. What is left there: a save on the message thread (Project::save(), the
     // save a switch or a new branch asks: TestSong::save), which writes its file's text there, with no tree, once each
     // (countSongTextsWritten()), counted apart.
@@ -5772,7 +5775,7 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
         s.save (std::move (then));
     };
 
-    const auto onMessageThread = [] { return phazite::countSongTreesWritten().onMessageThread; };
+    const auto onMessageThread = [] { return phazite::countSongsWritten().onMessageThread; };
     const auto textsOnMessageThread = [] { return phazite::countSongTextsWritten().onMessageThread; };
     const auto splitsBefore = phazite::countSongsSplit().onMessageThread;
     auto volume = -1.0f;

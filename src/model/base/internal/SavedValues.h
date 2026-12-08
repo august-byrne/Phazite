@@ -36,7 +36,7 @@ std::optional<float> readHeldSavedValue (const devices::ParameterInfo&, const He
 
 // The same rule for a value as a writer has it: within its parameter's range and on its steps (devices::constrain()), none
 // for what is no finite number and for one at its default. The one rule for one value that readHeldSavedValue() reads by,
-// and so the loader (DevicesValue.h: keepDeviceAsHeld()), and that every writer of a device's values writes by
+// and so the song as it opens (DevicesValue.h: readHeldDevice()), and that every writer of a device's values writes by
 // (model/mixer/internal/Mixer.h: setDeviceValue(), setDevice() and the makers), so that what a writer writes is what the
 // song holds.
 std::optional<float> keepHeldValue (const devices::ParameterInfo&, float value);

@@ -294,4 +294,8 @@ template <ElementView View>
 juce::StringArray findAudioFilePaths (const View& song);
 extern template juce::StringArray findAudioFilePaths (const NodeView&);
 extern template juce::StringArray findAudioFilePaths (const ElementTree&);
+
+// The same of a song's state, read from its areas' values with no tree written (a save's version, the unused audio's look:
+// VersionHistory.cpp), each once, in no order: the paths its tree holds.
+juce::StringArray findAudioFilePaths (const SongState&);
 } // namespace phazite

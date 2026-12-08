@@ -235,13 +235,10 @@ SongCurves readHeldCurves (const View& automation, std::uint64_t& nextKey)
 }
 
 template ParameterRef readCurveParameter (const NodeView&);
-template ParameterRef readCurveParameter (const TreeView&);
 template ParameterRef readCurveParameter (const ElementTree&);
 template CurveValue readHeldCurve (const NodeView&, std::uint64_t*);
-template CurveValue readHeldCurve (const TreeView&, std::uint64_t*);
 template CurveValue readHeldCurve (const ElementTree&, std::uint64_t*);
 template SongCurves readHeldCurves (const NodeView&, std::uint64_t&);
-template SongCurves readHeldCurves (const TreeView&, std::uint64_t&);
 template SongCurves readHeldCurves (const ElementTree&, std::uint64_t&);
 
 std::uint64_t countCurvePointsRead() noexcept
@@ -280,22 +277,8 @@ void writeCurveEntries (Sink& out, const SongCurves& curves)
             writeCurve (out, parameter, *curve);
 }
 
-void writeCurveElement (const ParameterRef& parameter, const CurveValue& curve, juce::ValueTree& automation)
-{
-    jassert (automation.hasType (schema::AUTOMATION));
-    TreeSink into (automation);
-    writeCurve (into, parameter, curve);
-}
-
-void writeCurves (const SongCurves& curves, juce::ValueTree& automation)
-{
-    jassert (automation.hasType (schema::AUTOMATION));
-    TreeSink into (automation);
-    writeCurveEntries (into, curves);
-}
-
+template void writeCurve (VirtualSink&, const ParameterRef&, const CurveValue&);
 template void writeCurveEntries (TextSink&, const SongCurves&);
-template void writeCurveEntries (TreeSink&, const SongCurves&);
 template void writeCurveEntries (VirtualSink&, const SongCurves&);
 template void writeCurveEntries (ElementListSink&, const SongCurves&);
 } // namespace phazite

@@ -292,10 +292,10 @@ DeviceID duplicateChain (Song& song, DeviceID chain)
     if (! place.has_value() || ! canAddChain (song, place->container))
         return {};
 
-    // A copy of it, with what its plug-ins keep of their own (stored first), every item in it given a new ID in the order a
-    // copy of its element was given them (Schema.h: giveNewIDs()), its chain's first, and its parameters' automation and
-    // modulation copied, as a copy of a track keeps both; on a container split into bands, its band between its original's
-    // and the next. Its own items alone read whole (the chain and its devices), none of its channel's others.
+    // A copy of it, with what its plug-ins keep of their own (stored first), every item in it given a new ID in its element's
+    // order, depth first, as a track's copy gives them (TrackWriters.cpp: makeTrackCopies()), its chain's first, and its
+    // parameters' automation and modulation copied, as a copy of a track keeps both; on a container split into bands, its
+    // band between its original's and the next. Its own items alone read whole (the chain and its devices), none of its channel's others.
     const auto channel = getChannelOf (*place);
     song.storeDeviceStates (channel.getRaw());
     const auto values = readChainWhole (song, chain);

@@ -9,6 +9,7 @@
 #include "model/devices/internal/Parameters.h"
 #include "model/notes/internal/Notes.h"
 
+#include <juce_events/juce_events.h>
 #include <unordered_map>
 
 namespace phazite

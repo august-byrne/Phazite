@@ -13,6 +13,7 @@
 #include "model/base/internal/SongValues.h"
 
 #include <cstdint>
+#include <juce_events/juce_events.h>
 #include <optional>
 #include <set>
 #include <vector>

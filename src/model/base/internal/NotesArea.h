@@ -12,7 +12,7 @@
 #include "model/base/internal/ClipsValue.h"
 #include "model/base/internal/SongValues.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 
@@ -45,7 +45,6 @@ const ClipNotes* findGroupNotes (const SongClips& clips, const NotesByClip& note
 template <ElementView View>
 void takeClipNotes (NotesByClip& notes, const SongClips& clips, const ClipValue& clip, const View& element);
 extern template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const NodeView&);
-extern template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const TreeView&);
 extern template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const ElementTree&);
 
 // The largest ID the notes' area holds below schema::maxID (IDsHeld.h): each note's ID (an alias group's clips hold one

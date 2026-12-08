@@ -10,16 +10,24 @@
 #include "TestSongOwn.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
+#include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
+#include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/SongText.h"
+#include "model/commands/internal/Undo.h"
+#include "model/devices/internal/DrumKit.h"
+#include "model/devices/internal/SamplerSound.h"
+#include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
 #include "model/project/internal/Project.h"
+#include "model/project/internal/ProjectContext.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/ApplySong.h"
 #include "model/versions/internal/SongDiff.h"
@@ -30,6 +38,7 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
+#include <set>
 
 #include <juce_core/juce_core.h>
 #include <juce_cryptography/juce_cryptography.h>
@@ -654,6 +663,54 @@ TEST_CASE ("The audio files a song plays are found in its clips and its devices'
     CHECK (paths.size() == 2);
 }
 
+TEST_CASE ("The audio files found in a song's state are those found in its tree, each once")
+{
+    // As a save's version and the unused audio's look find them (VersionHistory.cpp), from the state with no tree written: an
+    // audio clip's file and its alias's, a drum sampler's pad's on a track (among the default kit's factory sounds, which are no
+    // files) and a sampler's in an instrument container's chain; then the song with the clip and its alias taken out.
+    phazite::test::TestSong s;
+    auto* found = phazite::findSong (s.context);
+    REQUIRE (found != nullptr);
+    auto& song = *found;
+    const auto drumsTrack = s.addTrack ("Drums"), keysTrack = s.addTrack ("Keys"), vocalTrack = s.addTrack ("Vocal");
+    const auto drums = s.setInstrument (drumsTrack, phazite::devices::DrumSampler::typeID);
+    const auto clip = s.addAudioClip (vocalTrack, writeSound (s.getSoundsFolder().getChildFile ("Vocal.wav"), 0.1), 0.0);
+    const auto kick = writeSound (s.getSoundsFolder().getChildFile ("Kick.wav"), 0.1);
+    const auto pluck = writeSound (s.getSoundsFolder().getChildFile ("Pluck.wav"), 0.1);
+
+    {
+        const phazite::UndoStep step (song, "Sounds");
+        REQUIRE (phazite::setPadSound (song, drums, 36, kick));
+        const auto container = phazite::addInstrumentContainer (song, keysTrack);
+        REQUIRE (container.isValid());
+        const auto sampler =
+            phazite::test::addOwnDeviceToChain (song, phazite::getChains (song, container).front(), phazite::devices::Sampler::typeID);
+        REQUIRE (phazite::setSampleFile (song, sampler, pluck));
+        REQUIRE (! phazite::copyClips (song, { clip }, true).empty());
+    }
+
+    const auto asSet = [] (const juce::StringArray& paths) { return std::set<juce::String> (paths.begin(), paths.end()); };
+    const auto check = [&asSet, &song]
+    {
+        const auto state = phazite::getSongState (song);
+        const auto fromState = phazite::findAudioFilePaths (state);
+        const auto fromTree = phazite::findAudioFilePaths (phazite::writeElementTree (state));
+        CHECK (asSet (fromState) == asSet (fromTree));
+        CHECK (fromState.size() == (int) asSet (fromState).size()); // each once
+        return fromState;
+    };
+
+    const auto all = check();
+    CHECK (all.size() == 3);
+
+    {
+        const phazite::UndoStep step (song, "Take Out");
+        phazite::deleteClips (song, phazite::getAliasClips (song, clip), false);
+    }
+
+    CHECK (check().size() == 2);
+}
+
 namespace
 {
 // A pack's bytes as PieceStore.h lays them out: where its index starts, and how many entries it has, each of 56 bytes.
@@ -1153,8 +1210,10 @@ TEST_CASE ("A join copies every piece of the packs it rewrites from a copy it re
 namespace
 {
 // What the store's writers of its small records must escape or carry as it is: both quotes, an ampersand, both angle brackets,
-// a line's end, a tab, and text past ASCII of two, three and four bytes.
-const juce::String awkwardText (juce::CharPointer_UTF8 ("Say \"hi\" & 'bye' <now> >\nthen\ttab \xc3\xa9 \xe9\x9f\xb3 \xf0\x9d\x84\x9e"));
+// a line's end (alone and after a carriage return), a tab, the delete character, and text past ASCII of two, three and four
+// bytes.
+const juce::String
+    awkwardText (juce::CharPointer_UTF8 ("Say \"hi\" & 'bye' <now> >\nthen\ttab \r\nback \x7f del \xc3\xa9 \xe9\x9f\xb3 \xf0\x9d\x84\x9e"));
 
 // A record's file as the store wrote it before its records were written without juce::ValueTree: the same record as a
 // juce::ValueTree, its XML text in XmlElement's default format (toXmlString(), as the store's toText() took it from

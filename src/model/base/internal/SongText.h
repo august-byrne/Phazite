@@ -9,7 +9,7 @@
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Held.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <array>
 #include <optional>
@@ -60,7 +60,6 @@ std::optional<double> readValueNumber (const juce::var&);
 // ClipsValue.h).
 double readDescribed (const Held& held, const schema::PropertyDescription&);
 double readDescribed (const juce::var& held, const schema::PropertyDescription&);
-double readDescribed (const juce::ValueTree& element, const schema::PropertyDescription&);
 
 template <ElementView View>
 double readDescribed (const View& element, const schema::PropertyDescription& property)
@@ -107,16 +106,10 @@ void appendEscaped (std::string&, const juce::String&); // the same, appended to
 // An element's properties as text, in the order of their names (the bytes of their UTF-8, which for Phazite's names is
 // their alphabetical order).
 using PropertyTexts = std::vector<std::pair<juce::String, juce::String>>;
-PropertyTexts getPropertyTexts (const juce::ValueTree&);
 void sortByName (PropertyTexts&);
 
 // An element's start tag, "<TYPE" with its properties, as a version's piece writes it: on one line, a space before each
 // property. The caller ends it ("/>" or ">").
 void writeStartTag (juce::OutputStream&, const juce::String& type, const PropertyTexts& sortedProperties);
-
-// An element and everything in it as a project file holds it: an XML declaration, then each element on a line of its own,
-// indented two spaces a level; each property on a line of its own, the first beside the element's type and the others
-// under it; lines ending in a line feed.
-void writeProjectText (juce::OutputStream&, const juce::ValueTree&);
 
 } // namespace phazite

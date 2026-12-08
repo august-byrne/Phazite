@@ -2,7 +2,7 @@
 // What hears the song's tracks, folders, returns and master change hears it from one place (model/base/internal/SongValues.h:
 // Listener::tracksChanged(), trackSwitchesChanged(), tracksViewChanged()), by their IDs. For each edit of tracks made through
 // the model, its Undo and its Redo, the listener is told every track that differs before and after, compared as values
-// (getTracksValue(), and the switches and the view read from a whole copy: SongState.h, readSongTree(); the readers,
+// (getTracksValue(), and the switches and the view read from a whole copy: TreeForm.h, readSongTree(); the readers,
 // independent of what tells it), with its folder and its place before and after, at least the parts that differ and its value
 // after as the readers read it; one told that doesn't differ was taken out and came back; every list whose tracks came in
 // another order; each switch that differs of a track the song holds before and after; each track whose view differs; and the

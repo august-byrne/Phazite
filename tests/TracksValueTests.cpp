@@ -1233,8 +1233,11 @@ TEST_CASE ("Tracks' values gate: the loader's rules allocate nothing for the tra
 
     const auto opened = phazite::makeSong (phazite::test::copyWholeSong (made));
     REQUIRE (opened != nullptr);
-    const auto state = parse (writeText (phazite::test::copyWholeSong (*opened)));
-    const auto elements = findTrackElements (state);
+    // The model's own tree of it, as its rules take: each TRACK, then the MASTER.
+    const auto state = phazite::test::toElementTree (parse (writeText (phazite::test::copyWholeSong (*opened))));
+    auto elements = phazite::listTrackElements (state);
+    elements.push_back (state.getChildWithName (schema::MASTER));
+    REQUIRE (elements.back().isValid());
     REQUIRE (elements.size() > 40);
 
     auto changed = false;

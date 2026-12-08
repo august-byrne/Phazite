@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An element of the song's file's form, read through a view, the same whatever holds it: a Document's element (NodeView, over
-// what Phazite's reader read: XmlReader.h), or a juce::ValueTree's (TreeView: the versions' working form, the tests'). Each
+// what Phazite's reader read: XmlReader.h), or the model's own tree's (ElementTree, below: what the versions merge in). Each
 // area's reader is written once against a view (ElementView, a template instantiated for both), so that a song read from its
 // file and one read from a tree are read by the same rules. NodeRef is a Document's element the loader's passes change
 // (model/project/internal/SongLoader.h). Any thread; a view is valid as long as what it views, unchanged but by its NodeRef.
@@ -10,7 +10,7 @@
 #include "model/base/internal/SchemaDescription.h"
 #include "model/base/internal/XmlReader.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <concepts>
 #include <cstdint>
@@ -164,92 +164,6 @@ protected:
 };
 
 //==============================================================================
-// A juce::ValueTree's element: a reference to the tree, which outlives it.
-class TreeView
-{
-public:
-    TreeView() noexcept = default;
-    explicit TreeView (const juce::ValueTree& t) noexcept
-        : tree (t)
-    {
-    }
-
-    bool isValid() const noexcept { return tree.isValid(); }
-    bool hasType (const schema::Element& type) const noexcept { return tree.hasType (type); }
-    bool hasType (const juce::Identifier& type) const noexcept { return tree.hasType (type); }
-    juce::Identifier getType() const noexcept { return tree.getType(); }
-    std::string_view getTypeName() const noexcept { return textOf (tree.getType()); }
-    bool isKnown() const;
-
-    Held operator[] (const schema::Name& name) const noexcept { return Held::ofVar (tree[name.getName()]); }
-    Held operator[] (const juce::Identifier& name) const noexcept { return Held::ofVar (tree[name]); }
-    Held find (std::string_view text) const;
-    bool hasProperty (const schema::Name& name) const noexcept { return tree.hasProperty (name.getName()); }
-    bool hasProperty (const juce::Identifier& name) const noexcept { return tree.hasProperty (name); }
-
-    int getNumProperties() const noexcept { return tree.getNumProperties(); }
-    std::string_view getPropertyNameText (int i) const noexcept { return textOf (tree.getPropertyName (i)); }
-    xml::NameID getPropertyNameID (int i) const noexcept { return schema::findNameID (tree.getPropertyName (i)); }
-    juce::Identifier getPropertyName (int i) const noexcept { return tree.getPropertyName (i); }
-    Held getProperty (int i) const noexcept { return Held::ofVar (tree[tree.getPropertyName (i)]); }
-
-    TreeView getParent() const noexcept { return TreeView (tree.getParent()); }
-    TreeView getChildWithName (const schema::Element& type) const noexcept { return TreeView (tree.getChildWithName (type)); }
-    int getNumChildren() const noexcept { return tree.getNumChildren(); }
-    bool hasChildren() const noexcept { return tree.getNumChildren() > 0; }
-
-    class Iterator
-    {
-    public:
-        using iterator_category = std::forward_iterator_tag;
-        using value_type = TreeView;
-        using difference_type = std::ptrdiff_t;
-        using pointer = void;
-        using reference = TreeView;
-
-        Iterator() noexcept = default;
-        Iterator (const juce::ValueTree& t, int i) noexcept
-            : tree (&t),
-              index (i)
-        {
-        }
-
-        TreeView operator*() const noexcept { return TreeView (tree->getChild (index)); }
-        Iterator& operator++() noexcept
-        {
-            ++index;
-            return *this;
-        }
-        Iterator operator++ (int) noexcept
-        {
-            auto was = *this;
-            ++index;
-            return was;
-        }
-        bool operator== (const Iterator& other) const noexcept { return index == other.index; }
-        bool operator!= (const Iterator& other) const noexcept { return index != other.index; }
-
-    private:
-        const juce::ValueTree* tree = nullptr;
-        int index = 0;
-    };
-
-    Iterator begin() const noexcept { return { tree, 0 }; }
-    Iterator end() const noexcept { return { tree, tree.getNumChildren() }; }
-
-    const juce::ValueTree& getTree() const noexcept { return tree; }
-
-private:
-    juce::ValueTree tree;
-
-    static std::string_view textOf (const juce::Identifier& name) noexcept
-    {
-        const auto* text = name.getCharPointer().getAddress();
-        return text != nullptr ? std::string_view (text, std::strlen (text)) : std::string_view();
-    }
-};
-
-//==============================================================================
 // An element of the song's file's form and everything in it, held by Phazite itself and changed in place: what the versions
 // merge three songs in and a merge's clash keeps (model/versions/internal/SongMerge.h), each written from its state by the
 // song's writers (ElementTree.h: writeElementTree()) and the merged one read back into a state by the song's readers
@@ -359,13 +273,13 @@ public:
     void removeChild (int index);
     void moveChild (int currentIndex, int newIndex);
 
-    // Its properties and children those of another, copies of its children (as juce::ValueTree::copyPropertiesAndChildrenFrom()).
+    // Its properties and children those of another: the other's properties, and copies of its children, in their order.
     void copyPropertiesAndChildrenFrom (const ElementTree& source);
 
     // A copy of it and everything in it, with no parent.
     ElementTree createCopy() const;
 
-    // Whether two elements hold the same: as juce::ValueTree::isEquivalentTo() tells (ElementView.h: isEquivalent()).
+    // Whether two elements hold the same (isEquivalent(), below).
     bool isEquivalentTo (const ElementTree& other) const;
 
 private:
@@ -463,7 +377,7 @@ private:
     Held toHeld (const juce::var& value);
 };
 
-// Whether two elements are the same as juce::ValueTree::isEquivalentTo() tells: the same type, the same properties (each the
+// Whether two elements are the same: the same type, the same properties (each the
 // same juce::var), and the same children in the same order, each so.
 template <ElementView View>
 bool isEquivalent (const View& a, const View& b)

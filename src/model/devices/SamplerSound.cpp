@@ -63,15 +63,10 @@ namespace
         return device != nullptr && isSampler (*device) ? *device : DeviceValue();
     }
 
-    // A sampler's sound by its property, from its value or from a SOUNDS element (what the sampler's loader takes).
+    // A sampler's sound by its property, from its value (what the sampler's loader takes too).
     juce::String readSoundText (const DeviceValue& device, const juce::Identifier& property)
     {
         return getDeviceSound (device, property);
-    }
-
-    juce::String readSoundText (const juce::ValueTree& sounds, const juce::Identifier& property)
-    {
-        return readSoundsProperty (sounds, property);
     }
 
     template <typename Sounds>
@@ -537,7 +532,7 @@ ClipID writeSliceNotes (Song& song, DeviceID id, Selection* selection)
     return clip;
 }
 
-void loadSamplerSound (Sampler& sampler, const Song& song, const juce::ValueTree& sounds)
+void loadSamplerSound (Sampler& sampler, const Song& song, const DeviceValue& sounds)
 {
     // A file that is gone or can't be read leaves it with its factory sound.
     if (const auto file = getSampleFile (song, sounds); file.existsAsFile())
@@ -552,9 +547,9 @@ void loadSamplerSound (Sampler& sampler, const Song& song, const juce::ValueTree
     sampler.setSound (devices::getFactorySample (getFactoryIndex (sounds)));
 }
 
-void loadSamplerSlices (Sampler& sampler, const juce::ValueTree& sounds)
+void loadSamplerSlices (Sampler& sampler, const DeviceValue& sounds)
 {
-    if (readSoundsProperty (sounds, schema::samplerSlices).isEmpty() && readSoundsProperty (sounds, schema::samplerSlicesRemoved).isEmpty())
+    if (readSoundText (sounds, schema::samplerSlices).isEmpty() && readSoundText (sounds, schema::samplerSlicesRemoved).isEmpty())
     {
         sampler.setManualSlices (nullptr);
         return;

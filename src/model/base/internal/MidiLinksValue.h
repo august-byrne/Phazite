@@ -16,7 +16,6 @@
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <cstdint>
 #include <optional>
@@ -56,26 +55,14 @@ struct MidiLinksValue
 template <ElementView View>
 MidiLinksValue readMidiLinksValue (const View& midiLinksElement);
 extern template MidiLinksValue readMidiLinksValue (const NodeView&);
-extern template MidiLinksValue readMidiLinksValue (const TreeView&);
 extern template MidiLinksValue readMidiLinksValue (const ElementTree&);
-
-inline MidiLinksValue readMidiLinksValue (const juce::ValueTree& midiLinksElement)
-{
-    return readMidiLinksValue (TreeView (midiLinksElement));
-}
 
 // One link read so from its MIDILINK element: for what reads a link's element before the song is made of it (the loader:
 // model/project/internal/SongLoader.h, makeDocumentConsistent()).
 template <ElementView View>
 MidiLinkEntry readMidiLinkEntry (const View& midiLinkElement);
 extern template MidiLinkEntry readMidiLinkEntry (const NodeView&);
-extern template MidiLinkEntry readMidiLinkEntry (const TreeView&);
 extern template MidiLinkEntry readMidiLinkEntry (const ElementTree&);
-
-inline MidiLinkEntry readMidiLinkEntry (const juce::ValueTree& midiLinkElement)
-{
-    return readMidiLinkEntry (TreeView (midiLinkElement));
-}
 
 // The song's links read from a MIDILINKS as the song holds them (a song made of a file's state, SongState.h:
 // readSongElements(); a version's links and a merge's choice, MidiLinksArea.h): each MIDILINK child in the element's
@@ -87,25 +74,13 @@ inline MidiLinkEntry readMidiLinkEntry (const juce::ValueTree& midiLinkElement)
 template <ElementView View>
 MidiLinksValue readHeldMidiLinks (const View& midiLinksElement);
 extern template MidiLinksValue readHeldMidiLinks (const NodeView&);
-extern template MidiLinksValue readHeldMidiLinks (const TreeView&);
 extern template MidiLinksValue readHeldMidiLinks (const ElementTree&);
-
-inline MidiLinksValue readHeldMidiLinks (const juce::ValueTree& midiLinksElement)
-{
-    return readHeldMidiLinks (TreeView (midiLinksElement));
-}
 
 // One link read so from its MIDILINK element (readHeldMidiLinks()): none where it is no link the song can hold.
 template <ElementView View>
 std::optional<MidiLinkEntry> readHeldMidiLink (const View& midiLinkElement);
 extern template std::optional<MidiLinkEntry> readHeldMidiLink (const NodeView&);
-extern template std::optional<MidiLinkEntry> readHeldMidiLink (const TreeView&);
 extern template std::optional<MidiLinkEntry> readHeldMidiLink (const ElementTree&);
-
-inline std::optional<MidiLinkEntry> readHeldMidiLink (const juce::ValueTree& midiLinkElement)
-{
-    return readHeldMidiLink (TreeView (midiLinkElement));
-}
 
 // One link of each controller (its channel and its number) and one of each parameter (its device's ID and its text, as the
 // link holds them): of two, the first in the value's order stays, the other goes. The one rule for both the song's value
@@ -119,16 +94,12 @@ MidiLinksValue keepOneLinkEach (const MidiLinksValue&);
 bool holdsOneLinkEach (const MidiLinksValue&);
 
 // A link as a MIDILINK element, as the MIDI links' code writes one: its channel, its number, its device's ID as text ("1042")
-// and its parameter. And the song's links appended to a MIDILINKS element (a copy of the song's, emptied, outside any song:
-// WholeState.h), each so, in their order.
-juce::ValueTree writeMidiLinkElement (const MidiLinkEntry&);
-void writeMidiLinks (const MidiLinksValue&, juce::ValueTree& midiLinksCopy);
-
-// The same into any sink (ElementSink.h), in the MIDILINKS begun last.
+// and its parameter, as the model's own tree (ElementTree.h). And the song's links, each so, in their order, into any sink
+// (ElementSink.h), in the MIDILINKS begun last.
+ElementTree writeMidiLinkElement (const MidiLinkEntry&);
 template <ElementSink Sink>
 void writeMidiLinkEntries (Sink&, const MidiLinksValue&);
 extern template void writeMidiLinkEntries (TextSink&, const MidiLinksValue&);
-extern template void writeMidiLinkEntries (TreeSink&, const MidiLinksValue&);
 extern template void writeMidiLinkEntries (VirtualSink&, const MidiLinksValue&);
 extern template void writeMidiLinkEntries (ElementListSink&, const MidiLinksValue&);
 } // namespace phazite

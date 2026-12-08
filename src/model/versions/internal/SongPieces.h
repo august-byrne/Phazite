@@ -3,7 +3,7 @@
 // named by the SHA-256 of what it holds, so that a version stores only the pieces no version before it has. Its tracks,
 // clips, devices, containers and curves are pieces of their own, a clip's many notes and a curve's many points are in
 // runs, each a piece, and a property whose value is bytes (a plug-in's state) is a piece of its own, in its bytes
-// (schema::isPieceOfItsOwn(), goesInRuns(), isBytesProperty()). Each piece is the element's text as SongText.h writes it,
+// (schema::isPieceOfItsOwn(), goesInRuns(), getBytesProperties()). Each piece is the element's text as SongText.h writes it,
 // on one line. The same song always makes the same pieces, and joined again they make the song as it was, its children in
 // their order. Plain functions of states, the model's own trees (ElementTree.h) and bytes, for any thread, of a tree no other
 // thread uses meanwhile.

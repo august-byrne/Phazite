@@ -24,7 +24,7 @@
 #include "model/base/internal/MapChanges.h"
 #include "model/base/internal/ValueArea.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -101,7 +101,7 @@ bool holdsSwitchesOf (const TrackSwitches&, std::uint64_t key);
 // doesn't; an automation mode by its word, none (read) for none and any other word. A TRACK's four, the MASTER's mode. Nothing
 // for any other element, nor for a track without an ID. Called by the song's check (tests/SongCheck.cpp) and the tests alone,
 // against readHeldSwitchesOf().
-void readSwitchesOf (const juce::ValueTree& trackOrMaster, TrackSwitches&);
+void readSwitchesOf (const ElementTree& trackOrMaster, TrackSwitches&);
 
 // The same as the song holds it: what enters the switches (from the tracks' switch on): a track's ID one the song can count
 // on from (more than 0, below schema::maxID), else nothing read; each switch and the mode as readSwitchesOf() reads them
@@ -109,38 +109,30 @@ void readSwitchesOf (const juce::ValueTree& trackOrMaster, TrackSwitches&);
 template <ElementView View>
 void readHeldSwitchesOf (const View& trackOrMaster, TrackSwitches&);
 extern template void readHeldSwitchesOf (const NodeView&, TrackSwitches&);
-extern template void readHeldSwitchesOf (const TreeView&, TrackSwitches&);
 extern template void readHeldSwitchesOf (const ElementTree&, TrackSwitches&);
-
-inline void readHeldSwitchesOf (const juce::ValueTree& trackOrMaster, TrackSwitches& switches)
-{
-    readHeldSwitchesOf (TreeView (trackOrMaster), switches);
-}
 
 // The switches' entries of one track (by its ID) or of the master (by 0) written into its element, which holds none of
 // them, as Phazite's writers write them (model/arrangement/Tracks.cpp: setTrackMuted(), setTrackSoloed();
 // model/mixer/Freeze.cpp: freezeFromFile(); model/automation/Automation.cpp: setAutomationMode()): a TRACK's mute, solo and
 // frozen switch each only while on, as true, its mode as its word but for read; the MASTER's mode.
-void writeSwitchesInto (juce::ValueTree& trackOrMaster, const TrackSwitches&);
 void writeSwitchesInto (ElementTree& trackOrMaster, const TrackSwitches&);
 
 // The same into any sink (ElementSink.h), in the element begun last: a track's by its ID (track), the master's under 0.
 template <ElementSink Sink>
 void writeSwitches (Sink&, const TrackSwitches&, std::uint64_t key, bool track);
 extern template void writeSwitches (TextSink&, const TrackSwitches&, std::uint64_t, bool);
-extern template void writeSwitches (TreeSink&, const TrackSwitches&, std::uint64_t, bool);
 extern template void writeSwitches (VirtualSink&, const TrackSwitches&, std::uint64_t, bool);
 extern template void writeSwitches (PropertySink&, const TrackSwitches&, std::uint64_t, bool);
 
 // The element's switches made as writeSwitchesInto() writes what readHeldSwitchesOf() reads of it: each set where it holds
 // another text, each the writer leaves out taken away (a switch written off: mute="0"). The rest as it is. Nothing for an
-// element whose switches are so already, and no allocation then. Whether it changed. The loader's, with keepTrackAsHeld()
-// (TracksValue.h) and keepViewAsHeld() (TracksOutside.h).
-bool keepSwitchesAsHeld (juce::ValueTree trackOrMaster);
+// element whose switches are so already, and no allocation then. Whether it changed. For the tests' tree form alone, with
+// keepTrackAsHeld() (TracksValue.h) and keepViewAsHeld() (TracksOutside.h): tests/TestSongTrees.cpp, makeConsistent(). The
+// loader keeps no element: it reads a file's as the song holds it (readHeldSwitchesOf()).
+bool keepSwitchesAsHeld (ElementTree trackOrMaster);
 
 // Whether a property of a TRACK or the MASTER is one of the switches' on its type (a merge's clash on one:
 // model/arrangement/Tracks.cpp, chooseTrackClash()).
-bool isSwitchProperty (const juce::ValueTree& trackOrMaster, const juce::Identifier& property);
 bool isSwitchProperty (const ElementTree& trackOrMaster, const juce::Identifier& property);
 
 // One switch of one element as readSwitchesOf() reads it, without reading the others: what the conversion reads each with. A
@@ -154,35 +146,12 @@ bool readTrackFrozen (const View& element);
 template <ElementView View>
 std::optional<SavedAutomationMode> readSavedAutomationMode (const View& element);
 extern template bool readTrackMute (const NodeView&);
-extern template bool readTrackMute (const TreeView&);
 extern template bool readTrackMute (const ElementTree&);
 extern template bool readTrackSolo (const NodeView&);
-extern template bool readTrackSolo (const TreeView&);
 extern template bool readTrackSolo (const ElementTree&);
 extern template bool readTrackFrozen (const NodeView&);
-extern template bool readTrackFrozen (const TreeView&);
 extern template bool readTrackFrozen (const ElementTree&);
 extern template std::optional<SavedAutomationMode> readSavedAutomationMode (const NodeView&);
-extern template std::optional<SavedAutomationMode> readSavedAutomationMode (const TreeView&);
 extern template std::optional<SavedAutomationMode> readSavedAutomationMode (const ElementTree&);
 
-inline bool readTrackMute (const juce::ValueTree& element)
-{
-    return readTrackMute (TreeView (element));
-}
-
-inline bool readTrackSolo (const juce::ValueTree& element)
-{
-    return readTrackSolo (TreeView (element));
-}
-
-inline bool readTrackFrozen (const juce::ValueTree& element)
-{
-    return readTrackFrozen (TreeView (element));
-}
-
-inline std::optional<SavedAutomationMode> readSavedAutomationMode (const juce::ValueTree& element)
-{
-    return readSavedAutomationMode (TreeView (element));
-}
 } // namespace phazite

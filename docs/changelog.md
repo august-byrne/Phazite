@@ -12,6 +12,12 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **The model keeps no `juce::ValueTree`** (2026-12-08): the last of JUCE's trees are out of the model, the engine,
+  the sandbox and the devices, and a rule of the architecture check keeps them out (`model-juce-trees`, at none).
+  The elements a merge and a clash still work on are the model's own tree, the versions' records are written by a
+  plain writer of the same bytes, and the tests keep their trees in one place (`tests/TreeForm.h`). Nothing a user
+  sees changed: the golden files are as they were, and a merge's and an apply's random cases are pinned in
+  `tests/golden/versions/`.
 - **The versions' differences worked out of the songs' values** (2026-12-07): the changes list, the badge and a
   version's own message compare the song's state with its version's, the parts no edit touched passed over unread,
   no tree made of either song: the whole song's comparison takes 1.5 ms where it took 65 ms as trees, and 0.2 ms

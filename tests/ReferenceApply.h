@@ -2,7 +2,7 @@
 // The tree form of making a song like another (model/versions/internal/ApplySong.h), as the model had it before its passes read
 // the other song's state: each pass reads the other's whole tree, its stand-ins as elements in their places. Kept as it was,
 // for the tests alone, as a second form every apply of the model's is compared with (ApplyAlike.h), until the trees leave the
-// model. The same names, in their own namespace, each taking the other song as a tree (SongState.h: writeSongTree(), with its
+// model. The same names, in their own namespace, each taking the other song as a tree (TreeForm.h: writeSongTree(), with its
 // stand-ins: ApplyAlike.h, writeWithStandIns()).
 #pragma once
 

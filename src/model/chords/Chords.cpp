@@ -203,7 +203,8 @@ namespace
         chord.length = range.getLength();
     }
 
-    // A chord's numeral: its accidental and inversion 0 where it has none, as the lane writes them (writeChordLane()).
+    // A chord's numeral: its accidental and inversion 0 where it has none, as the lane writes them (ChordLaneValue.h:
+    // writeChordLaneEntries()).
     void writeNumeral (ChordEntry& chord, const Numeral& numeral)
     {
         chord.degree = numeral.degree;
@@ -343,7 +344,7 @@ bool makeChordLaneAs (Song& song, const ChordLaneValue& other)
     return ! values->chordLane.get().isSameAs (before);
 }
 
-bool makeChordLaneAs (Song& song, const juce::ValueTree& lane)
+bool makeChordLaneAs (Song& song, const ElementTree& lane)
 {
     if (lane.isValid() && ! lane.hasType (schema::CHORDLANE))
         return false;

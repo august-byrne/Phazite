@@ -393,11 +393,11 @@ inline const Property<int> deviceWindowY { "windowY", on (DEVICE), Kind::view, u
 // for one that was never set (at its default); and SOUNDS, the factory sounds, files, tables and slices it plays, as
 // properties named by getPadSound(), getPadSoundFile(), getOscillatorWavetable(), getOscillatorWavetableFile(),
 // samplerSample, samplerSampleFile, samplerSlices and samplerSlicesRemoved (below). Both as the song holds them from the
-// moment it opens (DevicesValue.h: keepDeviceAsHeld(), the loader's): no value at its parameter's default, no sound of a
-// property the device's type hasn't nor an empty one, no VALUES or SOUNDS left empty, nothing Phazite doesn't know in either;
-// a plug-in has neither. The devices' values (DevicesValue.h) hold them by their indices; a DEVICE's, a CONTAINER's and a
-// CHAIN's properties below are the values' too, but a plug-in's state, program, format ID and version, its VALUE children, a
-// chain's mute and solo and a window's place.
+// moment it opens (DevicesValue.h: readHeldDevice(), what the song reads a file's devices with): no value at its
+// parameter's default, no sound of a property the device's type hasn't nor an empty one, no VALUES or SOUNDS left empty,
+// nothing Phazite doesn't know in either; a plug-in has neither. The devices' values (DevicesValue.h) hold them by their
+// indices; a DEVICE's, a CONTAINER's and a CHAIN's properties below are the values' too, but a plug-in's state, program,
+// format ID and version, its VALUE children, a chain's mute and solo and a window's place.
 // (VALUES and SOUNDS, with the elements above.)
 
 // On a plug-in's DEVICE: which plug-in it is, as scanning found it and a preset names it (preset::plugin):
@@ -513,9 +513,9 @@ inline const Property<bool> sendPreFader { "preFader", on (SEND), byDefault (fal
 // steps are modulatorSteps: each step's value, -1 to 1, to a ten-thousandth, separated by spaces, without the zeros at the
 // end. The model reads and writes them through their values (model/base/internal/ModulationValue.h). A song holds each
 // modulator and macro as its value holds it, its element written as Phazite writes that value (its VALUES before its
-// MODULATES), from the moment it opens (the loader's keepModulatorAsHeld()): so the song keeps no property or element
-// Phazite doesn't know on a MODULATOR, a MACRO, their MODULATES or a MODULATOR's VALUES, nor a value at its default, nor a
-// choice written as its number's text.
+// MODULATES), from the moment it opens (ModulationValue.h: readHeldModulator(), what the song reads a file's modulators
+// with): so the song keeps no property or element Phazite doesn't know on a MODULATOR, a MACRO, their MODULATES or a
+// MODULATOR's VALUES, nor a value at its default, nor a choice written as its number's text.
 // (MODULATOR, with the elements above.)
 inline constexpr const char* modulatorIsLfo = "lfo";
 inline constexpr const char* modulatorIsEnvelopeFollower = "envelopeFollower";
@@ -635,14 +635,8 @@ inline bool isDeviceViewProperty (const juce::Identifier& p)
 // changes (model/project/internal/Project.h) and the versions' differences (model/versions/) leave out the same. A property
 // by the type of the element it is on, too, for what compares an element's properties without a tree (ElementSink.h:
 // PropertySink).
-bool isUncountedProperty (const juce::ValueTree&, const juce::Identifier& property);
 bool isUncountedProperty (const juce::Identifier& type, const juce::Identifier& property);
-bool isUncountedElement (const juce::ValueTree& parent, const juce::ValueTree& element);
 bool isUncountedElement (const juce::Identifier& parentType, const juce::Identifier& type); // the same, by their types
-
-// Whether a property of an element, or the element itself with everything in it, counts: not uncounted, nor in an
-// uncounted element.
-bool isCounted (const juce::ValueTree&, const juce::Identifier& property);
 
 //==============================================================================
 // How the versions (model/versions/) compare two songs, merge them, and make one like the other.
@@ -653,30 +647,26 @@ bool isCounted (const juce::ValueTree&, const juce::Identifier& property);
 // a time signature, a chord and a key by where they start; and an element there is one of in its parent (TEMPOMAP, TRACKS,
 // VALUES, SOUNDS...) by its type alone. Empty for what has no key of its own: a curve's points and a clip's controller
 // events, which their parent's elements of that kind hold as a whole.
-juce::String getElementKey (const juce::ValueTree&);
+template <ElementView View>
+juce::String getElementKey (const View&);
+extern template juce::String getElementKey (const NodeView&);
+extern template juce::String getElementKey (const ElementTree&);
 
 // A beat's key (a tempo's, a time signature's, a chord's, a key's): the beat as the song reads it, with six decimals, zero
 // positive, so that "4", "4.0" and "+4" are one key, and "0" and "-0" too. The one rule of the loader's "each once" and the
 // tempo map's and the chord lane's finds by key.
 juce::String getBeatKey (double beat);
-template <ElementView View>
-juce::String getElementKey (const View&);
-extern template juce::String getElementKey (const NodeView&);
-extern template juce::String getElementKey (const TreeView&);
-extern template juce::String getElementKey (const ElementTree&);
 
 // Whether the order of an element among its parent's elements means something, and which order it is in: the same name
 // for the elements of one order ("chain" for a track's devices and containers, or a container's chain's devices, in the
 // order its sound goes through them; "chains" for a container's chains), and empty for those in no particular order (clips,
 // notes, curves, sections, chords, tempos).
-juce::String getOrderGroup (const juce::ValueTree&);
 juce::String getOrderGroup (const juce::Identifier& type); // the same, by an element's type
 
 // The properties that hold an ID of the song's: an item's own (each kind's "id", a note's too), a channel's fader and VCA,
 // and an alias group (clipLink). And those that name one: a send's return (sendTo), a device's sidechain, and a lane's, a
-// curve's and a modulation's device. What a copy gives anew and renames to match (giveNewIDs()), and so does a merge for
+// curve's and a modulation's device. What a copy gives anew and renames to match (CopiedIDs, below), and so does a merge for
 // what the other branch added.
-bool holdsID (const juce::ValueTree&, const juce::Identifier& property);
 bool holdsID (const juce::Identifier& type, const juce::Identifier& property);
 
 // Where each element of a type Phazite knows goes, by its parent's type ("Child of" above), PHAZITE the song's own; and
@@ -720,20 +710,16 @@ inline constexpr std::uint64_t maxID = (std::uint64_t) 1 << 62;
 // the edge.
 inline constexpr std::uint64_t maxCountedID = maxID / 2;
 inline constexpr std::uint64_t renumberMark = maxID - ((std::uint64_t) 1 << 60);
-bool namesID (const juce::ValueTree&, const juce::Identifier& property);
 bool namesID (const juce::Identifier& type, const juce::Identifier& property);
 
 // How a version's pieces split a song (model/versions/internal/SongPieces.h), which a reader needn't know: the elements its
 // piece holds as pieces of their own (a track, the master, a clip, a device, a container, an automation curve), and those
 // that go in runs once their parent has many (a clip's notes, a curve's points).
-bool isPieceOfItsOwn (const juce::ValueTree&);
-bool goesInRuns (const juce::ValueTree&);
 bool isPieceOfItsOwn (const juce::Identifier& type); // the same, by an element's type
 bool goesInRuns (const juce::Identifier& type);
 
 // The properties whose values are bytes, written in base 64 (model/base/internal/SongText.h: writeBytes()): a plug-in's
 // state (pluginState). A version's pieces keep each out of line, as a piece of its own.
-bool isBytesProperty (const juce::ValueTree&, const juce::Identifier& property);
 juce::StringArray getBytesProperties (const juce::Identifier& type); // an element type's, in the description's order
 
 // The properties an element's key is made of (getElementKey()), in the order the key joins them; none for an element
@@ -741,7 +727,7 @@ juce::StringArray getBytesProperties (const juce::Identifier& type); // an eleme
 juce::StringArray getKeyProperties (const juce::Identifier& type);
 
 // The rules above (getElementKey(), getOrderGroup(), holdsID(), namesID(), isUncountedProperty(), isUncountedElement(),
-// isPieceOfItsOwn(), goesInRuns(), isBytesProperty()) as data, for another tool to compare and merge songs as Phazite does:
+// isPieceOfItsOwn(), goesInRuns(), getBytesProperties()) as data, for another tool to compare and merge songs as Phazite does:
 // what tests/golden/format/song-rules.json holds (written by the golden tests; docs/versions-format.md, section 5).
 juce::var describeSongRules();
 
@@ -780,7 +766,7 @@ namespace versions
     inline const juce::Identifier pieceHash { "_hash" }, pieceType { "_type" };
     inline const juce::Identifier RUN { "_run" };
 
-    // A property whose value is bytes (schema::isBytesProperty(): a plug-in's state), in place of the property: a _bytes
+    // A property whose value is bytes (schema::getBytesProperties(): a plug-in's state), in place of the property: a _bytes
     // element, first among its element's, naming the property (name) and the piece that holds its bytes (hash).
     inline const juce::Identifier BYTES { "_bytes" };
     inline const juce::Identifier bytesName { "name" }, bytesHash { "hash" };
@@ -1337,34 +1323,26 @@ namespace phazite
 // it is, only those below schema::maxCountedID: counted, so that no ID the song gives equals one a later Phazite would
 // find in there; but one at or past it, which the loader can't give anew, never raises the song's count nor makes it give
 // its IDs anew. The one count of them: the song's (findNextID()), the loader's (makeDocumentConsistent()), and the rule below.
-std::uint64_t findLargestID (const juce::ValueTree&, std::uint64_t below = schema::maxID);
 template <ElementView View>
 std::uint64_t findLargestID (const View&, std::uint64_t below = schema::maxID);
 extern template std::uint64_t findLargestID (const NodeView&, std::uint64_t);
-extern template std::uint64_t findLargestID (const TreeView&, std::uint64_t);
 extern template std::uint64_t findLargestID (const ElementTree&, std::uint64_t);
 
 // Whether a song is given its IDs at or past schema::maxCountedID anew as it loads: the largest ID it counts
 // (findLargestID()), or its next ID, at or past schema::renumberMark. The loader (makeDocumentConsistent()) and the versions,
 // which refuse a commit whose song's IDs are given anew (model/versions/SongPieces.cpp), ask this one rule.
-bool mustGiveIDsAnew (const juce::ValueTree& song);
 bool mustGiveIDsAnew (std::uint64_t largestID, std::uint64_t nextID);
 
-// Whether two songs' IDs are in one numbering (schema::idNumbering): neither given anew, or both by the same renumbering.
-// What the versions ask before they match a version's items with the song's by ID (model/versions/VersionsModel.cpp): of two
-// songs' trees (a version's, a merge's, a whole copy), and of the live song (its numbering as it holds it, SongOwnValue.h:
-// getSongOwn()) and a song's tree.
-bool areNumberedAlike (const juce::ValueTree& song, const juce::ValueTree& other);
-bool areNumberedAlike (const Song& song, const juce::ValueTree& other);
-
-// The same of the live song and another song's state (SongState.h: its own value's numbering, SongOwnValue.h).
+// Whether the live song's IDs and another song's state's are in one numbering (schema::idNumbering): neither given anew,
+// or both by the same renumbering. What the versions ask before they match a version's items with the song's by ID
+// (model/versions/VersionsModel.cpp): the live song's numbering as it holds it (SongOwnValue.h: getSongOwn()), the other's
+// as its state's own value holds it (SongState.h).
 struct SongState;
 bool areNumberedAlike (const Song& song, const SongState& other);
 
 // The ID a song gives next: past its count (nextID) and every ID it holds. Of a song's tree (a version's, a merge's, a whole
 // copy, a file the loader reads): what the tree holds. Of a song: what its values hold (IDsHeld.h: findLargestIDHeld()); what
 // everything that works out a song's next ID asks.
-std::uint64_t findNextID (const juce::ValueTree& song);
 std::uint64_t findNextID (const Song&);
 
 // Brings the song's count there (findNextID()), as a project saves.
@@ -1387,13 +1365,10 @@ enum class IDCount : std::uint8_t
 // undo. Past every ID the song holds, but where the caller says otherwise (IDCount).
 void countIDsFrom (Song&, std::uint64_t next, IDCount = IDCount::pastEveryID);
 
-// A copy of a part of the song (a track's element, a folder's with its tracks, a device's) made the song's own: every item
-// in it given a new ID of the song's (tracks, their faders and VCAs, clips, devices, containers, sends, modulators and
-// macros; not notes, which a clip's copy keeps, as its aliases do, nor alias groups, which the copies join), and what in it
-// names them (a lane's device, a modulation's) renamed to match. Returns each old ID with its new one, for what outside
-// the copy names them (the song's automation: model/automation/internal/Automation.h, copyCurves()).
+// Each old ID of a part of the song copied with new IDs of the song's (a duplicated track's: arrangement/internal/Tracks.h,
+// makeTrackCopies(); a container's), with its new one: for what outside the copy names them (the song's automation:
+// model/automation/internal/Automation.h, copyCurves()).
 using CopiedIDs = std::map<std::uint64_t, std::uint64_t>;
-CopiedIDs giveNewIDs (Song&, juce::ValueTree& copy);
 
 // An ID as a property holds or names it (schema::holdsID(), namesID()), and another written as that one was: a device that
 // a lane, a curve or a modulation names is text ("1042"), the other IDs numbers.

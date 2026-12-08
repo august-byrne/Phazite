@@ -28,14 +28,14 @@
 // and what the song holds of its own (SongOwnValue.h: in three values: SongOwnValue, plain; SongStanding, keyed; SongOutside,
 // outside the history alone), which its getters and setters read and write. All as plain values in Phazite's own types.
 //
-// The values are the song: it holds no juce::ValueTree. The form of a file's song is its elements (Schema.h). A song is made
-// of a file's text read by Phazite's reader of XML (XmlReader.h), made consistent by the loader and read by each area's
-// reader (model/project/internal/SongLoader.h: readSongText(), loadSong(); SongState.h: readSongElements()); whole state
-// writes the elements from the values where a file's form is needed, one function for each kind of element, into any sink
-// (SongState.h: writeProjectText(), the file's text, and writeSongTree(), a tree; WholeState.h). Each area's value header
-// holds the conversion between its elements and its value, the one place that reads and writes those elements by their
-// names: what a file's song, or any part of one that comes into the song as elements (a version's track, a track pasted), is
-// read into, and what a whole copy of the song is written from.
+// The values are the song: it holds no tree. The form of a file's song is its elements (Schema.h). A song is made of a file's
+// text read by Phazite's reader of XML (XmlReader.h), made consistent by the loader and read by each area's reader
+// (model/project/internal/SongLoader.h: readSongText(), loadSong(); SongState.h: readSongElements()); whole state writes the
+// elements from the values where a file's form is needed, one function for each kind of element, into any sink (SongState.h:
+// writeProjectText(), the file's text; WholeState.h: writeSongInto(), any other sink, the model's own tree too). Each area's
+// value header holds the conversion between its elements and its value, the one place that reads and writes those elements by
+// their names: what a file's song, or any part of one that comes into the song as elements (a version's track, a track pasted),
+// is read into, and what a whole copy of the song is written from.
 //
 // How to add an area to the song. Each area has its own files, and each list that asks every area asks it in a line of its
 // own; nothing generic joins them (no table, no registration): plain functions, called in a list in a fixed order, which
@@ -45,8 +45,8 @@
 //      types, each with isSameAs() (ValueArea.h) and ==; the helpers that alone write it; its invariants as a function the
 //      check calls (TempoMapValue.h: isHeldAsTheSongHoldsIt(); ClipsValue.h: holdsItsLists()); and the conversion of its
 //      elements by name: its writers, a function for each kind of element it writes (TempoMapValue.h:
-//      writeTempoMapEntries()), templated on the sink (ElementSink.h: TextSink, TreeSink) and instantiated for both; and
-//      readHeld<Area>(), templated on the view (ElementView.h: NodeView, TreeView) and instantiated for both, which reads the
+//      writeTempoMapEntries()), templated on the sink (ElementSink.h: TextSink, VirtualSink) and instantiated for both; and
+//      readHeld<Area>(), templated on the view (ElementView.h: NodeView, ElementTree) and instantiated for both, which reads the
 //      elements as the song holds the area (each number by its description, within its range: SongText.h, readDescribed(),
 //      keepRanged(); what must hold together kept so, as ChordLaneValue.h's keepChordsApart()) and is what everything that
 //      enters the area reads: the song's making (readSongElements()), the versions' pass and a merge's choice (step 7). The
@@ -161,7 +161,7 @@
 //      ChangesWorker.cpp: take(), its parts compared on the history's thread by model/versions/SongDiff.cpp, which reads
 //      the area's values as its element would hold them); a save (model/project/Project.cpp: its text written from the
 //      state with writeProjectText(), on the writer's thread in the background), and the saved copy it keeps (savedState);
-//      the clipboard (model/arrangement/Clipboard.cpp; a part's own whole copy, as copyWholeClip()); an export
+//      the clipboard (model/arrangement/Clipboard.cpp: each clip copied as its value, with its notes'); an export
 //      (model/project/Export.cpp, DawProject.cpp).
 //   9. What an area must not do: a listener told of an area's change only marks, and reads the song at a later moment
 //      (during an undo the step's areas move back one after another: a listener told by the first may find the second not
@@ -214,7 +214,6 @@
 #include "model/devices/ParameterRef.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <array>
 #include <cstdint>
@@ -238,7 +237,7 @@ struct SongOwnChange;
 //==============================================================================
 // The song's values, which the song holds from its making (Song.h: Song (SongState)): each area in the song's one undo
 // history. Message thread only: nothing on the audio thread reads it (what plays gets what the model compiles of it), and
-// what runs on another thread gets a copy (SongState.h: getSongState(); WholeState.h: copyWholeSong()).
+// what runs on another thread gets a copy (SongState.h: getSongState()), which it writes or compares where it is used.
 //
 // Who changes the values: the clips' code (Clips.h: addClip(), setClip(), eraseClip() and the rest, through setClip(),
 // eraseClip() and setTrackClipOrder() below), the notes' code (Notes.h: setClipNotesValue(), which is setClipNotes() below),

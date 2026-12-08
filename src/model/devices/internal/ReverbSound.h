@@ -8,8 +8,7 @@
 #include "devices/reverb/Reverb.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
-
-#include <juce_data_structures/juce_data_structures.h>
+#include "model/base/internal/DevicesValue.h"
 
 #include <memory>
 
@@ -51,7 +50,7 @@ ImpulseDecodes countImpulseDecodes() noexcept;
 // The sound it plays, for drawing it; nullptr for none, or a device that isn't a reverb.
 std::shared_ptr<const devices::impulse::Sound> getImpulseSound (const Song&, DeviceID);
 
-// Loads what its device's SOUNDS in the song name into a reverb: its file, if it can be read; otherwise none, and its Sound
-// source is silent.
-void loadReverbSound (devices::Reverb&, const Song&, const juce::ValueTree& sounds);
+// Loads what its device's sounds name (the device's value, as the song holds it) into a reverb: its file, if it can be read;
+// otherwise none, and its Sound source is silent.
+void loadReverbSound (devices::Reverb&, const Song&, const DeviceValue& device);
 } // namespace phazite

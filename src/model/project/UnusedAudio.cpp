@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <juce_events/juce_events.h>
 #include <map>
 #include <memory>
 #include <set>

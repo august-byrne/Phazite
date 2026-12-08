@@ -20,7 +20,6 @@
 #include "model/base/internal/ValueArea.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <cstddef>
 #include <optional>
@@ -139,83 +138,53 @@ SongStanding readHeldSongStanding (const View& phazite);
 template <ElementView View>
 SongOutside readHeldSongOutside (const View& phazite);
 extern template SongOwnValue readHeldSongOwn (const NodeView&);
-extern template SongOwnValue readHeldSongOwn (const TreeView&);
 extern template SongOwnValue readHeldSongOwn (const ElementTree&);
 extern template SongStanding readHeldSongStanding (const NodeView&);
-extern template SongStanding readHeldSongStanding (const TreeView&);
 extern template SongStanding readHeldSongStanding (const ElementTree&);
 extern template SongOutside readHeldSongOutside (const NodeView&);
-extern template SongOutside readHeldSongOutside (const TreeView&);
 extern template SongOutside readHeldSongOutside (const ElementTree&);
 
-inline SongOwnValue readHeldSongOwn (const juce::ValueTree& phazite)
-{
-    return readHeldSongOwn (TreeView (phazite));
-}
-
-inline SongStanding readHeldSongStanding (const juce::ValueTree& phazite)
-{
-    return readHeldSongStanding (TreeView (phazite));
-}
-
-inline SongOutside readHeldSongOutside (const juce::ValueTree& phazite)
-{
-    return readHeldSongOutside (TreeView (phazite));
-}
-
-// The three values written into a song's root, which holds none of them: its properties as Phazite's writers write them
+// The three values written into any sink (ElementSink.h): a song's root's properties as Phazite's writers write them
 // (outline, notes, idNumbering, the names and lastInput only where not empty; patternsKeepTheirSpeed, loop and metronome only
 // while on; loopFollowsSong and punch where held, false too; loopStart and loopEnd where held; playStart only past 0; all five
 // of the playlist's grid where it is saved), then LASTKEY (where a key is held), PIANOROLL (where its grid is) and MERGING
-// (where a merge waits), each appended.
-void writeSongOwnInto (juce::ValueTree& phazite, const SongOwnValue&, const SongStanding&, const SongOutside&);
-
-// The same, the root's properties alone (none of its elements).
-void writeSongOwnPropertiesInto (juce::ValueTree& phazite, const SongOwnValue&, const SongStanding&, const SongOutside&);
-
-// The same into any sink (ElementSink.h): the root's properties, in the element begun last; and one of the song's own elements
-// by its type (LASTKEY, PIANOROLL, MERGING), where the values hold it.
+// (where a merge waits), each begun after the last; here the root's properties, in the element begun last, and one of the song's
+// own elements by its type (LASTKEY, PIANOROLL, MERGING), where the values hold it.
 template <ElementSink Sink>
 void writeSongOwnProperties (Sink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 template <ElementSink Sink>
 void writeSongOwnElement (Sink&, const juce::Identifier& type, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnProperties (TextSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
-extern template void writeSongOwnProperties (TreeSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnProperties (VirtualSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnProperties (PropertySink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnElement (TextSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
-extern template void writeSongOwnElement (TreeSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnElement (VirtualSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&,
                                           const SongOutside&);
 
 // A song's root as the song holds it, written as Phazite writes that, so that the root read as held and written back is
-// itself: the loader's rule (makeDocumentConsistent(), once each number is within its range, each word one of its words and each
-// element held once), the held readers' by the same conversion. Of the root's properties and its first LASTKEY, PIANOROLL and
-// MERGING, each property the conversion knows as writeSongOwnInto() writes what readHeld...() read: a switch written off
-// (loop, metronome, patternsKeepTheirSpeed), an empty text (notes, outline, lastInput, a merge's), playStart at 0 and a
-// loop's range without both ends or not past its start taken out; a grid with fewer than its five properties given the
-// others at their defaults; and the element that holds nothing it is for taken out (a LASTKEY without a root, a PIANOROLL
-// without a grid's property). What the conversion doesn't know (nextID, a later build's) stays. Whether any changed.
-bool keepSongOwnAsHeld (juce::ValueTree phazite);
+// itself: the held readers' rule by the same conversion, on a root the loader made consistent (makeDocumentConsistent(): each
+// number within its range, each word one of its words and each element held once). For the tests' tree form alone
+// (tests/TestSongTrees.cpp: makeConsistent()): the loader keeps no element, and reads a file's root as the song holds it
+// (readHeldSongOwn(), readHeldSongStanding(), readHeldSongOutside()). Of the root's properties and its first LASTKEY, PIANOROLL and
+// MERGING, each property the conversion knows as writeSongOwnProperties() and writeSongOwnElement() write what readHeld...()
+// read: a switch written off (loop, metronome, patternsKeepTheirSpeed), an empty text (notes, outline, lastInput, a merge's),
+// playStart at 0 and a loop's range without both ends or not past its start taken out; a grid with fewer than its five
+// properties given the others at their defaults; and the element that holds nothing it is for taken out (a LASTKEY without a
+// root, a PIANOROLL without a grid's property). What the conversion doesn't know (nextID, a later build's) stays. Whether any
+// changed.
+bool keepSongOwnAsHeld (ElementTree phazite);
 
-// A MERGING element's record, each text as it holds it (empty for none); and the element of a record, as the versions write
-// one: each text only where not empty (one without its version, head or before is no merge: VersionHistory.h,
+// A MERGING element's record, each text as it holds it (empty for none). The versions write a record's element
+// (writeSongOwnElement()) with each text only where not empty (one without its version, head or before is no merge: VersionHistory.h,
 // readMergeState(), which the versions show and Cancel Merge takes out, kept as it is).
 template <ElementView View>
 MergingRecord readMergingRecord (const View& merging);
 extern template MergingRecord readMergingRecord (const NodeView&);
-extern template MergingRecord readMergingRecord (const TreeView&);
 extern template MergingRecord readMergingRecord (const ElementTree&);
-
-inline MergingRecord readMergingRecord (const juce::ValueTree& merging)
-{
-    return readMergingRecord (TreeView (merging));
-}
-juce::ValueTree writeMergingElement (const MergingRecord&);
 
 // One grid's saved settings as Phazite's code always read them (Grid.h: loadGridSettings()): each where held, else its default;
 // what a tree of a file's grid is read by. The defaults for an invalid tree.
-SavedGrid readSavedGrid (const juce::ValueTree& gridHolder);
+SavedGrid readSavedGrid (const ElementTree& gridHolder);
 
 // What the three values hold of a song's root, by name: a property of its own (Schema.h: PHAZITE's outline, notes,
 // idNumbering, patternsKeepTheirSpeed, the versions' two names, the loop's four, playStart, metronome, punch, lastInput and

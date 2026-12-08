@@ -1253,7 +1253,7 @@ juce::String describeKeys (const std::vector<std::uint64_t>& before, const std::
     return marks.joinIntoString (" ");
 }
 
-// A curve's element as a whole copy of the song writes one (CurveValues.h: writeCurveElement()), written out by hand.
+// A curve's element as a whole copy of the song writes one (TreeForm.h: writeCurveElement()), written out by hand.
 juce::ValueTree makeCurveElement (const ParameterRef& parameter, const std::vector<phazite::AutomationPoint>& points)
 {
     juce::ValueTree curve (phazite::schema::CURVE,

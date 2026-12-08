@@ -14,7 +14,7 @@
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/WholeState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 namespace phazite
 {
@@ -43,6 +43,5 @@ struct SongValues::DeviceStoreTeller final : ValueArea<DeviceStore>::Listener
 template <ElementView View>
 void readHeldDeviceStoreIn (const View& song, SongState&);
 extern template void readHeldDeviceStoreIn (const NodeView&, SongState&);
-extern template void readHeldDeviceStoreIn (const TreeView&, SongState&);
 extern template void readHeldDeviceStoreIn (const ElementTree&, SongState&);
 } // namespace phazite

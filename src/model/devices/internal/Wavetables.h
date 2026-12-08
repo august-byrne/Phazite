@@ -8,6 +8,7 @@
 #include "devices/synth/Synth.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/internal/DevicesValue.h"
 
 #include <memory>
 
@@ -35,7 +36,7 @@ bool setWavetableFile (Song&, DeviceID, int osc, const juce::File&);
 // from Serum's 'clm ' chunk if it has one; or nullptr if it can't be read.
 std::shared_ptr<const devices::Wavetable> readWavetable (const juce::File&);
 
-// Loads what an oscillator plays into a synth, as its device's SOUNDS in the song name it: its file, if it can be
-// read, or else the factory table it names.
-void loadOscillatorTable (devices::Synth&, const Song&, const juce::ValueTree& sounds, int osc);
+// Loads what an oscillator plays into a synth, as its device's sounds name it (the device's value, as the song holds it): its
+// file, if it can be read, or else the factory table it names.
+void loadOscillatorTable (devices::Synth&, const Song&, const DeviceValue& device, int osc);
 } // namespace phazite

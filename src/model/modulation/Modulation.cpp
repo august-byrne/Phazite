@@ -5,6 +5,7 @@
 #include "model/automation/internal/Automation.h"
 #include "model/base/Numbers.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/SavedValues.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
@@ -1014,7 +1015,7 @@ AreaChoice chooseModulationClash (Song& song, const MergeClash& clash, int value
         auto next = *held;
 
         if (const auto read = setModulatorProperty (next, clash.property, *values[value])
-                                  ? readHeldModulator (writeModulatorElement (next), next.place)
+                                  ? readHeldModulator (writeModulatorElementTree (next), next.place)
                                   : std::nullopt;
             ! read.has_value() || ! (*read == next))
             return AreaChoice::refused;

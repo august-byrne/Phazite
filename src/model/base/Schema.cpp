@@ -44,11 +44,6 @@ namespace
     }
 } // namespace
 
-std::uint64_t findLargestID (const juce::ValueTree& tree, std::uint64_t below)
-{
-    return findLargestID (TreeView (tree), below);
-}
-
 template <ElementView View>
 std::uint64_t findLargestID (const View& tree, std::uint64_t below)
 {
@@ -56,7 +51,6 @@ std::uint64_t findLargestID (const View& tree, std::uint64_t below)
 }
 
 template std::uint64_t findLargestID (const NodeView&, std::uint64_t);
-template std::uint64_t findLargestID (const TreeView&, std::uint64_t);
 template std::uint64_t findLargestID (const ElementTree&, std::uint64_t);
 
 bool mustGiveIDsAnew (std::uint64_t largestID, std::uint64_t nextID)
@@ -64,34 +58,10 @@ bool mustGiveIDsAnew (std::uint64_t largestID, std::uint64_t nextID)
     return largestID >= schema::renumberMark || nextID >= schema::renumberMark;
 }
 
-bool mustGiveIDsAnew (const juce::ValueTree& song)
-{
-    return mustGiveIDsAnew (findLargestID (song), readID (song[schema::nextID]));
-}
-
-bool areNumberedAlike (const juce::ValueTree& song, const juce::ValueTree& other)
-{
-    return song[schema::idNumbering].toString() == other[schema::idNumbering].toString();
-}
-
-bool areNumberedAlike (const Song& song, const juce::ValueTree& other)
-{
-    return getSongOwn (song).idNumbering == other[schema::idNumbering].toString();
-}
-
 bool areNumberedAlike (const Song& song, const SongState& other)
 {
     return getSongOwn (song).idNumbering == other.songOwn.idNumbering;
 }
-
-namespace
-{
-    std::uint64_t readNextID (const juce::ValueTree& song)
-    {
-        return (std::uint64_t) (juce::int64) song.getProperty (schema::nextID, (juce::int64) 0);
-    }
-
-} // namespace
 
 // Here, with the other counting of IDs and the name of the count (schema::nextID), rather than in Song.cpp. The count is the
 // song's member, taken from the state it is made of: never told to anyone, as no value holds it.
@@ -114,14 +84,9 @@ std::uint64_t Song::makeID()
     return id;
 }
 
-std::uint64_t findNextID (const juce::ValueTree& song)
-{
-    return std::max (readNextID (song), findLargestID (song) + 1);
-}
-
 std::uint64_t findNextID (const ElementTree& song)
 {
-    // As a tree's (above): the count it says, and past every ID it holds.
+    // The count the song's root says, and past every ID it holds.
     return std::max ((std::uint64_t) (juce::int64) song.getValue (schema::nextID), findLargestID (song) + 1);
 }
 
@@ -146,54 +111,6 @@ void countIDsFrom (Song& song, std::uint64_t next, [[maybe_unused]] IDCount coun
     jassert (next < schema::maxID);
     jassert (count == IDCount::mayBeBehind || next > findLargestIDHeld (song));
     song.setIDCount (next);
-}
-
-CopiedIDs giveNewIDs (Song& song, juce::ValueTree& copy)
-{
-    CopiedIDs copied;
-
-    // What holds an ID (schema::holdsID()), but a note's, which a copy of its clip keeps, and an alias group's, which the
-    // copies join. A lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its
-    // three references.
-    const auto renumber = [&song, &copied] (const auto& self, juce::ValueTree tree) -> void
-    {
-        if (tree.hasType (schema::NOTE))
-            return;
-
-        for (const auto* property : { &schema::trackID, &schema::channelFader, &schema::channelVCA }) // in the order they are given
-        {
-            if (const auto* old = tree.getPropertyPointer (*property); old != nullptr && schema::holdsID (tree, *property))
-            {
-                const auto id = song.makeID();
-                copied[readID (*old)] = id;
-                tree.setProperty (*property, (juce::int64) id, nullptr);
-            }
-        }
-
-        for (const auto& child : tree)
-            self (self, child);
-    };
-
-    // What names one (schema::namesID()): a lane, a modulation and a sidechain name what they show, modulate or listen to,
-    // the copy's own if it holds it.
-    const std::function<void (juce::ValueTree)> rename = [&] (juce::ValueTree tree)
-    {
-        for (int i = 0; i < tree.getNumProperties(); ++i)
-        {
-            const auto property = tree.getPropertyName (i);
-
-            if (schema::namesID (tree, property))
-                if (const auto found = copied.find (readID (tree[property])); found != copied.end())
-                    tree.setProperty (property, writeIDLike (tree[property], found->second), nullptr);
-        }
-
-        for (const auto& child : tree)
-            rename (child);
-    };
-
-    renumber (renumber, copy);
-    rename (copy);
-    return copied;
 }
 
 std::uint64_t readID (const juce::var& value)
@@ -599,42 +516,15 @@ namespace schema
         return getTables().findElement (type) != nullptr;
     }
 
-    bool isUncountedProperty (const juce::ValueTree& tree, const juce::Identifier& property)
-    {
-        return isUncountedProperty (tree.getType(), property);
-    }
-
     bool isUncountedProperty (const juce::Identifier& type, const juce::Identifier& property)
     {
         return isAmong (property, getTables().on (type).uncounted);
-    }
-
-    bool isUncountedElement (const juce::ValueTree& parent, const juce::ValueTree& element)
-    {
-        return isUncountedElement (parent.getType(), element.getType());
     }
 
     bool isUncountedElement (const juce::Identifier& parentType, const juce::Identifier& type)
     {
         const auto* described = getTables().findElement (type);
         return described != nullptr && ! described->isCounted() && described->goesIn (parentType);
-    }
-
-    bool isCounted (const juce::ValueTree& tree, const juce::Identifier& property)
-    {
-        if (isUncountedProperty (tree, property))
-            return false;
-
-        for (auto element = tree; element.isValid(); element = element.getParent())
-            if (isUncountedElement (element.getParent(), element))
-                return false;
-
-        return true;
-    }
-
-    juce::String getElementKey (const juce::ValueTree& element)
-    {
-        return getElementKey (TreeView (element));
     }
 
     template <ElementView View>
@@ -666,7 +556,6 @@ namespace schema
     }
 
     template juce::String getElementKey (const NodeView&);
-    template juce::String getElementKey (const TreeView&);
     template juce::String getElementKey (const ElementTree&);
 
     juce::String getBeatKey (double beat)
@@ -695,11 +584,6 @@ namespace schema
         return {};
     }
 
-    juce::String getOrderGroup (const juce::ValueTree& element)
-    {
-        return getOrderGroup (element.getType());
-    }
-
     juce::String getOrderGroup (const juce::Identifier& type)
     {
         for (const auto& order : getOrders())
@@ -709,19 +593,9 @@ namespace schema
         return {};
     }
 
-    bool holdsID (const juce::ValueTree& element, const juce::Identifier& property)
-    {
-        return holdsID (element.getType(), property);
-    }
-
     bool holdsID (const juce::Identifier& type, const juce::Identifier& property)
     {
         return isAmong (property, getTables().on (type).holdingIDs);
-    }
-
-    bool namesID (const juce::ValueTree& element, const juce::Identifier& property)
-    {
-        return namesID (element.getType(), property);
     }
 
     bool namesID (const juce::Identifier& type, const juce::Identifier& property)
@@ -729,29 +603,14 @@ namespace schema
         return isAmong (property, getTables().on (type).namingIDs);
     }
 
-    bool isPieceOfItsOwn (const juce::ValueTree& element)
-    {
-        return isPieceOfItsOwn (element.getType());
-    }
-
     bool isPieceOfItsOwn (const juce::Identifier& type)
     {
         return isAmong (type, getPieceTypes());
     }
 
-    bool goesInRuns (const juce::ValueTree& element)
-    {
-        return goesInRuns (element.getType());
-    }
-
     bool goesInRuns (const juce::Identifier& type)
     {
         return isAmong (type, getRunTypes());
-    }
-
-    bool isBytesProperty (const juce::ValueTree& element, const juce::Identifier& property)
-    {
-        return isAmong (property, getTables().on (element.getType()).bytes);
     }
 
     juce::StringArray getBytesProperties (const juce::Identifier& type)

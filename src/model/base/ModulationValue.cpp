@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/Numbers.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/SavedValues.h"
 #include "model/base/internal/Schema.h"
@@ -100,7 +101,7 @@ namespace
     }
 
     // To a ten-thousandth, as the song holds a step and an amount (withHeldModulator()) and Phazite writes one
-    // (writeModulatorElement()).
+    // (writeModulatorElementTree()).
     double toTenThousandth (double value)
     {
         return std::round (value * 1.0e4) / 1.0e4;
@@ -259,7 +260,7 @@ namespace
 
     // Whether an element holds what another does, written as text: the same type, the same properties, each written the
     // same (SongText.h: isSameValue()), and the same children in the same order, each so.
-    bool isWrittenAs (const juce::ValueTree& element, const juce::ValueTree& written)
+    bool isWrittenAs (const ElementTree& element, const ElementTree& written)
     {
         if (element.getType() != written.getType() || element.getNumProperties() != written.getNumProperties()
             || element.getNumChildren() != written.getNumChildren())
@@ -270,7 +271,7 @@ namespace
             const auto name = written.getPropertyName (i);
             const auto* held = element.getPropertyPointer (name);
 
-            if (held == nullptr || ! isSameValue (*held, written[name]))
+            if (held == nullptr || ! isSameValue (*held, written.getValue (name)))
                 return false;
         }
 
@@ -696,38 +697,35 @@ void writeModulator (Sink& out, const ModulatorValue& value)
     out.end();
 }
 
-juce::ValueTree writeModulatorElement (const ModulatorValue& value)
+ElementTree writeModulatorElementTree (const ModulatorValue& value)
 {
-    TreeSink sink;
-    writeModulator (sink, value);
-    return sink.take();
+    return writeElementTreeOf ([&value] (VirtualSink& sink) { writeModulator (sink, value); });
 }
 
 template void writeModulator (TextSink&, const ModulatorValue&);
-template void writeModulator (TreeSink&, const ModulatorValue&);
 template void writeModulator (VirtualSink&, const ModulatorValue&);
 template void writeModulator (ElementListSink&, const ModulatorValue&);
 
-bool keepModulatorAsHeld (juce::ValueTree element)
+bool keepModulatorAsHeld (ElementTree element)
 {
     const auto held = readHeldModulator (element, readModulatorPlace (element));
 
     if (! held.has_value())
         return false;
 
-    const auto written = writeModulatorElement (*held);
+    const auto written = writeModulatorElementTree (*held);
 
     if (isWrittenAs (element, written))
         return false;
 
-    element.copyPropertiesAndChildrenFrom (written, nullptr);
+    element.copyPropertiesAndChildrenFrom (written);
     return true;
 }
 
-bool isWrittenAsHeld (const juce::ValueTree& element, const ModulatorPlace& place)
+bool isWrittenAsHeld (const ElementTree& element, const ModulatorPlace& place)
 {
     const auto held = readHeldModulator (element, place);
-    return held.has_value() && isWrittenAs (element, writeModulatorElement (*held));
+    return held.has_value() && isWrittenAs (element, writeModulatorElementTree (*held));
 }
 
 template <ElementView View>
@@ -750,7 +748,6 @@ std::optional<ModulatorValue> readModulatorValueIn (const View& song, ModulatorI
 }
 
 template std::optional<ModulatorValue> readModulatorValue (const NodeView&, const ModulatorPlace&);
-template std::optional<ModulatorValue> readModulatorValue (const TreeView&, const ModulatorPlace&);
 template std::optional<ModulatorValue> readModulatorValue (const ElementTree&, const ModulatorPlace&);
 template std::optional<ModulatorValue> readModulatorValueIn (const NodeView&, ModulatorID);
 
@@ -771,16 +768,12 @@ SongModulation readHeldModulation (const View& song)
 }
 
 template std::optional<devices::ModulatorKind> readModulatorKind (const NodeView&);
-template std::optional<devices::ModulatorKind> readModulatorKind (const TreeView&);
 template std::optional<devices::ModulatorKind> readModulatorKind (const ElementTree&);
 template ModulatorPlace readModulatorPlace (const NodeView&);
-template ModulatorPlace readModulatorPlace (const TreeView&);
 template ModulatorPlace readModulatorPlace (const ElementTree&);
 template std::optional<ModulatorValue> readHeldModulator (const NodeView&, const ModulatorPlace&);
-template std::optional<ModulatorValue> readHeldModulator (const TreeView&, const ModulatorPlace&);
 template std::optional<ModulatorValue> readHeldModulator (const ElementTree&, const ModulatorPlace&);
 template SongModulation readHeldModulation (const NodeView&);
-template SongModulation readHeldModulation (const TreeView&);
 template SongModulation readHeldModulation (const ElementTree&);
 
 bool setModulatorProperty (ModulatorValue& value, const juce::Identifier& property, const juce::var& held)

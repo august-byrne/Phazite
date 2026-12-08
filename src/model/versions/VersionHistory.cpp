@@ -26,6 +26,7 @@
 #include "model/versions/VersionsModel.h"
 
 #include <juce_cryptography/juce_cryptography.h>
+#include <juce_events/juce_events.h>
 
 #include <algorithm>
 #include <cmath>
@@ -198,7 +199,7 @@ namespace
     }
 
     // What names a merge's record but for its choices, which change while it waits: by which the merge found is known again.
-    // Each property its element holds (SongOwnValue.h: writeMergingElement()), by their names, whatever their order.
+    // Each property its element holds (SongOwnValue.h: writeSongOwnElement() of a MERGING), by their names, whatever their order.
     juce::String getMergeKey (const MergingRecord& record)
     {
         juce::StringArray properties;
@@ -613,8 +614,8 @@ struct VersionsAudio
                     continue;
                 }
 
-                // Its paths as the song whole holds them, written in the file's form here (ElementTree.h), on the look's thread.
-                Song song { findAudioFilePaths (writeElementTree (kept->state)), {} };
+                // Its paths as the song whole holds them, read from its state (VersionStore.h), on the look's thread.
+                Song song { findAudioFilePaths (kept->state), {} };
 
                 if (kept->state.songOwn.merging.has_value())
                     if (const auto waiting = readMergeState (*kept->state.songOwn.merging))
@@ -2457,7 +2458,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
             if (ok)
             {
                 const auto pieces = splitSong (taken, parameters, memory.get()); // cut from its state, what didn't change kept
-                version.files = shared->hashFiles (findAudioFilePaths (writeElementTree (taken)), projectFolder);
+                version.files = shared->hashFiles (findAudioFilePaths (taken), projectFolder);
                 version.id = shared->writeVersion (version, pieces, &problem);
                 version.song = pieces.song;
                 ok = version.id.isNotEmpty();

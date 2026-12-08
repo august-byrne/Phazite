@@ -159,7 +159,7 @@ BeatPosition getPlayStartBeat (const Song& song)
 
 void setPlayStart (Song& song, BeatPosition position)
 {
-    // The song's start isn't written (SongOwnValue.h: writeSongOwnInto()): a project that never played from elsewhere has
+    // The song's start isn't written (SongOwnValue.h: writeSongOwnProperties()): a project that never played from elsewhere has
     // nothing new to save. Outside the history.
     auto outside = getSongOutside (song);
     outside.playStart = std::max (0.0, position.inBeats());

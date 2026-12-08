@@ -249,7 +249,7 @@ AreaChoice chooseDeviceClash (Song& song, const MergeClash& clash, int value, co
     auto next = *held;
 
     if (const auto read = setDeviceProperty (next, element, clash.property, getChosen (clash, value))
-                              ? readHeldDevice (writeDeviceElement (next), next.place)
+                              ? readHeldDevice (writeDeviceElementTree (next), next.place)
                               : std::nullopt;
         ! read.has_value() || ! (*read == next))
         return AreaChoice::refused;

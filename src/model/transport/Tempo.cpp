@@ -620,7 +620,7 @@ bool doPatternsFollowTempo (const Song& song)
 
 void togglePatternsFollowTempo (Song& song)
 {
-    // In the command's step (written only while on: SongOwnValue.h, writeSongOwnInto()).
+    // In the command's step (written only while on: SongOwnValue.h, writeSongOwnProperties()).
     auto own = getSongOwn (song);
     own.patternsKeepTheirSpeed = ! own.patternsKeepTheirSpeed;
     setSongOwn (song, std::move (own));

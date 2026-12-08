@@ -9,7 +9,7 @@
 #include "model/base/internal/WholeState.h"
 #include "model/project/internal/SongLoader.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_events/juce_events.h>
 
 #include <cstdint>
 #include <functional>
@@ -520,7 +520,7 @@ public:
     // thread.
     static juce::int64 countElementsCompared();
 
-    // How many trees (ElementSink.h: countTreesMade()) the writers' threads of a save in the background, an autosave and the
+    // How many trees (ElementTree.h: countTreesMade()) the writers' threads of a save in the background, an autosave and the
     // names made since the program started, as they wrote a file: what the speed gates count of a save's path. Any thread.
     static int countTreesMadeByWriters();
 

@@ -1342,7 +1342,7 @@ namespace
                     problems.push_back (text + " holds a sound of no property of its type's, or an empty one");
         }
 
-        // The song whole as a whole copy writes it (SongState.h: writeSongTree()), its devices read afresh from it.
+        // The song whole as a whole copy writes it (TreeForm.h: writeSongTree()), its devices read afresh from it.
         const auto whole = writeSongTree (getSongState (song));
         const auto read = readDevicesAfresh (whole);
         const auto* keptValue = &kept;
@@ -1846,7 +1846,7 @@ namespace
             problems.push_back ("values: the song's own holds a field outside its description (written and read back as held, "
                                 "it is another)");
 
-        // The root as a whole copy writes it (SongOwnValue.h: writeSongOwnInto(), its properties and its own elements), made of
+        // The root as a whole copy writes it (TreeForm.h: writeSongOwnInto(), its properties and its own elements), made of
         // the values alone.
         juce::ValueTree root (schema::PHAZITE);
         writeSongOwnInto (root, values.songOwn.get(), values.songStanding.get(), values.songOutside.get());

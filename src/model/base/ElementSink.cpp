@@ -3,7 +3,6 @@
 #include "internal/SongText.h"
 
 #include <algorithm>
-#include <atomic>
 #include <charconv>
 #include <cstring>
 
@@ -175,54 +174,6 @@ void TextSink::end()
         out << ">\n";
     }
 
-    open.pop_back();
-}
-
-//==============================================================================
-namespace
-{
-    std::atomic<int> treesMade { 0 };
-    thread_local int treesMadeHere = 0;
-} // namespace
-
-int countTreesMade()
-{
-    return treesMade.load();
-}
-
-int countTreesMadeOnThisThread()
-{
-    return treesMadeHere;
-}
-
-void TreeSink::begin (const juce::Identifier& type)
-{
-    juce::ValueTree element (type);
-
-    if (open.empty())
-    {
-        ++treesMade;
-        ++treesMadeHere;
-        root = element;
-    }
-    else
-        open.back().appendChild (element, nullptr);
-
-    open.push_back (element);
-}
-
-void TreeSink::begin (std::string_view type)
-{
-    begin (juce::Identifier (juce::String::fromUTF8 (type.data(), (int) type.size())));
-}
-
-void TreeSink::set (std::string_view name, const juce::var& value)
-{
-    current().setProperty (juce::Identifier (juce::String::fromUTF8 (name.data(), (int) name.size())), value, nullptr);
-}
-
-void TreeSink::end()
-{
     open.pop_back();
 }
 

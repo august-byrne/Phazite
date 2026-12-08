@@ -43,15 +43,10 @@ namespace
         return *device;
     }
 
-    // A synth's sound by its property, from its value or from a SOUNDS element (what the synth's loader takes).
+    // A synth's sound by its property, from its value (what the synth's loader takes too).
     juce::String readSoundText (const DeviceValue& device, const juce::Identifier& property)
     {
         return getDeviceSound (device, property);
-    }
-
-    juce::String readSoundText (const juce::ValueTree& sounds, const juce::Identifier& property)
-    {
-        return readSoundsProperty (sounds, property);
     }
 
     template <typename Sounds>
@@ -280,7 +275,7 @@ bool setWavetableFile (Song& song, DeviceID id, int osc, const juce::File& file)
     return true;
 }
 
-void loadOscillatorTable (Synth& synth, const Song& song, const juce::ValueTree& sounds, int osc)
+void loadOscillatorTable (Synth& synth, const Song& song, const DeviceValue& sounds, int osc)
 {
     // A file that is gone or can't be read leaves the oscillator on its factory table.
     if (const auto file = getTableFile (song, sounds, osc); file.existsAsFile())

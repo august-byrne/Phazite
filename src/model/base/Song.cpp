@@ -4,6 +4,7 @@
 #include "internal/SongValues.h"
 
 #include <atomic>
+#include <juce_events/juce_events.h>
 
 namespace phazite
 {

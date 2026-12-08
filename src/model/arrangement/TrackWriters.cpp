@@ -220,7 +220,7 @@ TrackCopies makeTrackCopies (Song& song, TrackID original, CopiedIDs& copied)
     if (held == nullptr)
         return made;
 
-    // Each track's IDs as a copy of its element is given them (Schema.h: giveNewIDs(), depth first): its own, its fader's
+    // Each track's IDs given anew, depth first (each old one with its new one: Schema.h, CopiedIDs): its own, its fader's
     // and its VCA's, then its devices', each item in its channel's order, a container before its chains and a chain before
     // its devices, then the tracks in it, each the same.
     const auto kept = getSongState (song);

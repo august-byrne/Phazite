@@ -354,11 +354,6 @@ namespace
 } // namespace
 
 //==============================================================================
-bool isAudioState (const juce::ValueTree& clipState)
-{
-    return clipState[schema::clipKind].toString() == schema::clipIsAudio;
-}
-
 ClipValue makeAudioClip (Song& song, const juce::String& name, const juce::File& file, BeatPosition start, FilePart part)
 {
     ClipValue clip;
@@ -714,11 +709,6 @@ bool isSharedInAliasGroup (const juce::Identifier& property)
     return std::any_of (shared.begin(), shared.end(), [&property] (const SharedProperty& each) { return each.name == property; });
 }
 
-bool shareTheSound (const juce::ValueTree& first, const juce::ValueTree& other)
-{
-    return shareTheSound (TreeView (first), TreeView (other));
-}
-
 template <ElementView View>
 bool shareTheSound (const View& first, const View& other)
 {
@@ -747,7 +737,6 @@ bool shareTheSound (const View& first, const View& other)
 }
 
 template bool shareTheSound (const NodeView&, const NodeView&);
-template bool shareTheSound (const TreeView&, const TreeView&);
 template bool shareTheSound (const ElementTree&, const ElementTree&);
 
 void giveSharedSound (const ElementTree& from, ElementTree to)

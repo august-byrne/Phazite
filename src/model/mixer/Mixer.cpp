@@ -327,29 +327,9 @@ juce::String getDeviceName (const Song& song, DeviceID id)
     return value != nullptr ? getDeviceName (*value) : juce::String();
 }
 
-juce::String getDeviceName (const juce::ValueTree& deviceInCopy)
-{
-    switch (readDeviceForm (deviceInCopy).value_or (DeviceValue::Form::chain))
-    {
-        case DeviceValue::Form::container:
-            return readDeviceElementName (deviceInCopy);
-        case DeviceValue::Form::plugin:
-            return readPluginIdentity (deviceInCopy).name;
-        case DeviceValue::Form::own:
-            if (const auto* own = findOwnDevice (std::string_view (readDeviceType (deviceInCopy).toRawUTF8())))
-                return getOwnName (*own);
-
-            return {};
-        case DeviceValue::Form::chain:
-            break;
-    }
-
-    return {};
-}
-
 juce::String getDeviceName (const ElementTree& deviceInCopy)
 {
-    // The element alone read as a file's is, by the same readers as a tree's (above).
+    // The element alone read as a file's is, by the same readers.
     DocumentSink sink;
     copyElement (deviceInCopy, sink);
     const auto document = sink.take();
@@ -522,7 +502,7 @@ std::vector<DeviceSoundFile> getDeviceSoundFiles (const Song& song)
     return files;
 }
 
-juce::ValueTree copyWholeDevice (const Song& song, DeviceID id)
+ElementTree copyWholeDevice (const Song& song, DeviceID id)
 {
     // Its element with what it holds, made whole: its store's, its window's place, a container's macros.
     if (findDeviceOrContainer (song, id) == nullptr)
@@ -689,7 +669,7 @@ void copyDevices (Song& song, CopiedIDs& copied)
     {
         const auto values = getChannelDeviceValues (song, from);
 
-        // Each by the ID the copied give it (a duplicate's: Schema.h, giveNewIDs()), else a new one of the song's, given it.
+        // Each by the ID the copied give it (a duplicate's: Schema.h, CopiedIDs), else a new one of the song's, given it.
         const auto copyOf = [&song, &copied] (DeviceID id)
         {
             if (const auto found = copied.find (id.getRaw()); found != copied.end())
@@ -1018,7 +998,7 @@ void setMix (Song& song, DeviceID id, float mix)
         setDeviceFields (song, id, [wet] (DeviceValue& value) { value.mix = wet; });
 }
 
-juce::PluginDescription getPluginIdentity (const juce::ValueTree& device)
+juce::PluginDescription getPluginIdentity (const ElementTree& device)
 {
     return toDescription (readPluginIdentity (device));
 }
@@ -1505,7 +1485,7 @@ void copySends (Song& song, CopiedIDs& copied)
     }
 
     // Each a new ID, in the copied IDs, before what names one (a modulation, a curve) is copied by them; its return the
-    // copy's where the return was copied too, as a copy names what it holds (Schema.h: giveNewIDs()).
+    // copy's where the return was copied too, as a copy names what it holds (Schema.h: CopiedIDs).
     for (const auto& [track, sends] : tracks)
     {
         for (auto copy : sends)
@@ -1593,8 +1573,9 @@ AreaChoice chooseSendClash (Song& song, const MergeClash& clash, int value, cons
 
         auto next = *start;
 
-        if (const auto read =
-                setSendProperty (next, clash.property, *chosenValues[value]) ? readHeldSend (writeSendElement (next), from) : std::nullopt;
+        if (const auto read = setSendProperty (next, clash.property, *chosenValues[value])
+                                  ? readHeldSend (writeSendElementTree (next), from)
+                                  : std::nullopt;
             ! read.has_value() || ! (*read == next))
             return AreaChoice::refused;
 

@@ -16,7 +16,6 @@
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <cstddef>
 #include <optional>
@@ -70,12 +69,14 @@ TempoMapValue makeDefaultTempoMap();
 // loader does:
 // model/project/internal/SongLoader.h, makeDocumentConsistent()), each kind sorted stably by beat, so that two at one beat keep the
 // element's order; a kind the element has none of holds one from the song's start, as makeDefaultTempoMap() gives it. A
-// property or a child Phazite doesn't know is no part of it.
-TempoMapValue readTempoMapValue (const juce::ValueTree& tempoMapElement);
+// property or a child Phazite doesn't know is no part of it. For the tests alone, against readHeldTempoMap(), which is what
+// the song reads a tempo map with (tests/TempoMapValueTests.cpp, InconsistentProjectTests.cpp); here, as the readers of
+// each kind are this area's own.
+TempoMapValue readTempoMapValue (const ElementTree& tempoMapElement);
 
-// One kind of it alone, read as readTempoMapValue() reads it.
-immer::flex_vector<TempoEntry> readTempoEntries (const juce::ValueTree& tempoMapElement);
-immer::flex_vector<SignatureEntry> readSignatureEntries (const juce::ValueTree& tempoMapElement);
+// One kind of it alone, read as readTempoMapValue() reads it. For the tests alone too.
+immer::flex_vector<TempoEntry> readTempoEntries (const ElementTree& tempoMapElement);
+immer::flex_vector<SignatureEntry> readSignatureEntries (const ElementTree& tempoMapElement);
 
 // A tempo map's value as the song takes one in (SongState.h: readSongElements(), of a file the loader made consistent): each number
 // as its description reads it (Schema.h: an absent or unreadable bpm reads as 120, a numerator and a denominator as 4, a beat as
@@ -87,13 +88,7 @@ immer::flex_vector<SignatureEntry> readSignatureEntries (const juce::ValueTree& 
 template <ElementView View>
 TempoMapValue readHeldTempoMap (const View& tempoMapElement);
 extern template TempoMapValue readHeldTempoMap (const NodeView&);
-extern template TempoMapValue readHeldTempoMap (const TreeView&);
 extern template TempoMapValue readHeldTempoMap (const ElementTree&);
-
-inline TempoMapValue readHeldTempoMap (const juce::ValueTree& tempoMapElement)
-{
-    return readHeldTempoMap (TreeView (tempoMapElement));
-}
 
 // Whether a tempo map's value holds what the song holds of one: each kind not empty and in the order of its beats, and each
 // number within its description's range, as readHeldTempoMap() keeps it (Schema.h). What a merge's choice may set into the
@@ -107,16 +102,12 @@ immer::flex_vector<TempoEntry> placeByBeat (const immer::flex_vector<TempoEntry>
 immer::flex_vector<SignatureEntry> placeByBeat (const immer::flex_vector<SignatureEntry>&, size_t index, const SignatureEntry& moved,
                                                 size_t& place);
 
-// Appends a tempo map's value to a TEMPOMAP element (a copy of the song's, emptied, outside any song: WholeState.h): its TEMPO
-// elements first, then its TIMESIGNATURE elements, each kind by beat, each written as the tempo map's code writes one: a
-// tempo's beat and bpm always, its curve only where it isn't 1 (a step); a time signature's beat, numerator and denominator.
-void writeTempoMap (const TempoMapValue&, juce::ValueTree& tempoMapCopy);
-
-// The same into any sink (ElementSink.h), in the TEMPOMAP begun last.
+// A tempo map's value written into any sink (ElementSink.h), in the TEMPOMAP begun last: its TEMPO elements first, then its
+// TIMESIGNATURE elements, each kind by beat, each written as the tempo map's code writes one: a tempo's beat and bpm always,
+// its curve only where it isn't 1 (a step); a time signature's beat, numerator and denominator.
 template <ElementSink Sink>
 void writeTempoMapEntries (Sink&, const TempoMapValue&);
 extern template void writeTempoMapEntries (TextSink&, const TempoMapValue&);
-extern template void writeTempoMapEntries (TreeSink&, const TempoMapValue&);
 extern template void writeTempoMapEntries (VirtualSink&, const TempoMapValue&);
 extern template void writeTempoMapEntries (ElementListSink&, const TempoMapValue&);
 

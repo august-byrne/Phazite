@@ -82,8 +82,8 @@ struct Attribute
 
 // The elements of one text, or of several (a version's pieces joined, each piece's bytes kept), in one array, a parent before
 // its children; and what a loader's passes changed of them (an element taken out, an attribute set or taken out), without
-// moving an element. An element's attributes are next to each other, in their order (one added goes last, as in a
-// juce::ValueTree), which is what reads them by place.
+// moving an element. An element's attributes are next to each other, in their order (one added goes last, as in an
+// ElementTree), which is what reads them by place.
 class Document
 {
 public:

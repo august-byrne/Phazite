@@ -156,11 +156,6 @@ double readDescribed (const Held& held, const schema::PropertyDescription& prope
     return keepDescribed (*number, property);
 }
 
-double readDescribed (const juce::ValueTree& element, const schema::PropertyDescription& property)
-{
-    return readDescribed (element[property], property);
-}
-
 double keepRanged (double number, const schema::Range& range)
 {
     auto kept = juce::jlimit (range.low, range.high, range.whole ? std::round (number) : number);
@@ -352,20 +347,6 @@ void appendEscaped (std::string& into, const juce::String& text)
     into.append (static_cast<const char*> (out.getData()), out.getDataSize());
 }
 
-PropertyTexts getPropertyTexts (const juce::ValueTree& element)
-{
-    PropertyTexts properties;
-    properties.reserve ((size_t) element.getNumProperties());
-
-    for (int i = 0; i < element.getNumProperties(); ++i)
-    {
-        const auto name = element.getPropertyName (i);
-        properties.emplace_back (name.toString(), writeValue (element[name]));
-    }
-
-    return properties;
-}
-
 void sortByName (PropertyTexts& properties)
 {
     std::sort (properties.begin(), properties.end(), [] (const auto& a, const auto& b) { return a.first.compare (b.first) < 0; });
@@ -381,11 +362,6 @@ void writeStartTag (juce::OutputStream& out, const juce::String& type, const Pro
         writeEscaped (out, value);
         out << '"';
     }
-}
-
-void writeProjectText (juce::OutputStream& out, const juce::ValueTree& element)
-{
-    writeProjectText (out, TreeView (element));
 }
 
 } // namespace phazite

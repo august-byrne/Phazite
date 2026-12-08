@@ -3,8 +3,11 @@
 #include "internal/StoreSweep.h"
 #include "model/base/KeptByAge.h"
 #include "model/base/WholeFile.h"
+#include "model/base/internal/ClipsValue.h"
+#include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongState.h"
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/XmlReader.h"
 #include "model/versions/VersionsModel.h"
@@ -20,7 +23,9 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace phazite
 {
@@ -47,27 +52,124 @@ namespace
                && writeWholeFile (file, [&text] (juce::OutputStream& out) { return out.writeText (text, false, false, "\n"); }).wasOk();
     }
 
-    juce::String toText (const juce::XmlElement& element)
+    // An element of one of the store's small records (a branch's, working.xml, this computer's messages, files.xml): its
+    // type, its values' texts in the order they were first set, and the elements in it, in their order.
+    struct Record
     {
-        return element.toString();
-    }
+        juce::Identifier type;
+        std::vector<std::pair<juce::Identifier, juce::String>> values;
+        std::vector<Record> children;
 
-    // A record's value as its element holds it: its text (juce::var::toString()), in the order it is set.
-    void setValue (juce::XmlElement& element, const juce::Identifier& name, const juce::var& value)
-    {
-        element.setAttribute (name, value.toString());
-    }
+        // A value as the record holds it: its text (juce::var::toString()), where it was set first if it was set before.
+        void set (const juce::Identifier& name, const juce::var& value)
+        {
+            const auto found = std::find_if (values.begin(), values.end(), [&name] (const auto& held) { return held.first == name; });
+
+            if (found != values.end())
+                found->second = value.toString();
+            else
+                values.emplace_back (name, value.toString());
+        }
+    };
 
     // An element of a record with these values, in their order.
-    std::unique_ptr<juce::XmlElement> makeRecord (const juce::Identifier& type,
-                                                  std::initializer_list<std::pair<juce::Identifier, juce::var>> values)
+    Record makeRecord (const juce::Identifier& type, std::initializer_list<std::pair<juce::Identifier, juce::var>> values)
     {
-        auto element = std::make_unique<juce::XmlElement> (type);
+        Record record { type, {}, {} };
 
         for (const auto& [name, value] : values)
-            setValue (*element, name, value);
+            record.set (name, value);
 
-        return element;
+        return record;
+    }
+
+    // The characters a record's text holds as they are; the store writes every other one by its number (&#N;) or its name
+    // (&amp; &quot; &lt; &gt;), so that its files are ASCII whatever they hold, as juce::XmlElement wrote them before.
+    bool isWrittenAsItIs (juce::uint32 c)
+    {
+        constexpr std::string_view marks (" .,;:-()_+=?!$#@[]/|*%~{}'\\");
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+               || (c > 0 && c < 128 && marks.find ((char) c) != std::string_view::npos);
+    }
+
+    void writeEscaped (juce::OutputStream& out, const juce::String& text)
+    {
+        for (auto t = text.getCharPointer();;)
+        {
+            const auto c = (juce::uint32) t.getAndAdvance();
+
+            if (c == 0)
+                return;
+
+            if (isWrittenAsItIs (c))
+                out.writeByte ((char) c);
+            else if (c == '&')
+                out << "&amp;";
+            else if (c == '"')
+                out << "&quot;";
+            else if (c == '>')
+                out << "&gt;";
+            else if (c == '<')
+                out << "&lt;";
+            else
+                out << "&#" << juce::String ((int) c) << ";";
+        }
+    }
+
+    // An element as XML, in juce::XmlElement's default form, which the store's files have always had: its values after its
+    // type, a line begun again (indented past its type) before a value once the values on the line take more than 60
+    // characters; each element in it on a line of its own, indented two spaces further; "\n" at each line's end.
+    void writeRecord (juce::OutputStream& out, const Record& record, int indentation)
+    {
+        constexpr juce::int64 mostOnALine = 60;
+        const auto type = record.type.toString();
+        juce::int64 onTheLine = 0;
+        out << "<" << type;
+
+        for (const auto& [name, value] : record.values)
+        {
+            if (onTheLine > mostOnALine)
+            {
+                out << "\n";
+                out.writeRepeatedByte (' ', (size_t) (indentation + type.length() + 1));
+                onTheLine = 0;
+            }
+
+            const auto start = out.getPosition();
+            out << " " << name.toString() << "=\"";
+            writeEscaped (out, value);
+            out << "\"";
+            onTheLine += out.getPosition() - start;
+        }
+
+        if (record.children.empty())
+        {
+            out << "/>";
+            return;
+        }
+
+        out << ">";
+
+        for (const auto& child : record.children)
+        {
+            out << "\n";
+            out.writeRepeatedByte (' ', (size_t) indentation + 2);
+            writeRecord (out, child, indentation + 2);
+        }
+
+        out << "\n";
+        out.writeRepeatedByte (' ', (size_t) indentation);
+        out << "</" << type << ">";
+    }
+
+    // A record's file whole: the declaration, a line left empty, the record, and the last line's end.
+    juce::String toText (const Record& record)
+    {
+        juce::MemoryOutputStream out;
+        out << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n";
+        writeRecord (out, record, 0);
+        out << "\n";
+        return out.toUTF8();
     }
 
     // What each record of the store holds at most, nested as Phazite writes it: a branch's record is one element of a few
@@ -414,21 +516,21 @@ std::vector<BranchRecord> VersionStore::readBranches() const
 
 bool VersionStore::writeBranch (const BranchRecord& branch)
 {
-    juce::XmlElement element (versions::BRANCH);
-    setValue (element, versions::branchID, branch.id);
-    setValue (element, versions::branchName, branch.name);
-    setValue (element, versions::branchColour, branch.colour.toString());
-    setValue (element, versions::branchChanged, branch.changed);
+    Record element { versions::BRANCH, {}, {} };
+    element.set (versions::branchID, branch.id);
+    element.set (versions::branchName, branch.name);
+    element.set (versions::branchColour, branch.colour.toString());
+    element.set (versions::branchChanged, branch.changed);
 
     if (branch.head.isNotEmpty())
-        setValue (element, versions::branchHead, branch.head);
+        element.set (versions::branchHead, branch.head);
 
     if (branch.deleted)
-        setValue (element, versions::branchDeleted, true);
+        element.set (versions::branchDeleted, true);
 
     for (const auto& [name, value] : branch.others)
         if (! isBranchProperty (name))
-            setValue (element, name, value);
+            element.set (name, value);
 
     if (! replaceFile (getBranchFile (branch.id, computer), toText (element)))
         return false;
@@ -464,10 +566,10 @@ std::map<juce::String, juce::String> VersionStore::readWorkingIn (const juce::Fi
 
 bool VersionStore::writeWorking (const std::map<juce::String, juce::String>& working)
 {
-    juce::XmlElement element (versions::WORKING);
+    Record element { versions::WORKING, {}, {} };
 
     for (const auto& [branch, song] : working)
-        element.addChildElement (makeRecord (versions::LEFT, { { versions::leftBranch, branch }, { versions::leftSong, song } }).release());
+        element.children.push_back (makeRecord (versions::LEFT, { { versions::leftBranch, branch }, { versions::leftSong, song } }));
 
     return replaceFile (getLocalFolder().getChildFile ("working.xml"), toText (element));
 }
@@ -905,14 +1007,13 @@ bool VersionStore::writeMessage (const juce::String& versionID, const MessageEdi
 
     auto edits = read.value_or (std::map<juce::String, MessageEdit>());
     edits[versionID] = edit;
-    juce::XmlElement element (versions::MESSAGES);
+    Record element { versions::MESSAGES, {}, {} };
 
     for (const auto& [commit, message] : edits)
-        element.addChildElement (makeRecord (versions::MESSAGE, { { versions::messageCommit, commit },
-                                                                  { versions::messageName, message.name },
-                                                                  { versions::messageNote, message.note },
-                                                                  { versions::messageChanged, message.changed } })
-                                     .release());
+        element.children.push_back (makeRecord (versions::MESSAGE, { { versions::messageCommit, commit },
+                                                                     { versions::messageName, message.name },
+                                                                     { versions::messageNote, message.note },
+                                                                     { versions::messageChanged, message.changed } }));
 
     return replaceFile (file, toText (element));
 }
@@ -926,15 +1027,14 @@ bool VersionStore::forgetMessages (const juce::StringArray& versionIDs)
     if (std::none_of (versionIDs.begin(), versionIDs.end(), [&edits] (const juce::String& id) { return edits.count (id) > 0; }))
         return true;
 
-    juce::XmlElement element (versions::MESSAGES);
+    Record element { versions::MESSAGES, {}, {} };
 
     for (const auto& [commit, message] : edits)
         if (! versionIDs.contains (commit))
-            element.addChildElement (makeRecord (versions::MESSAGE, { { versions::messageCommit, commit },
-                                                                      { versions::messageName, message.name },
-                                                                      { versions::messageNote, message.note },
-                                                                      { versions::messageChanged, message.changed } })
-                                         .release());
+            element.children.push_back (makeRecord (versions::MESSAGE, { { versions::messageCommit, commit },
+                                                                         { versions::messageName, message.name },
+                                                                         { versions::messageNote, message.note },
+                                                                         { versions::messageChanged, message.changed } }));
 
     return replaceFile (file, toText (element));
 }
@@ -1073,15 +1173,14 @@ std::vector<VersionRecord::File> VersionStore::hashFiles (const juce::StringArra
 
     if (readAny)
     {
-        juce::XmlElement files (versions::FILES);
+        Record files { versions::FILES, {}, {} };
 
         for (const auto& [path, entry] : known)
             if (entry.sha256.isNotEmpty())
-                files.addChildElement (makeRecord (versions::FILE, { { versions::filePath, path },
-                                                                     { versions::fileSize, entry.size },
-                                                                     { versions::fileModified, entry.modified },
-                                                                     { versions::fileHash, entry.sha256 } })
-                                           .release());
+                files.children.push_back (makeRecord (versions::FILE, { { versions::filePath, path },
+                                                                        { versions::fileSize, entry.size },
+                                                                        { versions::fileModified, entry.modified },
+                                                                        { versions::fileHash, entry.sha256 } }));
 
         replaceFile (cacheFile, toText (files));
     }
@@ -1099,4 +1198,35 @@ juce::StringArray findAudioFilePaths (const View& song)
 
 template juce::StringArray findAudioFilePaths (const NodeView&);
 template juce::StringArray findAudioFilePaths (const ElementTree&);
+
+juce::StringArray findAudioFilePaths (const SongState& state)
+{
+    // What the song's tree holds of them (findAudioFilePaths() of a view), read from the areas' values: each clip's file (a MIDI
+    // clip's is none) and each device's sound files, each once, in no order the callers read (a version's files are written by
+    // their paths: writeVersionRecord(); the unused audio's look gathers them in a set).
+    juce::StringArray paths;
+    std::set<juce::String> found;
+    const auto add = [&paths, &found] (const juce::String& path)
+    {
+        if (path.isNotEmpty() && found.insert (path).second)
+            paths.add (path);
+    };
+
+    for (const auto& [id, clip] : state.clips.clips)
+        add (clip.sound.file);
+
+    for (const auto& [id, device] : state.devices.devices)
+    {
+        if (device.form != DeviceValue::Form::own)
+            continue;
+
+        const auto& properties = getSoundPropertiesOf (std::string_view (device.type.toRawUTF8()));
+
+        for (const auto& [index, path] : device.sounds)
+            if (index < properties.size() && schema::isSoundFileProperty (properties[index]))
+                add (path);
+    }
+
+    return paths;
+}
 } // namespace phazite

@@ -81,15 +81,10 @@ namespace
         return sound;
     }
 
-    // A drum sampler's sound by its property, from its value or from a SOUNDS element (what the sampler's loader takes).
+    // A drum sampler's sound by its property, from its value (what the sampler's loader takes too).
     juce::String readSoundText (const DeviceValue& device, const juce::Identifier& property)
     {
         return getDeviceSound (device, property);
-    }
-
-    juce::String readSoundText (const juce::ValueTree& sounds, const juce::Identifier& property)
-    {
-        return readSoundsProperty (sounds, property);
     }
 
     // The factory sound a pad's layer's sounds name, or else the pad's own in the default kit (its first layer's): -1 for
@@ -106,7 +101,7 @@ namespace
     }
 
     // The factory sound a pad's layer's sounds name, -1 for none: what the sampler is given rather than playing its default.
-    int getNamedFactorySound (const juce::ValueTree& sounds, int pad, int layer)
+    int getNamedFactorySound (const DeviceValue& sounds, int pad, int layer)
     {
         return devices::findFactoryDrum (readSoundText (sounds, schema::getPadSound (pad, layer)).toStdString());
     }
@@ -233,7 +228,7 @@ void clearPadSound (Song& song, DeviceID id, int pad, int layer)
         setDeviceSound (song, id, schema::getPadSound (pad, layer), {});
 }
 
-void loadPadSound (DrumSampler& sampler, const Song& song, const juce::ValueTree& sounds, int pad)
+void loadPadSound (DrumSampler& sampler, const Song& song, const DeviceValue& sounds, int pad)
 {
     // Each layer's file, or a file that is gone or can't be read leaves it its factory sound.
     for (int layer = 0; layer < DrumSampler::numLayers; ++layer)

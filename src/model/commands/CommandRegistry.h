@@ -5,7 +5,7 @@
 // changes a project names the song's undo history (Command::undoTarget).
 #pragma once
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <functional>
 #include <map>

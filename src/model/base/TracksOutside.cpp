@@ -68,7 +68,7 @@ namespace
     }
 
     // Each of a view's properties as Phazite's writers write it, given to `each` as its name and its value: the one list of
-    // them, which the writer and the loader's rule (keepViewAsHeld()) both go by. Nothing allocated.
+    // them, which the writer and the held rule (keepViewAsHeld()) both go by. Nothing allocated.
     template <typename Each>
     void forEachWrittenProperty (const TrackView& view, Each&& each)
     {
@@ -134,7 +134,7 @@ namespace
     }
 
     // Whether a LANE holds what the writer writes of the lane the song holds, and no other lane property. Nothing allocated.
-    bool isLaneAsWritten (const juce::ValueTree& element, const LaneValue& held)
+    bool isLaneAsWritten (const ElementTree& element, const LaneValue& held)
     {
         if (const auto* device = element.getPropertyPointer (schema::laneDevice);
             device == nullptr || ! isDeviceAsWritten (*device, held.device.getRaw()))
@@ -150,7 +150,7 @@ namespace
     }
 
     // Whether an element's view properties are those the writer writes of what it holds, and no other. Nothing allocated.
-    bool holdsViewAsWritten (const juce::ValueTree& element)
+    bool holdsViewAsWritten (const ElementTree& element)
     {
         for (const auto* property : getViewProperties())
         {
@@ -281,9 +281,9 @@ TracksOutside withMasterView (const TracksOutside& outside, TrackView view)
     return next;
 }
 
-TrackView readViewOf (const juce::ValueTree& element)
+TrackView readViewOf (const ElementTree& element)
 {
-    return readView (TreeView (element), false);
+    return readView (element, false);
 }
 
 template <ElementView View>
@@ -336,13 +336,10 @@ std::optional<LaneValue> readHeldLane (const View& lane)
 }
 
 template TrackView readHeldViewOf (const NodeView&);
-template TrackView readHeldViewOf (const TreeView&);
 template TrackView readHeldViewOf (const ElementTree&);
 template LaneValue readLaneValue (const NodeView&);
-template LaneValue readLaneValue (const TreeView&);
 template LaneValue readLaneValue (const ElementTree&);
 template std::optional<LaneValue> readHeldLane (const NodeView&);
-template std::optional<LaneValue> readHeldLane (const TreeView&);
 template std::optional<LaneValue> readHeldLane (const ElementTree&);
 
 template <ElementSink Sink>
@@ -369,24 +366,12 @@ void writeLanes (Sink& out, const TrackView& view)
     out.end();
 }
 
-void writeViewInto (juce::ValueTree& element, const TrackView& view)
-{
-    if (! isTrackOrMaster (element))
-        return;
-
-    TreeSink into (element);
-    writeViewProperties (into, view);
-    writeLanes (into, view);
-}
-
 template void writeViewProperties (TextSink&, const TrackView&);
-template void writeViewProperties (TreeSink&, const TrackView&);
 template void writeViewProperties (VirtualSink&, const TrackView&);
 template void writeLanes (TextSink&, const TrackView&);
-template void writeLanes (TreeSink&, const TrackView&);
 template void writeLanes (VirtualSink&, const TrackView&);
 
-bool keepViewAsHeld (juce::ValueTree element)
+bool keepViewAsHeld (ElementTree element)
 {
     if (! isTrackOrMaster (element) || holdsViewAsWritten (element))
         return false;
@@ -396,10 +381,10 @@ bool keepViewAsHeld (juce::ValueTree element)
 
     for (const auto* property : getViewProperties())
         if (isDescribedOn (element, *property))
-            element.removeProperty (*property, nullptr);
+            element.removeProperty (*property);
 
     forEachWrittenProperty (held, [&element] (const juce::Identifier& property, const juce::var& value)
-                            { element.setProperty (property, value, nullptr); });
+                            { element.setProperty (property, value); });
 
     for (auto lane : element.getChildWithName (schema::LANES))
     {
@@ -413,16 +398,16 @@ bool keepViewAsHeld (juce::ValueTree element)
 
         for (auto i = lane.getNumProperties(); --i >= 0;)
             if (const auto property = lane.getPropertyName (i); isLaneProperty (property))
-                lane.removeProperty (property, nullptr);
+                lane.removeProperty (property);
 
         forEachWrittenLaneProperty (*kept, [&lane] (const juce::Identifier& property, const juce::var& value)
-                                    { lane.setProperty (property, value, nullptr); });
+                                    { lane.setProperty (property, value); });
     }
 
     return true;
 }
 
-bool isViewProperty (const juce::ValueTree& element, const juce::Identifier& property)
+bool isViewProperty (const ElementTree& element, const juce::Identifier& property)
 {
     if (! isTrackOrMaster (element))
         return false;
@@ -474,15 +459,11 @@ std::optional<bool> readDrumMode (const View& element)
 }
 
 template std::optional<int> readSavedHeight (const NodeView&);
-template std::optional<int> readSavedHeight (const TreeView&);
 template std::optional<int> readSavedHeight (const ElementTree&);
 template std::optional<bool> readCollapsed (const NodeView&);
-template std::optional<bool> readCollapsed (const TreeView&);
 template std::optional<bool> readCollapsed (const ElementTree&);
 template std::optional<bool> readPinned (const NodeView&);
-template std::optional<bool> readPinned (const TreeView&);
 template std::optional<bool> readPinned (const ElementTree&);
 template std::optional<bool> readDrumMode (const NodeView&);
-template std::optional<bool> readDrumMode (const TreeView&);
 template std::optional<bool> readDrumMode (const ElementTree&);
 } // namespace phazite

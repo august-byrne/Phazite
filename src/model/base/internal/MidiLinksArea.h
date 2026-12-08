@@ -9,7 +9,7 @@
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/WholeState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 namespace phazite
 {
@@ -35,6 +35,5 @@ struct SongValues::MidiLinksTeller final : ValueArea<MidiLinksValue>::Listener
 template <ElementView View>
 void readHeldMidiLinksIn (const View& song, SongState&);
 extern template void readHeldMidiLinksIn (const NodeView&, SongState&);
-extern template void readHeldMidiLinksIn (const TreeView&, SongState&);
 extern template void readHeldMidiLinksIn (const ElementTree&, SongState&);
 } // namespace phazite

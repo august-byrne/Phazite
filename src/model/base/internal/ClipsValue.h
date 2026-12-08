@@ -14,7 +14,6 @@
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <cstdint>
 
@@ -164,27 +163,17 @@ bool hasGroupsOfOne (const SongClips&);
 template <ElementView View>
 ClipValue readClipValue (const View& clip);
 extern template ClipValue readClipValue (const NodeView&);
-extern template ClipValue readClipValue (const TreeView&);
 extern template ClipValue readClipValue (const ElementTree&);
 
-inline ClipValue readClipValue (const juce::ValueTree& clip)
-{
-    return readClipValue (TreeView (clip));
-}
-
-// A clip's element as a whole copy of the song writes it (WholeState.h), new: each property of its kind only while it is set
+// A clip's element as a whole copy of the song writes it (WholeState.h), into any sink (ElementSink.h): each property of its kind only while it is set
 // (its ID, kind and start always; a name while it isn't empty; a MIDI clip's length always and its offset while more than 0;
 // its mute, link, an audio clip's tempo, pitch, direction, gain, fades and takes while they aren't their defaults; an audio
 // clip's file and its part always), so that a property another program's file held at its default is not written again;
-// then an audio clip's WARP elements, in their order; then its notes (writeClipNotes()), where given. Its value as it is:
+// then an audio clip's WARP elements, in their order; then its notes (ClipNotesValue.h: writeClipEvents()), where given. Its value as it is:
 // what keeps it within what a clip holds is the clips' code's (keepWithinClip()). Its track is where the element goes.
-juce::ValueTree writeClipElement (const ClipValue&, const ClipNotes* notes = nullptr);
-
-// The same into any sink (ElementSink.h).
 template <ElementSink Sink>
 void writeClip (Sink&, const ClipValue&, const ClipNotes* notes);
 extern template void writeClip (TextSink&, const ClipValue&, const ClipNotes*);
-extern template void writeClip (TreeSink&, const ClipValue&, const ClipNotes*);
 extern template void writeClip (VirtualSink&, const ClipValue&, const ClipNotes*);
 extern template void writeClip (ElementListSink&, const ClipValue&, const ClipNotes*);
 

@@ -9,6 +9,7 @@
 #include "model/playback/internal/PlaybackSession.h"
 
 #include <algorithm>
+#include <juce_events/juce_events.h>
 #include <set>
 #include <span>
 #include <utility>

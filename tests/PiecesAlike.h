@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A song's pieces cut from its state (model/versions/internal/SongPieces.h: splitSong() of a SongState, what the history
 // commits) against those a second writer cuts of the same song written as a tree (ReferenceSplitter.h: splitAsReference(), of
-// WholeState.h: writeSongTree()): the same song piece, the same names, the same bytes. The model's cut of that tree (what a
+// TreeForm.h: writeSongTree()): the same song piece, the same names, the same bytes. The model's cut of that tree (what a
 // merge cuts) is compared with it too. A test that has a song's state asks it of it:
 //
 //     phazite::test::checkPiecesAlike (state);                                // cold

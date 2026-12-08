@@ -10,7 +10,9 @@
 // and holds together as it opens (SongCheck.h). Every clash is chosen each way (0 what was before both, 1 this line's, 2
 // the other line's), each choice on a fresh copy of the merged song, and of the tree form's merged song, through the same
 // areas' choosers in the order Merge asks them (VersionsModel.cpp: chooseInAreas()): each the same area, the same answer
-// and the same song after. Each merge starts from songs of its own.
+// and the same song after. Each merge starts from songs of its own. What the random lines' merges make is pinned as golden
+// numbers too (tests/golden/versions/merges.json), recorded while the comparison passed: the proof that outlasts the tree form.
+#include "GoldenFiles.h"
 #include "MergeAlike.h"
 #include "RandomEdits.h"
 #include "ReferenceDiff.h"
@@ -72,6 +74,30 @@ namespace
 {
 using namespace phazite::test;
 
+// A clash's kind, as the merges here count them: the element its path ends at, with "=" and the property for a property's,
+// alone for a whole element's.
+std::string getClashKind (const phazite::MergeClash& clash)
+{
+    const auto last = clash.path.isEmpty() ? juce::String ("PHAZITE") : clash.path[clash.path.size() - 1];
+    const auto type = last.upToFirstOccurrenceOf (":", false, false);
+    return (type + (clash.property.isNull() ? juce::String() : "=" + clash.property.toString())).toStdString();
+}
+
+juce::String writeText (const phazite::SongState& state)
+{
+    juce::MemoryOutputStream out;
+    phazite::writeProjectText (out, state);
+    return out.toString();
+}
+
+// A clash chosen each way (0 what was before both, 1 this line's, 2 the other line's): how the chooser that took it answered
+// (its area, " (refused)" where it refused), and the song after.
+struct ChosenEachWay
+{
+    std::array<juce::String, 3> answers;
+    std::array<SongFingerprint, 3> songs;
+};
+
 // What the merges here reached, counted: the clashes by the element their path ends at (with "=" and the property for a
 // property's, alone for a whole element's), the notes by what they say, each area's chooser by how it answered, the IDs
 // given anew, and the merges of each kind.
@@ -79,6 +105,74 @@ struct Reached
 {
     std::map<std::string, int> clashes, notes, choosers, shapes;
     int idsGivenAnew = 0, merges = 0, choices = 0, secondMerges = 0, mergesAgain = 0;
+
+    // What the merges made, pinned as golden numbers (tests/golden/versions/merges.json), recorded while each merge is compared
+    // with the tree form's: for each merge in order, its merged song (takeSongFingerprint(): GoldenFiles.h), its next ID, its
+    // clashes by kind, its notes and the IDs it gave anew; then, for each clash, its kind and each choice's answer and song. The
+    // sounds' folder is the one the songs' audio clips read, written as $PROJECT.
+    juce::StringArray pinned;
+    juce::File soundsFolder;
+
+    void pin (const phazite::MergeResult& merged, const std::vector<ChosenEachWay>& chosen)
+    {
+        const auto quoted = [] (const juce::String& text) { return juce::JSON::toString (text); };
+        const auto song = takeSongFingerprint (merged.song, soundsFolder);
+        std::map<std::string, int> kinds;
+
+        for (const auto& clash : merged.clashes)
+            ++kinds[getClashKind (clash)];
+
+        // A list's items, each on a line of its own, or none.
+        const auto listed = [] (const juce::StringArray& items)
+        { return items.isEmpty() ? juce::String ("[]") : "[\n        " + items.joinIntoString (",\n        ") + "\n      ]"; };
+
+        juce::StringArray lines, items;
+        lines.add ("    {");
+        lines.add ("      \"merge\": " + juce::String (pinned.size() + 1) + ",");
+        lines.add ("      \"song\": { \"sha256\": " + quoted (song.sha256) + ", \"length\": " + juce::String ((juce::uint64) song.length)
+                   + ", \"nextID\": " + juce::String ((juce::uint64) merged.song.nextID) + " },");
+
+        for (const auto& [kind, count] : kinds)
+            items.add (quoted (kind) + ": " + juce::String (count));
+
+        lines.add ("      \"clashes\": { " + items.joinIntoString (", ") + " },");
+        items.clear();
+
+        for (const auto& note : merged.notes)
+            items.add (quoted (note));
+
+        lines.add ("      \"notes\": " + listed (items) + ",");
+        items.clear();
+
+        for (const auto& id : merged.renumbered)
+            items.add (quoted (id.clip + ": " + juce::String ((juce::uint64) id.from) + " -> " + juce::String ((juce::uint64) id.to)));
+
+        lines.add ("      \"renumbered\": " + listed (items) + ",");
+        items.clear();
+
+        for (size_t i = 0; i < chosen.size(); ++i)
+        {
+            const auto& each = chosen[i];
+            items.add ("{ \"clash\": " + quoted (getClashKind (merged.clashes[i])) + ", \"by\": [ " + quoted (each.answers[0]) + ", "
+                       + quoted (each.answers[1]) + ", " + quoted (each.answers[2]) + " ], \"songs\": [ " + quoted (each.songs[0].sha256)
+                       + ", " + quoted (each.songs[1].sha256) + ", " + quoted (each.songs[2].sha256) + " ] }");
+        }
+
+        lines.add ("      \"chosen\": " + listed (items));
+        lines.add ("    }");
+        pinned.add (lines.joinIntoString ("\n"));
+    }
+
+    // The golden file's text: what it is, then the merges.
+    juce::String writePinned() const
+    {
+        return "{\n  \"about\": \"The merges of MergeAlikeTests.cpp's random lines as golden numbers: each merged song's normalised "
+               "text by the first 16 digits of its SHA-256 and its length, its next ID, its clashes by kind, its notes, the IDs it "
+               "gave anew, and for each clash its kind, how its chooser answered each of the three choices and the song after "
+               "each. Regenerate with PHAZITE_UPDATE_GOLDEN=1 (CLAUDE.md).\",\n"
+               "  \"merges\": [\n"
+               + pinned.joinIntoString (",\n") + "\n  ]\n}\n";
+    }
 
     // What the three songs a merge was given hold, by the shape of what the lines did (shapes): a clip moved onto another track
     // on one side, or on both to different tracks; a folder taken away on one side; an alias group whose notes both sides
@@ -193,11 +287,7 @@ struct Reached
         idsGivenAnew += (int) merged.renumbered.size();
 
         for (const auto& clash : merged.clashes)
-        {
-            const auto last = clash.path.isEmpty() ? juce::String ("PHAZITE") : clash.path[clash.path.size() - 1];
-            const auto type = last.upToFirstOccurrenceOf (":", false, false);
-            ++clashes[(type + (clash.property.isNull() ? juce::String() : "=" + clash.property.toString())).toStdString()];
-        }
+            ++clashes[getClashKind (clash)];
 
         static const std::array<const char*, 7> kinds { "taken away here and moved there",   "moved on both sides",
                                                         "changed here and taken away there", "taken away here and changed there",
@@ -248,13 +338,6 @@ struct Reached
         MESSAGE (lines.joinIntoString ("\n"));
     }
 };
-
-juce::String writeText (const phazite::SongState& state)
-{
-    juce::MemoryOutputStream out;
-    phazite::writeProjectText (out, state);
-    return out.toString();
-}
 
 // A state as a version's file holds it: cut into its pieces, joined again as the store joins a commit's song, and read.
 phazite::SongState asVersion (const phazite::SongState& state)
@@ -371,6 +454,7 @@ phazite::MergeResult mergeAndChoose (Reached& reached, const phazite::SongState&
     REQUIRE (writeText (phazite::getSongState (*values)) == writeText (phazite::getSongState (*treeForm)));
     const auto mergedState = phazite::getSongState (*values);
     const auto sides = sidesOf (trees.base, trees.ours, trees.theirs);
+    std::vector<ChosenEachWay> chosenSongs (merged.clashes.size());
 
     for (size_t i = 0; i < merged.clashes.size(); ++i)
     {
@@ -387,6 +471,8 @@ phazite::MergeResult mergeAndChoose (Reached& reached, const phazite::SongState&
             CHECK (chosen.area == chosenInTreeForm.area);
             CHECK (chosen.choice == chosenInTreeForm.choice);
             CHECK (chosen.choice != phazite::AreaChoice::notTheArea);
+            chosenSongs[i].answers[(size_t) value] = chosen.area + (chosen.choice == phazite::AreaChoice::refused ? " (refused)" : "");
+            chosenSongs[i].songs[(size_t) value] = takeSongFingerprint (phazite::getSongState (*one), reached.soundsFolder);
             const auto differences = findStateDifferences (phazite::getSongState (*other), phazite::getSongState (*one));
 
             if (! differences.empty())
@@ -397,6 +483,7 @@ phazite::MergeResult mergeAndChoose (Reached& reached, const phazite::SongState&
         }
     }
 
+    reached.pin (merged, chosenSongs);
     return merged;
 }
 
@@ -678,14 +765,17 @@ struct RepresentativeProject
 };
 } // namespace
 
+// In the golden suite too: what these merges make is pinned as golden numbers (Reached::pin()).
 TEST_CASE ("Merged as states: random lines that parted are merged both ways, again and once more as the tree form merges them, "
-           "and each clash is chosen each way alike")
+           "and each clash is chosen each way alike"
+           * doctest::test_suite ("golden"))
 {
     TemporaryFolder sounds;
     const auto comparedBefore = countMergesCompared();
     const auto differingBefore = countMergesDiffering();
     const auto madeBefore = countMergesWithTreesMade();
     Reached reached;
+    reached.soundsFolder = sounds.folder;
 
     for (int round = 0; round < randomRounds; ++round)
     {
@@ -735,6 +825,10 @@ TEST_CASE ("Merged as states: random lines that parted are merged both ways, aga
         CHECK_MESSAGE (reached.shapes.count (shape) > 0, std::string (shape));
 
     CHECK (reached.notes.count ("moved on both sides") > 0);
+
+    // And what they made, as the golden numbers pinned it.
+    checkGoldenText ("versions/merges.json", reached.writePinned(),
+                     [] (const juce::String& expected, const juce::String& actual) { return compareLines (expected, actual, 40); });
 }
 
 TEST_CASE ("Merged as states: a plug-in's program and value set by hand changed on both lines clash in the devices' store, and "

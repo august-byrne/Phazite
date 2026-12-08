@@ -4,6 +4,7 @@
 #include "engine/nodes/DeviceRunner.h"
 
 #include <algorithm>
+#include <juce_events/juce_events.h>
 #include <map>
 #include <thread>
 #include <utility>

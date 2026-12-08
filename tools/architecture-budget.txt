@@ -38,6 +38,11 @@ immer-outside-model            0
 # juce::UndoManager or juce::UndoableAction, and this stays 0.
 juce-undo                      0
 
+# The song and what plays it hold no JUCE tree: no line in src/model, src/engine, src/sandbox or src/devices names
+# ValueTree (comments too) or includes juce_data_structures; the model's own tree is ElementTree
+# (src/model/base/internal/ElementView.h), and the tests keep their juce::ValueTree in tests/TreeForm.h. This stays 0.
+model-juce-trees               0
+
 # The text a user reads is in the strings table (resources/strings/en, src/text/README.md): the string literals in src/
 # (but the gallery) that the rule takes for user text, the text left to move. Each piece of roadmap A4 lowers it, to 0.
 user-text                      2784

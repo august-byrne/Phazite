@@ -39,6 +39,7 @@
 #include "sandbox/core/Vst3State.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
 
 #include <algorithm>
 #include <array>
@@ -471,9 +472,9 @@ namespace
             }
         }
 
-        void writePlugin (juce::XmlElement& devices, const juce::ValueTree& device)
+        void writePlugin (juce::XmlElement& devices, const ElementTree& device)
         {
-            const auto id = readID (device[schema::deviceID]);
+            const auto id = readID (device.getValue (schema::deviceID));
             const auto elementID = "d" + juce::String ((juce::int64) id);
             auto* plugin = devices.createNewChildElement ("Vst3Plugin");
             const auto preset = takePreset (device);
@@ -482,12 +483,12 @@ namespace
             if (preset.getSize() >= 40)
                 plugin->setAttribute ("deviceID", juce::String::fromUTF8 (static_cast<const char*> (preset.getData()) + 8, 32));
 
-            plugin->setAttribute ("deviceName", device[schema::pluginName].toString());
-            plugin->setAttribute ("deviceRole", (bool) device[schema::pluginInstrument] ? "instrument" : "audioFX");
-            plugin->setAttribute ("deviceVendor", device[schema::pluginMaker].toString());
+            plugin->setAttribute ("deviceName", device.getValue (schema::pluginName).toString());
+            plugin->setAttribute ("deviceRole", (bool) device.getValue (schema::pluginInstrument) ? "instrument" : "audioFX");
+            plugin->setAttribute ("deviceVendor", device.getValue (schema::pluginMaker).toString());
             plugin->setAttribute ("loaded", preset.isEmpty() ? "false" : "true");
             plugin->setAttribute ("id", elementID);
-            plugin->setAttribute ("name", device[schema::pluginName].toString());
+            plugin->setAttribute ("name", device.getValue (schema::pluginName).toString());
 
             // Its automated parameters, which the automation's points name.
             juce::XmlElement* parameters = nullptr;
@@ -508,11 +509,11 @@ namespace
             }
 
             auto* enabled = addParameter (*plugin, "Enabled", elementID + "e", "On/Off");
-            enabled->setAttribute ("value", (bool) device[schema::deviceOff] ? "false" : "true");
+            enabled->setAttribute ("value", (bool) device.getValue (schema::deviceOff) ? "false" : "true");
 
             if (preset.isEmpty())
             {
-                leftOut.addIfNotAlreadyThere (device[schema::pluginName].toString() + "'s settings (it didn't load)");
+                leftOut.addIfNotAlreadyThere (device.getValue (schema::pluginName).toString() + "'s settings (it didn't load)");
                 return;
             }
 
@@ -523,9 +524,9 @@ namespace
 
         // Its state as the song keeps it, a VST3's preset file (sandbox/core/Vst3State.h): what DAWproject holds of a VST3
         // too. None for a state that isn't one (it never loaded here).
-        static juce::MemoryBlock takePreset (const juce::ValueTree& device)
+        static juce::MemoryBlock takePreset (const ElementTree& device)
         {
-            if (auto bytes = readBytes (device[schema::pluginState].toString());
+            if (auto bytes = readBytes (device.getValue (schema::pluginState).toString());
                 bytes.has_value() && sandbox::readVst3Preset (*bytes).has_value())
                 return std::move (*bytes);
 

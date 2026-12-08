@@ -46,7 +46,7 @@ namespace
     {
         using xml::NameID;
 
-        // The view of a NodeRef, which the readers take (each instantiated for NodeView and TreeView: ElementView.h).
+        // The view of a NodeRef, which the readers take (each instantiated for NodeView and ElementTree: ElementView.h).
         const NodeView& view (const NodeRef& element) noexcept
         {
             return element;
@@ -376,7 +376,7 @@ namespace
         }
 
         // Whether two clips hold the same events: their NOTEs and CONTROLs, each kind in its order, each element alike
-        // (ElementView.h: isEquivalent(), as juce::ValueTree::isEquivalentTo() compares).
+        // (ElementView.h: isEquivalent(), as ElementTree::isEquivalentTo() compares).
         bool holdTheSameEvents (const NodeView& a, const NodeView& b)
         {
             const auto isEvent = [] (const NodeView& child) { return child.hasType (schema::NOTE) || child.hasType (schema::CONTROL); };
@@ -1311,8 +1311,8 @@ namespace
             // markers (AudioClips.h: shareTheSound()), differ from the group's first clip's in the song's order is made a clip of its
             // own, its link removed and what it holds kept; then a group left with one clip loses its link. Last, once
             // every clip that goes has gone (keepPaths()). Not in a song read in part, whose groups' other clips may be in
-            // what wasn't read. Clips are compared as values (as juce::ValueTree::isEquivalentTo() compares them: numbers that
-            // are the same within JUCE's own tolerance are the same), the group's first against each other, as the check
+            // what wasn't read. Clips are compared as values (as ElementTree::isEquivalentTo() compares them: numbers that are
+            // the same within JUCE's own tolerance are the same), the group's first against each other, as the check
             // compares them (SongCheck.cpp).
             void collectLinkedClips (const NodeRef& tree, std::map<std::uint64_t, std::vector<NodeRef>>& groups)
             {

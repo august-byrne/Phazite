@@ -14,7 +14,6 @@
 #include "model/base/internal/XmlReader.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <memory>
 #include <optional>

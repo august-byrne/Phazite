@@ -18,7 +18,6 @@
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <cstdint>
 #include <functional>
@@ -47,7 +46,7 @@ struct LaneValue
 // none for off; a file's "0" is read as it is, false, and written back so); the drum mode as it was
 // set, false too (none is as the track's instrument says); the drum rows' texts as a file holds them, none for none (the
 // writers write none for an empty list); its lanes in their order, none while it has none (no empty LANES is written:
-// writeViewInto()).
+// writeLanes()).
 struct TrackView
 {
     std::optional<int> height {};              // trackHeight
@@ -88,7 +87,7 @@ TracksOutside withMasterView (const TracksOutside&, TrackView);
 // cast's bool where it has each; the drum rows' texts where it has them; and each LANE of its LANES (readLaneValue()), in their
 // order. Every one the element holds, wherever it is described (a MASTER's pinned too). An empty view for any other element.
 // Called by the song's check (tests/SongCheck.cpp) and the tests alone, against readHeldViewOf().
-TrackView readViewOf (const juce::ValueTree& trackOrMaster);
+TrackView readViewOf (const ElementTree& trackOrMaster);
 
 // The same as the song holds it: only what is described on the element's type (a MASTER's height, collapsed and lanes), its
 // height within its range, made whole, none for what is no finite number; each lane as readHeldLane() reads it, a lane that
@@ -96,13 +95,7 @@ TrackView readViewOf (const juce::ValueTree& trackOrMaster);
 template <ElementView View>
 TrackView readHeldViewOf (const View& trackOrMaster);
 extern template TrackView readHeldViewOf (const NodeView&);
-extern template TrackView readHeldViewOf (const TreeView&);
 extern template TrackView readHeldViewOf (const ElementTree&);
-
-inline TrackView readHeldViewOf (const juce::ValueTree& trackOrMaster)
-{
-    return readHeldViewOf (TreeView (trackOrMaster));
-}
 
 // A LANE as Phazite's code always read it (model/automation/Automation.cpp: getLanes()): its device as a cast reads its text, its
 // parameter as text, its height as an int truncates it where it has one, collapsed as a cast's bool. And as the song holds it:
@@ -114,50 +107,37 @@ LaneValue readLaneValue (const View& lane);
 template <ElementView View>
 std::optional<LaneValue> readHeldLane (const View& lane);
 extern template LaneValue readLaneValue (const NodeView&);
-extern template LaneValue readLaneValue (const TreeView&);
 extern template LaneValue readLaneValue (const ElementTree&);
 extern template std::optional<LaneValue> readHeldLane (const NodeView&);
-extern template std::optional<LaneValue> readHeldLane (const TreeView&);
 extern template std::optional<LaneValue> readHeldLane (const ElementTree&);
 
-inline LaneValue readLaneValue (const juce::ValueTree& lane)
-{
-    return readLaneValue (TreeView (lane));
-}
-
-inline std::optional<LaneValue> readHeldLane (const juce::ValueTree& lane)
-{
-    return readHeldLane (TreeView (lane));
-}
-
-// A track's view written into its element, which holds none of it, as Phazite's writers write it
+// A track's view written into any sink (ElementSink.h), into its element, which holds none of it, as Phazite's writers write it
 // (model/arrangement/Tracks.cpp, model/notes/Notes.cpp, model/automation/Automation.cpp): each property where it has one,
 // in its type; and where it has lanes, a LANES after the element's other children, a LANE for each in their order: its device
-// as its ID's text, its parameter, its height where it has one, collapsed only while on. No LANES for no lanes.
-void writeViewInto (juce::ValueTree& trackOrMaster, const TrackView&);
-
-// The same into any sink (ElementSink.h), in two parts: the view's properties, in the element begun last; and its LANES.
+// as its ID's text, its parameter, its height where it has one, collapsed only while on. No LANES for no lanes. In two
+// parts: the view's properties, in the element begun last; and its LANES.
 template <ElementSink Sink>
 void writeViewProperties (Sink&, const TrackView&);
 template <ElementSink Sink>
 void writeLanes (Sink&, const TrackView&);
 extern template void writeViewProperties (TextSink&, const TrackView&);
-extern template void writeViewProperties (TreeSink&, const TrackView&);
 extern template void writeViewProperties (VirtualSink&, const TrackView&);
 extern template void writeLanes (TextSink&, const TrackView&);
-extern template void writeLanes (TreeSink&, const TrackView&);
 extern template void writeLanes (VirtualSink&, const TrackView&);
 
-// The element's view made as writeViewInto() writes what readHeldViewOf() reads of it, in place: each view property it
-// holds set where it holds another text, each the writer leaves out taken away; each LANE of its LANES that reads as a lane
-// made so (its device as its ID's text, collapsed off as none). Its LANES stays where it is, empty or not, and so does each
-// LANE, in its order (the loader leaves what names nothing out first: SongLoader.h, makeDocumentConsistent()). The rest as it is.
-// Nothing for an element whose view is so already, and no allocation then. Whether it changed. The loader's, with
-// keepTrackAsHeld() (TracksValue.h) and keepSwitchesAsHeld() (TrackSwitchesValue.h).
-bool keepViewAsHeld (juce::ValueTree trackOrMaster);
+// The element's view made as writeViewProperties() and writeLanes() write what readHeldViewOf() reads of it, in place: each
+// view property it holds set where it holds another text, each the writer leaves out taken away; each LANE of its LANES that reads
+// as a lane made so (its device as its ID's text, collapsed off as none). Its LANES stays where it is, empty or not, and so
+// does each LANE, in its order (the loader leaves what names nothing out first: SongLoader.h, makeDocumentConsistent()). The rest as it is.
+// Nothing for an element whose view is so already, and no allocation then. Whether it changed. For the tests' tree form
+// alone, with keepTrackAsHeld() (TracksValue.h) and keepSwitchesAsHeld() (TrackSwitchesValue.h): tests/TestSongTrees.cpp,
+// makeConsistent(). The loader keeps no element: it reads a file's as the song holds it (readHeldViewOf()).
+bool keepViewAsHeld (ElementTree trackOrMaster);
 
-// Whether a property of a TRACK or the MASTER is one of the view's described on its type.
-bool isViewProperty (const juce::ValueTree& trackOrMaster, const juce::Identifier& property); // described on its type
+// Whether a property of a TRACK or the MASTER is one of the view's described on its type. For the tests alone (the song's
+// check and the description's tests), beside TrackSwitchesValue.h's isSwitchProperty(); here, as the view's list of its
+// properties is this area's own.
+bool isViewProperty (const ElementTree& trackOrMaster, const juce::Identifier& property);
 
 // Each device a lane names (laneDevice), of every track's and the master's: what goes with the device (IDsHeld.h).
 void forEachIDNamed (const TracksOutside&, const std::function<void (std::uint64_t)>& each);
@@ -173,35 +153,12 @@ std::optional<bool> readPinned (const View& trackOrMaster);
 template <ElementView View>
 std::optional<bool> readDrumMode (const View& trackOrMaster);
 extern template std::optional<int> readSavedHeight (const NodeView&);
-extern template std::optional<int> readSavedHeight (const TreeView&);
 extern template std::optional<int> readSavedHeight (const ElementTree&);
 extern template std::optional<bool> readCollapsed (const NodeView&);
-extern template std::optional<bool> readCollapsed (const TreeView&);
 extern template std::optional<bool> readCollapsed (const ElementTree&);
 extern template std::optional<bool> readPinned (const NodeView&);
-extern template std::optional<bool> readPinned (const TreeView&);
 extern template std::optional<bool> readPinned (const ElementTree&);
 extern template std::optional<bool> readDrumMode (const NodeView&);
-extern template std::optional<bool> readDrumMode (const TreeView&);
 extern template std::optional<bool> readDrumMode (const ElementTree&);
 
-inline std::optional<int> readSavedHeight (const juce::ValueTree& trackOrMaster)
-{
-    return readSavedHeight (TreeView (trackOrMaster));
-}
-
-inline std::optional<bool> readCollapsed (const juce::ValueTree& trackOrMaster)
-{
-    return readCollapsed (TreeView (trackOrMaster));
-}
-
-inline std::optional<bool> readPinned (const juce::ValueTree& trackOrMaster)
-{
-    return readPinned (TreeView (trackOrMaster));
-}
-
-inline std::optional<bool> readDrumMode (const juce::ValueTree& trackOrMaster)
-{
-    return readDrumMode (TreeView (trackOrMaster));
-}
 } // namespace phazite

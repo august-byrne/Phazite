@@ -5,7 +5,7 @@
 // Project.h), and what plays it, its playback session, listens to it (model/playback/internal/PlaybackSession.h).
 #pragma once
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 #include <functional>

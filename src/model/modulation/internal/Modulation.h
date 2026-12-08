@@ -188,7 +188,7 @@ void renameModulated (Song&, const ParameterRef& from, const ParameterRef& to);
 // read from an element (a device removed asks it: tests/PerformanceGateTests.cpp).
 int forgetModulationsOf (Song&, const std::function<bool (DeviceID)>& gone);
 
-// What modulates the originals of copies modulates the copies too, as much, by the IDs a copy was given (giveNewIDs():
+// What modulates the originals of copies modulates the copies too, as much, by the IDs a copy was given (CopiedIDs, Schema.h:
 // each original's to its copy's), after what it modulates, where it modulates none of the copy's parameter yet: for a copy
 // that the modulators aren't in, a container's chain's, whose macros are the container's and whose track's modulators are
 // the track's. In the caller's undo step, the song's modulation set once.
@@ -201,7 +201,7 @@ void copyModulations (Song&, const std::map<std::uint64_t, std::uint64_t>& copie
 // copies' automation (Automation.h: copyCurves()), which names a macro's copy by it. In the caller's undo step.
 void copyModulators (Song&, TrackID from, TrackID to, CopiedIDs& copied);
 
-// After a part of the song was copied with new IDs (giveNewIDs(), Schema.h: a duplicated track): each copied owner's
+// After a part of the song was copied with new IDs (CopiedIDs, Schema.h: a duplicated track): each copied owner's
 // modulators and macros (a track's own, a container's) given to its copy, in their order, each with a new ID, which copied
 // gets too, what they modulate of the copied items renamed to the copies, in the caller's undo step, the song's modulation
 // set once; nothing for a copy that holds some already (a copied element carries none).

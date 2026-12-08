@@ -91,7 +91,7 @@ namespace
         if (! joined.has_value())
             return {};
 
-        TreeSink sink;
+        test::TreeSink sink;
         copyElement (NodeView::root (*joined), sink);
         return sink.take();
     }

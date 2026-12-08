@@ -7,6 +7,7 @@
 #include "model/base/IDs.h"
 #include "model/base/internal/Selection.h"
 
+#include <juce_events/juce_events.h>
 #include <vector>
 
 namespace phazite

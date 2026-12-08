@@ -16,7 +16,7 @@
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/WholeState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 
@@ -51,7 +51,7 @@ DevicePlace getDeviceListPlace (const DevicePlace&, DeviceValue::Form);
 DevicePlace makeChannelPlace (TrackID track, bool onMaster);
 DevicePlace makeContainerPlace (const DevicePlace& channel, DeviceID container, DeviceID chain = {});
 
-// An item of the devices' value as an element with what it holds, as whole state writes one (writeDeviceElement(), a
+// An item of the devices' value as an element with what it holds, as whole state writes one (writeDeviceElementTree(), a
 // container's CHAINs in their order, each with its DEVICEs in theirs): without what the other areas write into it (the store's,
 // a window's place, a container's macros), which a whole copy of it writes (WholeState.h: writeDeviceTree()). An invalid
 // tree for an ID the value hasn't.
@@ -61,7 +61,6 @@ DevicePlace makeContainerPlace (const DevicePlace& channel, DeviceID container, 
 template <ElementView View>
 void readHeldDevicesIn (const View& song, SongState&);
 extern template void readHeldDevicesIn (const NodeView&, SongState&);
-extern template void readHeldDevicesIn (const TreeView&, SongState&);
 extern template void readHeldDevicesIn (const ElementTree&, SongState&);
 
 // The devices' part of the comparison of two states (WholeState.h: holdSameChannels()): a channel's devices and containers (a

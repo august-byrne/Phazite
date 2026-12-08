@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <juce_events/juce_events.h>
 #include <set>
 
 namespace phazite

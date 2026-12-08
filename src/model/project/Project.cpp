@@ -15,6 +15,7 @@
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SendsArea.h"
@@ -44,6 +45,7 @@
 #include "model/transport/internal/Tempo.h"
 
 #include <juce_cryptography/juce_cryptography.h>
+#include <juce_events/juce_events.h>
 
 #include <algorithm>
 #include <array>

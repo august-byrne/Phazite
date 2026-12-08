@@ -60,7 +60,7 @@ juce::File writeHitsAt (const juce::File& file, const std::vector<double>& times
     return file;
 }
 
-// A clip's element as text, as the song would save it (WholeState.h: copyWholeClip()): every property but its ID, sorted, and
+// A clip's element as text, as the song would save it (TreeForm.h: copyWholeClip()): every property but its ID, sorted, and
 // its warp markers in their order.
 juce::String describeClip (const phazite::Song& song, ClipID clip)
 {
@@ -132,7 +132,7 @@ struct AudioAliases
     phazite::Song& getSong() const { return *phazite::findSong (song.context); }
 
     // Whether every member shares what the first has, as the model reads it and as the loader compares the elements (each
-    // clip whole, as the song would save it: WholeState.h, copyWholeClip()).
+    // clip whole, as the song would save it: TreeForm.h, copyWholeClip()).
     bool shareTheSound() const
     {
         const auto& target = getSong();

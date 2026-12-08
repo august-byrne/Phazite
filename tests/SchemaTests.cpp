@@ -750,7 +750,7 @@ TEST_CASE ("Every range the description gives is what the loader keeps a number 
                     else if (property == &schema::sectionEnergy)
                     {
                         // A section's energy, which a value reads as its description's default where its element has none, and
-                        // whole state writes with the section's others (SectionsValue.h: writeSectionElement()).
+                        // whole state writes with the section's others (TreeForm.h: writeSectionElement()).
                         CHECK ((! opened.isValid() || ! opened.hasProperty (*property)
                                 || juce::exactlyEqual (phazite::readValueNumber (opened[*property]).value_or (-1.0),
                                                        phazite::readValueNumber (property->getDefault()).value_or (-2.0))));

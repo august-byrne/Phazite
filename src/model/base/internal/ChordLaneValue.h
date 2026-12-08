@@ -3,7 +3,7 @@
 // the conversion between the value and the CHORDLANE element with its CHORD and CHORDKEY children (Schema.h), the one place
 // that reads and writes those by name. The song holds its lane as this value in an area of its values (SongValues.h,
 // ChordLaneArea.h), which the chord lane's code (model/chords/internal/Chords.h) computes each edit on; the song's file form
-// (SongState.h: writeSongTree()) writes it into a CHORDLANE.
+// (SongState.h: writeProjectText(), WholeState.h: writeSongInto()) writes it into a CHORDLANE.
 //
 // Whether the song has a chord lane at all is a part of the value (placed): a song without one takes its keys from the key set
 // last (Schema.h: LASTKEY), and a whole copy writes an empty CHORDLANE for a lane placed without chords or keys. The chord
@@ -22,7 +22,6 @@
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 namespace phazite
 {
@@ -75,13 +74,7 @@ struct ChordLaneValue
 template <ElementView View>
 ChordLaneValue readHeldChordLane (const View& chordLaneElement);
 extern template ChordLaneValue readHeldChordLane (const NodeView&);
-extern template ChordLaneValue readHeldChordLane (const TreeView&);
 extern template ChordLaneValue readHeldChordLane (const ElementTree&);
-
-inline ChordLaneValue readHeldChordLane (const juce::ValueTree& chordLaneElement)
-{
-    return readHeldChordLane (TreeView (chordLaneElement));
-}
 
 // How near two beats of the lane are that count as one (a millionth of a beat): a chord that reaches past the next one's
 // start by no more than this doesn't overlap it, and one no longer than this has no length. The chord lane's code makes
@@ -101,18 +94,14 @@ ChordLaneValue keepChordsApart (const ChordLaneValue&);
 // check asks of its value.
 bool holdsChordsApart (const ChordLaneValue&);
 
-// The song's chord lane appended to a CHORDLANE element (a copy of the song's, emptied, outside any song: WholeState.h): its
+// The song's chord lane written into any sink (ElementSink.h), in the CHORDLANE begun last: its
 // CHORD elements first, then its CHORDKEY elements, each kind in its order, each written as the chord lane's code writes one:
 // a chord's start, length and degree always, its type where it has one, its accidental and its inversion only where they
 // aren't 0; a key change's start, its root where it has one and its scale where it has one (the chord lane's code writes
 // both, always: only a file from others holds a key without them).
-void writeChordLane (const ChordLaneValue&, juce::ValueTree& chordLaneCopy);
-
-// The same into any sink (ElementSink.h), in the CHORDLANE begun last.
 template <ElementSink Sink>
 void writeChordLaneEntries (Sink&, const ChordLaneValue&);
 extern template void writeChordLaneEntries (TextSink&, const ChordLaneValue&);
-extern template void writeChordLaneEntries (TreeSink&, const ChordLaneValue&);
 extern template void writeChordLaneEntries (VirtualSink&, const ChordLaneValue&);
 extern template void writeChordLaneEntries (ElementListSink&, const ChordLaneValue&);
 } // namespace phazite

@@ -1226,7 +1226,7 @@ std::vector<juce::String> describeTempoMap (const phazite::Song& song)
 
 TEST_CASE ("A damaged tempo map opens as a whole value, each entry as its description reads it, saved and opened again the same")
 {
-    // The song takes in its file's tempo map as it opens (SongState.h, readSongTree(): TempoMapValue.h, readHeldTempoMap()): an
+    // The song takes in its file's tempo map as it opens (SongState.h, readSongElements(): TempoMapValue.h, readHeldTempoMap()): an
     // entry without a bpm or a beat, with a number that is none, a map with no entry, one without a time signature, and what
     // Phazite doesn't know on the map and its entries. Each opens holding together (the check, in Edited::open()), holds what its
     // description reads, and is the same once saved and opened again, its TEMPOMAP written tempos first, then time signatures,
@@ -1320,7 +1320,7 @@ TEST_CASE ("A damaged tempo map opens as a whole value, each entry as its descri
 
 TEST_CASE ("A damaged chord lane opens as a whole value, each entry as its description reads it, saved and opened again the same")
 {
-    // The song takes in its file's chord lane as it opens (SongState.h, readSongTree(): ChordLaneValue.h, readHeldChordLane()): a
+    // The song takes in its file's chord lane as it opens (SongState.h, readSongElements(): ChordLaneValue.h, readHeldChordLane()): a
     // chord without a start, a length or a degree, numbers that are none or outside their ranges, a key without a root, keys
     // before chords, an empty lane, and what Phazite doesn't know on the lane and its entries. Each opens holding together (the
     // check, in Edited::open()), holds what its description reads, and is the same once saved and opened again, its CHORDLANE
@@ -2231,7 +2231,7 @@ TEST_CASE ("A number with an exponent of ten digits or more opens as one past ev
                                         schema::getNameTable());
         REQUIRE (read.problem == phazite::xml::Problem::none);
         phazite::makeExponentsReadable (read.document);
-        phazite::TreeSink tree;
+        phazite::test::TreeSink tree;
         phazite::copyElement (phazite::NodeView::root (read.document), tree);
         return tree.take().getChildWithName (schema::TRACKS).getChild (0).getChildWithName (schema::MODULATOR);
     };
@@ -3027,7 +3027,7 @@ TEST_CASE ("A MIDI link to what the song hasn't, a controller's or a parameter's
 
 TEST_CASE ("Damaged sections open as a whole value, each section as its description reads it, saved and opened again the same file")
 {
-    // The song takes in its file's sections as it opens (SongState.h, readSongTree(): SectionsValue.h, readHeldSections()):
+    // The song takes in its file's sections as it opens (SongState.h, readSongElements(): SectionsValue.h, readHeldSections()):
     // numbers written as text, an ID as text, what Phazite doesn't know on the SECTIONS and a section, a child of another type, a
     // section without a length (four beats, its description's fallback), an energy beyond its range, a colour written empty, two
     // at one start (in the file's order), two of one ID and one without an ID (each kept, given an ID of its own), and an empty
@@ -3133,7 +3133,7 @@ TEST_CASE ("Damaged sections open as a whole value, each section as its descript
 
 TEST_CASE ("Damaged MIDI links open as a whole value, each link as its description reads it, saved and opened again the same file")
 {
-    // The song takes in its file's links as it opens (SongState.h, readSongTree(): MidiLinksValue.h, readHeldMidiLinks()):
+    // The song takes in its file's links as it opens (SongState.h, readSongElements(): MidiLinksValue.h, readHeldMidiLinks()):
     // numbers written as text, or not whole, a device's ID as a number, what Phazite doesn't know on the MIDILINKS and a link, a
     // child of another type, a second link of one parameter (the first stays), and an empty MIDILINKS. Each opens holding
     // together (the check, in Edited::open()), holds what its description reads, in the file's order, and is the same once saved

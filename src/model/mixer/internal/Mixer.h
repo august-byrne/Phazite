@@ -71,8 +71,7 @@ bool needsInstrument (const Song&, TrackID);
 // A device's name: one of Phazite's own devices' (its type's), a container's own, or a plug-in's; by its ID in the song, or
 // from its element in a copy (a version's, compared: model/versions/SongDiff.cpp).
 juce::String getDeviceName (const Song&, DeviceID);
-juce::String getDeviceName (const juce::ValueTree& deviceInCopy);
-juce::String getDeviceName (const ElementTree& deviceInCopy); // the same, of a merge's tree (ElementTree.h)
+juce::String getDeviceName (const ElementTree& deviceInCopy);
 
 // Whether a device has a window of its own (app/PluginWindow.h): a plug-in; not one of Phazite's own devices, nor a
 // container, which the Devices view shows. And whether one of Phazite's own devices (not a container) can show in a
@@ -137,7 +136,7 @@ std::vector<DeviceSoundFile> getDeviceSoundFiles (const Song&);
 // what a plug-in keeps of its own as the song holds it (store it first: Song::storeDeviceStates()), its window's place, a
 // container's chains with their devices and its macros. What the DAWproject export reads a device from. An
 // invalid tree for one the song hasn't (a chain is none of these).
-juce::ValueTree copyWholeDevice (const Song&, DeviceID);
+ElementTree copyWholeDevice (const Song&, DeviceID);
 
 //==============================================================================
 // The devices' setters: every writer of a device, a container or a chain of a live song works its next
@@ -309,7 +308,7 @@ void setMix (Song&, DeviceID, float mix);
 // The description of the plug-in a copy's element names, as the element has it (read through the conversion: DevicesValue.h,
 // readPluginIdentity(); a preset's), and of a plug-in's identity as the devices' values hold it (fromDescription() above the
 // other way; the plug-ins' instances, PluginInstances.h).
-juce::PluginDescription getPluginIdentity (const juce::ValueTree& device);
+juce::PluginDescription getPluginIdentity (const ElementTree& device);
 juce::PluginDescription toDescription (const PluginIdentity&);
 
 //==============================================================================

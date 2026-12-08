@@ -7,6 +7,7 @@
 #include "internal/DeviceStoreArea.h"
 #include "internal/DevicesArea.h"
 #include "internal/ElementSink.h"
+#include "internal/ElementTree.h"
 #include "internal/MidiLinksArea.h"
 #include "internal/ModulationArea.h"
 #include "internal/Schema.h"
@@ -71,8 +72,8 @@ namespace
         return false;
     }
 
-    // Whole songs written as trees (writeSongTree()), and those of them on the message thread; and as text: the counts.
-    std::atomic<int> treesWritten { 0 }, treesWrittenOnMessageThread { 0 }, textsWritten { 0 }, textsWrittenOnMessageThread { 0 };
+    // Whole songs written into a sink (writeSongInto()), and those of them on the message thread; and as text: the counts.
+    std::atomic<int> songsWritten { 0 }, songsWrittenOnMessageThread { 0 }, textsWritten { 0 }, textsWrittenOnMessageThread { 0 };
 
     template <ElementSink Sink>
     void writeDeviceItem (Sink& out, const SongState& state, DeviceID id);
@@ -280,12 +281,6 @@ namespace
 } // namespace
 
 //==============================================================================
-juce::ValueTree copyWholeSong (const Song& song)
-{
-    JUCE_ASSERT_MESSAGE_THREAD
-    return writeSongTree (getSongState (song));
-}
-
 SongState getSongState (const Song& song)
 {
     JUCE_ASSERT_MESSAGE_THREAD
@@ -315,20 +310,13 @@ SongState getSongState (const Song& song)
     return state;
 }
 
-juce::ValueTree writeSongTree (const SongState& state)
-{
-    ++treesWritten;
-
-    if (isOnMessageThread())
-        ++treesWrittenOnMessageThread;
-
-    TreeSink tree;
-    writeSong (tree, state);
-    return tree.take();
-}
-
 void writeSongInto (VirtualSink& sink, const SongState& state)
 {
+    ++songsWritten;
+
+    if (isOnMessageThread())
+        ++songsWrittenOnMessageThread;
+
     writeSong (sink, state);
 }
 
@@ -343,19 +331,12 @@ void writeProjectText (juce::OutputStream& out, const SongState& state)
     writeSong (text, state);
 }
 
-juce::ValueTree writeSongPart (const SongState& state, const juce::Identifier& type)
+ElementTree writeSongPart (const SongState& state, const juce::Identifier& type)
 {
     if (! holdsPlace (state, type))
         return {};
 
-    TreeSink tree;
-    writeRootPlace (tree, state, type);
-    return tree.take();
-}
-
-SongState readSongTree (const juce::ValueTree& consistent)
-{
-    return readSongElements (TreeView (consistent));
+    return writeElementTreeOf ([&state, &type] (VirtualSink& sink) { writeRootPlace (sink, state, type); });
 }
 
 template <ElementView View>
@@ -382,34 +363,21 @@ SongState readSongElements (const View& consistent)
 }
 
 template SongState readSongElements (const NodeView&);
-template SongState readSongElements (const TreeView&);
 template SongState readSongElements (const ElementTree&);
 
-juce::ValueTree copyWholeClip (const Song& song, ClipID clip)
-{
-    const auto* values = song.getValues();
-
-    if (const auto* value = values->findClip (clip))
-        return writeClipElement (*value, values->findClipNotes (clip));
-
-    return {};
-}
-
-juce::ValueTree writeDeviceTree (const SongState& state, DeviceID id)
+ElementTree writeDeviceTree (const SongState& state, DeviceID id)
 {
     // Its element with what it holds and what the other areas hold of each (its store's, its window's place, a container's
     // macros), as whole state writes it into a song.
-    TreeSink tree;
-    writeDeviceItem (tree, state, id);
-    return tree.take();
+    return writeElementTreeOf ([&state, id] (VirtualSink& sink) { writeDeviceItem (sink, state, id); });
 }
 
-SongTreesWritten countSongTreesWritten()
+SongsWritten countSongsWritten()
 {
-    return { .all = treesWritten.load(), .onMessageThread = treesWrittenOnMessageThread.load() };
+    return { .all = songsWritten.load(), .onMessageThread = songsWrittenOnMessageThread.load() };
 }
 
-SongTreesWritten countSongTextsWritten()
+SongsWritten countSongTextsWritten()
 {
     return { .all = textsWritten.load(), .onMessageThread = textsWrittenOnMessageThread.load() };
 }

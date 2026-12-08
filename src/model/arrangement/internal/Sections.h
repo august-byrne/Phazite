@@ -14,7 +14,7 @@
 #include "model/base/internal/SectionsValue.h"
 #include "model/base/internal/Selection.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 #include <juce_graphics/juce_graphics.h>
 
 #include <cstdint>

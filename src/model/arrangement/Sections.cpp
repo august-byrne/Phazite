@@ -79,7 +79,7 @@ namespace
     // How a merge names a section in its clash's path (SongMerge.cpp: keyOf()): its type and its key, its ID.
     juce::String nameInPath (const SectionValue& section)
     {
-        return schema::SECTION.toString() + ":" + schema::getElementKey (writeSectionElement (section));
+        return schema::SECTION.toString() + ":" + schema::getElementKey (writeSectionElementTree (section));
     }
 
     // A section of the song's value as the API gives it: its own colour, or else its role's.
@@ -243,7 +243,7 @@ SectionID insertSection (Song& song, BeatPosition start, const SectionInfo& info
     section.id = SectionID::fromRaw (song.makeID());
     section = withRange (section, { start, start + info.length });
     section.name = info.name;
-    section.role = info.role; // none written where it is empty, nor a tip (SectionsValue.h: writeSectionElement())
+    section.role = info.role; // none written where it is empty, nor a tip (SectionsValue.h: writeSectionElementTree())
     section.tip = info.tip;
     section.energy = juce::jlimit (0.0f, 1.0f, info.energy);
 
@@ -644,7 +644,8 @@ AreaChoice chooseSectionClash (Song& song, const MergeClash& clash, int value, c
 
         auto section = sections.sections[*place];
 
-        if (! setSectionProperty (section, clash.property, *values[value]) || readHeldSection (writeSectionElement (section)) != section)
+        if (! setSectionProperty (section, clash.property, *values[value])
+            || readHeldSection (writeSectionElementTree (section)) != section)
             return AreaChoice::refused;
 
         setSections (song, { sections.sections.set (*place, std::move (section)) });

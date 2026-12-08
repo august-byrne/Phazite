@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <juce_events/juce_events.h>
 #include <thread>
 #include <utility>
 

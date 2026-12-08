@@ -11,7 +11,7 @@
 #include "model/base/internal/ChordLaneValue.h"
 #include "model/chords/ChordValues.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <vector>
 
@@ -36,7 +36,7 @@ bool makeChordLaneAs (Song&, const ChordLaneValue& other);
 
 // The same of the lane an element holds (a CHORDLANE, read as the song holds one: ChordLaneValue.h, readHeldChordLane()), or
 // none for an invalid tree: what gives the song a merge's choice of one (chooseChordLaneClash()).
-bool makeChordLaneAs (Song&, const juce::ValueTree& chordLaneOrNone);
+bool makeChordLaneAs (Song&, const ElementTree& chordLaneOrNone);
 
 // The lane's chords, by their starts, each with the key it is in.
 std::vector<PlacedChord> getLaneChords (const Song&);

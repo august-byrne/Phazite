@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <juce_events/juce_events.h>
 
 namespace phazite
 {

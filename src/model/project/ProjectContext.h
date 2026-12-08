@@ -11,7 +11,7 @@
 #include "model/base/IDs.h"
 #include "model/devices/ParameterRef.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <algorithm>
 #include <functional>

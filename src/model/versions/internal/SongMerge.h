@@ -9,7 +9,7 @@
 // goes where that side put it, with the other side's changes, and stays where this side put it if both moved it. A folder
 // taken away goes without the tracks in it, lines of their own. So no item is in the merged song twice. What
 // the other side added keeps its IDs where this side has nothing with them, and gets new ones where this side has
-// something else with them (giveNewIDs()'s lists: holdsID(), namesID()), its notes in clips both have too: no ID collides.
+// something else with them (Schema.h: holdsID(), namesID()), its notes in clips both have too: no ID collides.
 // Curves, the chord lane and a plug-in's state merge whole; view state and how the song plays are always this side's. An
 // alias group's notes are one thing (Schema.h: clipLink), and so are the file, tempo, pitch, direction and warp markers its
 // audio clips share: every clip of a merged group takes those of its keeper, the first clip that the parting and both sides hold

@@ -54,9 +54,11 @@ struct StandIn
     // A curve's parameter, for a CURVE.
     std::optional<ParameterRef> parameter {};
 
-    // Its own properties as its element held them, each as text: the tests' alone (tests/ApplyAlike.h: writeWithStandIns(),
-    // which writes the stand-in back into a tree for the tree form where no tree is given). It goes with the tree form, when
-    // the versions keep no trees.
+    // Its own properties as its element held them, each as text, for the tests alone: filled only while they compare the
+    // calls that make a song like another (ApplySong.h: setApplyReference()), empty otherwise. What tests/ApplyAlike.h:
+    // writeWithStandIns() writes the stand-in back into a tree with, for the tree form where no tree is given. It stays
+    // here because the stand-ins the tests compare are those the versions themselves read (SongPieces.h), whose element is
+    // gone by the time a call is compared.
     juce::NamedValueSet properties {};
 
     // Its parent's type and key, from its path: none for a child of the song itself.

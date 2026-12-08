@@ -18,6 +18,7 @@
 #include "internal/TracksArea.h"
 
 #include <algorithm>
+#include <juce_events/juce_events.h>
 #include <memory>
 #include <utility>
 

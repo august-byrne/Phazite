@@ -250,7 +250,7 @@ inline const std::vector<const PropertyDescription*>& getProperties()
 }
 
 //==============================================================================
-// A described name: what an element type and a property are wherever a juce::Identifier is taken (a ValueTree's type, a
+// A described name: what an element type and a property are wherever a juce::Identifier is taken (an element's type, a
 // property's name), and what callers use of one.
 class Name
 {

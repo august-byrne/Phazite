@@ -6,6 +6,7 @@
 #include "internal/Schema.h"
 
 #include <algorithm>
+#include <juce_events/juce_events.h>
 #include <utility>
 #include <vector>
 
@@ -176,7 +177,6 @@ void readHeldClipsIn (const View& song, SongState& into)
 }
 
 template void readHeldClipsIn (const NodeView&, SongState&);
-template void readHeldClipsIn (const TreeView&, SongState&);
 template void readHeldClipsIn (const ElementTree&, SongState&);
 
 //==============================================================================

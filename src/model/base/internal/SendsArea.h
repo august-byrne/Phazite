@@ -10,7 +10,7 @@
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/WholeState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 
@@ -41,6 +41,5 @@ struct SongValues::SendsTeller final : ValueArea<SongSends>::Listener
 template <ElementView View>
 void readHeldSendsIn (const View& song, SongState&);
 extern template void readHeldSendsIn (const NodeView&, SongState&);
-extern template void readHeldSendsIn (const TreeView&, SongState&);
 extern template void readHeldSendsIn (const ElementTree&, SongState&);
 } // namespace phazite

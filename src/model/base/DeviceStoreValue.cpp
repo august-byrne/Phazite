@@ -2,6 +2,7 @@
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/Numbers.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 
@@ -381,9 +382,9 @@ namespace
     }
 } // namespace
 
-void readStoreOf (const juce::ValueTree& element, DeviceStore& store)
+void readStoreOf (const ElementTree& element, DeviceStore& store)
 {
-    readStore (TreeView (element), store, Reading::lenient);
+    readStore (element, store, Reading::lenient);
 }
 
 template <ElementView View>
@@ -393,7 +394,6 @@ void readHeldStoreOf (const View& element, DeviceStore& store)
 }
 
 template void readHeldStoreOf (const NodeView&, DeviceStore&);
-template void readHeldStoreOf (const TreeView&, DeviceStore&);
 template void readHeldStoreOf (const ElementTree&, DeviceStore&);
 
 bool isPluginParameterBefore (const juce::String& a, const juce::String& b)
@@ -454,23 +454,24 @@ void writeStoreValues (Sink& out, const DeviceStore& store, DeviceID id)
     }
 }
 
-void writeStoreInto (juce::ValueTree& element, const DeviceStore& store, DeviceID id)
+void writeStoreInto (const ElementTree& element, const DeviceStore& store, DeviceID id)
 {
     if (! element.hasType (schema::CHAIN) && ! element.hasType (schema::DEVICE))
         return;
 
-    TreeSink into (element);
-    writeStoreProperties (into, store, id, element.hasType (schema::CHAIN));
+    writeElementTreeInto (element,
+                          [&element, &store, id] (VirtualSink& into)
+                          {
+                              writeStoreProperties (into, store, id, element.hasType (schema::CHAIN));
 
-    if (element.hasType (schema::DEVICE))
-        writeStoreValues (into, store, id);
+                              if (element.hasType (schema::DEVICE))
+                                  writeStoreValues (into, store, id);
+                          });
 }
 
 template void writeStoreProperties (TextSink&, const DeviceStore&, DeviceID, bool);
-template void writeStoreProperties (TreeSink&, const DeviceStore&, DeviceID, bool);
 template void writeStoreProperties (VirtualSink&, const DeviceStore&, DeviceID, bool);
 template void writeStoreValues (TextSink&, const DeviceStore&, DeviceID);
-template void writeStoreValues (TreeSink&, const DeviceStore&, DeviceID);
 template void writeStoreValues (VirtualSink&, const DeviceStore&, DeviceID);
 
 template <ElementView View>
@@ -484,7 +485,6 @@ std::optional<WindowPlace> readWindowPlaceOf (const View& device)
 }
 
 template std::optional<WindowPlace> readWindowPlaceOf (const NodeView&);
-template std::optional<WindowPlace> readWindowPlaceOf (const TreeView&);
 template std::optional<WindowPlace> readWindowPlaceOf (const ElementTree&);
 
 template <ElementSink Sink>
@@ -494,14 +494,12 @@ void writeWindowPlace (Sink& out, WindowPlace place)
     out.set (schema::deviceWindowY, place.y);
 }
 
-void writeWindowPlaceInto (juce::ValueTree& device, WindowPlace place)
+void writeWindowPlaceInto (const ElementTree& device, WindowPlace place)
 {
-    TreeSink into (device);
-    writeWindowPlace (into, place);
+    writeElementTreeInto (device, [place] (VirtualSink& into) { writeWindowPlace (into, place); });
 }
 
 template void writeWindowPlace (TextSink&, WindowPlace);
-template void writeWindowPlace (TreeSink&, WindowPlace);
 template void writeWindowPlace (VirtualSink&, WindowPlace);
 
 namespace
@@ -572,12 +570,12 @@ namespace
     }
 } // namespace
 
-void takeStoreOutOf (juce::ValueTree element)
+void takeStoreOutOf (ElementTree element)
 {
     if (element.hasType (schema::CHAIN))
     {
-        element.removeProperty (schema::chainMute, nullptr);
-        element.removeProperty (schema::chainSolo, nullptr);
+        element.removeProperty (schema::chainMute);
+        element.removeProperty (schema::chainSolo);
         return;
     }
 
@@ -585,14 +583,14 @@ void takeStoreOutOf (juce::ValueTree element)
         return;
 
     for (const auto* property : getDeviceStoreProperties())
-        element.removeProperty (*property, nullptr);
+        element.removeProperty (*property);
 
     for (int i = element.getNumChildren(); --i >= 0;)
         if (element.getChild (i).hasType (schema::VALUE))
-            element.removeChild (i, nullptr);
+            element.removeChild (i);
 }
 
-bool isStoreWrittenAsHeld (const juce::ValueTree& element)
+bool isStoreWrittenAsHeld (const ElementTree& element)
 {
     if (element.hasType (schema::CHAIN))
     {
@@ -665,7 +663,7 @@ bool isStoreWrittenAsHeld (const juce::ValueTree& element)
     return true;
 }
 
-bool keepStoreAsHeld (juce::ValueTree element)
+bool keepStoreAsHeld (ElementTree element)
 {
     if (isStoreWrittenAsHeld (element))
         return false;

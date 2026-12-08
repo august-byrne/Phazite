@@ -9,7 +9,7 @@
 #include "model/base/internal/TempoMapValue.h"
 #include "model/base/internal/WholeState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 namespace phazite
 {
@@ -35,6 +35,5 @@ struct SongValues::TempoMapTeller final : ValueArea<TempoMapValue>::Listener
 template <ElementView View>
 void readHeldTempoMapIn (const View& song, SongState&);
 extern template void readHeldTempoMapIn (const NodeView&, SongState&);
-extern template void readHeldTempoMapIn (const TreeView&, SongState&);
 extern template void readHeldTempoMapIn (const ElementTree&, SongState&);
 } // namespace phazite

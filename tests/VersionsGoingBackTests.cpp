@@ -1989,7 +1989,7 @@ TEST_CASE ("A version in which a track is in another folder brings it back there
 // An audio clip the version holds without a name of its own (renamed to nothing, which takes the property away), deleted
 // and brought back: the song is the version, the clip holding no name. When the song's tree held its clips, the writer of a
 // new audio clip's element gave it an empty name, which the comparison with the version counted as a change; a clip's
-// value writes its name only while it is set (ClipsValue.h: writeClipElement()).
+// value writes its name only while it is set (TreeForm.h: writeClipElement()).
 TEST_CASE ("An audio clip a version holds without a name comes back as the version's, without one")
 {
     const TemporaryFolder temporary;

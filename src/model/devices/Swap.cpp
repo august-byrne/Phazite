@@ -22,6 +22,7 @@
 #include <PhaziteText/model-devices.h>
 #include <algorithm>
 #include <cstdint>
+#include <juce_events/juce_events.h>
 #include <string_view>
 #include <utility>
 #include <vector>

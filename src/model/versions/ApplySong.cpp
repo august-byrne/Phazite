@@ -392,7 +392,7 @@ namespace
         return 0;
     }
 
-    // A track's own fields (TracksValue.h: what writeTrackElement() writes of a TRACK's, or of the MASTER's) whose description
+    // A track's own fields (TracksValue.h: what writeTrackElementTree() writes of a TRACK's, or of the MASTER's) whose description
     // says they count as no change (Schema.h: isUncountedProperty()): what a pass of what is counted leaves as the song holds
     // them (keepUncounted()). Read from the descriptions, once: the properties a value with every field set writes, each asked.
     const std::vector<juce::Identifier>& getUncountedFields (bool master)
@@ -415,11 +415,11 @@ namespace
             full.padDevice = DeviceID::fromRaw (4);
             full.pad = 36;
 
-            const auto element = writeTrackElement (full);
+            const auto element = writeTrackElementTree (full);
             std::vector<juce::Identifier> names;
 
             for (int i = 0; i < element.getNumProperties(); ++i)
-                if (schema::isUncountedProperty (element, element.getPropertyName (i)))
+                if (schema::isUncountedProperty (element.getType(), element.getPropertyName (i)))
                     names.push_back (element.getPropertyName (i));
 
             return names;
@@ -441,10 +441,10 @@ namespace
         if (names.empty())
             return;
 
-        const auto written = writeTrackElement (held);
+        const auto written = writeTrackElementTree (held);
 
         for (const auto& name : names)
-            setTrackProperty (theirs, name, written[name]);
+            setTrackProperty (theirs, name, written.getValue (name));
     }
 
     //==============================================================================

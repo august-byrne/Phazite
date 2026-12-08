@@ -6,6 +6,7 @@
 #include "model/project/internal/ProjectContext.h"
 
 #include <algorithm>
+#include <juce_events/juce_events.h>
 #include <map>
 #include <set>
 #include <tuple>

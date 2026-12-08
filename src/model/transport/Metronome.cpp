@@ -21,7 +21,7 @@ bool isMetronomeOn (const Song& song)
 
 void setMetronomeOn (Song& song, bool on)
 {
-    // How the song plays, outside the history (written only while it is on: SongOwnValue.h, writeSongOwnInto()).
+    // How the song plays, outside the history (written only while it is on: SongOwnValue.h, writeSongOwnProperties()).
     auto outside = getSongOutside (song);
     outside.metronome = on;
     setSongOutside (song, std::move (outside));

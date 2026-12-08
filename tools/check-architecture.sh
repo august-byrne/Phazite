@@ -84,7 +84,16 @@
 #                             src/model/base/internal/Immer.h, the one file that includes immer's headers itself.
 #   juce-undo                 juce::UndoManager or juce::UndoableAction named anywhere in src/: the song's undo
 #                             history is Phazite's own (SongHistory, src/model/base/internal/SongHistory.h).
-#   user-text                 string literals in src/ (but src/gallery, a designer's tool that isn't installed) with
+#   model-juce-trees          lines in src/model, src/engine, src/sandbox and src/devices that name ValueTree (as a
+#                             word: juce::ValueTree, a comment's too) or juce_data_structures (its include): the song
+#                             and what plays it hold no JUCE tree; the model's own tree is ElementTree
+#                             (src/model/base/internal/ElementView.h). juce::XmlElement and juce::XmlDocument don't
+#                             count, nor src/services (its settings are a juce::PropertiesFile). Counted in comments
+#                             too, unlike the other rules: a line, once however many it names. The model still
+#                             reaches juce_data_structures through juce_audio_processors, the plug-ins' headers
+#                             (model/devices/DeviceType.h, model/plugins/...), which the rule can't see and which
+#                             names no tree of the model's.
+#   user-text                string literals in src/ (but src/gallery, a designer's tool that isn't installed) with
 #                             two letters in a row (or letters joined by slashes, "A/B"): the text a user reads, which
 #                             belongs in the strings table (resources/strings/en, src/text/README.md). Units (dB, ms,
 #                             Hz, st, bpm...) count. Not counted: what is plainly no sentence (a name in code such as
@@ -188,7 +197,8 @@ function setup(    i, n, s, parts) {
 
     ruleNames = "upward-includes model-window-includes model-window-references model-undo-steps"
     ruleNames = ruleNames " model-include-loops ui-internal-includes ui-undo-steps flat-files unresolved-includes"
-    ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model juce-undo user-text utf8-views"
+    ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model juce-undo model-juce-trees"
+    ruleNames = ruleNames " user-text utf8-views"
     nrules = split(ruleNames, rules, " ")
     for (i = 1; i <= nrules; i++) known[rules[i]] = 1
 
@@ -295,6 +305,8 @@ function setup(    i, n, s, parts) {
     instead["immer-outside-model"] = "keep the song" q "s values inside the model (src/model/base/internal/ValueArea.h): add a model function that takes and returns Phazite" q "s own types (IDs, plain values, handles) for what the layer above needs."
     what["juce-undo"] = "juce::UndoManager or juce::UndoableAction named in src/"
     instead["juce-undo"] = "the song" q "s undo history is Phazite" q "s own: SongHistory (src/model/base/internal/SongHistory.h), moved by the undo code (src/model/commands/internal/Undo.h)."
+    what["model-juce-trees"] = "lines in src/model, src/engine, src/sandbox and src/devices that name ValueTree or juce_data_structures, comments too"
+    instead["model-juce-trees"] = "the song is values (src/model/base/internal/SongValues.h), written into any sink (ElementSink.h) and read through any view (ElementView.h); an element changed in place is the model" q "s own tree (ElementView.h: ElementTree). The tests keep their juce::ValueTree in tests/TreeForm.h. This budget stays 0."
     what["user-text"] = "string literals in src/ (but src/gallery) with two letters in a row that aren" q "t plainly a name in code, a path or an ID, nor what code names, saves or logs"
     instead["user-text"] = "put the text in the strings table (resources/strings/en/<area>.json) and use its generated name (src/text/README.md). A literal that is no user text and that the rule can" q "t tell says so: // not user text: <why>, on its line or alone above it."
     what["utf8-views"] = "juce::String made from a view" q "s data(), which reads its bytes as ASCII"
@@ -465,6 +477,8 @@ function treeLine(line,    path, lineno, text, s, n) {
     if (index(s, "Thread")) hitLine("thread-kills", path, lineno, text, count(s, reThreadKill))
     if (index(path, "src/") == 1 && index(s, "juce::Undo")) hitLine("juce-undo", path, lineno, text, count(s, reJuceUndo))
     if (index(path, "src/") == 1 && index(s, ".data()")) hitLine("utf8-views", path, lineno, text, utf8Views(s))
+    if ((curLayer == "model" || curLayer == "engine" || curLayer == "sandbox" || curLayer == "devices") && (index(text, "ValueTree") || index(text, "juce_data_structures")))
+        hitLine("model-juce-trees", path, lineno, text, juceTrees(text))
     if (curLayer == "model" || curLayer == "services" || curLayer == "engine" || curLayer == "sandbox" || curLayer == "devices") {
         if (index(s, "juce::")) hitLine("model-window-references", path, lineno, text, count(s, reWindowClass))
         if ((curLayer == "model" || curLayer == "services") && (index(s, "Step") || index(s, "MoveByHand")) && !(path in isUndoCode))
@@ -703,6 +717,12 @@ function hitLine(rule, path, lineno, text, n) {
 }
 
 # How many times re matches s, counting matches that share a delimiter.
+# Whether a line names a JUCE tree (rule model-juce-trees): ValueTree as a word, or juce_data_structures, in its code,
+# its comments or its strings alike; 1 for a line however many it names.
+function juceTrees(text) {
+    return ((" " text " ") ~ (W "ValueTree" W) || index(text, "juce_data_structures")) ? 1 : 0
+}
+
 function count(s, re,    n) {
     n = 0; s = " " s " "
     while (match(s, re)) { n++; s = substr(s, RSTART + RLENGTH - 1) }
@@ -1186,7 +1206,9 @@ AWK
 # a string, a comment, a call whose arguments go on to the next line, or a variable that isn't const.
 # immer-outside-model counts 3: in src/ui, src/engine and src/Fixture.cpp (in no layer), but none in src/model, a
 # comment, a string, tests/ or tools/. juce-undo counts 1: in src/model/a/Fixture.h, but none in a comment, a string or
-# tests/. ui-undo-steps counts 3 (src/ui/Fixture.cpp, src/app/Fixture.cpp and src/gallery/Fixture.cpp), and none in
+# tests/. model-juce-trees counts 6: 3 in src/model/a/Fixture.h (a juce::ValueTree, a comment that names one, the include of
+# juce_data_structures, each line once, but no XmlElement, ValueTreeSynchroniser or ValueTrees), 1 in src/engine/x/Eng.cpp,
+# 1 in src/devices/x/Dsp.cpp (in a comment) and 1 in src/sandbox/x/Shm.h, but none in src/services or tests/. ui-undo-steps counts 3 (src/ui/Fixture.cpp, src/app/Fixture.cpp and src/gallery/Fixture.cpp), and none in
 # getSongHistory() or the UI's own beginStep; model-undo-steps counts 3, in src/model/a/Fixture.h, but none in the undo
 # code or in a longer name (renameSteps). upward-includes counts three more in src/text (a layer's header, also in angle brackets, and JUCE's,
 # but not a standard header nor PhaziteText/). user-text counts 21: 3 in src/ui/x/Words.cpp ("Add Track", "Drive", and "Two
@@ -1213,6 +1235,9 @@ src/model/a/Fixture.h:8:auto s = "juce::KeyPress"; auto e = juce::KeyPress::esca
 src/model/a/Fixture.h:9:edit.getHistory().beginStep ("Add"); h.renameStep ("Rename"); h.noteMoveByHand(); h.renameSteps();
 src/model/a/Fixture.h:10:te::Edit* e; tracktion::engine::Clip* c; // te::Track
 src/model/a/Fixture.h:11:juce::UndoManager* um; auto s = "juce::UndoableAction"; // juce::UndoableAction
+src/model/a/Fixture.h:12:juce::ValueTree t; auto x = juce::XmlElement ("A"); juce::ValueTreeSynchroniser* y; // ValueTrees
+src/model/a/Fixture.h:13:// a juce::ValueTree in a comment, and another: ValueTree
+src/model/a/Fixture.h:14:#include <juce_data_structures/juce_data_structures.h>
 src/model/a/internal/Side.h:1:#include <tracktion_engine/tracktion_engine.h>
 src/model/Flat.h:1:/* #include <tracktion_engine/tracktion_engine.h>
 src/model/Flat.h:2:   namespace te = tracktion; */ auto s = "namespace te = tracktion;";
@@ -1230,6 +1255,7 @@ src/services/Fixture.cpp:4:te::Engine* engine;
 src/services/Fixture.cpp:5:#include "model/a/internal/Side.h"
 src/services/Fixture.cpp:6:// #include <immer/set.hpp>
 src/services/Fixture.cpp:7:#include "gallery/Fixture.cpp"
+src/services/Fixture.cpp:8:juce::ValueTree settings;
 src/ui/Fixture.cpp:1:#include <tracktion_engine/tracktion_engine.h> // te::Edit
 src/ui/Fixture.cpp:2:#include "app/MainWindow.h"
 src/ui/Fixture.cpp:3:#include "model/a/Fixture.h"
@@ -1275,6 +1301,7 @@ src/devices/x/Dsp.cpp:2:te::Edit* e; juce::Component* c; juce::AudioBuffer<float
 src/devices/x/Dsp.cpp:3:s.beginStep ("x"); auto t = "te::Edit";
 src/devices/x/Dsp.h:6:#include "engine/x/Eng.h"
 src/devices/x/Dsp.cpp:4:#include "text/Words.h"
+src/devices/x/Dsp.cpp:5:/* ValueTree */ int n;
 src/text/Words.h:1:#include "model/b/One.h"
 src/text/Words.h:2:#include <juce_core/juce_core.h>
 src/text/Words.h:3:#include <string_view>
@@ -1312,8 +1339,10 @@ src/engine/x/Eng.cpp:1:#include "Eng.h"
 src/engine/x/Eng.cpp:2:te::Edit* e; juce::KeyPress k; juce::AudioBuffer<float> b; // tracktion::Edit
 src/engine/x/Eng.cpp:3:void stop() { stopThread (2000); stopThread (-1); stopThread(); } // stopThread (5)
 src/engine/x/Eng.cpp:4:#  include <immer/vector.hpp> // immer
+src/engine/x/Eng.cpp:5:const juce::ValueTree& tree();
 src/engine/Flat.cpp:1:int y;
 src/sandbox/x/Shm.h:1:#include "engine/x/Eng.h"
+src/sandbox/x/Shm.h:2:#include <juce_data_structures/juce_data_structures.h>
 src/host/x/Host.cpp:1:#include "sandbox/x/Shm.h"
 src/host/x/Host.cpp:2:#include "model/b/One.h"
 src/host/x/Host.cpp:3:te::Engine* e; juce::Component* c;
@@ -1329,6 +1358,7 @@ tests/Fixture.cpp:5:namespace tr = tracktion::engine; using namespace te; auto p
 tests/Fixture.cpp:6:stopThread (timeout); waitForThreadToExit (100);
 tests/Fixture.cpp:7:#include <immer/map.hpp>
 tests/Fixture.cpp:8:juce::UndoManager history;
+tests/Fixture.cpp:9:juce::ValueTree song;
 tests/TestHelpers.h:1:// test helpers
 tools/x/Tool.cpp:1:#include "Missing.h"
 tools/x/Tool.cpp:2:#include <tracktion_core/tracktion_core.h>
@@ -1373,6 +1403,7 @@ fixture_expectations() {
 @expect ui-design-literals 15
 @expect immer-outside-model 3
 @expect juce-undo 1
+@expect model-juce-trees 6
 @expect user-text 21
 @expect utf8-views 6
 @expect no-layer 1

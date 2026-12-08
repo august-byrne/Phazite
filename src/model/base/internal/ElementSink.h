@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Where the song's writers write the file's form, an element at a time (ElementSink): begin an element (in the one begun last
 // and not ended; the first is the root), set its properties, end it. Each writer is written once against a sink, a template
-// instantiated for each: the text of a project file (TextSink, docs/project-format.md section 2), a juce::ValueTree (TreeSink:
-// the versions' working form, the tests'), and a Document (DocumentSink: a tree read as a file is, by the loader:
-// model/project/internal/SongLoader.h). So the text a song writes and the tree it writes can't drift apart. Any thread.
+// instantiated for each: the text of a project file (TextSink, docs/project-format.md section 2), a sink defined above the
+// writers (VirtualSink: the versions' cutter, the model's own tree, ElementTree.h), and a Document (DocumentSink: a tree
+// read as a file is, by the loader: model/project/internal/SongLoader.h). So the text a song writes and the tree it writes
+// can't drift apart. Any thread.
 #pragma once
 
 #include "model/base/internal/ElementView.h"
@@ -11,7 +12,7 @@
 #include "model/base/internal/SchemaDescription.h"
 #include "model/base/internal/XmlReader.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <concepts>
 #include <cstdint>
@@ -119,56 +120,7 @@ private:
 };
 
 //==============================================================================
-// How many trees a TreeSink began since the program started (a new root, whole song or part), on any thread, and on the
-// thread that asks: what the speed gates count of a save's path, whatever writes the tree (tests/PerformanceGateTests.cpp).
-int countTreesMade();
-int countTreesMadeOnThisThread();
-
-// A juce::ValueTree: each element a ValueTree of its type, each value a juce::var of its C++ type (a float as the double it
-// is). A new one (take()), or into one given: its properties set, its elements appended after those it holds.
-class TreeSink
-{
-public:
-    TreeSink() = default;
-    explicit TreeSink (juce::ValueTree into)
-        : root (into),
-          open { into }
-    {
-    }
-
-    void begin (const schema::Element& type) { begin (type.getName()); }
-    void begin (const juce::Identifier& type);
-    void begin (std::string_view type);
-
-    void set (const schema::Name& name, bool value) { current().setProperty (name.getName(), value, nullptr); }
-    template <WholeNumber Int>
-    void set (const schema::Name& name, Int value)
-    {
-        current().setProperty (name.getName(), toWholeVar (value), nullptr);
-    }
-    void set (const schema::Name& name, const char* value) { set (name, juce::String (value)); }
-    void set (const schema::Name& name, float value) { current().setProperty (name.getName(), (double) value, nullptr); }
-    void set (const schema::Name& name, double value) { current().setProperty (name.getName(), value, nullptr); }
-    void set (const schema::Name& name, const juce::String& value) { current().setProperty (name.getName(), value, nullptr); }
-    void set (const schema::Name& name, const juce::var& value) { current().setProperty (name.getName(), value, nullptr); }
-    void set (const juce::Identifier& name, const juce::var& value) { current().setProperty (name, value, nullptr); }
-    void set (std::string_view name, const juce::var& value);
-    void set (std::string_view name, const Held& value) { set (name, value.toVar()); }
-
-    void end();
-
-    // The root, once it has ended.
-    juce::ValueTree take() { return std::exchange (root, {}); }
-
-private:
-    juce::ValueTree root;
-    std::vector<juce::ValueTree> open;
-
-    juce::ValueTree& current() noexcept { return open.back(); }
-};
-
-//==============================================================================
-// One element's own properties as a list, each name with its value as a TreeSink sets it (a float as the double it is, a
+// One element's own properties as a list, each name with its value as a juce::var holds it (a float as the double it is, a
 // whole number an int or an int64), in the order they were set (a name set again keeps its place), and nothing of the
 // elements begun in it: what compares an element's properties as its file would hold them without a tree made (the
 // versions' differences: model/versions/SongDiff.cpp). Its writer writes into the element begun last, as into any sink.
@@ -277,7 +229,10 @@ public:
     template <WholeNumber Int>
     void set (const schema::Name& name, Int value)
     {
-        setWhole (textOf (name), (std::int64_t) value);
+        if constexpr (sizeof (Int) < sizeof (std::int64_t) && std::is_signed_v<Int>)
+            setInt (textOf (name), (int) value);
+        else
+            setWhole (textOf (name), (std::int64_t) value);
     }
     void set (const schema::Name& name, const char* value) { setText (textOf (name), juce::String (value)); }
     void set (const schema::Name& name, float value) { setNumber (textOf (name), (double) value); }
@@ -298,6 +253,8 @@ protected:
     virtual void beginElement (std::string_view type) = 0;
     virtual void setSwitch (std::string_view name, bool) = 0;
     virtual void setWhole (std::string_view name, std::int64_t) = 0;
+    // A whole number that is an int as the writer sets it (not an ID): a whole number, but to a sink that tells the two apart.
+    virtual void setInt (std::string_view name, int value) { setWhole (name, value); }
     virtual void setNumber (std::string_view name, double) = 0;
     virtual void setText (std::string_view name, const juce::String&) = 0;
     virtual void setVar (std::string_view name, const juce::var&) = 0;

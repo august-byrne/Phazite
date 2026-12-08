@@ -3,7 +3,7 @@
 // between the value and the SECTIONS element with its SECTION children (Schema.h), the one place that reads and writes those
 // by name. The song holds this value in an area of its values (SongValues.h, SectionsArea.h), which the sections' code
 // (model/arrangement/internal/Sections.h) computes each edit on; the song's file form writes the sections in a SECTIONS while
-// it has any (SongState.h: writeSongTree()).
+// it has any (SongState.h: writeProjectText(), WholeState.h: writeSongInto()).
 //
 // Its own header, beside SongValues.h and the other areas' (one header for each area's values). The song's reader is here,
 // in the model's base, rather than with the sections' code (model/arrangement/internal/Sections.h), because the selection
@@ -18,7 +18,6 @@
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <cstdint>
 #include <optional>
@@ -75,13 +74,7 @@ bool holdsSection (const Song&, SectionID);
 template <ElementView View>
 SectionsValue readHeldSections (const View& sectionsElement);
 extern template SectionsValue readHeldSections (const NodeView&);
-extern template SectionsValue readHeldSections (const TreeView&);
 extern template SectionsValue readHeldSections (const ElementTree&);
-
-inline SectionsValue readHeldSections (const juce::ValueTree& sectionsElement)
-{
-    return readHeldSections (TreeView (sectionsElement));
-}
 
 // One section read so from its SECTION element: its ID as readID() reads one, text or a number; its start and its length
 // each by its description (SongText.h: readDescribed(): within its range, and its fallback where it has none or what it has
@@ -92,13 +85,7 @@ inline SectionsValue readHeldSections (const juce::ValueTree& sectionsElement)
 template <ElementView View>
 std::optional<SectionValue> readHeldSection (const View& sectionElement);
 extern template std::optional<SectionValue> readHeldSection (const NodeView&);
-extern template std::optional<SectionValue> readHeldSection (const TreeView&);
 extern template std::optional<SectionValue> readHeldSection (const ElementTree&);
-
-inline std::optional<SectionValue> readHeldSection (const juce::ValueTree& sectionElement)
-{
-    return readHeldSection (TreeView (sectionElement));
-}
 
 // The sections as the song holds them: one of each ID (of two, the first in the value's order stays), none without an ID the song
 // can count on from, and each one's start and length within their descriptions' ranges (SongText.h: keepDescribed(), as
@@ -126,16 +113,12 @@ bool setSectionProperty (SectionValue&, const juce::Identifier& property, const 
 
 // A section as a SECTION element, as the sections' code writes one: its ID, start, length, name and energy always, its role
 // and tip only where it has one, and its colour where it has one, as written (an empty one empty: the sections' code writes
-// none empty). And the song's sections appended to a SECTIONS element (a copy of the song's, emptied, outside any song:
-// WholeState.h), each so, in their order.
-juce::ValueTree writeSectionElement (const SectionValue&);
-void writeSections (const SectionsValue&, juce::ValueTree& sectionsCopy);
-
-// The same into any sink (ElementSink.h), in the SECTIONS begun last.
+// none empty), as the model's own tree (ElementTree.h). And the song's sections, each so, in their order, into any sink
+// (ElementSink.h), in the SECTIONS begun last.
+ElementTree writeSectionElementTree (const SectionValue&);
 template <ElementSink Sink>
 void writeSectionEntries (Sink&, const SectionsValue&);
 extern template void writeSectionEntries (TextSink&, const SectionsValue&);
-extern template void writeSectionEntries (TreeSink&, const SectionsValue&);
 extern template void writeSectionEntries (VirtualSink&, const SectionsValue&);
 extern template void writeSectionEntries (ElementListSink&, const SectionsValue&);
 } // namespace phazite

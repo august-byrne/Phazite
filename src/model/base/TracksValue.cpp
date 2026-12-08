@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "model/base/internal/TracksValue.h"
 #include "model/base/Numbers.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
@@ -330,8 +331,8 @@ namespace
     }
 
     //==============================================================================
-    // Each of an element's own properties as Phazite's writers write it (writeTrackElement(): which, and when), given to `each`
-    // as its name and its value, in the writer's order: the one list of them, which the writer and the loader's rule
+    // Each of an element's own properties as Phazite's writers write it (writeTrackElementTree(): which, and when), given to `each`
+    // as its name and its value, in the writer's order: the one list of them, which the writer and the held rule
     // (keepTrackAsHeld()) both go by. Nothing allocated (a text shares its own). A colour is given as its ARGB value, which
     // the writer writes as its text (juce::Colour::toString()) and the rule compares with the text it holds.
     template <typename Each>
@@ -389,7 +390,8 @@ namespace
     }
 
     // Whether the value covers a property of a TRACK, or of the MASTER: what the writer may write of it
-    // (forEachWrittenProperty()), which the loader's rule makes the element hold as the writer writes it, and nothing else.
+    // (forEachWrittenProperty()), which the held rule (keepTrackAsHeld()) makes the element hold as the writer writes it, and
+    // nothing else.
     bool isCovered (bool master, const juce::Identifier& property)
     {
         const auto isAmong = [&property] (std::initializer_list<const juce::Identifier*> list)
@@ -436,7 +438,7 @@ namespace
 
     // Whether an element's own properties the value covers are those the writer writes of what it holds, and no other.
     // Nothing allocated.
-    bool holdsPropertiesAsWritten (const juce::ValueTree& element, const TrackValue& held)
+    bool holdsPropertiesAsWritten (const ElementTree& element, const TrackValue& held)
     {
         auto written = 0;
         auto same = true;
@@ -462,7 +464,7 @@ namespace
 
     // The element's own properties the value covers made those the writer writes of what it holds: each set where it is
     // another text, each the writer leaves out taken away; the others left as they are. Whether any changed.
-    bool keepPropertiesAsWritten (juce::ValueTree& element, const TrackValue& held)
+    bool keepPropertiesAsWritten (ElementTree& element, const TrackValue& held)
     {
         auto changed = false;
         std::vector<juce::Identifier> written;
@@ -474,7 +476,7 @@ namespace
 
                                     if (! isAsWritten (element.getPropertyPointer (property), property, value))
                                     {
-                                        element.setProperty (property, toWritten (property, value), nullptr);
+                                        element.setProperty (property, toWritten (property, value));
                                         changed = true;
                                     }
                                 });
@@ -485,7 +487,7 @@ namespace
 
             if (isCovered (held.isMaster(), property) && std::find (written.begin(), written.end(), property) == written.end())
             {
-                element.removeProperty (property, nullptr);
+                element.removeProperty (property);
                 changed = true;
             }
         }
@@ -513,7 +515,7 @@ namespace
     // The properties the area covers that aren't described on the element's type taken away (a MASTER's name, key, input,
     // pinned or drum rows, which the lenient readers read and the held ones don't; every one the area covers is described on
     // TRACK). Whether any was. Nothing allocated where none is there.
-    bool keepOnlyDescribed (juce::ValueTree& element)
+    bool keepOnlyDescribed (ElementTree& element)
     {
         auto changed = false;
 
@@ -521,7 +523,7 @@ namespace
         {
             if (! property->isOn (element.getType()) && element.hasProperty (property->getName()))
             {
-                element.removeProperty (property->getName(), nullptr);
+                element.removeProperty (property->getName());
                 changed = true;
             }
         }
@@ -1011,25 +1013,18 @@ void addChannelsRouted (std::uint64_t count) noexcept
 }
 
 template std::optional<TrackValue> readTrackValue (const NodeView&);
-template std::optional<TrackValue> readTrackValue (const TreeView&);
 template std::optional<TrackValue> readTrackValue (const ElementTree&);
 template std::optional<TrackValue> readHeldTrack (const NodeView&);
-template std::optional<TrackValue> readHeldTrack (const TreeView&);
 template std::optional<TrackValue> readHeldTrack (const ElementTree&);
 template SongTracks readTracksValue (const NodeView&);
-template SongTracks readTracksValue (const TreeView&);
 template SongTracks readTracksValue (const ElementTree&);
 template TrackID readTrackElementID (const NodeView&);
-template TrackID readTrackElementID (const TreeView&);
 template TrackID readTrackElementID (const ElementTree&);
 template std::optional<TrackValue::Kind> readTrackKind (const NodeView&);
-template std::optional<TrackValue::Kind> readTrackKind (const TreeView&);
 template std::optional<TrackValue::Kind> readTrackKind (const ElementTree&);
 template std::vector<NodeView> listTrackElements (const NodeView&);
-template std::vector<TreeView> listTrackElements (const TreeView&);
 template std::vector<ElementTree> listTrackElements (const ElementTree&);
 template TrackOrder readTrackOrder (const NodeView&);
-template TrackOrder readTrackOrder (const TreeView&);
 template TrackOrder readTrackOrder (const ElementTree&);
 
 //==============================================================================
@@ -1062,17 +1057,18 @@ void writeTrackProperties (Sink& out, const TrackValue& value)
                             { out.set (property, toWritten (property, written)); });
 }
 
-juce::ValueTree writeTrackElement (const TrackValue& value)
+ElementTree writeTrackElementTree (const TrackValue& value)
 {
-    TreeSink sink;
-    sink.begin (value.isMaster() ? schema::MASTER : schema::TRACK);
-    writeTrackProperties (sink, value);
-    sink.end();
-    return sink.take();
+    return writeElementTreeOf (
+        [&value] (VirtualSink& sink)
+        {
+            sink.begin (value.isMaster() ? schema::MASTER : schema::TRACK);
+            writeTrackProperties (sink, value);
+            sink.end();
+        });
 }
 
 template void writeTrackProperties (TextSink&, const TrackValue&);
-template void writeTrackProperties (TreeSink&, const TrackValue&);
 template void writeTrackProperties (VirtualSink&, const TrackValue&);
 template void writeTrackProperties (PropertySink&, const TrackValue&);
 
@@ -1162,7 +1158,7 @@ bool setTrackProperty (TrackValue& value, const juce::Identifier& property, cons
     return true;
 }
 
-bool keepTrackAsHeld (juce::ValueTree element)
+bool keepTrackAsHeld (ElementTree element)
 {
     if (! isTrackOrMaster (element))
         return false;
@@ -1171,7 +1167,7 @@ bool keepTrackAsHeld (juce::ValueTree element)
     const auto dropped = keepOnlyDescribed (element);
 
     // Read without a count or an allocation, and rewritten only where a property isn't as the writer writes it.
-    const auto held = readHeld (TreeView (element));
+    const auto held = readHeld (element);
 
     if (! held.has_value() || holdsPropertiesAsWritten (element, *held))
         return dropped;

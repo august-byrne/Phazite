@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <juce_events/juce_events.h>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -183,7 +184,6 @@ void readHeldSendsIn (const View& song, SongState& into)
 }
 
 template void readHeldSendsIn (const NodeView&, SongState&);
-template void readHeldSendsIn (const TreeView&, SongState&);
 template void readHeldSendsIn (const ElementTree&, SongState&);
 
 //==============================================================================

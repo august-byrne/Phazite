@@ -9,6 +9,8 @@
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/plugins/internal/PluginHost.h"
 
+#include <juce_events/juce_events.h>
+
 namespace phazite
 {
 struct EngineContext::Impl

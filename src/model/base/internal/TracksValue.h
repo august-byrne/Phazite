@@ -30,7 +30,6 @@
 #include "model/notes/NoteValues.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_data_structures/juce_data_structures.h>
 
 #include <array>
 #include <cstddef>
@@ -298,13 +297,7 @@ void addChannelsRouted (std::uint64_t) noexcept;
 template <ElementView View>
 std::optional<TrackValue> readTrackValue (const View& element);
 extern template std::optional<TrackValue> readTrackValue (const NodeView&);
-extern template std::optional<TrackValue> readTrackValue (const TreeView&);
 extern template std::optional<TrackValue> readTrackValue (const ElementTree&);
-
-inline std::optional<TrackValue> readTrackValue (const juce::ValueTree& element)
-{
-    return readTrackValue (TreeView (element));
-}
 
 // The same as the song holds it: what enters the tracks' area (a file's as the song is made of its state, a version's tracks
 // and a merge's choice). Each property by its description where it is described on the element's type (Schema.h), nothing
@@ -316,13 +309,7 @@ inline std::optional<TrackValue> readTrackValue (const juce::ValueTree& element)
 template <ElementView View>
 std::optional<TrackValue> readHeldTrack (const View& element);
 extern template std::optional<TrackValue> readHeldTrack (const NodeView&);
-extern template std::optional<TrackValue> readHeldTrack (const TreeView&);
 extern template std::optional<TrackValue> readHeldTrack (const ElementTree&);
-
-inline std::optional<TrackValue> readHeldTrack (const juce::ValueTree& element)
-{
-    return readHeldTrack (TreeView (element));
-}
 
 // A TRACK's element (the MASTER's for kind master), new, with its own properties as Phazite's writers write them
 // (model/arrangement/Tracks.cpp, model/mixer/Mixer.cpp, Buses.cpp, model/notes/Notes.cpp, model/transport/RecordingModel.cpp,
@@ -331,13 +318,12 @@ inline std::optional<TrackValue> readHeldTrack (const juce::ValueTree& element)
 // default (defaultVolume()), its pan only off 0, each the float it is (SongText.h: writeValue()); its fader and its VCA
 // where it has them; its key's root and scale (its saved name) where it has one; its input where it has one; its monitoring
 // but while armed; its pad's device and its pad where it has them; its output where it has one.
-juce::ValueTree writeTrackElement (const TrackValue&);
+ElementTree writeTrackElementTree (const TrackValue&);
 
 // The same into any sink (ElementSink.h), in the element begun last (a TRACK, the MASTER).
 template <ElementSink Sink>
 void writeTrackProperties (Sink&, const TrackValue&);
 extern template void writeTrackProperties (TextSink&, const TrackValue&);
-extern template void writeTrackProperties (TreeSink&, const TrackValue&);
 extern template void writeTrackProperties (VirtualSink&, const TrackValue&);
 extern template void writeTrackProperties (PropertySink&, const TrackValue&);
 
@@ -352,28 +338,16 @@ SongTracks readTracksValue (const View& song);
 template <ElementView View>
 TrackOrder readTrackOrder (const View& song);
 extern template SongTracks readTracksValue (const NodeView&);
-extern template SongTracks readTracksValue (const TreeView&);
 extern template SongTracks readTracksValue (const ElementTree&);
 extern template TrackOrder readTrackOrder (const NodeView&);
-extern template TrackOrder readTrackOrder (const TreeView&);
 extern template TrackOrder readTrackOrder (const ElementTree&);
-
-inline SongTracks readTracksValue (const juce::ValueTree& song)
-{
-    return readTracksValue (TreeView (song));
-}
-
-inline TrackOrder readTrackOrder (const juce::ValueTree& song)
-{
-    return readTrackOrder (TreeView (song));
-}
 
 // A track with one of its own properties given a value as readHeldTrack() reads one, or taken away (a void value: as if the
 // element hadn't it): what a merge's clash on such a property sets; false, changing nothing, for a property the value
 // doesn't cover (a switch, the view, one Phazite doesn't know) or one not described on its element (a MASTER's kind).
 bool setTrackProperty (TrackValue&, const juce::Identifier& property, const juce::var& value);
 
-// The element made to hold what the song holds of the track (writeTrackElement() of what readHeldTrack() reads of it), each
+// The element made to hold what the song holds of the track (writeTrackElementTree() of what readHeldTrack() reads of it), each
 // property it covers compared as text (SongText.h: isSameValue()): set where it holds another text than the writer writes
 // (a number in more digits than its float, "-6.0000001" for -6; a colour in capitals; a switch written otherwise), added
 // where the writer writes one it hasn't (a key's scale for a root without one: major), taken away where the writer writes
@@ -385,10 +359,11 @@ bool setTrackProperty (TrackValue&, const juce::Identifier& property, const juce
 // (TrackSwitchesValue.h, TracksOutside.h: their own rules), the elements in it, and every property Phazite doesn't know.
 // Its numbers are within their ranges already, and its words its descriptions'
 // (SongLoader.h: makeDocumentConsistent(), keepNumbers()). Nothing for an element readHeldTrack() reads none of. Whether it changed.
-// Allocates nothing for an element that needs no change (every one Phazite's writers wrote). The loader's, for every track
-// and the master (makeDocumentConsistent()), so that each of a song that went through it reads the same as readTrackValue() reads
-// it and as readHeldTrack() does, and holds what writeTrackElement() writes of that.
-bool keepTrackAsHeld (juce::ValueTree element);
+// Allocates nothing for an element that needs no change (every one Phazite's writers wrote). For the tests' tree form alone
+// (tests/TestSongTrees.cpp: makeConsistent(), a tree made as the song holds it, each track and the master so), so that each
+// reads the same as readTrackValue() reads it and as readHeldTrack() does, and holds what writeTrackElementTree() writes of
+// that. The loader keeps no element: it reads a file's as the song holds it (readHeldTrack()).
+bool keepTrackAsHeld (ElementTree element);
 
 // The IDs the song's tracks hold and name (IDsHeld.h): the largest a track holds below schema::maxID (its own, its fader's,
 // its VCA's, and the master's), 0 for none; each of those (what a curve, a lane, a modulation and a MIDI link name a fader by,
@@ -411,21 +386,9 @@ TrackID readTrackElementID (const View& element); // trackID
 template <ElementView View>
 std::optional<TrackValue::Kind> readTrackKind (const View& element); // none for no TRACK or MASTER
 extern template TrackID readTrackElementID (const NodeView&);
-extern template TrackID readTrackElementID (const TreeView&);
 extern template TrackID readTrackElementID (const ElementTree&);
 extern template std::optional<TrackValue::Kind> readTrackKind (const NodeView&);
-extern template std::optional<TrackValue::Kind> readTrackKind (const TreeView&);
 extern template std::optional<TrackValue::Kind> readTrackKind (const ElementTree&);
-
-inline TrackID readTrackElementID (const juce::ValueTree& element)
-{
-    return readTrackElementID (TreeView (element));
-}
-
-inline std::optional<TrackValue::Kind> readTrackKind (const juce::ValueTree& element)
-{
-    return readTrackKind (TreeView (element));
-}
 
 // A song's tree's (PHAZITE) TRACK elements in the song's order, each folder before the tracks in it (only a folder's TRACKs
 // looked through, as readTracksValue() reads them): what reads the tracks of a tree one element at a time (the loader's
@@ -434,18 +397,7 @@ inline std::optional<TrackValue::Kind> readTrackKind (const juce::ValueTree& ele
 template <ElementView View>
 std::vector<View> listTrackElements (const View& song);
 extern template std::vector<NodeView> listTrackElements (const NodeView&);
-extern template std::vector<TreeView> listTrackElements (const TreeView&);
 extern template std::vector<ElementTree> listTrackElements (const ElementTree&);
-
-inline std::vector<juce::ValueTree> listTrackElements (const juce::ValueTree& song)
-{
-    std::vector<juce::ValueTree> found;
-
-    for (const auto& each : listTrackElements (TreeView (song)))
-        found.push_back (each.getTree());
-
-    return found;
-}
 
 // How many tracks were read into values whole (readTrackValue(), readHeldTrack(), keepTrackAsHeld() where it rewrites one)
 // since Phazite started, on any thread: for the test that the playlist's rows read each track whole at most once and a

@@ -3,6 +3,7 @@
 #include "Song.h"
 #include "internal/Schema.h"
 
+#include <juce_events/juce_events.h>
 #include <utility>
 
 namespace phazite
@@ -38,7 +39,6 @@ void readHeldMidiLinksIn (const View& song, SongState& into)
 }
 
 template void readHeldMidiLinksIn (const NodeView&, SongState&);
-template void readHeldMidiLinksIn (const TreeView&, SongState&);
 template void readHeldMidiLinksIn (const ElementTree&, SongState&);
 
 //==============================================================================

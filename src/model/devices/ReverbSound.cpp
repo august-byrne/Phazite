@@ -201,9 +201,9 @@ std::shared_ptr<const devices::impulse::Sound> getImpulseSound (const Song& song
     return file.existsAsFile() ? readImpulseSound (file) : nullptr;
 }
 
-void loadReverbSound (Reverb& reverb, const Song& song, const juce::ValueTree& sounds)
+void loadReverbSound (Reverb& reverb, const Song& song, const DeviceValue& sounds)
 {
-    const auto file = findProjectFile (song, readSoundsProperty (sounds, schema::samplerSampleFile));
+    const auto file = findProjectFile (song, getDeviceSound (sounds, schema::samplerSampleFile));
     reverb.setSound (file.existsAsFile() ? readImpulseSound (file) : nullptr);
 }
 } // namespace phazite

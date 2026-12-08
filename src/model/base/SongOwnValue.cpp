@@ -2,6 +2,7 @@
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/Numbers.h"
 #include "model/base/Song.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/SongValues.h"
@@ -346,7 +347,7 @@ namespace
                 *field = readHeldNumber (number, *property);
 
         // A range looped on purpose is both its ends, the end past the start (Playback.cpp: getLoopBeats() loops the song
-        // without either, and an empty range plays nothing sensible): else none, as the loader leaves it (keepSongOwnAsHeld()).
+        // without either, and an empty range plays nothing sensible): else none, as keepSongOwnAsHeld() leaves it too.
         if (! outside.loopStart.has_value() || ! outside.loopEnd.has_value() || ! (*outside.loopEnd > *outside.loopStart))
         {
             outside.loopStart.reset();
@@ -452,34 +453,11 @@ SongOutside readHeldSongOutside (const View& phazite)
 }
 
 template SongOwnValue readHeldSongOwn (const NodeView&);
-template SongOwnValue readHeldSongOwn (const TreeView&);
 template SongOwnValue readHeldSongOwn (const ElementTree&);
 template SongStanding readHeldSongStanding (const NodeView&);
-template SongStanding readHeldSongStanding (const TreeView&);
 template SongStanding readHeldSongStanding (const ElementTree&);
 template SongOutside readHeldSongOutside (const NodeView&);
-template SongOutside readHeldSongOutside (const TreeView&);
 template SongOutside readHeldSongOutside (const ElementTree&);
-
-namespace
-{
-    // A writer that sets each property written on an element.
-    auto setOn (juce::ValueTree& element)
-    {
-        return [&element] (const juce::Identifier& name, const juce::var* value)
-        {
-            if (value != nullptr)
-                element.setProperty (name, *value, nullptr);
-        };
-    }
-} // namespace
-
-void writeSongOwnPropertiesInto (juce::ValueTree& phazite, const SongOwnValue& own, const SongStanding& standing,
-                                 const SongOutside& outside)
-{
-    for (const auto part : { SongOwnPart::own, SongOwnPart::standing, SongOwnPart::outside })
-        writeRootProperties (part, own, standing, outside, setOn (phazite));
-}
 
 template <ElementSink Sink>
 void writeSongOwnProperties (Sink& out, const SongOwnValue& own, const SongStanding& standing, const SongOutside& outside)
@@ -514,28 +492,10 @@ void writeSongOwnElement (Sink& out, const juce::Identifier& type, const SongOwn
 }
 
 template void writeSongOwnProperties (TextSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
-template void writeSongOwnProperties (TreeSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 template void writeSongOwnProperties (VirtualSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 template void writeSongOwnProperties (PropertySink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 template void writeSongOwnElement (TextSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
-template void writeSongOwnElement (TreeSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 template void writeSongOwnElement (VirtualSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
-
-void writeSongOwnInto (juce::ValueTree& phazite, const SongOwnValue& own, const SongStanding& standing, const SongOutside& outside)
-{
-    // Each value's properties in their order, then the elements, LASTKEY, PIANOROLL and MERGING, each appended where held.
-    writeSongOwnPropertiesInto (phazite, own, standing, outside);
-
-    for (const auto part : { SongOwnPart::standing, SongOwnPart::outside, SongOwnPart::own })
-    {
-        if (! holdsPartElement (part, own, standing, outside))
-            continue;
-
-        juce::ValueTree element (getPartElement (part));
-        writeElementProperties (part, own, standing, outside, setOn (element));
-        phazite.appendChild (element, nullptr);
-    }
-}
 
 template <ElementView View>
 MergingRecord readMergingRecord (const View& merging)
@@ -552,23 +512,7 @@ MergingRecord readMergingRecord (const View& merging)
 }
 
 template MergingRecord readMergingRecord (const NodeView&);
-template MergingRecord readMergingRecord (const TreeView&);
 template MergingRecord readMergingRecord (const ElementTree&);
-
-juce::ValueTree writeMergingElement (const MergingRecord& record)
-{
-    juce::ValueTree element (schema::MERGING);
-
-    for (const auto& [property, text] :
-         { std::pair (&schema::mergingVersion, &record.version), std::pair (&schema::mergingHead, &record.head),
-           std::pair (&schema::mergingBefore, &record.before), std::pair (&schema::mergingChosen, &record.chosen),
-           std::pair (&schema::mergingRenumbered, &record.renumbered), std::pair (&schema::mergingTranslated, &record.translated),
-           std::pair (&schema::mergingCrossed, &record.crossed) })
-        if (text->isNotEmpty())
-            element.setProperty (*property, *text, nullptr);
-
-    return element;
-}
 
 namespace
 {
@@ -598,7 +542,7 @@ namespace
 
     // Each of those properties of an element as another holds it (as its text: SongText.h, isSameValue()), or none where the
     // other has none. Whether any changed.
-    bool keepAsWritten (juce::ValueTree& element, const juce::ValueTree& written, const std::vector<Described>& properties)
+    bool keepAsWritten (ElementTree& element, const ElementTree& written, const std::vector<Described>& properties)
     {
         auto changed = false;
 
@@ -610,13 +554,13 @@ namespace
             {
                 if (there == nullptr || ! isSameValue (*there, *made))
                 {
-                    element.setProperty (property->getName(), *made, nullptr);
+                    element.setProperty (property->getName(), *made);
                     changed = true;
                 }
             }
             else if (there != nullptr)
             {
-                element.removeProperty (property->getName(), nullptr);
+                element.removeProperty (property->getName());
                 changed = true;
             }
         }
@@ -646,13 +590,26 @@ bool isKnownRootElement (const juce::Identifier& type)
     return schema::isKnownType (type);
 }
 
-bool keepSongOwnAsHeld (juce::ValueTree phazite)
+bool keepSongOwnAsHeld (ElementTree phazite)
 {
     if (! phazite.hasType (schema::PHAZITE))
         return false;
 
-    juce::ValueTree written (schema::PHAZITE);
-    writeSongOwnInto (written, readHeldSongOwn (phazite), readHeldSongStanding (phazite), readHeldSongOutside (phazite));
+    // What the values read of it written as the song's writers write the root: its properties, then its own elements.
+    const auto own = readHeldSongOwn (phazite);
+    const auto standing = readHeldSongStanding (phazite);
+    const auto outside = readHeldSongOutside (phazite);
+    const auto written = writeElementTreeOf (
+        [&own, &standing, &outside] (VirtualSink& sink)
+        {
+            sink.begin (schema::PHAZITE);
+            writeSongOwnProperties (sink, own, standing, outside);
+
+            for (const auto* type : { &schema::LASTKEY, &schema::PIANOROLL, &schema::MERGING })
+                writeSongOwnElement (sink, type->getName(), own, standing, outside);
+
+            sink.end();
+        });
     auto changed = keepAsWritten (phazite, written, getRootProperties());
 
     for (const auto* type : { &schema::LASTKEY, &schema::PIANOROLL, &schema::MERGING })
@@ -668,7 +625,7 @@ bool keepSongOwnAsHeld (juce::ValueTree phazite)
         }
         else
         {
-            phazite.removeChild (held, nullptr); // it holds none of what it is for
+            phazite.removeChild (held); // it holds none of what it is for
             changed = true;
         }
     }
@@ -676,9 +633,9 @@ bool keepSongOwnAsHeld (juce::ValueTree phazite)
     return changed;
 }
 
-SavedGrid readSavedGrid (const juce::ValueTree& gridHolder)
+SavedGrid readSavedGrid (const ElementTree& gridHolder)
 {
-    return readGrid (TreeView (gridHolder), Reading::lenient);
+    return readGrid (gridHolder, Reading::lenient);
 }
 
 //==============================================================================

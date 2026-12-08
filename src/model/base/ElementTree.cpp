@@ -60,6 +60,16 @@ struct ElementTree::Node
 
 namespace
 {
+    // Room for one more, made as JUCE's arrays make it (half again, and 8), so that an element written a property or a
+    // child at a time allocates for them once or twice, not once for each doubling (the gates: the song's tree written
+    // allocates no more than a copy and a half of it).
+    template <typename Item>
+    void makeRoomForOneMore (std::vector<Item>& items)
+    {
+        if (items.size() == items.capacity())
+            items.reserve (items.size() + items.size() / 2 + 8);
+    }
+
     std::string_view textOf (const juce::Identifier& name) noexcept
     {
         const auto* text = name.getCharPointer().getAddress();
@@ -243,7 +253,10 @@ void ElementTree::setProperty (const juce::Identifier& name, juce::var value)
     if (const auto place = node->findPlace (name); place >= 0)
         node->properties[(size_t) place].second = std::move (value);
     else
+    {
+        makeRoomForOneMore (node->properties);
         node->properties.emplace_back (name, std::move (value));
+    }
 }
 
 void ElementTree::removeProperty (const juce::Identifier& name)
@@ -257,7 +270,7 @@ void ElementTree::removeProperty (const juce::Identifier& name)
 
 void ElementTree::addChild (const ElementTree& child, int index)
 {
-    // As a juce::ValueTree: nothing for a child of its own already, or for an element it is in; one of another parent's taken
+    // As JUCE's trees do: nothing for a child of its own already, or for an element it is in; one of another parent's taken
     // out of it first (which a caller does itself).
     if (node == nullptr || child.node == nullptr || child.node->parent == node.get() || child.node == node || isAChildOf (child))
         return;
@@ -272,6 +285,7 @@ void ElementTree::addChild (const ElementTree& child, int index)
     if (! juce::isPositiveAndNotGreaterThan (index, (int) children.size()))
         index = (int) children.size();
 
+    makeRoomForOneMore (children);
     children.insert (children.begin() + index, child.node);
     child.node->parent = node.get();
     child.node->parentHandle = node;
@@ -356,17 +370,31 @@ bool ElementTree::isEquivalentTo (const ElementTree& other) const
 namespace
 {
     std::atomic<std::int64_t> elementsWritten { 0 };
+    std::atomic<int> treesMade { 0 };
+    thread_local int treesMadeHere = 0;
 
     // A state's song written into an ElementTree: each element where it goes, each value as the song's writers set it.
     class ElementTreeSink final : public VirtualSink
     {
     public:
+        ElementTreeSink() = default;
+
+        // Into an element given: its properties set, its elements appended after those it holds, an int the writer sets as an
+        // int (as the element's own are).
+        explicit ElementTreeSink (const ElementTree& into)
+            : root (into),
+              open { into },
+              intsAsInts (true)
+        {
+        }
+
         ElementTree take() { return std::exchange (root, {}); }
         std::int64_t count = 0;
 
     private:
         ElementTree root;
         std::vector<ElementTree> open;
+        bool intsAsInts = false;
 
         static juce::Identifier nameOf (std::string_view text)
         {
@@ -383,9 +411,15 @@ namespace
             ++count;
 
             if (open.empty())
+            {
+                ++treesMade;
+                ++treesMadeHere;
                 root = element;
+            }
             else
+            {
                 open.back().appendChild (element);
+            }
 
             open.push_back (element);
         }
@@ -394,6 +428,13 @@ namespace
 
         void setSwitch (std::string_view name, bool value) override { put (name, value); }
         void setWhole (std::string_view name, std::int64_t value) override { put (name, (juce::int64) value); }
+        void setInt (std::string_view name, int value) override
+        {
+            if (intsAsInts)
+                put (name, value);
+            else
+                setWhole (name, value);
+        }
         void setNumber (std::string_view name, double value) override { put (name, value); }
         void setText (std::string_view name, const juce::String& value) override { put (name, value); }
         void setVar (std::string_view name, const juce::var& value) override { put (name, value); }
@@ -417,6 +458,13 @@ ElementTree writeElementTreeOf (const std::function<void (VirtualSink&)>& write)
     return sink.take();
 }
 
+void writeElementTreeInto (const ElementTree& into, const std::function<void (VirtualSink&)>& write)
+{
+    jassert (into.isValid());
+    ElementTreeSink sink (into);
+    write (sink);
+}
+
 SongState readElementTree (const ElementTree& consistent)
 {
     DocumentSink sink;
@@ -428,5 +476,15 @@ SongState readElementTree (const ElementTree& consistent)
 std::int64_t countElementsWritten() noexcept
 {
     return elementsWritten.load (std::memory_order_relaxed);
+}
+
+int countTreesMade() noexcept
+{
+    return treesMade.load();
+}
+
+int countTreesMadeOnThisThread() noexcept
+{
+    return treesMadeHere;
 }
 } // namespace phazite

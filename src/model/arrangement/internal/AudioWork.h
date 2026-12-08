@@ -3,7 +3,7 @@
 // Audio folder (and its look at a file of the same name there), the copies of the sounds put on a drum pad, the sampler or
 // a wavetable, kept by Swap or found again for a missing file (bringFilesIntoProject(), Import.h), Normalize's peaks and
 // Quantize Audio's hits. Each command takes what it needs of the song on the message thread as it starts (the files, the
-// parts, the IDs: a job never reads the song, whose juce::ValueTree isn't thread-safe), reads on a thread of its own here,
+// parts, the IDs: a job never reads the song, which the message thread changes), reads on a thread of its own here,
 // and makes its undo step on the message thread once what it read is in, one job at a time, in the order they came. So the
 // message thread reads none of their audio (noteRead() counts what it would, and the performance gates hold it to none).
 //

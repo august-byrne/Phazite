@@ -134,20 +134,6 @@ int NodeView::getNumChildren() const noexcept
 }
 
 //==============================================================================
-bool TreeView::isKnown() const
-{
-    return schema::isKnownType (tree.getType());
-}
-
-Held TreeView::find (std::string_view text) const
-{
-    if (text.empty())
-        return {};
-
-    return Held::ofVar (tree[juce::Identifier (juce::String::fromUTF8 (text.data(), (int) text.size()))]);
-}
-
-//==============================================================================
 Held toDocumentValue (xml::Document& document, const juce::var& value)
 {
     if (value.isVoid())

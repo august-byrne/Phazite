@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "model/base/internal/MidiLinksValue.h"
 #include "model/base/Numbers.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 
@@ -82,10 +83,8 @@ MidiLinksValue readMidiLinksValue (const View& midiLinks)
 }
 
 template MidiLinkEntry readMidiLinkEntry (const NodeView&);
-template MidiLinkEntry readMidiLinkEntry (const TreeView&);
 template MidiLinkEntry readMidiLinkEntry (const ElementTree&);
 template MidiLinksValue readMidiLinksValue (const NodeView&);
-template MidiLinksValue readMidiLinksValue (const TreeView&);
 template MidiLinksValue readMidiLinksValue (const ElementTree&);
 
 template <ElementView View>
@@ -118,10 +117,8 @@ MidiLinksValue readHeldMidiLinks (const View& midiLinks)
 }
 
 template std::optional<MidiLinkEntry> readHeldMidiLink (const NodeView&);
-template std::optional<MidiLinkEntry> readHeldMidiLink (const TreeView&);
 template std::optional<MidiLinkEntry> readHeldMidiLink (const ElementTree&);
 template MidiLinksValue readHeldMidiLinks (const NodeView&);
-template MidiLinksValue readHeldMidiLinks (const TreeView&);
 template MidiLinksValue readHeldMidiLinks (const ElementTree&);
 
 MidiLinksValue keepOneLinkEach (const MidiLinksValue& value)
@@ -163,22 +160,12 @@ void writeMidiLinkEntries (Sink& out, const MidiLinksValue& value)
     immer::for_each (value.links, [&out] (const MidiLinkEntry& link) { writeMidiLink (out, link); });
 }
 
-juce::ValueTree writeMidiLinkElement (const MidiLinkEntry& link)
+ElementTree writeMidiLinkElement (const MidiLinkEntry& link)
 {
-    TreeSink sink;
-    writeMidiLink (sink, link);
-    return sink.take();
-}
-
-void writeMidiLinks (const MidiLinksValue& value, juce::ValueTree& midiLinks)
-{
-    jassert (midiLinks.hasType (schema::MIDILINKS));
-    TreeSink into (midiLinks);
-    writeMidiLinkEntries (into, value);
+    return writeElementTreeOf ([&link] (VirtualSink& sink) { writeMidiLink (sink, link); });
 }
 
 template void writeMidiLinkEntries (TextSink&, const MidiLinksValue&);
-template void writeMidiLinkEntries (TreeSink&, const MidiLinksValue&);
 template void writeMidiLinkEntries (VirtualSink&, const MidiLinksValue&);
 template void writeMidiLinkEntries (ElementListSink&, const MidiLinksValue&);
 } // namespace phazite

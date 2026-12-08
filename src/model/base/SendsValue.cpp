@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SendsValue.h"
 #include "Song.h"
+#include "internal/ElementTree.h"
 #include "internal/IDsHeld.h"
 #include "internal/Schema.h"
 #include "internal/SongText.h"
@@ -89,8 +90,8 @@ namespace
         return (float) readDescribed (held, schema::sendLevel);
     }
 
-    // Each property Phazite's writer writes of a send (writeSendElement()), given to `each` as its name and its value, in the
-    // writer's order: the one list of them, which the writer and the loader's rule (keepSendAsHeld()) both go by. Nothing
+    // Each property Phazite's writer writes of a send (writeSendElementTree()), given to `each` as its name and its value, in the
+    // writer's order: the one list of them, which the writer and the held rule (keepSendAsHeld()) both go by. Nothing
     // allocated.
     template <typename Each>
     void forEachWrittenProperty (const SendValue& send, Each&& each)
@@ -109,7 +110,7 @@ namespace
 
     // Whether an element holds what the writer writes of a send and nothing else: each property as the same text
     // (SongText.h: isSameValue()), no other, and no child. Nothing allocated.
-    bool holdsAsWritten (const juce::ValueTree& element, const SendValue& held)
+    bool holdsAsWritten (const ElementTree& element, const SendValue& held)
     {
         auto written = 0;
         auto same = element.getNumChildren() == 0;
@@ -309,19 +310,16 @@ void writeSend (Sink& out, const SendValue& send)
     out.end();
 }
 
-juce::ValueTree writeSendElement (const SendValue& send)
+ElementTree writeSendElementTree (const SendValue& send)
 {
-    TreeSink sink;
-    writeSend (sink, send);
-    return sink.take();
+    return writeElementTreeOf ([&send] (VirtualSink& sink) { writeSend (sink, send); });
 }
 
 template void writeSend (TextSink&, const SendValue&);
-template void writeSend (TreeSink&, const SendValue&);
 template void writeSend (VirtualSink&, const SendValue&);
 template void writeSend (ElementListSink&, const SendValue&);
 
-bool keepSendAsHeld (juce::ValueTree element)
+bool keepSendAsHeld (ElementTree element)
 {
     // Read as the song holds it (no allocation: its numbers, its switch), and written again only where it isn't so.
     const auto held = readHeldSend (element, {});
@@ -329,45 +327,16 @@ bool keepSendAsHeld (juce::ValueTree element)
     if (! held.has_value() || holdsAsWritten (element, *held))
         return false;
 
-    element.removeAllChildren (nullptr);
-    element.removeAllProperties (nullptr);
+    element.copyPropertiesAndChildrenFrom (ElementTree (element.getType())); // none of its properties and children kept
     forEachWrittenProperty (*held, [&element] (const juce::Identifier& property, const juce::var& value)
-                            { element.setProperty (property, value, nullptr); });
+                            { element.setProperty (property, value); });
     return true;
 }
 
-bool isSendWrittenAsHeld (const juce::ValueTree& element)
+bool isSendWrittenAsHeld (const ElementTree& element)
 {
     const auto held = readHeldSend (element, {});
     return held.has_value() && holdsAsWritten (element, *held);
-}
-
-std::vector<SendValue> readTrackSends (const juce::ValueTree& track)
-{
-    std::vector<SendValue> sends;
-
-    if (! track.hasType (schema::TRACK))
-        return sends;
-
-    const auto from = TrackID::fromRaw (readHeldID (Held::ofVar (track[schema::trackID])));
-
-    for (const auto& child : track)
-        if (child.hasType (schema::SEND))
-            sends.push_back (readSendValue (child, from));
-
-    return sends;
-}
-
-std::optional<SendValue> findTrackSend (const juce::ValueTree& track, DeviceID id)
-{
-    if (! id.isValid() || ! track.hasType (schema::TRACK))
-        return std::nullopt;
-
-    for (const auto& child : track)
-        if (child.hasType (schema::SEND) && readHeldID (Held::ofVar (child[schema::sendID])) == id.getRaw())
-            return readSendValue (child, TrackID::fromRaw (readHeldID (Held::ofVar (track[schema::trackID]))));
-
-    return std::nullopt;
 }
 
 template <ElementView View>
@@ -429,20 +398,14 @@ SongSends readSendsValue (const View& song)
 }
 
 template SendValue readSendValue (const NodeView&, TrackID);
-template SendValue readSendValue (const TreeView&, TrackID);
 template SendValue readSendValue (const ElementTree&, TrackID);
 template std::optional<SendValue> readHeldSend (const NodeView&, TrackID);
-template std::optional<SendValue> readHeldSend (const TreeView&, TrackID);
 template std::optional<SendValue> readHeldSend (const ElementTree&, TrackID);
 template DeviceID readHeldSendID (const NodeView&);
-template DeviceID readHeldSendID (const TreeView&);
 template DeviceID readHeldSendID (const ElementTree&);
 template void forEachTrackHeldSends (const NodeView&,
                                      const std::function<void (const NodeView&, TrackID, const std::vector<HeldSendElement<NodeView>>&)>&);
-template void forEachTrackHeldSends (const TreeView&,
-                                     const std::function<void (const TreeView&, TrackID, const std::vector<HeldSendElement<TreeView>>&)>&);
 template SongSends readSendsValue (const NodeView&);
-template SongSends readSendsValue (const TreeView&);
 template SongSends readSendsValue (const ElementTree&);
 
 SongSends getSendsValue (const Song& song)

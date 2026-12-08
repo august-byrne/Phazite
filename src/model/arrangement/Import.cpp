@@ -4,6 +4,7 @@
 #include "internal/Clips.h"
 #include "internal/Tracks.h"
 #include "model/base/WholeFile.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongValues.h"
 #include "model/commands/internal/Undo.h"
@@ -43,7 +44,7 @@ namespace
     struct MidiFileClip
     {
         juce::String name;
-        std::vector<juce::ValueTree> notes, controls;
+        std::vector<ElementTree> notes, controls;
         double lastBeat = 0.0;
         std::vector<TempoChange> tempos;
     };
@@ -91,7 +92,7 @@ namespace
             {
                 const auto& message = event->message;
                 const auto beat = std::max (0.0, toBeats (message.getTimeStamp()));
-                juce::ValueTree control (schema::CONTROL);
+                ElementTree control (schema::CONTROL);
 
                 if (message.isTrackNameEvent())
                 {
@@ -100,46 +101,46 @@ namespace
                 else if (message.isNoteOn())
                 {
                     const auto end = event->noteOffObject != nullptr ? toBeats (event->noteOffObject->message.getTimeStamp()) : beat;
-                    juce::ValueTree note (schema::NOTE);
-                    note.setProperty (schema::notePitch, message.getNoteNumber(), nullptr);
-                    note.setProperty (schema::noteStart, beat, nullptr);
-                    note.setProperty (schema::noteLength, std::max (end - beat, 1.0 / 64.0), nullptr);
-                    note.setProperty (schema::noteVelocity, (int) message.getVelocity(), nullptr);
+                    ElementTree note (schema::NOTE);
+                    note.setProperty (schema::notePitch, message.getNoteNumber());
+                    note.setProperty (schema::noteStart, beat);
+                    note.setProperty (schema::noteLength, std::max (end - beat, 1.0 / 64.0));
+                    note.setProperty (schema::noteVelocity, (int) message.getVelocity());
                     writeChannel (note, schema::noteChannel, message.getChannel());
                     clip.notes.push_back (note);
                     clip.lastBeat = std::max (clip.lastBeat, end);
                 }
                 else if (message.isController())
                 {
-                    control.setProperty (schema::controlKind, schema::controlIsController, nullptr);
-                    control.setProperty (schema::controlNumber, message.getControllerNumber(), nullptr);
-                    control.setProperty (schema::controlValue, message.getControllerValue(), nullptr);
+                    control.setProperty (schema::controlKind, schema::controlIsController);
+                    control.setProperty (schema::controlNumber, message.getControllerNumber());
+                    control.setProperty (schema::controlValue, message.getControllerValue());
                 }
                 else if (message.isPitchWheel())
                 {
-                    control.setProperty (schema::controlKind, schema::controlIsPitchWheel, nullptr);
-                    control.setProperty (schema::controlValue, message.getPitchWheelValue(), nullptr);
+                    control.setProperty (schema::controlKind, schema::controlIsPitchWheel);
+                    control.setProperty (schema::controlValue, message.getPitchWheelValue());
                 }
                 else if (message.isChannelPressure())
                 {
-                    control.setProperty (schema::controlKind, schema::controlIsChannelPressure, nullptr);
-                    control.setProperty (schema::controlValue, message.getChannelPressureValue(), nullptr);
+                    control.setProperty (schema::controlKind, schema::controlIsChannelPressure);
+                    control.setProperty (schema::controlValue, message.getChannelPressureValue());
                 }
                 else if (message.isAftertouch())
                 {
-                    control.setProperty (schema::controlKind, schema::controlIsAftertouch, nullptr);
-                    control.setProperty (schema::controlNumber, message.getNoteNumber(), nullptr);
-                    control.setProperty (schema::controlValue, message.getAfterTouchValue(), nullptr);
+                    control.setProperty (schema::controlKind, schema::controlIsAftertouch);
+                    control.setProperty (schema::controlNumber, message.getNoteNumber());
+                    control.setProperty (schema::controlValue, message.getAfterTouchValue());
                 }
                 else if (message.isProgramChange())
                 {
-                    control.setProperty (schema::controlKind, schema::controlIsProgramChange, nullptr);
-                    control.setProperty (schema::controlValue, message.getProgramChangeNumber(), nullptr);
+                    control.setProperty (schema::controlKind, schema::controlIsProgramChange);
+                    control.setProperty (schema::controlValue, message.getProgramChangeNumber());
                 }
 
                 if (control.hasProperty (schema::controlKind))
                 {
-                    control.setProperty (schema::controlBeat, beat, nullptr);
+                    control.setProperty (schema::controlBeat, beat);
                     writeChannel (control, schema::controlChannel, message.getChannel());
                     clip.lastBeat = std::max (clip.lastBeat, beat);
                     clip.controls.push_back (control);
@@ -630,11 +631,11 @@ ClipID addImportedFile (Song& song, TrackID track, const ImportedFile& imported,
             auto clip = makeMidiClip (song, content->name, { BeatPosition(), end });
 
             // Its notes and values read as a clip's are, each note with an ID of the song's.
-            std::vector<juce::ValueTree> events;
+            std::vector<ElementTree> events;
 
             for (auto note : content->notes)
             {
-                note.setProperty (schema::noteID, (juce::int64) song.makeID(), nullptr);
+                note.setProperty (schema::noteID, (juce::int64) song.makeID());
                 events.push_back (note);
             }
 
