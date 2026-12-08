@@ -50,7 +50,8 @@ struct Channel
     bool hasEffects = false;      // a bus with effects stays one
     bool needsInstrument = false; // it has notes but no instrument to play them
     juce::StringArray senders;    // a return's: the tracks that send to it
-    juce::String outputBus;       // the name of the folder bus its sound goes into; empty for the master
+    juce::String output;          // the name of the channel its sound goes into (a bus, or a track); empty for the master
+    juce::StringArray playingIn;  // a track's: the channels whose saved outputs play into it, in the song's order
 
     // Every field compared: two reads of a channel that didn't change are equal, so a view that keeps the one it showed
     // shows it again only when it differs.
@@ -59,7 +60,8 @@ struct Channel
 
 std::optional<Channel> getChannel (const ProjectContext&, TrackID);
 
-// Whether one channel's sound reaches another's: through a send to a return, or by being in a bus folder.
+// Whether one channel's sound reaches another's: through a send to a return, or by playing into it (a bus it is in, or the
+// channel its saved output names, a track or a bus, and on from there).
 bool feeds (const ProjectContext&, TrackID from, TrackID to);
 
 // The channel the inspector shows: the selected track, or with none the track live MIDI plays, or else the first.
@@ -238,21 +240,36 @@ std::vector<SendTarget> getSendTargets (const ProjectContext&, TrackID);
 ParameterHandle getSendLevelTo (ProjectContext&, TrackID from, TrackID returnTrack);
 
 //==============================================================================
-// Where a channel's sound goes (question 12): to the master, or into a folder's bus, which a track gets into by going
-// into the folder, as the playlist shows it. A return goes to the master.
+// Where a channel's sound goes (question 12; docs/design/mixer.md, "Where sound goes"): to the master; into a folder's
+// bus, which a track or a bus gets into by going into the folder, as the playlist shows it; or into a track, which adds it
+// to its own sound before its effects (its saved output: Schema.h, trackOutput), as a return goes into a bus or a track
+// too. Each in the song's order, a track's and a bus's choices the master, the buses, then the tracks; one whose sound comes
+// back to the channel with why not ("its sound goes into Lead"), shown greyed.
 struct OutputChoice
 {
-    TrackID bus; // a folder that is a bus, or none for the master
+    enum class Kind
+    {
+        master,
+        bus,
+        track
+    };
+
+    TrackID channel; // a bus or a track, none for the master
     juce::String name;
+    Kind kind = Kind::master;
     bool chosen = false;
+    juce::String whyNot {}; // empty where it can be chosen
+
+    bool operator== (const OutputChoice&) const = default;
 };
 
-std::vector<OutputChoice> getOutputChoices (const ProjectContext&, TrackID); // nothing for a return
-bool canChooseOutput (const ProjectContext&, TrackID);
+std::vector<OutputChoice> getOutputChoices (const ProjectContext&, TrackID); // nothing for a plain folder or the master
+bool canChooseOutput (const ProjectContext&, TrackID);                       // a track, a bus or a return
 
-// A step of its own, "Change Output": the channel goes to the end of the bus's folder, or for the master, out of its
-// folders, after the outermost.
-void setOutput (ProjectContext&, TrackID, TrackID bus);
+// A step of its own, "Change Output", nothing for a choice that is greyed or chosen already. A track or a bus: into a bus,
+// it goes to the end of the bus's folder (in it already, it stays); to the master, out of its buses, after the outermost;
+// either takes away a saved output. Into a track, a saved output: it stays where it is. A return's, a saved output alone.
+void setOutput (ProjectContext&, TrackID, TrackID output);
 
 //==============================================================================
 // A device's sidechain (docs/design.md, section 8), Phazite's own or a plug-in's: whether it has one, every track but its
@@ -278,8 +295,8 @@ float getCpuLoad (const ProjectContext&, TrackID);
 
 //==============================================================================
 // What links the channels (docs/design.md, section 8), which the mixer outlines from the selection: where each channel's
-// sound goes (its bus, or the master), its sends to returns, and the sidechains that hear it (not a compressor's key while
-// it shapes transients).
+// sound goes (its bus, a track its saved output names, or the master), its sends to returns, and the sidechains that hear it
+// (not a compressor's key while it shapes transients).
 struct Connection
 {
     enum class Kind
@@ -291,7 +308,7 @@ struct Connection
 
     Kind kind = Kind::output;
     TrackID from {};    // the channel whose sound it carries
-    TrackID to {};      // a bus, a return, or the channel of the device that listens; none for the master
+    TrackID to {};      // a bus, a track, a return, or the channel of the device that listens; none for the master
     DeviceID device {}; // a send, or the device whose sidechain listens
 
     bool operator== (const Connection&) const = default;

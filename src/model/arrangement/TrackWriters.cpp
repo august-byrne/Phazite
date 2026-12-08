@@ -277,6 +277,14 @@ TrackCopies makeTrackCopies (Song& song, TrackID original, CopiedIDs& copied)
     };
 
     add (add, *held, held->parent);
+
+    // A copy plays where its original does (Schema.h: trackOutput), into the copy of the channel it played into where that was
+    // copied with it, as a lane names its device's copy: a copied bus's tracks play into one another as the original's do.
+    for (auto& value : made.values)
+        if (value.output.isValid())
+            if (const auto found = copied.find (value.output.getRaw()); found != copied.end())
+                value.output = TrackID::fromRaw (found->second);
+
     return made;
 }
 } // namespace phazite

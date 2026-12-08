@@ -120,19 +120,19 @@ TEST_CASE ("The mixer's channels are the playlist's tracks, then the returns, ea
     REQUIRE (track.has_value());
     CHECK (track->name == juce::String ("B"));
     CHECK (track->kind == phazite::ChannelKind::track);
-    CHECK (track->outputBus == juce::String ("Drums"));
+    CHECK (track->output == juce::String ("Drums"));
     const auto rows = phazite::getTrackIDs (song);
     const auto row = (int) std::distance (rows.begin(), std::find (rows.begin(), rows.end(), tracks.b));
     CHECK (track->colour == phazite::getTrackColour (song, tracks.b, row));
     CHECK (phazite::getChannel (context, folder)->kind == phazite::ChannelKind::bus);
-    CHECK (phazite::getChannel (context, folder)->outputBus.isEmpty());
+    CHECK (phazite::getChannel (context, folder)->output.isEmpty());
     CHECK (phazite::feeds (context, tracks.b, folder));
     CHECK_FALSE (phazite::feeds (context, tracks.a, folder));
 
     // A plain folder only scales its tracks' volumes: it has no sound of its own for them to go into.
     phazite::setMixedAsBus (context, folder, false);
     CHECK (phazite::getChannel (context, folder)->kind == phazite::ChannelKind::plainFolder);
-    CHECK (phazite::getChannel (context, tracks.b)->outputBus.isEmpty());
+    CHECK (phazite::getChannel (context, tracks.b)->output.isEmpty());
     CHECK_FALSE (phazite::feeds (context, tracks.b, folder));
     CHECK_FALSE (phazite::getPan (context, folder).isValid());
     CHECK (phazite::getVolume (context, folder).isValid()); // its VCA
@@ -189,7 +189,8 @@ TEST_CASE ("A channel, a device's slot and a send's knob read twice of an unchan
     CHECK (differs (*channel, [] (Channel& c) { c.hasEffects = ! c.hasEffects; }));
     CHECK (differs (*channel, [] (Channel& c) { c.needsInstrument = ! c.needsInstrument; }));
     CHECK (differs (*channel, [] (Channel& c) { c.senders.add ("B"); }));
-    CHECK (differs (*channel, [] (Channel& c) { c.outputBus = "Drums"; }));
+    CHECK (differs (*channel, [] (Channel& c) { c.output = "Drums"; }));
+    CHECK (differs (*channel, [] (Channel& c) { c.playingIn.add ("B"); }));
 
     using Slot = phazite::DeviceSlot;
     CHECK (differs (slot, [] (Slot& s) { s.id = phazite::DeviceID::fromRaw (s.id.getRaw() + 1); }));

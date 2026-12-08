@@ -882,6 +882,39 @@ namespace
                 }
             }
 
+            // Returns sending to each other round a loop, which the model never lets one make (a file or a merge can): the
+            // first send in the song's order that closes it goes, by the model's rule (model/mixer/internal/Sidechain.h:
+            // findSendLoopsIn()), and so does its ID, so that what names it goes too (keepNames()). Most songs' returns send
+            // nowhere: their tracks aren't read as values for it.
+            void keepSendLoops (std::set<std::uint64_t>& items)
+            {
+                auto returnsSend = false;
+
+                for (const auto& track : listTrackElements (view (song)))
+                    if (readTrackKind (track) == TrackValue::Kind::returnTrack)
+                        for (auto child : NodeRef (document, track.getIndex()))
+                            returnsSend = returnsSend || child.hasType (schema::SEND);
+
+                if (! returnsSend || readInPart)
+                    return;
+
+                const auto loops =
+                    findSendLoopsIn (readTracksValue (view (song)), readTrackOrder (view (song)).order, readSendsValue (view (song)));
+
+                for (const auto& track : listTrackElements (view (song)))
+                {
+                    for (auto child : NodeRef (document, track.getIndex()))
+                    {
+                        if (child.hasType (schema::SEND)
+                            && std::find (loops.begin(), loops.end(), DeviceID::fromRaw (child[schema::sendID].id())) != loops.end())
+                        {
+                            items.erase (child[schema::sendID].id());
+                            child.remove();
+                        }
+                    }
+                }
+            }
+
             // What names an item naming one the song has: a lane, a curve and a modulation of what isn't there go, and so does
             // a sidechain or a pad's track's sampler; and one without a text its description says it always holds (a lane's
             // parameter).
@@ -947,6 +980,51 @@ namespace
                     else
                         keepNames (child, items);
                 }
+            }
+
+            //==============================================================================
+            // A channel's saved output (Schema.h: trackOutput) the model would refuse goes: on a plain folder, or naming itself,
+            // a return, a plain folder (TracksValue.h: isOutputHeld()); then, in the song's order, each that closes a loop of
+            // sound, as the model lets one go (model/mixer/internal/Sidechain.h: findOutputLoopsIn()). One naming a track a song
+            // read in part hasn't is kept, as keepNames() keeps it. Before the sidechains' loops, which the outputs left decide.
+            void keepOutputs()
+            {
+                const auto remove = [this] (const std::vector<TrackID>& gone)
+                {
+                    for (const auto& track : listTrackElements (view (song)))
+                        if (std::find (gone.begin(), gone.end(), readTrackElementID (track)) != gone.end())
+                            NodeRef (document, track.getIndex()).removeProperty (schema::trackOutput);
+                };
+
+                // Most songs save none: their tracks aren't read as values again for it.
+                const auto elements = listTrackElements (view (song));
+
+                if (std::none_of (elements.begin(), elements.end(),
+                                  [] (const auto& track) { return track.hasProperty (schema::trackOutput); }))
+                    return;
+
+                const auto tracks = readTracksValue (view (song));
+                std::vector<TrackID> refused;
+                auto anyHeld = false;
+
+                for (const auto& entry : tracks.tracks)
+                {
+                    const auto& value = entry.second;
+
+                    if (! value.output.isValid())
+                        continue;
+
+                    if (isOutputHeld (tracks, value))
+                        anyHeld = true;
+                    else if (! readInPart || tracks.tracks.find (value.output.getRaw()) != nullptr)
+                        refused.push_back (value.id);
+                }
+
+                remove (refused);
+
+                if (anyHeld)
+                    remove (findOutputLoopsIn (readTracksValue (view (song)), readTrackOrder (view (song)).order,
+                                               readDevicesFields (view (song)), readSendsValue (view (song))));
             }
 
             //==============================================================================
@@ -1292,8 +1370,10 @@ namespace
                     keepRenumberedNames (song);
 
                 keepSends (song, items);
+                keepSendLoops (items);
                 keepNames (song, items);
-                forgetSidechainLoops(); // what the model refuses: a device hearing its own track's sound round a loop
+                keepOutputs();          // what the model refuses: a channel's sound coming back to it
+                forgetSidechainLoops(); // and a device hearing its own track's sound round a loop
                 keepKeys (song);
                 heldDevices = readDevicesFields (view (song));
                 keepCurves();

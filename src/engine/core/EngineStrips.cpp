@@ -236,6 +236,9 @@ void Engine::flushStrip (const Plan::Strip& strip) noexcept
         if (input.delay != nullptr)
             input.delay->reset();
 
+    if (strip.ownSoundDelay != nullptr)
+        strip.ownSoundDelay->reset();
+
     // What it writes into its taps, which the paths from it read: from silence too.
     for (const auto& tap : strip.taps)
         tap.ring->reset();
@@ -484,42 +487,38 @@ void Engine::playStrip (const Span& span, size_t index) noexcept
         juce::FloatVectorOperations::clear (channels[1], numSamples);
 
         // What it adds up, each lined up with the others: strips after their faders, or before them (sends), at their sends'
-        // levels, which follow their automation as late as what they send comes in, and their tracks' modulators.
-        for (const auto& input : strip.inputs)
+        // levels, which follow their automation as late as what they send comes in, and their tracks' modulators. Before its
+        // devices (a bus's, a return's), or, a track others play into, after its own sound, which waits for them first
+        // (Plan::Strip::inputsAt, ownSoundDelay): through the buffer's third and fourth channels, as a device's input waits
+        // for its sidechain (playDevice()).
+        const auto addInputs = [&]
         {
-            const auto& sender = plan.strips[(size_t) input.strip];
-            const auto& from = *sender.state;
-            const auto& sound = input.beforeFader ? from.beforeFader : (input.beforeMute ? from.beforeMute : from.buffer);
-            const float* sides[] = { input.part != nullptr ? input.part->getChannel (0) + offset : sound.getReadPointer (0, offset),
-                                     input.part != nullptr ? input.part->getChannel (1) + offset : sound.getReadPointer (1, offset) };
-            SendLevel::Gains level;
+            // A track others play into, kept heard under a solo only as it carries theirs: its own sound cut (or heard again)
+            // here, ahead of what comes in, fading as a mute does (Channel::cutOwnSound()).
+            if (strip.inputsAt >= 0)
+                state.getChannel().cutOwnSound (channels, 2, numSamples);
 
-            if (input.level != nullptr)
+            if (strip.ownSoundDelay != nullptr)
             {
-                // Its level on each sample, where its strip has room for them (it was prepared for blocks this long); else
-                // the level set by hand, over the block.
-                const auto fits = (size_t) numSamples <= state.sendGains.size();
-                jassert (fits);
-                SendLevel::Automation automation;
+                float* held[] = { state.buffer.getWritePointer (2, offset), state.buffer.getWritePointer (3, offset) };
+                const float* came[] = { held[0], held[1] };
 
-                if (fits)
+                for (int channel = 0; channel < 2; ++channel)
                 {
-                    automation.curve = input.levelCurve.get();
-                    automation.beatsPerSample = beatsPerSample;
-                    automation.sample = gridSample;
-                    automation.beat = input.levelCurve != nullptr ? getAutomationBeat (input.latency) : beat;
-                    automation.modulation = getFaderModulation (sender, input.levelModulation, state.sendModulation, &span, input.latency);
-                    automation.easeSamples = (int) (SendLevel::easeSeconds * sampleRate);
+                    juce::FloatVectorOperations::copy (held[channel], channels[channel], numSamples);
+                    juce::FloatVectorOperations::clear (channels[channel], numSamples);
                 }
 
-                level =
-                    input.level->moveOn (automation, fits ? std::span (state.sendGains.data(), (size_t) numSamples) : std::span<float>());
+                const auto [startGain, endGain] = span.getPathGains (strip.ownSoundDelay.get(), { 1.0f, 1.0f });
+                strip.ownSoundDelay->addDelayed (came, channels, numSamples, startGain, endGain);
             }
 
-            const auto [startGain, endGain] = span.getPathGains (input.delay.get(), { level.start, level.end });
-            (input.delay != nullptr ? *input.delay : noDelay)
-                .addDelayed (sides, channels, numSamples, startGain, endGain, level.followed ? state.sendGains.data() : nullptr);
-        }
+            for (const auto& input : strip.inputs)
+                addSum (span, strip, input, channels);
+        };
+
+        if (strip.inputsAt < 0)
+            addInputs();
 
         // Its events and modulators, unless they were taken as its instrument was handed its block.
         if (! startedEarly)
@@ -549,12 +548,22 @@ void Engine::playStrip (const Span& span, size_t index) noexcept
             }
 
             // Its devices in their order, a container's chains side by side in buffers of their own; its instrument (or its
-            // instrument container) first, given its notes, and its audio clips after it.
+            // instrument container) first, given its notes, and its audio clips after it; what it adds up where it comes in.
             const auto instrumentContainer = hasInstrumentContainer (strip);
             auto container = strip.containers.begin();
+            auto inputsAdded = strip.inputsAt < 0;
 
             for (size_t i = 0;;)
             {
+                const auto atInstrumentContainer =
+                    container != strip.containers.end() && container->first == (int) i && container->instrument;
+
+                if (! inputsAdded && (int) i >= strip.inputsAt && ! atInstrumentContainer) // which plays from silence
+                {
+                    addInputs();
+                    inputsAdded = true;
+                }
+
                 if (container != strip.containers.end() && container->first == (int) i)
                 {
                     playContainer (span, strip, *container, channels);
@@ -582,6 +591,9 @@ void Engine::playStrip (const Span& span, size_t index) noexcept
 
             if (! audioPlayed)
                 playAudio();
+
+            if (! inputsAdded)
+                addInputs();
 
             // Those of files at another rate made ready, a little a block, for where they play from next without playing
             // on to there (known bug 85: the loop's wrap started every one's resampler from nothing, in one block); while
@@ -630,6 +642,48 @@ void Engine::playStrip (const Span& span, size_t index) noexcept
 
         state.donePass.store (span.pass, std::memory_order_release);
     }
+}
+
+void Engine::addSum (const Span& span, const Plan::Strip& strip, const Plan::Input& input, float* const* channels) noexcept
+{
+    // A strip it adds up, lined up with the others: after its fader, or before it (a send), at its send's level, which follows
+    // its automation as late as what it sends comes in, and its track's modulators.
+    const auto& plan = *span.plan;
+    const auto offset = span.offset, numSamples = span.numSamples;
+    auto& state = *strip.state;
+    const auto& sender = plan.strips[(size_t) input.strip];
+    const auto& from = *sender.state;
+    const auto& sound = input.beforeFader ? from.beforeFader : (input.beforeMute ? from.beforeMute : from.buffer);
+    const float* sides[] = { input.part != nullptr ? input.part->getChannel (0) + offset : sound.getReadPointer (0, offset),
+                             input.part != nullptr ? input.part->getChannel (1) + offset : sound.getReadPointer (1, offset) };
+    SendLevel::Gains level;
+
+    if (input.level != nullptr)
+    {
+        // Its level on each sample, where its strip has room for them (it was prepared for blocks this long); else the level
+        // set by hand, over the block.
+        const auto fits = (size_t) numSamples <= state.sendGains.size();
+        jassert (fits);
+        SendLevel::Automation automation;
+
+        if (fits)
+        {
+            automation.curve = input.levelCurve.get();
+            automation.beatsPerSample = span.beatsPerSample;
+            automation.sample = span.gridSample;
+            automation.beat = input.levelCurve != nullptr && transport.playing && input.latency > 0
+                                  ? plan.tempo.toBeats ((double) (transport.sample - input.latency))
+                                  : span.beat;
+            automation.modulation = getFaderModulation (sender, input.levelModulation, state.sendModulation, &span, input.latency);
+            automation.easeSamples = (int) (SendLevel::easeSeconds * sampleRate);
+        }
+
+        level = input.level->moveOn (automation, fits ? std::span (state.sendGains.data(), (size_t) numSamples) : std::span<float>());
+    }
+
+    const auto [startGain, endGain] = span.getPathGains (input.delay.get(), { level.start, level.end });
+    (input.delay != nullptr ? *input.delay : noDelay)
+        .addDelayed (sides, channels, numSamples, startGain, endGain, level.followed ? state.sendGains.data() : nullptr);
 }
 
 void Engine::addInput (const Plan::Strip& strip, float* const* channels, int offset, int numSamples) noexcept

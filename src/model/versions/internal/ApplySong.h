@@ -75,10 +75,11 @@ void makeSongOwnLike (Song&, const SongState& other, const StandIns& = {});
 // What a part of the song names that isn't there any more, taken away: a sidechain from a track that is gone, a modulation
 // of a device that is gone, a send to a return that is gone, and a pad's track whose drum sampler is gone, as an edit takes
 // them away (model/mixer/internal/Mixer.h: forgetWhatNamesTheGone(), which takes the MIDI links and the curves of what is
-// gone too, uncounted); and a sidechain that would hear its own track's sound
-// round a loop (model/mixer/internal/Sidechain.h: forgetSidechainLoops()), which a line taken from one song and another
-// from another can make together. Every apply of a version, a line, a merge or a merge's clash runs it, in its step; how
-// many it took away (of the pads' tracks, none).
+// gone too, uncounted), and a channel's saved output naming one that is gone or can't take it; a send of returns sending to
+// each other round a loop (model/mixer/internal/Sidechain.h: forgetSendLoops()); and a saved output, then a sidechain, that
+// would close a loop (Sidechain.h: forgetOutputLoops(), forgetSidechainLoops()): what a line taken from one song and
+// another from another can make together. Every apply of a version, a line, a merge or a merge's clash runs it, in its
+// step; how many it took away (of the pads' tracks, none).
 int removeBrokenReferences (Song&);
 
 // How many writes the passes above made of what the devices' store holds (ApplySong.cpp: makeDeviceStoreLike(): a plug-in's

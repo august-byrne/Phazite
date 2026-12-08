@@ -44,6 +44,15 @@ public:
     float getPan() const noexcept { return pan.load (std::memory_order_relaxed); }
     bool isAudible() const noexcept { return audible.load (std::memory_order_relaxed); }
 
+    // Message thread: whether its own sound (what it plays itself: its instrument, clips and live input) is heard beside what
+    // other channels play into it: not while a solo keeps it heard only as it carries theirs.
+    void setOwnSoundAudible (bool isHeard) noexcept { ownSoundAudible.store (isHeard, std::memory_order_relaxed); }
+    bool isOwnSoundAudible() const noexcept { return ownSoundAudible.load (std::memory_order_relaxed); }
+
+    // Audio thread: its own sound, in two channels (or one), cut or heard again before what plays into it is added: at once
+    // as it first plays, else over 5 ms, as the mute fades. Nothing done while it is heard.
+    void cutOwnSound (float* const* channels, int numChannels, int numSamples) noexcept;
+
     // Before playback (it may allocate nothing, but must be told the rate).
     void prepare (double sampleRate) noexcept;
 
@@ -89,7 +98,7 @@ public:
 private:
     std::atomic<float> volume { 0.0f }, pan { 0.0f }, playedVolume { 0.0f }, playedPan { 0.0f }, playedBaseVolume { 0.0f },
         playedBasePan { 0.0f };
-    std::atomic<bool> audible { true }, volumeWriting { false }, panWriting { false };
+    std::atomic<bool> audible { true }, volumeWriting { false }, panWriting { false }, ownSoundAudible { true };
 
     // The audio thread's: each side's gain now and where it eases to, how many samples are left to get there and how much it
     // moves in each; and the mute's fade, likewise.
@@ -100,6 +109,9 @@ private:
     bool started = false;
     float heard = 1.0f, heardTarget = 1.0f, heardStep = 0.0f;
     int fading = 0;
+    bool ownStarted = false; // its own sound's cut, likewise (cutOwnSound())
+    float ownHeard = 1.0f, ownTarget = 1.0f, ownStep = 0.0f;
+    int ownFading = 0;
 
     LevelMeter meter;
 };

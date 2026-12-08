@@ -200,6 +200,7 @@ namespace
                : property == schema::trackInput || property == schema::trackMonitoring                               ? "input"
                : property == schema::trackFrozen                                                                     ? "freeze"
                : property == schema::trackPadDevice || property == schema::trackPad                                  ? "pad"
+               : property == schema::trackOutput                                                                     ? "output"
                : property == schema::folderBus || property == schema::channelFader || property == schema::channelVCA ? "bus"
                                                                                                                      : "settings";
     }

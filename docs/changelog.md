@@ -51,6 +51,16 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   device's parameter is: Automate, its lane, Touch, Latch and Write, the knob showing the value played; what the macro
   turns reads its curve as late as its own automation, so a curve on a macro lines up with the same curve drawn on what
   it turns, whatever latency lies before it.
+- **S7.4: buses send to returns, and a channel plays into any track or bus** (2026-12-07): a bus's strip has the send
+  knobs a track's has; a channel's Out names the master, a bus or any track, a return's too, saved with the song, and
+  what plays into a track comes in ahead of its effects, lined up to the sample whatever latency either side has. No
+  choice closes a loop: the Out menu greys such a channel and says why, and a loop that a move, an opened file, a merge
+  or a restored version would make loses the Out, or the return's send, that closes it, in the same undo step. A solo
+  hears what carries a soloed channel as it plays what comes in, without its own sound (solo Lead, which plays into
+  Fed: Lead alone through Fed's effects), and soloing a channel keeps all that flows into it; a solo click compiles no
+  plan. Bounce in Place and a drum pad's own track keep the Out, New Bus from the Selected Tracks drops the Outs of
+  what it groups, and a stem holds all that plays into its channel. With the sidechains inside containers and the
+  macros automated, the step is done: each of the four has model tests and plays in a golden render.
 - **4.10 (part): the Sampler's Instrument mode** (2026-12-07): a fourth mode that plays an instrument of many
   recordings: regions by key and velocity in layers, round robin, chance, groups that cut each other, release sounds,
   the sustain pedal, loops, each region's own envelope and tuning, 64 voices, read through a polyphase sinc whose spurs

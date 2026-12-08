@@ -871,6 +871,23 @@ void forgetWhatNamesTheGone (Song& song)
     // curve's owner up among the IDs above and reads no curve; the step's Undo brings them back with the rest.
     forgetCurvesOfTheGone (song, ids);
 
+    // A saved output to a channel that is gone, or that can't take one now (a bus made plain), or of a channel that can't
+    // have one now (a plain folder): its channel plays where it is, which may close a loop that another output then lets go.
+    {
+        const auto tracks = getTracksValue (song); // a copy, which shares what it holds
+        std::vector<TrackID> outputs;
+
+        for (const auto& [key, value] : tracks.tracks)
+            if (value.output.isValid() && ! isOutputHeld (tracks, value))
+                outputs.push_back (value.id);
+
+        for (const auto id : outputs)
+            setTrackFields (song, id, [] (TrackValue& value) { value.output = {}; });
+
+        if (! outputs.empty())
+            forgetOutputLoops (song);
+    }
+
     // A pad's track whose drum sampler is gone: deleted, or, holding clips, a plain track.
     std::vector<TrackID> padTracks;
 
@@ -1144,13 +1161,62 @@ float getChannelPan (const Song& song, TrackID channel)
     return value ? value->pan : 0.0f;
 }
 
-TrackID getOutputBus (const Song& song, TrackID track)
+TrackID getOutput (const Song& song, TrackID track)
 {
-    for (auto parent = getParentFolder (song, track); parent.isValid(); parent = getParentFolder (song, parent))
-        if (isBus (song, parent))
-            return parent;
+    const auto& tracks = getTracksValue (song);
+    const auto* value = tracks.tracks.find (track.getRaw());
+    return value != nullptr ? findOutput (tracks, *value) : TrackID();
+}
+
+std::vector<TrackID> getChannelsPlayingInto (const Song& song, TrackID channel)
+{
+    // Read of where sound goes, worked out once for each change (Tracks.h: getSongRouting()), not of every track for each ask.
+    if (const auto* into = channel.isValid() ? getSongRouting (song).findPlayingInto (channel) : nullptr)
+        return *into;
 
     return {};
+}
+
+bool canHaveSavedOutput (const Song& song, TrackID channel)
+{
+    const auto* value = getTracksValue (song).tracks.find (channel.getRaw());
+    return value != nullptr && value->canHaveOutput();
+}
+
+juce::String getWhyNotOutput (const Song& song, TrackID channel, TrackID output)
+{
+    const auto& tracks = getTracksValue (song);
+    const auto* from = tracks.tracks.find (channel.getRaw());
+
+    if (from == nullptr || ! from->canHaveOutput())
+        return "it has no sound of its own";
+
+    if (! output.isValid())
+        return {};
+
+    const auto* to = tracks.tracks.find (output.getRaw());
+
+    if (output == channel || to == nullptr || ! to->canTakeOutput())
+        return "it can't take in another channel's sound";
+
+    // Where its sound would come back: the output's sound already goes into the channel, through the channels sound plays
+    // into, sends and drum pads' tracks (a loop through a sidechain alone is made, and the sidechain goes).
+    const auto fed = getTracksSoundFedBy (song, output);
+
+    if (std::find (fed.begin(), fed.end(), channel) != fed.end())
+        return "its sound goes into " + getTrackName (song, channel);
+
+    return {};
+}
+
+bool setSavedOutput (Song& song, TrackID channel, TrackID output)
+{
+    if (getWhyNotOutput (song, channel, output).isNotEmpty())
+        return false;
+
+    setTrackFields (song, channel, [output] (TrackValue& value) { value.output = output; });
+    forgetOutputLoops (song); // a loop its sound falling back to its bus closes, and the sidechains this makes loops
+    return true;
 }
 
 std::vector<TrackID> getChannelTracks (const Song& song)
@@ -1266,37 +1332,19 @@ TrackID getSendTarget (const Song& song, DeviceID send)
 
 DeviceID addSend (Song& song, TrackID from, TrackID returnTrack, bool preFader)
 {
-    // The song's, after the track's other sends, to the return.
+    // The song's, after the channel's other sends, to the return: from a track, a return or a bus (a plain folder has no sound
+    // of its own, nor the master anything after it).
     if (const auto kind = getTrackKind (song, from); ! kind.has_value() || *kind == TrackValue::Kind::master
-                                                     || *kind == TrackValue::Kind::folder || ! isReturnTrack (song, returnTrack)
-                                                     || from == returnTrack)
+                                                     || (*kind == TrackValue::Kind::folder && ! isBus (song, from))
+                                                     || ! isReturnTrack (song, returnTrack) || from == returnTrack)
         return {};
 
-    // Nor to a return whose sound comes back to the track through sends and buses: a loop, which Phazite's engine can't play,
-    // whatever offered the send (a knob shown before the routing changed). One that comes back only through a sidechain is
-    // made, and the sidechain goes (forgetSidechainLoops(), below), as FL Studio's routing does.
-    {
-        std::vector<TrackID> reached { returnTrack };
-
-        for (size_t i = 0; i < reached.size(); ++i)
-        {
-            std::vector<TrackID> next;
-
-            for (const auto& send : getSendValues (song, reached[i]))
-                next.push_back (send.to);
-
-            for (auto parent = getParentFolder (song, reached[i]); parent.isValid(); parent = getParentFolder (song, parent))
-                if (isBus (song, parent))
-                    next.push_back (parent);
-
-            for (const auto track : next)
-                if (std::find (reached.begin(), reached.end(), track) == reached.end())
-                    reached.push_back (track);
-        }
-
-        if (std::find (reached.begin(), reached.end(), from) != reached.end())
-            return {};
-    }
+    // Nor to a return whose sound comes back to the channel (through the channels sound plays into, sends and drum pads'
+    // tracks): a loop, which Phazite's engine can't play, whatever offered the send (a knob shown before the routing changed).
+    // One that comes back only through a sidechain is made, and the sidechain goes (forgetSidechainLoops(), below), as FL
+    // Studio's routing does.
+    if (const auto fed = getTracksSoundFedBy (song, returnTrack); std::find (fed.begin(), fed.end(), from) != fed.end())
+        return {};
 
     auto* values = song.getValues();
 

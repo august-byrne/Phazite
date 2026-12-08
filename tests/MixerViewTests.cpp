@@ -214,6 +214,83 @@ TEST_CASE ("A strip shows itself again only where what it shows changed: another
     CHECK (showsOnFirst ([&] { phazite::setTrackSoloed (song, tracks[2], true); }));
 }
 
+TEST_CASE ("A strip says which track it plays into and what plays into it; a return chooses its Out, and a bus sends to returns")
+{
+    // Lead plays into Fed (its saved output); Kick is in a bus, Drums; a return, Reverb.
+    MixerScreen screen;
+    auto& song = *screen.song;
+    const auto tracks = phazite::ensureTracks (song, 3);
+    const auto fed = tracks[0], lead = tracks[1], kick = tracks[2];
+    phazite::setTrackName (song, fed, "Fed");
+    phazite::setTrackName (song, lead, "Lead");
+    phazite::setTrackName (song, kick, "Kick");
+    const auto drums = phazite::groupIntoFolder (song, { kick }, nullptr);
+    phazite::setTrackName (song, drums, "Drums");
+    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+    REQUIRE (drums.isValid());
+    REQUIRE (reverb.isValid());
+    phazite::setOutput (screen.context, lead, fed);
+    REQUIRE (phazite::getOutput (song, lead) == fed);
+    screen.open();
+
+    const auto outOf = [&screen] (phazite::TrackID track)
+    {
+        auto* out = dynamic_cast<juce::Button*> (phazite::test::findComponentWithTitle (screen.stripOf (track), "Output"));
+        REQUIRE (out != nullptr);
+        return out;
+    };
+
+    CHECK (outOf (lead)->getButtonText() == juce::String ("Out: Fed"));
+    CHECK (anyLabelContains (screen.stripOf (fed), "Track, from Lead"));
+
+    // Lead renamed: Fed's strip says so.
+    phazite::setTrackName (song, lead, "Synth");
+    screen.showAll();
+    CHECK (anyLabelContains (screen.stripOf (fed), "Track, from Synth"));
+
+    // The return's Out, which it can choose.
+    CHECK (outOf (reverb)->getButtonText() == juce::String ("Out: Master"));
+    CHECK (outOf (reverb)->isEnabled());
+
+    // The bus has a send knob for the return.
+    CHECK (phazite::test::findComponentWithTitle (screen.stripOf (drums), "Send to Reverb") != nullptr);
+
+    // Fed's Out menu: the master, the bus, then under "Tracks" the others, Synth greyed with why (its sound already goes into
+    // Fed), and a new bus.
+    auto menu = phazite::ui::strip::makeOutputMenu (screen.context, screen.commands, fed);
+    std::vector<juce::PopupMenu::Item> items;
+
+    for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+        if (! it.getItem().isSeparator && ! it.getItem().isSectionHeader)
+            items.push_back (it.getItem());
+
+    REQUIRE (items.size() == 5);
+    CHECK (items[0].text == juce::String ("Master"));
+    CHECK (items[0].isTicked);
+    CHECK (items[1].text == juce::String ("Drums (bus)"));
+    CHECK (items[2].text == juce::String ("Synth (its sound goes into Fed)"));
+    CHECK_FALSE (items[2].isEnabled);
+    CHECK (items[3].text == juce::String ("Kick"));
+    CHECK (items[3].isEnabled);
+
+    // Kick chosen: Fed plays into it, from where it is.
+    items[3].action();
+    CHECK (phazite::getOutput (song, fed) == kick);
+    CHECK_FALSE (phazite::getParentFolder (song, fed).isValid());
+    screen.showAll();
+    CHECK (outOf (fed)->getButtonText() == juce::String ("Out: Kick"));
+    CHECK (anyLabelContains (screen.stripOf (kick), "Track, from Fed"));
+
+    // A return's menu has no new bus.
+    auto returnMenu = phazite::ui::strip::makeOutputMenu (screen.context, screen.commands, reverb);
+    auto hasNewBus = false;
+
+    for (juce::PopupMenu::MenuItemIterator it (returnMenu); it.next();)
+        hasNewBus = hasNewBus || it.getItem().text.contains ("New Bus");
+
+    CHECK_FALSE (hasNewBus);
+}
+
 TEST_CASE ("A strip whose bus was switched twice and undone twice at once works the bus's fader the song holds")
 {
     // Each switch of a folder's bus gives it another fader (a bus's, or a plain folder's VCA): the strip's controls follow the

@@ -636,6 +636,11 @@ void addRepresentativeContent (phazite::Project& project, phazite::ProjectContex
 
     addSongSettings (song, context, tracks, recorded.folder);
     freeze (context, recorded.voice);
+
+    // Routing, after the rest, so that the IDs the value tests name stay theirs: Pad plays into Keys (its saved
+    // output: Keys adds it to its own sound before its effects), and the bus sends to the return too.
+    REQUIRE (phazite::setSavedOutput (song, pad, keys));
+    REQUIRE (phazite::addSend (song, bus, reverbReturn, false).isValid());
 }
 } // namespace
 

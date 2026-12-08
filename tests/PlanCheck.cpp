@@ -226,6 +226,9 @@ namespace
         if (a.hasInstrument != b.hasInstrument || a.latency != b.latency || a.inputChannels != b.inputChannels)
             found.add (where, "its instrument, latency or inputs heard");
 
+        if (a.inputsAt != b.inputsAt || lengthOf (a.ownSoundDelay) != lengthOf (b.ownSoundDelay))
+            found.add (where, "where what it adds up comes in, or its own sound's wait for it");
+
         if (! same (a.volume.get(), b.volume.get()) || ! same (a.pan.get(), b.pan.get()))
             found.add (where, "its fader's automation");
 

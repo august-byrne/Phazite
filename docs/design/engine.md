@@ -101,7 +101,7 @@ sends, automation, modulators and macros, sections and the chord lane.
 ## From the song to what plays
 
 The model compiles the song into a **plan**: each track's notes, audio clips, devices, automation and fader, its
-sends, and the buses and the master they reach.
+sends, and the buses, the tracks and the master they reach.
 
 - **The engine is handed each plan whole** and frees nothing on the audio thread. The old plan is freed on the
   message thread.
@@ -268,6 +268,14 @@ r8brain-free-src and Phazite's devices only.
   sidechain chosen while the song plays whose key already comes late has no past to wait from: its device's sound
   is silent for as long as the wait, once, and fades in. An instrument's sound isn't held back (it takes notes): its
   sidechain is lined up where it can be; nor is a device's that is off, which doesn't play.
+  A track others play into (its channel's saved output, [mixer.md](mixer.md#into-a-track)) adds what comes in to its
+  own sound before its effects (`Plan::Strip::inputsAt`: after its instrument, or an instrument container, which play
+  from silence, so a plug-in instrument started early is never handed the sum): what comes in later than its own sound
+  is met by its own sound held back (`Plan::Strip::ownSoundDelay`, through the buffer's spare channels, keyed by the
+  strip as a path's delay is, and kept from plan to plan), the same on one thread or many.
+  Kept heard under a solo only as it carries what is kept, its own sound is cut there, ahead of what comes in
+  (`Channel::cutOwnSound()`, set from the message thread as its mute is, with the mute's 5 ms fade), its instrument
+  playing on underneath; a solo's click compiles no plan.
   A device that sound comes into late (through devices before it, or the strips a bus adds up) is given the song's
   place less that latency, for its automation and for what it counts from the place itself (an LFO in time with the
   song, its grid of control steps, a noise that starts with the song), so that each meets the sound that belongs

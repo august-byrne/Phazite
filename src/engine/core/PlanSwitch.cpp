@@ -124,6 +124,8 @@ void PlanSwitch::holdAcrossLeave (const Plan& given) noexcept
         for (const auto& input : strip.inputs)
             take (input.delay);
 
+        take (strip.ownSoundDelay);
+
         for (const auto& device : strip.devices)
         {
             take (device.sidechainDelay);

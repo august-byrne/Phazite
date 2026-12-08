@@ -10,6 +10,7 @@
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SendsValue.h"
+#include "model/base/internal/SongValues.h"
 #include "model/base/internal/TracksValue.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Devices.h"
@@ -116,48 +117,38 @@ namespace
         return false;
     }
 
-    // Whether a track's sound comes from any of these tracks: a folder mixes the tracks inside it, a return takes in what
-    // is sent to it, a drum pad's track plays what its sampler's track's sampler plays for it (DrumKit.h), and a device can
-    // listen to a sidechain, on its channel or in a container there. Of the song's values given (a song's areas, or a file's
-    // elements' read once by the loader: findSidechainLoopsIn()).
+    // Whether a track's sound comes from any of these tracks: a channel takes in the sound of each that plays into it (a bus
+    // its tracks', a track what a saved output sends it: TracksValue.h, findOutput()), a return takes in what is sent to it,
+    // a drum pad's track plays what its sampler's track's sampler plays for it (DrumKit.h), and, where sidechains count, a
+    // device can listen to a sidechain, on its channel or in a container there. Of the song's values given (a song's areas,
+    // or a file's elements' read once by the loader: findSidechainLoopsIn(), findOutputLoopsIn()).
     bool isFedBy (const SongTracks& tracks, const SongDevices& devices, const SongSends& sends, const TrackValue& value,
-                  const std::vector<TrackID>& feeding)
+                  const std::vector<TrackID>& feeding, bool sidechains)
     {
         const auto track = value.id;
-        const auto kind = value.kind;
 
         if (value.pad.has_value() && contains (feeding, findChannelIn (tracks, devices, value.padDevice)))
             return true;
 
-        // Every track inside a folder, in folders inside it too. A lambda handed itself, not a std::function that holds it,
-        // which would allocate on libstdc++ for its three references.
-        const auto holdsFeeding = [&tracks, &feeding] (const auto& self, TrackID folder) -> bool
-        {
-            if (const auto* list = tracks.findList (folder))
-                for (const auto inside : *list)
-                    if (contains (feeding, inside) || self (self, inside))
-                        return true;
+        for (const auto feeder : feeding)
+            if (const auto* from = tracks.tracks.find (feeder.getRaw()); from != nullptr && findOutput (tracks, *from) == track)
+                return true;
 
-            return false;
-        };
-
-        if (kind == TrackValue::Kind::folder && holdsFeeding (holdsFeeding, track))
-            return true;
-
-        if (kind == TrackValue::Kind::returnTrack)
+        if (value.kind == TrackValue::Kind::returnTrack)
             for (const auto sender : feeding)
                 if (const auto* list = sends.tracks.find (sender.getRaw()))
                     for (const auto send : *list)
                         if (const auto* found = sends.find (send); found != nullptr && found->to == track)
                             return true;
 
-        return anyDeviceOf (devices, track, [&feeding] (const DeviceValue& device) { return contains (feeding, device.sidechain); });
+        return sidechains
+               && anyDeviceOf (devices, track, [&feeding] (const DeviceValue& device) { return contains (feeding, device.sidechain); });
     }
 
     // The tracks whose sound comes from a track's, the track first (getTracksFedBy()), of the song's values given, the tracks
-    // in the song's order.
+    // in the song's order; through sidechains too, or through what carries sound alone (getTracksSoundFedBy()).
     std::vector<TrackID> findTracksFedBy (const SongTracks& tracks, const std::vector<TrackID>& order, const SongDevices& devices,
-                                          const SongSends& sends, TrackID track)
+                                          const SongSends& sends, TrackID track, bool sidechains = true)
     {
         std::vector<TrackID> fed { track };
 
@@ -168,7 +159,7 @@ namespace
             for (const auto id : order)
             {
                 if (const auto* other = tracks.tracks.find (id.getRaw());
-                    other != nullptr && ! contains (fed, id) && isFedBy (tracks, devices, sends, *other, fed))
+                    other != nullptr && ! contains (fed, id) && isFedBy (tracks, devices, sends, *other, fed, sidechains))
                 {
                     fed.push_back (id);
                     grew = true;
@@ -356,6 +347,11 @@ std::vector<TrackID> getTracksFedBy (const Song& song, TrackID track)
     return findTracksFedBy (getTracksValue (song), getTrackOrder (song).order, getDevicesValue (song), getSendsValue (song), track);
 }
 
+std::vector<TrackID> getTracksSoundFedBy (const Song& song, TrackID track)
+{
+    return findTracksFedBy (getTracksValue (song), getTrackOrder (song).order, getDevicesValue (song), getSendsValue (song), track, false);
+}
+
 bool hasSidechain (const Song& song, DeviceID id)
 {
     // A device of a channel's, or one in a container's chain, alike.
@@ -520,5 +516,126 @@ void forgetSidechainLoops (Song& song)
     for (const auto id :
          findSidechainLoops (getTracksValue (song), getTrackOrder (song).order, getDevicesValue (song), getSendsValue (song)))
         setDeviceFields (song, id, [] (DeviceValue& value) { value.sidechain = {}; });
+}
+
+std::vector<TrackID> findOutputLoopsIn (const SongTracks& tracks, const std::vector<TrackID>& order, const SongDevices& devices,
+                                        const SongSends& sends)
+{
+    std::vector<TrackID> loops;
+    auto next = tracks;
+
+    // Each round, the first channel in the song's order whose output leads back to it lets go of it.
+    for (auto found = true; found;)
+    {
+        found = false;
+
+        for (const auto id : order)
+        {
+            const auto* value = next.tracks.find (id.getRaw());
+
+            if (value == nullptr || ! isOutputHeld (next, *value)
+                || ! contains (findTracksFedBy (next, order, devices, sends, value->output, false), id))
+                continue;
+
+            auto cut = *value;
+            cut.output = {};
+            next.tracks = next.tracks.set (id.getRaw(), std::move (cut));
+            loops.push_back (id);
+            found = true;
+            break;
+        }
+    }
+
+    return loops;
+}
+
+std::vector<DeviceID> findSendLoopsIn (const SongTracks& tracks, const std::vector<TrackID>& order, const SongSends& sends)
+{
+    std::vector<DeviceID> loops;
+    std::set<std::uint64_t> dropped;
+
+    // Whether a return's sound reaches another through returns' sends not dropped: a walk of those alone, each return once.
+    const auto reaches = [&] (TrackID from, TrackID to)
+    {
+        std::vector<TrackID> toVisit { from };
+        std::set<std::uint64_t> seen;
+
+        while (! toVisit.empty())
+        {
+            const auto at = toVisit.back();
+            toVisit.pop_back();
+
+            if (at == to)
+                return true;
+
+            if (! seen.insert (at.getRaw()).second)
+                continue;
+
+            if (const auto* list = sends.tracks.find (at.getRaw()))
+                for (const auto id : *list)
+                    if (const auto* send = sends.find (id); send != nullptr && dropped.count (id.getRaw()) == 0)
+                        toVisit.push_back (send->to);
+        }
+
+        return false;
+    };
+
+    // Each round, the first send in the song's order (its return's place, then its own in the return's list) whose return
+    // reaches the one it is on goes.
+    for (auto found = true; found;)
+    {
+        found = false;
+
+        for (const auto id : order)
+        {
+            const auto* value = tracks.tracks.find (id.getRaw());
+            const auto* list = sends.tracks.find (id.getRaw());
+
+            if (value == nullptr || ! value->isReturn() || list == nullptr)
+                continue;
+
+            for (const auto sendID : *list)
+            {
+                const auto* send = sends.find (sendID);
+
+                if (send == nullptr || dropped.count (sendID.getRaw()) > 0 || ! reaches (send->to, id))
+                    continue;
+
+                dropped.insert (sendID.getRaw());
+                loops.push_back (sendID);
+                found = true;
+                break;
+            }
+
+            if (found)
+                break;
+        }
+    }
+
+    return loops;
+}
+
+int forgetSendLoops (Song& song)
+{
+    const auto loops = findSendLoopsIn (getTracksValue (song), getTrackOrder (song).order, getSendsValue (song));
+
+    if (! loops.empty())
+    {
+        for (const auto send : loops)
+            song.getValues()->eraseSend (song, send);
+
+        forgetWhatNamesTheGone (song); // their curves, modulations and MIDI links
+    }
+
+    return (int) loops.size();
+}
+
+void forgetOutputLoops (Song& song)
+{
+    for (const auto id :
+         findOutputLoopsIn (getTracksValue (song), getTrackOrder (song).order, getDevicesValue (song), getSendsValue (song)))
+        setTrackFields (song, id, [] (TrackValue& value) { value.output = {}; });
+
+    forgetSidechainLoops (song);
 }
 } // namespace phazite

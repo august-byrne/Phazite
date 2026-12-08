@@ -2912,6 +2912,55 @@ TEST_SUITE ("realtime-audit")
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
+    TEST_CASE ("Real-time audit: edited while it plays: a track played into another, its output changed, undone, and a bus sending")
+    {
+        // Lead, through a limiter that looks ahead, into Keys (a saved output: Keys adds it to its own sound before its
+        // effects, its own held back to meet Lead's); Keys into a bus and back; the reverb Keys sends to into the bus; and the
+        // bus given a send to a second return: each a new plan whose paths and delays are made before the audio thread takes it.
+        TestSong song;
+        const auto keys = song.firstTrack;
+        song.setInstrument (keys, phazite::devices::Synth::typeID);
+        song.addEffect (keys, phazite::devices::Equalizer::typeID);
+        const auto chords = song.addMidiClip (keys, 0.0, 16.0);
+
+        for (int beat = 0; beat < 16; ++beat)
+            song.addChord (chords, { 60 + beat % 3, 64, 67 }, beat, 0.75);
+
+        const auto lead = song.addTrack ("Lead");
+        song.setInstrument (lead, phazite::devices::Synth::typeID);
+        song.addEffect (lead, phazite::devices::Limiter::typeID); // a look-ahead: Keys's own sound waits for it
+        song.addNote (song.addMidiClip (lead, 0.0, 16.0), 72, 0.0, 16.0);
+        const auto bus = song.addBus ("Bus", { song.addTrack ("Pad") });
+        const auto reverb = song.addReturn (keys, phazite::devices::Reverb::typeID, -12.0f);
+        const auto echo = song.addReturn (keys, phazite::devices::Delay::typeID, -30.0f);
+        auto& played = getSong (song);
+
+        const auto m = playProjectAndMeasure (
+            song.context,
+            Playing { .edits = {
+                          { 10, "Lead into Keys", [&] { phazite::setOutput (song.context, lead, keys); } },
+                          { 20, "Lead soloed: Keys plays it, its own sound cut", [&] { phazite::toggleSolo (song.context, lead); } },
+                          { 25, "Keys soloed too: its own back", [&] { phazite::toggleSolo (song.context, keys); } },
+                          { 30, "both solos off",
+                            [&]
+                            {
+                                phazite::toggleSolo (song.context, lead);
+                                phazite::toggleSolo (song.context, keys);
+                            } },
+                          { 40, "Keys into the bus", [&] { phazite::setOutput (song.context, keys, bus); } },
+                          { 60, "undone: Keys to the master", [&] { phazite::undo (played); } },
+                          { 80, "the reverb into the bus", [&] { phazite::setOutput (song.context, reverb, bus); } },
+                          { 100, "the bus sends to the echo", [&] { song.addSend (bus, echo, -6.0f); } },
+                          { 120, "Lead to the master again", [&] { phazite::setOutput (song.context, lead, {}); } },
+                      } });
+        report ("Edited while it plays: outputs into tracks and buses, and a bus's send", m);
+        CHECK (m.peakLevel > 0.01f); // it plays
+        CHECK_FALSE (phazite::getOutput (played, lead).isValid());
+        CHECK (phazite::getOutput (played, reverb) == bus);
+        CHECK (phazite::getSends (played, bus).size() == 1);
+        checkSteadyPlaybackDoesNotAllocate (m);
+    }
+
     TEST_CASE ("Real-time audit: edited while it plays: the EQ of a kick that keys a bass's compressor switched to Linear phase and back")
     {
         // Each switch makes the EQ anew with its new latency, and the bass's compressor waits for its key as long, or no

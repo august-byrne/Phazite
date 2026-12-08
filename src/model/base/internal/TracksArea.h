@@ -50,7 +50,8 @@ struct TrackChange
         key = 1 << 8,       // its key
         recording = 1 << 9, // its input or its monitoring
         pad = 1 << 10,      // the drum sampler a pad's own track plays a pad of, or the pad
-        newID = 1 << 11     // the master's ID, given anew in place (a version's)
+        newID = 1 << 11,    // the master's ID, given anew in place (a version's)
+        output = 1 << 12    // the channel its saved output names (trackOutput)
     };
 
     TrackID id {};

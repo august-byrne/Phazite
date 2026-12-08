@@ -23,7 +23,8 @@ namespace phazite
 {
 namespace
 {
-    std::atomic<std::uint64_t> tracksRead { 0 }; // countTracksReadAsValues(): a count alone, which orders nothing
+    std::atomic<std::uint64_t> tracksRead { 0 };     // countTracksReadAsValues(): a count alone, which orders nothing
+    std::atomic<std::uint64_t> channelsRouted { 0 }; // countChannelsRouted(), likewise
 
     using Kind = TrackValue::Kind;
     using Monitoring = TrackValue::Monitoring;
@@ -275,6 +276,7 @@ namespace
         if (element.hasProperty (schema::trackPad))
             value.pad = toWhole<int> (element[schema::trackPad].toVar());
 
+        value.output = TrackID::fromRaw (castID (element[schema::trackOutput]));
         return value;
     }
 
@@ -323,6 +325,7 @@ namespace
         value.monitoring = readMonitoringWord (element[schema::trackMonitoring]);
         value.padDevice = DeviceID::fromRaw (element[schema::trackPadDevice].id());
         value.pad = readHeldWhole (element[schema::trackPad], schema::trackPad);
+        value.output = TrackID::fromRaw (element[schema::trackOutput].id());
         return value;
     }
 
@@ -380,6 +383,9 @@ namespace
 
         if (value.pad.has_value())
             each (schema::trackPad.getName(), juce::var (*value.pad));
+
+        if (value.output.isValid())
+            each (schema::trackOutput.getName(), juce::var ((juce::int64) value.output.getRaw()));
     }
 
     // Whether the value covers a property of a TRACK, or of the MASTER: what the writer may write of it
@@ -403,7 +409,8 @@ namespace
                           &schema::trackColour.getName(), &schema::folderBus.getName(), &schema::channelVolume.getName(),
                           &schema::channelPan.getName(), &schema::channelFader.getName(), &schema::channelVCA.getName(),
                           &schema::keyRoot.getName(), &schema::keyScale.getName(), &schema::trackInput.getName(),
-                          &schema::trackMonitoring.getName(), &schema::trackPadDevice.getName(), &schema::trackPad.getName() });
+                          &schema::trackMonitoring.getName(), &schema::trackPadDevice.getName(), &schema::trackPad.getName(),
+                          &schema::trackOutput.getName() });
     }
 
     // Whether an element's property holds what the writer writes of it (a colour by its ARGB value: forEachWrittenProperty()).
@@ -488,14 +495,16 @@ namespace
 
     // Every property the tracks' three values cover (this value's, the switches' and the view's: TrackSwitchesValue.h,
     // TracksOutside.h), by its description.
-    const std::array<const schema::PropertyDescription*, 25>& getAreaProperties()
+    const std::array<const schema::PropertyDescription*, 26>& getAreaProperties()
     {
-        static const std::array<const schema::PropertyDescription*, 25> properties {
-            &schema::trackID,        &schema::trackKind,   &schema::trackName,       &schema::trackColour,         &schema::folderBus,
-            &schema::channelVolume,  &schema::channelPan,  &schema::channelFader,    &schema::channelVCA,          &schema::keyRoot,
-            &schema::keyScale,       &schema::trackInput,  &schema::trackMonitoring, &schema::trackPadDevice,      &schema::trackPad,
-            &schema::trackMute,      &schema::trackSolo,   &schema::trackFrozen,     &schema::trackAutomationMode, &schema::trackHeight,
-            &schema::trackCollapsed, &schema::trackPinned, &schema::drumMode,        &schema::drumOrder,           &schema::drumHidden
+        static const std::array<const schema::PropertyDescription*, 26> properties {
+            &schema::trackID,         &schema::trackKind,      &schema::trackName,   &schema::trackColour,
+            &schema::folderBus,       &schema::channelVolume,  &schema::channelPan,  &schema::channelFader,
+            &schema::channelVCA,      &schema::keyRoot,        &schema::keyScale,    &schema::trackInput,
+            &schema::trackMonitoring, &schema::trackPadDevice, &schema::trackPad,    &schema::trackOutput,
+            &schema::trackMute,       &schema::trackSolo,      &schema::trackFrozen, &schema::trackAutomationMode,
+            &schema::trackHeight,     &schema::trackCollapsed, &schema::trackPinned, &schema::drumMode,
+            &schema::drumOrder,       &schema::drumHidden
         };
 
         return properties;
@@ -596,7 +605,7 @@ bool TrackValue::operator== (const TrackValue& other) const
     return id == other.id && kind == other.kind && parent == other.parent && name == other.name && colour == other.colour
            && bus == other.bus && juce::exactlyEqual (volume, other.volume) && juce::exactlyEqual (pan, other.pan) && fader == other.fader
            && vca == other.vca && key == other.key && input == other.input && monitoring == other.monitoring && padDevice == other.padDevice
-           && pad == other.pad;
+           && pad == other.pad && output == other.output;
 }
 
 const TrackValue* SongTracks::find (TrackID id) const noexcept
@@ -822,6 +831,185 @@ TrackOrder makeTrackOrder (const SongTracks& tracks)
     return order;
 }
 
+//==============================================================================
+bool isOutputHeld (const SongTracks& tracks, const TrackValue& value)
+{
+    if (! value.output.isValid() || value.output == value.id || ! value.canHaveOutput())
+        return false;
+
+    const auto* to = tracks.tracks.find (value.output.getRaw());
+    return to != nullptr && to->canTakeOutput();
+}
+
+TrackID findOutput (const SongTracks& tracks, const TrackValue& value)
+{
+    if (value.isMaster())
+        return {};
+
+    if (isOutputHeld (tracks, value))
+        return value.output;
+
+    for (const auto* parent = tracks.tracks.find (value.parent.getRaw()); parent != nullptr;
+         parent = tracks.tracks.find (parent->parent.getRaw()))
+        if (parent->isBus())
+            return parent->id;
+
+    return {};
+}
+
+ChannelsCovering::ChannelsCovering (const SongTracks& tracks, TrackID channel, const SamplerOf& samplerOf)
+{
+    // Breadth first, from the channel itself: each channel added once (a folder's output can come back to a channel in it,
+    // which covers its tracks, though no sound comes back: Sidechain.h, findOutputLoopsIn()), each walked as it comes.
+    const auto addHeld = [this, &tracks] (TrackID id)
+    {
+        if (const auto* value = tracks.tracks.find (id.getRaw()); value != nullptr && ! value->isMaster() && ! contains (id))
+            add (id);
+    };
+
+    addHeld (channel);
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        const auto* value = tracks.tracks.find ((*this)[i].getRaw());
+
+        if (value->parent.isValid())
+            addHeld (value->parent);
+
+        if (const auto output = findOutput (tracks, *value); output.isValid())
+            addHeld (output);
+
+        if (value->pad.has_value() && samplerOf != nullptr)
+            if (const auto sampler = samplerOf (*value); sampler.isValid())
+                addHeld (sampler);
+    }
+}
+
+bool ChannelsCovering::contains (TrackID id) const noexcept
+{
+    return any ([id] (TrackID each) { return each == id; });
+}
+
+void ChannelsCovering::add (TrackID id)
+{
+    if (count < inPlace.size())
+    {
+        inPlace[count] = id;
+    }
+    else
+    {
+        if (more == nullptr)
+            more = std::make_unique<std::vector<TrackID>>();
+
+        more->push_back (id);
+    }
+
+    ++count;
+}
+
+const std::vector<TrackID>* SongRouting::findPlayingInto (TrackID id) const
+{
+    if (parts == nullptr)
+        return nullptr;
+
+    const auto found = parts->playingInto.find (id.getRaw());
+    return found != parts->playingInto.end() ? &found->second : nullptr;
+}
+
+bool SongRouting::isKept (TrackID id) const
+{
+    return ! anySoloed || (parts != nullptr && std::binary_search (parts->kept.begin(), parts->kept.end(), id.getRaw()));
+}
+
+bool SongRouting::isCarrier (TrackID id) const
+{
+    return parts != nullptr && std::binary_search (parts->carriers.begin(), parts->carriers.end(), id.getRaw());
+}
+
+SongRouting makeSongRouting (const SongTracks& tracks, const std::vector<TrackID>& order,
+                             const std::function<bool (const TrackValue&)>& isSoloed, const SamplerOf& samplerOf)
+{
+    SongRouting routing;
+    addChannelsRouted (order.size());
+
+    const auto give = [&routing]() -> SongRouting::Parts&
+    {
+        if (routing.parts == nullptr)
+            routing.parts = std::make_unique<SongRouting::Parts>();
+
+        return *routing.parts;
+    };
+
+    for (const auto id : order)
+    {
+        if (const auto* value = tracks.tracks.find (id.getRaw()))
+        {
+            if (const auto output = findOutput (tracks, *value); output.isValid())
+                give().playingInto[output.getRaw()].push_back (id);
+
+            routing.anySoloed = routing.anySoloed || isSoloed (*value);
+        }
+    }
+
+    if (! routing.anySoloed)
+        return routing;
+
+    // What a soloed channel's or a return's sound passes through: its folders and what it plays into, never a pad's sampler's
+    // track, whose switches cover the pad's own track but which the pad's sound doesn't go through.
+    auto& made = give();
+    std::vector<std::uint64_t> carried;
+
+    for (const auto id : order)
+    {
+        if (const auto* value = tracks.tracks.find (id.getRaw()); value != nullptr && (value->isReturn() || isSoloed (*value)))
+        {
+            const ChannelsCovering covering (tracks, id, {});
+
+            for (size_t i = 0; i < covering.size(); ++i)
+                carried.push_back (covering[i].getRaw());
+        }
+    }
+
+    std::sort (carried.begin(), carried.end());
+
+    const auto isOn = [&tracks, &isSoloed] (TrackID each)
+    {
+        const auto* value = tracks.tracks.find (each.getRaw());
+        return value != nullptr && isSoloed (*value);
+    };
+
+    for (const auto id : order)
+    {
+        const auto* value = tracks.tracks.find (id.getRaw());
+
+        if (value == nullptr)
+            continue;
+
+        const auto own = ChannelsCovering (tracks, id, samplerOf).any (isOn);
+        const auto carries = std::binary_search (carried.begin(), carried.end(), id.getRaw());
+
+        if (own || carries)
+            made.kept.push_back (id.getRaw());
+
+        if (! own && carries && value->kind == TrackValue::Kind::track)
+            made.carriers.push_back (id.getRaw());
+    }
+
+    std::sort (made.kept.begin(), made.kept.end());
+    std::sort (made.carriers.begin(), made.carriers.end());
+    return routing;
+}
+
+std::uint64_t countChannelsRouted() noexcept
+{
+    return channelsRouted.load (std::memory_order_relaxed);
+}
+
+void addChannelsRouted (std::uint64_t count) noexcept
+{
+    channelsRouted.fetch_add (count, std::memory_order_relaxed);
+}
+
 template std::optional<TrackValue> readTrackValue (const NodeView&);
 template std::optional<TrackValue> readTrackValue (const TreeView&);
 template std::optional<TrackValue> readHeldTrack (const NodeView&);
@@ -961,6 +1149,8 @@ bool setTrackProperty (TrackValue& value, const juce::Identifier& property, cons
         value.padDevice = DeviceID::fromRaw (readID (held));
     else if (property == schema::trackPad.getName())
         value.pad = readHeldWhole (held, schema::trackPad);
+    else if (property == schema::trackOutput.getName())
+        value.output = TrackID::fromRaw (readID (held));
 
     return true;
 }
@@ -1026,8 +1216,13 @@ bool isIDHeld (const SongTracks& tracks, std::uint64_t id)
 void forEachIDNamed (const SongTracks& tracks, const std::function<void (std::uint64_t)>& each)
 {
     for (const auto& [key, value] : tracks.tracks)
+    {
         if (value.padDevice.isValid())
             each (value.padDevice.getRaw());
+
+        if (value.output.isValid())
+            each (value.output.getRaw());
+    }
 }
 
 //==============================================================================

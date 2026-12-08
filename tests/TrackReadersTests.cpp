@@ -18,6 +18,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/engine/internal/EngineContext.h"
+#include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Buses.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
@@ -304,6 +305,19 @@ TEST_CASE ("A stem export lists the channels that play something: tracks, buses 
     CHECK (std::find (stems.begin(), stems.end(), plain) == stems.end());
     CHECK (std::find (stems.begin(), stems.end(), empty) == stems.end());
     CHECK (std::find (stems.begin(), stems.end(), unfed) == stems.end());
+
+    // Bass into Lead, an empty track it plays into: Lead's stem holds Bass, as a bus's its tracks, and the return Bass
+    // sends to, played into the bus, is in the bus's.
+    const auto lead = s.addTrack ("Lead");
+    phazite::setOutput (s.context, bass, lead);
+    phazite::setOutput (s.context, fed, bus);
+    REQUIRE (phazite::getOutput (song, bass) == lead);
+    REQUIRE (phazite::getOutput (song, fed) == bus);
+    const auto routed = phazite::getStemChannels (song);
+    CHECK (std::find (routed.begin(), routed.end(), lead) != routed.end());
+    CHECK (std::find (routed.begin(), routed.end(), bass) == routed.end());
+    CHECK (std::find (routed.begin(), routed.end(), fed) == routed.end());
+    CHECK (std::find (routed.begin(), routed.end(), bus) != routed.end());
 }
 
 TEST_CASE ("A frozen track is among the song's frozen tracks, and its devices frozen, until it plays live again")

@@ -93,6 +93,11 @@ namespace
         if (hasPadsOnOwnTracks (*song, track))
             return getTrackName (*song, track) + " has pads on tracks of their own: bring them back to it first.";
 
+        // Nor what other channels play into it (Schema.h: trackOutput), whose sound its render would hold or leave out, as a bus's.
+        if (const auto into = getChannelsPlayingInto (*song, track); ! into.empty())
+            return getTrackName (*song, track) + " has " + getTrackName (*song, into.front())
+                   + (into.size() > 1 ? " and other channels" : juce::String()) + " playing into it: send them elsewhere first.";
+
         if (! hasClips (*song, track))
             return getTrackName (*song, track) + " has nothing to " + verb + ": it has no clips.";
 
@@ -240,7 +245,8 @@ namespace
     // FreezeKeeper::modulatorsAsFrozen).
     bool holdsWhatWasFrozen (const Song& song, TrackID track, const FreezeKeeper::Holds& frozen, bool compareCurves, bool compareModulators)
     {
-        if (getFrozenDevices (song, track) != frozen.parts)
+        // Nor one that other channels play into now, whose sound comes in before its effects (it can't be frozen so).
+        if (getFrozenDevices (song, track) != frozen.parts || ! getChannelsPlayingInto (song, track).empty())
             return false;
 
         // Each as it is in the song, against what copyWhatTheFreezeHolds() kept: as values, since this runs at every change in
@@ -637,6 +643,11 @@ void FreezeKeeper::tracksChanged (const std::vector<TrackChange>& tracks, const 
     {
         if (track.onMaster)
             continue;
+
+        // A channel that plays into a track now (Schema.h: trackOutput): that track compared too, which its frozen file
+        // doesn't hold what comes in of (holdsWhatWasFrozen()).
+        if (track.now != nullptr && track.now->output.isValid() && (track.has (TrackChange::output) || ! track.wasThere))
+            markTrack (track.now->output, false, false);
 
         if (track.wasThere && track.isThere && ! track.has (TrackChange::made) && ! track.has (TrackChange::place))
         {
@@ -1126,6 +1137,12 @@ namespace
 
             setChannelVolume (bouncedSong, bounced, getChannelVolume (bouncedSong, track));
             setChannelPan (bouncedSong, bounced, getChannelPan (bouncedSong, track));
+
+            // Where the original's sound goes: its folder it is in already, under it; its saved output, a track it plays into,
+            // given (Mixer.h: setSavedOutput()), so that the bounce plays through that one as the original did.
+            if (const auto original = findTrack (bouncedSong, track); original && original->output.isValid())
+                setSavedOutput (bouncedSong, bounced, original->output);
+
             CopiedIDs copied { { getFader (bouncedSong, track).getRaw(), getFader (bouncedSong, bounced).getRaw() } };
 
             for (const auto send : getSends (bouncedSong, track))

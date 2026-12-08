@@ -303,6 +303,11 @@ TrackID givePadItsOwnTrack (Song& song, DeviceID id, int pad)
                         value.pad = pad;
                     });
 
+    // It plays where the sampler's track plays, as it did on it: in that track's folder already, and into the track that one's
+    // saved output names (Mixer.h: setSavedOutput(), which lets go of what would close a loop).
+    if (drumTrack->output.isValid())
+        setSavedOutput (song, track, drumTrack->output);
+
     return track;
 }
 

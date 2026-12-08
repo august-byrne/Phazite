@@ -270,7 +270,9 @@ extern template std::set<std::uint64_t> getItemIDsIn (const NodeView&);
 
 // Takes what names an item the song no longer holds out of it, in the caller's undo step: the modulations, the MIDI links
 // and the automation curves of a device's, a chain's, a send's, a fader's, a modulator's or a macro's parameters
-// (Automation.h: forgetCurvesOfTheGone()); the sends to a return; and the tracks of a drum sampler's pads, which go with
+// (Automation.h: forgetCurvesOfTheGone()); the sends to a return; the saved outputs to a channel that is gone or can't take
+// one now (a bus made plain), whose channels play where they are then (Sidechain.h: forgetOutputLoops() after them); and the
+// tracks of a drum sampler's pads, which go with
 // their sampler as a Drum Rack's chains go with it in Ableton Live (one holding clips stays, a plain track, so that no clip
 // is lost). Their lanes, view state, stay, ignored while what they name is gone, and go as the project opens (Schema.h:
 // LANE); the sidechains that listened to a track are forgotten as it goes (Sidechain.h). Every change
@@ -362,8 +364,22 @@ void setChannelPan (Song&, TrackID channel, float pan);
 float getChannelVolume (const Song&, TrackID channel);
 float getChannelPan (const Song&, TrackID channel);
 
-// The bus a channel's sound goes into: the nearest folder it is in that is a bus; none for the master.
-TrackID getOutputBus (const Song&, TrackID);
+// Where a channel's sound goes (TracksValue.h: findOutput()): the channel its saved output names (Schema.h: trackOutput), a
+// track or a bus, else the nearest bus it is in; none for the master. And the channels whose sound goes into one by it, in
+// the song's order (a bus's tracks, and the channels whose saved outputs name it).
+TrackID getOutput (const Song&, TrackID);
+std::vector<TrackID> getChannelsPlayingInto (const Song&, TrackID);
+
+// Whether a channel can be given a saved output, and whether one can name another: a track, a bus or a return gives one, a
+// track or a bus takes one, not itself, nor where the sound would come back (Sidechain.h: getTracksSoundFedBy()); why not,
+// empty where it can ("its sound goes into Lead": the output's sound already reaches the channel). None (an empty ID) can
+// always be given: where the channel is.
+bool canHaveSavedOutput (const Song&, TrackID);
+juce::String getWhyNotOutput (const Song&, TrackID channel, TrackID output);
+
+// A channel's saved output (trackOutput), or none for where it is: set in the caller's undo step, then the sidechains the
+// change makes loops forgotten (Sidechain.h: forgetSidechainLoops()). Refused (false) where getWhyNotOutput() says why.
+bool setSavedOutput (Song&, TrackID channel, TrackID output);
 
 // The tracks the mixer shows as channels, in its order: the playlist's, then the returns.
 std::vector<TrackID> getChannelTracks (const Song&);
@@ -385,8 +401,9 @@ TrackID addNewReturnTrack (Song&, Selection*);
 TrackID addReturnWithEffect (Song&, TrackID sender, MadeDevices effect);
 
 // A track's sends (Schema.h: SEND; the song's sends' area, SongValues.h), each to a return by the return's track, in their
-// order; and adding one from a track to a return: after the fader, or before it with preFader, its level starting at -6 dB.
-// Returns none if the track can't send there or the return isn't one. Joins the caller's step.
+// order; and adding one from a track, a bus or a return to a return: after the fader, or before it with preFader, its level
+// starting at -6 dB. Returns none if the channel can't send there (a plain folder, the master, a return whose sound comes
+// back to it) or the return isn't one. Joins the caller's step.
 std::vector<DeviceID> getSends (const Song&, TrackID);
 DeviceID addSend (Song&, TrackID from, TrackID returnTrack, bool preFader);
 

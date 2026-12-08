@@ -19,8 +19,8 @@ A strip reads in the order the sound goes:
    **Choose instrument**, tinted, so you can see why it makes no sound.
 3. **The effects,** each one line: its on/off switch and its name. **+ Effect** adds one. Drag an effect's name up or
    down to move it in the chain.
-4. **The sends:** a knob for every return the track can send to. **+ Send** makes a new return with a send to it.
-5. **Out:** where the sound goes, "Out: Master" or the bus the track is in.
+4. **The sends:** a knob for every return the track or bus can send to. **+ Send** makes a new return with a send to it.
+5. **Out:** where the sound goes, "Out: Master", the bus the channel is in, or the track it plays into.
 6. **Pan, the fader and the meter.**
 7. **A CPU bar** along the bottom: how much of each block's time the strip's devices take, while the song plays.
 
@@ -68,7 +68,12 @@ inspector.
 
 A soloed track's light is ringed; a track that other tracks' solos silence shows its light faint. A solo never changes
 the mute switches, soloing a folder solos its tracks, and returns stay audible while a track that sends to them is
-soloed. Neither mute nor solo is an undo step. **Mute Track** and **Solo Track** are in the track's right-click menu
+soloed. A track that plays into another goes with it as a bus's track goes with its bus, and muting the one it plays
+into silences both. Soloing a track keeps the tracks it plays into heard, but only as they carry its sound: solo Lead,
+which plays into Fed, and you hear Lead alone through Fed's effects and fader, with Fed's own instrument and clips
+silent (they play on underneath, so they are there again at once when the solo ends). The same goes for a track a
+return plays into. Soloing a track hears everything that comes into it: solo Fed and you hear Fed with Lead, and a
+return that plays into Fed with what sends to it. Neither mute nor solo is an undo step. **Mute Track** and **Solo Track** are in the track's right-click menu
 too.
 
 Mute silences a track's output only: its sends before the fader go on, those after it are silent, and its instrument
@@ -87,6 +92,8 @@ A return holds effects that several tracks share, such as a reverb.
   modulated ([Automation and modulation](automation.md)).
 - A send gives the return a copy: the track still plays through its own output. To run several tracks' whole sound
   through one effect, put them in a bus instead.
+- A bus sends to returns as a track does, and **+ Send** on a bus makes a return for it.
+- A return has an **Out** too: the master, a bus, or a track.
 
 ## Folders and buses
 
@@ -94,8 +101,22 @@ A return holds effects that several tracks share, such as a reverb.
 - Its **Bus** switch can make it a plain folder, which has no sound of its own and whose fader only scales its tracks'
   volumes. A plain folder becomes a bus again when it gets an effect. Either way its volume keeps its automation and
   modulation; a plain folder has no pan, so its pan's go.
-- **Out** on a track's strip offers **Master**, the buses, and **New Bus from the Selected Tracks**. Choosing a bus
-  moves the track into that folder.
+- **Out** on a track's strip offers **Master**, the buses, then under **Tracks** every track, and **New Bus from the
+  Selected Tracks**, which puts the selected tracks into a new bus that they play into. Choosing a bus moves the track
+  into that folder.
+
+## Playing into another track
+
+Choose a track under **Tracks** in a channel's **Out** menu, and the channel's sound plays into that track, from where
+the channel is in the playlist: a guitar into a track with an amp, several voices into one with a shared compressor.
+The track adds what comes in to its own sound before its effects, so its effects, fader and sends take both, and its
+strip says what plays into it ("Track, from Lead, Pad").
+
+- A track whose sound already goes into the channel is greyed out, with why: sound can't come back to where it
+  began. A change that would make it come back (a track moved into a bus) takes that Out away.
+- Deleting the track sends what played into it back where it is. Duplicating a track keeps its Out.
+- A track others play into can't be frozen or bounced in place: what comes into it would be frozen too. Send them
+  elsewhere first.
 
 ## Sidechain
 
@@ -192,6 +213,6 @@ another. Click a device in a chain to show it; the line over it leads back to th
 ## Not yet
 
 - A routing view with cables: not planned. Routing is set on the strips.
-- An output to several places at once: not planned; sends do it.
+- An output to several channels at once: not planned; sends do it.
 - Moving or copying a device to another track: not planned yet. A preset, or a copy of the whole track, does it.
 - A/B comparison of a device's settings: planned.

@@ -181,17 +181,15 @@ ChannelStrip::Shown ChannelStrip::readShown() const
     now.volume = getVolume (context, track).getRef();
     now.pan = getPan (context, track).getRef();
 
-    // A track or a bus chooses where its sound goes; a return goes to the master, and a plain folder has no sound.
+    // A track, a bus or a return chooses where its sound goes; a plain folder has no sound.
     now.choosesOutput = now.channel.has_value() && now.channel->kind != ChannelKind::plainFolder && canChooseOutput (context, track);
     now.input = describeInput (now.channel);
     now.muteSolo = track.isValid() ? getMuteSolo (context, track) : std::nullopt;
     now.instrument = instrument.getChannelDevices();
     now.effects = effects.getChannelDevices();
 
-    // A slot for every return the channel can send to (tracks and returns send; folders don't).
-    const auto kind = now.channel.has_value() ? now.channel->kind : ChannelKind::track;
-
-    if (now.channel.has_value() && (kind == ChannelKind::track || kind == ChannelKind::returnTrack))
+    // A slot for every return the channel can send to (tracks, buses and returns send; plain folders don't).
+    if (sendsFrom (now.channel))
         now.sends = getSendTargets (context, track);
 
     return now;
@@ -227,9 +225,10 @@ void ChannelStrip::showChannel()
 
     const auto chooses = shown.choosesOutput;
     outputButton.setEnabled (chooses);
-    outputButton.setTooltip (chooses ? "Where the sound goes: to the master, which you hear, or into a bus, which the track goes "
-                                       "into as a folder. A bus runs its tracks' whole sound through its effects; a return only "
-                                       "gets copies, through sends. Click to choose"
+    outputButton.setTooltip (chooses ? "Where the sound goes: to the master, which you hear; into a bus, which the track goes into "
+                                       "as a folder; or into another track, which adds it to its own sound before its effects. A "
+                                       "bus runs its tracks' whole sound through its effects; a return only gets copies, through "
+                                       "sends. Click to choose"
                                      : "Where the sound goes");
 }
 
@@ -239,11 +238,11 @@ void ChannelStrip::attachControls()
     volumeAttachment.setParameter (getVolume (context, track));
     panAttachment.setParameter (getPan (context, track));
 
-    // Instruments go on tracks: folders and returns take effects only. Sends come from tracks and returns.
+    // Instruments go on tracks: folders and returns take effects only. Sends come from tracks, buses and returns.
     const auto& channel = shown.channel;
     const auto kind = channel.has_value() ? channel->kind : ChannelKind::track;
     const auto holdsInstrument = channel.has_value() && kind == ChannelKind::track;
-    const auto sends = channel.has_value() && (kind == ChannelKind::track || kind == ChannelKind::returnTrack);
+    const auto sends = sendsFrom (channel);
     instrumentHeading.setVisible (holdsInstrument);
     instrument.setVisible (holdsInstrument);
     sendsHeading.setVisible (sends);
@@ -265,9 +264,7 @@ void ChannelStrip::attachControls()
 
 void ChannelStrip::showSendMenu()
 {
-    const auto& channel = shown.channel;
-
-    if (channel.has_value() && (channel->kind == ChannelKind::track || channel->kind == ChannelKind::returnTrack))
+    if (sendsFrom (shown.channel))
         showNewSendMenu (context, track, addSendButton);
 }
 
@@ -288,9 +285,19 @@ juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel)
             break;
     }
 
-    // A track that records audio says from what, and whether it is armed; the track live MIDI plays, that it is fed MIDI.
-    if (const auto input = getTrackInput (context, track); input.isNotEmpty() && canRecordAudio (context, track))
-        return (isArmed (context, track) ? "Armed: " : "Input: ") + phazite::describeInput (input);
+    // A track that records audio says from what, while it is armed; then a track others play into, which (Schema.h:
+    // trackOutput); then a track that records audio, from what; the track live MIDI plays, that it is fed MIDI.
+    const auto input = getTrackInput (context, track);
+    const auto recordsAudio = input.isNotEmpty() && canRecordAudio (context, track);
+
+    if (recordsAudio && isArmed (context, track))
+        return "Armed: " + phazite::describeInput (input);
+
+    if (const auto comingIn = describeComingIn (channel); comingIn.isNotEmpty())
+        return comingIn;
+
+    if (recordsAudio)
+        return "Input: " + phazite::describeInput (input);
 
     if (canRecordMidi (context, track) && getLiveMidiTrack (context) == track)
         return isMidiArmed (context, track) ? "Armed: MIDI" : "Input: MIDI";

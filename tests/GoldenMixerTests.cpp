@@ -25,6 +25,7 @@
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/FreezeModel.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/project/Export.h"
 #include "model/project/internal/Export.h"
 #include "model/project/internal/ProjectContext.h"
@@ -262,6 +263,75 @@ TEST_SUITE ("golden")
             {
                 auto ok = changesLevel (before, after, 5, -20.0f, "early on, the lane holds the send nearly silent");
                 return isLouder (after, 35, 10, 10.0f, "the return comes up as the lane rises") && ok;
+            });
+    }
+
+    TEST_CASE ("Golden render: a bus sends to a reverb return before its fader, which is down")
+    {
+        TestSong song;
+        song.setTempo (120.0);
+        const auto track = song.firstTrack;
+        song.addAudioClip (track, writeTone (song, "Tone", 440.0), 0.0);
+        const auto bus = song.addBus ("Bus", { track });
+        song.setVolume (bus, -100.0f);
+
+        checkChange (
+            song,
+            [&song, bus]
+            {
+                song.addReturn (bus, phazite::devices::Reverb::typeID, 0.0f);
+                const auto sends = phazite::getSends (song.context, bus);
+                REQUIRE (sends.size() == 1);
+                phazite::setPreFader (song.context, sends.front().id, true);
+            },
+            "bus-send", "a tone in a bus with its fader down, the bus given a send before its fader to a reverb return.",
+            [] (const Fingerprint& before, const Fingerprint& after)
+            {
+                auto ok = isBetween (before, 20, -100.0f, floorDb, "the bus's fader down, nothing plays");
+                return isBetween (after, 20, -40.0f, 6.0f, "the bus sends the tone to the reverb") && ok;
+            });
+    }
+
+    TEST_CASE ("Golden render: a track plays into another through its filter, and a return into a bus whose fader is down")
+    {
+        // Lead, a 1760 Hz tone in the middle; Fed, a 220 Hz tone hard right through a low-pass at 400 Hz, sending to a reverb
+        // return. Lead played into Fed goes right, through the filter; the return played into a bus whose fader is down goes
+        // quiet: the left side falls silent.
+        TestSong song;
+        song.setTempo (120.0);
+        const auto fed = song.firstTrack;
+        song.rename (fed, "Fed");
+        song.addAudioClip (fed, writeTone (song, "Low", 220.0), 0.0);
+        song.setPan (fed, 1.0f);
+        const auto filter = song.addEffect (fed, phazite::devices::FilterEffect::typeID);
+        song.setParameter (filter, "cutoff", 400.0f);
+        const auto lead = song.addTrack ("Lead");
+        song.addAudioClip (lead, writeTone (song, "High", 1760.0), 0.0);
+        const auto reverb = song.addReturn (fed, phazite::devices::Reverb::typeID, 0.0f);
+        const auto quiet = song.addBus ("Quiet", { song.addTrack ("Silent") });
+        song.setVolume (quiet, -100.0f);
+
+        checkChange (
+            song,
+            [&song, lead, fed, reverb, quiet]
+            {
+                phazite::setOutput (song.context, lead, fed);
+                phazite::setOutput (song.context, reverb, quiet);
+                REQUIRE (phazite::getOutput (*phazite::findSong (song.context), lead) == fed);
+                REQUIRE (phazite::getOutput (*phazite::findSong (song.context), reverb) == quiet);
+            },
+            "track-into-track",
+            "a high tone in the middle played into a low tone's track hard right, through its low-pass, and the "
+            "reverb return it sends to played into a bus whose fader is down.",
+            [] (const Fingerprint& before, const Fingerprint& after)
+            {
+                const auto leftBefore = before[20].rms[0] > -40.0f;
+                const auto leftSilent = after[20].rms[0] < floorDb;
+                const auto rightPlays = after[20].rms[1] > -40.0f;
+                CHECK_MESSAGE (leftBefore, "before, the high tone and the reverb play on the left");
+                CHECK_MESSAGE (leftSilent, "into Fed, it plays on the right alone, and the reverb no more");
+                CHECK_MESSAGE (rightPlays, "Fed plays, with what comes into it");
+                return leftBefore && leftSilent && rightPlays;
             });
     }
 

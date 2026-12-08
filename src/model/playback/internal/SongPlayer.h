@@ -551,7 +551,7 @@ private:
     void tellWhatMoves (const engine::Plan::Strip&);
     std::vector<int> moved;  // the plug-in's being told
     std::set<TrackID> armed; // as the plan being compiled sees them
-    // A track, a bus or a return: where its sound goes (a bus's ID, or 0 for the master), what it takes in (its tracks, what
+    // A track, a bus or a return: where its sound goes (a bus's or a track's ID, or 0 for the master), what it takes in (its tracks, what
     // sends to it, what its sidechains listen to), and what of that it refuses, which would feed itself round a loop.
     struct ChannelInfo
     {
@@ -581,9 +581,11 @@ private:
     void markWhatReadsLeaving (engine::Plan&);   // the delays whose growth would play again what paths that left added (live)
     void replace (std::shared_ptr<engine::Delay>& kept, std::shared_ptr<engine::Delay> by) const; // a path's delay
     std::shared_ptr<engine::SendLevel> getSendLevel (const SendValue&);
+    // Their IDs. ownSoundDone, given, is called where the strip's own sound is whole among them (after its instrument or its
+    // instrument container, or before its first effect): where a track adds what plays into it (Plan::Strip::inputsAt).
     std::vector<std::int64_t> addDevices (engine::Plan&, const std::map<std::int64_t, int>& places, const ChannelInfo&,
                                           engine::Plan::Strip&, const TrackValue& channelState, bool skipFrozen = false,
-                                          const std::set<std::int64_t>* only = nullptr); // their IDs
+                                          const std::set<std::int64_t>* only = nullptr, const std::function<void()>& ownSoundDone = {});
 
     // A container on a strip, its chains' devices each added as add() adds a device; each chain's state, kept by its ID,
     // with its values set (its fader's volume and pan, its crossover, the notes it plays), and whether each is heard; and

@@ -4220,6 +4220,343 @@ TEST_CASE ("Phazite's engine plays a bus's tracks through its fader, a soloed tr
     CHECK (levelOf (renderOwn (song), 0) == doctest::Approx (toneLevel + 6.0f - 12.0f).epsilon (0.002));
 }
 
+namespace
+{
+// Test Tone on a track, holding a note from a beat to the 32nd at a velocity.
+void addHeldNote (TestSong& song, phazite::TrackID track, double from, int velocity)
+{
+    phazite::test::addTestDevice (*phazite::findSong (song.context), track, phazite::test::TestTone::typeID);
+    song.addNote (song.addMidiClip (track, 0.0, 32.0), 60, from, 32.0 - from, velocity);
+}
+
+// Test Tone's held velocity through the master's -3 dB, as the master hears it.
+float heard (float velocity)
+{
+    return juce::Decibels::decibelsToGain (phazite::defaultMasterVolume) * velocity / 127.0f;
+}
+
+// A track another plays into (its saved output, Mixer.h: setSavedOutput()): Lead, Test Tone holding a note from beat 1 at
+// 100 through Test Latency (so many samples late), plays into Fed, whose Test Tone holds its own from the same beat at 50,
+// then Test Gain at -6 dB (64 samples more). Fed adds what comes in to its own sound before its effects, its own sound held
+// back to meet Lead's: what the master hears steps from silence to both through the gain at once.
+struct FedTrack
+{
+    FedTrack (TestSong& song, double tempo, int lateSamples)
+    {
+        song.setTempo (tempo);
+        auto& state = *phazite::findSong (song.context);
+        fed = song.firstTrack;
+        song.rename (fed, "Fed");
+        lead = song.addTrack ("Lead");
+        addHeldNote (song, lead, 1.0, 100);
+        latency = phazite::test::addTestDevice (state, lead, phazite::test::TestLatency::typeID);
+        song.setParameter (latency, "samples", (float) lateSamples);
+        addHeldNote (song, fed, 1.0, 50);
+        gain = phazite::test::addTestDevice (state, fed, phazite::test::TestGain::typeID);
+        song.setParameter (gain, "gain", -6.0f);
+        phazite::setOutput (song.context, lead, fed);
+        REQUIRE (phazite::getOutput (state, lead) == fed);
+    }
+
+    static float getLevel() { return heard (150.0f) * juce::Decibels::decibelsToGain (-6.0f); }
+
+    phazite::TrackID fed, lead;
+    phazite::DeviceID latency, gain;
+};
+
+// Where what a side played first stood away from silence, and how many samples after it stood at another level than the
+// one given (none where it stepped there at once and stayed: Fed's own sound neither ahead of Lead's nor behind it).
+struct Step
+{
+    int at = -1, elsewhere = 0;
+};
+
+Step findStep (const juce::AudioBuffer<float>& audio, float level)
+{
+    Step step;
+
+    for (int i = 0; i < audio.getNumSamples(); ++i)
+    {
+        const auto sample = audio.getSample (0, i);
+
+        if (step.at < 0 && std::abs (sample) > 1.0e-6f)
+            step.at = i;
+
+        if (step.at >= 0 && std::abs (sample - level) > 1.0e-4f)
+            ++step.elsewhere;
+    }
+
+    return step;
+}
+} // namespace
+
+TEST_CASE ("A track another plays into adds it to its own sound before its effects, lined up to the sample, at every condition")
+{
+    // Lead 200 samples late into Fed: live at every condition, the master steps from silence to both notes through Fed's
+    // gain on one sample, as late as Lead's latency and the gain's; rendered on one thread and on four, the same to the bit.
+    phazite::test::atEveryCondition (
+        [] (const phazite::test::PlaybackCondition& condition)
+        {
+            TestSong song;
+            const FedTrack fed (song, condition.getTempo(), 200);
+            EnginePlayback playback (condition);
+            song.run ("transport.playStop");
+            const auto audio = playback.play (2.5 * 60.0 / condition.getTempo());
+            song.run ("transport.playStop");
+            const auto step = findStep (audio, FedTrack::getLevel());
+            CAPTURE (step.at);
+            CHECK (step.at >= condition.getNearestSampleTo (1)); // where a note on a beat between samples can play
+            CHECK (step.elsewhere == 0);
+        });
+
+    TestSong song;
+    const FedTrack fed (song, 120.0, 200);
+    auto& state = *phazite::findSong (song.context);
+    phazite::test::dispatchPendingMessages();
+    const auto one = phazite::renderWithOwnEngine (state, 48000 * 2, 48000.0, 256, 1);
+    const auto four = phazite::renderWithOwnEngine (state, 48000 * 2, 48000.0, 256, 4);
+    // The render takes away the latency the plan reports, Test Gain's 64 samples with Lead's 200, though Test Gain only
+    // reports its own (TestDevices.h): what comes out steps 64 samples before the beat.
+    const auto step = findStep (one, FedTrack::getLevel());
+    CHECK (step.at == 24000 - 64);
+    CHECK (step.elsewhere == 0);
+    auto differing = 0;
+
+    for (int channel = 0; channel < 2; ++channel)
+        for (int i = 0; i < one.getNumSamples(); ++i)
+            differing += juce::exactlyEqual (one.getSample (channel, i), four.getSample (channel, i)) ? 0 : 1;
+
+    CHECK (differing == 0);
+
+    // Lead's output cleared: the master hears Lead beside Fed, Fed's own through its gain.
+    phazite::setOutput (song.context, fed.lead, {});
+    const auto apart = renderOwn (song, 2.0);
+    CHECK (apart.getSample (0, 47000)
+           == doctest::Approx (heard (100.0f) + heard (50.0f) * juce::Decibels::decibelsToGain (-6.0f)).epsilon (0.001));
+}
+
+TEST_CASE ("A bus sends to a return, and a return plays into a bus, lined up with what goes there straight, at every condition")
+{
+    // A bus around a track holding a note from beat 1 (Test Tone at 100) sends to an empty return before its fader, which is
+    // down: the master hears the return alone, the note at the send's 0 dB.
+    phazite::test::atEveryCondition (
+        [] (const phazite::test::PlaybackCondition& condition)
+        {
+            TestSong song;
+            song.setTempo (condition.getTempo());
+            auto& state = *phazite::findSong (song.context);
+            addHeldNote (song, song.firstTrack, 1.0, 100);
+            const auto bus = song.addBus ("Bus", { song.firstTrack });
+            phazite::TrackID returnTrack;
+
+            {
+                const phazite::UndoStep step (state, "Add Return");
+                returnTrack = phazite::addNewReturnTrack (state, nullptr);
+            }
+
+            song.addSend (bus, returnTrack, 0.0f);
+            REQUIRE (phazite::getSends (song.context, bus).size() == 1);
+            phazite::setPreFader (song.context, phazite::getSends (song.context, bus).front().id, true);
+            song.setVolume (bus, -100.0f);
+            EnginePlayback playback (condition);
+            song.run ("transport.playStop");
+            const auto audio = playback.play (2.0 * 60.0 / condition.getTempo());
+            song.run ("transport.playStop");
+            const auto step = findStep (audio, heard (100.0f));
+            CAPTURE (step.at);
+            CHECK ((step.at == condition.getFirstSampleOf (1) || step.at == condition.getNearestSampleTo (1)));
+            CHECK (step.elsewhere == 0);
+        });
+
+    // The track in a bus at -6 dB, its fader at 0 dB, sends after its fader to a return (Test Latency, 100 samples late) that
+    // plays into the bus: the bus hears the note twice, the return's lined up with the track's, through its -6 dB.
+    phazite::test::atEveryCondition (
+        [] (const phazite::test::PlaybackCondition& condition)
+        {
+            TestSong song;
+            song.setTempo (condition.getTempo());
+            auto& state = *phazite::findSong (song.context);
+            addHeldNote (song, song.firstTrack, 1.0, 100);
+            const auto bus = song.addBus ("Bus", { song.firstTrack });
+            song.setVolume (bus, -6.0f);
+            phazite::TrackID returnTrack;
+
+            {
+                const phazite::UndoStep step (state, "Add Return");
+                returnTrack = phazite::addNewReturnTrack (state, nullptr);
+            }
+
+            song.setParameter (phazite::test::addTestDevice (state, returnTrack, phazite::test::TestLatency::typeID), "samples", 100.0f);
+            song.addSend (song.firstTrack, returnTrack, 0.0f);
+            phazite::setOutput (song.context, returnTrack, bus);
+            REQUIRE (phazite::getOutput (state, returnTrack) == bus);
+            EnginePlayback playback (condition);
+            song.run ("transport.playStop");
+            const auto audio = playback.play (2.0 * 60.0 / condition.getTempo());
+            song.run ("transport.playStop");
+            const auto step = findStep (audio, heard (200.0f) * juce::Decibels::decibelsToGain (-6.0f));
+            CAPTURE (step.at);
+            CHECK (step.at >= condition.getNearestSampleTo (1));
+            CHECK (step.elsewhere == 0);
+        });
+}
+
+TEST_CASE ("Solo and mute hear what plays into a track as a bus's: what a solo keeps only as it carries plays what comes into it")
+{
+    // Lead into Fed (FedTrack, no latency), and Other beside them, at 20: which of the notes the master hears, and what the
+    // mixer shows dimmed, agree. A channel kept heard only because what is kept passes through it plays what comes into it,
+    // its own sound cut: soloing Lead hears Lead through Fed's gain, not Fed's own note.
+    TestSong song;
+    const FedTrack fed (song, 120.0, 0);
+    const auto other = song.addTrack ("Other");
+    addHeldNote (song, other, 1.0, 20);
+    auto& state = *phazite::findSong (song.context);
+    const auto gain = juce::Decibels::decibelsToGain (-6.0f);
+    const auto played = [&song] { return renderOwn (song, 1.0).getSample (0, 47000); };
+    const auto silenced = [&state] (phazite::TrackID id)
+    { return phazite::isTrackMuted (state, id, true) || phazite::isSilencedBySolo (state, id); };
+
+    CHECK (played() == doctest::Approx (heard (150.0f) * gain + heard (20.0f)).epsilon (0.001));
+
+    // Lead soloed: Lead through Fed, which carries it, its own note cut; Other not.
+    phazite::toggleSolo (song.context, fed.lead);
+    CHECK (played() == doctest::Approx (heard (100.0f) * gain).epsilon (0.001));
+    CHECK_FALSE (silenced (fed.fed));
+    CHECK (phazite::isOwnSoundCutBySolo (state, fed.fed));
+    CHECK (silenced (other));
+
+    // Under it, a mute in each place: Fed muted, or Lead, silences it all.
+    phazite::toggleMute (song.context, fed.fed);
+    CHECK (played() == doctest::Approx (0.0f).epsilon (0.0001));
+    phazite::toggleMute (song.context, fed.fed);
+    phazite::toggleMute (song.context, fed.lead);
+    CHECK (played() == doctest::Approx (0.0f).epsilon (0.0001));
+    phazite::toggleMute (song.context, fed.lead);
+    phazite::toggleSolo (song.context, fed.lead);
+
+    // Fed soloed: Lead, which plays into it, too, with Fed's own.
+    phazite::toggleSolo (song.context, fed.fed);
+    CHECK (played() == doctest::Approx (heard (150.0f) * gain).epsilon (0.001));
+    CHECK_FALSE (silenced (fed.lead));
+    CHECK_FALSE (phazite::isOwnSoundCutBySolo (state, fed.fed));
+    CHECK (silenced (other));
+    phazite::toggleSolo (song.context, fed.fed);
+
+    // Other soloed: neither.
+    phazite::toggleSolo (song.context, other);
+    CHECK (played() == doctest::Approx (heard (20.0f)).epsilon (0.001));
+    CHECK (silenced (fed.lead));
+    CHECK (silenced (fed.fed));
+    phazite::toggleSolo (song.context, other);
+
+    // Fed muted: Lead with it, as a bus's tracks are.
+    phazite::toggleMute (song.context, fed.fed);
+    CHECK (played() == doctest::Approx (heard (20.0f)).epsilon (0.001));
+    CHECK (silenced (fed.lead));
+    phazite::toggleMute (song.context, fed.fed);
+
+    // Lead muted: Fed's own note plays on.
+    phazite::toggleMute (song.context, fed.lead);
+    CHECK (played() == doctest::Approx (heard (50.0f) * gain + heard (20.0f)).epsilon (0.001));
+    CHECK_FALSE (silenced (fed.fed));
+    phazite::toggleMute (song.context, fed.lead);
+
+    // A return that plays into Fed, which Other sends to at 0 dB after its fader. Other soloed: Fed passes the return, its own
+    // note silent, and Lead's.
+    phazite::TrackID returnTrack;
+
+    {
+        const phazite::UndoStep step (state, "Add Return");
+        returnTrack = phazite::addNewReturnTrack (state, nullptr);
+    }
+
+    song.addSend (other, returnTrack, 0.0f);
+    phazite::setOutput (song.context, returnTrack, fed.fed);
+    REQUIRE (phazite::getOutput (state, returnTrack) == fed.fed);
+    phazite::toggleSolo (song.context, other);
+    CHECK (played() == doctest::Approx (heard (20.0f) + heard (20.0f) * gain).epsilon (0.001));
+    CHECK (phazite::isOwnSoundCutBySolo (state, fed.fed));
+    CHECK (silenced (fed.lead));
+    phazite::toggleSolo (song.context, other);
+
+    // Fed soloed: everything that comes into it, Lead, its own note and the return with what sends to it (Other's send, though
+    // Other's own sound is silenced), as soloing the return does.
+    phazite::toggleSolo (song.context, fed.fed);
+    CHECK (played() == doctest::Approx (heard (170.0f) * gain).epsilon (0.001));
+    CHECK (silenced (other));
+    phazite::toggleSolo (song.context, fed.fed);
+}
+
+TEST_CASE ("A chain of three tracks, each into the next: a solo hears from the soloed one on, each carrier's own sound cut")
+{
+    // Lead into Fed into Third (Test Tone at 10, no effects): soloing Lead hears Lead through Fed's gain and Third; Fed Lead
+    // and Fed's own; Third all of it.
+    TestSong song;
+    const FedTrack fed (song, 120.0, 0);
+    const auto third = song.addTrack ("Third");
+    addHeldNote (song, third, 1.0, 10);
+    auto& state = *phazite::findSong (song.context);
+    phazite::setOutput (song.context, fed.fed, third);
+    REQUIRE (phazite::getOutput (state, fed.fed) == third);
+    const auto gain = juce::Decibels::decibelsToGain (-6.0f);
+    const auto played = [&song] { return renderOwn (song, 1.0).getSample (0, 47000); };
+
+    CHECK (played() == doctest::Approx (heard (150.0f) * gain + heard (10.0f)).epsilon (0.001));
+
+    phazite::toggleSolo (song.context, fed.lead);
+    CHECK (played() == doctest::Approx (heard (100.0f) * gain).epsilon (0.001));
+    CHECK (phazite::isOwnSoundCutBySolo (state, fed.fed));
+    CHECK (phazite::isOwnSoundCutBySolo (state, third));
+
+    // Third muted under it: silence; Fed muted: silence.
+    phazite::toggleMute (song.context, third);
+    CHECK (played() == doctest::Approx (0.0f).epsilon (0.0001));
+    phazite::toggleMute (song.context, third);
+    phazite::toggleMute (song.context, fed.fed);
+    CHECK (played() == doctest::Approx (0.0f).epsilon (0.0001));
+    phazite::toggleMute (song.context, fed.fed);
+    phazite::toggleSolo (song.context, fed.lead);
+
+    phazite::toggleSolo (song.context, fed.fed);
+    CHECK (played() == doctest::Approx (heard (150.0f) * gain).epsilon (0.001));
+    CHECK_FALSE (phazite::isOwnSoundCutBySolo (state, fed.fed));
+    CHECK (phazite::isOwnSoundCutBySolo (state, third));
+    phazite::toggleSolo (song.context, fed.fed);
+
+    phazite::toggleSolo (song.context, third);
+    CHECK (played() == doctest::Approx (heard (150.0f) * gain + heard (10.0f)).epsilon (0.001));
+    CHECK_FALSE (phazite::isOwnSoundCutBySolo (state, third));
+    phazite::toggleSolo (song.context, third);
+}
+
+TEST_CASE ("A track kept only as it carries a soloed one plays what comes in alone, at every condition, and its own at once as "
+           "the solo ends")
+{
+    // Lead 200 samples late into Fed, Lead soloed: the master steps from silence to Lead alone through Fed's gain on one
+    // sample, Fed's own note cut ahead of what comes in, so lined up as ever; the solo taken off while the notes hold, Fed's
+    // own note is heard at once (its instrument played on under the cut, as a muted track's does), after a fade of 5 ms.
+    phazite::test::atEveryCondition (
+        [] (const phazite::test::PlaybackCondition& condition)
+        {
+            TestSong song;
+            const FedTrack fed (song, condition.getTempo(), 200);
+            phazite::toggleSolo (song.context, fed.lead);
+            EnginePlayback playback (condition);
+            song.run ("transport.playStop");
+            const auto audio = playback.play (2.5 * 60.0 / condition.getTempo());
+            const auto step = findStep (audio, heard (100.0f) * juce::Decibels::decibelsToGain (-6.0f));
+            CAPTURE (step.at);
+            CHECK (step.at >= condition.getNearestSampleTo (1));
+            CHECK (step.elsewhere == 0);
+
+            phazite::toggleSolo (song.context, fed.lead);
+            const auto after = playback.play (0.2);
+            song.run ("transport.playStop");
+            const auto last = (int) (0.05 * playback.getSampleRate());
+            CHECK (after.getMagnitude (0, after.getNumSamples() - last, last) == doctest::Approx (FedTrack::getLevel()).epsilon (0.001));
+        });
+}
+
 TEST_CASE ("Phazite's engine mixes a container's devices with what comes into it, by its mix")
 {
     TestSong song;

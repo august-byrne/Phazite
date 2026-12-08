@@ -395,11 +395,11 @@ namespace
             return (size_t) std::distance (tracks.begin(), std::find (tracks.begin(), tracks.end(), track));
         }
 
-        // Where a channel's sound goes: its bus's channel, or the master's.
+        // Where a channel's sound goes (Mixer.h: getOutput()): the channel of the track or the bus it plays into, or the master's.
         juce::String findDestination (const TrackValue& track) const
         {
-            const auto bus = getOutputBus (song, track.id);
-            return channelID (bus.isValid() ? bus.getRaw() : 0);
+            const auto output = getOutput (song, track.id);
+            return channelID (output.isValid() ? output.getRaw() : 0);
         }
 
         void writeChannel (juce::XmlElement& element, const TrackValue& track, std::uint64_t id, const char* role, bool bounced)

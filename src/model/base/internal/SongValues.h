@@ -525,6 +525,20 @@ public:
 
     mutable std::optional<KeptTrackOrder> keptTrackOrder;
 
+    // Where the channels' sound goes and what the solos keep (model/arrangement/internal/Tracks.h: getSongRouting()), with the
+    // tracks' map and lists, their solos and the devices it was made of, compared by identity: made once for each change of
+    // those, not for each strip that reads it. Message thread only.
+    struct KeptRouting
+    {
+        immer::map<std::uint64_t, TrackValue> tracks {};
+        immer::map<std::uint64_t, immer::flex_vector<TrackID>> lists {};
+        immer::map<std::uint64_t, bool> solos {};
+        immer::map<std::uint64_t, DeviceValue> devices {};
+        SongRouting routing {};
+    };
+
+    mutable std::optional<KeptRouting> keptRouting;
+
     // A clip that changed, with the track it was on before and the one it is on after: none before for a clip added, none
     // after for one taken out (erased), the same track twice for a change in place.
     struct ClipChange

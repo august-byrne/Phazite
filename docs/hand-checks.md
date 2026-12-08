@@ -506,6 +506,12 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | RT4 | The same with a container's macro; then in Touch, turn the macro while it plays and let go | Its lane is named after the container; the hand takes over and is written, and the curve takes over again on release | |
 | RT5 | Freeze the track, then add a point to a macro's lane | The track unfreezes | |
 | RT6 | Put a linear-phase EQ before a filter that a macro turns; draw a sharp step on the macro's lane at a bar line where a drum hits | The filter's step lands on the hit as heard, not before it | |
+| RT7 | On a bus's strip, turn up the send to a reverb return | The whole bus is heard in the reverb, once; Undo takes the send away | |
+| RT8 | Choose another track, Fed, in Lead's Out menu; put a distortion on Fed. Then try to choose Lead in Fed's Out menu | Lead is heard through Fed's distortion and fader, in time with Fed's own notes; Lead is greyed in Fed's menu, with why | |
+| RT9 | Solo Lead, then solo Fed instead, then solo a third track while a return plays into Fed | Lead soloed: Lead alone through Fed's effects, Fed's own clips silent, Fed's strip neither ringed nor faint. Fed soloed: both are heard. The third soloed: Fed's own sound is silent, the return is still heard. No click at any solo click while it plays | |
+| RT10 | Bounce in Place a track that plays into another | It sounds the same as before; the new track's Out is the original's | |
+| RT11 | Select a track that has an Out and choose New Bus from the Selected Tracks | It plays into the new bus; Undo brings its Out back | |
+| RT12 | Export stems of a song where Lead plays into Fed and Fed is in a bus | The bus's stem holds Fed, Lead through Fed's effects and the bus's other tracks; Lead and Fed have no stems of their own; the stems together sound as the mix | |
 | R7-3 | In Source Control: open a version and go Back to Now; Restore This Version, then Undo and Redo; restore one track from a version; switch branches and back, once while the song plays | Each time the song is the version's, its plug-ins keep their sounds, the master keeps its devices, modulators and view, Undo and Redo work, and each feels as quick as before | |
 | R7-4 | Close the project, delete one file from the `Versions` folder beside it, open it and restore that version | The song keeps what the missing piece held and says what couldn't be read | |
 | S1-1 | Switch a Sampler to Instrument mode and play | It is silent (nothing loads an instrument yet); the other modes play as before | |

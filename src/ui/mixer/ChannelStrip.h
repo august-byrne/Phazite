@@ -67,7 +67,7 @@ public:
     {
         std::optional<Channel> channel; // nothing once it is gone
         ParameterRef volume, pan;       // what its fader and its pan knob work (none: a plain folder's pan)
-        bool choosesOutput = false;     // a track or a bus that chooses where its sound goes
+        bool choosesOutput = false;     // a track, a bus or a return that chooses where its sound goes
         juce::String input;             // what the channel is and what feeds it (describeInput())
         std::optional<MuteSolo> muteSolo;
         std::vector<DeviceSlot> instrument, effects;
@@ -97,7 +97,7 @@ private:
     int refreshes = 0;
 
     juce::Label nameLabel, inputLabel;    // the name, and what the channel is and what feeds it
-    juce::TextButton outputButton;        // where its sound goes: a menu of the master and the buses
+    juce::TextButton outputButton;        // where its sound goes: a menu of the master, the buses and the tracks
     juce::TextButton busButton { "Bus" }; // a folder's: whether it mixes its tracks, or only scales them
     StripHeading instrumentHeading { "Instrument" }, effectsHeading { "Effects" }, sendsHeading { "Sends" };
     DeviceSlots instrument, effects;

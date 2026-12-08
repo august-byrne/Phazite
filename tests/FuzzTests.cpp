@@ -234,11 +234,35 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
     REQUIRE (named > 0);
     const auto fromHomeText = fromHome->toString();
 
+    // And the representative project with each channel's sound into the next one's, the last into the first: loops of
+    // sound, and outputs naming what can't take one (TRACK's output, Schema.h: trackOutput).
+    auto round = juce::parseXML (golden.getChildFile ("projects/representative.xml"));
+    REQUIRE (round != nullptr);
+    std::vector<juce::XmlElement*> channels;
+    const std::function<void (juce::XmlElement&)> findChannels = [&channels, &findChannels] (juce::XmlElement& element)
+    {
+        for (auto* child : element.getChildIterator())
+        {
+            if (child->hasTagName ("TRACK"))
+                channels.push_back (child);
+
+            findChannels (*child);
+        }
+    };
+    findChannels (*round);
+    REQUIRE (channels.size() > 2);
+
+    for (size_t i = 0; i < channels.size(); ++i)
+        channels[i]->setAttribute ("output", channels[(i + 1) % channels.size()]->getStringAttribute ("id"));
+
+    const auto roundText = round->toString();
+
     const std::vector seeds { readBytes (golden.getChildFile ("projects/representative.xml")),
                               readBytes (golden.getChildFile ("projects/empty.xml")),
                               readBytes (golden.getChildFile ("commands/script.xml")),
                               juce::MemoryBlock (nearTheLastText.toRawUTF8(), nearTheLastText.getNumBytesAsUTF8()),
-                              juce::MemoryBlock (fromHomeText.toRawUTF8(), fromHomeText.getNumBytesAsUTF8()) };
+                              juce::MemoryBlock (fromHomeText.toRawUTF8(), fromHomeText.getNumBytesAsUTF8()),
+                              juce::MemoryBlock (roundText.toRawUTF8(), roundText.getNumBytesAsUTF8()) };
 
     fuzz::run ("project files", seeds, fuzz::Shape::xml, 300, [&] (const juce::MemoryBlock& input) { return openProject (file, input); });
 }

@@ -378,6 +378,67 @@ TEST_CASE ("The other side's device order is taken where this side kept the base
     checkIDs (merged.song);
 }
 
+TEST_CASE ("Saved outputs that close a loop only together, one on each side, merge with one of them dropped, and a line's restore "
+           "the same; a saved output changed is a line named output")
+{
+    // Bass into Drums here, Drums into Bass there: each side is free of loops, the two together aren't; the merge applied
+    // keeps one of them, in its step (SongCheck sees a loop: checkMerged()).
+    Sides sides;
+    const auto bass = sides.tracks[0], drums = sides.tracks[1];
+    REQUIRE (phazite::setSavedOutput (*sides.ours, bass, drums));
+    REQUIRE (phazite::setSavedOutput (*sides.theirs, drums, bass));
+    const auto merged = sides.mergeIntoOurs();
+    CHECK (merged.clashes.empty());
+    CHECK (phazite::getOutput (*sides.ours, bass).isValid() != phazite::getOutput (*sides.ours, drums).isValid());
+    checkSong (*sides.ours);
+
+    // The line named "output" in the versions' differences.
+    const auto before = phazite::test::copyWholeSong (*sides.base);
+    const auto after = phazite::test::copyWholeSong (*sides.theirs);
+    const auto changes = phazite::findChanges (before, after);
+    REQUIRE (changes.size() == 1);
+    CHECK (changes.front().what == juce::StringArray { "output" });
+
+    // A line's restore: Drums's line from a song where it played into Bass, onto one where Bass plays into Drums: one of the
+    // two goes, in the restore's step, and the count says so.
+    const auto song = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
+    REQUIRE (phazite::setSavedOutput (*song, bass, drums));
+    song->getHistory().clear();
+    int removed = 0;
+
+    {
+        const phazite::UndoStep step (*song, "Restore Line");
+        REQUIRE (phazite::makeTrackLike (*song, drums, after));
+        removed = phazite::removeBrokenReferences (*song);
+    }
+
+    CHECK (removed == 1);
+    CHECK (phazite::getOutput (*song, bass).isValid() != phazite::getOutput (*song, drums).isValid());
+    checkSong (*song);
+    phazite::undo (*song);
+    CHECK (phazite::getOutput (*song, bass) == drums);
+    CHECK_FALSE (phazite::getOutput (*song, drums).isValid());
+}
+
+TEST_CASE ("Returns that send to each other only together, one send on each side, merge with one of the sends dropped")
+{
+    // Reverb sends to Delay here, Delay to Reverb there: no side holds a loop, the merge would (SongCheck sees one); applied,
+    // the first send in the song's order that closes it goes, with what names it.
+    Sides sides;
+    const auto reverb = phazite::addReturnTrack (*sides.base, "Reverb", nullptr);
+    const auto delay = phazite::addReturnTrack (*sides.base, "Delay", nullptr);
+    REQUIRE (reverb.isValid());
+    REQUIRE (delay.isValid());
+    sides.ours = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
+    sides.theirs = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
+    REQUIRE (phazite::addSend (*sides.ours, reverb, delay, false).isValid());
+    REQUIRE (phazite::addSend (*sides.theirs, delay, reverb, false).isValid());
+    sides.mergeIntoOurs();
+    CHECK (phazite::getSends (*sides.ours, reverb).size() + phazite::getSends (*sides.ours, delay).size() == 1);
+    CHECK (phazite::getSends (*sides.ours, reverb).size() == 0); // Reverb's, the first in the song's order
+    checkSong (*sides.ours);
+}
+
 TEST_CASE ("Merging what this side has already changes nothing")
 {
     Sides sides;

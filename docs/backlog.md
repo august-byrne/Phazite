@@ -149,10 +149,12 @@ and nothing is listed in both.
 
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
+| DAWproject import: a channel's destination that names another track's or a bus's channel becomes the track's Out or its folder; until then the import says it was not taken | `src/model/project/DawProject.cpp` | M | — | S7.4, 2026-12-07 |
+| The mixer's strips walk the song's order for the returns (`getSendTargets`) and each return's tracks (`getTracksFedBy`) for every strip at every change: read them from the routing worked out once per change (`SongValues`' kept routing) | `src/model/mixer/MixerModel.cpp` | S | — | S7.4, 2026-12-07 |
+| The rule for a channel that only carries what a solo keeps is written twice: `SongPlayer::updateAudibility()` works it out again beside `makeSongRouting()`; make the player read the one routing, so that the strips' lights and what plays can't come apart | `src/model/playback/SongPlayer.cpp`, `src/model/base/TracksValue.cpp` | S | — | S7.4's review, 2026-12-07 |
 | The travel of the knobs that are not in hertz, looked at one device at a time as stage 6 finishes it: times in milliseconds (attacks, releases, delays, envelopes, glides), the reverb's decay, Q, and the levels in decibels still turn on a power curve around a midpoint, where the best plug-ins' time knobs are logarithmic; a change moves what modulations and macros of them reach | `src/devices/core/DeviceInfo.h` | M | 6 | S4.7's review |
 | Devices moved to another track, copied and duplicated, by commands and by dragging in the mixer and the Devices view (a device is removed, and moved within its channel or into a container's chain, already) | `src/model/mixer/MixerModel.h` | M | 5 | model-mixer 2, ui-core-mixer-app 4 |
 | The strip: input trim, polarity, mono, width, a choice of pan law, a track delay | `src/model/mixer/MixerModel.h` | M | 5 | plan, ui-core-mixer-app 1 |
-| Buses send to returns, and returns go elsewhere than the master | `src/model/mixer/MixerModel.cpp` | (L) | 7 | model-mixer 9 |
 | Rename Preset and Delete Preset do their file work on the message thread (a preset's file and its Sounds folder moved, or sent to the Recycle Bin): on a slow or a network drive the window waits meanwhile | `src/model/presets/Presets.cpp` | S | — | the backlog's sweep, 2026-12-03 |
 | A preset's Sounds folder holds only what its preset names: a file of the user's own put there is swept with the copies no preset names any more, and a preset copied by hand in the file manager shares its original's Sounds folder, so that deleting one takes the other's sounds | `src/model/presets/Presets.cpp` | S | — | the backlog's sweep, 2026-12-03 |
 | Modulators' own settings automated; macros and modulators modulated (macros are automated, 2026-12-07) | `src/model/modulation/Modulation.cpp` | (L) | 7 | model-mixer 12 |
@@ -276,7 +278,6 @@ Stage 2 put the docs in order: pages that say what is, with the history in `arch
 | Presets heard in the browser before they go into the song: an instrument's preset plays a short phrase that fits its kind, an effect's plays on a loop, both rendered beside the song and never through it (roadmap step S5.18) | `src/ui/browser/Browser.cpp` | M | 5 | comparison with another DAW, 2026-11-17 |
 | Note effects that play as notes come in (an arpeggiator, chords, a scale), and MIDI from plug-ins | `src/devices/core/DeviceInfo.h` | L | 7 | product-gaps 2 |
 | MIDI output, clock out, and a MIDI input for each track, which can be another track's notes, so that two instruments play one part | `src/model/engine/AudioIO.cpp` | L | 7 | product-gaps 1; comparison with another DAW, 2026-11-17 |
-| Any track or bus as a track's output | `src/model/mixer/MixerModel.h` | (M) | 7 | product-gaps 14 |
 | The Multisampler as a plain SFZ player with one piano; with it, sampled acoustic instruments | `src/devices/sampler/Sampler.cpp` | XL | 7 | product-gaps 6 |
 | Release work: crash reports with symbols, Linux tried, compatibility of projects from 1.0 on | `packaging/windows/Phazite.iss` | L | 8 | product-gaps 15, product-gaps 12 |
 

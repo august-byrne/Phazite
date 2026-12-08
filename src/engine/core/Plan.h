@@ -153,6 +153,14 @@ struct Plan
         std::uint64_t instrument = 0;
         std::vector<Input> inputs;
 
+        // Where what it adds up comes in among its devices: before its device of this index, -1 before them all, as a bus's
+        // and a return's sum does (its instrument then plays after). A track others play into adds them to its own sound (its
+        // instrument's or its instrument container's, its clips', what it hears live) before its effects, so here after its
+        // instrument (1, or so many as its container is) or before its first effect (0); its own sound held back to meet the
+        // latest of them (delay compensation), the same on one thread or many (none when it needs none).
+        int inputsAt = -1;
+        std::shared_ptr<Delay> ownSoundDelay {};
+
         // The audio device's inputs it hears (a track without an instrument): one, on both sides, or a pair, by their
         // channels; or none.
         std::vector<int> inputChannels;

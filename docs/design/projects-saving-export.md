@@ -287,7 +287,8 @@ what it exports: the song, or its stems.
 ### Stems
 
 Stems are a file for each channel that reaches the master: each track outside a bus, each bus with the tracks in it,
-and each return. Together they add up to the mix without the master's devices.
+each track with what plays into it ([mixer.md](mixer.md#into-a-track)), and each return that plays to the master. Together
+they add up to the mix without the master's devices.
 
 - Each stem goes through its channel's devices, fader and pan. Its sends are left to the returns' own stems.
 - The tracks that feed a channel through a sidechain or a send play silently while it renders, so it sounds as it
@@ -318,7 +319,8 @@ devices, up to its fader, and plays that file instead, so that its devices take 
   an export's are.
 - The frozen sound is kept in the project's `Cache` folder, so a frozen track opens frozen. Without its file, the
   track opens unfrozen.
-- Returns, buses and folders are not frozen.
+- Returns, buses and folders are not frozen, nor a track others play into (what comes in would be frozen into it): it
+  says which plays into it, to be sent elsewhere first. A track that comes to have something play into it unfreezes.
 
 ## Bounce in Place
 
@@ -337,7 +339,8 @@ before its fader, from the song's start to the end of its last clip and its tail
   at most.
 - It is one undo step, "Bounce in Place", which takes back the mute and the freeze with the new track.
 - A device that listens to a sidechain hears its source while bouncing.
-- Folders, buses and returns are not bounced: their sound is their tracks', and stems export it.
+- Folders, buses and returns are not bounced: their sound is their tracks', and stems export it. Nor is a track others
+  play into, for the same reason.
 
 Consolidate, which joins clips into one, is in [playlist.md](playlist.md).
 
@@ -362,7 +365,7 @@ DAWproject is an open exchange format that other DAWs open. Phazite writes versi
 is, or the version selected in the history, into the project's `Renders` folder ("*project* - *version*.dawproject").
 
 - **What goes in:** the tracks, folders (a bus as a submix), returns with the sends to them, and the master; each
-  channel's volume, pan, mute, solo and output; MIDI clips' notes; audio clips' files with their fades; the tempo
+  channel's volume, pan, mute, solo and output (the bus or the track it plays into, as its destination); MIDI clips' notes; audio clips' files with their fades; the tempo
   and time signature with their changes; sections, as markers; the faders' volume and pan automation and the sends'
   level automation; and VST3 plug-ins, each with its state as its `.vstpreset` and its automation.
 - **Automation plays as in Phazite:** DAWproject joins a lane's points with straight lines in the lane's unit (a

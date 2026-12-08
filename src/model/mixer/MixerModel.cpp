@@ -99,23 +99,26 @@ namespace
         return findSendFromTo (song, from, returnTrack);
     }
 
-    // Whether one channel's sound reaches another's: through a send to a return, or by being in a bus folder.
+    // Whether one channel's sound reaches another's: through a send to a return, or by playing into it (Mixer.h:
+    // getOutput(): a bus it is in, a track or a bus its saved output names, and on from there to the master).
     bool reaches (const Song& song, TrackID from, TrackID to)
     {
         if (isReturnTrack (song, to) && findSendTo (song, from, to).isValid())
             return true;
 
-        for (auto parent = getParentFolder (song, from); parent.isValid(); parent = getParentFolder (song, parent))
-            if (parent == to && isBus (song, parent))
+        auto steps = getChannelTracks (song).size(); // the song holds no loop (Sidechain.h: forgetOutputLoops()), and this ends anyway
+
+        for (auto next = getOutput (song, from); next.isValid() && steps-- > 0; next = getOutput (song, next))
+            if (next == to)
                 return true;
 
         return false;
     }
 
-    // Tracks and returns send, folders don't; and a return whose sound comes back to the track would make a loop.
+    // Tracks, buses and returns send, plain folders don't; and a return whose sound comes back to the channel would make a loop.
     bool canSendTo (const Song& song, TrackID from, TrackID returnTrack)
     {
-        return from != returnTrack && hasSound (song, from) && isReturnTrack (song, returnTrack)
+        return from != returnTrack && hasEffects (song, from) && isReturnTrack (song, returnTrack)
                && ! contains (getTracksFedBy (song, returnTrack), from);
     }
 
@@ -205,13 +208,11 @@ std::optional<Channel> getChannel (const ProjectContext& context, TrackID id)
     if (song == nullptr || ! isTrack (*song, id))
         return {};
 
-    const auto tracks = getTrackIDs (*song);
-    const auto row = (int) std::distance (tracks.begin(), std::find (tracks.begin(), tracks.end(), id));
-
+    // Its row by the tracks' order kept (Tracks.h: getTrackPlace()), a look, not a walk of the tracks for each strip.
     Channel channel;
     channel.id = id;
     channel.name = getTrackName (*song, id);
-    channel.colour = getTrackColour (*song, id, row);
+    channel.colour = getTrackColour (*song, id, getTrackPlace (*song, id).index);
     channel.hasEffects = ! getEffects (*song, id).empty();
     channel.needsInstrument = needsInstrument (*song, id);
 
@@ -220,9 +221,14 @@ std::optional<Channel> getChannel (const ProjectContext& context, TrackID id)
     else if (isReturnTrack (*song, id))
         channel.kind = ChannelKind::returnTrack, channel.senders = getSenderNames (*song, id);
 
-    // A track's sound goes into the nearest bus it is in, or else to the master.
-    if (const auto bus = getOutputBus (*song, id); bus.isValid())
-        channel.outputBus = getTrackName (*song, bus);
+    // Its sound goes into the channel its saved output names, or the nearest bus it is in, or else to the master (Mixer.h:
+    // getOutput()); a track's takes in the channels whose saved outputs name it.
+    if (const auto output = getOutput (*song, id); output.isValid())
+        channel.output = getTrackName (*song, output);
+
+    if (channel.kind == ChannelKind::track)
+        for (const auto from : getChannelsPlayingInto (*song, id))
+            channel.playingIn.add (getTrackName (*song, from));
 
     return channel;
 }
@@ -580,7 +586,7 @@ void addEffect (ProjectContext& context, TrackID id, const DeviceType& type)
 TrackID addReturnWith (ProjectContext& context, TrackID sender, const DeviceType& type)
 {
     auto* song = findSong (context);
-    return song != nullptr && hasSound (*song, sender) ? addReturnWith (*song, sender, type) : TrackID();
+    return song != nullptr && hasEffects (*song, sender) ? addReturnWith (*song, sender, type) : TrackID();
 }
 
 bool addDeviceTo (ProjectContext& context, TrackID id, const DeviceType& type)
@@ -642,7 +648,7 @@ void addSendTo (ProjectContext& context, TrackID from, TrackID returnTrack)
 
 void addSendToNewReturn (ProjectContext& context, TrackID from)
 {
-    if (auto* song = findSong (context); song != nullptr && hasSound (*song, from))
+    if (auto* song = findSong (context); song != nullptr && hasEffects (*song, from))
         addSendToNewReturn (*song, from);
 }
 
@@ -691,16 +697,23 @@ std::vector<OutputChoice> getOutputChoices (const ProjectContext& context, Track
     std::vector<OutputChoice> choices;
     auto* song = findSong (context);
 
-    if (song == nullptr || ! isTrack (*song, id) || isReturnTrack (*song, id))
+    if (song == nullptr || ! canChooseOutput (context, id))
         return choices;
 
-    const auto current = getOutputBus (*song, id);
-    choices.push_back ({ {}, "Master", ! current.isValid() });
+    using Kind = OutputChoice::Kind;
+    const auto current = getOutput (*song, id);
+    choices.push_back ({ {}, "Master", Kind::master, ! current.isValid() });
 
-    // The buses, in the playlist's order: not the channel itself, nor a folder inside it.
+    // The buses, in the playlist's order: not the channel itself, nor a folder inside it (a return is in none); then, under
+    // them, every track but itself. Each greyed where its sound would come back to the channel (Mixer.h: getWhyNotOutput()):
+    // into a bus, a track or a bus goes into its folder, its sound into the bus as a saved output's would.
     for (const auto other : getTrackIDs (*song))
-        if (other != id && isFolder (*song, other) && isBus (*song, other) && ! isInFolder (*song, other, id))
-            choices.push_back ({ other, getTrackName (*song, other), other == current });
+        if (other != id && isBus (*song, other) && ! isInFolder (*song, other, id))
+            choices.push_back ({ other, getTrackName (*song, other), Kind::bus, other == current, getWhyNotOutput (*song, id, other) });
+
+    for (const auto other : getTrackIDs (*song))
+        if (other != id && getTrackKind (*song, other) == TrackValue::Kind::track)
+            choices.push_back ({ other, getTrackName (*song, other), Kind::track, other == current, getWhyNotOutput (*song, id, other) });
 
     return choices;
 }
@@ -708,39 +721,56 @@ std::vector<OutputChoice> getOutputChoices (const ProjectContext& context, Track
 bool canChooseOutput (const ProjectContext& context, TrackID id)
 {
     auto* song = findSong (context);
-    return song != nullptr && isTrack (*song, id) && ! isReturnTrack (*song, id);
+    return song != nullptr && isTrack (*song, id) && canHaveSavedOutput (*song, id);
 }
 
-void setOutput (ProjectContext& context, TrackID id, TrackID bus)
+void setOutput (ProjectContext& context, TrackID id, TrackID output)
 {
     auto* song = findSong (context);
 
-    if (song == nullptr || ! canChooseOutput (context, id))
+    if (song == nullptr || ! canChooseOutput (context, id) || getOutput (*song, id) == output
+        || getWhyNotOutput (*song, id, output).isNotEmpty())
         return;
 
-    if (bus.isValid() && (bus == id || ! isFolder (*song, bus) || ! isBus (*song, bus) || isInFolder (*song, bus, id)))
-        return;
+    const auto isBusOutput = output.isValid() && isBus (*song, output);
 
-    if (getOutputBus (*song, id) == bus)
+    if (isBusOutput && isInFolder (*song, output, id))
         return;
 
     const UndoStep step (*song, "Change Output");
 
-    if (bus.isValid())
+    // A return, or any channel into a track: its saved output, where it is.
+    if (isReturnTrack (*song, id) || (output.isValid() && ! isBusOutput))
     {
-        moveTrackIntoFolder (*song, id, bus);
+        setSavedOutput (*song, id, output);
         return;
     }
 
-    // Out of its buses, after the outermost: a plain folder around them keeps it.
-    TrackID outermost;
+    // A track or a bus into a bus or to the master: where it is in the folders, without a saved output. The field cleared
+    // first with no look for loops, the track moved, and the loops looked for once where it ends: its sound falling back to
+    // the bus it leaves, for a moment, could close a loop that the move then opens again, and another channel's output
+    // would go for nothing.
+    setTrackFields (*song, id, [] (TrackValue& value) { value.output = {}; });
 
-    for (auto parent = getParentFolder (*song, id); parent.isValid(); parent = getParentFolder (*song, parent))
-        if (isBus (*song, parent))
-            outermost = parent;
+    if (isBusOutput)
+    {
+        if (getOutput (*song, id) != output)
+            moveTrackIntoFolder (*song, id, output);
+    }
+    else
+    {
+        // Out of its buses, after the outermost: a plain folder around them keeps it.
+        TrackID outermost;
 
-    if (outermost.isValid())
-        moveTracksAfter (*song, { id }, outermost);
+        for (auto parent = getParentFolder (*song, id); parent.isValid(); parent = getParentFolder (*song, parent))
+            if (isBus (*song, parent))
+                outermost = parent;
+
+        if (outermost.isValid())
+            moveTracksAfter (*song, { id }, outermost);
+    }
+
+    forgetOutputLoops (*song);
 }
 
 //==============================================================================
@@ -824,7 +854,7 @@ std::vector<Connection> getConnections (const ProjectContext& context)
     {
         // A plain folder has no sound of its own to send anywhere.
         if (! isFolder (*song, track) || isBus (*song, track))
-            connections.push_back ({ Connection::Kind::output, track, getOutputBus (*song, track), {} });
+            connections.push_back ({ Connection::Kind::output, track, getOutput (*song, track), {} });
 
         for (const auto& send : getSendValues (*song, track))
             if (isReturnTrack (*song, send.to))

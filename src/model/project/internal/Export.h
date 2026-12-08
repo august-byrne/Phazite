@@ -24,10 +24,12 @@ BeatRange getExportRange (const Song&);
 // Whether the song can be exported: it has clips, and isn't recording.
 bool canExport (const Song&);
 
-// The channels that an export of stems writes a file for, by their tracks' IDs, in the mixer's order: each track outside a
-// bus, each bus with the tracks in it, and each return, that the song plays (not muted, nor left silent by a solo) and that
-// has something to play (clips, tracks with clips in a bus, a send to a return). A plain folder has no sound of its own:
-// its tracks are stems.
+// The channels that an export of stems writes a file for, by their tracks' IDs, in the mixer's order: each channel that
+// plays into the master (model/mixer/internal/Mixer.h: getOutput()), a track outside a bus, a bus with the tracks in it, a
+// track with the channels that play into it (Schema.h: trackOutput) as a bus is, and a return, that the song plays (not
+// muted, nor left silent by a solo) and that has something to play (clips, a channel with clips playing into it, a send to
+// a return). A plain folder has no sound of its own: its tracks are stems; a channel that plays into a bus or a track is
+// in that one's stem.
 std::vector<TrackID> getStemChannels (const Song&);
 
 // A stem's file name: its number in that order and its channel's name, with the format's suffix (Export.h:

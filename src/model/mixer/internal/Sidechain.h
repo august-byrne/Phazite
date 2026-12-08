@@ -18,10 +18,15 @@
 
 namespace phazite
 {
-// The tracks whose sound comes from a track, the track itself first: those it feeds (the bus it is in, the returns it
-// sends to, the tracks whose devices' sidechains listen to it), those they feed, and so on. A route back to any of them
-// would make a loop.
+// The tracks whose sound comes from a track, the track itself first: those it feeds (the channel it plays into, a bus or a
+// track: TracksValue.h, findOutput(); the returns it sends to, the tracks whose devices' sidechains listen to it), those
+// they feed, and so on. A route back to any of them would make a loop.
 std::vector<TrackID> getTracksFedBy (const Song&, TrackID);
+
+// The same through what carries sound alone (the channels sound plays into, sends, a drum pad's own track), not the
+// sidechains: what an output or a send can't lead back to (getOutputChoices(), setSavedOutput(), addSend()), as a loop of
+// sound is never made, where one that comes back only through a sidechain is made and the sidechain goes.
+std::vector<TrackID> getTracksSoundFedBy (const Song&, TrackID);
 
 // Whether a device has a sidechain to route a track into: one of a channel's or of a container's chain, alike.
 bool hasSidechain (const Song&, DeviceID);
@@ -84,5 +89,29 @@ void forgetSidechainLoops (Song&);
 // The devices whose sidechains are loops by the same rule, of the values given (a file's song's, as the loader makes it
 // consistent: model/project/internal/SongLoader.h): its tracks and their order, its devices' own fields and its sends.
 std::vector<DeviceID> findSidechainLoopsIn (const SongTracks&, const std::vector<TrackID>& order, SongDevices, const SongSends&);
+
+// The channels whose saved outputs (Schema.h: trackOutput) close a loop of sound, of the values given (a song's, or a file's
+// as the loader makes it consistent), in the order they are let go of: while a channel's output leads back to it (through
+// outputs, buses, sends and drum pads' own tracks), the first such in the song's order loses it, and its sound falls back to
+// where it is (findOutput()), which may close another, until none does. Every loop of sound but one of returns sending to
+// each other holds a saved output (a bus is no folder inside itself, and a return's sound goes on only through one or a
+// send, which only a return takes in), so none of those is left; those of returns are findSendLoopsIn()'s. None for a song
+// without one.
+std::vector<TrackID> findOutputLoopsIn (const SongTracks&, const std::vector<TrackID>& order, const SongDevices&, const SongSends&);
+
+// Takes away, by that rule, the saved outputs that a change of where sound goes has made into loops (a track moved into a
+// folder, a folder made a bus or plain or ungrouped, an output taken away, which lets a channel's sound fall back to its
+// bus), then the sidechains such a change made loops (forgetSidechainLoops()). Joins the caller's undo step.
+void forgetOutputLoops (Song&);
+
+// The sends of returns that send to each other round a loop, which no edit makes (a send that would is refused) but a file or
+// a merge of two lines can (one side's Reverb sending to Delay, the other's Delay to Reverb), of the values given: while a
+// return's send reaches it again through returns' sends, the first such send in the song's order (its return's place, then
+// its own in the return's list) goes, until none does. None for a song whose returns send nowhere.
+std::vector<DeviceID> findSendLoopsIn (const SongTracks&, const std::vector<TrackID>& order, const SongSends&);
+
+// Takes those sends away, with what names them (Mixer.h: forgetWhatNamesTheGone()), as a merge, a version or a line applied
+// does (model/versions/internal/ApplySong.h: removeBrokenReferences()); how many. Joins the caller's undo step.
+int forgetSendLoops (Song&);
 
 } // namespace phazite

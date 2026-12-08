@@ -44,6 +44,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <vector>
@@ -767,7 +768,29 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
                 output != partOutputs.end() && usedPartOutputs.contains (output->first))
                 inputs.push_back ({ places[channel.padSource], nullptr, false, nullptr, output->second });
 
-        addInputs (*plan, strip, std::move (inputs));
+        // A bus or a return adds them up before its devices; a track others play into (Schema.h: trackOutput), after its own
+        // sound (its instrument's or its instrument container's, its clips', what it hears live) and before its effects, its
+        // own sound held back to meet the latest of them (Plan::Strip::inputsAt, ownSoundDelay: keyed by the strip's ID and
+        // ownSound, which no other path has, and never a path that comes or goes, as a device's own sound held back isn't).
+        const auto addsAfterOwnSound =
+            channel.value.holdsClips()
+            && std::any_of (inputs.begin(), inputs.end(), [] (const engine::Plan::Input& input) { return input.part == nullptr; });
+        std::function<void()> ownSoundDone;
+
+        if (addsAfterOwnSound)
+        {
+            ownSoundDone = [this, &plan, &strip, &inputs]
+            {
+                const auto ownLatency = strip.latency;
+                strip.inputsAt = (int) strip.devices.size();
+                addInputs (*plan, strip, std::move (inputs));
+                strip.ownSoundDelay = getDelay ({ strip.id, ownSound }, strip.latency - ownLatency, std::nullopt, {}, false);
+            };
+        }
+        else
+        {
+            addInputs (*plan, strip, std::move (inputs));
+        }
 
         // A frozen track plays its frozen file, through the devices after its freeze point; any other its clips.
         auto frozen = false;
@@ -784,7 +807,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
         }
 
         const auto* only = of.has_value() && channel.id == of->channel && of->devices.has_value() ? &*of->devices : nullptr;
-        const auto deviceIDs = addDevices (*plan, places, channel, strip, channel.value, frozen, only);
+        const auto deviceIDs = addDevices (*plan, places, channel, strip, channel.value, frozen, only, ownSoundDone);
 
         if (live.has_value() && ! strip.hasInstrument && channel.value.holdsClips())
             strip.inputChannels = getHeardInput (channel.value);
@@ -1081,9 +1104,22 @@ std::shared_ptr<engine::DeviceNode> SongPlayer::getPluginDevice (const DeviceVal
 
 std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std::map<std::int64_t, int>& places, const ChannelInfo& channel,
                                                   engine::Plan::Strip& strip, const TrackValue& channelState, bool skipFrozen,
-                                                  const std::set<std::int64_t>* only)
+                                                  const std::set<std::int64_t>* only, const std::function<void()>& ownSoundDone)
 {
     std::vector<std::int64_t> ids;
+
+    // Where the strip's own sound is whole, once: before the first of its devices that isn't its instrument (or its instrument
+    // container), of those it plays, or after them all.
+    auto ownSoundPending = ownSoundDone != nullptr;
+    auto atTop = true;
+    const auto ownSoundBefore = [&] (bool isInstrument)
+    {
+        if (ownSoundPending && atTop && (! strip.devices.empty() || ! isInstrument))
+        {
+            ownSoundPending = false;
+            ownSoundDone();
+        }
+    };
 
     // While Low Latency is on, a device that looks ahead lets the sound through as it comes (PlaybackHost.h).
     const auto lowLatencyLimit = toWhole<int> (lowLatencyLimitSeconds * preparedRate);
@@ -1109,6 +1145,8 @@ std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std:
 
         if (lowLatency && latency > lowLatencyLimit)
             return;
+
+        ownSoundBefore (node->getDeviceInfo().kind == devices::DeviceKind::instrument);
 
         if (strip.devices.empty() && node->getDeviceInfo().kind == devices::DeviceKind::instrument)
             strip.hasInstrument = true;
@@ -1200,10 +1238,20 @@ std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std:
                               return;
 
                           if (isDeviceForm (deviceState))
+                          {
                               add (deviceState);
+                          }
                           else if (deviceState.form == DeviceValue::Form::container && ! deviceState.off && ! isFrozen (deviceState))
+                          {
+                              ownSoundBefore (deviceState.instrument);
+                              atTop = false;
                               addContainer (strip, deviceState, all, add);
+                              atTop = true;
+                          }
                       });
+
+    if (ownSoundPending)
+        ownSoundDone();
 
     return ids;
 }
@@ -1365,7 +1413,8 @@ engine::ChainState* SongPlayer::findChain (std::int64_t id) const
 
 std::vector<SongPlayer::ChannelInfo> SongPlayer::getChannels (const SongTracks& songTracks, const SongSends& songSends) const
 {
-    // Each track's, bus's and return's: where it goes (the bus it is in, or the master), and what it takes in.
+    // Each track's, bus's and return's: where it goes (the channel it plays into, a track or the bus it is in, or the master:
+    // TracksValue.h, findOutput()), and what it takes in.
     std::vector<ChannelInfo> infos;
     const auto& all = getDevicesValue (song);
 
@@ -1380,11 +1429,8 @@ std::vector<SongPlayer::ChannelInfo> SongPlayer::getChannels (const SongTracks& 
         info.value = *value;
         info.id = getChannelKey (*value);
 
-        if (! value->isReturn())
-            for (const auto* parent = songTracks.tracks.find (value->parent.getRaw()); parent != nullptr && info.output == 0;
-                 parent = songTracks.tracks.find (parent->parent.getRaw()))
-                if (parent->fader.isValid())
-                    info.output = getChannelKey (*parent);
+        if (const auto* output = songTracks.tracks.find (findOutput (songTracks, *value).getRaw()))
+            info.output = getChannelKey (*output);
 
         if (const auto* list = songSends.tracks.find ((std::uint64_t) info.id))
             for (const auto sendID : *list)
@@ -1408,7 +1454,7 @@ std::vector<SongPlayer::ChannelInfo> SongPlayer::getChannels (const SongTracks& 
 
         for (const auto& other : infos)
         {
-            if (other.output == info.id && ! isReturn)
+            if (other.output == info.id)
                 info.needs.push_back (other.id);
 
             if (isReturn)
@@ -1600,6 +1646,8 @@ void SongPlayer::finishRings (engine::Plan& plan)
             for (auto& input : strip.inputs)
                 take (input.delay);
 
+            take (strip.ownSoundDelay);
+
             for (auto& device : strip.devices)
             {
                 take (device.sidechainDelay);
@@ -1742,6 +1790,10 @@ void SongPlayer::markWhatReadsLeaving (engine::Plan& plan)
             if (device.inputDelay != nullptr && holding.contains (strip.id))
                 device.inputDelay->markReadsLeaving();
         }
+
+        // So is what a track others play into holds back for them (a chain of its instrument container that left).
+        if (strip.ownSoundDelay != nullptr && holding.contains (strip.id))
+            strip.ownSoundDelay->markReadsLeaving();
 
         if (holding.contains (strip.id))
             for (auto& container : strip.containers)
@@ -2285,11 +2337,15 @@ void SongPlayer::setChannelFrom (const SongTracks& tracks, const TrackValue& cha
 
 void SongPlayer::updateAudibility()
 {
-    // A track is heard unless it is muted, or in a muted folder, or other tracks are soloed and neither it nor a folder it is
-    // in is (a return is never silenced by a solo); a pad's track, as its sampler's track is too. A render before a channel's
-    // fader (a freeze, a bounce: RenderOf) hears that channel whatever its mute switch says, and what feeds it whatever
-    // other tracks' solos say: it plays the channel alone already. From the tracks and their switches the player holds
-    // (heldTracks: never the song's, as this runs as the song's values tell a track muted or soloed, takeTrackSwitches()).
+    // A track is heard unless it is muted, or something that covers it is (a folder it is in, a channel its sound plays
+    // into: model/base/internal/TracksValue.h: ChannelsCovering), or other tracks are soloed and no solo keeps it heard
+    // (its own, a covering channel's, or one whose sound it carries, its own sound cut then: TracksValue.h,
+    // SongRouting; a return is never silenced by a solo); a pad's track, as its sampler's track is too. The one notion
+    // the mixer shows too (model/arrangement/internal/Tracks.h: isTrackMuted(), isSilencedBySolo()). A render before a
+    // channel's fader (a freeze, a bounce: RenderOf) hears that channel whatever its mute switch says, and what feeds
+    // it whatever other tracks' solos say: it plays the channel alone already. From the tracks and their switches the
+    // player holds (heldTracks: never the song's, as this runs as the song's values tell a track muted or soloed,
+    // takeTrackSwitches()).
     const auto& tracks = heldTracks->tracks;
     const auto& held = heldTracks->switches;
     const auto beforeFader = rendered.has_value() && rendered->beforeFader;
@@ -2305,18 +2361,6 @@ void SongPlayer::updateAudibility()
                            && std::any_of (tracks.tracks.begin(), tracks.tracks.end(),
                                            [&isOn, &held] (const auto& entry) { return isOn (held.solos, entry.second); });
 
-    // A bus carries a soloed track in it. A lambda handed itself, not a std::function that holds it, which would allocate
-    // on libstdc++ for its references.
-    const auto holdsSoloed = [&tracks, &held, &isOn, &findHeld] (const auto& self, TrackID folder) -> bool
-    {
-        if (const auto* list = tracks.findList (folder))
-            for (const auto id : *list)
-                if (const auto* child = findHeld (id); child != nullptr && (isOn (held.solos, *child) || self (self, id)))
-                    return true;
-
-        return false;
-    };
-
     // What the song's sidechains listen to, the master's and those in containers too, from the devices the player holds
     // (heldDevices: never the song's).
     std::set<std::int64_t> keys;
@@ -2327,75 +2371,80 @@ void SongPlayer::updateAudibility()
 
     // A pad's track goes with its sampler's track, whose mute and solo cover its pads on tracks of their own (its sampler's
     // channel as the player holds it; none on the master).
-    const auto getSamplerTrack = [this, &findHeld] (const TrackValue& pad) -> const TrackValue*
+    const SamplerOf samplerOf = [this] (const TrackValue& pad)
     {
         const auto found = heldDevices.find (pad.padDevice.getRaw());
-        return found != heldDevices.end() && found->second.channel != 0
-                   ? findHeld (TrackID::fromRaw ((std::uint64_t) found->second.channel))
-                   : nullptr;
+        return found != heldDevices.end() && found->second.channel != 0 ? TrackID::fromRaw ((std::uint64_t) found->second.channel)
+                                                                        : TrackID();
     };
 
-    // Whether a track is muted or soloed, by its own switches or a folder's it is in.
-    struct Switches
+    // What covers a track (model/base/internal/TracksValue.h: ChannelsCovering), worked out as it is asked, allocating nothing
+    // (a mute's click asks it of every track).
+    const auto getCovering = [&tracks, &samplerOf] (const TrackValue& track) { return ChannelsCovering (tracks, track.id, samplerOf); };
+    const auto isSoloedID = [&isOn, &held, &findHeld] (TrackID each)
     {
-        bool muted = false, soloed = false;
+        const auto* value = findHeld (each);
+        return value != nullptr && isOn (held.solos, *value);
     };
 
-    const auto getSwitches = [&] (const TrackValue& track)
+    // Whether a solo keeps a track heard (TracksValue.h: SongRouting, the same rule, of the tracks the player holds): a
+    // channel that covers it is soloed, or it carries a soloed channel's or a return's sound (it covers that one), as
+    // the master does. Those carried, sorted, only while something is soloed (no list made otherwise: an empty one
+    // allocates in MSVC's Debug build).
+    std::optional<std::vector<std::uint64_t>> carried;
+
+    if (anySoloed)
     {
-        Switches switches;
-        const auto addFrom = [&] (const TrackValue* from)
-        {
-            for (const auto* each = from; each != nullptr; each = findHeld (each->parent))
+        carried.emplace();
+
+        for (const auto& entry : tracks.tracks)
+            if (entry.second.isReturn() || isOn (held.solos, entry.second))
             {
-                switches.muted = switches.muted || isOn (held.mutes, *each);
-                switches.soloed = switches.soloed || isOn (held.solos, *each);
+                // What its sound passes through: never a pad's sampler's track (none given).
+                const ChannelsCovering covering (tracks, entry.second.id, {});
+
+                for (size_t i = 0; i < covering.size(); ++i)
+                    carried->push_back (covering[i].getRaw());
             }
-        };
 
-        addFrom (&track);
+        std::sort (carried->begin(), carried->end());
+    }
 
-        if (track.pad.has_value())
-            addFrom (getSamplerTrack (track));
-
-        return switches;
+    const auto isKept = [&] (const TrackValue& track)
+    {
+        return (carried.has_value() && std::binary_search (carried->begin(), carried->end(), track.id.getRaw()))
+               || getCovering (track).any (isSoloedID);
     };
 
+    // Whether a mute in a track's covering is on, but for those that cover the channel given too (the channel a track plays
+    // on into: its own mute, and what covers it, don't count).
+    const auto isMutedBelow = [&] (const TrackValue& track, const TrackValue* below)
+    {
+        const auto belowCovering = below != nullptr ? std::optional (getCovering (*below)) : std::nullopt;
+        return getCovering (track).any (
+            [&] (TrackID each)
+            {
+                const auto* value = findHeld (each);
+                return value != nullptr && isOn (held.mutes, *value) && ! (belowCovering.has_value() && belowCovering->contains (each));
+            });
+    };
+
+    const auto isMuted = [&] (const TrackValue& track) { return isMutedBelow (track, nullptr); };
     const auto isRendered = [&] (const TrackValue& track) { return beforeFader && (std::int64_t) track.id.getRaw() == rendered->channel; };
     const auto isSoloedOut = [&] (const TrackValue& track)
-    {
-        const auto soloed = getSwitches (track).soloed || (track.isFolder() && holdsSoloed (holdsSoloed, track.id));
-        return ! isRendered (track) && anySoloed && ! soloed && ! track.isReturn();
-    };
-    const auto isHeard = [&] (const TrackValue& track)
-    { return isRendered (track) || (! getSwitches (track).muted && ! isSoloedOut (track)); };
+    { return ! isRendered (track) && anySoloed && ! track.isReturn() && ! isKept (track); };
+    const auto isHeard = [&] (const TrackValue& track) { return isRendered (track) || (! isMuted (track) && ! isSoloedOut (track)); };
 
     // A return that is soloed hears what is sent to it, from tracks its solo silences too, as a soloed return does in
     // Ableton Live, Logic Pro and Cubase: else soloing a return, to hear an effect alone, would play silence.
     const auto isSoloedReturn = [&] (std::int64_t id)
     {
         const auto* target = findHeld (TrackID::fromRaw ((std::uint64_t) id));
-        return target != nullptr && target->isReturn() && getSwitches (*target).soloed && isHeard (*target);
-    };
 
-    // Whether a track is a folder a bus is in, or the bus.
-    const auto isAboveOrIs = [&findHeld] (const TrackValue& track, const TrackValue& bus)
-    {
-        for (const auto* each = &bus; each != nullptr; each = findHeld (each->parent))
-            if (each->id == track.id)
-                return true;
+        if (target == nullptr || ! target->isReturn() || ! isHeard (*target))
+            return false;
 
-        return false;
-    };
-
-    // Whether a track, or a folder it is in, is muted below a bus: the bus's own mute, and its folders', don't count.
-    const auto isMutedBelow = [&] (const TrackValue* track, const TrackValue& bus)
-    {
-        for (const auto* each = track; each != nullptr && ! isAboveOrIs (*each, bus); each = findHeld (each->parent))
-            if (isOn (held.mutes, *each))
-                return true;
-
-        return false;
+        return getCovering (*target).any (isSoloedID);
     };
 
     // Whether a send of a channel goes on. Mute silences a channel's output only (the owner's decision;
@@ -2406,7 +2455,7 @@ void SongPlayer::updateAudibility()
     {
         const auto heard = isHeard (track);
         return heard || (send.preFader && ! isSoloedOut (track))
-               || (! heard && ! getSwitches (track).muted && isSoloedReturn ((std::int64_t) send.to.getRaw()));
+               || (! heard && ! isMuted (track) && isSoloedReturn ((std::int64_t) send.to.getRaw()));
     };
 
     // A track's sends, by its ID, as the player holds them (heldSends: never the song's), each in turn until `each` returns
@@ -2421,25 +2470,29 @@ void SongPlayer::updateAudibility()
         return false;
     };
 
-    // Whether something still listens to a bus that isn't heard: a sidechain keyed from it, or a send of it that goes on
+    // Whether something still listens to a channel that isn't heard: a sidechain keyed from it, or a send of it that goes on
     // (one before its fader, while it is muted).
-    const auto isListenedTo = [&] (const TrackValue& bus)
+    const auto isListenedTo = [&] (const TrackValue& channel)
     {
-        return keys.contains ((std::int64_t) bus.id.getRaw())
-               || anySendOf (bus, [&] (const SendValue& send) { return sendGoesOn (bus, send); });
+        return keys.contains ((std::int64_t) channel.id.getRaw())
+               || anySendOf (channel, [&] (const SendValue& send) { return sendGoesOn (channel, send); });
     };
 
-    // A track that isn't heard plays on into a bus that something still listens to while that bus isn't heard either
-    // (soloed out, or muted: a muted bus feeds its key, as a muted track does, and its sends before its fader), unless it is
-    // muted below the bus, a pad on a track of its own by its sampler's track too (known bug 18): the bus's own mute or solo
-    // silences it after the bus has taken it in, and what else it sends, after its fader, is silent meanwhile. A bus that
-    // is heard plays its tracks as they are heard, so a track soloed in it plays alone (the owner, 2026-11-13: soloing a
-    // drum in the Drums bus played the bus's other drums).
+    // A track that isn't heard plays on into a channel downstream (a bus, or a track it plays into: findOutput(), to the
+    // master) that something still listens to while that one isn't heard either (soloed out, or muted: a muted bus feeds its
+    // key, as a muted track does, and its sends before its fader), unless it is muted below that one, a pad on a track of its
+    // own by its sampler's track too (known bug 18): that one's own mute or solo, and what covers it, silences it after it has
+    // taken it in, and what else it sends, after its fader, is silent meanwhile. A bus that is heard plays its tracks as they
+    // are heard, so a track soloed in it plays alone (the owner, 2026-11-13: soloing a drum in the Drums bus played the bus's
+    // other drums).
     const auto playsForListener = [&] (const TrackValue& track)
     {
-        for (const auto* bus = findHeld (track.parent); bus != nullptr; bus = findHeld (bus->parent))
-            if (! isHeard (*bus) && isListenedTo (*bus))
-                return ! isMutedBelow (&track, *bus) && ! (track.pad.has_value() && isMutedBelow (getSamplerTrack (track), *bus));
+        auto steps = tracks.tracks.size(); // a loop never reaches the plan (Sidechain.h: findOutputLoopsIn()), and this ends anyway
+
+        for (const auto* next = findHeld (findOutput (tracks, track)); next != nullptr && steps-- > 0;
+             next = findHeld (findOutput (tracks, *next)))
+            if (! isHeard (*next) && isListenedTo (*next))
+                return ! isMutedBelow (track, next);
 
         return false;
     };
@@ -2463,6 +2516,15 @@ void SongPlayer::updateAudibility()
                    });
 
         strip->getChannel().setAudible (isHeard (track) || playsForListener (track));
+
+        // A track kept heard only as it carries what a solo keeps (it covers a soloed channel or a return, and no channel
+        // that covers it is soloed): what comes into it plays, its own sound is cut ahead of that, its instrument playing on
+        // underneath as a muted track's does (TracksValue.h: SongRouting's carriers, the mixer's same rule). A render of
+        // the track itself hears all of it.
+        const auto carries = carried.has_value() && ! isRendered (track) && track.kind == TrackValue::Kind::track
+                             && std::binary_search (carried->begin(), carried->end(), track.id.getRaw())
+                             && ! getCovering (track).any (isSoloedID);
+        strip->getChannel().setOwnSoundAudible (! carries);
     }
 }
 

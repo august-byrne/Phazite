@@ -231,6 +231,8 @@ TEST_CASE ("Performance gate: each edit gives the engine one plan, however many 
         { "a track's volume set by hand", [&] { s.setVolume (track, -6.0f); }, 0 },
         { "a track's pan set by hand", [&] { s.setPan (track, 0.25f); }, 0 },
         { "a track muted", [&] { phazite::toggleMute (s.context, track); }, 0 },
+        { "a track soloed", [&] { phazite::toggleSolo (s.context, track); }, 0 },
+        { "its solo taken off", [&] { phazite::toggleSolo (s.context, track); }, 0 },
         { "a clip selected", [&] { s.select (clip); }, 0 },
         { "the playhead moved", [&] { phazite::movePlayhead (song, at (8.0)); }, 0 },
         { "the project saved", [&] { REQUIRE (s.getProject().save().wasOk()); }, 0 },
@@ -546,6 +548,8 @@ std::int64_t countRingSamples (const phazite::engine::Plan& plan)
 
         for (const auto& input : strip.inputs)
             add (input.delay);
+
+        add (strip.ownSoundDelay);
 
         for (const auto& device : strip.devices)
         {
@@ -5509,6 +5513,41 @@ TEST_CASE ("Performance gate: a mute's click, a row's height drag event and a la
         CHECK (*allocations <= bounds.at (what));
         CHECK (*few.allocations.at (what) <= bounds.at (what));
     }
+}
+
+TEST_CASE ("Performance gate: every strip's channel and switches read after an edit on a song of 200 tracks work out where sound "
+           "goes once, soloed too")
+{
+    // What each strip reads of its channel as the song changes (ui/mixer/ChannelStrip.cpp: readShown(): getChannel()'s what
+    // plays into it, getMuteSolo()'s solo): read of one map of where sound goes, worked out once for each change of the
+    // tracks, their solos and the devices (TracksValue.h: SongRouting; countChannelsRouted() counts the channels it looks
+    // at), never a walk of every track for each strip.
+    phazite::test::TestSong s;
+    auto& song = getSong (s);
+    const auto tracks = phazite::ensureTracks (song, 200);
+    REQUIRE (phazite::setSavedOutput (song, tracks[3], tracks[7]));
+
+    const auto readEveryStrip = [&]
+    {
+        const auto before = phazite::countChannelsRouted();
+
+        for (const auto track : phazite::getTrackIDs (song))
+        {
+            CHECK (phazite::getChannel (s.context, track).has_value());
+            CHECK (phazite::getMuteSolo (s.context, track).has_value());
+        }
+
+        return phazite::countChannelsRouted() - before;
+    };
+
+    phazite::renameTrack (song, tracks[0], "Renamed");
+    const auto plain = readEveryStrip();
+    phazite::toggleSolo (s.context, tracks[3]);
+    const auto soloed = readEveryStrip();
+    MESSAGE ("Channels looked at to read 200 strips: " << plain << ", with one track soloed " << soloed);
+    CHECK (plain <= 2 * tracks.size());
+    CHECK (soloed <= 2 * tracks.size());
+    CHECK (phazite::getChannel (s.context, tracks[7])->playingIn.size() == 1);
 }
 
 TEST_CASE ("Performance gate: a song of 200 tracks opened reads each track and the master once as it takes its values")

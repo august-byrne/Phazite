@@ -121,16 +121,13 @@ namespace
             return false;
         }
 
-        if (isFolder (song, channel))
-        {
-            for (const auto inside : getTracksInFolder (song, channel))
-                if (hasClips (song, inside))
-                    return true;
+        // Its clips, or something to play of a channel that plays into it (a bus's tracks, a track's or a return's whose
+        // output it is: Mixer.h, getChannelsPlayingInto()), which never comes back to it.
+        if (hasClips (song, channel))
+            return true;
 
-            return false;
-        }
-
-        return hasClips (song, channel);
+        const auto into = getChannelsPlayingInto (song, channel);
+        return std::any_of (into.begin(), into.end(), [&song] (TrackID from) { return hasSomethingToPlay (song, from); });
     }
 
     // Reports on the message thread, unless the export that asked has gone by then: its owner, alive while this is
@@ -277,7 +274,8 @@ std::vector<TrackID> getStemChannels (const Song& song)
         const auto isPlainFolder = isFolder (song, track) && ! isBus (song, track);
         const auto isPlayed = ! isTrackMuted (song, track, true) && ! isSilencedBySolo (song, track);
 
-        if (! getOutputBus (song, track).isValid() && ! isPlainFolder && isPlayed && hasSomethingToPlay (song, track))
+        // Each channel that plays into the master (not into a bus or a track: Mixer.h, getOutput()), with what plays into it.
+        if (! getOutput (song, track).isValid() && ! isPlainFolder && isPlayed && hasSomethingToPlay (song, track))
             stems.push_back (track);
     }
 

@@ -14,8 +14,9 @@ It is where levels are set, devices are listed and added, and sound is routed, t
 | Effect slots, moved by dragging | Built | Within a channel; not from one channel to another |
 | Send knobs, pre or post fader | Built | |
 | Returns, made with their send in one step | Built | |
-| Output to the master or a bus | Built | |
-| Output to any track, or to several | Declined | One output per track; sends do the rest |
+| Output to the master, a bus or any track | Built | A return's too |
+| Sends from a bus | Built | |
+| Output to several channels at once | Declined | One output per channel; sends do the rest |
 | Folders as buses, or plain | Built | |
 | One switch for mute and solo | Built | |
 | Fader in decibels with a scale; meter on the same scale | Built | |
@@ -49,8 +50,8 @@ plug-in's own window opens too.
 
 A strip reads as the sound goes.
 
-1. **The name,** and under it what the channel is and what feeds it: "Bus: mixes its tracks", or "Return, from Lead,
-   Pad". At the name's right, the track's switch for mute and solo, and its arm switch while it records audio. A
+1. **The name,** and under it what the channel is and what feeds it: "Bus: mixes its tracks", "Return, from Lead,
+   Pad", or, for a track others play into, "Track, from Lead, Pad". At the name's right, the track's switch for mute and solo, and its arm switch while it records audio. A
    folder has its **Bus** switch here.
 2. **The instrument** (tracks only): the device that turns the track's notes into sound, in a slot of its own above
    the effects. A track with notes and no instrument asks for one ("Choose instrument", tinted). Its menu lists
@@ -58,9 +59,9 @@ A strip reads as the sound goes.
    its sound.
 3. **Effects,** each a slot of one line: its on/off switch and its name. The slots list the chain; the Devices view
    has the controls.
-4. **Sends:** a knob for every return the track can send to, off until first turned. Turning it makes the send, after
+4. **Sends:** a knob for every return the track or bus can send to, off until first turned. Turning it makes the send, after
    the fader, in the same undo step; once it is there it has a Pre/Post switch.
-5. **Where the sound goes:** "Out: Master", or the bus the track is in.
+5. **Where the sound goes:** "Out: Master", the bus the channel is in, or the track it plays into.
 6. **Pan, fader and meter.** The fader is as tall in every strip, however many devices and sends are above it; those
    scroll in the room that is left.
 7. **A CPU bar** along the bottom: how much of each block's time the strip's devices take, in the warning colour above
@@ -75,10 +76,12 @@ A strip reads as the sound goes.
 | Drag an effect's name up or down | Moves it in the chain; a line shows where it goes |
 | + Effect | Lists effects only; on a track whose notes have no instrument, it offers the instrument first |
 | + Send | Makes a new return with a send to it, with an effect or empty |
-| Click Out | Offers the master, the buses, and New Bus from the Selected Tracks |
+| Click Out | Offers the master, the buses, then under Tracks every track (one whose sound would come back greyed, with why), and New Bus from the Selected Tracks (not on a return) |
 | Drop a device or a preset from the browser | Adds it to the channel |
 
-Choosing a bus in the Out menu moves the track into that folder, as the playlist then shows it.
+Choosing a bus in the Out menu moves the track or bus into that folder, as the playlist then shows it. Choosing a track
+plays the channel's sound into it from where the channel is ([Into a track](#into-a-track)). A return has an Out too:
+the master, a bus or a track, a setting of its own, as a return goes in no folder.
 
 ### The fader, its scale and the meter
 
@@ -117,13 +120,23 @@ One small switch, a light, in a track's playlist header, its mixer strip and the
 - A track that another track's solo silences sends nothing, before the fader or after, but to a return that is
   soloed; it plays on underneath too.
 - Muting a bus silences its output only: its tracks go on playing into it while something still listens to it (a
-  sidechain keyed from it, or a send of it that goes on), and what else they send, after their faders, is silent with
-  the bus. (A bus has no sends of its own in Phazite: Add Send refuses one, so in practice that is its key.)
+  sidechain keyed from it, or a send of it before its fader), and what else they send, after their faders, is silent
+  with the bus. A track others play into mutes the same way: what plays into it is silent with it.
 - A muted track still costs its CPU live: Freeze is what frees it (Bounce in Place freezes the original it mutes).
   A render (an export, a stem, a freeze, a bounce) leaves out what it can't hear, so a muted track that feeds nothing
   heard costs it nothing.
 - A solo never changes the mute switches.
-- Soloing a folder solos its tracks, and soloing a track in a bus keeps the bus audible.
+- Soloing a folder solos its tracks, and soloing a track in a bus keeps the bus audible. A channel that plays into a
+  track is to it as a bus's track is to its bus. A channel kept heard only because it carries what is kept (the
+  track a soloed track plays into, or one a return plays into, under any solo) plays what comes into it, not its own
+  sound: solo Lead, which plays into Fed, and you hear Lead alone through Fed's effects and fader, Fed's own
+  instrument and clips silent. Its strip shows it as a bus holding a soloed track does: neither ringed nor faint. Its
+  own sound is cut ahead of what comes in, with the mute's 5 ms fade, and its instrument plays on underneath, as a
+  muted track's does, so its notes and tails are there when the solo ends. Soloing a channel hears everything that
+  flows into it, its own sound too: soloing Fed keeps Lead heard, and a return that plays into Fed with what sends to
+  that return, as soloing the return does. What plays and the faint lights follow one rule.
+- While a carrier's own sound is cut, everything after the cut hears only what comes in: its sends, before the fader
+  and after, a sidechain keyed from it, its meter and its modulators.
 - Returns are solo-safe: soloing a track keeps its reverb audible.
 - Neither mute nor solo is an undo step.
 - Mute Track and Solo Track are commands too, in the track's right-click menu and the Edit menu, for the keyboard and
@@ -132,7 +145,10 @@ One small switch, a light, in a track's playlist header, its mixer strip and the
 ## Returns and sends
 
 - A return holds effects that several tracks share.
-- A new return with an effect comes in one step: the return, named after the effect, and a send to it from the track.
+- A new return with an effect comes in one step: the return, named after the effect, and a send to it from the track
+  or bus.
+- A bus sends as a track does: its sends are copied with it and go with it.
+- A return plays into the master, a bus or a track, as its Out says.
   One of Phazite's reverbs on a return gives only its wet sound.
 - **A send gives the return a copy.** The track still plays through its own Out, and the return's effect plays
   alongside it. To run several tracks' whole sound through one effect, they go into a bus instead. The tooltips of the
@@ -152,11 +168,35 @@ One small switch, a light, in a track's playlist header, its mixer strip and the
   volumes.
 - A plain folder becomes a bus again when it gets an effect, and a folder whose switch is off turns plain again when
   its last effect goes. A bus that holds an effect cannot be made plain by its switch.
-- New Bus from the Selected Tracks, in the Out menu, puts the selected tracks into a new folder.
+- New Bus from the Selected Tracks, in the Out menu, puts the selected tracks into a new folder, which they play
+  into: a saved Out of theirs (into a track) goes, in the same undo step.
+- Made plain, a folder loses its sends, and what played into it by its Out (a return, a track elsewhere) goes where it
+  is, in the same undo step.
+
+## Into a track
+
+- A track, a bus or a return can play into any track: its Out names the track, and it stays where it is in the
+  playlist. The track adds what comes in to its own sound before its effects, so its effects, fader and sends take
+  both; its own sound waits for what comes in late (delay compensation), the same on one thread or many. A plug-in
+  instrument on it plays its notes first, from silence, and the track adds what comes in after it.
+- No choice makes sound come back to where it began: the Out menu greys such a track, with why ("its sound goes into
+  Lead"). A change elsewhere that would close a loop (a track moved into a bus) takes away the Out that closes it, in
+  the same undo step, and a sidechain that a new Out makes a loop goes, as others do (below). A project that opens
+  with a loop loses the first such Out in the song's order; one whose returns send to each other round a loop loses
+  the first such send, and so does a merge or a restored version that makes one.
+- Deleting a track sends what played into it where it is. Duplicate keeps a track's Out; a copy made together with the
+  track it plays into plays into that track's copy. A track preset leaves the Out out. Bounce in Place gives the
+  new track the original's Out, and a drum pad given a track of its own takes its sampler's track's Out as it is made (a
+  later change of that Out doesn't move the pad's track).
+- Freeze and Bounce in Place refuse a track others play into, saying which: what comes in would be frozen into it.
+  An export's stem of such a track is all that plays into it with its own sound, as a bus's stem is; one in a bus (or
+  playing into another track) has no stem of its own, and is in the stem of the channel its sound reaches the master
+  through, with all that plays into it. A channel that plays into another has none either.
 
 ## Routing shows on selection
 
-Selecting a channel outlines the channels it feeds (the returns it sends to, the bus it is in), the ones that feed it,
+Selecting a channel outlines the channels it feeds (the returns it sends to, the bus or track it plays into), the ones
+that feed it,
 and those its sidechains link it to, either way round: a kick outlines the bass that ducks under it, and the bass the
 kick. There is no routing view and there are no cables.
 
@@ -179,7 +219,7 @@ through it.
   folder is greyed too, with why.
 - Choosing a source turns the sidechain on, in one undo step. There is no switch of its own and no routing to set up.
 - A change that would make a sidechain a loop (a track moved into the bus it listens to, a send to the return it
-  listens to), deleting the source, or making a source folder plain turns that sidechain off in the same undo step.
+  listens to, an Out into the track it listens to), deleting the source, or making a source folder plain turns that sidechain off in the same undo step.
 - In the mixer, a slot whose device listens to a track has a stripe of that track's colour down its left, and its
   tooltip names the track. A container's slot has the stripe of the first of its devices that listens to a track.
 - A device in a container has a sidechain as one on its channel has: the same picker, the same loops refused, kept
@@ -219,7 +259,8 @@ the audio thread, the true peak by ITU-R BS.1770's filter. It measures the maste
 - Routing is set on the strips and shown from the selection; the routing view with cables was removed, because every
   DAW compared puts everyday routing on the strip.
 - A sidechain is chosen inside the device, in one step, under the word Sidechain; "Key" reads as the musical key.
-- One output per track; sending one channel to several is done with sends.
+- One output per channel, to the master, a bus or any track; sending one channel to several is done with sends. An
+  output to any track came with the plan's step for bands and larger mixes (roadmap S7.4).
 - Faders work in decibels on one curve, with 0 dB at about three quarters of the travel, and the meter reads on the
   fader's scale.
 - Pan is constant power with 0 dB in the middle, as Ableton Live's and Logic Pro's default.
@@ -227,7 +268,7 @@ the audio thread, the true peak by ITU-R BS.1770's filter. It measures the maste
 ## Not built
 
 - A routing view with cables: Declined.
-- An output to any track, or to several at once: Declined; sends do it.
+- An output to several channels at once: Declined; sends do it.
 
 ## In the code
 

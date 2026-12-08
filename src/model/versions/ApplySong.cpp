@@ -3208,12 +3208,25 @@ int removeBrokenReferences (Song& song)
         return (int) std::count_if (devices.begin(), devices.end(), [] (const auto& each) { return each.second.sidechain.isValid(); });
     };
 
-    const auto sendsBefore = countSends();
-    forgetWhatNamesTheGone (song);
-    const auto sidechainsBefore = countSidechains();
-    forgetSidechainLoops (song);
+    // The channels' saved outputs (Schema.h: trackOutput), which one naming what is gone or another kind of channel loses,
+    // and one that two lines' changes make into a loop of sound (Sidechain.h: forgetOutputLoops(), the sidechains' after).
+    const auto countOutputs = [&song]
+    {
+        const auto& tracks = getTracksValue (song).tracks;
+        return (int) std::count_if (tracks.begin(), tracks.end(), [] (const auto& each) { return each.second.output.isValid(); });
+    };
 
-    return (int) (modulations + sidechains.size()) + sendsBefore - countSends() + sidechainsBefore - countSidechains();
+    // And returns sending to each other round a loop, which two lines' sends make together too (Sidechain.h: forgetSendLoops(),
+    // which takes what names the sends it takes away), counted with the sends.
+    const auto sendsBefore = countSends();
+    const auto outputsBefore = countOutputs();
+    forgetWhatNamesTheGone (song);
+    forgetSendLoops (song);
+    const auto sidechainsBefore = countSidechains();
+    forgetOutputLoops (song);
+
+    return (int) (modulations + sidechains.size()) + sendsBefore - countSends() + sidechainsBefore - countSidechains() + outputsBefore
+           - countOutputs();
 }
 
 std::uint64_t countDeviceStorePassWrites() noexcept

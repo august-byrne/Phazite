@@ -195,9 +195,9 @@ TEST_CASE ("Sends value: the golden project's sends, read and written, are the s
                       }
                   });
 
-    CHECK (count == 2);
+    CHECK (count == 3); // two tracks' and a bus's
     const auto all = phazite::readSendsValue (file);
-    CHECK (all.sends.size() == 2);
+    CHECK (all.sends.size() == 3);
     CHECK (phazite::holdsItsLists (all));
 
     // Opened as a song, written whole with every send put back as its value writes it: the same text, twice.

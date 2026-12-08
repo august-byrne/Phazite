@@ -681,16 +681,19 @@ namespace
             if (! nameEditor.hasKeyboardFocus (true))
                 nameEditor.setText (channel->name, juce::dontSendNotification);
 
-            kindLabel.setText (describeKind (channel->kind), juce::dontSendNotification);
+            // A track others play into says which, as its strip does ("Track, from Lead, Pad").
+            const auto comingIn = strip::describeComingIn (channel);
+            kindLabel.setText (comingIn.isNotEmpty() ? comingIn : describeKind (channel->kind), juce::dontSendNotification);
             outputButton.setButtonText (channel->kind == ChannelKind::plainFolder ? juce::String ("No sound of its own")
-                                        : channel->outputBus.isNotEmpty()         ? channel->outputBus
+                                        : channel->output.isNotEmpty()            ? channel->output
                                                                                   : juce::String ("Master"));
 
-            // A track or a bus chooses where its sound goes; a return goes to the master, and a plain folder has no sound.
+            // A track, a bus or a return chooses where its sound goes; a plain folder has no sound.
             const auto chooses = channel->kind != ChannelKind::plainFolder && canChooseOutput (context, track);
             outputButton.setEnabled (chooses);
-            outputButton.setTooltip (chooses ? "Where the sound goes: to the master, which you hear, or into a bus, which the track "
-                                               "goes into as a folder. Click to choose"
+            outputButton.setTooltip (chooses ? "Where the sound goes: to the master, which you hear; into a bus, which the track "
+                                               "goes into as a folder; or into another track, which adds it to its own sound before "
+                                               "its effects. Click to choose"
                                              : "Where the sound goes");
 
             // A track's instrument; or a button that asks for one while the track's notes make no sound.
@@ -723,8 +726,8 @@ namespace
 
         void refreshSends()
         {
-            // A row for every return the track can send to (tracks and returns send; folders don't).
-            const auto canSend = channel->kind == ChannelKind::track || channel->kind == ChannelKind::returnTrack;
+            // A row for every return the track can send to (tracks, buses and returns send; plain folders don't).
+            const auto canSend = strip::sendsFrom (channel);
             const auto targets = canSend ? getSendTargets (context, track) : std::vector<SendTarget>();
             const auto changed = sendRows.show (context, track, targets, *this);
             const auto& controls = sendRows.getControls();

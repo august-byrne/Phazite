@@ -63,6 +63,7 @@ Every scenario plays as the app plays: its song opened as a project, the tests' 
 | A bass ducking under a kick through a linear-phase EQ, its sound waiting for its key (`Plan::Device::inputDelay`, 2026-11-19) | 0 | 0 |
 | Edited while it plays: the EQ of a kick that keys a bass's compressor switched to Linear phase, back to Minimum and to Linear again, the bass's wait following (2026-11-19) | 0 | 0 |
 | Edited while it plays: a filter's cutoff turned by the MIDI controller linked to it, its burst kept and undone, turned again (2026-11-20) | 0 | 0 |
+| Edited while it plays: a track played into another (its own sound waiting for a limiter's look-ahead), the one playing into it soloed and then the other (its own sound cut and heard again), that one into a bus and back by Undo, a return into the bus and the bus sending to another return (S7.4, 2026-12-07) | 0 | 0 |
 | Phazite's multiband, its low band and master keyed by another track through the sidechain, its key cut, Listen on (2026-11-10) | 0 | 0 |
 | Phazite's vocoder at 40 bands, its carrier another track through the sidechain | 0 | 0 |
 | Phazite's limiter on the master, pushed 12 dB, with its meters and its trail read | 0 | 0 |

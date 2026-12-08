@@ -1721,6 +1721,16 @@
       "counted": true
     },
     {
+      "name": "output",
+      "on": [
+        "TRACK"
+      ],
+      "type": "int64",
+      "form": "idName",
+      "kind": "song",
+      "counted": true
+    },
+    {
       "name": "pad",
       "on": [
         "TRACK"

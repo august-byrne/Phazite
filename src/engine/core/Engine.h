@@ -399,6 +399,7 @@ private:
     void playContainer (const Span&, const Plan::Strip&, const Plan::Container&, float* const* channels) noexcept;
     static bool hasInstrumentContainer (const Plan::Strip&) noexcept;
     void addInput (const Plan::Strip&, float* const* channels, int offset, int numSamples) noexcept;
+    void addSum (const Span&, const Plan::Strip&, const Plan::Input&, float* const* channels) noexcept; // one it adds up
     void addNotes (const Plan::Strip&, const Plan&, int numSamples) noexcept;
 
     // The control points of a stretch of a block that modulators play on (ModulatorNode.h), the samples counted since the

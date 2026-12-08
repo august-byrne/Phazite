@@ -6,6 +6,8 @@
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <utility>
+
 namespace phazite::ui
 {
 namespace strip
@@ -25,30 +27,55 @@ namespace strip
         g.drawText (getButtonText(), getLocalBounds().withTrimmedLeft (Space::xs), juce::Justification::centredLeft, true);
     }
 
-    void showOutputMenu (ProjectContext& context, CommandBridge& commands, TrackID track, juce::Component& target)
+    juce::PopupMenu makeOutputMenu (ProjectContext& context, CommandBridge& commands, TrackID track)
     {
         juce::PopupMenu menu;
         auto& projectContext = context;
         menu.addSectionHeader ("Where the sound goes");
+        auto tracksShown = false;
 
+        // The master, the buses, then under a line the tracks it can play through; one whose sound comes back to it greyed,
+        // with why.
         for (const auto& choice : getOutputChoices (context, track))
-            menu.addItem (choice.bus.isValid() ? choice.name + " (bus)" : choice.name, true, choice.chosen,
-                          [&projectContext, track, bus = choice.bus] { setOutput (projectContext, track, bus); });
+        {
+            if (choice.kind == OutputChoice::Kind::track && ! std::exchange (tracksShown, true))
+            {
+                menu.addSeparator();
+                menu.addSectionHeader ("Tracks");
+            }
 
-        // A folder that is a bus, made of the selected tracks: this one, unless it is one of several selected.
-        menu.addSeparator();
-        menu.addItem ("New Bus from the Selected Tracks",
-                      [&projectContext, &commands, track]
-                      {
-                          auto& selection = projectContext.getSongSelection();
+            auto text = choice.kind == OutputChoice::Kind::bus ? choice.name + " (bus)" : choice.name;
 
-                          if (! selection.isSelected (track))
-                              selection.selectOnly (track);
+            if (choice.whyNot.isNotEmpty())
+                text << " (" << choice.whyNot << ")";
 
-                          commands.invoke ("track.groupIntoFolder");
-                      });
+            menu.addItem (text, choice.whyNot.isEmpty(), choice.chosen,
+                          [&projectContext, track, output = choice.channel] { setOutput (projectContext, track, output); });
+        }
 
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target));
+        // A folder that is a bus, made of the selected tracks: this one, unless it is one of several selected (not a return,
+        // which goes in no folder).
+        if (const auto channel = getChannel (context, track); channel.has_value() && channel->kind != ChannelKind::returnTrack)
+        {
+            menu.addSeparator();
+            menu.addItem ("New Bus from the Selected Tracks",
+                          [&projectContext, &commands, track]
+                          {
+                              auto& selection = projectContext.getSongSelection();
+
+                              if (! selection.isSelected (track))
+                                  selection.selectOnly (track);
+
+                              commands.invoke ("track.groupIntoFolder");
+                          });
+        }
+
+        return menu;
+    }
+
+    void showOutputMenu (ProjectContext& context, CommandBridge& commands, TrackID track, juce::Component& target)
+    {
+        makeOutputMenu (context, commands, track).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target));
     }
 
     juce::String describeOutput (const std::optional<Channel>& channel)
@@ -59,7 +86,20 @@ namespace strip
         if (channel->kind == ChannelKind::plainFolder)
             return "No sound of its own";
 
-        return "Out: " + (channel->outputBus.isNotEmpty() ? channel->outputBus : juce::String ("Master"));
+        return "Out: " + (channel->output.isNotEmpty() ? channel->output : juce::String ("Master"));
+    }
+
+    juce::String describeComingIn (const std::optional<Channel>& channel)
+    {
+        if (! channel.has_value() || channel->kind != ChannelKind::track || channel->playingIn.isEmpty())
+            return {};
+
+        return "Track, from " + channel->playingIn.joinIntoString (", ");
+    }
+
+    bool sendsFrom (const std::optional<Channel>& channel)
+    {
+        return channel.has_value() && channel->kind != ChannelKind::plainFolder;
     }
 
     juce::String describeKind (ChannelKind kind)

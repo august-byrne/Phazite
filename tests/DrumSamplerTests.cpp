@@ -1061,6 +1061,33 @@ TEST_CASE ("A drum pad on a track of its own plays there, leaving its sampler's 
     CHECK (peaks().first < 1.0e-4f);
 }
 
+TEST_CASE ("A drum pad given a track of its own plays where its sampler's track plays, into the track that one plays into too")
+{
+    // Drums into Fed (a saved output), whose fader is all the way down: the kick, played on the drums' track, is silent at
+    // the master; on a track of its own, it goes where the drums go, into Fed, and stays silent there (it played to the
+    // master before, the bounce's M1 the same way).
+    const auto song = phazite::createSong();
+    auto& model = *song;
+    const auto tracks = phazite::ensureTracks (model, 2);
+    const auto drums = tracks[0], fed = tracks[1];
+    const auto sampler = phazite::test::setOwnInstrument (model, drums, DrumSampler::typeID);
+    REQUIRE (sampler.isValid());
+    using phazite::test::at, phazite::test::lasting;
+    const auto clip = phazite::test::addMidiClip (model, drums, { at (0.0), at (4.0) }, "Beat");
+    phazite::test::addMidiNote (model, clip, 36, at (0.0), lasting (0.25), 127);
+    REQUIRE (phazite::setSavedOutput (model, drums, fed));
+    phazite::setChannelVolume (model, fed, -100.0f);
+    const auto peak = [&model] { return phazite::renderWithOwnEngine (model, 44100, 44100.0, 512).getMagnitude (0, 0, 22050); };
+    CHECK (peak() < 1.0e-4f);
+
+    const auto padTrack = phazite::givePadItsOwnTrack (model, sampler, 36);
+    REQUIRE (padTrack.isValid());
+    CHECK (phazite::getOutput (model, padTrack) == fed);
+    CHECK (peak() < 1.0e-4f);
+    phazite::undo (model);
+    CHECK_FALSE (phazite::findPadTrack (model, sampler, 36).isValid());
+}
+
 TEST_CASE ("A pad on a track of its own rings on after its sampler's own sound has ended: the sampler doesn't sleep under it")
 {
     // Played as an audio device plays it (a render never sleeps): the crash's part on an output of its own, hit once. The

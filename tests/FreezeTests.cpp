@@ -32,6 +32,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
 #include "model/modulation/internal/Modulation.h"
+#include "model/playback/internal/PlaybackSession.h"
 #include "model/playback/internal/SongPlayer.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
@@ -949,6 +950,40 @@ TEST_CASE ("Returns, buses and empty tracks aren't frozen or bounced, and say wh
     CHECK (song.host.shown == nullptr);
 }
 
+TEST_CASE ("A track others play into isn't frozen or bounced, saying which, and a frozen one unfreezes when one comes to play into it")
+{
+    // Its render would hold what plays into it, or leave it out, as a bus's would.
+    Song song;
+    auto& model = song.getSong();
+    song.freeze();
+    const auto lead = phazite::insertPlainTrack (model, TrackID());
+    REQUIRE (lead.isValid());
+    phazite::setTrackName (model, lead, "Lead");
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (phazite::isFrozen (song.context, song.bass));
+
+    // Lead into the frozen bass: unfrozen at the next turn of the message loop, in the output's own undo step.
+    phazite::setOutput (song.context, lead, song.bass);
+    REQUIRE (phazite::getOutput (model, lead) == song.bass);
+    CHECK (phazite::test::dispatchMessagesUntil ([&song] { return ! phazite::isFrozen (song.context, song.bass); }));
+    CHECK (phazite::describeUndo (&model) == juce::String ("Undo Change Output"));
+
+    CHECK (phazite::getWhyNotFreeze (song.context, song.bass) == "Bass has Lead playing into it: send them elsewhere first.");
+    CHECK (phazite::getWhyNotBounce (song.context, song.bass) == "Bass has Lead playing into it: send them elsewhere first.");
+
+    const auto pad = phazite::insertPlainTrack (model, lead); // after Lead, in the song's order
+    REQUIRE (pad.isValid());
+    phazite::setTrackName (model, pad, "Pad");
+    phazite::setOutput (song.context, pad, song.bass);
+    CHECK (phazite::getWhyNotFreeze (song.context, song.bass)
+           == "Bass has Lead and other channels playing into it: send them elsewhere first.");
+
+    // Sent elsewhere: it can be again.
+    phazite::setOutput (song.context, lead, {});
+    phazite::setOutput (song.context, pad, {});
+    CHECK (phazite::getWhyNotFreeze (song.context, song.bass).isEmpty());
+}
+
 TEST_CASE ("A freeze cancelled leaves the track as it was")
 {
     Song song;
@@ -1144,6 +1179,45 @@ std::pair<bool, size_t> getPlayed (phazite::Song& song, TrackID track)
     return { false, 0 };
 }
 } // namespace
+
+TEST_CASE ("Bounce in Place of a track that plays into another gives the new track that output, and the song sounds the same")
+{
+    // Bass into Fed, whose Stereo turns it down 12 dB; the master's level from the bounce, the same before and after, as
+    // the bounce plays before its fader with the fader and the send carried over (to the hundredth of a decibel), and into
+    // Fed: it played to the master, 12 dB louder.
+    Song song;
+    auto& model = song.getSong();
+    const auto fed = phazite::insertTrack (model, song.bass, nullptr);
+    phazite::setTrackName (model, fed, "Fed");
+    REQUIRE (phazite::test::addOwnDevice (model, fed, phazite::devices::Stereo::typeID, { { "gain", -12.0f } }).isValid());
+    REQUIRE (phazite::setSavedOutput (model, song.bass, fed));
+    model.getHistory().clear();
+
+    const auto levelOf = [&model]
+    {
+        const auto audio = phazite::renderWithOwnEngine (model, 48000 * 2, 48000.0, 256);
+        auto sum = 0.0;
+        const auto from = 4800, to = 4800 * 14;
+
+        for (int i = from; i < to; ++i)
+            sum += (double) audio.getSample (0, i) * (double) audio.getSample (0, i);
+
+        return juce::Decibels::gainToDecibels (std::sqrt (sum / (double) (to - from)));
+    };
+
+    const auto before = levelOf();
+    bounce (song);
+    const auto bounced = phazite::getTrackIDs (model)[1];
+    REQUIRE (phazite::getTrackName (model, bounced) == "Bass (Bounce)");
+    CHECK (phazite::getOutput (model, bounced) == fed);
+    CHECK (levelOf() == doctest::Approx (before).epsilon (0.001));
+
+    // One step: its Undo takes the new track and its output back.
+    phazite::undo (model);
+    CHECK (phazite::getTrackIDs (model).size() == 3);
+    CHECK (phazite::getOutput (model, song.bass) == fed);
+    phazite::test::checkSong (model);
+}
 
 TEST_CASE ("Bounce in Place's freeze is kept across a save, holds a track's containers, and isn't brought back without its file")
 {

@@ -296,6 +296,12 @@ inline const Property<juce::String> trackInput { "input", on (TRACK), Kind::song
 inline const Property<std::int64_t> trackPadDevice { "padDevice", on (TRACK), Form::idName, Kind::song };
 inline const Property<int> trackPad { "pad", on (TRACK), whole (0.0, 127.0), Kind::song };
 
+// On a track's, a bus's or a return's TRACK (model/mixer/internal/Mixer.h: getOutput()): the channel its sound plays into,
+// by that channel's track's ID (TrackID, int64): a track, which adds it to its own sound before its effects, or a bus;
+// never itself, a return, a plain folder or the master, nor one whose sound comes back to it. None (and on a plain folder)
+// for where it is: the nearest bus it is in, or else the master.
+inline const Property<std::int64_t> trackOutput { "output", on (TRACK), Form::idName, Kind::song };
+
 // On TRACK. When the track's input is heard through it: monitorAlways, monitorNever, or none, while it is armed.
 inline constexpr const char* monitorAlways = "always";
 inline constexpr const char* monitorNever = "never";

@@ -144,6 +144,24 @@ TEST_CASE ("With nothing selected the inspector shows the song; a selected track
     CHECK (phazite::getVolume (screen.context, screen.track (1)).getValue() == doctest::Approx (0.2f).epsilon (0.01));
 }
 
+TEST_CASE ("The inspector says which track a track plays into, and what plays into the one selected")
+{
+    Screen screen;
+    phazite::setTrackName (*screen.song, screen.track (0), "Fed");
+    phazite::setTrackName (*screen.song, screen.track (1), "Lead");
+    phazite::setOutput (screen.context, screen.track (1), screen.track (0));
+    auto& selection = screen.context.getSongSelection();
+
+    selection.selectOnly (screen.track (1));
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.shows ("Fed")); // where its sound goes
+
+    selection.selectOnly (screen.track (0));
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.shows ("Track, from Lead"));
+    CHECK (screen.shows ("Master"));
+}
+
 TEST_CASE ("A selected clip shows its place, length and whether it plays; a section shows its own properties")
 {
     Screen screen;

@@ -318,8 +318,18 @@ bool isHiddenInCollapsedFolder (const Song&, TrackID);
 // switch does; or unsolos it if it is the only one.
 void toggleSoloAlone (Song&, TrackID);
 
+// Where the channels' sound goes and what the solos keep (TracksValue.h: SongRouting), worked out once for each change of the
+// tracks, their solos and the devices, and kept with the song's values (SongValues.h: keptRouting): what the mixer's strips
+// read, each of its own channel, without a walk of every track. Valid until the next change of those.
+const SongRouting& getSongRouting (const Song&);
+
 // True if a track is silent because other tracks are soloed, though it isn't muted itself.
 bool isSilencedBySolo (const Song&, TrackID);
+
+// True if a track is heard under other tracks' solos only as it carries what they keep heard (TracksValue.h: SongRouting's
+// carriers): it plays what comes into it, its own sound (its instrument, clips and live input) cut, as the player plays it.
+// It shows neither soloed nor silenced.
+bool isOwnSoundCutBySolo (const Song&, TrackID);
 
 // An empty track after another (at the end if that is none), with no color or key of its own (its row's color in the
 // palette), not selected: the track a bounce renders onto, and those a new song starts with.
@@ -350,7 +360,8 @@ std::vector<TrackID> ensureTracks (Song&, int count);
 // Inserts an empty folder after a track (at the end if that is none), and selects it alone.
 TrackID insertFolder (Song&, TrackID after, Selection*);
 
-// Puts tracks into a new folder where the first of them was, in the order given, and selects the folder.
+// Puts tracks into a new folder (a bus) where the first of them was, in the order given, and selects the folder. They play
+// into it: a saved output of theirs goes (New Bus from the Selected Tracks).
 TrackID groupIntoFolder (Song&, const std::vector<TrackID>&, Selection*);
 
 // Moves a track into a folder, after its last track.
@@ -427,9 +438,9 @@ void moveTracksAfter (Song&, const std::vector<TrackID>& moving, TrackID previou
 bool canMoveTracksTo (const Song&, const std::vector<TrackID>& moving, TrackID target, TrackDrop);
 void moveTracksTo (Song&, const std::vector<TrackID>& moving, TrackID target, TrackDrop);
 
-// Deletes tracks; a folder goes with the tracks inside it, and devices whose sidechain listened to one of them listen
-// to their own sound again. With a selection, the track that takes the first one's place is selected, as in Ableton
-// Live, so the keyboard can carry on from there.
+// Deletes tracks; a folder goes with the tracks inside it, devices whose sidechain listened to one of them listen to their
+// own sound again, and channels whose saved output named one play where they are. With a selection, the track that takes
+// the first one's place is selected, as in Ableton Live, so the keyboard can carry on from there.
 void deleteTracks (Song&, const std::vector<TrackID>&, Selection*);
 
 // What these tracks hold in the song's areas (and the tracks in each folder among them), erased, each area through its own code,

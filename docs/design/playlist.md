@@ -214,6 +214,9 @@ Rules:
 - A folder icon before its name marks it, open while its tracks show. Its tracks are indented, and the folder's colour
   runs down their left as a rail; a folder in a folder adds a rail of its own.
 - A track's own colour runs on down its automation lanes' headers.
+- A channel that plays into a track by its Out ([mixer.md](mixer.md#into-a-track)) stays where it is: its row is under
+  its folder, wherever its sound goes, and it dims as a muted track does while the track it plays into is muted, as a
+  bus's track does with its bus.
 - A return holds no clips and has no row while it has no automation lanes; the mixer shows it. With a lane, its thin
   row comes after the tracks, where the master's shows.
 

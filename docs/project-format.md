@@ -96,7 +96,9 @@ this one at its first save:
   from the song's start, and a property or an element Phazite doesn't know on the map or an entry isn't kept. Phazite
   writes the tempos first, then the time signatures, each kind by beat;
 - `TRACKS`: the tracks top to bottom, a folder's tracks inside it, each with its clips (first among its elements, in
-  the track's order of them), its devices, its sends and its channel; and `MASTER`, the master's channel and devices;
+  the track's order of them), its devices, its sends and its channel, and, on a track's, a bus's or a return's `TRACK`,
+  its `output`: the ID of the track or the bus its sound plays into, none for where it is (the nearest bus it is in, or
+  else the master); and `MASTER`, the master's channel and devices;
 - `AUTOMATION`: the curves, each a parameter's by its owner's ID as `device` (a device's, a container's chain's, a
   channel's fader's or VCA's, a send's, a modulator's or a macro's: a curve stays while its owner is in the song) and
   the parameter's ID, with its points in beats,
@@ -273,6 +275,9 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   sidechain or a pad's
   track that names a device the song hasn't is cleared, and so is a sidechain the model would refuse: a device that
   would hear its own track's sound round a loop (on a drum sampler's track, listening to one of its own pads' tracks, say).
+  A track's `output` the model would refuse is cleared: on a plain folder, or naming no track the song has, itself, a
+  return, a plain folder or the master; then, while outputs close a loop of sound (through outputs, buses, sends and
+  pads' tracks), the first such in the song's order is cleared, and the sidechains left making loops after them.
   Of two elements of one parent with one key (two curves of one
   parameter, two tempos on one beat), the first stays.
 - **Modulators and macros:** each `MODULATOR` and `MACRO` is written as Phazite writes what the song holds of it,
@@ -327,8 +332,8 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   A file Phazite wrote holds each of them so already, and comes through without any of them read whole.
 - **Tracks and the master:** each `TRACK` and the `MASTER` is written as Phazite writes what the song holds of it, where
   it holds anything else, once the ranges and words above have brought its numbers within theirs and its IDs are its own:
-  - its own properties (a track's `id`, `kind`, `name`, `colour`, `bus`, `volume`, `pan`, `fader`, `vca`, `keyRoot`,
-    `keyScale`, `input`, `monitoring`, `padDevice` and `pad`; the master's `id`, `fader`, `vca`, `volume` and `pan`): one
+  - its own properties (a track's `id`, `kind`, `name`, `colour`, `bus`, `output`, `volume`, `pan`, `fader`, `vca`,
+    `keyRoot`, `keyScale`, `input`, `monitoring`, `padDevice` and `pad`; the master's `id`, `fader`, `vca`, `volume` and `pan`): one
     at its default goes (a `volume` of `0`, or the master's of `-3`, its level where it has none; a `pan` of `0`, `bus="0"`,
     an empty `input`); a number in more digits than its float holds is written in the fewest that read back as it
     (`volume="-6.0000001"` as `-6`); a `colour` is written as Phazite writes it (lowercase, `FF00FF00` as `ff00ff00`), and
@@ -345,7 +350,7 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
     Phazite's own writers write none for a `pinned` switched off, an empty `drumOrder` or `drumHidden`, and a lane's
     `height` set back to its default (`48`), where they wrote `pinned="0"`, `drumOrder=""` and `height="48"` (a
     `collapsed` switched off is written `"0"` still, as it always was); a file that holds one of those keeps it as it is;
-  - a property of a track's alone on the `MASTER` goes (its `kind`, `name`, `colour`, `bus`, `keyRoot`, `keyScale`,
+  - a property of a track's alone on the `MASTER` goes (its `kind`, `name`, `colour`, `bus`, `output`, `keyRoot`, `keyScale`,
     `input`, `monitoring`, `padDevice`, `pad`, `mute`, `solo`, `frozen`, `pinned`, `drumMode`, `drumOrder` and
     `drumHidden`): what no master holds, which Phazite's code read on it all the same, and which the song doesn't hold, so
     that every reader reads the master alike (none of these is ever written on it by Phazite);

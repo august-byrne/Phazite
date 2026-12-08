@@ -259,6 +259,73 @@ TEST_CASE ("A VST3 instrument with an input bus plays its notes at their pitch a
     CHECK (stopped.getMagnitude (EnginePlayback::blockSize, stopped.getNumSamples() - EnginePlayback::blockSize) < 1.0e-6f);
 }
 
+TEST_CASE ("A VST3 instrument, handed its blocks early, on a track another plays into: the track adds what comes in to its notes")
+{
+    // The instrument plays its block from silence as it is handed it, before its track's turn (a plug-in instrument in its
+    // helper starts early), and gives its sound whole: what another track plays into its track is added after it, and
+    // reaches the master with its notes, at its pitch beside theirs.
+    Vst3Plugins plugins;
+    TestSong song;
+    song.setTempo (120.0);
+    const auto fed = song.firstTrack;
+    song.setInstrument (fed, Vst3Plugins::synthType());
+    song.addNote (song.addMidiClip (fed, 0.0, 8.0), 81, 0.0, 8.0, 127); // A5, 880 Hz, at a quarter of full scale
+    const auto lead = addToneTrack (song, song.addTrack ("Lead"), 4.0); // 440 Hz, the same
+    phazite::setOutput (song.context, lead, fed);
+    REQUIRE (phazite::getOutput (getSong (song), lead) == fed);
+    EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+    EnginePlayback::waitForFiles();
+    song.run ("transport.playStop");
+    const auto audio = playback.play (1.0);
+    song.run ("transport.playStop");
+
+    namespace probe = phazite::test::probe;
+    constexpr auto rate = EnginePlayback::sampleRate;
+    const auto toneAt = [&audio] (double hertz)
+    { return probe::getToneLevel (audio, 0, hertz, rate, (int) (0.2 * rate), (int) (0.6 * rate)); };
+    CHECK (toneAt (440.0) > 0.05);
+    CHECK (probe::inDecibels (toneAt (880.0) / toneAt (440.0)) == doctest::Approx (0.0).epsilon (0.05));
+
+    // The track's fader turns both.
+    song.setVolume (fed, -6.0f);
+    song.run ("transport.playStop");
+    const auto turned = playback.play (1.0);
+    song.run ("transport.playStop");
+    CHECK (probe::inDecibels (probe::getToneLevel (turned, 0, 440.0, rate, (int) (0.2 * rate), (int) (0.6 * rate)) / toneAt (440.0))
+           == doctest::Approx (-6.0).epsilon (0.01));
+}
+
+TEST_CASE ("A VST3 instrument handed its blocks early, on a track another plays into 100 samples late, lines up with it to the "
+           "sample")
+{
+    // Fed's synth and Lead's play the same note; Lead's goes through the VST3 effect (latencySamples late) into Fed. Turned
+    // upside down (Invert on), it cancels Fed's own note, which started early and waited to meet it, to the sample.
+    Vst3Plugins plugins;
+    TestSong song;
+    song.setTempo (120.0);
+    const auto fed = song.firstTrack;
+    song.setInstrument (fed, Vst3Plugins::synthType());
+    song.addNote (song.addMidiClip (fed, 0.0, 8.0), 81, 0.0, 8.0, 127);
+    const auto lead = song.addTrack ("Lead");
+    song.setInstrument (lead, Vst3Plugins::synthType());
+    song.addNote (song.addMidiClip (lead, 0.0, 8.0), 81, 0.0, 8.0, 127);
+    const auto effect = song.addEffect (lead, Vst3Plugins::effectType());
+    phazite::setOutput (song.context, lead, fed);
+    REQUIRE (phazite::getOutput (getSong (song), lead) == fed);
+    CHECK (getSandboxed (song, effect).getLatencySamples() == vst3::effect::latencySamples);
+
+    EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+    EnginePlayback::waitForFiles();
+    song.run ("transport.playStop");
+    auto audio = playback.play (1.0);
+    const auto from = (int) (0.1 * EnginePlayback::sampleRate), length = (int) (0.8 * EnginePlayback::sampleRate);
+    CHECK (audio.getMagnitude (from, length) > 0.2f); // the two together, twice as loud as one
+
+    song.setParameter (effect, getVst3ID (vst3::effect::invertID), 1.0f);
+    audio = playback.play (1.0);
+    CHECK (audio.getMagnitude (from, length) < 1.0e-4f);
+}
+
 TEST_CASE ("A VST3 effect's parameters are found by the VST3's own IDs, set by hand and moved by automation")
 {
     Vst3Plugins plugins;

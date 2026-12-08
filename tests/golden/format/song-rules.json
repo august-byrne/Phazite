@@ -158,6 +158,10 @@
     {
       "type": "MIDILINK",
       "property": "device"
+    },
+    {
+      "type": "TRACK",
+      "property": "output"
     }
   ],
   "uncountedProperties": {

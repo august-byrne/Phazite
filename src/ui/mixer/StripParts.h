@@ -71,12 +71,21 @@ namespace strip
         void paintButton (juce::Graphics&, bool, bool) override;
     };
 
-    // The menu of where a channel's sound goes (MixerModel.h: getOutputChoices()): the master, or a bus, which the track
-    // then goes into; and a new bus from the selected tracks, this one among them.
+    // The menu of where a channel's sound goes (MixerModel.h: getOutputChoices()): the master, or a bus, which a track or a
+    // bus then goes into, or under a line, "Tracks", a track it plays into (its saved output); each whose sound would come back
+    // to it greyed, with why; and, but for a return, a new bus from the selected tracks, this one among them. Made, and shown
+    // under its button.
+    juce::PopupMenu makeOutputMenu (ProjectContext&, CommandBridge&, TrackID);
     void showOutputMenu (ProjectContext&, CommandBridge&, TrackID, juce::Component& target);
 
-    // "Out: Master", or the bus's name; a plain folder has no sound of its own.
+    // "Out: Master", or the name of the bus or the track it plays into; a plain folder has no sound of its own.
     juce::String describeOutput (const std::optional<Channel>&);
+
+    // What a track others play into says under its name: "Track, from Lead, Pad"; empty for any other channel.
+    juce::String describeComingIn (const std::optional<Channel>&);
+
+    // Whether a channel sends to returns: a track, a bus or a return; not a plain folder, with no sound of its own.
+    bool sendsFrom (const std::optional<Channel>&);
 
     // What kind of channel it is, in the words a strip, the inspector and the Devices view show it in: "Track", "Bus: mixes its
     // tracks", "Folder: scales its tracks" or "Return: shares its effects", each whole in the Devices view's column. (A strip says what feeds a return in its place,

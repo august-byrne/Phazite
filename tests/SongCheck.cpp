@@ -33,6 +33,7 @@
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/mixer/internal/Sidechain.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/project/internal/Project.h"
 
@@ -1464,6 +1465,7 @@ namespace
         add (a.monitoring == b.monitoring, "monitoring");
         add (a.padDevice == b.padDevice, "pad's device");
         add (a.pad == b.pad, "pad");
+        add (a.output == b.output, "output");
         return fields;
     }
 
@@ -1475,7 +1477,8 @@ namespace
             &schema::channelVolume,  &schema::channelPan,  &schema::channelFader,    &schema::channelVCA,          &schema::keyRoot,
             &schema::keyScale,       &schema::trackInput,  &schema::trackMonitoring, &schema::trackPadDevice,      &schema::trackPad,
             &schema::trackMute,      &schema::trackSolo,   &schema::trackFrozen,     &schema::trackAutomationMode, &schema::trackHeight,
-            &schema::trackCollapsed, &schema::trackPinned, &schema::drumMode,        &schema::drumOrder,           &schema::drumHidden
+            &schema::trackCollapsed, &schema::trackPinned, &schema::drumMode,        &schema::drumOrder,           &schema::drumHidden,
+            &schema::trackOutput
         };
 
         return std::any_of (properties.begin(), properties.end(), [&element, &property] (const schema::PropertyDescription* each)
@@ -1634,6 +1637,21 @@ namespace
 
         if (kept.order != fresh.order || kept.places != fresh.places)
             problems.push_back ("values: the song's order of its tracks is kept otherwise than its tracks make it");
+
+        // Each saved output (Schema.h: trackOutput) one the model follows, on a channel that can have one and naming one that
+        // can take it (TracksValue.h: isOutputHeld()), and none closing a loop of sound (Sidechain.h: findOutputLoopsIn()),
+        // which Phazite's engine can't play.
+        for (const auto& [id, value] : tracks.tracks)
+            if (value.output.isValid() && ! isOutputHeld (tracks, value))
+                problems.push_back ("values: track " + std::to_string (id) + "'s output names " + std::to_string (value.output.getRaw())
+                                    + ", which it can't play into");
+
+        for (const auto looped : findOutputLoopsIn (tracks, fresh.order, values.devices.get(), values.sends.get()))
+            problems.push_back ("values: track " + std::to_string (looped.getRaw()) + "'s output closes a loop of sound");
+
+        // Nor returns sending to each other round a loop (Sidechain.h: findSendLoopsIn()).
+        for (const auto looped : findSendLoopsIn (tracks, fresh.order, values.sends.get()))
+            problems.push_back ("values: send " + std::to_string (looped.getRaw()) + " closes a loop of returns");
     }
 
     // The tracks' switches and view (SongValues.h: trackSwitches, tracksOutside): no switch, no view property and no LANES on

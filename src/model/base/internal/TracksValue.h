@@ -9,14 +9,14 @@
 // (model/arrangement/internal/Tracks.h: getTracksValue(), findTrack()).
 //
 // What the value covers, and what it doesn't. A TRACK's trackID, trackKind, trackName, trackColour, folderBus,
-// channelVolume, channelPan, channelFader, channelVCA, keyRoot, keyScale, trackInput, trackMonitoring, trackPadDevice and
-// trackPad; the MASTER's trackID, channelFader, channelVCA, channelVolume and channelPan (and, as Phazite's code always
-// read them, whatever else of those a MASTER holds: readTrackValue()); and where each track is (its folder, and its place in the
-// folder's list or the top list). Not in it, and left alone by the conversion (a written element holds none of them): a
-// track's mute, solo, frozen switch and automation mode, written in the undo history and outside it alike, which are a keyed
-// value of their own (TrackSwitchesValue.h); its view (its height, collapsed, pinned, drum rows and lanes), written outside
-// the history alone (TracksOutside.h); the elements in it (its clips, devices, modulators, sends: other areas'; a folder's
-// tracks: the lists); and what Phazite doesn't know.
+// channelVolume, channelPan, channelFader, channelVCA, keyRoot, keyScale, trackInput, trackMonitoring, trackPadDevice,
+// trackPad and trackOutput; the MASTER's trackID, channelFader, channelVCA, channelVolume and channelPan (and, as
+// Phazite's code always read them, whatever else of those a MASTER holds: readTrackValue()); and where each track is (its
+// folder, and its place in the folder's list or the top list). Not in it, and left alone by the conversion (a written
+// element holds none of them): a track's mute, solo, frozen switch and automation mode, written in the undo history and
+// outside it alike, which are a keyed value of their own (TrackSwitchesValue.h); its view (its height, collapsed, pinned,
+// drum rows and lanes), written outside the history alone (TracksOutside.h); the elements in it (its clips, devices,
+// modulators, sends: other areas'; a folder's tracks: the lists); and what Phazite doesn't know.
 //
 // Its own header, beside SongValues.h and the other areas' (one header for each area's values). It includes the notes'
 // plain values (model/notes/NoteValues.h) for a track's key, a header that includes only base's. immer is the model's alone
@@ -32,8 +32,12 @@
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -84,6 +88,7 @@ struct TrackValue
     Monitoring monitoring = Monitoring::whileArmed; // trackMonitoring
     DeviceID padDevice {};                          // trackPadDevice: the drum sampler a pad's own track plays a pad of
     std::optional<int> pad {};                      // trackPad: the pad's note
+    TrackID output {};                              // trackOutput: the channel its sound plays into, none for where it is
 
     bool isFolder() const noexcept { return kind == Kind::folder; }
     bool isReturn() const noexcept { return kind == Kind::returnTrack; }
@@ -94,6 +99,11 @@ struct TrackValue
 
     // A folder whose volume a fader of its own sets, not a VCA (model/mixer/internal/Buses.h: isBus()).
     bool isBus() const noexcept { return kind == Kind::folder && fader.isValid(); }
+
+    // Whether its sound can be given a channel to play into (trackOutput): a track, a bus or a return; and whether a channel
+    // can be one: a track or a bus.
+    bool canHaveOutput() const noexcept { return kind == Kind::track || kind == Kind::returnTrack || isBus(); }
+    bool canTakeOutput() const noexcept { return kind == Kind::track || isBus(); }
 
     // The device that sets its volume: its VCA where it has one, else its fader (model/mixer/internal/Mixer.h: getFader()).
     DeviceID getVolumeDevice() const noexcept { return vca.isValid() ? vca : fader; }
@@ -184,6 +194,92 @@ struct TrackOrder
 TrackOrder makeTrackOrder (const SongTracks&);
 
 //==============================================================================
+// Where a channel's sound goes, of the value given (the song's, or a file's read by the loader): the channel its saved output
+// names (trackOutput) where it can have one and that one can take it (TrackValue::canHaveOutput(), canTakeOutput(); not
+// itself), else the nearest bus it is in (a return is in none); none for the master, and for a channel it plays into
+// directly. What every reader of where sound goes reads it by: the plan (model/playback/SongPlayer.cpp), the solos and
+// mutes, the loops' rules (model/mixer/internal/Sidechain.h), the mixer, the stems and the DAWproject. Nothing allocated.
+TrackID findOutput (const SongTracks&, const TrackValue&);
+
+// Whether a channel's saved output is one findOutput() follows (none is none).
+bool isOutputHeld (const SongTracks&, const TrackValue&);
+
+// The one notion of mute and solo both what plays (model/playback/SongPlayer.cpp: updateAudibility()) and what the mixer and
+// the playlist show (model/arrangement/internal/Tracks.h: isTrackMuted(), isSilencedBySolo()) read (docs/design/mixer.md,
+// "Mute and solo"). A channel's covering: the channels whose switches cover it, itself first, then the folders it is in
+// and each channel its sound plays into (findOutput()) to the master, and the same of each of those; a pad's own track's
+// also its sampler's track's (samplerOf gives it, as the song and the player each find it; none where there is none). Each
+// once, in that order. Nothing allocated for the first 32 (folders in folders and outputs many times deeper than a song's),
+// as a mute's click asks it of every track the player holds.
+using SamplerOf = std::function<TrackID (const TrackValue&)>;
+
+class ChannelsCovering
+{
+public:
+    ChannelsCovering (const SongTracks&, TrackID, const SamplerOf& samplerOf);
+
+    size_t size() const noexcept { return count; }
+    TrackID operator[] (size_t index) const noexcept { return index < inPlace.size() ? inPlace[index] : (*more)[index - inPlace.size()]; }
+    bool contains (TrackID) const noexcept;
+
+    // Whether `each` is true of any of them, in their order.
+    template <typename Each>
+    bool any (Each&& each) const
+    {
+        for (size_t i = 0; i < count; ++i)
+            if (each ((*this)[i]))
+                return true;
+
+        return false;
+    }
+
+private:
+    void add (TrackID);
+
+    std::array<TrackID, 32> inPlace {};
+    std::unique_ptr<std::vector<TrackID>> more {}; // made only past those (an empty vector allocates in MSVC's Debug build)
+    size_t count = 0;
+};
+
+// Where the channels' sound goes, of the value given, worked out once for all of them (the song's is kept for each change of
+// its tracks, solos and devices: model/arrangement/internal/Tracks.h, getSongRouting()), so that no reader walks every
+// track for each channel:
+// - what plays into each channel by its saved output (findOutput() names it), in the order given (the tracks' order);
+// - while any channel is soloed, those a solo keeps heard, of the solos isSoloed() names: one that covers it (ChannelsCovering:
+//   its own, a folder's it is in, a channel's it plays into), or a soloed channel's or a return's sound passes through it (it
+//   covers that one: a bus with a soloed track in it, a track a soloed track or a return plays into, never a pad's sampler's
+//   track, which the pad's own track's sound doesn't go through), as the master does;
+// - and of those, the carriers: kept only as what is kept passes through them, no channel that covers them soloed, and not a
+//   return (a return is never silenced by a solo). A carrier plays what comes into it, not its own sound (its instrument,
+//   clips and live input, cut ahead of what plays into it as the player plays it: model/playback/SongPlayer.cpp,
+//   updateAudibility(); docs/design/mixer.md, "Mute and solo"), and shows neither soloed nor silenced.
+// Nothing allocated where nothing plays into another channel and nothing is soloed (a change in a frozen track asks it).
+struct SongRouting
+{
+    struct Parts
+    {
+        std::map<std::uint64_t, std::vector<TrackID>> playingInto; // by the ID of the channel played into
+        std::vector<std::uint64_t> kept, carriers;                 // sorted; empty while nothing is soloed
+    };
+
+    std::unique_ptr<Parts> parts; // none while nothing plays into another channel and nothing is soloed
+    bool anySoloed = false;
+
+    const std::vector<TrackID>* findPlayingInto (TrackID) const;
+    bool isKept (TrackID) const; // true of every channel while nothing is soloed
+    bool isCarrier (TrackID) const;
+};
+
+SongRouting makeSongRouting (const SongTracks&, const std::vector<TrackID>& order, const std::function<bool (const TrackValue&)>& isSoloed,
+                             const SamplerOf& samplerOf);
+
+// How many channels the readers of where sound goes for the mixer and the playlist have looked at to work it out
+// (makeSongRouting(), a channel each): the performance gate's count, which a walk of every track for each strip would make
+// grow with the square of the tracks.
+std::uint64_t countChannelsRouted() noexcept;
+void addChannelsRouted (std::uint64_t) noexcept;
+
+//==============================================================================
 // The conversion: the one place that reads and writes TRACK's and MASTER's own properties by name (what else the elements
 // hold, and whose it is: the top of this header). Numbers as the song reads one (SongText.h: readValueNumber(),
 // readDescribed()), never a cast.
@@ -232,7 +328,7 @@ inline std::optional<TrackValue> readHeldTrack (const juce::ValueTree& element)
 // its colour as juce::Colour::toString() writes it, where it has one; its bus switch only while on; its volume only off its
 // default (defaultVolume()), its pan only off 0, each the float it is (SongText.h: writeValue()); its fader and its VCA
 // where it has them; its key's root and scale (its saved name) where it has one; its input where it has one; its monitoring
-// but while armed; its pad's device and its pad where it has them.
+// but while armed; its pad's device and its pad where it has them; its output where it has one.
 juce::ValueTree writeTrackElement (const TrackValue&);
 
 // The same into any sink (ElementSink.h), in the element begun last (a TRACK, the MASTER).
@@ -293,7 +389,7 @@ bool keepTrackAsHeld (juce::ValueTree element);
 // The IDs the song's tracks hold and name (IDsHeld.h): the largest a track holds below schema::maxID (its own, its fader's,
 // its VCA's, and the master's), 0 for none; each of those (what a curve, a lane, a modulation and a MIDI link name a fader by,
 // and a clip, a send, a sidechain and a modulator's place a track by); and each pad's device a pad's own track names
-// (trackPadDevice).
+// (trackPadDevice), and each channel a track's output names (trackOutput).
 std::uint64_t findLargestIDIn (const SongTracks&);
 void forEachIDHeld (const SongTracks&, const std::function<void (std::uint64_t)>& each);
 void forEachIDNamed (const SongTracks&, const std::function<void (std::uint64_t)>& each);

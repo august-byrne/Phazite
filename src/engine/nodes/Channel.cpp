@@ -43,6 +43,50 @@ void Channel::prepare (double rate) noexcept
     started = false;
     easing = 0;
     fading = 0;
+    ownStarted = false;
+    ownFading = 0;
+}
+
+void Channel::cutOwnSound (float* const* channels, int numChannels, int numSamples) noexcept
+{
+    // Cut or heard again: at once as it first plays, else a fade over 5 ms from where it is, as the mute's.
+    const auto target = isOwnSoundAudible() ? 1.0f : 0.0f;
+
+    if (! ownStarted)
+    {
+        ownHeard = ownTarget = target;
+        ownFading = 0;
+        ownStarted = true;
+    }
+    else if (! juce::exactlyEqual (target, ownTarget))
+    {
+        ownTarget = target;
+        ownFading = std::max (1, (int) (fadeSeconds * sampleRate));
+        ownStep = (target - ownHeard) / (float) ownFading;
+    }
+
+    if (ownFading == 0)
+    {
+        if (ownTarget < 0.5f)
+            for (int channel = 0; channel < numChannels; ++channel)
+                juce::FloatVectorOperations::clear (channels[channel], numSamples);
+
+        return;
+    }
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        for (int channel = 0; channel < numChannels; ++channel)
+            channels[channel][i] *= ownHeard;
+
+        if (ownFading > 0)
+        {
+            ownHeard += ownStep;
+
+            if (--ownFading == 0)
+                ownHeard = ownTarget;
+        }
+    }
 }
 
 void Channel::process (float* const* channels, int numChannels, int numSamples, const Automation& automation,

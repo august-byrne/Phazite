@@ -140,6 +140,27 @@ struct Song
 };
 } // namespace
 
+TEST_CASE ("A DAWproject's channel names as its destination the track its Out plays into, and a return the bus it plays into")
+{
+    Song song;
+    const auto keys = song.s.addTrack ("Keys");
+    const auto bus = song.s.addBus ("Bus", { keys });
+    phazite::setOutput (song.s.context, song.bass, keys);
+    phazite::setOutput (song.s.context, song.echo, bus);
+    auto content = song.describe();
+    const auto destinationOf = [&content] (phazite::TrackID track)
+    {
+        const auto* found = find (*content.project, "Track", "id", id ("t", track));
+        REQUIRE (found != nullptr);
+        return found->getChildByName ("Channel")->getStringAttribute ("destination");
+    };
+
+    CHECK (destinationOf (song.bass) == id ("c", keys));
+    CHECK (destinationOf (song.echo) == id ("c", bus));
+    CHECK (destinationOf (keys) == id ("c", bus));
+    CHECK (destinationOf (song.lead) == "cmaster");
+}
+
 TEST_CASE ("A song as a DAWproject: its tracks, clips and notes, channels and sends, tempo, markers and automation")
 {
     Song song;
