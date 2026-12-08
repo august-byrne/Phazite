@@ -3833,9 +3833,9 @@ juce::String measureMerge (const juce::String& name, const phazite::SongState& b
     {
         const auto read = phazite::joinSongInPart (
             pieces.song,
-            [&pieces] (const juce::String& name)
+            [&pieces] (const juce::String& piece)
             {
-                const auto found = pieces.pieces.find (name);
+                const auto found = pieces.pieces.find (piece);
                 return found != pieces.pieces.end() ? std::optional<juce::MemoryBlock> (found->second) : std::nullopt;
             },
             nullptr, nullptr, {}, nullptr, phazite::JoinedAs::commit);
@@ -3849,9 +3849,9 @@ juce::String measureMerge (const juce::String& name, const phazite::SongState& b
     {
         return phazite::readSongTree (phazite::test::toTree (phazite::joinSong (
             pieces.song,
-            [&pieces] (const juce::String& name)
+            [&pieces] (const juce::String& piece)
             {
-                const auto found = pieces.pieces.find (name);
+                const auto found = pieces.pieces.find (piece);
                 return found != pieces.pieces.end() ? std::optional<juce::MemoryBlock> (found->second) : std::nullopt;
             },
             nullptr, nullptr, {}, nullptr, phazite::JoinedAs::commit)));

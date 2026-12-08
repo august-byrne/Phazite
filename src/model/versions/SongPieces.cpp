@@ -55,11 +55,6 @@ namespace
         return hash;
     }
 
-    juce::MemoryBlock toBlock (juce::MemoryOutputStream& out)
-    {
-        return { out.getData(), out.getDataSize() };
-    }
-
     // What tells an element from others of its type in its parent ("TRACK:12"), as a merge's clash names it.
     juce::String describe (const ElementTree& element)
     {
