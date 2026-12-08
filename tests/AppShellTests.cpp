@@ -849,7 +849,13 @@ TEST_CASE ("While an item from the browser is held over a place that says what a
     mouse.dragTo (centreOf (*eqLine));
     tick();
     CHECK (hints.getHint() == onlyOnASampler);
-    screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+
+    {
+        // Escape lets the drag's image go as a mouse's release does: by a copy JUCE's animator scales for its display.
+        const phazite::test::ScopedDisplay display;
+        screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+    }
+
     CHECK_FALSE (screen.shell.isDragAndDropActive());
     tick();
     CHECK (hints.getHint() != onlyOnASampler);

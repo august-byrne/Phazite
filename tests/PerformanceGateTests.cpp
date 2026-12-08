@@ -129,6 +129,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -6263,7 +6264,21 @@ TEST_CASE ("Performance gate: the sampler's editor in Instrument mode asks for i
                           << " times in 200 ticks at rest, allocating " << allocations.value_or (-1) << " times in 100");
         CHECK (view.countAsked() == asked);
         CHECK (view.countMapsMade() == made);
-        CHECK (window.takeRepaintedArea().isEmpty());
+
+        {
+            // What repainted, where anything did: the area, and the editor's innermost components in it.
+            const auto repainted = window.takeRepaintedArea();
+            juce::StringArray parts;
+
+            for (auto* part : phazite::test::findAll<juce::Component> (editor))
+                if (part->isShowing() && part->getNumChildComponents() == 0
+                    && repainted.intersectsRectangle (window.getLocalArea (part, part->getLocalBounds())))
+                    parts.add (part->getTitle().isNotEmpty() ? part->getTitle() : juce::String (typeid (*part).name()));
+
+            CAPTURE (repainted.getBounds().toString().toStdString());
+            CAPTURE (parts.joinIntoString (", ").toStdString());
+            CHECK (repainted.isEmpty());
+        }
 
         if (allocations.has_value())
             CHECK (*allocations == 0);
