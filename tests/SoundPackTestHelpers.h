@@ -66,11 +66,11 @@ struct PackServer
 {
     struct Connection final : Download::Connection
     {
-        Connection (int s, juce::MemoryBlock bytes, bool h, std::shared_ptr<std::atomic<bool>> letGoFlag = nullptr)
+        Connection (int s, juce::MemoryBlock bytes, bool h, std::shared_ptr<std::atomic<bool>> flag = nullptr)
             : status (s),
               held (h),
               body (std::move (bytes), true),
-              letGo (std::move (letGoFlag))
+              letGo (std::move (flag))
         {
         }
 

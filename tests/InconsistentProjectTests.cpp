@@ -2883,7 +2883,7 @@ TEST_CASE ("A sampler's instrument in the pack's form opens as its judge reads i
         return phazite::getDeviceSound (*device, schema::samplerInstrument);
     };
 
-    for (const juce::String name : { kept, juce::String ("pack:Phazite Grand Piano/Keys/Soft Piano.sfz") })
+    for (const juce::String& name : { kept, juce::String ("pack:Phazite Grand Piano/Keys/Soft Piano.sfz") })
     {
         INFO (name.toStdString());
         CHECK (openWith (name) == name);

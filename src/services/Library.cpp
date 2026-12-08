@@ -2013,9 +2013,9 @@ namespace
     struct PackSources
     {
         juce::int64 size = 0;
-        juce::Time modified;
+        juce::Time modified {};
         bool isPack = false;
-        juce::Array<juce::File> instrumentFolders;
+        juce::Array<juce::File> instrumentFolders {};
     };
 
     // The sources.json of the folders asked about that have one, read once each, and again only once its size or time

@@ -277,7 +277,7 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
 
     // And the representative project with its sampler's instrument named in a sound pack's form (SamplerInstrumentModel.h:
     // isPackInstrumentPath()), and in forms its judge refuses.
-    for (const juce::String name :
+    for (const juce::String& name :
          { juce::String (phazite::test::pianoInstrumentPath), juce::String ("pack:Phazite Grand Piano/Keys/Soft Piano.sfz"),
            juce::String ("pack:Phazite Grand Piano/../Grand Piano.sfz"), juce::String ("PACK:Phazite Grand Piano/Grand Piano.sfz"),
            juce::String ("pack:C:/Grand Piano.sfz") })
