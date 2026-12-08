@@ -455,7 +455,9 @@ namespace
                 }
 
                 if (child.hasType (schema::SOUNDS))
+                {
                     for (int i = 0; i < child.getNumProperties(); ++i)
+                    {
                         if (const auto property = child.getPropertyName (i); schema::isSoundFileProperty (property))
                         {
                             checkPath (child, property);
@@ -468,6 +470,8 @@ namespace
                                 add ("path", child,
                                      "an instrument that isn't an SFZ file: " + child[property].toString().substring (0, 40));
                         }
+                    }
+                }
 
                 checkValues (child);
             }

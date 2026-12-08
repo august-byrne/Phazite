@@ -1288,12 +1288,18 @@ namespace
                     }
 
                     if (child.hasType (schema::SOUNDS))
+                    {
                         for (auto p = child.getNumProperties(); --p >= 0;)
-                            if (child.getPropertyNameID (p) != xml::unknownName && schema::isSoundFileProperty (child.getPropertyName (p)))
+                        {
+                            if (child.getPropertyNameID (p) == xml::unknownName)
+                                continue;
+
+                            if (schema::isSoundFileProperty (child.getPropertyName (p)))
                                 keepPath (child, p);
-                            else if (child.getPropertyNameID (p) != xml::unknownName
-                                     && schema::isInstrumentFileProperty (child.getPropertyName (p)))
+                            else if (schema::isInstrumentFileProperty (child.getPropertyName (p)))
                                 keepInstrumentPath (child, p);
+                        }
+                    }
 
                     keepPaths (child);
                 }
