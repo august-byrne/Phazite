@@ -12,6 +12,12 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **A4 (part): the project session's, the plug-in window's and the update check's text in the table**
+  (2026-12-08): the questions and notices of opening, saving, restoring and backing up a project, the plug-in
+  window's menu and titles, and what the update check says are in the strings table (`app.json`, `services.json`;
+  `user-text` 428 to 275). Sentences the code glued from pieces are one text each, with plurals where a count
+  chose the words. Nothing a user reads changed. Left of A4: the rest of the services' texts and the
+  main window's.
 - **A4 (part): the shell's, the browser's and the project view's text in the table** (2026-12-08): every text a
   user reads in `src/ui/shell`, `src/ui/browser` and `src/ui/project` is in the strings table (`ui-shell.json`,
   `ui-browser.json`, `ui-project.json`), and the rule counts none left there (`user-text` 1425 to 428). What a

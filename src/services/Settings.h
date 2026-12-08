@@ -106,8 +106,10 @@ public:
     static constexpr BoolSetting computerKeyboard { "phaziteComputerKeyboard", false, SaveTiming::now };     // off at first (question 10)
     static constexpr NumberSetting interfaceScale { "phaziteInterfaceScale", 1.0, SaveTiming::now, { 0.75, 2.0 } };
     static constexpr BoolSetting welcomeShown { "phaziteWelcomeShown", false, SaveTiming::now };
+    // not user text: its key, and the default keymap's name, by which Keymap::findBuiltIn() finds resources/keymaps/phazite.json
     static constexpr TextSetting keymap { "phaziteKeymap", "Phazite", SaveTiming::now };
-    static constexpr const char* keyChangesPrefix = "phaziteKeyChanges."; // + a keymap's name; saved at once
+    // not user text: the start of a keymap's changes' key, then the keymap's name; saved at once
+    static constexpr const char* keyChangesPrefix = "phaziteKeyChanges.";
     static constexpr ListSetting recentProjects { "phaziteRecentProjects", SaveTiming::now };
     static constexpr ListSetting browserFolders { "phaziteBrowserFolders", SaveTiming::soon };
     // The browser's favorites, a line for each (services/Library.h: a file's size, the SHA-256 of its start and its path, or

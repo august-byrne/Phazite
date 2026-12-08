@@ -54,7 +54,7 @@ namespace
     bool hasDisplay()
     {
 #if JUCE_LINUX || JUCE_BSD
-        const auto* x11 = std::getenv ("DISPLAY");
+        const auto* x11 = std::getenv ("DISPLAY"); // not user text: an environment variable's name
         const auto* wayland = std::getenv ("WAYLAND_DISPLAY");
         return (x11 != nullptr && *x11 != 0) || (wayland != nullptr && *wayland != 0);
 #else
@@ -140,6 +140,7 @@ public:
             smokeTestFolder =
                 juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("Phazite smoke test", {}, false);
 
+            // not user text: the folders a smoke test's run uses in place of the user's
             for (const auto* name : { "Projects", "Untitled", "Sounds", "Presets", "Updates" })
                 smokeTestFolder.getChildFile (name).createDirectory();
         }
@@ -153,6 +154,7 @@ public:
 
             // A log of what happened, for a report of what went wrong (%APPDATA%\Phazite\Phazite.log), kept short: JUCE
             // trims the start of an old one (docs/archive/performance-audit.md, R7).
+            // not user text: the log's folder, its file and its first line, which no window shows
             logger.reset (juce::FileLogger::createDefaultAppLogger ("Phazite", "Phazite.log", "Phazite " + getApplicationVersion()));
             juce::Logger::setCurrentLogger (logger.get());
         }
@@ -398,7 +400,7 @@ private:
     // never called, the window goes first and the engine context last.
 #if JUCE_WINDOWS
     // The named mutex the installer looks for, held from initialise() on. JUCE workaround W10 (docs/juce-workarounds.md).
-    juce::InterProcessLock runningLock { "PhaziteRunning" };
+    juce::InterProcessLock runningLock { "PhaziteRunning" }; // not user text: the mutex's name
 #endif
     std::unique_ptr<SmokeTestLog> smokeTestLog; // --smoke-test's
     juce::File smokeTestFolder;

@@ -535,7 +535,7 @@ std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<
 // Linux's sockets. Last, so that the X headers and their macros can't change the code above.
 #if JUCE_LINUX || JUCE_BSD
 // As juce_gui_basics.h includes them (JUCE_GUI_BASICS_INCLUDE_XHEADERS).
-JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE ("-Wvariadic-macros")
+JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE ("-Wvariadic-macros") // not user text: a warning's flag
  #include <X11/Xlib.h>
 JUCE_END_IGNORE_WARNINGS_GCC_LIKE
 

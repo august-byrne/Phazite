@@ -10,7 +10,7 @@ RunMarker::RunMarker (juce::File f)
 {
     // Whole or not at all; one that couldn't be written only leaves the next start's crash check out.
     file.getParentDirectory().createDirectory();
-    const juce::String text ("Phazite is running, or didn't close properly.");
+    const juce::String text ("Phazite is running, or didn't close properly."); // not user text: the file's, which no window shows
 
     if (const auto written = writeWholeFile (file, text.toRawUTF8(), text.getNumBytesAsUTF8()); written.failed())
         juce::Logger::writeToLog ("Phazite couldn't write its run marker: " + written.getErrorMessage());

@@ -7,5 +7,37 @@
     "answered": "{{domain}} answered {{status}} instead of sending {{pack}}. Try again later, or download it in a browser.",
     "cantDownload_note": "Where this build can't download (Linux without curl): {{file}} is the pack's zip's name (Phazite-Grand-Piano-1.zip).",
     "cantDownload": "This build of Phazite can't download. Download {{file}} in a browser, and install it from the file."
+  },
+  "downloads_note": "Why a download (an update's, a sound pack's, a catalogue's) didn't arrive or couldn't be kept: {{file}} and {{folder}} are full paths, {{domain}} a server's name (github.com).",
+  "downloads": {
+    "noFile": "There is no {{file}}.",
+    "noConnection": "Phazite couldn't connect to {{domain}}. Check the internet connection and try again.",
+    "refusedRedirect": "{{domain}} sent Phazite somewhere it doesn't download from, so it stopped.",
+    "stoppedEarly": "The download stopped before it finished. Check the internet connection and try again.",
+    "cannotWrite": "Phazite couldn't write to {{folder}}.",
+    "couldntMakeFolder": "Phazite couldn't make the folder {{folder}}."
+  },
+  "updates_note": "The update check's and the update's download's problems (src/services/Updates.cpp), which the settings' Updates section shows: {{address}} is the address asked for, {{domain}} the server's name (github.com), {{status}} the number it answered, {{folder}} a full path, {{file}} the installer's name (Phazite-0.4.0-Setup.exe).",
+  "updates": {
+    "badFile_note": "What is wrong with the latest release's update file (phazite-update.json), which Phazite reads to find a newer release.",
+    "badFile": {
+      "notJson": "The latest release's update file isn't JSON.",
+      "notPhazites": "The latest release's update file isn't Phazite's.",
+      "noVersion": "The latest release's update file has no version.",
+      "noWindowsInstaller": "The latest release's update file has no installer for Windows.",
+      "foreignInstaller": "The latest release's update file names an installer that isn't one of Phazite's releases.",
+      "noSize": "The latest release's update file gives the installer no size.",
+      "noSha256": "The latest release's update file gives the installer no SHA-256."
+    },
+    "httpsOnly": "Phazite asks for updates over HTTPS only, and {{address}} isn't.",
+    "noUpdateFile": "Phazite's releases on {{domain}} have no update file yet.",
+    "answered": "{{domain}} answered {{status}}. Try again later.",
+    "tooLarge": "The download was larger than it should be, so Phazite stopped it.",
+    "notTheInstaller": "The download isn't the installer the release names: its SHA-256 differs, so Phazite deleted it. Try again, or download it from the release's page.",
+    "couldntPlaceInstaller": "Phazite couldn't put the installer in {{folder}}.",
+    "cantCheck": "This build of Phazite can't check for updates: its releases page lists them.",
+    "nothingToInstall": "There is no update downloaded to install.",
+    "installerChanged": "The downloaded installer changed after Phazite checked it, so Phazite deleted it. Download it again.",
+    "couldntStart": "Phazite couldn't start {{file}}."
   }
 }

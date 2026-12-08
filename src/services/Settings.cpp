@@ -47,7 +47,7 @@ juce::PropertiesFile::Options Settings::getFileOptions()
     options.applicationName = appName;
     options.filenameSuffix = "settings";
     options.folderName = appName;
-    options.osxLibrarySubFolder = "Application Support";
+    options.osxLibrarySubFolder = "Application Support"; // not user text: macOS's folder
     options.storageFormat = juce::PropertiesFile::storeAsXML;
     options.millisecondsBeforeSaving = 2000;
     return options;

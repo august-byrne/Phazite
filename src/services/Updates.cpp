@@ -6,8 +6,12 @@
 
 #include <juce_cryptography/juce_cryptography.h>
 
+#include <PhaziteText/services.h>
+
 namespace phazite
 {
+namespace words = ::phazite::text::services;
+
 namespace
 {
     constexpr int maxUpdateFileSize = 64 * 1024; // an update file is a few hundred bytes
@@ -98,7 +102,7 @@ struct Updates::Job : public juce::Thread
 
         if (! latest.has_value())
         {
-            owner.update (State::failed, 0.0, "The latest release's update file " + why);
+            owner.update (State::failed, 0.0, why);
             return;
         }
 
@@ -117,7 +121,7 @@ struct Updates::Job : public juce::Thread
     {
         if (const auto made = owner.downloads.createDirectory(); made.failed())
         {
-            owner.update (State::failed, 0.0, "Phazite couldn't make the folder " + owner.downloads.getFullPathName() + ".");
+            owner.update (State::failed, 0.0, words::downloads::couldntMakeFolder (owner.downloads.getFullPathName()));
             return;
         }
 
@@ -140,12 +144,11 @@ struct Updates::Job : public juce::Thread
         if (! got.arrived())
             failure = describe (got);
         else if (got.size != r.size)
-            failure = "The download stopped before it finished. Check the internet connection and try again.";
+            failure = words::downloads::stoppedEarly;
         else if (got.sha256 != r.sha256)
-            failure = "The download isn't the installer the release names: its SHA-256 differs, so Phazite deleted it. Try again, "
-                      "or download it from the release's page.";
+            failure = words::updates::notTheInstaller;
         else if (! got.file->overwriteTargetFileWithTemporary())
-            failure = "Phazite couldn't put the installer in " + owner.downloads.getFullPathName() + ".";
+            failure = words::updates::couldntPlaceInstaller (owner.downloads.getFullPathName());
 
         got.file = nullptr; // what didn't become the installer goes before anyone hears of it
 
@@ -166,20 +169,22 @@ struct Updates::Job : public juce::Thread
         switch (got.problem)
         {
             case Download::Problem::noFile:
-                return "There is no " + got.address.getLocalFile().getFullPathName() + ".";
+                return words::downloads::noFile (got.address.getLocalFile().getFullPathName());
             case Download::Problem::notHttps:
-                return "Phazite asks for updates over HTTPS only, and " + got.address.toString (false) + " isn't.";
+                return words::updates::httpsOnly (got.address.toString (false));
             case Download::Problem::noConnection:
-                return "Phazite couldn't connect to " + domain + ". Check the internet connection and try again.";
+                return words::downloads::noConnection (domain);
             case Download::Problem::refusedRedirect:
-                return domain + " sent Phazite somewhere it doesn't download from, so it stopped.";
+                return words::downloads::refusedRedirect (domain);
             case Download::Problem::badStatus:
-                return got.status == 404 ? "Phazite's releases on " + domain + " have no update file yet."
-                                         : domain + " answered " + juce::String (got.status) + ". Try again later.";
+                if (got.status == 404)
+                    return words::updates::noUpdateFile (domain);
+
+                return words::updates::answered (domain, got.status);
             case Download::Problem::tooLarge:
-                return "The download was larger than it should be, so Phazite stopped it.";
+                return words::updates::tooLarge;
             case Download::Problem::cannotWrite:
-                return "Phazite couldn't write to " + owner.downloads.getFullPathName() + ".";
+                return words::downloads::cannotWrite (owner.downloads.getFullPathName());
             case Download::Problem::none:
             case Download::Problem::cancelled:
                 break;
@@ -196,7 +201,7 @@ struct Updates::Job : public juce::Thread
 //==============================================================================
 Updates::Source Updates::getReleases()
 {
-    const auto releases = getSourceCodeAddress() + "/releases";
+    const auto releases = getSourceCodeAddress() + "/releases"; // not user text: an address
     return { .updateFile = juce::URL (releases + "/latest/download/phazite-update.json"),
              .installerPrefix = releases + "/download/",
              .releasesPage = juce::URL (releases) };
@@ -208,13 +213,13 @@ std::optional<Updates::Release> Updates::parseUpdateFile (const juce::String& js
 
     if (! parsed.isObject())
     {
-        error = "isn't JSON.";
+        error = words::updates::badFile::notJson;
         return std::nullopt;
     }
 
     if (parsed["app"].toString() != appName)
     {
-        error = "isn't Phazite's.";
+        error = words::updates::badFile::notPhazites;
         return std::nullopt;
     }
 
@@ -223,7 +228,7 @@ std::optional<Updates::Release> Updates::parseUpdateFile (const juce::String& js
 
     if (! getNumbers (release.version).has_value())
     {
-        error = "has no version.";
+        error = words::updates::badFile::noVersion;
         return std::nullopt;
     }
 
@@ -236,7 +241,7 @@ std::optional<Updates::Release> Updates::parseUpdateFile (const juce::String& js
 
     if (! windows.isObject())
     {
-        error = "has no installer for Windows.";
+        error = words::updates::badFile::noWindowsInstaller;
         return std::nullopt;
     }
 
@@ -245,7 +250,7 @@ std::optional<Updates::Release> Updates::parseUpdateFile (const juce::String& js
     if (from.installerPrefix.isEmpty() || installer.length() <= from.installerPrefix.length()
         || ! installer.startsWith (from.installerPrefix) || installer.contains (".."))
     {
-        error = "names an installer that isn't one of Phazite's releases.";
+        error = words::updates::badFile::foreignInstaller;
         return std::nullopt;
     }
 
@@ -254,7 +259,7 @@ std::optional<Updates::Release> Updates::parseUpdateFile (const juce::String& js
 
     if (release.size <= 0 || release.size > maxInstallerSize)
     {
-        error = "gives the installer no size.";
+        error = words::updates::badFile::noSize;
         return std::nullopt;
     }
 
@@ -262,7 +267,7 @@ std::optional<Updates::Release> Updates::parseUpdateFile (const juce::String& js
 
     if (! isSha256 (release.sha256))
     {
-        error = "gives the installer no SHA-256.";
+        error = words::updates::badFile::noSha256;
         return std::nullopt;
     }
 #endif
@@ -292,7 +297,7 @@ juce::String Updates::getInstallerArguments()
 {
     // Inno Setup's: no questions, no restart, Phazite's helpers closed if any is left, and Phazite opened again once it is
     // installed (/relaunch=1, which also makes the installer wait for this Phazite to close: packaging/windows/Phazite.iss).
-    return "/SILENT /SP- /NORESTART /CLOSEAPPLICATIONS /relaunch=1";
+    return "/SILENT /SP- /NORESTART /CLOSEAPPLICATIONS /relaunch=1"; // not user text: the installer's arguments
 }
 
 bool Updates::canCheck()
@@ -356,7 +361,7 @@ void Updates::check()
 
     if (! canCheckSource())
     {
-        update (State::failed, 0.0, "This build of Phazite can't check for updates: its releases page lists them.");
+        update (State::failed, 0.0, words::updates::cantCheck);
         return;
     }
 
@@ -444,7 +449,7 @@ juce::Result Updates::startInstaller()
     const auto release = getAvailable();
 
     if (getState() != State::ready || ! release.has_value())
-        return juce::Result::fail ("There is no update downloaded to install.");
+        return juce::Result::fail (words::updates::nothingToInstall);
 
     // Checked again: anything could have changed the file since it was downloaded.
     const auto file = getInstallerFile (*release);
@@ -453,11 +458,11 @@ juce::Result Updates::startInstaller()
     {
         file.deleteFile();
         update (State::available, 0.0);
-        return juce::Result::fail ("The downloaded installer changed after Phazite checked it, so Phazite deleted it. Download it again.");
+        return juce::Result::fail (words::updates::installerChanged);
     }
 
     if (launch == nullptr || ! launch (file, getInstallerArguments()))
-        return juce::Result::fail ("Phazite couldn't start " + file.getFileName() + ".");
+        return juce::Result::fail (words::updates::couldntStart (file.getFileName()));
 
     return juce::Result::ok();
 }

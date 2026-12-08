@@ -185,5 +185,113 @@
         "synonyms": "dawproject, bitwig, studio one, cubase, open, import, collaborate"
       }
     }
+  },
+  "buttons_note": "The buttons of Phazite's own dialogs and notices.",
+  "buttons": {
+    "ok": "OK",
+    "cancel": "Cancel"
+  },
+  "session_note": "What the open project's session says: the titles of its notices and of the problems it shows, which say what it couldn't do, and their messages. {{project}} is a project's name, {{file}} a file's name, {{folder}} a folder's path, {{what}} what an import left out, a list joined by semicolons.",
+  "session": {
+    "titles": {
+      "couldntRestoreChanges": "Phazite couldn't restore the unsaved changes",
+      "couldntRestoreProject": "Phazite couldn't restore the project",
+      "couldntCreateProject": "Phazite couldn't create a project",
+      "couldntOpenExample": "Phazite couldn't open the example song",
+      "couldntSave": "Phazite couldn't save the project",
+      "didntSave": "Phazite didn't save the project",
+      "couldntClose": "Phazite couldn't close the project",
+      "couldntOpen": "Phazite couldn't open the project",
+      "couldntRead": "Phazite couldn't read the project",
+      "couldntImport": "Phazite couldn't import {{file}}",
+      "noBackup": "No backup was made",
+      "autosaveFailed": "Autosave failed",
+      "pluginSettingsNotSaved": "Plug-in settings not saved",
+      "recordingsRecovered": "Recordings recovered",
+      "pluginsOff": "Plug-ins off",
+      "imported": "Imported {{file}}"
+    },
+    "messages": {
+      "recovered_one": "{{count}} recording that wasn't in the song yet is on new tracks at the start of the song.",
+      "recovered_other": "{{count}} recordings that weren't in the song yet are on new tracks at the start of the song.",
+      "noNewProjectFolder": "Phazite couldn't make a folder for a new project in {{folder}}.",
+      "olderStates_note": "Plug-ins that didn't give their settings as the project was saved: {{plugins}} lists them, with a comma between each.",
+      "olderStates_one": "Phazite saved the project, but {{plugins}} didn't give its settings in time, or crashed: the project keeps the settings it gave before. Save again to try once more.",
+      "olderStates_other": "Phazite saved the project, but {{plugins}} didn't give their settings in time, or crashed: the project keeps the settings they gave before. Save again to try once more.",
+      "pluginsOff": "\"{{project}}\" is open with its plug-ins off: they stay as they were, silent. Open it again (File > Open Recent) to turn them on.",
+      "autosaveFailed_note": "{{count}} is how many automatic saves in a row failed before this is said (3).",
+      "autosaveFailed_one": "Phazite couldn't save your changes automatically. Save the project to keep them, and check that its folder can be written to.",
+      "autosaveFailed_other": "Phazite couldn't save your changes automatically, {{count}} times in a row. Save the project to keep them, and check that its folder can be written to.",
+      "stoppedClosing": "Stopped, as Phazite was closing: nothing was changed.",
+      "backAsBranch": "It came back as a new branch from the version it was exported from.",
+      "backAsBranchLeftOut": "It came back as a new branch from the version it was exported from. Left out: {{what}}.",
+      "leftOut": "Left out: {{what}}.",
+      "noImportFolder": "It couldn't make a folder in {{folder}}."
+    },
+    "work_note": "The titles of the work the window waits for, in its progress window: {{plugins}} and {{projects}} list names with a comma between each.",
+    "work": {
+      "saving": "Saving {{project}}",
+      "readingCopies": "Reading the copies of \"{{project}}\"",
+      "unpacking": "Unpacking the audio of {{file}}",
+      "waitingForSettings": "Waiting for the settings of {{plugins}}",
+      "goOnWithoutThem": "Go On Without Them",
+      "finishingVersions": "Finishing the versions of {{projects}}"
+    },
+    "files_note": "The titles of the file dialogs.",
+    "files": {
+      "openProject": "Open a project",
+      "saveProject": "Save the project: Phazite makes a folder of this name for it",
+      "importDawProject": "Import a DAWproject"
+    },
+    "recent": {
+      "heading": "Open a recent project",
+      "none": "No recent projects yet"
+    },
+    "afterCrash_note": "What Phazite asks as it opens after it didn't close properly, of the project that was open then.",
+    "afterCrash": {
+      "title": "Phazite didn't close properly",
+      "message": "The last time, \"{{project}}\" was open. If a plug-in in it crashed Phazite, open it with its plug-ins off: they stay as they were, silent, until it opens again.",
+      "openIt": "Open",
+      "openWithPluginsOff": "Open with Plug-ins Off",
+      "startNew": "Start a New Project"
+    },
+    "askToSave_note": "What Phazite asks before a project with unsaved changes closes; and again, after a save that failed, with why it failed above it.",
+    "askToSave": {
+      "title": "Save changes?",
+      "message": "Save the changes to \"{{project}}\" first?",
+      "save": "Save",
+      "afterFailure": "Save the changes to \"{{project}}\" somewhere else, or close it without them?",
+      "saveAs": "Save As...",
+      "dontSave": "Don't Save"
+    },
+    "askToRestore_note": "What Phazite asks as it opens a project whose automatic save is newer than its file: after a crash.",
+    "askToRestore": {
+      "title": "Restore unsaved changes?",
+      "message": "Phazite didn't close properly the last time \"{{project}}\" was open, but it had saved your changes automatically. Restore them?",
+      "messageUntitled": "Phazite didn't close properly the last time \"{{project}}\" was open, before it was saved, but it had saved your changes automatically. Restore them?",
+      "restore": "Restore",
+      "discard": "Discard them",
+      "openLastSaved": "Open the last saved version"
+    },
+    "copies_note": "What Phazite offers in place of a project's file that it can't read, below why it can't: its newest backup, or the last version saved of it. {{time}} is the backup's date and time (\"12 Oct 2026 14:05\"), {{version}} the version's name; {{which}} is one or both of the two, joined by \"and\".",
+    "copies": {
+      "backupOf": "the backup of {{time}}",
+      "lastVersion": "the last version, \"{{version}}\"",
+      "stillRead_one": "{{which}} still reads. Open it in the project's place? Saving then writes it into the project's file.",
+      "stillRead_other": "{{which}} still read. Open it in the project's place? Saving then writes it into the project's file.",
+      "openBackup": "Open the Backup",
+      "openLastVersion": "Open the Last Version"
+    }
+  },
+  "pluginWindow_note": "A plug-in's own window: its menu, its title and what it shows while its plug-in loads. {{device}} is the device's name, {{channel}} the track it is on or the master's name, {{window}} the window's title (\"Serum - Bass\"), {{preset}} a preset's name, {{plugin}} the plug-in's.",
+  "pluginWindow": {
+    "menu": "Plug-in",
+    "loadPreset": "Load Preset",
+    "sendAllKeys": "Send All Keys to the Plug-in",
+    "couldntLoadPreset": "Phazite couldn't load {{preset}} into {{plugin}}: the preset is another device's, or Phazite can't read it.",
+    "loading": "{{window}} is loading. Its window shows once it has.",
+    "loadingTitle": "Loading",
+    "title": "{{device}} - {{channel}}",
+    "headerTitle": "Plug-in window's header"
   }
 }

@@ -88,7 +88,10 @@ namespace
 
         float getProgress() const override { return -1.0f; } // no end known: JUCE's bar shows it busy
         juce::String getTitle() const override { return wait->title; }
-        juce::String getGoOnName() const override { return wait->forCommand ? juce::String ("Go On Without Them") : juce::String(); }
+        juce::String getGoOnName() const override
+        {
+            return wait->forCommand ? juce::String (words::session::work::goOnWithoutThem) : juce::String();
+        }
         bool isHold() const override { return wait->forCommand; }
 
         void goOn() override
@@ -357,13 +360,11 @@ void ProjectSession::askHowToOpenAfterCrash (const juce::File& file, std::functi
 
     const auto options = juce::MessageBoxOptions()
                              .withIconType (juce::MessageBoxIconType::WarningIcon)
-                             .withTitle ("Phazite didn't close properly")
-                             .withMessage ("The last time, \"" + file.getFileNameWithoutExtension()
-                                           + "\" was open. If a plug-in in it crashed Phazite, open it with its plug-ins off: they "
-                                             "stay as they were, silent, until it opens again.")
-                             .withButton ("Open", 1)
-                             .withButton ("Open with Plug-ins Off", 2)
-                             .withButton ("Start a New Project", 0)
+                             .withTitle (words::session::afterCrash::title)
+                             .withMessage (words::session::afterCrash::message (file.getFileNameWithoutExtension()))
+                             .withButton (words::session::afterCrash::openIt, 1)
+                             .withButton (words::session::afterCrash::openWithPluginsOff, 2)
+                             .withButton (words::session::afterCrash::startNew, 0)
                              .withAssociatedComponent (dialogParent);
 
     // Escape, or closing the window, answers 0, as the last button does.
@@ -396,23 +397,20 @@ void ProjectSession::restoreUntitled (const juce::File& file, bool restore, cons
         if (auto restored = Project::open (file, true, error, &notRestored))
         {
             if (notRestored.isNotEmpty())
-                showError ("Phazite couldn't restore the unsaved changes", notRestored);
+                showError (words::session::titles::couldntRestoreChanges, notRestored);
 
             // Recordings made after the last autosave, which a crash left out of the song, come back on tracks of their own.
             const auto recovered = UnsavedFolder::recoverUnusedAudio (restored->getSong());
             setProject (std::move (restored), std::move (folder));
 
             if (recovered > 0)
-                showNotice ("Recordings recovered", juce::String (recovered)
-                                                        + (recovered == 1 ? " recording that wasn't in the song yet is"
-                                                                          : " recordings that weren't in the song yet are")
-                                                        + " on new tracks at the start of the song.");
+                showNotice (words::session::titles::recordingsRecovered, words::session::messages::recovered (recovered));
 
             SessionState::end (opening);
             return;
         }
 
-        showError ("Phazite couldn't restore the project", error);
+        showError (words::session::titles::couldntRestoreProject, error);
     }
 
     openRecentOrFirst (opening);
@@ -423,7 +421,7 @@ juce::Result ProjectSession::createUntitled (const juce::String& name, const std
     auto folder = UnsavedFolder::create (unsavedFolder);
 
     if (folder == nullptr)
-        return juce::Result::fail ("Phazite couldn't make a folder for a new project in " + unsavedFolder.getFullPathName() + ".");
+        return juce::Result::fail (words::session::messages::noNewProjectFolder (unsavedFolder.getFullPathName()));
 
     juce::String error;
     auto created = Project::create (folder->getFolder(), name, error, addContent);
@@ -439,7 +437,7 @@ void ProjectSession::createFirstProject()
 {
     // Empty, as every new project starts (the owner, 2026-11-01): the welcome window offers the example songs.
     if (const auto result = createProject ({}); result.failed())
-        showError ("Phazite couldn't create a project", result.getErrorMessage());
+        showError (words::session::titles::couldntCreateProject, result.getErrorMessage());
 }
 
 void ProjectSession::openExampleSong (const juce::String& id)
@@ -459,7 +457,7 @@ void ProjectSession::openExampleSong (const juce::String& id)
 
             if (const auto result = createUntitled (song->name, content); result.failed())
             {
-                showError ("Phazite couldn't open the example song", result.getErrorMessage());
+                showError (words::session::titles::couldntOpenExample, result.getErrorMessage());
                 return;
             }
 
@@ -481,7 +479,7 @@ void ProjectSession::newProject()
             panel->setSize (540, 424);
 
             juce::DialogWindow::LaunchOptions o;
-            o.dialogTitle = "New Project";
+            o.dialogTitle = words::commands::project::newCommand::name; // the command's name, as the panel's own title
             o.dialogBackgroundColour = ui::getPalette (*panel).surface;
             o.escapeKeyTriggersCloseButton = true;
             o.useNativeTitleBar = true;
@@ -509,6 +507,7 @@ juce::String ProjectSession::suggestName (const juce::File& folder, const juce::
 juce::Result ProjectSession::createProject (const NewProjectSettings& settings)
 {
     // What the project starts with is part of its first save, not undo steps.
+    // not user text: the new project's file's and folder's name until its first save names it
     return createUntitled ("Untitled", [settings] (Song& song) { addNewProjectContent (song, settings); });
 }
 
@@ -522,7 +521,8 @@ juce::File ProjectSession::getExportFolder() const
 
 void ProjectSession::openProject()
 {
-    fileChooser = std::make_unique<juce::FileChooser> ("Open a project", projectsFolder, juce::String ("*") + Project::fileExtension);
+    fileChooser = std::make_unique<juce::FileChooser> (words::session::files::openProject, projectsFolder,
+                                                       juce::String ("*") + Project::fileExtension);
 
     fileChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [this] (const juce::FileChooser& chooser)
@@ -592,13 +592,13 @@ void ProjectSession::chooseRecentProject()
 {
     const auto projects = recent.getProjects();
     juce::PopupMenu menu;
-    menu.addSectionHeader ("Open a recent project");
+    menu.addSectionHeader (words::session::recent::heading);
 
     for (int i = 0; i < projects.size(); ++i)
         menu.addItem (i + 1, projects[i].getFileNameWithoutExtension());
 
     if (projects.isEmpty())
-        menu.addItem (-1, "No recent projects yet", false);
+        menu.addItem (-1, words::session::recent::none, false);
 
     // Near the top left of the main window: the command can come from the keyboard, with the
     // pointer anywhere.
@@ -634,8 +634,9 @@ void ProjectSession::saveProjectAs()
 
     // A copy, next to the project at first, in a folder of its own; the project keeps its last saved version.
     const auto parentFolder = project->getFolder().getParentDirectory();
-    const auto suggested =
-        parentFolder.getChildFile (suggestName (parentFolder, project->getFile().getFileNameWithoutExtension() + " copy"));
+    // not user text: the copy's folder's and file's name, which its save keeps (a name saved never goes through a shown text)
+    const auto copyName = project->getFile().getFileNameWithoutExtension() + " copy";
+    const auto suggested = parentFolder.getChildFile (suggestName (parentFolder, copyName));
 
     const auto savingAs = state.begin (Doing::savingAs, context.getProjectNumber());
     chooseWhereToSave (suggested,
@@ -656,7 +657,7 @@ void ProjectSession::saveProjectAs()
 
                                               if (result.failed())
                                               {
-                                                  showError ("Phazite couldn't save the project", result.getErrorMessage());
+                                                  showError (words::session::titles::couldntSave, result.getErrorMessage());
                                                   return;
                                               }
 
@@ -692,7 +693,7 @@ void ProjectSession::copyProjectTo (const juce::File& chosen, const Ticket& work
                                             next (result, newFile, step);
                                         });
 
-    holdWhileCopying (std::move (copying), "Saving " + juce::File::createLegalFileName (getChosenName (chosen).trim()));
+    holdWhileCopying (std::move (copying), words::session::work::saving (juce::File::createLegalFileName (getChosenName (chosen).trim())));
 }
 
 void ProjectSession::holdWhileCopying (std::unique_ptr<ProgressItem> copying, const juce::String& title)
@@ -712,7 +713,7 @@ void ProjectSession::holdWhileCopying (std::unique_ptr<ProgressItem> copying, co
             letGoOfProjectCopy();
 
             if (why.isNotEmpty())
-                showError ("Phazite didn't save the project", why);
+                showError (words::session::titles::didntSave, why);
         },
         [item] { return item->getProgress(); });
 }
@@ -733,7 +734,7 @@ void ProjectSession::saveThen (std::function<void (bool saved)> callback)
 {
     if (! backToNow (context)) // Now's, never a version open in its place (docs/design/versions.md: A version open)
     {
-        showError ("Phazite couldn't save the project", whyNotBackToNow (context));
+        showError (words::session::titles::couldntSave, whyNotBackToNow (context));
         callback (false);
         return;
     }
@@ -782,7 +783,7 @@ void ProjectSession::saveThen (std::function<void (bool saved)> callback)
                           const auto result = project->save();
 
                           if (result.failed())
-                              showError ("Phazite couldn't save the project", result.getErrorMessage());
+                              showError (words::session::titles::couldntSave, result.getErrorMessage());
                           else
                               tellOlderPluginStates (getPluginsWithOlderStates (project->getSong()));
 
@@ -845,22 +846,22 @@ void ProjectSession::withPluginStates (const Ticket& ticket, std::function<void 
     if (! waiting.isCurrent() || progressHost == nullptr)
         return;
 
-    juce::Timer::callAfterDelay (waitShownMilliseconds,
-                                 [this, session, watched = SessionState::Watch (waiting), wait]
-                                 {
-                                     if (session.expired() || ! isStillFor (watched) || progressHost == nullptr)
-                                         return;
+    juce::Timer::callAfterDelay (
+        waitShownMilliseconds,
+        [this, session, watched = SessionState::Watch (waiting), wait]
+        {
+            if (session.expired() || ! isStillFor (watched) || progressHost == nullptr)
+                return;
 
-                                     // One window at a time: another wait shown already waits for the same answers.
-                                     if (const auto other = std::static_pointer_cast<StatesWait> (shownWait.lock());
-                                         other != nullptr && other->shown != nullptr)
-                                         return;
+            // One window at a time: another wait shown already waits for the same answers.
+            if (const auto other = std::static_pointer_cast<StatesWait> (shownWait.lock()); other != nullptr && other->shown != nullptr)
+                return;
 
-                                     shownWait = wait;
-                                     auto& song = project->getSong();
-                                     wait->title = "Waiting for the settings of " + getPluginsAnswering (song).joinIntoString (", ");
-                                     progressHost->runProgress (std::make_unique<WaitForStates> (song, wait, watched));
-                                 });
+            shownWait = wait;
+            auto& song = project->getSong();
+            wait->title = words::session::work::waitingForSettings (getPluginsAnswering (song).joinIntoString (", "));
+            progressHost->runProgress (std::make_unique<WaitForStates> (song, wait, watched));
+        });
 }
 
 void ProjectSession::tellOlderPluginStates (const juce::StringArray& plugins)
@@ -868,11 +869,8 @@ void ProjectSession::tellOlderPluginStates (const juce::StringArray& plugins)
     if (plugins.isEmpty())
         return;
 
-    const auto one = plugins.size() == 1;
-    showError ("Plug-in settings not saved", "Phazite saved the project, but " + plugins.joinIntoString (", ") + " didn't give "
-                                                 + (one ? "its" : "their")
-                                                 + " settings in time, or crashed: the project keeps the settings " + (one ? "it" : "they")
-                                                 + " gave before. Save again to try once more.");
+    showError (words::session::titles::pluginSettingsNotSaved,
+               words::session::messages::olderStates (plugins.size(), plugins.joinIntoString (", ")));
 }
 
 void ProjectSession::moveUntitledTo (const juce::File& chosen, const Ticket& saving, std::function<void (bool saved)> callback)
@@ -917,14 +915,14 @@ void ProjectSession::moveUntitledTo (const juce::File& chosen, const Ticket& sav
                                         }
                                         else
                                         {
-                                            showError ("Phazite couldn't save the project", result.getErrorMessage());
+                                            showError (words::session::titles::couldntSave, result.getErrorMessage());
                                         }
 
                                         SessionState::end (step);
                                         then (saved);
                                     });
 
-    holdWhileCopying (std::move (copying), "Saving " + juce::File::createLegalFileName (getChosenName (chosen).trim()));
+    holdWhileCopying (std::move (copying), words::session::work::saving (juce::File::createLegalFileName (getChosenName (chosen).trim())));
 }
 
 void ProjectSession::chooseWhereToSave (const juce::File& suggested, std::function<void (const juce::File&)> callback)
@@ -936,8 +934,8 @@ void ProjectSession::chooseWhereToSave (const juce::File& suggested, std::functi
     }
 
     suggested.getParentDirectory().createDirectory();
-    fileChooser = std::make_unique<juce::FileChooser> ("Save the project: Phazite makes a folder of this name for it", suggested,
-                                                       juce::String ("*") + Project::fileExtension);
+    fileChooser =
+        std::make_unique<juce::FileChooser> (words::session::files::saveProject, suggested, juce::String ("*") + Project::fileExtension);
 
     fileChooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
                               [callback] (const juce::FileChooser& chooser) { callback (chooser.getResult()); });
@@ -999,7 +997,7 @@ void ProjectSession::closeFrom (const Ticket& closing, std::function<void (bool)
     // (moveToProject()).
     if (! backToNow (context)) // Now's, never a version open in its place (docs/design/versions.md: A version open)
     {
-        showError ("Phazite couldn't close the project", whyNotBackToNow (context));
+        showError (words::session::titles::couldntClose, whyNotBackToNow (context));
         SessionState::end (closing);
         callback (false);
         return;
@@ -1046,7 +1044,7 @@ void ProjectSession::closeAndFinishThen (std::function<void()> callback)
 
     const auto quitting = SessionState::move (state.begin (Doing::quitting, context.getProjectNumber()), Waiting::versions);
     const auto wait = std::make_shared<StatesWait>();
-    wait->title = "Finishing the versions of " + getProjectsBeingFinished().joinIntoString (", ");
+    wait->title = words::session::work::finishingVersions (getProjectsBeingFinished().joinIntoString (", "));
     progressHost->runProgress (std::make_unique<WaitForVersions> (wait));
 
     auto timer = std::make_unique<Finishing>();
@@ -1162,19 +1160,21 @@ void ProjectSession::askWhetherToSave (const Ticket& closing, const juce::String
         return;
     }
 
-    const auto name = "\"" + project->getFile().getFileNameWithoutExtension() + "\"";
+    const auto name = project->getFile().getFileNameWithoutExtension();
     auto options = juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon).withAssociatedComponent (dialogParent);
 
     if (saveFailed.isEmpty())
-        options = options.withTitle ("Save changes?").withMessage ("Save the changes to " + name + " first?").withButton ("Save", 1);
+        options = options.withTitle (words::session::askToSave::title)
+                      .withMessage (words::session::askToSave::message (name))
+                      .withButton (words::session::askToSave::save, 1);
     else
         options = options.withIconType (juce::MessageBoxIconType::WarningIcon)
-                      .withTitle ("Phazite couldn't save the project")
-                      .withMessage (saveFailed + "\n\nSave the changes to " + name + " somewhere else, or close it without them?")
-                      .withButton ("Save As...", 3);
+                      .withTitle (words::session::titles::couldntSave)
+                      .withMessage (saveFailed + "\n\n" + juce::String (words::session::askToSave::afterFailure (name)))
+                      .withButton (words::session::askToSave::saveAs, 3);
 
     // Escape, or closing the window, answers 0, as Cancel does.
-    juce::AlertWindow::showAsync (options.withButton ("Don't Save", 2).withButton ("Cancel", 0),
+    juce::AlertWindow::showAsync (options.withButton (words::session::askToSave::dontSave, 2).withButton (words::buttons::cancel, 0),
                                   [answer] (int result)
                                   {
                                       answer (result == 1   ? UnsavedChanges::save
@@ -1245,16 +1245,15 @@ void ProjectSession::askWhetherToRestore (const juce::File& file, bool untitled,
         return;
     }
 
-    const auto name = "\"" + file.getFileNameWithoutExtension() + "\"";
-    const auto options =
-        juce::MessageBoxOptions()
-            .withIconType (juce::MessageBoxIconType::QuestionIcon)
-            .withTitle ("Restore unsaved changes?")
-            .withMessage ("Phazite didn't close properly the last time " + name + " was open" + (untitled ? ", before it was saved" : "")
-                          + ", but it had saved your changes automatically. Restore them?")
-            .withButton ("Restore", 1)
-            .withButton (untitled ? "Discard them" : "Open the last saved version", 0)
-            .withAssociatedComponent (dialogParent);
+    const auto name = file.getFileNameWithoutExtension();
+    const auto options = juce::MessageBoxOptions()
+                             .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                             .withTitle (words::session::askToRestore::title)
+                             .withMessage (untitled ? juce::String (words::session::askToRestore::messageUntitled (name))
+                                                    : juce::String (words::session::askToRestore::message (name)))
+                             .withButton (words::session::askToRestore::restore, 1)
+                             .withButton (untitled ? words::session::askToRestore::discard : words::session::askToRestore::openLastSaved, 0)
+                             .withAssociatedComponent (dialogParent);
 
     // Escape, or closing the window, answers 0, as the second button does.
     juce::AlertWindow::showAsync (options, [callback] (int result) { callback (result == 1); });
@@ -1269,7 +1268,7 @@ void ProjectSession::open (const juce::File& file, bool restoreAutosave, const T
         setProject (std::move (opened));
 
         if (notRestored.isNotEmpty())
-            showError ("Phazite couldn't restore the unsaved changes", notRestored);
+            showError (words::session::titles::couldntRestoreChanges, notRestored);
 
         SessionState::end (opening);
         return;
@@ -1290,7 +1289,7 @@ void ProjectSession::open (const juce::File& file, bool restoreAutosave, const T
 void ProjectSession::couldNotOpen (const juce::File& file, const juce::String& error)
 {
     recent.remove (file);
-    showError ("Phazite couldn't open the project", error);
+    showError (words::session::titles::couldntOpen, error);
 
     if (project == nullptr)
         createFirstProject();
@@ -1308,7 +1307,7 @@ void ProjectSession::readCopiesThenOffer (const juce::File& file, const juce::St
     read->reading = SessionState::move (opening, Waiting::work);
     copiesReading = read;
 
-    read->hold = context.holdForWork ("Reading the copies of \"" + file.getFileNameWithoutExtension() + "\"",
+    read->hold = context.holdForWork (words::session::work::readingCopies (file.getFileNameWithoutExtension()),
                                       [this, session, weakRead = std::weak_ptr<CopiesRead> (read), file, error] (const juce::String& why)
                                       {
                                           const auto reading = weakRead.lock();
@@ -1380,8 +1379,10 @@ void ProjectSession::offerCopies (const juce::File& file, const juce::String& er
     }
 
     const auto backupText =
-        backup.has_value() ? "the backup of " + backupFile.getLastModificationTime().formatted ("%d %b %Y %H:%M") : juce::String();
-    const auto commitText = commit.has_value() ? "the last version, \"" + commitName + "\"" : juce::String();
+        backup.has_value()
+            ? juce::String (words::session::copies::backupOf (backupFile.getLastModificationTime().formatted ("%d %b %Y %H:%M")))
+            : juce::String();
+    const auto commitText = commit.has_value() ? juce::String (words::session::copies::lastVersion (commitName)) : juce::String();
 
     const auto choose =
         [this, file, backupSong = backup, commitSong = commit, asking = SessionState::move (opening, Waiting::answer)] (int choice)
@@ -1419,21 +1420,21 @@ void ProjectSession::askWhichCopyToOpen (const juce::String& error, const juce::
         if (copy.isNotEmpty())
             copies.add (copy);
 
-    auto options = juce::MessageBoxOptions()
-                       .withIconType (juce::MessageBoxIconType::WarningIcon)
-                       .withTitle ("Phazite couldn't read the project")
-                       .withMessage (error + "\n\n" + copies.joinIntoString (" and ") + (copies.size() > 1 ? " still read" : " still reads")
-                                     + ". Open it in the project's place? Saving then writes it into the project's file.")
-                       .withAssociatedComponent (dialogParent);
+    auto options =
+        juce::MessageBoxOptions()
+            .withIconType (juce::MessageBoxIconType::WarningIcon)
+            .withTitle (words::session::titles::couldntRead)
+            .withMessage (error + "\n\n" + juce::String (words::session::copies::stillRead (copies.size(), text::joinList (copies))))
+            .withAssociatedComponent (dialogParent);
 
     if (backup.isNotEmpty())
-        options = options.withButton ("Open the Backup", 1);
+        options = options.withButton (words::session::copies::openBackup, 1);
 
     if (commit.isNotEmpty())
-        options = options.withButton ("Open the Last Version", 2);
+        options = options.withButton (words::session::copies::openLastVersion, 2);
 
     // Escape, or closing the window, answers 0, as Cancel does.
-    juce::AlertWindow::showAsync (options.withButton ("Cancel", 0), [callback] (int result) { callback (result); });
+    juce::AlertWindow::showAsync (options.withButton (words::buttons::cancel, 0), [callback] (int result) { callback (result); });
 }
 
 void ProjectSession::setProject (std::unique_ptr<Project> newProject, std::unique_ptr<UnsavedFolder> newUnsavedFolder)
@@ -1466,9 +1467,8 @@ void ProjectSession::setProject (std::unique_ptr<Project> newProject, std::uniqu
     const auto pluginsWereOff = state.takeOpenWithoutPlugins();
 
     if (pluginsWereOff && project != nullptr)
-        showNotice ("Plug-ins off", "\"" + project->getFile().getFileNameWithoutExtension()
-                                        + "\" is open with its plug-ins off: they stay as they were, silent. Open it again "
-                                          "(File > Open Recent) to turn them on.");
+        showNotice (words::session::titles::pluginsOff,
+                    words::session::messages::pluginsOff (project->getFile().getFileNameWithoutExtension()));
 
     if (project != nullptr)
         setSong (context, &project->getSong());
@@ -1478,15 +1478,11 @@ void ProjectSession::setProject (std::unique_ptr<Project> newProject, std::uniqu
 
     if (project != nullptr)
     {
-        project->onBackupFailed = [this] (const juce::String& message) { showError ("No backup was made", message); };
-        project->onVersionsNamesFailed = [this] (const juce::String& message) { showError ("Phazite couldn't save the project", message); };
+        project->onBackupFailed = [this] (const juce::String& message) { showError (words::session::titles::noBackup, message); };
+        project->onVersionsNamesFailed = [this] (const juce::String& message) { showError (words::session::titles::couldntSave, message); };
         autosaveTimer = std::make_unique<AutosaveTimer> (*project);
         autosaveTimer->onRepeatedFailures = [this]
-        {
-            showError ("Autosave failed",
-                       "Phazite couldn't save your changes automatically, " + juce::String (AutosaveTimer::failuresToReport)
-                           + " times in a row. Save the project to keep them, and check that its folder can be written to.");
-        };
+        { showError (words::session::titles::autosaveFailed, words::session::messages::autosaveFailed (AutosaveTimer::failuresToReport)); };
         autosaveTimer->onOlderPluginStates = [this] (const juce::StringArray& plugins) { tellOlderPluginStates (plugins); };
 
         if (! isUntitled()) // it is in Open Recent once it is saved
@@ -1513,7 +1509,7 @@ void ProjectSession::showNotice (const juce::String& title, const juce::String& 
                                       .withIconType (juce::MessageBoxIconType::InfoIcon)
                                       .withTitle (title)
                                       .withMessage (message)
-                                      .withButton ("OK", 0)
+                                      .withButton (words::buttons::ok, 0)
                                       .withAssociatedComponent (dialogParent),
                                   static_cast<juce::ModalComponentManager::Callback*> (nullptr));
 }
@@ -1532,7 +1528,7 @@ void ProjectSession::showError (const juce::String& title, const juce::String& m
                                       .withIconType (juce::MessageBoxIconType::WarningIcon)
                                       .withTitle (title)
                                       .withMessage (message)
-                                      .withButton ("OK", 0)
+                                      .withButton (words::buttons::ok, 0)
                                       .withAssociatedComponent (dialogParent),
                                   static_cast<juce::ModalComponentManager::Callback*> (nullptr));
 }
@@ -1595,11 +1591,11 @@ void ProjectSession::cancelWork()
     // Each read cancelled, the song and the branch as they were, its hold let go (which lets go of its window).
     for (const auto& w : std::exchange (workWaits, {}))
         if (const auto wait = std::static_pointer_cast<WorkWait> (w.lock()); wait != nullptr && ! wait->over && wait->cancel != nullptr)
-            wait->cancel ("Stopped, as Phazite was closing: nothing was changed.");
+            wait->cancel (words::session::messages::stoppedClosing);
 
     // And an audio file's work (an import, Normalize), its reads not waited for (AudioWork.h): every kind of work that holds
     // the window, stopped by this one call, so that the close goes on.
-    getAudioWork (context).giveUpAll ("Stopped, as Phazite was closing: nothing was changed.");
+    getAudioWork (context).giveUpAll (words::session::messages::stoppedClosing);
 }
 
 bool ProjectSession::cancelHeldWork()
@@ -1760,7 +1756,7 @@ void ProjectSession::cleanUpAudio()
 
 void ProjectSession::importDawProject()
 {
-    fileChooser = std::make_unique<juce::FileChooser> ("Import a DAWproject", projectsFolder, "*.dawproject");
+    fileChooser = std::make_unique<juce::FileChooser> (words::session::files::importDawProject, projectsFolder, "*.dawproject");
     fileChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [this] (const juce::FileChooser& chooser)
                               {
@@ -1775,7 +1771,7 @@ void ProjectSession::importDawProject (const juce::File& file)
     // it leaves, or replaces, is the song's own.
     if (! backToNow (context))
     {
-        showError ("Phazite couldn't import " + file.getFileName(), whyNotBackToNow (context));
+        showError (words::session::titles::couldntImport (file.getFileName()), whyNotBackToNow (context));
         return;
     }
 
@@ -1783,7 +1779,7 @@ void ProjectSession::importDawProject (const juce::File& file)
 
     if (read->project == nullptr)
     {
-        showError ("Phazite couldn't import " + file.getFileName(), read->error);
+        showError (words::session::titles::couldntImport (file.getFileName()), read->error);
         return;
     }
 
@@ -1821,11 +1817,12 @@ void ProjectSession::importDawProject (const juce::File& file)
                         SessionState::end (working);
 
                         if (imported)
-                            showNotice ("Imported " + file.getFileName(),
-                                        "It came back as a new branch from the version it was exported from."
-                                            + (said.isEmpty() ? juce::String() : " Left out: " + said.joinIntoString ("; ") + "."));
+                            showNotice (words::session::titles::imported (file.getFileName()),
+                                        said.isEmpty()
+                                            ? juce::String (words::session::messages::backAsBranch)
+                                            : juce::String (words::session::messages::backAsBranchLeftOut (said.joinIntoString ("; "))));
                         else if (said.joinIntoString ({}).isNotEmpty())
-                            showError ("Phazite couldn't import " + file.getFileName(), said.joinIntoString (" "));
+                            showError (words::session::titles::couldntImport (file.getFileName()), said.joinIntoString (" "));
                     });
             });
 
@@ -1886,8 +1883,8 @@ void ProjectSession::unpackThenImport (const juce::File& file, std::shared_ptr<D
 
     if (staging == nullptr)
     {
-        showError ("Phazite couldn't import " + file.getFileName(),
-                   "It couldn't make a folder in " + unsavedFolder.getFullPathName() + ".");
+        showError (words::session::titles::couldntImport (file.getFileName()),
+                   words::session::messages::noImportFolder (unsavedFolder.getFullPathName()));
         SessionState::end (importing);
         return;
     }
@@ -1899,7 +1896,7 @@ void ProjectSession::unpackThenImport (const juce::File& file, std::shared_ptr<D
         return;
     }
 
-    const auto title = "Unpacking the audio of " + file.getFileName();
+    const juce::String title = words::session::work::unpacking (file.getFileName());
     const auto unpackState = std::make_shared<UnpackForImport::State>();
     const auto unpacking = SessionState::move (importing, Waiting::work);
     auto window = std::make_unique<UnpackForImport> (title, unpackState, staging, unpacking);
@@ -1977,8 +1974,8 @@ void ProjectSession::importUnpacked (const juce::File& file, std::shared_ptr<Daw
     juce::ignoreUnused (staging); // deleted with its folder's holder, by the caller
 
     if (result.failed())
-        showError ("Phazite couldn't import " + file.getFileName(), result.getErrorMessage());
+        showError (words::session::titles::couldntImport (file.getFileName()), result.getErrorMessage());
     else if (! said->isEmpty())
-        showNotice ("Imported " + file.getFileName(), "Left out: " + said->joinIntoString ("; ") + ".");
+        showNotice (words::session::titles::imported (file.getFileName()), words::session::messages::leftOut (said->joinIntoString ("; ")));
 }
 } // namespace phazite

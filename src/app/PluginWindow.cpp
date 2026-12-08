@@ -19,6 +19,9 @@
 #include "ui/input/PluginKeys.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/app.h>
+#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/ui-browser.h>
 #include <map>
 #include <memory>
 #include <optional>
@@ -27,6 +30,10 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::app;
+namespace browserWords = ::phazite::text::ui::browser::browser;
+namespace arrangementWords = ::phazite::text::model::arrangement;
+
 namespace
 {
     constexpr int checksPerSecond = 2; // how often a window looks whether what it shows is still there
@@ -167,19 +174,19 @@ namespace
             }
         }
 
-        juce::StringArray getMenuBarNames() override { return { "Plug-in" }; }
+        juce::StringArray getMenuBarNames() override { return juce::StringArray (juce::String (words::pluginWindow::menu)); }
 
         juce::PopupMenu getMenuForIndex (int, const juce::String&) override
         {
             juce::PopupMenu menu;
             const auto inProject = isInOpenProject();
-            menu.addItem ("Save Preset...", inProject, false, whileOpen ([this] { savePreset(); }));
+            menu.addItem (browserWords::menu::savePreset, inProject, false, whileOpen ([this] { savePreset(); }));
 
             const auto presets = inProject && knownPresets != nullptr ? makePresetMenu() : juce::PopupMenu();
-            menu.addSubMenu ("Load Preset", presets, presets.getNumItems() > 0);
+            menu.addSubMenu (words::pluginWindow::loadPreset, presets, presets.getNumItems() > 0);
 
             menu.addSeparator();
-            menu.addItem ("Send All Keys to the Plug-in", services != nullptr && identity.isNotEmpty(), getsAllKeys(),
+            menu.addItem (words::pluginWindow::sendAllKeys, services != nullptr && identity.isNotEmpty(), getsAllKeys(),
                           whileOpen ([this] { toggleAllKeys(); }));
 
             // The presets' folders looked at again in the background, for the next time it opens.
@@ -309,14 +316,13 @@ namespace
                 return;
 
             // Once the plug-in's state is in, so that an undo brings back what it has now (known bug 166).
-            loadPresetWithPluginStates (services->context, id, file,
-                                        [file, plugin = name] (bool loaded)
-                                        {
-                                            if (! loaded)
-                                                showProblem (plugin, "Phazite couldn't load " + file.getFileNameWithoutExtension()
-                                                                         + " into " + plugin
-                                                                         + ": the preset is another device's, or Phazite can't read it.");
-                                        });
+            loadPresetWithPluginStates (
+                services->context, id, file,
+                [file, plugin = name] (bool loaded)
+                {
+                    if (! loaded)
+                        showProblem (plugin, words::pluginWindow::couldntLoadPreset (file.getFileNameWithoutExtension(), plugin));
+                });
         }
 
         // One that comes after its window may have gone (a load that waited for the plug-in's state).
@@ -326,7 +332,7 @@ namespace
                                               .withIconType (juce::MessageBoxIconType::WarningIcon)
                                               .withTitle (title)
                                               .withMessage (message)
-                                              .withButton ("OK", 0),
+                                              .withButton (words::buttons::ok, 0),
                                           nullptr);
         }
 
@@ -336,7 +342,7 @@ namespace
                                               .withIconType (juce::MessageBoxIconType::WarningIcon)
                                               .withTitle (name)
                                               .withMessage (message)
-                                              .withButton ("OK", 0)
+                                              .withButton (words::buttons::ok, 0)
                                               .withAssociatedComponent (&window),
                                           nullptr);
         }
@@ -555,8 +561,8 @@ namespace
             setEditor (nullptr);
             instance = nullptr;
             generation = -1;
-            loadingNote.setText (getName() + " is loading. Its window shows once it has.", juce::dontSendNotification);
-            loadingNote.setTitle ("Loading");
+            loadingNote.setText (words::pluginWindow::loading (getName()), juce::dontSendNotification);
+            loadingNote.setTitle (words::pluginWindow::loadingTitle);
             loadingNote.setJustificationType (juce::Justification::centred);
             ui::setThemeColour (loadingNote, juce::Label::textColourId, &ui::Palette::textMuted);
             setContentNonOwned (&loadingNote, false);
@@ -674,7 +680,8 @@ namespace
         {
             const auto channel = getDeviceChannel (itsSong, device);
             const auto onTrack = channel.isValid() && ! isMaster (itsSong, channel);
-            return getDeviceName (itsSong, device) + " - " + (onTrack ? getTrackName (itsSong, channel) : juce::String ("Master"));
+            return words::pluginWindow::title (getDeviceName (itsSong, device),
+                                               onTrack ? getTrackName (itsSong, channel) : juce::String (arrangementWords::names::master));
         }
 
         bool refresh (Song& shown) override // the device or its track renamed
@@ -942,7 +949,7 @@ struct PluginWindowHeader::Parts
 PluginWindowHeader::PluginWindowHeader (ProjectContext& context, DeviceID id, juce::MenuBarModel& model)
     : parts (std::make_unique<Parts> (context, id, model))
 {
-    setTitle ("Plug-in window's header");
+    setTitle (words::pluginWindow::headerTitle);
     parts->bar.getProperties().set (ui::LookAndFeel::onBarProperty, true); // on the header's background
     addAndMakeVisible (parts->bar);
 
