@@ -150,13 +150,13 @@ struct Reached
 
         const auto notesOf = [] (const juce::ValueTree& clip)
         {
-            juce::ValueTree notes ("NOTES");
+            juce::ValueTree copied ("NOTES");
 
             for (const auto& child : clip)
                 if (child.hasType (phazite::schema::NOTE))
-                    notes.appendChild (child.createCopy(), nullptr);
+                    copied.appendChild (child.createCopy(), nullptr);
 
-            return notes;
+            return copied;
         };
 
         for (const auto& [group, clip] : b.groups)
