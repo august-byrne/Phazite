@@ -2167,6 +2167,14 @@ if(PHAZITE_BUILD_TESTS)
     # get twice as long; a hang still ends there.
     set_tests_properties(FactoryPresetTests PROPERTIES TIMEOUT 1200)
 
+    # In linux-asan a file takes about three times a local Debug build's time, and CI's runners differ from run to run: on
+    # 2026-12-08 one took 1.8 times as long over every file as the run before it, which ended GoldenRenderTests (5 minutes
+    # there as a rule) at 10 and FactoryPresetTests (11 as a rule) at 20. Twice as long there; a hang still ends there.
+    if(CMAKE_CXX_FLAGS MATCHES "-fsanitize=address")
+        set_tests_properties(${_phazite_test_names} OtherTestFiles PROPERTIES TIMEOUT 1200)
+        set_tests_properties(FactoryPresetTests PROPERTIES TIMEOUT 2400)
+    endif()
+
     # With MSVC's AddressSanitizer (windows-asan, a Debug build) everything takes several times as long: its first run
     # (the nightly workflow, 2026-11-15) ended AppShellTests and FuzzTests at 10 minutes, with PaintTests done in 8, and
     # its second, beside the fuzzer's many rounds, ended AppShellTests and PaintTests at 30. An hour there; the tests' own
