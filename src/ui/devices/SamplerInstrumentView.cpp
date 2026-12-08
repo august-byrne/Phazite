@@ -8,7 +8,10 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/model-devices.h>
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
 
 #include <algorithm>
 #include <array>
@@ -29,15 +32,16 @@ namespace
     //==========================================================================
     // The words it shows, together.
     namespace said = words::samplerInstrumentView;
+    namespace sizes = ::phazite::text::units::bytes;
     constexpr text::Text noneText = said::none;
-    constexpr text::Text chooseText = said::choose;
+    constexpr text::Text chooseText = words::samplerEditor::texts::chooseAnSfzFile;
     constexpr text::Text chooseTip = said::chooseTip;
     constexpr text::Text reloadText = said::reload;
     constexpr text::Text reloadTip = said::reloadTip;
     constexpr text::Text leftOutTip = said::leftOutTip;
     constexpr text::Text copyText = said::copy;
     constexpr text::Text copyTip = said::copyTip;
-    constexpr text::Text closeText = said::close;
+    constexpr text::Text closeText = ::phazite::text::ui::components::buttons::close;
     constexpr text::Text closeTip = said::closeTip;
     constexpr text::Text cardTitle = said::cardTitle;
     constexpr text::Text cardTip = said::cardTip;
@@ -68,15 +72,15 @@ namespace
         const auto megabytes = (double) bytes / (1024.0 * 1024.0);
 
         if (megabytes >= 1024.0)
-            return said::bytes::gigabytes (juce::String (megabytes / 1024.0, 1));
+            return sizes::gigabytes (juce::String (megabytes / 1024.0, 1));
 
         if (megabytes >= 10.0)
-            return said::bytes::megabytes (juce::roundToInt (megabytes));
+            return sizes::megabytes (juce::roundToInt (megabytes));
 
         if (megabytes >= 0.1)
-            return said::bytes::megabytes (juce::String (megabytes, 1));
+            return sizes::megabytes (juce::String (megabytes, 1));
 
-        return said::bytes::kilobytes (juce::roundToInt ((double) bytes / 1024.0));
+        return sizes::kilobytes (juce::roundToInt ((double) bytes / 1024.0));
     }
 
     juce::String describeWhy (const InstrumentInfo& info)
@@ -92,9 +96,11 @@ namespace
             case sfz::Problem::notText:
                 return why::notText;
             case sfz::Problem::includeRefused:
-                return include.isNotEmpty() ? juce::String (why::includeRefused (include)) : juce::String (why::aFileRefused);
+                return include.isNotEmpty() ? juce::String (why::includeRefused (include))
+                                            : juce::String (::phazite::text::model::devices::instruments::problems::includeRefused);
             case sfz::Problem::fileMissing:
-                return include.isNotEmpty() ? juce::String (why::includeMissing (include)) : juce::String (why::fileMissing);
+                return include.isNotEmpty() ? juce::String (why::includeMissing (include))
+                                            : juce::String (::phazite::text::model::devices::instruments::problems::fileMissing);
             case sfz::Problem::includeLoop:
                 return include.isNotEmpty() ? juce::String (why::includeLoopThrough (include)) : juce::String (why::includeLoop);
             case sfz::Problem::includesTooDeep:
@@ -227,7 +233,7 @@ juce::String describeInstrumentLeftOut (const InstrumentInfo& info)
     if (info.recordingsUnreadable > 0)
         parts.add (said::fromDisk::unreadable (info.recordingsUnreadable, withThousands (info.recordingsUnreadable)));
 
-    return parts.joinIntoString (", ");
+    return text::joinList (parts);
 }
 
 juce::String describeInstrumentLeftOutCard (const InstrumentInfo& info)

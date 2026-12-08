@@ -3,6 +3,8 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-curves.h>
+
 #include <juce_core/juce_core.h>
 
 #include <algorithm>
@@ -10,6 +12,10 @@
 
 namespace phazite::devices::curves
 {
+namespace types = ::phazite::text::devices::curves::pointTypes;
+constexpr std::string_view pointTypeNames[5] = { types::singleCurve, types::doubleCurve, types::hold, types::stairs, types::smoothStairs };
+static_assert (std::size (pointTypeIDs) == std::size (pointTypeNames));
+
 namespace
 {
     constexpr float axisDecibels = topDecibels - bottomDecibels; // how many decibels the axes span

@@ -45,10 +45,18 @@
       "description": "The peak level, from -60 to +6 dB. Red means above 0 dB, where the sound clips."
     }
   },
+  "buttons_note": "The words every button and choice of these kinds says, shared by the window's folders: OK and Cancel answer a question or a card, Close and Done end one, Delete (deleteIt) deletes what a question names, None is a choice of nothing. The Delete command's name, the Delete tool and a device's own None choices are other texts.",
+  "buttons": {
+    "ok": "OK",
+    "cancel": "Cancel",
+    "close": "Close",
+    "done": "Done",
+    "deleteIt": "Delete",
+    "none": "None"
+  },
   "modalCard": {
     "maximize": "Maximize",
-    "restore": "Restore",
-    "close": "Close"
+    "restore": "Restore"
   },
   "parameterText": {
     "waitingForPlugin": "Waiting for the plug-in to read the value. Press Esc to stop waiting."

@@ -11,10 +11,7 @@
     "note": "Note"
   },
   "rateTypeChoices": {
-    "hertz": "Hertz",
-    "bars4": "4 Bars",
-    "bars2": "2 Bars",
-    "bar1": "1 Bar"
+    "hertz": "Hertz"
   },
   "waveChoices": {
     "sine": "Sine",
@@ -95,6 +92,6 @@
     "type": "Follows",
     "mode": "Mode",
     "relativeRoot": "Root",
-    "relativeSpread": "Spread"
+    "relativeSpread": "Range"
   }
 }

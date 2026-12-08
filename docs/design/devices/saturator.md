@@ -14,7 +14,7 @@ beside the [Compressor](compressor.md), whose Drive only colours what it compres
 | --- | --- | --- | --- |
 | Drive | -24 to +36 dB | +6 dB | The gain into the curve. Below 0 dB a loud sound is only bent gently. For Crush, how coarse its steps are (below). |
 | Shape | Soft, Tape, Tube, Hard, Fold, Crush | Soft | The curve (below). |
-| Colour | 0 to 100 % | 0 % | Moves the curve's working point off its middle, as a tube's bias does: the curve gives way sooner on one side than the other, which adds even harmonics. A quiet sound keeps its level at any Colour. Crush ignores it. |
+| Color | 0 to 100 % | 0 % | Moves the curve's working point off its middle, as a tube's bias does: the curve gives way sooner on one side than the other, which adds even harmonics. A quiet sound keeps its level at any Color. Crush ignores it. |
 | Tone | -100 to +100 % | 0 % | Tilts the sound after the curve around 1 kHz: darker below 0 %, brighter above, 6 dB at each end at the range's ends. With Band on, the band alone. |
 | Output | -24 to +12 dB | 0 dB | A gain after the curve. With Band on, the band's level: above 0 dB it lifts the band, as a shelf or a bell would. |
 | Auto Gain | Off, On | On | Takes the Drive back off after the curve, so that turning the Drive changes the colour rather than the loudness: quiet sound, which the curve leaves straight, keeps its level. Crush changes no level, and Auto Gain does nothing to it. |
@@ -48,20 +48,20 @@ half-band filters take away what is left above the sound's band, so they don't f
 dulls the top octave, so a short linear-phase filter after it makes that up: what a curve leaves straight comes out
 level to 20 kHz. See [dsp-audit.md](../../archive/dsp-audit.md).
 
-### Colour
+### Color
 
-Colour moves where the curve works: the driven sample goes into the curve at `x + 0.7 * Colour`, what the curve makes of
+Color moves where the curve works: the driven sample goes into the curve at `x + 0.7 * Color`, what the curve makes of
 that working point alone is taken off, and the result is scaled by the curve's slope at its middle over its slope at the
-working point, so that a quiet sound keeps its level at any Colour (within 0.1 dB). The curve is then lopsided, giving
+working point, so that a quiet sound keeps its level at any Color (within 0.1 dB). The curve is then lopsided, giving
 way sooner on one side, and adds even harmonics, the second first. The working point glides as the drive does, and a
 second copy of the curve, fed the working point alone, plays beside it while it moves, so that what is taken off is as
 late and as smooth as the sound.
 
-A lopsided curve (Tube, or any curve with Colour above 0) leaves an offset, which a 10 Hz high-pass takes off after the
+A lopsided curve (Tube, or any curve with Color above 0) leaves an offset, which a 10 Hz high-pass takes off after the
 curve. The high-pass plays all the time, on what the curve plays; while the curve is even the sound goes round it, as it
 came, and as the curve becomes lopsided the sound fades to its way over 5 ms (and back as it becomes even). So when
-Colour leaves 0 the high-pass has long settled on the sound and doesn't swing; what is left under 20 Hz is the offset
-itself coming in as Colour turns, which the high-pass takes off over its own time (Colour from 0 to 100 % in 50 ms on a
+Color leaves 0 the high-pass has long settled on the sound and doesn't swing; what is left under 20 Hz is the offset
+itself coming in as Color turns, which the high-pass takes off over its own time (Color from 0 to 100 % in 50 ms on a
 40 Hz sine at -3 dBFS: one lobe at -29 dBFS, gone in a quarter of a second, where a high-pass started from rest under
 the bass swung at about a third of its level).
 
@@ -134,9 +134,9 @@ While Band is on, the sound is split at From and To and only the band between th
 
 ### Moving it
 
-Drive (in decibels), Auto Gain, Colour, Output and Tone glide to their new values through two smoothing steps of 10 ms,
+Drive (in decibels), Auto Gain, Color, Output and Tone glide to their new values through two smoothing steps of 10 ms,
 so that a glide starts and ends without a corner. A change of shape starts the new curve beside the one playing,
-unheard while it settles (5 ms; its offset filter joins the one playing's, as [Colour](#colour) says), and the sound then
+unheard while it settles (5 ms; its offset filter joins the one playing's, as [Color](#color) says), and the sound then
 fades from one to the other over 30 ms: the new shape is heard whole 35 ms after the click. (Over 10 ms, two shapes that
 play a low tone differently made a thump: the fade spread their difference down under 30 Hz.) Every fade (shape,
 Quality, Band, Listen, an edge, the offset filter) follows half a cosine, so that it starts and ends smoothly.
@@ -151,13 +151,13 @@ straight, the sound at 50 % is the sound at 100 %, to 60 dB under it.
 
 ## Its editor
 
-- **Saturation:** the curve the sound is driven into, as it plays (lopsided with Colour, in steps with Crush), lit as far
+- **Saturation:** the curve the sound is driven into, as it plays (lopsided with Color, in steps with Crush), lit as far
   as the sound reaches into it, so that turning the Drive up shows the sound pushing into the bend; beside it the wave
   coming in, pale, and going out, in the device's colour, held still on the wave's start, so that the rounded or folded
   tops show. A drag up or down on the curve turns the Drive, as one undo step; under the pointer the whole curve lights
   up.
 - **Shape:** six buttons, each drawn with its curve.
-- **Drive**, as a large knob; then **Colour**, **Tone**, **Output** and **Auto Gain**.
+- **Drive**, as a large knob; then **Color**, **Tone**, **Output** and **Auto Gain**.
 - **Band:** its switch at the right end of the part's title, as a synth's parts have theirs; while it is off the part
   shows faint. A picture of the spectrum of what comes in, pale, and of what goes out, in the device's colour, with the
   band lit between From and To as it plays; its two edges drag sideways from where they are drawn, the nearer one lit
@@ -173,7 +173,7 @@ Mix is the knob on the device's row in the Devices view.
 ## Presets
 
 Seven of its own (Distortion: Hard Clip, Wave Fold, Bit Crush; Warmth: Subtle Drive, Tube Glow, Warm Tape, Bass Warmth),
-and the Exciter's eight, converted, in its Exciter kind ([presets.md](../../presets.md)). The five it had before Colour,
+and the Exciter's eight, converted, in its Exciter kind ([presets.md](../../presets.md)). The five it had before Color,
 Crush, the Band and Quality came play as they did: those parameters' defaults change nothing (a test played each against
 the saturator as it was, to 129 dB under its peak).
 
@@ -183,7 +183,7 @@ third-octave bands from 100 Hz to 16 kHz; the Drive, and From by up to a third o
 met, and the worst band's difference is the last column. The Exciter's band fell 48 dB an octave and this one falls 24, so
 the bands beside From are where they differ: From moved a third of an octave up for most of them.
 
-| Preset | The Exciter's Frequency, Drive, Colour, Amount, High Cut | From, To | Output | Drive: from the rule, tuned, shipped | Worst band: at the rule's settings, tuned |
+| Preset | The Exciter's Frequency, Drive, Color, Amount, High Cut | From, To | Output | Drive: from the rule, tuned, shipped | Worst band: at the rule's settings, tuned |
 | --- | --- | --- | --- | --- | --- |
 | Saturated Highs | 2.1 kHz, 16 dB, 35 %, 180 %, off | 2646 Hz, none | +8.75 dB (measured at +8.94) | 14.08, 11.33, 11.33 dB | 4.19, 2.24 dB at 3.2 kHz |
 | Gentle Sheen | 10 kHz, 8 dB, 75 %, 25 %, off | 10 kHz, none | +1.94 dB | 1.01, kept, 1.01 dB | 0.46 dB at 10.2 kHz |
@@ -229,7 +229,7 @@ Ten minutes, on a bass, a vocal, a snare, a bright synth and a whole mix. Hand c
 | --- | --- | --- |
 | A bass, then a whole mix | A new Saturator (Soft, Drive +6 dB, Auto Gain on); turn the Drive from 0 to +24 dB | The sound gets warmer and fuller, then grittier, without getting louder |
 | A bass, Drive +12 dB | Step through Soft, Tape, Tube, Hard and Fold while it plays | Each shape its own colour; a change of shape comes in whole without a thump under it |
-| A bass, Drive +12 dB | Colour from 0 to 100 %, quickly | Warmer, the curve leans, and no swell in the lows as it turns |
+| A bass, Drive +12 dB | Color from 0 to 100 %, quickly | Warmer, the curve leans, and no swell in the lows as it turns |
 | A drum loop | `Saturator/Distortion/Bit Crush`, then Drive from -24 to +36 dB | Coarser the harder it is driven, from 12 bits to 2 |
 | A vocal, a snare, then a whole mix | `Saturator/Exciter/Vocal Air`, `Saturator/Exciter/Snare Crack`, `Saturator/Exciter/Top End Restore`; Listen on, then off | Brighter highs with new harmonics, the lows untouched; Listen plays the band alone |
 | A sine at 12 kHz, or a bright synth's high notes: the test of its aliasing | Fold, Drive +24 dB, Quality 2x, then 8x | At 2x tones that don't follow the note (15 dB under, the page's table: the Limits' weakest place); at 8x they are gone (62 dB under); whether 2x, the default, is grainy on your material |
@@ -238,7 +238,7 @@ Ten minutes, on a bass, a vocal, a snare, a bright synth and a whole mix. Hand c
 ## Verdict
 
 - Its curves are played by their antiderivatives at up to 8x, the worst alias 61.8 dB under the tone at 8x
-  (`tests/AntialiasingTests.cpp`); a quiet sound keeps its level within 0.1 dB at any Colour; its Band is flat within
+  (`tests/AntialiasingTests.cpp`); a quiet sound keeps its level within 0.1 dB at any Color; its Band is flat within
   0.1 dB while it bends nothing, and adds nothing under From but its crossover's slope (80 dB under at 8x); the dry copy
   meets the sound in phase to 60 dB (this page). The Exciter's eight presets were matched within 2.5 dB a band.
 - At its default Quality, 2x, a high tone driven hard into Fold aliases 15 dB under itself, where a flagship

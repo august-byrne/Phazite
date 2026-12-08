@@ -10,6 +10,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
 
 #include <algorithm>
 #include <array>
@@ -18,6 +19,7 @@
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
 
 namespace
 {
@@ -530,7 +532,7 @@ private:
         g.setColour (lit > 0.0f ? tint.interpolatedWith (p.text, 0.5f * lit) : tint);
         g.fillEllipse (circle (stylus, GraphTint::handleRadius));
 
-        graph::paintReadout (g, p, area, words::ageEditor::readouts::rpm (juce::roundToInt (values[Age::wowRate] * 60.0f)),
+        graph::paintReadout (g, p, area, units::turnsPerMinute (juce::roundToInt (values[Age::wowRate] * 60.0f)),
                              juce::Justification::bottomLeft);
     }
 
@@ -629,7 +631,7 @@ private:
         g.strokePath (history.makeLine (inner, yFor), juce::PathStrokeType (GraphTint::curveWidth));
 
         graph::paintReadouts (g, p, area, words::ageEditor::readouts::pitch (formatCents (shownPitch)),
-                              words::ageEditor::readouts::plusOrMinus (formatCents (scale).trimCharactersAtStart ("+")));
+                              units::plusOrMinus (formatCents (scale).trimCharactersAtStart ("+")));
     }
 
     void paintBand (juce::Graphics& g, const Palette& p, juce::Colour tint)
@@ -658,10 +660,9 @@ private:
                 paintLitRing (g, p, end, GraphTint::markCorner);
         }
 
-        graph::paintReadout (
-            g, p, area,
-            words::deviceGraph::range (graph::formatFrequency (values[Age::lowCut]), graph::formatFrequency (values[Age::highCut])),
-            juce::Justification::centred);
+        graph::paintReadout (g, p, area,
+                             units::range (graph::formatFrequency (values[Age::lowCut]), graph::formatFrequency (values[Age::highCut])),
+                             juce::Justification::centred);
     }
 };
 

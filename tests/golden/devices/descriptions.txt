@@ -65,28 +65,28 @@ device phaziteSynth name="Synth" kind=instrument sidechain=no findByID=no takesW
 63 id=lfo2Retrigger name="LFO 2 Retrigger" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 64 id=lfo2FadeIn name="LFO 2 Fade In" unit=milliseconds min=0 max=10000 default=0 midpoint=300 step=- scale=linear choices=[] choiceIDs=[]
 65 id=mod1Source name="Mod 1 Source" unit=choice min=0 max=9 default=1 midpoint=- step=- scale=linear choices=[None|Envelope 2|Envelope 3|LFO 1|LFO 2|Velocity|Note|Mod Wheel|Random|Drift] choiceIDs=[]
-66 id=mod1Target name="Mod 1 Target" unit=choice min=0 max=24 default=12 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[]
+66 id=mod1Target name="Mod 1 Target" unit=choice min=0 max=24 default=12 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Level|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount]
 67 id=mod1Amount name="Mod 1 Amount" unit=percent min=-1 max=1 default=0.25 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 68 id=mod2Source name="Mod 2 Source" unit=choice min=0 max=9 default=0 midpoint=- step=- scale=linear choices=[None|Envelope 2|Envelope 3|LFO 1|LFO 2|Velocity|Note|Mod Wheel|Random|Drift] choiceIDs=[]
-69 id=mod2Target name="Mod 2 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[]
+69 id=mod2Target name="Mod 2 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Level|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount]
 70 id=mod2Amount name="Mod 2 Amount" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 71 id=mod3Source name="Mod 3 Source" unit=choice min=0 max=9 default=0 midpoint=- step=- scale=linear choices=[None|Envelope 2|Envelope 3|LFO 1|LFO 2|Velocity|Note|Mod Wheel|Random|Drift] choiceIDs=[]
-72 id=mod3Target name="Mod 3 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[]
+72 id=mod3Target name="Mod 3 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Level|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount]
 73 id=mod3Amount name="Mod 3 Amount" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 74 id=mod4Source name="Mod 4 Source" unit=choice min=0 max=9 default=0 midpoint=- step=- scale=linear choices=[None|Envelope 2|Envelope 3|LFO 1|LFO 2|Velocity|Note|Mod Wheel|Random|Drift] choiceIDs=[]
-75 id=mod4Target name="Mod 4 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[]
+75 id=mod4Target name="Mod 4 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Level|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount]
 76 id=mod4Amount name="Mod 4 Amount" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 77 id=mod5Source name="Mod 5 Source" unit=choice min=0 max=9 default=0 midpoint=- step=- scale=linear choices=[None|Envelope 2|Envelope 3|LFO 1|LFO 2|Velocity|Note|Mod Wheel|Random|Drift] choiceIDs=[]
-78 id=mod5Target name="Mod 5 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[]
+78 id=mod5Target name="Mod 5 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Level|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount]
 79 id=mod5Amount name="Mod 5 Amount" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 80 id=mod6Source name="Mod 6 Source" unit=choice min=0 max=9 default=0 midpoint=- step=- scale=linear choices=[None|Envelope 2|Envelope 3|LFO 1|LFO 2|Velocity|Note|Mod Wheel|Random|Drift] choiceIDs=[]
-81 id=mod6Target name="Mod 6 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[]
+81 id=mod6Target name="Mod 6 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Level|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount]
 82 id=mod6Amount name="Mod 6 Amount" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 83 id=mod7Source name="Mod 7 Source" unit=choice min=0 max=9 default=0 midpoint=- step=- scale=linear choices=[None|Envelope 2|Envelope 3|LFO 1|LFO 2|Velocity|Note|Mod Wheel|Random|Drift] choiceIDs=[]
-84 id=mod7Target name="Mod 7 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[]
+84 id=mod7Target name="Mod 7 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Level|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount]
 85 id=mod7Amount name="Mod 7 Amount" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 86 id=mod8Source name="Mod 8 Source" unit=choice min=0 max=9 default=0 midpoint=- step=- scale=linear choices=[None|Envelope 2|Envelope 3|LFO 1|LFO 2|Velocity|Note|Mod Wheel|Random|Drift] choiceIDs=[]
-87 id=mod8Target name="Mod 8 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[]
+87 id=mod8Target name="Mod 8 Target" unit=choice min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Level|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount] choiceIDs=[None|Osc 1 Position|Osc 1 Warp|Osc 1 Pitch|Osc 1 Level|Osc 2 Position|Osc 2 Warp|Osc 2 Pitch|Osc 2 Level|Pitch|Sub Level|Noise Level|Cutoff|Resonance|Volume|Pan|Unison Detune|Mod 1 Amount|Mod 2 Amount|Mod 3 Amount|Mod 4 Amount|Mod 5 Amount|Mod 6 Amount|Mod 7 Amount|Mod 8 Amount]
 88 id=mod8Amount name="Mod 8 Amount" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 89 id=voiceMode name="Voices" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[Poly|Mono] choiceIDs=[]
 90 id=glide name="Glide" unit=milliseconds min=0 max=2000 default=0 midpoint=200 step=- scale=linear choices=[] choiceIDs=[]
@@ -270,7 +270,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 6 id=pad0Attack name="Pad 0 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=6
 7 id=pad0Hold name="Pad 0 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=7
 8 id=pad0Decay name="Pad 0 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=8
-9 id=pad0Mode name="Pad 0 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=9
+9 id=pad0Mode name="Pad 0 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=9
 10 id=pad0Sweep name="Pad 0 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=10
 11 id=pad0SweepTime name="Pad 0 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=11
 12 id=pad0Filter name="Pad 0 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=12
@@ -296,7 +296,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 32 id=pad1Attack name="Pad 1 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=32
 33 id=pad1Hold name="Pad 1 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=33
 34 id=pad1Decay name="Pad 1 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=34
-35 id=pad1Mode name="Pad 1 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=35
+35 id=pad1Mode name="Pad 1 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=35
 36 id=pad1Sweep name="Pad 1 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=36
 37 id=pad1SweepTime name="Pad 1 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=37
 38 id=pad1Filter name="Pad 1 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=38
@@ -322,7 +322,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 58 id=pad2Attack name="Pad 2 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=58
 59 id=pad2Hold name="Pad 2 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=59
 60 id=pad2Decay name="Pad 2 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=60
-61 id=pad2Mode name="Pad 2 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=61
+61 id=pad2Mode name="Pad 2 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=61
 62 id=pad2Sweep name="Pad 2 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=62
 63 id=pad2SweepTime name="Pad 2 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=63
 64 id=pad2Filter name="Pad 2 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=64
@@ -348,7 +348,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 84 id=pad3Attack name="Pad 3 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=84
 85 id=pad3Hold name="Pad 3 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=85
 86 id=pad3Decay name="Pad 3 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=86
-87 id=pad3Mode name="Pad 3 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=87
+87 id=pad3Mode name="Pad 3 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=87
 88 id=pad3Sweep name="Pad 3 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=88
 89 id=pad3SweepTime name="Pad 3 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=89
 90 id=pad3Filter name="Pad 3 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=90
@@ -374,7 +374,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 110 id=pad4Attack name="Pad 4 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=110
 111 id=pad4Hold name="Pad 4 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=111
 112 id=pad4Decay name="Pad 4 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=112
-113 id=pad4Mode name="Pad 4 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=113
+113 id=pad4Mode name="Pad 4 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=113
 114 id=pad4Sweep name="Pad 4 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=114
 115 id=pad4SweepTime name="Pad 4 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=115
 116 id=pad4Filter name="Pad 4 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=116
@@ -400,7 +400,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 136 id=pad5Attack name="Pad 5 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=136
 137 id=pad5Hold name="Pad 5 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=137
 138 id=pad5Decay name="Pad 5 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=138
-139 id=pad5Mode name="Pad 5 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=139
+139 id=pad5Mode name="Pad 5 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=139
 140 id=pad5Sweep name="Pad 5 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=140
 141 id=pad5SweepTime name="Pad 5 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=141
 142 id=pad5Filter name="Pad 5 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=142
@@ -426,7 +426,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 162 id=pad6Attack name="Pad 6 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=162
 163 id=pad6Hold name="Pad 6 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=163
 164 id=pad6Decay name="Pad 6 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=164
-165 id=pad6Mode name="Pad 6 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=165
+165 id=pad6Mode name="Pad 6 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=165
 166 id=pad6Sweep name="Pad 6 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=166
 167 id=pad6SweepTime name="Pad 6 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=167
 168 id=pad6Filter name="Pad 6 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=168
@@ -452,7 +452,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 188 id=pad7Attack name="Pad 7 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=188
 189 id=pad7Hold name="Pad 7 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=189
 190 id=pad7Decay name="Pad 7 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=190
-191 id=pad7Mode name="Pad 7 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=191
+191 id=pad7Mode name="Pad 7 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=191
 192 id=pad7Sweep name="Pad 7 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=192
 193 id=pad7SweepTime name="Pad 7 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=193
 194 id=pad7Filter name="Pad 7 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=194
@@ -478,7 +478,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 214 id=pad8Attack name="Pad 8 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=214
 215 id=pad8Hold name="Pad 8 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=215
 216 id=pad8Decay name="Pad 8 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=216
-217 id=pad8Mode name="Pad 8 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=217
+217 id=pad8Mode name="Pad 8 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=217
 218 id=pad8Sweep name="Pad 8 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=218
 219 id=pad8SweepTime name="Pad 8 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=219
 220 id=pad8Filter name="Pad 8 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=220
@@ -504,7 +504,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 240 id=pad9Attack name="Pad 9 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=240
 241 id=pad9Hold name="Pad 9 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=241
 242 id=pad9Decay name="Pad 9 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=242
-243 id=pad9Mode name="Pad 9 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=243
+243 id=pad9Mode name="Pad 9 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=243
 244 id=pad9Sweep name="Pad 9 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=244
 245 id=pad9SweepTime name="Pad 9 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=245
 246 id=pad9Filter name="Pad 9 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=246
@@ -530,7 +530,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 266 id=pad10Attack name="Pad 10 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=266
 267 id=pad10Hold name="Pad 10 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=267
 268 id=pad10Decay name="Pad 10 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=268
-269 id=pad10Mode name="Pad 10 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=269
+269 id=pad10Mode name="Pad 10 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=269
 270 id=pad10Sweep name="Pad 10 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=270
 271 id=pad10SweepTime name="Pad 10 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=271
 272 id=pad10Filter name="Pad 10 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=272
@@ -556,7 +556,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 292 id=pad11Attack name="Pad 11 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=292
 293 id=pad11Hold name="Pad 11 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=293
 294 id=pad11Decay name="Pad 11 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=294
-295 id=pad11Mode name="Pad 11 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=295
+295 id=pad11Mode name="Pad 11 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=295
 296 id=pad11Sweep name="Pad 11 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=296
 297 id=pad11SweepTime name="Pad 11 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=297
 298 id=pad11Filter name="Pad 11 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=298
@@ -582,7 +582,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 318 id=pad12Attack name="Pad 12 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=318
 319 id=pad12Hold name="Pad 12 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=319
 320 id=pad12Decay name="Pad 12 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=320
-321 id=pad12Mode name="Pad 12 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=321
+321 id=pad12Mode name="Pad 12 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=321
 322 id=pad12Sweep name="Pad 12 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=322
 323 id=pad12SweepTime name="Pad 12 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=323
 324 id=pad12Filter name="Pad 12 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=324
@@ -608,7 +608,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 344 id=pad13Attack name="Pad 13 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=344
 345 id=pad13Hold name="Pad 13 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=345
 346 id=pad13Decay name="Pad 13 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=346
-347 id=pad13Mode name="Pad 13 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=347
+347 id=pad13Mode name="Pad 13 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=347
 348 id=pad13Sweep name="Pad 13 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=348
 349 id=pad13SweepTime name="Pad 13 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=349
 350 id=pad13Filter name="Pad 13 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=350
@@ -634,7 +634,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 370 id=pad14Attack name="Pad 14 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=370
 371 id=pad14Hold name="Pad 14 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=371
 372 id=pad14Decay name="Pad 14 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=372
-373 id=pad14Mode name="Pad 14 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=373
+373 id=pad14Mode name="Pad 14 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=373
 374 id=pad14Sweep name="Pad 14 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=374
 375 id=pad14SweepTime name="Pad 14 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=375
 376 id=pad14Filter name="Pad 14 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=376
@@ -660,7 +660,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 396 id=pad15Attack name="Pad 15 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=396
 397 id=pad15Hold name="Pad 15 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=397
 398 id=pad15Decay name="Pad 15 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=398
-399 id=pad15Mode name="Pad 15 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=399
+399 id=pad15Mode name="Pad 15 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=399
 400 id=pad15Sweep name="Pad 15 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=400
 401 id=pad15SweepTime name="Pad 15 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=401
 402 id=pad15Filter name="Pad 15 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=402
@@ -686,7 +686,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 422 id=pad16Attack name="Pad 16 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=422
 423 id=pad16Hold name="Pad 16 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=423
 424 id=pad16Decay name="Pad 16 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=424
-425 id=pad16Mode name="Pad 16 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=425
+425 id=pad16Mode name="Pad 16 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=425
 426 id=pad16Sweep name="Pad 16 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=426
 427 id=pad16SweepTime name="Pad 16 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=427
 428 id=pad16Filter name="Pad 16 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=428
@@ -712,7 +712,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 448 id=pad17Attack name="Pad 17 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=448
 449 id=pad17Hold name="Pad 17 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=449
 450 id=pad17Decay name="Pad 17 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=450
-451 id=pad17Mode name="Pad 17 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=451
+451 id=pad17Mode name="Pad 17 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=451
 452 id=pad17Sweep name="Pad 17 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=452
 453 id=pad17SweepTime name="Pad 17 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=453
 454 id=pad17Filter name="Pad 17 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=454
@@ -738,7 +738,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 474 id=pad18Attack name="Pad 18 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=474
 475 id=pad18Hold name="Pad 18 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=475
 476 id=pad18Decay name="Pad 18 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=476
-477 id=pad18Mode name="Pad 18 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=477
+477 id=pad18Mode name="Pad 18 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=477
 478 id=pad18Sweep name="Pad 18 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=478
 479 id=pad18SweepTime name="Pad 18 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=479
 480 id=pad18Filter name="Pad 18 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=480
@@ -764,7 +764,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 500 id=pad19Attack name="Pad 19 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=500
 501 id=pad19Hold name="Pad 19 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=501
 502 id=pad19Decay name="Pad 19 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=502
-503 id=pad19Mode name="Pad 19 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=503
+503 id=pad19Mode name="Pad 19 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=503
 504 id=pad19Sweep name="Pad 19 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=504
 505 id=pad19SweepTime name="Pad 19 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=505
 506 id=pad19Filter name="Pad 19 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=506
@@ -790,7 +790,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 526 id=pad20Attack name="Pad 20 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=526
 527 id=pad20Hold name="Pad 20 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=527
 528 id=pad20Decay name="Pad 20 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=528
-529 id=pad20Mode name="Pad 20 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=529
+529 id=pad20Mode name="Pad 20 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=529
 530 id=pad20Sweep name="Pad 20 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=530
 531 id=pad20SweepTime name="Pad 20 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=531
 532 id=pad20Filter name="Pad 20 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=532
@@ -816,7 +816,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 552 id=pad21Attack name="Pad 21 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=552
 553 id=pad21Hold name="Pad 21 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=553
 554 id=pad21Decay name="Pad 21 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=554
-555 id=pad21Mode name="Pad 21 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=555
+555 id=pad21Mode name="Pad 21 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=555
 556 id=pad21Sweep name="Pad 21 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=556
 557 id=pad21SweepTime name="Pad 21 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=557
 558 id=pad21Filter name="Pad 21 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=558
@@ -842,7 +842,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 578 id=pad22Attack name="Pad 22 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=578
 579 id=pad22Hold name="Pad 22 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=579
 580 id=pad22Decay name="Pad 22 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=580
-581 id=pad22Mode name="Pad 22 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=581
+581 id=pad22Mode name="Pad 22 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=581
 582 id=pad22Sweep name="Pad 22 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=582
 583 id=pad22SweepTime name="Pad 22 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=583
 584 id=pad22Filter name="Pad 22 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=584
@@ -868,7 +868,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 604 id=pad23Attack name="Pad 23 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=604
 605 id=pad23Hold name="Pad 23 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=605
 606 id=pad23Decay name="Pad 23 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=606
-607 id=pad23Mode name="Pad 23 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=607
+607 id=pad23Mode name="Pad 23 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=607
 608 id=pad23Sweep name="Pad 23 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=608
 609 id=pad23SweepTime name="Pad 23 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=609
 610 id=pad23Filter name="Pad 23 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=610
@@ -894,7 +894,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 630 id=pad24Attack name="Pad 24 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=630
 631 id=pad24Hold name="Pad 24 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=631
 632 id=pad24Decay name="Pad 24 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=632
-633 id=pad24Mode name="Pad 24 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=633
+633 id=pad24Mode name="Pad 24 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=633
 634 id=pad24Sweep name="Pad 24 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=634
 635 id=pad24SweepTime name="Pad 24 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=635
 636 id=pad24Filter name="Pad 24 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=636
@@ -920,7 +920,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 656 id=pad25Attack name="Pad 25 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=656
 657 id=pad25Hold name="Pad 25 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=657
 658 id=pad25Decay name="Pad 25 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=658
-659 id=pad25Mode name="Pad 25 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=659
+659 id=pad25Mode name="Pad 25 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=659
 660 id=pad25Sweep name="Pad 25 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=660
 661 id=pad25SweepTime name="Pad 25 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=661
 662 id=pad25Filter name="Pad 25 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=662
@@ -946,7 +946,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 682 id=pad26Attack name="Pad 26 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=682
 683 id=pad26Hold name="Pad 26 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=683
 684 id=pad26Decay name="Pad 26 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=684
-685 id=pad26Mode name="Pad 26 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=685
+685 id=pad26Mode name="Pad 26 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=685
 686 id=pad26Sweep name="Pad 26 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=686
 687 id=pad26SweepTime name="Pad 26 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=687
 688 id=pad26Filter name="Pad 26 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=688
@@ -972,7 +972,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 708 id=pad27Attack name="Pad 27 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=708
 709 id=pad27Hold name="Pad 27 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=709
 710 id=pad27Decay name="Pad 27 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=710
-711 id=pad27Mode name="Pad 27 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=711
+711 id=pad27Mode name="Pad 27 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=711
 712 id=pad27Sweep name="Pad 27 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=712
 713 id=pad27SweepTime name="Pad 27 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=713
 714 id=pad27Filter name="Pad 27 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=714
@@ -998,7 +998,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 734 id=pad28Attack name="Pad 28 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=734
 735 id=pad28Hold name="Pad 28 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=735
 736 id=pad28Decay name="Pad 28 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=736
-737 id=pad28Mode name="Pad 28 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=737
+737 id=pad28Mode name="Pad 28 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=737
 738 id=pad28Sweep name="Pad 28 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=738
 739 id=pad28SweepTime name="Pad 28 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=739
 740 id=pad28Filter name="Pad 28 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=740
@@ -1024,7 +1024,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 760 id=pad29Attack name="Pad 29 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=760
 761 id=pad29Hold name="Pad 29 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=761
 762 id=pad29Decay name="Pad 29 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=762
-763 id=pad29Mode name="Pad 29 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=763
+763 id=pad29Mode name="Pad 29 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=763
 764 id=pad29Sweep name="Pad 29 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=764
 765 id=pad29SweepTime name="Pad 29 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=765
 766 id=pad29Filter name="Pad 29 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=766
@@ -1050,7 +1050,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 786 id=pad30Attack name="Pad 30 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=786
 787 id=pad30Hold name="Pad 30 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=787
 788 id=pad30Decay name="Pad 30 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=788
-789 id=pad30Mode name="Pad 30 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=789
+789 id=pad30Mode name="Pad 30 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=789
 790 id=pad30Sweep name="Pad 30 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=790
 791 id=pad30SweepTime name="Pad 30 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=791
 792 id=pad30Filter name="Pad 30 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=792
@@ -1076,7 +1076,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 812 id=pad31Attack name="Pad 31 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=812
 813 id=pad31Hold name="Pad 31 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=813
 814 id=pad31Decay name="Pad 31 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=814
-815 id=pad31Mode name="Pad 31 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=815
+815 id=pad31Mode name="Pad 31 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=815
 816 id=pad31Sweep name="Pad 31 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=816
 817 id=pad31SweepTime name="Pad 31 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=817
 818 id=pad31Filter name="Pad 31 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=818
@@ -1102,7 +1102,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 838 id=pad32Attack name="Pad 32 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=838
 839 id=pad32Hold name="Pad 32 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=839
 840 id=pad32Decay name="Pad 32 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=840
-841 id=pad32Mode name="Pad 32 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=841
+841 id=pad32Mode name="Pad 32 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=841
 842 id=pad32Sweep name="Pad 32 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=842
 843 id=pad32SweepTime name="Pad 32 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=843
 844 id=pad32Filter name="Pad 32 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=844
@@ -1128,7 +1128,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 864 id=pad33Attack name="Pad 33 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=864
 865 id=pad33Hold name="Pad 33 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=865
 866 id=pad33Decay name="Pad 33 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=866
-867 id=pad33Mode name="Pad 33 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=867
+867 id=pad33Mode name="Pad 33 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=867
 868 id=pad33Sweep name="Pad 33 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=868
 869 id=pad33SweepTime name="Pad 33 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=869
 870 id=pad33Filter name="Pad 33 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=870
@@ -1154,7 +1154,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 890 id=pad34Attack name="Pad 34 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=890
 891 id=pad34Hold name="Pad 34 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=891
 892 id=pad34Decay name="Pad 34 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=892
-893 id=pad34Mode name="Pad 34 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=893
+893 id=pad34Mode name="Pad 34 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=893
 894 id=pad34Sweep name="Pad 34 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=894
 895 id=pad34SweepTime name="Pad 34 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=895
 896 id=pad34Filter name="Pad 34 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=896
@@ -1180,7 +1180,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 916 id=pad35Attack name="Pad 35 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=916
 917 id=pad35Hold name="Pad 35 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=917
 918 id=pad35Decay name="Pad 35 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=918
-919 id=pad35Mode name="Pad 35 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=919
+919 id=pad35Mode name="Pad 35 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=919
 920 id=pad35Sweep name="Pad 35 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=920
 921 id=pad35SweepTime name="Pad 35 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=921
 922 id=pad35Filter name="Pad 35 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=922
@@ -1206,7 +1206,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 942 id=pad36Attack name="Pad 36 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=942
 943 id=pad36Hold name="Pad 36 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=943
 944 id=pad36Decay name="Pad 36 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=944
-945 id=pad36Mode name="Pad 36 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=945
+945 id=pad36Mode name="Pad 36 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=945
 946 id=pad36Sweep name="Pad 36 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=946
 947 id=pad36SweepTime name="Pad 36 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=947
 948 id=pad36Filter name="Pad 36 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=948
@@ -1232,7 +1232,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 968 id=pad37Attack name="Pad 37 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=968
 969 id=pad37Hold name="Pad 37 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=969
 970 id=pad37Decay name="Pad 37 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=970
-971 id=pad37Mode name="Pad 37 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=971
+971 id=pad37Mode name="Pad 37 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=971
 972 id=pad37Sweep name="Pad 37 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=972
 973 id=pad37SweepTime name="Pad 37 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=973
 974 id=pad37Filter name="Pad 37 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=974
@@ -1258,7 +1258,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 994 id=pad38Attack name="Pad 38 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=994
 995 id=pad38Hold name="Pad 38 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=995
 996 id=pad38Decay name="Pad 38 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=996
-997 id=pad38Mode name="Pad 38 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=997
+997 id=pad38Mode name="Pad 38 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=997
 998 id=pad38Sweep name="Pad 38 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=998
 999 id=pad38SweepTime name="Pad 38 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=999
 1000 id=pad38Filter name="Pad 38 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1000
@@ -1284,7 +1284,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1020 id=pad39Attack name="Pad 39 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1020
 1021 id=pad39Hold name="Pad 39 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1021
 1022 id=pad39Decay name="Pad 39 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1022
-1023 id=pad39Mode name="Pad 39 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1023
+1023 id=pad39Mode name="Pad 39 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1023
 1024 id=pad39Sweep name="Pad 39 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1024
 1025 id=pad39SweepTime name="Pad 39 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1025
 1026 id=pad39Filter name="Pad 39 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1026
@@ -1310,7 +1310,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1046 id=pad40Attack name="Pad 40 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1046
 1047 id=pad40Hold name="Pad 40 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1047
 1048 id=pad40Decay name="Pad 40 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1048
-1049 id=pad40Mode name="Pad 40 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1049
+1049 id=pad40Mode name="Pad 40 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1049
 1050 id=pad40Sweep name="Pad 40 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1050
 1051 id=pad40SweepTime name="Pad 40 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1051
 1052 id=pad40Filter name="Pad 40 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1052
@@ -1336,7 +1336,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1072 id=pad41Attack name="Pad 41 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1072
 1073 id=pad41Hold name="Pad 41 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1073
 1074 id=pad41Decay name="Pad 41 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1074
-1075 id=pad41Mode name="Pad 41 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1075
+1075 id=pad41Mode name="Pad 41 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1075
 1076 id=pad41Sweep name="Pad 41 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1076
 1077 id=pad41SweepTime name="Pad 41 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1077
 1078 id=pad41Filter name="Pad 41 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1078
@@ -1362,7 +1362,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1098 id=pad42Attack name="Pad 42 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1098
 1099 id=pad42Hold name="Pad 42 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1099
 1100 id=pad42Decay name="Pad 42 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1100
-1101 id=pad42Mode name="Pad 42 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1101
+1101 id=pad42Mode name="Pad 42 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1101
 1102 id=pad42Sweep name="Pad 42 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1102
 1103 id=pad42SweepTime name="Pad 42 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1103
 1104 id=pad42Filter name="Pad 42 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1104
@@ -1388,7 +1388,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1124 id=pad43Attack name="Pad 43 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1124
 1125 id=pad43Hold name="Pad 43 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1125
 1126 id=pad43Decay name="Pad 43 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1126
-1127 id=pad43Mode name="Pad 43 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1127
+1127 id=pad43Mode name="Pad 43 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1127
 1128 id=pad43Sweep name="Pad 43 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1128
 1129 id=pad43SweepTime name="Pad 43 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1129
 1130 id=pad43Filter name="Pad 43 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1130
@@ -1414,7 +1414,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1150 id=pad44Attack name="Pad 44 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1150
 1151 id=pad44Hold name="Pad 44 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1151
 1152 id=pad44Decay name="Pad 44 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1152
-1153 id=pad44Mode name="Pad 44 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1153
+1153 id=pad44Mode name="Pad 44 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1153
 1154 id=pad44Sweep name="Pad 44 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1154
 1155 id=pad44SweepTime name="Pad 44 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1155
 1156 id=pad44Filter name="Pad 44 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1156
@@ -1440,7 +1440,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1176 id=pad45Attack name="Pad 45 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1176
 1177 id=pad45Hold name="Pad 45 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1177
 1178 id=pad45Decay name="Pad 45 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1178
-1179 id=pad45Mode name="Pad 45 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1179
+1179 id=pad45Mode name="Pad 45 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1179
 1180 id=pad45Sweep name="Pad 45 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1180
 1181 id=pad45SweepTime name="Pad 45 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1181
 1182 id=pad45Filter name="Pad 45 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1182
@@ -1466,7 +1466,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1202 id=pad46Attack name="Pad 46 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1202
 1203 id=pad46Hold name="Pad 46 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1203
 1204 id=pad46Decay name="Pad 46 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1204
-1205 id=pad46Mode name="Pad 46 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1205
+1205 id=pad46Mode name="Pad 46 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1205
 1206 id=pad46Sweep name="Pad 46 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1206
 1207 id=pad46SweepTime name="Pad 46 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1207
 1208 id=pad46Filter name="Pad 46 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1208
@@ -1492,7 +1492,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1228 id=pad47Attack name="Pad 47 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1228
 1229 id=pad47Hold name="Pad 47 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1229
 1230 id=pad47Decay name="Pad 47 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1230
-1231 id=pad47Mode name="Pad 47 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1231
+1231 id=pad47Mode name="Pad 47 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1231
 1232 id=pad47Sweep name="Pad 47 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1232
 1233 id=pad47SweepTime name="Pad 47 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1233
 1234 id=pad47Filter name="Pad 47 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1234
@@ -1518,7 +1518,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1254 id=pad48Attack name="Pad 48 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1254
 1255 id=pad48Hold name="Pad 48 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1255
 1256 id=pad48Decay name="Pad 48 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1256
-1257 id=pad48Mode name="Pad 48 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1257
+1257 id=pad48Mode name="Pad 48 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1257
 1258 id=pad48Sweep name="Pad 48 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1258
 1259 id=pad48SweepTime name="Pad 48 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1259
 1260 id=pad48Filter name="Pad 48 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1260
@@ -1544,7 +1544,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1280 id=pad49Attack name="Pad 49 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1280
 1281 id=pad49Hold name="Pad 49 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1281
 1282 id=pad49Decay name="Pad 49 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1282
-1283 id=pad49Mode name="Pad 49 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1283
+1283 id=pad49Mode name="Pad 49 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1283
 1284 id=pad49Sweep name="Pad 49 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1284
 1285 id=pad49SweepTime name="Pad 49 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1285
 1286 id=pad49Filter name="Pad 49 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1286
@@ -1570,7 +1570,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1306 id=pad50Attack name="Pad 50 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1306
 1307 id=pad50Hold name="Pad 50 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1307
 1308 id=pad50Decay name="Pad 50 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1308
-1309 id=pad50Mode name="Pad 50 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1309
+1309 id=pad50Mode name="Pad 50 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1309
 1310 id=pad50Sweep name="Pad 50 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1310
 1311 id=pad50SweepTime name="Pad 50 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1311
 1312 id=pad50Filter name="Pad 50 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1312
@@ -1596,7 +1596,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1332 id=pad51Attack name="Pad 51 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1332
 1333 id=pad51Hold name="Pad 51 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1333
 1334 id=pad51Decay name="Pad 51 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1334
-1335 id=pad51Mode name="Pad 51 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1335
+1335 id=pad51Mode name="Pad 51 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1335
 1336 id=pad51Sweep name="Pad 51 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1336
 1337 id=pad51SweepTime name="Pad 51 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1337
 1338 id=pad51Filter name="Pad 51 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1338
@@ -1622,7 +1622,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1358 id=pad52Attack name="Pad 52 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1358
 1359 id=pad52Hold name="Pad 52 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1359
 1360 id=pad52Decay name="Pad 52 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1360
-1361 id=pad52Mode name="Pad 52 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1361
+1361 id=pad52Mode name="Pad 52 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1361
 1362 id=pad52Sweep name="Pad 52 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1362
 1363 id=pad52SweepTime name="Pad 52 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1363
 1364 id=pad52Filter name="Pad 52 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1364
@@ -1648,7 +1648,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1384 id=pad53Attack name="Pad 53 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1384
 1385 id=pad53Hold name="Pad 53 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1385
 1386 id=pad53Decay name="Pad 53 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1386
-1387 id=pad53Mode name="Pad 53 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1387
+1387 id=pad53Mode name="Pad 53 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1387
 1388 id=pad53Sweep name="Pad 53 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1388
 1389 id=pad53SweepTime name="Pad 53 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1389
 1390 id=pad53Filter name="Pad 53 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1390
@@ -1674,7 +1674,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1410 id=pad54Attack name="Pad 54 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1410
 1411 id=pad54Hold name="Pad 54 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1411
 1412 id=pad54Decay name="Pad 54 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1412
-1413 id=pad54Mode name="Pad 54 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1413
+1413 id=pad54Mode name="Pad 54 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1413
 1414 id=pad54Sweep name="Pad 54 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1414
 1415 id=pad54SweepTime name="Pad 54 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1415
 1416 id=pad54Filter name="Pad 54 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1416
@@ -1700,7 +1700,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1436 id=pad55Attack name="Pad 55 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1436
 1437 id=pad55Hold name="Pad 55 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1437
 1438 id=pad55Decay name="Pad 55 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1438
-1439 id=pad55Mode name="Pad 55 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1439
+1439 id=pad55Mode name="Pad 55 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1439
 1440 id=pad55Sweep name="Pad 55 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1440
 1441 id=pad55SweepTime name="Pad 55 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1441
 1442 id=pad55Filter name="Pad 55 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1442
@@ -1726,7 +1726,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1462 id=pad56Attack name="Pad 56 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1462
 1463 id=pad56Hold name="Pad 56 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1463
 1464 id=pad56Decay name="Pad 56 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1464
-1465 id=pad56Mode name="Pad 56 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1465
+1465 id=pad56Mode name="Pad 56 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1465
 1466 id=pad56Sweep name="Pad 56 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1466
 1467 id=pad56SweepTime name="Pad 56 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1467
 1468 id=pad56Filter name="Pad 56 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1468
@@ -1752,7 +1752,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1488 id=pad57Attack name="Pad 57 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1488
 1489 id=pad57Hold name="Pad 57 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1489
 1490 id=pad57Decay name="Pad 57 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1490
-1491 id=pad57Mode name="Pad 57 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1491
+1491 id=pad57Mode name="Pad 57 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1491
 1492 id=pad57Sweep name="Pad 57 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1492
 1493 id=pad57SweepTime name="Pad 57 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1493
 1494 id=pad57Filter name="Pad 57 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1494
@@ -1778,7 +1778,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1514 id=pad58Attack name="Pad 58 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1514
 1515 id=pad58Hold name="Pad 58 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1515
 1516 id=pad58Decay name="Pad 58 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1516
-1517 id=pad58Mode name="Pad 58 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1517
+1517 id=pad58Mode name="Pad 58 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1517
 1518 id=pad58Sweep name="Pad 58 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1518
 1519 id=pad58SweepTime name="Pad 58 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1519
 1520 id=pad58Filter name="Pad 58 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1520
@@ -1804,7 +1804,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1540 id=pad59Attack name="Pad 59 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1540
 1541 id=pad59Hold name="Pad 59 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1541
 1542 id=pad59Decay name="Pad 59 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1542
-1543 id=pad59Mode name="Pad 59 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1543
+1543 id=pad59Mode name="Pad 59 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1543
 1544 id=pad59Sweep name="Pad 59 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1544
 1545 id=pad59SweepTime name="Pad 59 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1545
 1546 id=pad59Filter name="Pad 59 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1546
@@ -1830,7 +1830,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1566 id=pad60Attack name="Pad 60 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1566
 1567 id=pad60Hold name="Pad 60 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1567
 1568 id=pad60Decay name="Pad 60 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1568
-1569 id=pad60Mode name="Pad 60 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1569
+1569 id=pad60Mode name="Pad 60 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1569
 1570 id=pad60Sweep name="Pad 60 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1570
 1571 id=pad60SweepTime name="Pad 60 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1571
 1572 id=pad60Filter name="Pad 60 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1572
@@ -1856,7 +1856,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1592 id=pad61Attack name="Pad 61 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1592
 1593 id=pad61Hold name="Pad 61 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1593
 1594 id=pad61Decay name="Pad 61 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1594
-1595 id=pad61Mode name="Pad 61 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1595
+1595 id=pad61Mode name="Pad 61 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1595
 1596 id=pad61Sweep name="Pad 61 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1596
 1597 id=pad61SweepTime name="Pad 61 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1597
 1598 id=pad61Filter name="Pad 61 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1598
@@ -1882,7 +1882,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1618 id=pad62Attack name="Pad 62 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1618
 1619 id=pad62Hold name="Pad 62 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1619
 1620 id=pad62Decay name="Pad 62 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1620
-1621 id=pad62Mode name="Pad 62 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1621
+1621 id=pad62Mode name="Pad 62 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1621
 1622 id=pad62Sweep name="Pad 62 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1622
 1623 id=pad62SweepTime name="Pad 62 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1623
 1624 id=pad62Filter name="Pad 62 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1624
@@ -1908,7 +1908,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1644 id=pad63Attack name="Pad 63 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1644
 1645 id=pad63Hold name="Pad 63 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1645
 1646 id=pad63Decay name="Pad 63 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1646
-1647 id=pad63Mode name="Pad 63 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1647
+1647 id=pad63Mode name="Pad 63 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1647
 1648 id=pad63Sweep name="Pad 63 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1648
 1649 id=pad63SweepTime name="Pad 63 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1649
 1650 id=pad63Filter name="Pad 63 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1650
@@ -1934,7 +1934,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1670 id=pad64Attack name="Pad 64 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1670
 1671 id=pad64Hold name="Pad 64 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1671
 1672 id=pad64Decay name="Pad 64 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1672
-1673 id=pad64Mode name="Pad 64 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1673
+1673 id=pad64Mode name="Pad 64 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1673
 1674 id=pad64Sweep name="Pad 64 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1674
 1675 id=pad64SweepTime name="Pad 64 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1675
 1676 id=pad64Filter name="Pad 64 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1676
@@ -1960,7 +1960,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1696 id=pad65Attack name="Pad 65 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1696
 1697 id=pad65Hold name="Pad 65 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1697
 1698 id=pad65Decay name="Pad 65 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1698
-1699 id=pad65Mode name="Pad 65 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1699
+1699 id=pad65Mode name="Pad 65 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1699
 1700 id=pad65Sweep name="Pad 65 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1700
 1701 id=pad65SweepTime name="Pad 65 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1701
 1702 id=pad65Filter name="Pad 65 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1702
@@ -1986,7 +1986,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1722 id=pad66Attack name="Pad 66 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1722
 1723 id=pad66Hold name="Pad 66 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1723
 1724 id=pad66Decay name="Pad 66 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1724
-1725 id=pad66Mode name="Pad 66 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1725
+1725 id=pad66Mode name="Pad 66 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1725
 1726 id=pad66Sweep name="Pad 66 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1726
 1727 id=pad66SweepTime name="Pad 66 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1727
 1728 id=pad66Filter name="Pad 66 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1728
@@ -2012,7 +2012,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1748 id=pad67Attack name="Pad 67 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1748
 1749 id=pad67Hold name="Pad 67 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1749
 1750 id=pad67Decay name="Pad 67 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1750
-1751 id=pad67Mode name="Pad 67 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1751
+1751 id=pad67Mode name="Pad 67 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1751
 1752 id=pad67Sweep name="Pad 67 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1752
 1753 id=pad67SweepTime name="Pad 67 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1753
 1754 id=pad67Filter name="Pad 67 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1754
@@ -2038,7 +2038,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1774 id=pad68Attack name="Pad 68 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1774
 1775 id=pad68Hold name="Pad 68 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1775
 1776 id=pad68Decay name="Pad 68 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1776
-1777 id=pad68Mode name="Pad 68 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1777
+1777 id=pad68Mode name="Pad 68 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1777
 1778 id=pad68Sweep name="Pad 68 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1778
 1779 id=pad68SweepTime name="Pad 68 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1779
 1780 id=pad68Filter name="Pad 68 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1780
@@ -2064,7 +2064,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1800 id=pad69Attack name="Pad 69 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1800
 1801 id=pad69Hold name="Pad 69 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1801
 1802 id=pad69Decay name="Pad 69 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1802
-1803 id=pad69Mode name="Pad 69 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1803
+1803 id=pad69Mode name="Pad 69 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1803
 1804 id=pad69Sweep name="Pad 69 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1804
 1805 id=pad69SweepTime name="Pad 69 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1805
 1806 id=pad69Filter name="Pad 69 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1806
@@ -2090,7 +2090,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1826 id=pad70Attack name="Pad 70 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1826
 1827 id=pad70Hold name="Pad 70 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1827
 1828 id=pad70Decay name="Pad 70 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1828
-1829 id=pad70Mode name="Pad 70 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1829
+1829 id=pad70Mode name="Pad 70 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1829
 1830 id=pad70Sweep name="Pad 70 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1830
 1831 id=pad70SweepTime name="Pad 70 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1831
 1832 id=pad70Filter name="Pad 70 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1832
@@ -2116,7 +2116,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1852 id=pad71Attack name="Pad 71 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1852
 1853 id=pad71Hold name="Pad 71 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1853
 1854 id=pad71Decay name="Pad 71 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1854
-1855 id=pad71Mode name="Pad 71 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1855
+1855 id=pad71Mode name="Pad 71 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1855
 1856 id=pad71Sweep name="Pad 71 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1856
 1857 id=pad71SweepTime name="Pad 71 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1857
 1858 id=pad71Filter name="Pad 71 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1858
@@ -2142,7 +2142,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1878 id=pad72Attack name="Pad 72 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1878
 1879 id=pad72Hold name="Pad 72 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1879
 1880 id=pad72Decay name="Pad 72 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1880
-1881 id=pad72Mode name="Pad 72 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1881
+1881 id=pad72Mode name="Pad 72 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1881
 1882 id=pad72Sweep name="Pad 72 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1882
 1883 id=pad72SweepTime name="Pad 72 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1883
 1884 id=pad72Filter name="Pad 72 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1884
@@ -2168,7 +2168,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1904 id=pad73Attack name="Pad 73 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1904
 1905 id=pad73Hold name="Pad 73 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1905
 1906 id=pad73Decay name="Pad 73 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1906
-1907 id=pad73Mode name="Pad 73 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1907
+1907 id=pad73Mode name="Pad 73 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1907
 1908 id=pad73Sweep name="Pad 73 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1908
 1909 id=pad73SweepTime name="Pad 73 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1909
 1910 id=pad73Filter name="Pad 73 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1910
@@ -2194,7 +2194,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1930 id=pad74Attack name="Pad 74 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1930
 1931 id=pad74Hold name="Pad 74 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1931
 1932 id=pad74Decay name="Pad 74 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1932
-1933 id=pad74Mode name="Pad 74 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1933
+1933 id=pad74Mode name="Pad 74 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1933
 1934 id=pad74Sweep name="Pad 74 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1934
 1935 id=pad74SweepTime name="Pad 74 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1935
 1936 id=pad74Filter name="Pad 74 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1936
@@ -2220,7 +2220,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1956 id=pad75Attack name="Pad 75 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1956
 1957 id=pad75Hold name="Pad 75 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1957
 1958 id=pad75Decay name="Pad 75 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1958
-1959 id=pad75Mode name="Pad 75 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1959
+1959 id=pad75Mode name="Pad 75 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1959
 1960 id=pad75Sweep name="Pad 75 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1960
 1961 id=pad75SweepTime name="Pad 75 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1961
 1962 id=pad75Filter name="Pad 75 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1962
@@ -2246,7 +2246,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 1982 id=pad76Attack name="Pad 76 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=1982
 1983 id=pad76Hold name="Pad 76 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=1983
 1984 id=pad76Decay name="Pad 76 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=1984
-1985 id=pad76Mode name="Pad 76 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=1985
+1985 id=pad76Mode name="Pad 76 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=1985
 1986 id=pad76Sweep name="Pad 76 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1986
 1987 id=pad76SweepTime name="Pad 76 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=1987
 1988 id=pad76Filter name="Pad 76 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=1988
@@ -2272,7 +2272,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2008 id=pad77Attack name="Pad 77 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2008
 2009 id=pad77Hold name="Pad 77 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2009
 2010 id=pad77Decay name="Pad 77 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2010
-2011 id=pad77Mode name="Pad 77 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2011
+2011 id=pad77Mode name="Pad 77 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2011
 2012 id=pad77Sweep name="Pad 77 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2012
 2013 id=pad77SweepTime name="Pad 77 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2013
 2014 id=pad77Filter name="Pad 77 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2014
@@ -2298,7 +2298,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2034 id=pad78Attack name="Pad 78 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2034
 2035 id=pad78Hold name="Pad 78 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2035
 2036 id=pad78Decay name="Pad 78 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2036
-2037 id=pad78Mode name="Pad 78 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2037
+2037 id=pad78Mode name="Pad 78 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2037
 2038 id=pad78Sweep name="Pad 78 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2038
 2039 id=pad78SweepTime name="Pad 78 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2039
 2040 id=pad78Filter name="Pad 78 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2040
@@ -2324,7 +2324,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2060 id=pad79Attack name="Pad 79 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2060
 2061 id=pad79Hold name="Pad 79 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2061
 2062 id=pad79Decay name="Pad 79 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2062
-2063 id=pad79Mode name="Pad 79 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2063
+2063 id=pad79Mode name="Pad 79 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2063
 2064 id=pad79Sweep name="Pad 79 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2064
 2065 id=pad79SweepTime name="Pad 79 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2065
 2066 id=pad79Filter name="Pad 79 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2066
@@ -2350,7 +2350,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2086 id=pad80Attack name="Pad 80 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2086
 2087 id=pad80Hold name="Pad 80 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2087
 2088 id=pad80Decay name="Pad 80 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2088
-2089 id=pad80Mode name="Pad 80 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2089
+2089 id=pad80Mode name="Pad 80 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2089
 2090 id=pad80Sweep name="Pad 80 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2090
 2091 id=pad80SweepTime name="Pad 80 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2091
 2092 id=pad80Filter name="Pad 80 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2092
@@ -2376,7 +2376,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2112 id=pad81Attack name="Pad 81 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2112
 2113 id=pad81Hold name="Pad 81 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2113
 2114 id=pad81Decay name="Pad 81 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2114
-2115 id=pad81Mode name="Pad 81 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2115
+2115 id=pad81Mode name="Pad 81 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2115
 2116 id=pad81Sweep name="Pad 81 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2116
 2117 id=pad81SweepTime name="Pad 81 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2117
 2118 id=pad81Filter name="Pad 81 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2118
@@ -2402,7 +2402,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2138 id=pad82Attack name="Pad 82 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2138
 2139 id=pad82Hold name="Pad 82 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2139
 2140 id=pad82Decay name="Pad 82 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2140
-2141 id=pad82Mode name="Pad 82 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2141
+2141 id=pad82Mode name="Pad 82 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2141
 2142 id=pad82Sweep name="Pad 82 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2142
 2143 id=pad82SweepTime name="Pad 82 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2143
 2144 id=pad82Filter name="Pad 82 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2144
@@ -2428,7 +2428,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2164 id=pad83Attack name="Pad 83 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2164
 2165 id=pad83Hold name="Pad 83 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2165
 2166 id=pad83Decay name="Pad 83 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2166
-2167 id=pad83Mode name="Pad 83 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2167
+2167 id=pad83Mode name="Pad 83 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2167
 2168 id=pad83Sweep name="Pad 83 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2168
 2169 id=pad83SweepTime name="Pad 83 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2169
 2170 id=pad83Filter name="Pad 83 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2170
@@ -2454,7 +2454,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2190 id=pad84Attack name="Pad 84 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2190
 2191 id=pad84Hold name="Pad 84 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2191
 2192 id=pad84Decay name="Pad 84 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2192
-2193 id=pad84Mode name="Pad 84 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2193
+2193 id=pad84Mode name="Pad 84 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2193
 2194 id=pad84Sweep name="Pad 84 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2194
 2195 id=pad84SweepTime name="Pad 84 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2195
 2196 id=pad84Filter name="Pad 84 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2196
@@ -2480,7 +2480,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2216 id=pad85Attack name="Pad 85 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2216
 2217 id=pad85Hold name="Pad 85 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2217
 2218 id=pad85Decay name="Pad 85 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2218
-2219 id=pad85Mode name="Pad 85 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2219
+2219 id=pad85Mode name="Pad 85 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2219
 2220 id=pad85Sweep name="Pad 85 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2220
 2221 id=pad85SweepTime name="Pad 85 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2221
 2222 id=pad85Filter name="Pad 85 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2222
@@ -2506,7 +2506,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2242 id=pad86Attack name="Pad 86 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2242
 2243 id=pad86Hold name="Pad 86 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2243
 2244 id=pad86Decay name="Pad 86 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2244
-2245 id=pad86Mode name="Pad 86 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2245
+2245 id=pad86Mode name="Pad 86 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2245
 2246 id=pad86Sweep name="Pad 86 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2246
 2247 id=pad86SweepTime name="Pad 86 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2247
 2248 id=pad86Filter name="Pad 86 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2248
@@ -2532,7 +2532,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2268 id=pad87Attack name="Pad 87 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2268
 2269 id=pad87Hold name="Pad 87 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2269
 2270 id=pad87Decay name="Pad 87 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2270
-2271 id=pad87Mode name="Pad 87 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2271
+2271 id=pad87Mode name="Pad 87 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2271
 2272 id=pad87Sweep name="Pad 87 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2272
 2273 id=pad87SweepTime name="Pad 87 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2273
 2274 id=pad87Filter name="Pad 87 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2274
@@ -2558,7 +2558,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2294 id=pad88Attack name="Pad 88 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2294
 2295 id=pad88Hold name="Pad 88 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2295
 2296 id=pad88Decay name="Pad 88 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2296
-2297 id=pad88Mode name="Pad 88 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2297
+2297 id=pad88Mode name="Pad 88 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2297
 2298 id=pad88Sweep name="Pad 88 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2298
 2299 id=pad88SweepTime name="Pad 88 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2299
 2300 id=pad88Filter name="Pad 88 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2300
@@ -2584,7 +2584,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2320 id=pad89Attack name="Pad 89 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2320
 2321 id=pad89Hold name="Pad 89 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2321
 2322 id=pad89Decay name="Pad 89 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2322
-2323 id=pad89Mode name="Pad 89 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2323
+2323 id=pad89Mode name="Pad 89 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2323
 2324 id=pad89Sweep name="Pad 89 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2324
 2325 id=pad89SweepTime name="Pad 89 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2325
 2326 id=pad89Filter name="Pad 89 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2326
@@ -2610,7 +2610,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2346 id=pad90Attack name="Pad 90 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2346
 2347 id=pad90Hold name="Pad 90 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2347
 2348 id=pad90Decay name="Pad 90 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2348
-2349 id=pad90Mode name="Pad 90 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2349
+2349 id=pad90Mode name="Pad 90 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2349
 2350 id=pad90Sweep name="Pad 90 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2350
 2351 id=pad90SweepTime name="Pad 90 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2351
 2352 id=pad90Filter name="Pad 90 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2352
@@ -2636,7 +2636,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2372 id=pad91Attack name="Pad 91 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2372
 2373 id=pad91Hold name="Pad 91 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2373
 2374 id=pad91Decay name="Pad 91 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2374
-2375 id=pad91Mode name="Pad 91 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2375
+2375 id=pad91Mode name="Pad 91 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2375
 2376 id=pad91Sweep name="Pad 91 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2376
 2377 id=pad91SweepTime name="Pad 91 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2377
 2378 id=pad91Filter name="Pad 91 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2378
@@ -2662,7 +2662,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2398 id=pad92Attack name="Pad 92 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2398
 2399 id=pad92Hold name="Pad 92 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2399
 2400 id=pad92Decay name="Pad 92 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2400
-2401 id=pad92Mode name="Pad 92 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2401
+2401 id=pad92Mode name="Pad 92 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2401
 2402 id=pad92Sweep name="Pad 92 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2402
 2403 id=pad92SweepTime name="Pad 92 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2403
 2404 id=pad92Filter name="Pad 92 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2404
@@ -2688,7 +2688,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2424 id=pad93Attack name="Pad 93 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2424
 2425 id=pad93Hold name="Pad 93 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2425
 2426 id=pad93Decay name="Pad 93 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2426
-2427 id=pad93Mode name="Pad 93 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2427
+2427 id=pad93Mode name="Pad 93 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2427
 2428 id=pad93Sweep name="Pad 93 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2428
 2429 id=pad93SweepTime name="Pad 93 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2429
 2430 id=pad93Filter name="Pad 93 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2430
@@ -2714,7 +2714,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2450 id=pad94Attack name="Pad 94 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2450
 2451 id=pad94Hold name="Pad 94 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2451
 2452 id=pad94Decay name="Pad 94 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2452
-2453 id=pad94Mode name="Pad 94 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2453
+2453 id=pad94Mode name="Pad 94 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2453
 2454 id=pad94Sweep name="Pad 94 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2454
 2455 id=pad94SweepTime name="Pad 94 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2455
 2456 id=pad94Filter name="Pad 94 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2456
@@ -2740,7 +2740,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2476 id=pad95Attack name="Pad 95 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2476
 2477 id=pad95Hold name="Pad 95 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2477
 2478 id=pad95Decay name="Pad 95 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2478
-2479 id=pad95Mode name="Pad 95 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2479
+2479 id=pad95Mode name="Pad 95 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2479
 2480 id=pad95Sweep name="Pad 95 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2480
 2481 id=pad95SweepTime name="Pad 95 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2481
 2482 id=pad95Filter name="Pad 95 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2482
@@ -2766,7 +2766,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2502 id=pad96Attack name="Pad 96 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2502
 2503 id=pad96Hold name="Pad 96 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2503
 2504 id=pad96Decay name="Pad 96 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2504
-2505 id=pad96Mode name="Pad 96 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2505
+2505 id=pad96Mode name="Pad 96 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2505
 2506 id=pad96Sweep name="Pad 96 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2506
 2507 id=pad96SweepTime name="Pad 96 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2507
 2508 id=pad96Filter name="Pad 96 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2508
@@ -2792,7 +2792,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2528 id=pad97Attack name="Pad 97 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2528
 2529 id=pad97Hold name="Pad 97 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2529
 2530 id=pad97Decay name="Pad 97 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2530
-2531 id=pad97Mode name="Pad 97 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2531
+2531 id=pad97Mode name="Pad 97 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2531
 2532 id=pad97Sweep name="Pad 97 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2532
 2533 id=pad97SweepTime name="Pad 97 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2533
 2534 id=pad97Filter name="Pad 97 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2534
@@ -2818,7 +2818,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2554 id=pad98Attack name="Pad 98 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2554
 2555 id=pad98Hold name="Pad 98 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2555
 2556 id=pad98Decay name="Pad 98 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2556
-2557 id=pad98Mode name="Pad 98 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2557
+2557 id=pad98Mode name="Pad 98 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2557
 2558 id=pad98Sweep name="Pad 98 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2558
 2559 id=pad98SweepTime name="Pad 98 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2559
 2560 id=pad98Filter name="Pad 98 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2560
@@ -2844,7 +2844,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2580 id=pad99Attack name="Pad 99 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2580
 2581 id=pad99Hold name="Pad 99 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2581
 2582 id=pad99Decay name="Pad 99 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2582
-2583 id=pad99Mode name="Pad 99 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2583
+2583 id=pad99Mode name="Pad 99 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2583
 2584 id=pad99Sweep name="Pad 99 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2584
 2585 id=pad99SweepTime name="Pad 99 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2585
 2586 id=pad99Filter name="Pad 99 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2586
@@ -2870,7 +2870,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2606 id=pad100Attack name="Pad 100 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2606
 2607 id=pad100Hold name="Pad 100 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2607
 2608 id=pad100Decay name="Pad 100 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2608
-2609 id=pad100Mode name="Pad 100 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2609
+2609 id=pad100Mode name="Pad 100 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2609
 2610 id=pad100Sweep name="Pad 100 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2610
 2611 id=pad100SweepTime name="Pad 100 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2611
 2612 id=pad100Filter name="Pad 100 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2612
@@ -2896,7 +2896,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2632 id=pad101Attack name="Pad 101 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2632
 2633 id=pad101Hold name="Pad 101 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2633
 2634 id=pad101Decay name="Pad 101 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2634
-2635 id=pad101Mode name="Pad 101 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2635
+2635 id=pad101Mode name="Pad 101 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2635
 2636 id=pad101Sweep name="Pad 101 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2636
 2637 id=pad101SweepTime name="Pad 101 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2637
 2638 id=pad101Filter name="Pad 101 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2638
@@ -2922,7 +2922,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2658 id=pad102Attack name="Pad 102 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2658
 2659 id=pad102Hold name="Pad 102 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2659
 2660 id=pad102Decay name="Pad 102 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2660
-2661 id=pad102Mode name="Pad 102 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2661
+2661 id=pad102Mode name="Pad 102 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2661
 2662 id=pad102Sweep name="Pad 102 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2662
 2663 id=pad102SweepTime name="Pad 102 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2663
 2664 id=pad102Filter name="Pad 102 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2664
@@ -2948,7 +2948,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2684 id=pad103Attack name="Pad 103 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2684
 2685 id=pad103Hold name="Pad 103 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2685
 2686 id=pad103Decay name="Pad 103 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2686
-2687 id=pad103Mode name="Pad 103 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2687
+2687 id=pad103Mode name="Pad 103 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2687
 2688 id=pad103Sweep name="Pad 103 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2688
 2689 id=pad103SweepTime name="Pad 103 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2689
 2690 id=pad103Filter name="Pad 103 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2690
@@ -2974,7 +2974,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2710 id=pad104Attack name="Pad 104 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2710
 2711 id=pad104Hold name="Pad 104 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2711
 2712 id=pad104Decay name="Pad 104 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2712
-2713 id=pad104Mode name="Pad 104 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2713
+2713 id=pad104Mode name="Pad 104 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2713
 2714 id=pad104Sweep name="Pad 104 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2714
 2715 id=pad104SweepTime name="Pad 104 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2715
 2716 id=pad104Filter name="Pad 104 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2716
@@ -3000,7 +3000,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2736 id=pad105Attack name="Pad 105 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2736
 2737 id=pad105Hold name="Pad 105 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2737
 2738 id=pad105Decay name="Pad 105 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2738
-2739 id=pad105Mode name="Pad 105 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2739
+2739 id=pad105Mode name="Pad 105 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2739
 2740 id=pad105Sweep name="Pad 105 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2740
 2741 id=pad105SweepTime name="Pad 105 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2741
 2742 id=pad105Filter name="Pad 105 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2742
@@ -3026,7 +3026,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2762 id=pad106Attack name="Pad 106 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2762
 2763 id=pad106Hold name="Pad 106 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2763
 2764 id=pad106Decay name="Pad 106 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2764
-2765 id=pad106Mode name="Pad 106 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2765
+2765 id=pad106Mode name="Pad 106 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2765
 2766 id=pad106Sweep name="Pad 106 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2766
 2767 id=pad106SweepTime name="Pad 106 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2767
 2768 id=pad106Filter name="Pad 106 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2768
@@ -3052,7 +3052,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2788 id=pad107Attack name="Pad 107 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2788
 2789 id=pad107Hold name="Pad 107 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2789
 2790 id=pad107Decay name="Pad 107 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2790
-2791 id=pad107Mode name="Pad 107 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2791
+2791 id=pad107Mode name="Pad 107 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2791
 2792 id=pad107Sweep name="Pad 107 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2792
 2793 id=pad107SweepTime name="Pad 107 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2793
 2794 id=pad107Filter name="Pad 107 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2794
@@ -3078,7 +3078,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2814 id=pad108Attack name="Pad 108 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2814
 2815 id=pad108Hold name="Pad 108 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2815
 2816 id=pad108Decay name="Pad 108 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2816
-2817 id=pad108Mode name="Pad 108 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2817
+2817 id=pad108Mode name="Pad 108 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2817
 2818 id=pad108Sweep name="Pad 108 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2818
 2819 id=pad108SweepTime name="Pad 108 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2819
 2820 id=pad108Filter name="Pad 108 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2820
@@ -3104,7 +3104,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2840 id=pad109Attack name="Pad 109 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2840
 2841 id=pad109Hold name="Pad 109 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2841
 2842 id=pad109Decay name="Pad 109 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2842
-2843 id=pad109Mode name="Pad 109 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2843
+2843 id=pad109Mode name="Pad 109 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2843
 2844 id=pad109Sweep name="Pad 109 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2844
 2845 id=pad109SweepTime name="Pad 109 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2845
 2846 id=pad109Filter name="Pad 109 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2846
@@ -3130,7 +3130,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2866 id=pad110Attack name="Pad 110 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2866
 2867 id=pad110Hold name="Pad 110 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2867
 2868 id=pad110Decay name="Pad 110 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2868
-2869 id=pad110Mode name="Pad 110 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2869
+2869 id=pad110Mode name="Pad 110 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2869
 2870 id=pad110Sweep name="Pad 110 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2870
 2871 id=pad110SweepTime name="Pad 110 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2871
 2872 id=pad110Filter name="Pad 110 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2872
@@ -3156,7 +3156,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2892 id=pad111Attack name="Pad 111 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2892
 2893 id=pad111Hold name="Pad 111 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2893
 2894 id=pad111Decay name="Pad 111 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2894
-2895 id=pad111Mode name="Pad 111 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2895
+2895 id=pad111Mode name="Pad 111 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2895
 2896 id=pad111Sweep name="Pad 111 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2896
 2897 id=pad111SweepTime name="Pad 111 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2897
 2898 id=pad111Filter name="Pad 111 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2898
@@ -3182,7 +3182,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2918 id=pad112Attack name="Pad 112 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2918
 2919 id=pad112Hold name="Pad 112 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2919
 2920 id=pad112Decay name="Pad 112 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2920
-2921 id=pad112Mode name="Pad 112 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2921
+2921 id=pad112Mode name="Pad 112 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2921
 2922 id=pad112Sweep name="Pad 112 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2922
 2923 id=pad112SweepTime name="Pad 112 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2923
 2924 id=pad112Filter name="Pad 112 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2924
@@ -3208,7 +3208,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2944 id=pad113Attack name="Pad 113 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2944
 2945 id=pad113Hold name="Pad 113 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2945
 2946 id=pad113Decay name="Pad 113 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2946
-2947 id=pad113Mode name="Pad 113 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2947
+2947 id=pad113Mode name="Pad 113 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2947
 2948 id=pad113Sweep name="Pad 113 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2948
 2949 id=pad113SweepTime name="Pad 113 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2949
 2950 id=pad113Filter name="Pad 113 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2950
@@ -3234,7 +3234,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2970 id=pad114Attack name="Pad 114 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2970
 2971 id=pad114Hold name="Pad 114 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2971
 2972 id=pad114Decay name="Pad 114 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2972
-2973 id=pad114Mode name="Pad 114 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2973
+2973 id=pad114Mode name="Pad 114 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2973
 2974 id=pad114Sweep name="Pad 114 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2974
 2975 id=pad114SweepTime name="Pad 114 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=2975
 2976 id=pad114Filter name="Pad 114 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=2976
@@ -3260,7 +3260,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 2996 id=pad115Attack name="Pad 115 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=2996
 2997 id=pad115Hold name="Pad 115 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=2997
 2998 id=pad115Decay name="Pad 115 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=2998
-2999 id=pad115Mode name="Pad 115 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=2999
+2999 id=pad115Mode name="Pad 115 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=2999
 3000 id=pad115Sweep name="Pad 115 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3000
 3001 id=pad115SweepTime name="Pad 115 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3001
 3002 id=pad115Filter name="Pad 115 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3002
@@ -3286,7 +3286,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3022 id=pad116Attack name="Pad 116 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3022
 3023 id=pad116Hold name="Pad 116 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3023
 3024 id=pad116Decay name="Pad 116 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3024
-3025 id=pad116Mode name="Pad 116 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3025
+3025 id=pad116Mode name="Pad 116 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3025
 3026 id=pad116Sweep name="Pad 116 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3026
 3027 id=pad116SweepTime name="Pad 116 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3027
 3028 id=pad116Filter name="Pad 116 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3028
@@ -3312,7 +3312,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3048 id=pad117Attack name="Pad 117 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3048
 3049 id=pad117Hold name="Pad 117 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3049
 3050 id=pad117Decay name="Pad 117 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3050
-3051 id=pad117Mode name="Pad 117 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3051
+3051 id=pad117Mode name="Pad 117 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3051
 3052 id=pad117Sweep name="Pad 117 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3052
 3053 id=pad117SweepTime name="Pad 117 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3053
 3054 id=pad117Filter name="Pad 117 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3054
@@ -3338,7 +3338,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3074 id=pad118Attack name="Pad 118 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3074
 3075 id=pad118Hold name="Pad 118 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3075
 3076 id=pad118Decay name="Pad 118 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3076
-3077 id=pad118Mode name="Pad 118 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3077
+3077 id=pad118Mode name="Pad 118 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3077
 3078 id=pad118Sweep name="Pad 118 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3078
 3079 id=pad118SweepTime name="Pad 118 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3079
 3080 id=pad118Filter name="Pad 118 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3080
@@ -3364,7 +3364,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3100 id=pad119Attack name="Pad 119 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3100
 3101 id=pad119Hold name="Pad 119 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3101
 3102 id=pad119Decay name="Pad 119 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3102
-3103 id=pad119Mode name="Pad 119 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3103
+3103 id=pad119Mode name="Pad 119 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3103
 3104 id=pad119Sweep name="Pad 119 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3104
 3105 id=pad119SweepTime name="Pad 119 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3105
 3106 id=pad119Filter name="Pad 119 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3106
@@ -3390,7 +3390,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3126 id=pad120Attack name="Pad 120 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3126
 3127 id=pad120Hold name="Pad 120 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3127
 3128 id=pad120Decay name="Pad 120 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3128
-3129 id=pad120Mode name="Pad 120 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3129
+3129 id=pad120Mode name="Pad 120 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3129
 3130 id=pad120Sweep name="Pad 120 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3130
 3131 id=pad120SweepTime name="Pad 120 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3131
 3132 id=pad120Filter name="Pad 120 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3132
@@ -3416,7 +3416,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3152 id=pad121Attack name="Pad 121 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3152
 3153 id=pad121Hold name="Pad 121 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3153
 3154 id=pad121Decay name="Pad 121 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3154
-3155 id=pad121Mode name="Pad 121 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3155
+3155 id=pad121Mode name="Pad 121 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3155
 3156 id=pad121Sweep name="Pad 121 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3156
 3157 id=pad121SweepTime name="Pad 121 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3157
 3158 id=pad121Filter name="Pad 121 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3158
@@ -3442,7 +3442,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3178 id=pad122Attack name="Pad 122 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3178
 3179 id=pad122Hold name="Pad 122 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3179
 3180 id=pad122Decay name="Pad 122 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3180
-3181 id=pad122Mode name="Pad 122 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3181
+3181 id=pad122Mode name="Pad 122 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3181
 3182 id=pad122Sweep name="Pad 122 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3182
 3183 id=pad122SweepTime name="Pad 122 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3183
 3184 id=pad122Filter name="Pad 122 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3184
@@ -3468,7 +3468,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3204 id=pad123Attack name="Pad 123 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3204
 3205 id=pad123Hold name="Pad 123 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3205
 3206 id=pad123Decay name="Pad 123 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3206
-3207 id=pad123Mode name="Pad 123 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3207
+3207 id=pad123Mode name="Pad 123 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3207
 3208 id=pad123Sweep name="Pad 123 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3208
 3209 id=pad123SweepTime name="Pad 123 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3209
 3210 id=pad123Filter name="Pad 123 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3210
@@ -3494,7 +3494,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3230 id=pad124Attack name="Pad 124 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3230
 3231 id=pad124Hold name="Pad 124 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3231
 3232 id=pad124Decay name="Pad 124 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3232
-3233 id=pad124Mode name="Pad 124 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3233
+3233 id=pad124Mode name="Pad 124 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3233
 3234 id=pad124Sweep name="Pad 124 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3234
 3235 id=pad124SweepTime name="Pad 124 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3235
 3236 id=pad124Filter name="Pad 124 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3236
@@ -3520,7 +3520,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3256 id=pad125Attack name="Pad 125 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3256
 3257 id=pad125Hold name="Pad 125 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3257
 3258 id=pad125Decay name="Pad 125 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3258
-3259 id=pad125Mode name="Pad 125 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3259
+3259 id=pad125Mode name="Pad 125 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3259
 3260 id=pad125Sweep name="Pad 125 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3260
 3261 id=pad125SweepTime name="Pad 125 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3261
 3262 id=pad125Filter name="Pad 125 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3262
@@ -3546,7 +3546,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3282 id=pad126Attack name="Pad 126 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3282
 3283 id=pad126Hold name="Pad 126 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3283
 3284 id=pad126Decay name="Pad 126 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3284
-3285 id=pad126Mode name="Pad 126 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3285
+3285 id=pad126Mode name="Pad 126 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3285
 3286 id=pad126Sweep name="Pad 126 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3286
 3287 id=pad126SweepTime name="Pad 126 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3287
 3288 id=pad126Filter name="Pad 126 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3288
@@ -3572,7 +3572,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3308 id=pad127Attack name="Pad 127 Attack" unit=milliseconds min=0 max=200 default=0 midpoint=20 step=- scale=linear choices=[] choiceIDs=[] foundAt=3308
 3309 id=pad127Hold name="Pad 127 Hold" unit=milliseconds min=0 max=10000 default=10000 midpoint=300 step=- scale=linear choices=[] choiceIDs=[] foundAt=3309
 3310 id=pad127Decay name="Pad 127 Decay" unit=milliseconds min=1 max=5000 default=200 midpoint=200 step=- scale=linear choices=[] choiceIDs=[] foundAt=3310
-3311 id=pad127Mode name="Pad 127 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One Shot|Gate] choiceIDs=[] foundAt=3311
+3311 id=pad127Mode name="Pad 127 Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[One-Shot|Gate] choiceIDs=[One Shot|Gate] foundAt=3311
 3312 id=pad127Sweep name="Pad 127 Sweep" unit=semitones min=-48 max=48 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3312
 3313 id=pad127SweepTime name="Pad 127 Sweep Time" unit=milliseconds min=1 max=2000 default=50 midpoint=100 step=- scale=linear choices=[] choiceIDs=[] foundAt=3313
 3314 id=pad127Filter name="Pad 127 Filter" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Off|Low Pass|High Pass|Band Pass] choiceIDs=[] foundAt=3314
@@ -3938,7 +3938,7 @@ device phaziteLimiter name="Limiter" kind=effect sidechain=no findByID=no takesW
 device phaziteSaturator name="Saturator" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=yes parameters=11
 0 id=drive name="Drive" unit=decibels min=-24 max=36 default=6 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 1 id=shape name="Shape" unit=choice min=0 max=5 default=0 midpoint=- step=- scale=linear choices=[Soft|Tape|Tube|Hard|Fold|Crush] choiceIDs=[]
-2 id=colour name="Colour" unit=percent min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+2 id=colour name="Color" unit=percent min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 3 id=tone name="Tone" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 4 id=output name="Output" unit=decibels min=-24 max=12 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 5 id=autoGain name="Auto Gain" unit=toggle min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -4061,7 +4061,7 @@ device phaziteStereo name="Stereo" kind=effect sidechain=no findByID=no takesWho
 7 id=invertLeft name="Invert Left" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 8 id=invertRight name="Invert Right" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 9 id=dcFilter name="DC Filter" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-10 id=gain name="Gain" unit=decibels min=-36 max=36 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+10 id=gain name="Output" unit=decibels min=-36 max=36 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 device phaziteTuner name="Tuner" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=2
 0 id=reference name="Reference" unit=hertz min=415 max=466 default=440 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 1 id=mute name="Mute" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -4109,7 +4109,7 @@ modulator lfo parameters=8
 0 id=wave name="Wave" unit=choice min=0 max=10 default=0 midpoint=- step=- scale=linear choices=[Sine|Triangle|Saw Up|Saw Down|Square|4 Steps Up|4 Steps Down|8 Steps Up|8 Steps Down|Random|Noise] choiceIDs=[]
 1 id=syncType name="Sync" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Free|Transport|Note] choiceIDs=[]
 2 id=rate name="Rate" unit=hertz min=0.01 max=50 default=1 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
-3 id=rateType name="Rate Type" unit=choice min=0 max=21 default=3 midpoint=- step=- scale=linear choices=[Hertz|4 Bars|2 Bars|1 Bar|1/2 T|1/2|1/2 D|1/4 T|1/4|1/4 D|1/8 T|1/8|1/8 D|1/16 T|1/16|1/16 D|1/32 T|1/32|1/32 D|1/64 T|1/64|1/64 D] choiceIDs=[]
+3 id=rateType name="Rate Type" unit=choice min=0 max=21 default=3 midpoint=- step=- scale=linear choices=[Hertz|4 bars|2 bars|1 bar|1/2T|1/2|1/2D|1/4T|1/4|1/4D|1/8T|1/8|1/8D|1/16T|1/16|1/16D|1/32T|1/32|1/32D|1/64T|1/64|1/64D] choiceIDs=[Hertz|4 Bars|2 Bars|1 Bar|1/2 T|1/2|1/2 D|1/4 T|1/4|1/4 D|1/8 T|1/8|1/8 D|1/16 T|1/16|1/16 D|1/32 T|1/32|1/32 D|1/64 T|1/64|1/64 D]
 4 id=depth name="Depth" unit=none min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 5 id=bipolar name="Polarity" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[Unipolar|Bipolar] choiceIDs=[]
 6 id=phase name="Phase" unit=none min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -4129,14 +4129,14 @@ modulator steps parameters=5
 0 id=syncType name="Sync" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Free|Transport|Note] choiceIDs=[]
 1 id=numSteps name="Steps" unit=none min=2 max=64 default=16 midpoint=31 step=1 scale=linear choices=[] choiceIDs=[]
 2 id=rate name="Rate" unit=hertz min=0.01 max=50 default=1 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
-3 id=rateType name="Rate Type" unit=choice min=0 max=21 default=3 midpoint=- step=- scale=linear choices=[Hertz|4 Bars|2 Bars|1 Bar|1/2 T|1/2|1/2 D|1/4 T|1/4|1/4 D|1/8 T|1/8|1/8 D|1/16 T|1/16|1/16 D|1/32 T|1/32|1/32 D|1/64 T|1/64|1/64 D] choiceIDs=[]
+3 id=rateType name="Rate Type" unit=choice min=0 max=21 default=3 midpoint=- step=- scale=linear choices=[Hertz|4 bars|2 bars|1 bar|1/2T|1/2|1/2D|1/4T|1/4|1/4D|1/8T|1/8|1/8D|1/16T|1/16|1/16D|1/32T|1/32|1/32D|1/64T|1/64|1/64D] choiceIDs=[Hertz|4 Bars|2 Bars|1 Bar|1/2 T|1/2|1/2 D|1/4 T|1/4|1/4 D|1/8 T|1/8|1/8 D|1/16 T|1/16|1/16 D|1/32 T|1/32|1/32 D|1/64 T|1/64|1/64 D]
 4 id=depth name="Depth" unit=none min=-1 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 modulator random parameters=9
 0 id=type name="Type" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[Random|Noise] choiceIDs=[]
 1 id=shape name="Shape" unit=none min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 2 id=syncType name="Sync" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Free|Transport|Note] choiceIDs=[]
 3 id=rate name="Rate" unit=hertz min=0.01 max=50 default=1 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
-4 id=rateType name="Rate Type" unit=choice min=0 max=21 default=3 midpoint=- step=- scale=linear choices=[Hertz|4 Bars|2 Bars|1 Bar|1/2 T|1/2|1/2 D|1/4 T|1/4|1/4 D|1/8 T|1/8|1/8 D|1/16 T|1/16|1/16 D|1/32 T|1/32|1/32 D|1/64 T|1/64|1/64 D] choiceIDs=[]
+4 id=rateType name="Rate Type" unit=choice min=0 max=21 default=3 midpoint=- step=- scale=linear choices=[Hertz|4 bars|2 bars|1 bar|1/2T|1/2|1/2D|1/4T|1/4|1/4D|1/8T|1/8|1/8D|1/16T|1/16|1/16D|1/32T|1/32|1/32D|1/64T|1/64|1/64D] choiceIDs=[Hertz|4 Bars|2 Bars|1 Bar|1/2 T|1/2|1/2 D|1/4 T|1/4|1/4 D|1/8 T|1/8|1/8 D|1/16 T|1/16|1/16 D|1/32 T|1/32|1/32 D|1/64 T|1/64|1/64 D]
 5 id=depth name="Depth" unit=none min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 6 id=stepDepth name="Step Depth" unit=none min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 7 id=smooth name="Smooth" unit=none min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -4145,7 +4145,7 @@ modulator breakpoints parameters=19
 0 id=numActivePoints name="Points" unit=none min=1 max=4 default=4 midpoint=- step=1 scale=linear choices=[] choiceIDs=[]
 1 id=syncType name="Sync" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Free|Transport|Note] choiceIDs=[]
 2 id=rate name="Rate" unit=hertz min=0.01 max=50 default=1 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
-3 id=rateType name="Rate Type" unit=choice min=0 max=21 default=3 midpoint=- step=- scale=linear choices=[Hertz|4 Bars|2 Bars|1 Bar|1/2 T|1/2|1/2 D|1/4 T|1/4|1/4 D|1/8 T|1/8|1/8 D|1/16 T|1/16|1/16 D|1/32 T|1/32|1/32 D|1/64 T|1/64|1/64 D] choiceIDs=[]
+3 id=rateType name="Rate Type" unit=choice min=0 max=21 default=3 midpoint=- step=- scale=linear choices=[Hertz|4 bars|2 bars|1 bar|1/2T|1/2|1/2D|1/4T|1/4|1/4D|1/8T|1/8|1/8D|1/16T|1/16|1/16D|1/32T|1/32|1/32D|1/64T|1/64|1/64D] choiceIDs=[Hertz|4 Bars|2 Bars|1 Bar|1/2 T|1/2|1/2 D|1/4 T|1/4|1/4 D|1/8 T|1/8|1/8 D|1/16 T|1/16|1/16 D|1/32 T|1/32|1/32 D|1/64 T|1/64|1/64 D]
 4 id=depth name="Depth" unit=none min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 5 id=bipolar name="Polarity" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[Unipolar|Bipolar] choiceIDs=[]
 6 id=stageZeroValue name="Start Level" unit=none min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -4165,4 +4165,4 @@ modulator noteFollower parameters=4
 0 id=type name="Follows" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[Pitch|Velocity] choiceIDs=[]
 1 id=mode name="Mode" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[Absolute|Relative] choiceIDs=[]
 2 id=relativeRoot name="Root" unit=none min=1 max=127 default=60 midpoint=63.5 step=1 scale=linear choices=[] choiceIDs=[]
-3 id=relativeSpread name="Spread" unit=none min=1 max=64 default=12 midpoint=32 step=1 scale=linear choices=[] choiceIDs=[]
+3 id=relativeSpread name="Range" unit=none min=1 max=64 default=12 midpoint=32 step=1 scale=linear choices=[] choiceIDs=[]

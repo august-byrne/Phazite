@@ -17,6 +17,7 @@
 #include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-playback.h>
 #include <PhaziteText/model-project.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
@@ -188,7 +189,7 @@ namespace
             gain = juce::jlimit (0.0f, 100.0f, juce::Decibels::decibelsToGain ((float) gainDb));
         }
 
-        const auto failed = juce::Result::fail (words::exports::couldntWrite (file.getFileName()));
+        const auto failed = juce::Result::fail (::phazite::text::model::playback::renders::couldntWrite (file.getFileName()));
         juce::WavAudioFormat wav;
         const auto reader = makeAudioReader (wav, std::make_unique<juce::FileInputStream> (floats));
         auto writer = makeWriter (file, settings.sampleRate, &settings);

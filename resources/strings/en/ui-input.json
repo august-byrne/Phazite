@@ -10,7 +10,7 @@
     }
   },
   "keyShares": {
-    "shares_note": "The shortcuts editor's lines on what a key would do given to a command. {{command}} is that command's name, {{key}} and {{shifted}} keys as Phazite writes them (\"Ctrl+1\", \"Shift+A\"), {{commands}} names joined by commas.",
+    "shares_note": "The shortcuts editor's lines on what a key would do given to a command. {{command}} is that command's name, {{key}} and {{shifted}} keys as Phazite writes them (\"Ctrl+1\", \"Shift+A\"), {{commands}} names as a list (\"A, B and C\").",
     "shares": {
       "losesAsDigit_one": "Now this key runs {{commands}}, as {{key}}; given to {{command}}, it runs {{command}} instead, and {{commands}} loses this key.",
       "losesAsDigit_other": "Now this key runs {{commands}}, as {{key}}; given to {{command}}, it runs {{command}} instead, and {{commands}} lose this key.",

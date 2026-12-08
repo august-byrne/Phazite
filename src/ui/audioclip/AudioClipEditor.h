@@ -16,7 +16,7 @@
 // Along the audio's top, its warp markers, as Ableton Live's (AudioClipModel.h: Warping): the hits found in the audio as
 // small ticks; a double-click there pins the audio to its beat with a marker, a marker drags (the audio either side
 // stretching to fit), and a hit drags too, as the marker it becomes; a double-click on a marker takes it away, and a
-// right-click offers Quantize Audio and Remove Warp Markers. Quantize (edit.quantize) moves the clip's hits to the grid. It
+// right-click offers Quantize Audio and Delete Warp Markers. Quantize (edit.quantize) moves the clip's hits to the grid. It
 // has no tools to choose: those handles are its one way. It works by IDs, through the model's AudioClipModel.h and
 // PlaylistModel.h.
 #pragma once

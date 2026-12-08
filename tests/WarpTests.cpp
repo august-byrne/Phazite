@@ -178,7 +178,7 @@ TEST_CASE ("A clip's warp markers go when it stops following the tempo, and stay
     CHECK (phazite::getWarpMarkers (context, warp.clip).size() == 2);
 
     phazite::removeWarpMarkers (context, warp.clip);
-    CHECK (warp.getUndoName() == juce::String ("Remove Warp Markers"));
+    CHECK (warp.getUndoName() == juce::String ("Delete Warp Markers"));
     CHECK (phazite::getWarpMarkers (context, warp.clip).empty());
     CHECK (warp.beatOf (1.0) == doctest::Approx (1.0)); // straight, at 60 BPM
 }

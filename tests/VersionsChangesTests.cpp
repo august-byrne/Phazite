@@ -37,6 +37,7 @@
 #include "model/versions/internal/ChangesWorker.h"
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "text/Text.h"
 
 #include <algorithm>
 #include <functional>
@@ -124,7 +125,7 @@ juce::String describe (const phazite::SongChange& change)
     line.isSong = change.where == phazite::SongChange::Where::song;
     line.track = line.isSong ? phazite::TrackID() : phazite::TrackID::fromRaw (change.trackID);
     line.name = change.name;
-    line.what = change.what.joinIntoString (", ");
+    line.what = juce::String (phazite::text::joinList (change.what)); // as the history's lines list it
     return describe (line);
 }
 
@@ -938,4 +939,46 @@ TEST_CASE ("A plug-in's change in its own window has its track compared again al
     CHECK (lines[0].what == juce::String::fromUTF8 ("Test Effect: Gain 100% \xe2\x86\x92 25%"));
     CHECK (lines[1].track == grouped);
     CHECK (lines[1].what == juce::String::fromUTF8 ("Container: Test Effect: Gain 100% \xe2\x86\x92 50%"));
+}
+
+TEST_CASE ("A line whose part holds a comma and \"and\" is selected and restored as it was listed: its parts are never read "
+           "back from its text")
+{
+    // The selected line was kept as its text, split again at its commas: "volume and + Drums, Left and Right" came back as
+    // "volume and + Drums" and "Left and Right", another line than the one selected.
+    TestSong s;
+    const auto bass = s.addTrack ("Bass");
+    keepVersion (s.context, "Before");
+    auto& song = *phazite::findSong (s.context);
+
+    const auto container = phazite::addContainer (s.context, bass);
+    REQUIRE (container.isValid());
+    phazite::renameContainer (s.context, container, "Drums, Left and Right");
+    s.setVolume (bass, -6.0f);
+    const auto with = keepVersion (s.context, "With");
+
+    phazite::getVersionChanges (s.context, with); // read on the history's thread
+    REQUIRE (waitForVersionHistory (s.context));
+    const auto changes = phazite::getVersionChanges (s.context, with);
+    REQUIRE (changes.size() == 1);
+    const auto& line = changes.front();
+    CHECK (line.parts.contains ("+ Drums, Left and Right"));
+    CHECK (line.parts.contains ("volume"));
+    CHECK (line.what.contains ("Drums, Left and Right"));
+
+    phazite::selectVersionChange (s.context, with, line);
+    const auto selected = phazite::getSelectedVersionChange (s.context);
+    REQUIRE (selected.has_value());
+    CHECK (selected->parts == line.parts);
+    CHECK (selected->what == line.what);
+    CHECK (*selected == line);
+    CHECK (phazite::describeRestoreChange (s.context) == "Restore Bass from \"With\"");
+
+    // Changed since, then the line restored: the container's name and the volume come back as the version has them.
+    phazite::renameContainer (s.context, container, "Other");
+    s.setVolume (bass, -12.0f);
+    phazite::restoreSelectedChange (s.context);
+    REQUIRE (dispatchMessagesUntil ([&] { return phazite::getContainerName (s.context, container) == "Drums, Left and Right"; },
+                                    versionHistoryTimeout));
+    CHECK (phazite::getChannelVolume (song, bass) == doctest::Approx (-6.0f));
 }

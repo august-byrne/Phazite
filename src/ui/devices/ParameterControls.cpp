@@ -87,9 +87,15 @@ void readValues (const std::vector<ParameterHandle>& parameters, std::vector<flo
 juce::String describeParameter (const devices::ParameterInfo& parameter, const ParameterHandle& handle,
                                 const std::optional<juce::String>& help)
 {
-    // What it ranges over and where it starts.
+    // What it does first, where that is said.
+    const auto does = help.has_value() ? *help : toString (parameter.help);
+    const auto name = toString (parameter.name);
+
+    // What it ranges over and where it starts: after what it does, as a sentence of its own.
     namespace ranges = words::parameterControls::ranges;
-    const auto range = [&parameter, &handle]() -> juce::String
+    namespace sentences = words::parameterControls::rangesAsSentence;
+    const auto asSentence = does.isNotEmpty();
+    const auto range = [&parameter, &handle, asSentence]() -> juce::String
     {
         if (parameter.unit == devices::Unit::choice)
         {
@@ -100,26 +106,27 @@ juce::String describeParameter (const devices::ParameterInfo& parameter, const P
 
             const auto first = devices::choice<int> (parameter.defaultValue - parameter.minimum);
             return juce::isPositiveAndBelow (first, choices.size())
-                       ? juce::String (ranges::choicesFirst (choices.joinIntoString (", "), choices[first]))
-                       : choices.joinIntoString (", ");
+                       ? juce::String (ranges::choicesFirst (text::joinList (choices), choices[first]))
+                       : juce::String (text::joinList (choices));
         }
 
         if (parameter.unit == devices::Unit::toggle)
-            return devices::isOn (parameter.defaultValue) ? ranges::onAtFirst : ranges::offAtFirst;
+        {
+            if (devices::isOn (parameter.defaultValue))
+                return asSentence ? sentences::onAtFirst : ranges::onAtFirst;
 
-        return ranges::number (handle.getText (parameter.minimum), handle.getText (parameter.maximum),
-                               handle.getText (parameter.defaultValue));
+            return asSentence ? sentences::offAtFirst : ranges::offAtFirst;
+        }
+
+        const auto low = handle.getText (parameter.minimum), high = handle.getText (parameter.maximum),
+                   first = handle.getText (parameter.defaultValue);
+        return asSentence ? juce::String (sentences::number (low, high, first)) : juce::String (ranges::number (low, high, first));
     }();
 
-    // What it does first, where that is said, as its own sentence.
-    const auto does = help.has_value() ? *help : toString (parameter.help);
-    const auto name = toString (parameter.name);
-
-    if (does.isEmpty())
+    if (! asSentence)
         return words::parameterControls::described (name, range);
 
-    // The range as a sentence of its own, after what it does.
-    return words::parameterControls::describedWithHelp (name, does, range.substring (0, 1).toUpperCase() + range.substring (1));
+    return words::parameterControls::describedWithHelp (name, does, range);
 }
 
 juce::String getShownName (const juce::String& name, const juce::String& partTitle)

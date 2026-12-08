@@ -36917,7 +36917,7 @@
       },
       {
         "id": "colour",
-        "name": "Colour",
+        "name": "Color",
         "unit": "percent",
         "minimum": 0.0,
         "maximum": 1.0,
@@ -38121,7 +38121,7 @@
       },
       {
         "id": "gain",
-        "name": "Gain",
+        "name": "Output",
         "unit": "decibels",
         "minimum": -36.0,
         "maximum": 36.0,

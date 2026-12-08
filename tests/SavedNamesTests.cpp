@@ -41,27 +41,34 @@ namespace
 {
 using phazite::devices::ParameterInfo;
 
-// Every parameter of every description: Phazite's own devices, Motion's engines and the modulators.
-std::vector<const ParameterInfo*> getEveryParameter()
+// A parameter and whose it is: a device's type ID, or "modulator" for the modulators'.
+struct OwnedParameter
 {
-    std::vector<const ParameterInfo*> every;
-    const auto addAll = [&every] (std::span<const ParameterInfo> parameters)
+    std::string_view owner;
+    const ParameterInfo* parameter = nullptr;
+};
+
+// Every parameter of every description: Phazite's own devices, Motion's engines and the modulators.
+std::vector<OwnedParameter> getEveryParameter()
+{
+    std::vector<OwnedParameter> every;
+    const auto addAll = [&every] (std::string_view owner, std::span<const ParameterInfo> parameters)
     {
         for (const auto& parameter : parameters)
-            every.push_back (&parameter);
+            every.push_back ({ owner, &parameter });
     };
 
     for (const auto* info : phazite::getOwnDevices())
-        addAll (info->parameters);
+        addAll (info->typeID, info->parameters);
 
     for (const auto* engine : { &phazite::devices::Chorus::info, &phazite::devices::Flanger::info, &phazite::devices::Phaser::info })
-        addAll (engine->parameters);
+        addAll (engine->typeID, engine->parameters);
 
     using phazite::devices::ModulatorKind;
 
     for (const auto kind : { ModulatorKind::lfo, ModulatorKind::envelopeFollower, ModulatorKind::steps, ModulatorKind::random,
                              ModulatorKind::breakpoints, ModulatorKind::noteFollower })
-        addAll (phazite::devices::getModulatorParameters (kind));
+        addAll ("modulator", phazite::devices::getModulatorParameters (kind));
 
     return every;
 }
@@ -74,6 +81,51 @@ bool isWords (std::string_view choice)
             return true;
 
     return false;
+}
+
+// Whether a parameter's ID fits a pattern with at most one "*", which stands for any characters ("mod*Target").
+bool fits (std::string_view id, std::string_view pattern)
+{
+    const auto star = pattern.find ('*');
+
+    if (star == std::string_view::npos)
+        return id == pattern;
+
+    const auto before = pattern.substr (0, star), after = pattern.substr (star + 1);
+    return id.size() >= before.size() + after.size() && id.starts_with (before) && id.ends_with (after);
+}
+
+// The choices whose shown name a writer has changed since it was first saved, each of one device's parameters: the saved
+// name stays as it was (a saved name keeps its own spelling, resources/strings/README.md, "Terms"), and the window shows
+// the new one. No other choice may differ.
+bool isRenamedOnPurpose (const OwnedParameter& owned, std::string_view saved, std::string_view shown)
+{
+    struct Renamed
+    {
+        std::string_view owner, parameter, saved, shown;
+    };
+
+    // clang-format off
+    static constexpr Renamed renamed[] = {
+        // The modulators' rates: note values, written as the note values are everywhere ("1 bar", "1/2T").
+        { "modulator", "rateType", "4 Bars", "4 bars" }, { "modulator", "rateType", "2 Bars", "2 bars" },
+        { "modulator", "rateType", "1 Bar", "1 bar" },
+        { "modulator", "rateType", "1/2 T", "1/2T" },    { "modulator", "rateType", "1/2 D", "1/2D" },
+        { "modulator", "rateType", "1/4 T", "1/4T" },    { "modulator", "rateType", "1/4 D", "1/4D" },
+        { "modulator", "rateType", "1/8 T", "1/8T" },    { "modulator", "rateType", "1/8 D", "1/8D" },
+        { "modulator", "rateType", "1/16 T", "1/16T" },  { "modulator", "rateType", "1/16 D", "1/16D" },
+        { "modulator", "rateType", "1/32 T", "1/32T" },  { "modulator", "rateType", "1/32 D", "1/32D" },
+        { "modulator", "rateType", "1/64 T", "1/64T" },  { "modulator", "rateType", "1/64 D", "1/64D" },
+        // The synth's modulation target: a voice's level; Volume is a track's fader alone.
+        { "phaziteSynth", "mod*Target", "Volume", "Level" },
+        // The drum sampler's pads' mode, spelled as the sampler's.
+        { "phaziteDrums", "pad*Mode", "One Shot", "One-Shot" },
+    };
+    // clang-format on
+
+    return std::any_of (
+        std::begin (renamed), std::end (renamed), [&] (const Renamed& r)
+        { return r.owner == owned.owner && fits (owned.parameter->id, r.parameter) && r.saved == saved && r.shown == shown; });
 }
 
 // A factory list's saved names: a list of its own, as many as its shown names, each today's English name (so that
@@ -96,8 +148,12 @@ TEST_CASE ("Saved names: a choice a device saves by name keeps a literal of its 
 {
     int choicesInWords = 0;
 
-    for (const auto* parameter : getEveryParameter())
+    int renamedOnPurpose = 0;
+
+    for (const auto& owned : getEveryParameter())
     {
+        const auto* parameter = owned.parameter;
+
         if (std::none_of (parameter->choices.begin(), parameter->choices.end(), isWords))
             continue;
 
@@ -109,13 +165,19 @@ TEST_CASE ("Saved names: a choice a device saves by name keeps a literal of its 
         for (size_t i = 0; i < parameter->choices.size(); ++i)
         {
             CAPTURE (std::string (parameter->choices[i]));
-            CHECK (parameter->choiceIDs[i] == parameter->choices[i]); // English as it is shown, until a writer changes one
+            if (parameter->choiceIDs[i] != parameter->choices[i]) // English as it is shown, until a writer changes one
+            {
+                CHECK (isRenamedOnPurpose (owned, parameter->choiceIDs[i], parameter->choices[i]));
+                ++renamedOnPurpose;
+            }
+
             CHECK (phazite::devices::findChoice (*parameter, parameter->choiceIDs[i]) == std::optional<int> ((int) i));
             CHECK (phazite::devices::getChoiceName (*parameter, (int) i).data() == parameter->choiceIDs[i].data()); // what is saved
         }
     }
 
-    CHECK (choicesInWords > 50); // every device's modes, shapes and note values, not a few
+    CHECK (choicesInWords > 50);  // every device's modes, shapes and note values, not a few
+    CHECK (renamedOnPurpose > 0); // the renames above are still found where they are excused
 }
 
 TEST_CASE ("Saved names: the factory's drums, sounds and wavetables are kept by names of their own")
@@ -137,8 +199,10 @@ TEST_CASE ("Saved names: the factory's drums, sounds and wavetables are kept by 
 TEST_CASE ("Saved names: a choice is saved by its own name or not at all, never by the text a user reads")
 {
     // Every choice of every description has its saved names (numbers and signs too, which may be their own list).
-    for (const auto* parameter : getEveryParameter())
+    for (const auto& owned : getEveryParameter())
     {
+        const auto* parameter = owned.parameter;
+
         if (parameter->unit != phazite::devices::Unit::choice)
             continue;
 

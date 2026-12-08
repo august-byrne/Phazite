@@ -70,8 +70,8 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
 
     showAsDecibels (volume);
     showAsPan (pan);
-    volume.setTooltip (words::channelStrip::volumeTooltip);
-    pan.setTooltip (words::channelStrip::panTooltip);
+    volume.setTooltip (words::shared::volumeTip);
+    pan.setTooltip (words::shared::panTip);
 
     addSendButton.setTooltip (describeNewSend());
     addSendButton.onClick = [this] { showSendMenu(); };
@@ -237,7 +237,7 @@ void ChannelStrip::showChannel()
 
     const auto chooses = shown.choosesOutput;
     outputButton.setEnabled (chooses);
-    outputButton.setTooltip (chooses ? words::channelStrip::outputTooltip : words::channelStrip::outputTooltipFixed);
+    outputButton.setTooltip (chooses ? words::channelStrip::outputTooltip : words::shared::whereTheSoundGoes);
 }
 
 void ChannelStrip::attachControls()
@@ -284,9 +284,8 @@ juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel)
         case ChannelKind::plainFolder:
             return describeKind (channel->kind);
         case ChannelKind::returnTrack: // a return says which tracks send to it
-            return channel->senders.isEmpty()
-                       ? juce::String (words::channelStrip::input::returnFromNothing)
-                       : juce::String (words::channelStrip::input::returnFrom (channel->senders.joinIntoString (", ")));
+            return channel->senders.isEmpty() ? juce::String (words::channelStrip::input::returnFromNothing)
+                                              : juce::String (words::channelStrip::input::returnFrom (text::joinList (channel->senders)));
         case ChannelKind::track:
             break;
     }

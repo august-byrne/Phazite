@@ -29,7 +29,7 @@ Progressions window (below).
 - **Inversion** offers the root position and each inversion the chord has.
 - **Outside the Key** has chords borrowed from the parallel key, and the dominants of the scale's chords.
 
-Both menus end with **Change Key from Here** (or **Remove Key Change Here**, at a key change) and **Chord
+Both menus end with **Change Key from Here** (or **Delete Key Change Here**, at a key change) and **Chord
 Progressions**. The lane's header has a **...** menu with **Chord Progressions** and **Delete All Chords**.
 
 Chords move with the song's time: inserting or removing time, and moving or copying a section or a range of time, take
@@ -42,7 +42,7 @@ with it.
 
 - The song's key is **Key** in the inspector when nothing is selected.
 - **Change Key from Here**, in the lane's menus, changes the key from that chord or bar on. The chords after it keep
-  their numerals and move with the key. **Remove Key Change Here** takes it away again.
+  their numerals and move with the key. **Delete Key Change Here** takes it away again.
 
 A track's own key, which shades the piano roll's rows, is set in the piano roll ([Keys and
 scales](piano-roll.md#keys-and-scales)).

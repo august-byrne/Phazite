@@ -98,7 +98,7 @@ synonyms, an undo step's name, a device's, a parameter's or a choice's name, a u
 one that is, and its budget is 0). [resources/strings/README.md](resources/strings/README.md)
 gives the format (i18next's JSON: nested keys in camelCase, `{{name}}` for a part, `_one` and `_other` for a plural,
 `_note` for a note to the writer) and what the build refuses; [src/text/README.md](src/text/README.md) how the code reads
-it. To add one:
+it. Its "Terms" section says which word and which spelling a thing takes. To add one:
 
 1. Put it in the area of the folder that shows it, with a note where its use isn't plain from the words:
    `"couldntMakeFolder": "Phazite couldn't make the folder {{path}}."`. A sentence is one text, whole, with its parts

@@ -5,6 +5,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-dsp.h>
 #include <PhaziteText/devices-modulators.h>
 #include <algorithm>
 #include <cmath>
@@ -16,6 +17,7 @@ namespace phazite::devices
 namespace
 {
     namespace words = ::phazite::text::devices::modulators;
+    namespace noteValues = ::phazite::text::devices::dsp::noteValues;
 
     // How a cycle is timed: on from where it was (free), where the song is (with the transport), or from each note.
     enum Sync
@@ -56,28 +58,30 @@ namespace
     // What the parameters that pick one of several mean, each from 0 up.
     constexpr std::string_view syncChoices[] = { words::syncChoices::free, words::syncChoices::transport, words::syncChoices::note };
     constexpr std::string_view syncChoiceIDs[] = { "Free", "Transport", "Note" }; // the names saved in projects
+    // The rates in bars and note values, shown as the note values are everywhere (NoteValues.h: "1 bar", "1/2T"), and saved
+    // by the names they were first saved by.
     constexpr std::string_view rateTypeChoices[] = { words::rateTypeChoices::hertz,
-                                                     words::rateTypeChoices::bars4,
-                                                     words::rateTypeChoices::bars2,
-                                                     words::rateTypeChoices::bar1,
-                                                     "1/2 T",
+                                                     noteValues::bars4,
+                                                     noteValues::bars2,
+                                                     noteValues::bar1,
+                                                     "1/2T",
                                                      "1/2",
-                                                     "1/2 D",
-                                                     "1/4 T",
+                                                     "1/2D",
+                                                     "1/4T",
                                                      "1/4",
-                                                     "1/4 D",
-                                                     "1/8 T",
+                                                     "1/4D",
+                                                     "1/8T",
                                                      "1/8",
-                                                     "1/8 D",
-                                                     "1/16 T",
+                                                     "1/8D",
+                                                     "1/16T",
                                                      "1/16",
-                                                     "1/16 D",
-                                                     "1/32 T",
+                                                     "1/16D",
+                                                     "1/32T",
                                                      "1/32",
-                                                     "1/32 D",
-                                                     "1/64 T",
+                                                     "1/32D",
+                                                     "1/64T",
                                                      "1/64",
-                                                     "1/64 D" };
+                                                     "1/64D" };
     constexpr std::string_view rateTypeChoiceIDs[] = {
         "Hertz", "4 Bars", "2 Bars", "1 Bar", "1/2 T",  "1/2",    "1/2 D", "1/4 T",  "1/4",    "1/4 D", "1/8 T",
         "1/8",   "1/8 D",  "1/16 T", "1/16",  "1/16 D", "1/32 T", "1/32",  "1/32 D", "1/64 T", "1/64",  "1/64 D"

@@ -56,7 +56,7 @@ playlist.
 
 ## Following the tempo
 
-With **Follow tempo** on (the metronome switch in the tab row), the clip stretches with the song's tempo and keeps its
+With **Follow Tempo** on (the metronome switch in the tab row), the clip stretches with the song's tempo and keeps its
 pitch. The tempo field beside it ("120 BPM") is the tempo the audio was played at: it comes from the file when the file says, or else is the song's tempo where the clip
 starts, so nothing changes until either tempo does. Set it to the audio's real tempo to put the audio in time with the
 song.
@@ -81,9 +81,9 @@ markers as flags with a line down the audio.
 | Double-click | Pins the audio there with a marker; on a hit, pins the hit |
 | Drag a marker or a hit | Moves it, on the grid unless **Alt** is held. A hit dragged becomes a marker |
 | Double-click a marker | Removes it |
-| Right-click | **Remove Warp Marker** (over a marker), **Quantize Audio** and **Remove Warp Markers** |
+| Right-click | **Delete Warp Marker** (over a marker), **Quantize Audio** and **Delete Warp Markers** |
 
-A clip with markers follows the tempo; turning **Follow tempo** off takes its markers away.
+A clip with markers follows the tempo; turning **Follow Tempo** off takes its markers away.
 
 ## Quantize Audio
 

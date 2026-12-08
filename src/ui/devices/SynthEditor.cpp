@@ -572,7 +572,7 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
         makeControls (getFilterControls (filterParameters), 4, ParameterControls::Size::compact, words::synthEditor::texts::filter);
     auto& characters = keep (std::make_unique<ChoiceButtons> (
         device, Synth::filterCharacter, ChoiceButtons::Direction::across,
-        std::vector<juce::String> { words::synthEditor::texts::cleanTheFilterIs, words::synthEditor::texts::drivenTheDrivePushes }));
+        std::vector<juce::String> { words::filterEditor::texts::cleanTheFilterIs, words::filterEditor::texts::drivenTheDrivePushes }));
     addControl (Synth::filterCharacter, characters);
     auto& shownFilter = keep (std::make_unique<FilterPart> (filterView, filterControls, characters));
     DeviceLayout::Part filterPart { .title = words::synthEditor::texts::filter,

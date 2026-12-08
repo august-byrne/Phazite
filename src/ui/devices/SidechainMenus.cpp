@@ -3,6 +3,7 @@
 #include "model/mixer/MixerModel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-devices.h>
 
 namespace phazite::ui
@@ -39,7 +40,8 @@ namespace
 
     juce::String describeNone (const juce::String& meaning)
     {
-        return meaning.isEmpty() ? juce::String (words::sidechainMenus::none) : juce::String (words::sidechainMenus::noneMeaning (meaning));
+        return meaning.isEmpty() ? juce::String (::phazite::text::ui::components::buttons::none)
+                                 : juce::String (words::sidechainMenus::noneMeaning (meaning));
     }
 } // namespace
 

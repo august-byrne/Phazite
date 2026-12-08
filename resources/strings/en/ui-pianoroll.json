@@ -1,4 +1,8 @@
 {
+  "shared_note": "What the piano roll's parts say alike: Velocity names the notes' velocity, in the lane under them, its chooser, the transform bar and the Next Note menu.",
+  "shared": {
+    "velocity": "Velocity"
+  },
   "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
   "commands": {
     "note": {
@@ -81,14 +85,16 @@
       }
     },
     "edit": {
-      "quantize_note": "Quantize's name in the piano roll, with what Quantize... was given last: the strength, the swing and whether the ends move, joined by the separator: {{percent}} is a percentage with its unit (\"50%\").",
+      "quantize_note": "Quantize's name in the piano roll: plain, or with what Quantize... was given last in brackets, a text for each mix of them that shows (a strength under 100%, a swing over 0%, the ends moved too): {{strength}} and {{swing}} are percentages with their unit (\"50%\").",
       "quantize": {
         "name": "Quantize",
-        "withSettings": "Quantize ({{settings}})",
-        "strength": "{{percent}}",
-        "swing": "swing {{percent}}",
-        "ends": "ends too",
-        "separator": ", "
+        "strengthAlone": "Quantize ({{strength}})",
+        "swingAlone": "Quantize (swing {{swing}})",
+        "endsAlone": "Quantize (ends too)",
+        "strengthAndSwing": "Quantize ({{strength}}, swing {{swing}})",
+        "strengthAndEnds": "Quantize ({{strength}}, ends too)",
+        "swingAndEnds": "Quantize (swing {{swing}}, ends too)",
+        "everything": "Quantize ({{strength}}, swing {{swing}}, ends too)"
       }
     }
   },
@@ -97,7 +103,6 @@
     "description": "A controller's values, each holding until the next. Drag to draw them, right-drag to draw a straight ramp, and drag across them with the Delete tool to delete them. The chooser beside the lane's chevron picks what it shows.",
     "chooser_note": "The chooser of what the lane under the notes shows: {{lane}} is what it shows (\"Velocity\", \"Sustain Pedal (CC 64)\"), {{others}} what else the clips hold, as a list (\"Mod Wheel (CC 1) and Pitch Bend\"), {{newLine}} where the line breaks.",
     "chooser": {
-      "velocity": "Velocity",
       "title": "Lane: {{lane}}",
       "description": "What the lane under the notes shows: the notes' velocities, or a controller's values",
       "alsoHeld": "{{lane}}{{newLine}}These clips also hold {{others}}"
@@ -236,8 +241,7 @@
     "nextNote": {
       "described": "{{length}}, velocity {{velocity}}",
       "lengthHeader": "Length",
-      "gridStep": "A step of the grid ({{length}})",
-      "velocityHeader": "Velocity"
+      "gridStep": "A step of the grid ({{length}})"
     },
     "corner_note": "Which clips show, and where in the song, in the corner over the keys: {{clip}} is a clip's name, {{track}} a track's, {{bar}} the bar of the song the ruler counts from, {{newLine}} where the line breaks.",
     "corner": {
@@ -269,7 +273,6 @@
     "title": "Transform",
     "amountTitle": "Amount",
     "apply": "Apply",
-    "cancel": "Cancel",
     "applyTooltip": "Applies the change shown (Enter)",
     "cancelTooltip": "Closes this without changing the notes (Esc)",
     "names_note": "The bar's title, by the transform it previews.",
@@ -292,10 +295,6 @@
       "arpeggiate": "each chord a note at a time, a step of the grid apart: {{grid}}"
     },
     "settings_note": "The bar's controls: {{amount}} is how far a humanize goes (\"1/32 beat\", \"10\"), {{key}} the track's key (\"C major\").",
-    "units_note": "A transpose's amount as the bar shows it, upward: {{value}} is the whole number of steps or semitones (\"+3\"); downward and none are the number alone.",
-    "units": {
-      "up": "+{{value}}"
-    },
     "settings": {
       "strength": "Strength",
       "swing": "Swing",
@@ -304,7 +303,6 @@
       "step": "Step",
       "fromTop": "From the top note down",
       "timing": "Timing",
-      "velocity": "Velocity",
       "gate": "Gate",
       "order": "Order",
       "up": "Up",
@@ -318,7 +316,6 @@
     }
   },
   "velocityLane": {
-    "title": "Velocity",
     "description": "How hard each note is played, which the notes show too. Drag across the notes to set their velocity; drag a selected note's bar to move every selected note's by as much; right-drag to draw a straight ramp; and turn the wheel to raise or lower them. New notes get the velocity set last."
   }
 }

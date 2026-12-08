@@ -261,7 +261,7 @@ TEST_CASE ("Slices moved, added and taken away by hand stay whatever slices the 
     // Taken away: a slice it found stays away at any sensitivity.
     screen.song.setParameter (screen.sampler, "sliceBy", (float) Sampler::SliceBy::transients);
     phazite::removeSlice (song, screen.sampler, 3); // the second click's
-    CHECK (screen.describeUndo() == juce::String ("Undo Remove Slice"));
+    CHECK (screen.describeUndo() == juce::String ("Undo Delete Slice"));
     CHECK (phazite::getSlicePositions (song, screen.sampler).size() == 7);
     screen.song.setParameter (screen.sampler, "sensitivity", 0.9f);
     screen.song.setParameter (screen.sampler, "sensitivity", 1.0f);

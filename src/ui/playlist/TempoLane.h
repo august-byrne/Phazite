@@ -5,7 +5,8 @@
 // automation lanes' gestures: a click adds a tempo change, a press on the line pulls one from it, a point drags (on the grid
 // unless Alt is held, Shift for fine steps), the handle in a ramp's middle bends it, and a double-click deletes a point or
 // straightens a ramp. Right-click for a line's jump or ramp, or a point's Type a Value.... Its header, over the track
-// headers, offers Add Tempo Change and Remove Tempo Changes, which takes the lane away. It reaches the tempos through the model (model/transport/TempoModel.h).
+// headers, offers Add Tempo Change and Delete Tempo Changes, which takes the lane away. It reaches the tempos through the
+// model (model/transport/TempoModel.h).
 #pragma once
 
 #include "model/transport/TempoModel.h"
@@ -102,7 +103,7 @@ private:
 };
 
 //==============================================================================
-// Left of the tempo lane, over the track headers: its name, and a menu with Add Tempo Change and Remove Tempo Changes.
+// Left of the tempo lane, over the track headers: its name, and a menu with Add Tempo Change and Delete Tempo Changes.
 class TempoLaneHeader : public juce::Component
 {
 public:

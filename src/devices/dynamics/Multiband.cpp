@@ -4,6 +4,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-curves.h>
 #include <PhaziteText/devices-multiband.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -63,6 +64,17 @@ namespace
         return { .id = id, .name = name, .maximum = 1.0f, .unit = Unit::toggle };
     }
 
+    // Each point's parameters' names ("Point 1 X").
+    namespace curveTexts = ::phazite::text::devices::curves;
+    constexpr std::string_view pointFieldNames[] = { curveTexts::fields::x, curveTexts::fields::y, curveTexts::fields::tension,
+                                                     curveTexts::fields::type };
+    constexpr auto pointNames = curves::makePointNames (curveTexts::pointField_text, pointFieldNames);
+
+    constexpr std::string_view getPointName (int point, int field) noexcept
+    {
+        return pointNames[(std::size_t) (point * (int) curves::pointFields + field)].view();
+    }
+
     // Each band's name, its fields' names in Multiband::BandField's order before its curve's points, and the names of a band's
     // parameters: "Low Mode", and its curve's points' ("Low Point 1 X").
     constexpr std::string_view bandNames[] = { words::bands::low, words::bands::mid, words::bands::high, words::bands::master };
@@ -83,8 +95,7 @@ namespace
             for (int field = 0; field < Multiband::bandFields; ++field)
             {
                 const auto point = field - Multiband::points - 1; // past the count, the curve's points' fields in turn
-                const auto own =
-                    point < 0 ? fieldNames[field] : curves::getPointName (point / curves::pointFields, point % curves::pointFields);
+                const auto own = point < 0 ? fieldNames[field] : getPointName (point / curves::pointFields, point % curves::pointFields);
                 made[(size_t) (band * Multiband::bandFields + field)] =
                     pattern.fill ({ { .name = "band", .text = bandNames[band] }, { .name = "field", .text = own } });
             }

@@ -956,7 +956,7 @@ namespace
             // Saved without what it couldn't take, which a load tells too: said now, while the sound can still be found.
             if (! notTaken.isEmpty())
                 reportProblem (context, words::saving::soundsNotSaved,
-                               words::saving::savedWithout (file.getFileNameWithoutExtension(), notTaken.joinIntoString (", ")));
+                               words::saving::savedWithout (file.getFileNameWithoutExtension(), text::joinList (notTaken)));
 
             return true;
         }
@@ -970,7 +970,7 @@ namespace
         const auto name = file.getFileNameWithoutExtension();
         reportProblem (context, words::saving::couldntSave,
                        notCopied.isEmpty() ? juce::String (words::saving::couldntWrite (name, file.getParentDirectory().getFullPathName()))
-                                           : juce::String (words::saving::couldntCopy (notCopied.size(), notCopied.joinIntoString (", "),
+                                           : juce::String (words::saving::couldntCopy (notCopied.size(), text::joinList (notCopied),
                                                                                        folder.getFullPathName(), name)));
         return false;
     }
@@ -1109,13 +1109,13 @@ namespace
             (leftOut.contains (plugin) ? left : staying).add (plugin);
 
         if (! notTaken.isEmpty())
-            said.add (words::loading::playsOwnSounds (name, notTaken.joinIntoString (", ")));
+            said.add (words::loading::playsOwnSounds (name, text::joinList (notTaken)));
 
         if (! staying.isEmpty())
-            said.add (words::loading::staying (staying.size(), staying.joinIntoString (", "), name));
+            said.add (words::loading::staying (staying.size(), text::joinList (staying), name));
 
         if (! left.isEmpty())
-            said.add (words::loading::leftOut (left.size(), left.joinIntoString (", "), name));
+            said.add (words::loading::leftOut (left.size(), text::joinList (left), name));
 
         reportProblem (context,
                        notInstalled.isEmpty() ? words::loading::soundsNotTaken

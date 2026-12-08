@@ -16,7 +16,6 @@
 #include "CombFilter.h"
 #include "Filters.h"
 
-#include <PhaziteText/devices-dsp.h>
 #include <juce_core/juce_core.h>
 
 #include <algorithm>
@@ -45,17 +44,15 @@ enum class FilterMode
 
 // What each device's Type offers, in the order of FilterMode, a type's value being its mode's number; and its Slope. Each
 // as it is shown, and by the name it is saved by in projects.
-inline constexpr std::string_view filterModeNames[] = {
-    text::devices::dsp::filterModes::lowPass, text::devices::dsp::filterModes::highPass, text::devices::dsp::filterModes::bandPass,
-    text::devices::dsp::filterModes::notch,   text::devices::dsp::filterModes::combPlus, text::devices::dsp::filterModes::combMinus,
-    text::devices::dsp::filterModes::vowel,   text::devices::dsp::filterModes::phaser,   text::devices::dsp::filterModes::sampleAndHold
-};
+extern const std::string_view filterModeNames[9]; // from the strings table (MultimodeFilter.cpp)
 inline constexpr std::string_view filterModeIDs[] = { "Low Pass", "High Pass", "Band Pass", "Notch",        "Comb +",
                                                       "Comb -",   "Vowel",     "Phaser",    "Sample & Hold" };
-inline constexpr std::string_view filterSlopeNames[] = { text::devices::dsp::filterSlopes::db12, text::devices::dsp::filterSlopes::db24 };
+extern const std::string_view filterSlopeNames[2];
 inline constexpr std::string_view filterSlopeIDs[] = { "12 dB", "24 dB" };
 
-static_assert (std::size (filterModeNames) == (size_t) FilterMode::sampleAndHold + 1);
+static_assert (std::size (filterModeNames) == (size_t) FilterMode::sampleAndHold + 1
+               && std::size (filterModeIDs) == std::size (filterModeNames));
+static_assert (std::size (filterSlopeIDs) == std::size (filterSlopeNames));
 
 // A Type's value as its mode, and a Slope's as whether it is 24 dB per octave.
 inline FilterMode toFilterMode (float value) noexcept

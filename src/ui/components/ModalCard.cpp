@@ -94,7 +94,7 @@ ModalCard::ModalCard (std::unique_ptr<juce::Component> contentToShow, Options op
       content (std::move (contentToShow)),
       titleIcon (options.icon),
       maximizeButton (words::modalCard::maximize, Icon::maximizePanel),
-      closeButton (words::modalCard::close, Icon::close)
+      closeButton (words::buttons::close, Icon::close)
 {
     setTitle (options.title);
     setOpaque (true);
@@ -112,7 +112,7 @@ ModalCard::ModalCard (std::unique_ptr<juce::Component> contentToShow, Options op
 
     maximizeButton.onClick = [this] { setMaximized (! maximized); };
     maximizeButton.setVisible (! options.fitsContent);
-    closeButton.setTooltip (words::modalCard::close);
+    closeButton.setTooltip (words::buttons::close);
     closeButton.onClick = [this] { close(); };
     updateMaximizeButton();
 

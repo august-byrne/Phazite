@@ -761,7 +761,7 @@ TEST_CASE ("The synth's Phase says what its two ways do, before its choices")
     REQUIRE (phase != nullptr);
     CHECK (phase->getTooltip()
            == "Phase: Reset starts every oscillator at the start of its wave at each note, so that a note sounds the same every "
-              "time; Free lets the oscillators run on from where they were. Reset, Free, Reset at first");
+              "time; Free lets the oscillators run on from where they were. Reset and Free, Reset at first");
 }
 
 TEST_CASE ("A wavetable oscillator's drawing refuses an SFZ instrument, from the browser or Explorer, and takes a sound")

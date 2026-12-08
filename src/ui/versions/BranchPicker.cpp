@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-versions.h>
 
 namespace phazite::ui
@@ -71,7 +72,7 @@ BranchPicker::BranchPicker (CommandBridge& bridge, ProjectContext& projectContex
                 return { words::titles::recover, words::prompts::recover };
             case Mode::pick:
             default:
-                return { words::titles::pick, words::prompts::pick };
+                return { words::listTitle, words::prompts::pick };
         }
     }();
 
@@ -131,7 +132,7 @@ BranchPicker::BranchPicker (CommandBridge& bridge, ProjectContext& projectContex
                                           .withTitle (title)
                                           .withMessage (message)
                                           .withButton (words::deleting::deleteBranch, 1)
-                                          .withButton (words::deleting::cancel, 0)
+                                          .withButton (::phazite::text::ui::components::buttons::cancel, 0)
                                           .withAssociatedComponent (over),
                                       [yes = std::move (onYes)] (int chosen)
                                       {
@@ -393,8 +394,8 @@ void BranchPicker::updateRows()
                             : juce::String (words::rows::noVersions);
 
             // Why not, where the song's branch isn't in the folder (Create Branch above is the way on).
-            if (const auto whyNot = whyNotSwitchBranch (context); whyNot.isNotEmpty())
-                row.about = whyNot.upToFirstOccurrenceOf (":", false, false);
+            if (const auto inShort = whyNotSwitchBranchInShort (context); inShort.isNotEmpty())
+                row.about = inShort;
         }
 
         if (firstMatch < 0)

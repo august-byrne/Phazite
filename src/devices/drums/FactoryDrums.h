@@ -23,6 +23,10 @@ namespace phazite::devices
 std::span<const std::string_view> getFactoryDrumNames();
 std::span<const std::string_view> getFactoryDrumIDs();
 
+// Each kit's name ("808 Kit", from the strings table), the default kit's first: the kits are the factory sounds sixteen at
+// a time, in the order above.
+std::span<const std::string_view> getFactoryKitNames();
+
 // The index of the factory sound kept by that name (an ID), or -1.
 int findFactoryDrum (std::string_view id);
 

@@ -93,7 +93,7 @@
         "synonyms": "tempo map, tempo automation, tempo track, insert tempo, bpm change, accelerando, ritardando, speed up, slow down"
       },
       "removeTempoChanges": {
-        "name": "Remove Tempo Changes",
+        "name": "Delete Tempo Changes",
         "description": "Takes away the song's tempo changes, leaving its first tempo all the way through.",
         "synonyms": "clear tempo map, one tempo, steady tempo, delete tempo changes, flatten tempo"
       }
@@ -137,7 +137,7 @@
     "moveTempoChange": "Move Tempo Change",
     "changeTempoRamp": "Change Tempo Ramp",
     "deleteTempoChange": "Delete Tempo Change",
-    "removeTempoChanges": "Remove Tempo Changes",
+    "deleteTempoChanges": "Delete Tempo Changes",
     "changeTimeSignature": "Change Time Signature",
     "changeTimeSignatures": "Change Time Signatures"
   },

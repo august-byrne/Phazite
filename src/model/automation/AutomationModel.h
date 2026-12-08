@@ -133,6 +133,7 @@ void deleteAutomation (const ParameterHandle&);
 // Write modes (AutomationValues.h): each track has one.
 AutomationMode getAutomationMode (const ProjectContext&, TrackID);
 void setAutomationMode (ProjectContext&, TrackID, AutomationMode); // not an undo step, as mute and solo aren't
+juce::String getAutomationModeName (AutomationMode);               // "Read", as the window shows it
 
 //==============================================================================
 // The parameter last changed by hand (not by automation) in the open project, in a plug-in's own window too, for Automate

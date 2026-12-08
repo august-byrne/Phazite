@@ -163,7 +163,7 @@ TEST_CASE ("Song values' chord lane: each edit through the model tells the lane 
            });
     check ("Clear Chords", [&] { phazite::clearLaneRange (song, { at (40.0), at (42.0) }); });
     check ("Delete Chord", [&] { phazite::removeLaneChord (song, firstChordStart()); });
-    check ("Remove Key Change", [&] { phazite::removeLaneKeyChange (song, phazite::getLaneKeys (song).back().start); });
+    check ("Delete Key Change", [&] { phazite::removeLaneKeyChange (song, phazite::getLaneKeys (song).back().start); });
     phazite::test::checkSong (song);
 
     // The numeral a chord has already, and a key change at the beat where none is: no change, nothing told, no step.
@@ -301,7 +301,7 @@ TEST_CASE ("Song values' chord lane: the lane its first chord makes goes with it
               const auto copy = phazite::copyLaneChords (song, { at (0.0), at (10.0) });
               phazite::pasteLaneChords (song, copy, at (5.0));
           });
-    edit ("Remove Key Change", [&] { phazite::removeLaneKeyChange (song, phazite::getLaneKeys (song).back().start); });
+    edit ("Delete Key Change", [&] { phazite::removeLaneKeyChange (song, phazite::getLaneKeys (song).back().start); });
     phazite::test::checkSong (song);
     undo.walkBackAndForth();
 }

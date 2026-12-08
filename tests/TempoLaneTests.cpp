@@ -91,7 +91,7 @@ TEST_CASE ("The tempo lane shows only while the song's tempo changes: the time b
     CHECK (screen.lane->getShownTempos().contains (120.0));
     CHECK (screen.lane->getPointAt (screen.lane->getPointPosition (1)) == 1);
 
-    // Its header's menu offers Remove Tempo Changes, which takes the lane away (its commands run as the menu would).
+    // Its header's menu offers Delete Tempo Changes, which takes the lane away (its commands run as the menu would).
     const auto offers = [&screen] (const juce::String& name)
     {
         const auto menu = screen.header->getMoreMenu(); // kept while its item is read: the menu is made anew each time
@@ -99,7 +99,7 @@ TEST_CASE ("The tempo lane shows only while the song's tempo changes: the time b
         return item != nullptr && item->isEnabled;
     };
 
-    REQUIRE (offers ("Remove Tempo Changes"));
+    REQUIRE (offers ("Delete Tempo Changes"));
     REQUIRE (screen.registry.invoke ("transport.removeTempoChanges"));
     CHECK_FALSE (phazite::hasTempoChanges (*screen.song));
     phazite::test::dispatchPendingMessages();

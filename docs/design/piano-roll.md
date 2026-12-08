@@ -265,7 +265,7 @@ While the selection is an audio clip, or a track that holds audio, the tab shows
 | Double-click along the top | Pins the audio there with a warp marker |
 | Drag a warp marker or a hit | Moves it, on the grid unless Alt is held; a hit becomes a marker |
 | Double-click a warp marker | Removes it |
-| Right-click along the top | Remove Warp Marker, Quantize Audio, Remove Warp Markers |
+| Right-click along the top | Delete Warp Marker, Quantize Audio, Delete Warp Markers |
 
 **A fade** is a curve or an S-curve bent from -1 to 1. A curve bent to 1 is convex (quick at first), to -1 concave; an
 S-curve bent to 1 is slow at both ends, to -1 quick at both. The four fade shapes of the menus and the inspector set

@@ -363,11 +363,11 @@ TEST_CASE ("Every edit of what the audio clips of an alias group share, made thr
         [&] (ClipID member) { CHECK (phazite::getWarpMarkers (song, member).size() == 2); });
 
     a.checkShared (
-        check, "Remove Warp Marker", [&] { phazite::removeWarpMarker (context, onOther, 0.5); },
+        check, "Delete Warp Marker", [&] { phazite::removeWarpMarker (context, onOther, 0.5); },
         [&] (ClipID member) { CHECK (phazite::getWarpMarkers (song, member).empty()); });
 
     a.checkShared (
-        check, "Remove Warp Markers", [&] { phazite::removeWarpMarkers (context, onOther); },
+        check, "Delete Warp Markers", [&] { phazite::removeWarpMarkers (context, onOther); },
         [&] (ClipID member) { CHECK (phazite::getWarpMarkers (song, member).empty()); });
 
     a.checkShared (

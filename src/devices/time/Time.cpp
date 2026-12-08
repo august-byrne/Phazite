@@ -3,6 +3,7 @@
 #include "devices/core/ParameterTable.h"
 #include "devices/core/Values.h"
 
+#include <PhaziteText/devices-dsp.h>
 #include <PhaziteText/devices-time.h>
 #include <algorithm>
 #include <cmath>
@@ -16,12 +17,12 @@ namespace phazite::devices
 namespace
 {
     namespace words = ::phazite::text::devices::time;
+    namespace noteNames = ::phazite::text::devices::dsp::noteValues;
 
     constexpr std::string_view modes[] = { words::modes::halfSpeed, words::modes::stutter, words::modes::tapeStop };
     constexpr std::string_view modeIDs[] = { "Half Speed", "Stutter", "Tape Stop" }; // the names saved in projects
     constexpr std::string_view speeds[] = { "1/4", "1/2", "2/3", "3/4" };
-    constexpr std::string_view everyChoices[] = { words::everyChoices::off, "1/4", "1/2", words::everyChoices::bar1,
-                                                  words::everyChoices::bars2 };
+    constexpr std::string_view everyChoices[] = { words::everyChoices::off, "1/4", "1/2", noteNames::bar1, noteNames::bars2 };
     constexpr std::string_view everyChoiceIDs[] = { "Off", "1/4", "1/2", "1 bar", "2 bars" }; // the names saved in projects
     constexpr std::span<const std::string_view> noteValues { dsp::noteValueNames, (size_t) Time::numNoteValues };
     constexpr std::span<const std::string_view> noteValuesSaved { dsp::noteValueIDs, (size_t) Time::numNoteValues };

@@ -38,7 +38,9 @@
 #include "model/versions/internal/VersionHistory.h"
 #include "sandbox/core/Vst3State.h"
 
+#include <PhaziteText/model-playback.h>
 #include <PhaziteText/model-project.h>
+#include <PhaziteText/units.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
@@ -1076,7 +1078,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
         return fits;
 
     // Into a temporary file next to it, which takes its place once complete, and goes if it never does.
-    const auto failed = juce::Result::fail (words::exports::couldntWrite (file.getFileName()));
+    const auto failed = juce::Result::fail (::phazite::text::model::playback::renders::couldntWrite (file.getFileName()));
     file.getParentDirectory().createDirectory();
     juce::TemporaryFile temporary (file);
 
@@ -1154,8 +1156,8 @@ juce::Result checkArchiveFits (const std::vector<ArchiveEntry>& entries)
         return juce::Result::fail (words::dawProject::tooManyFiles (juce::String ((int) entries.size()), juce::String (maxArchiveEntries)));
 
     if (total > maxArchiveBytes)
-        return juce::Result::fail (
-            words::dawProject::tooLarge (words::dawProject::gigabytes (juce::String ((double) total / (1024.0 * 1024.0 * 1024.0), 1))));
+        return juce::Result::fail (words::dawProject::tooLarge (
+            ::phazite::text::units::bytes::gigabytes (juce::String ((double) total / (1024.0 * 1024.0 * 1024.0), 1))));
 
     return juce::Result::ok();
 }
@@ -1978,7 +1980,7 @@ namespace
                                               attributeText (device, "name", juce::String::fromUTF8 (type.data(), (int) type.size()))));
                 }
 
-                notTaken.add (words::dawProject::devicesNotTaken (name, names.joinIntoString (", ")));
+                notTaken.add (words::dawProject::devicesNotTaken (name, text::joinList (names)));
             }
 
             if (childOfType (channel, "Sends").hasChildren()) // not user text: DAWproject's names

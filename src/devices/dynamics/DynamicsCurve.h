@@ -20,8 +20,6 @@
 
 #include "devices/core/ParameterTexts.h"
 
-#include <PhaziteText/devices-curves.h>
-
 #include <array>
 #include <span>
 #include <string_view>
@@ -50,23 +48,15 @@ enum class PointType
 };
 
 // What each type of line is called, and the name it is saved by in projects.
-inline constexpr std::string_view pointTypeNames[] = { text::devices::curves::pointTypes::singleCurve,
-                                                       text::devices::curves::pointTypes::doubleCurve,
-                                                       text::devices::curves::pointTypes::hold, text::devices::curves::pointTypes::stairs,
-                                                       text::devices::curves::pointTypes::smoothStairs };
+extern const std::string_view pointTypeNames[5]; // from the strings table (DynamicsCurve.cpp)
 inline constexpr std::string_view pointTypeIDs[] = { "Single Curve", "Double Curve", "Hold", "Stairs", "Smooth Stairs" };
 
-// The names of the points' fields, in PointField's order, and of each point's parameters, from its number from 1: point p's
-// field f at p * pointFields + f ("Point 1 X").
-inline constexpr std::string_view pointFieldNames[] = { text::devices::curves::fields::x, text::devices::curves::fields::y,
-                                                        text::devices::curves::fields::tension, text::devices::curves::fields::type };
-static_assert (std::size (pointFieldNames) == pointFields);
-inline constexpr auto pointNames = makePartNames<maxPoints> (text::devices::curves::pointField_text, 1, pointFieldNames);
-
-// The name of a point's field's parameter, from the point's index from 0.
-constexpr std::string_view getPointName (int point, int field) noexcept
+// The names of each point's parameters, from its number from 1 ("Point 1 X"): point p's field f at p * pointFields + f. Made
+// where they are named, from the strings table's pattern and the fields' names in PointField's order (devices-curves:
+// pointField, fields), which a header doesn't include.
+consteval auto makePointNames (std::string_view pattern, const std::string_view (&fieldNames)[pointFields])
 {
-    return pointNames[(std::size_t) (point * (int) pointFields + field)].view();
+    return makePartNames<maxPoints> (pattern, 1, fieldNames);
 }
 
 // How many parameters a curve has, and where a point's field is among them.

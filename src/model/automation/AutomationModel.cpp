@@ -409,6 +409,23 @@ void setAutomationMode (ProjectContext& context, TrackID id, AutomationMode mode
         setAutomationMode (*song, id, mode);
 }
 
+juce::String getAutomationModeName (AutomationMode mode)
+{
+    switch (mode)
+    {
+        case AutomationMode::touch:
+            return words::modes::touch;
+        case AutomationMode::latch:
+            return words::modes::latch;
+        case AutomationMode::write:
+            return words::modes::write;
+        case AutomationMode::read:
+            break;
+    }
+
+    return words::modes::read;
+}
+
 std::optional<ParameterRef> getLastTouchedParameter (const ProjectContext& context)
 {
     auto* watcher = getAutomationWatcher (context);

@@ -50,7 +50,7 @@ bar numbers already take three drags (where playback starts, the playhead and th
 | Click a chord | A menu headed by the chord: the same chords to put in its place (the current one ticked), **Kind**, **Inversion**, and **Delete Chord** |
 | Drag a chord's right edge | Makes it longer or shorter, on the grid, over the chord after it if it grows |
 
-Both menus end with **Change Key from Here** (and **Remove Key Change Here** at a key change) and **Chord
+Both menus end with **Change Key from Here** (and **Delete Key Change Here** at a key change) and **Chord
 Progressions**.
 
 - **Kind** changes the chord on the same root: major, minor, sevenths (dominant, major, minor, half-diminished,
@@ -65,7 +65,7 @@ Chords are saved as numerals in the key where they are, so a change of key moves
 
 - The inspector's **Key**, on the song's page that shows with nothing selected, changes the song's key.
 - **Change Key from Here**, in the lane's menus, adds a key change at a chord or a bar; the chords after it keep
-  their numerals and move with the key. **Remove Key Change Here** takes one away, and the key before it goes on.
+  their numerals and move with the key. **Delete Key Change Here** takes one away, and the key before it goes on.
   The key at the song's start always stays.
 - Until a key is chosen, the lane is in the new project's key, or else C major.
 

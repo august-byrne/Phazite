@@ -63,12 +63,16 @@ struct SongChange
 
     Where where = Where::song;
     Kind kind = Kind::changed;
-    std::uint64_t trackID = 0; // the track's, or the master's
-    juce::String name;         // as the song shows it: "Bass", "Track 3", "Master"; "Song" for the song's own
-    juce::StringArray what;    // "volume", "12 notes", "Limiter", "+ Reverb", "2 clips added"
+    std::uint64_t trackID = 0;      // the track's, or the master's
+    juce::String name;              // as the song shows it: "Bass", "Track 3", "Master"; "Song" for the song's own
+    juce::StringArray what;         // "volume", "12 notes", "Limiter", "+ Reverb", "2 clips added"
+    bool automationChanged = false; // a curve of what it holds changed, which what names once (nameAutomation())
 
     bool operator== (const SongChange&) const = default;
 };
+
+// Marks that a changed line's automation changed, and names it in what the line lists, once, however often it is found.
+void nameAutomation (SongChange&);
 
 // Why a version's song numbered otherwise than the song (Schema.h: idNumbering, areNumberedAlike()) isn't matched with it by
 // ID, after the version's name ("\"Before\""), true whichever of the two is the older: a version from before the song's IDs

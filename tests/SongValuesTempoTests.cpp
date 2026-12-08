@@ -144,7 +144,7 @@ TEST_CASE ("Song values' tempo map: each edit through the model tells the tempo 
         "Change Time Signatures",
         [&] { phazite::setTimeSignatureChanges (song, { { phazite::BeatPosition(), { 4, 4 } }, { at (16.0), { 6, 8 } } }); }, more);
     check ("Delete Tempo Change", [&] { phazite::deleteTempoChange (song, 1); }, oneWrite);
-    check ("Remove Tempo Changes", [&] { phazite::removeTempoChanges (song); }, more);
+    check ("Delete Tempo Changes", [&] { phazite::removeTempoChanges (song); }, more);
     CHECK_FALSE (phazite::hasTempoChanges (song));
 
     // The tempo it has already: no change, nothing told.

@@ -148,12 +148,12 @@ struct PianoRoll::ControlLaneView::DrawNothing : public TimelineDrag
 
 //==============================================================================
 PianoRoll::LaneButton::LaneButton()
-    : juce::TextButton (words::controlLane::chooser::velocity)
+    : juce::TextButton (words::shared::velocity)
 {
     // The lane shown, for a screen reader (PianoRoll::updateLaneButton()).
-    setTitle (words::controlLane::chooser::title (words::controlLane::chooser::velocity));
+    setTitle (words::controlLane::chooser::title (words::shared::velocity));
     setDescription (words::controlLane::chooser::description);
-    setTooltip (words::controlLane::chooser::velocity);
+    setTooltip (words::shared::velocity);
     setMouseClickGrabsKeyboardFocus (false); // as the fold chevron beside it: the keys stay with the piano roll
 }
 
@@ -202,7 +202,7 @@ bool PianoRoll::isDraggingInNotesOrLane() const
 void PianoRoll::updateLaneButton()
 {
     // Its name, for the eye and a screen reader.
-    const auto name = laneShown.has_value() ? laneShown->getName() : juce::String (words::controlLane::chooser::velocity);
+    const auto name = laneShown.has_value() ? laneShown->getName() : juce::String (words::shared::velocity);
     laneButton->setButtonText (name);
     laneButton->setTitle (words::controlLane::chooser::title (name));
 
@@ -251,7 +251,7 @@ juce::PopupMenu PianoRoll::getLaneMenu()
     { menu.addItem (lane.getName(), true, laneShown == lane, choose (lane)); };
 
     // The velocities; what the clips shown hold, first; then the usual ones they don't.
-    menu.addItem (words::controlLane::chooser::velocity, true, ! laneShown.has_value(), choose (std::nullopt));
+    menu.addItem (words::shared::velocity, true, ! laneShown.has_value(), choose (std::nullopt));
     const auto held = getLanesHeld();
 
     if (! held.empty())

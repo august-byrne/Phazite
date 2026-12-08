@@ -188,7 +188,7 @@ right-click menu, adds a change, and the tempo lane shows under the bar numbers 
 | Double-click | Deletes a point, or straightens a bent ramp |
 | Right-click a point | **Type a Value...**, the ramp choices and **Delete Tempo Change** |
 
-**Remove Tempo Changes** leaves the song's first tempo all the way through, and the lane goes. Samples that follow
+**Delete Tempo Changes** leaves the song's first tempo all the way through, and the lane goes. Samples that follow
 the tempo stretch along its changes; patterns keep their notes on their beats.
 
 ## The loop and the playhead

@@ -157,7 +157,7 @@ juce::PopupMenu PianoRoll::makeNextNoteMenu()
                       [this, length] { setNextNote (length, lastVelocity); });
     }
 
-    menu.addSectionHeader (words::pianoRoll::nextNote::velocityHeader);
+    menu.addSectionHeader (words::shared::velocity);
 
     for (const auto velocity : { 127, 100, 80, 64, 40 })
         menu.addItem (juce::String (velocity), true, lastVelocity == velocity, [this, velocity] { setNextNote (lastLength, velocity); });

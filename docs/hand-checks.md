@@ -574,6 +574,16 @@ These need an internet connection.
 | SP9 | Ask for the Grand Piano preset, start its download, press Ctrl+comma, then close the settings | The pack's card shows again with its download still going; once installed, the preset is put | |
 | SP10 | With a library folder added that holds `Documents\Phazite`, start an update of a pack and search for one of its files while it unpacks | Nothing from `Packs (work)` shows, and that folder isn't listed | |
 
+### One word for one thing (the devices, the mixer, the time line, the versions), 2026-12-08
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| TM1 | Right-click a warp marker in an audio clip, a key change in the chord lane and the tempo lane; delete a slice in the Sampler and open the Edit menu | Each menu says **Delete** (Delete Warp Marker, Delete Key Change Here, Delete Tempo Changes) and does what Remove did; Undo is named "Undo Delete Slice" | |
+| TM2 | Open the Stereo device, the synth's modulation targets, a track header's menu and the Saturator | "Output" (Stereo), "Level" (the synth's target), "Track Color" and "Color...", and no "Colour" or "Centre" anywhere in them | |
+| TM3 | Open a modulator's rate list and the Time device's, and a drum pad's mode | Both lists read "4 bars", "1 bar", "1/2T", "1/4D" alike; the pad's mode is "One-Shot" | |
+| TM4 | Rest the mouse on a knob whose value has a range, and tab to it with a screen reader on | One sentence that reads right from its first word ("From 20 Hz to 20 kHz, 1 kHz at first. Drag up or down...") | |
+| TM5 | Change a track's volume, add a device named with a comma ("Drums, Left and Right") and two notes; open Source Control; select the line, then Restore it | The line reads as a list ("volume, + Drums, Left and Right and 2 notes"), selects whole, and Restore puts all of it back | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

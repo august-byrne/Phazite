@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-pianoroll.h>
 #include <PhaziteText/units.h>
 
@@ -363,7 +364,7 @@ PianoRoll::VelocityLane::VelocityLane (PianoRoll& r)
     : roll (r)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle (words::velocityLane::title);
+    setTitle (words::shared::velocity);
     setDescription (words::velocityLane::description);
     setWantsKeyboardFocus (true); // a press here gives the piano roll the keys: Escape takes the drag back
 }
@@ -556,7 +557,7 @@ PianoRoll::TransformBar::TransformBar (PianoRoll& r)
       first (juce::Slider::LinearHorizontal, words::transformBar::amountTitle, 0.0),
       second (juce::Slider::LinearHorizontal, words::transformBar::amountTitle, 0.0),
       applyButton (words::transformBar::apply),
-      cancelButton (words::transformBar::cancel)
+      cancelButton (::phazite::text::ui::components::buttons::cancel)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (words::transformBar::title);
@@ -643,7 +644,7 @@ void PianoRoll::TransformBar::show (const Transform& shown)
             info.setText (infos::humanize, juce::dontSendNotification);
             setUp (first, settings::timing, 0.0, 0.125, 1.0 / 256.0, shown.humanize.timingBeats,
                    [length] (double beats) { return juce::String (settings::upTo (length (beats))); });
-            setUp (second, settings::velocity, 0.0, 40.0, 1.0, shown.humanize.velocity,
+            setUp (second, words::shared::velocity, 0.0, 40.0, 1.0, shown.humanize.velocity,
                    [] (double velocity) { return juce::String (settings::upTo (juce::roundToInt (velocity))); });
             break;
 
@@ -669,7 +670,7 @@ void PianoRoll::TransformBar::show (const Transform& shown)
                    [] (double steps)
                    {
                        const auto whole = juce::roundToInt (steps);
-                       return steps > 0.0 ? juce::String (words::transformBar::units::up (whole)) : juce::String (whole);
+                       return steps > 0.0 ? juce::String (units::raised (whole)) : juce::String (whole);
                    });
             // In steps of the track's key, if it has one.
             {

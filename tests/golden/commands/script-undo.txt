@@ -126,7 +126,7 @@ transport.lowLatency: Consolidate
 transport.patternsFollowTempo: Patterns Follow Tempo
 transport.patternsFollowTempo: Patterns Follow Tempo
 transport.addTempoChange: Add Tempo Change
-transport.removeTempoChanges: Remove Tempo Changes
+transport.removeTempoChanges: Delete Tempo Changes
 transport.addTempoChange: Add Tempo Change
 track.arm: Change Input Monitoring
 transport.record: Change Input Monitoring

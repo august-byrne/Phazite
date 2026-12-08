@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <utility>
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-versions.h>
 #include <PhaziteText/units.h>
 
@@ -126,10 +127,10 @@ juce::String VersionsView::describeWhen (juce::Time saved, juce::Time now)
         return words::saved::now;
 
     if (elapsed.inMinutes() < 60.0)
-        return shared::units::minutes ((int) elapsed.inMinutes());
+        return units::minutes ((int) elapsed.inMinutes());
 
     if (elapsed.inHours() < 24.0)
-        return shared::units::hours ((int) elapsed.inHours());
+        return units::hours ((int) elapsed.inHours());
 
     if (elapsed.inDays() < 7.0)
         return saved.getWeekdayName (true);
@@ -874,11 +875,11 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
             undoList.scrollToEnsureRowIsOnscreen (now); // opened, the row the song is at in view
     };
 
-    doneButton.setButtonText (words::buttons::done);
+    doneButton.setButtonText (::phazite::text::ui::components::buttons::done);
     doneButton.onClick = [this] { commands.invoke ("version.showChanges"); };
     mergeButton.setButtonText (words::buttons::merge);
     mergeButton.onClick = [this] { commands.invoke ("version.finishMerge"); };
-    cancelButton.setButtonText (words::buttons::cancel);
+    cancelButton.setButtonText (::phazite::text::ui::components::buttons::cancel);
     cancelButton.onClick = [this] { commands.invoke ("version.cancelMerge"); };
     newerText.setTitle (words::titles::newer);
     newerButton.onClick = [this] { commands.invoke ("version.takeNewer"); };
@@ -1020,7 +1021,7 @@ juce::String VersionsView::describeSnapshot (int index) const
     const auto& snapshot = shown.snapshots[(size_t) index];
     namespace said = words::snapshots;
     const auto when = describeWhen (juce::Time (snapshot.time), juce::Time::getCurrentTime());
-    const auto saysWhy = snapshot.reason != "Auto-saved"; // what the model names an automatic save taken for no other reason
+    const auto saysWhy = ! snapshot.automatic; // one taken for another reason says it
 
     if (snapshot.branch.isEmpty())
         return saysWhy ? said::withReason (snapshot.reason, when) : said::plain (when);

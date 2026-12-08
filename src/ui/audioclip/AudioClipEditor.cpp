@@ -13,6 +13,8 @@
 #include <utility>
 
 #include <PhaziteText/ui-audioclip.h>
+#include <PhaziteText/ui-playlist.h>
+#include <PhaziteText/ui-timeline.h>
 #include <PhaziteText/units.h>
 
 namespace phazite::ui
@@ -249,9 +251,9 @@ struct AudioClipEditor::Waveform : public juce::Component
         switch (zone)
         {
             case Zone::trimStart:
-                return words::hints::trimStart;
+                return ::phazite::text::ui::timeline::smartTool::zones::trimStart;
             case Zone::trimEnd:
-                return words::hints::trimEnd;
+                return ::phazite::text::ui::timeline::smartTool::zones::trimEnd;
             case Zone::fadeIn:
                 return words::hints::fadeIn;
             case Zone::fadeOut:
@@ -556,7 +558,8 @@ struct AudioClipEditor::Waveform : public juce::Component
 
             const auto start = shown->clip.range.getStart(), end = shown->clip.range.getEnd();
             return atStart ? juce::String (words::trim::startsAt (editor.describeSpan (start, end)))
-                           : juce::String (words::trim::endsAt (editor.describePlace (end), editor.describeLength (start, end)));
+                           : juce::String (::phazite::text::ui::playlist::playlistDrags::readouts::trimmedEnd (
+                                 editor.describePlace (end), editor.describeLength (start, end)));
         }
 
         const bool atStart;
@@ -811,10 +814,10 @@ struct AudioClipEditor::Waveform : public juce::Component
         menu.addSectionHeader (words::menus::warp);
 
         if (hovered == Zone::warpMarker)
-            menu.addItem (words::menus::removeWarpMarker, [&project, edited, time] { removeWarpMarker (project, edited, time); });
+            menu.addItem (words::menus::deleteWarpMarker, [&project, edited, time] { removeWarpMarker (project, edited, time); });
 
         menu.addItem (words::quantizeAudio, true, false, [&project, edited, step] { quantizeAudio (project, { edited }, step); });
-        menu.addItem (words::menus::removeWarpMarkers, ! markers.empty(), false,
+        menu.addItem (words::menus::deleteWarpMarkers, ! markers.empty(), false,
                       [&project, edited] { removeWarpMarkers (project, edited); });
         menu.showMenuAsync (juce::PopupMenu::Options());
     }
@@ -919,20 +922,21 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
     };
 
     addFieldToRow (gainField, gainWidth, gainPriority, ToolRowTint::groupGap);
-    addButtonToRow (normalizeButton, normalizePriority, ToolRowTint::gap, [this] (juce::PopupMenu& menu)
-                    { menu.addItem (words::menus::normalize, normalizeButton.isEnabled(), false, [this] { normalizeButton.onClick(); }); });
+    addButtonToRow (
+        normalizeButton, normalizePriority, ToolRowTint::gap, [this] (juce::PopupMenu& menu)
+        { menu.addItem (words::buttons::normalize, normalizeButton.isEnabled(), false, [this] { normalizeButton.onClick(); }); });
     addFieldToRow (pitchField, pitchWidth, pitchPriority, ToolRowTint::groupGap);
     addFieldToRow (fineField, fineWidth, finePriority, ToolRowTint::gap);
     addButtonToRow (reverseButton, reversePriority, ToolRowTint::groupGap,
                     [this] (juce::PopupMenu& menu)
                     {
-                        menu.addItem (words::menus::reverse, reverseButton.isEnabled(), reverseButton.getToggleState(),
+                        menu.addItem (words::buttons::reverse, reverseButton.isEnabled(), reverseButton.getToggleState(),
                                       [this] { setReversed (! reverseButton.getToggleState()); });
                     });
     addButtonToRow (followButton, followPriority, ToolRowTint::gap,
                     [this] (juce::PopupMenu& menu)
                     {
-                        menu.addItem (words::menus::followTempo, followButton.isEnabled(), followButton.getToggleState(),
+                        menu.addItem (words::buttons::followTempo, followButton.isEnabled(), followButton.getToggleState(),
                                       [this] { setFollowsTempo (! followButton.getToggleState()); });
                     });
     addFieldToRow (tempoField, tempoWidth, tempoPriority, ToolRowTint::gap);

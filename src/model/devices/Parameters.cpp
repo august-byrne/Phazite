@@ -455,7 +455,7 @@ juce::String getParameterText (const Song& song, const FoundParameter& parameter
         case ParameterSource::pan:
         case ParameterSource::chainPan:
             if (std::abs (value) < 0.001f)
-                return units::pan::centre;
+                return units::pan::center;
 
             return value < 0.0f ? units::pan::fractionLeft (juce::String (value, 3)) : units::pan::fractionRight (juce::String (value, 3));
 

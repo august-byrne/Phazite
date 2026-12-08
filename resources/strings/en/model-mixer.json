@@ -114,7 +114,6 @@
     "consolidating": "Consolidating",
     "trackGoneOrNotRendered": "The track is gone, or Phazite couldn't render it.",
     "couldntKeepFrozenFile": "Phazite couldn't keep the frozen file.",
-    "couldntWrite": "Phazite couldn't write {{file}}.",
     "couldntReadBounce": "Phazite couldn't read the bounced file back.",
     "couldntAddBounceTrack": "Phazite couldn't add a track for the bounce.",
     "couldntPutBounce": "Phazite couldn't put the bounced file on its track.",

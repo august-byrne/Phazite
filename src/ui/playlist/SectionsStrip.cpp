@@ -603,7 +603,8 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
     menu.addSubMenu (words::menu::addChord, getAddChordMenu (context, where));
     auto& ctx = context;
     const auto tempoBeat = std::max (BeatPosition(), editor.snap (where, {}));
-    menu.addItem (words::menu::addTempoChange, context.hasProject(), false, [&ctx, tempoBeat] { addTempoChange (ctx, tempoBeat); });
+    menu.addItem (::phazite::text::ui::playlist::tempoLane::menu::addTempoChange, context.hasProject(), false,
+                  [&ctx, tempoBeat] { addTempoChange (ctx, tempoBeat); });
 
     // Each outline lays out the whole song; it replaces the sections there are.
     juce::PopupMenu outlines;

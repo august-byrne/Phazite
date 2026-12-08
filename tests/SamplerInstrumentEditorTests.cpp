@@ -325,7 +325,7 @@ TEST_CASE ("What an instrument left out is a counted line that opens a card list
 
     auto& line = view.getLeftOutButton();
     CHECK (line.isShowing());
-    CHECK (line.getButtonText().endsWith ("3 regions left out, 2 files not found"));
+    CHECK (line.getButtonText().endsWith ("3 regions left out and 2 files not found"));
     CHECK (line.getButtonText() == phazite::ui::describeInstrumentLeftOut (view.getShown()));
     CHECK_FALSE (line.getButtonText().contains ("xfin")); // no opcode outside the card
     CHECK (view.getSizeText().startsWith ("3 regions, 3 recordings, "));
@@ -897,7 +897,8 @@ TEST_CASE ("Words: an instrument's size, its map and its problems read as senten
     whole.leftOutLoading.notFound = 5;
     whole.unread = { { "xfin_lovel", 2 } };
     whole.unreadOthers = 3;
-    CHECK (phazite::ui::describeInstrumentLeftOut (whole) == juce::String ("4 settings not read, 5 regions left out, 5 files not found"));
+    CHECK (phazite::ui::describeInstrumentLeftOut (whole)
+           == juce::String ("4 settings not read, 5 regions left out and 5 files not found"));
     const auto card = phazite::ui::describeInstrumentLeftOutCard (whole);
     CHECK (card.contains ("Settings not read (4)"));
     CHECK (card.contains ("    xfin_lovel, 2 times\n    and 3 more"));
@@ -918,7 +919,7 @@ TEST_CASE ("Words: an instrument's size, its map and its problems read as senten
     CHECK (phazite::ui::describeInstrumentLeftOut (large) == juce::String ("1 note cut short"));
     large.notesCutShort = 1200;
     large.recordingsUnreadable = 1;
-    CHECK (phazite::ui::describeInstrumentLeftOut (large) == juce::String ("1,200 notes cut short, 1 recording unreadable"));
+    CHECK (phazite::ui::describeInstrumentLeftOut (large) == juce::String ("1,200 notes cut short and 1 recording unreadable"));
     const auto played = phazite::ui::describeInstrumentLeftOutCard (large);
     CHECK (played.contains ("Notes cut short (1,200)\nThe disk was late"));
     CHECK (played.contains ("Recordings that couldn't be read (1)\nTheir files were moved"));

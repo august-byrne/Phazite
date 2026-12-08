@@ -1,4 +1,17 @@
 {
+  "shared_note": "What the mixer's views say alike: the strip, the inspector, the devices' slots, the Devices view and a container's editor.",
+  "shared": {
+    "whereTheSoundGoes": "Where the sound goes",
+    "turnsTheDeviceOn": "Turns the device on or off",
+    "frozen": "Frozen with its track: unfreeze the track (its snowflake) to change it",
+    "window": "Click to show its key knobs and open its window; right-click for its menu",
+    "plain": "Click to show it; right-click for its menu",
+    "addInstrumentTip": "Adds an instrument, which plays the track's notes: a synth or a sampler, built in or a plug-in",
+    "needsInstrumentTip": "This track has notes, but no instrument to play them, so they make no sound. Choose one: a synth or a sampler",
+    "addEffectTip": "Adds an effect, which changes the sound, such as a reverb: built in or a plug-in",
+    "volumeTip": "The track's volume. Click it and type a level, or double-click for 0 dB; drag with Shift held for fine steps",
+    "panTip": "Where the track sits between the left and right speakers. Click it and type a position (30L), or double-click to center it"
+  },
   "channelStrip": {
     "channel": "Channel",
     "output": "Output",
@@ -13,16 +26,13 @@
     "level": "Level",
     "pan": "Pan",
     "noTrack": "No track",
-    "volumeTooltip": "The track's volume. Click it and type a level, or double-click for 0 dB; drag with Shift held for fine steps",
-    "panTooltip": "Where the track sits between the left and right speakers. Click it and type a position (30L), or double-click to center it",
     "outputTooltip": "Where the sound goes: to the master, which you hear; into a bus, which the track goes into as a folder; or into another track, which adds it to its own sound before its effects. A bus runs its tracks' whole sound through its effects; a return only gets copies, through sends. Click to choose",
-    "outputTooltipFixed": "Where the sound goes",
     "busTooltips": {
       "plainFolder": "Mix as a bus: the folder's tracks then mix together, through its own effects, fader and meter. Now its fader only scales their volumes",
       "busWithEffects": "A bus: its tracks mix together through its effects. Remove them to make it a plain folder",
       "bus": "A bus: its tracks mix together through its fader and meter. Click to make it a plain folder, whose fader only scales their volumes"
     },
-    "input_note": "Under a channel's name: what feeds it. {{input}} is an audio input's name (\"In 1\"), {{senders}} tracks' names joined by commas.",
+    "input_note": "Under a channel's name: what feeds it. {{input}} is an audio input's name (\"In 1\"), {{senders}} tracks' names as a list (\"A, B and C\").",
     "input": {
       "returnFromNothing": "Return: nothing sends to it yet",
       "returnFrom": "Return, from {{senders}}",
@@ -36,15 +46,11 @@
     "key": "Key",
     "switchTooltips_note": "A chain's mute and solo switch.",
     "switchTooltips": {
-      "mutedAndSoloed": "Muted and soloed: silent until it is unmuted. Click to unmute it, or right-click to unsolo it",
-      "muted": "Muted. Click to play it again, or right-click to solo it",
       "soloed": "Soloed: only the container's soloed chains play. Right-click to unsolo it; Ctrl+right-click another chain to solo it too",
       "silencedBySolo": "Silent while other chains are soloed. Right-click to solo this one instead, Ctrl+right-click to solo it too, or click to mute it",
       "playing": "Playing. Click to mute this chain, or right-click to solo it (Ctrl+right-click solos it along with others)"
     },
     "muteAndSolo": "Mute and solo",
-    "titled_note": "The chain switch's title as screen readers read it, with its state: {{state}} is one of the states below.",
-    "titled": "Mute and solo: {{state}}",
     "states": {
       "mutedAndSoloed": "Muted and soloed",
       "muted": "Muted",
@@ -69,13 +75,9 @@
       "changeVelocityRange": "Change Velocity Range",
       "between": "{{low}} – {{high}}"
     },
-    "powerTooltip": "Turns the device on or off",
     "lineTooltips_note": "A device's line in a chain: what a click and a right-click do, and, but for a chain's instrument, that a drag moves it.",
     "lineTooltips": {
-      "frozen": "Frozen with its track: unfreeze the track (its snowflake) to change it",
-      "window": "Click to show its key knobs and open its window; right-click for its menu",
       "windowMoves": "Click to show its key knobs and open its window; right-click for its menu; drag it to move it, into another chain too",
-      "plain": "Click to show it; right-click for its menu",
       "plainMoves": "Click to show it; right-click for its menu; drag it to move it, into another chain too"
     },
     "card": {
@@ -109,7 +111,6 @@
   },
   "deviceSlots": {
     "gainReduction": "Gain reduction",
-    "powerTooltip": "Turns the device on or off",
     "crashed_note": "A plug-in that crashed: its name button's text and its title. {{device}} is the device's name.",
     "crashed": {
       "name": "{{device}} - Crashed",
@@ -124,7 +125,6 @@
     },
     "slotTooltips_note": "A device's name button's tooltip, by whether it opens a window of its own, whether it is an instrument or an effect, and whether it (or, for a container, a device in it) listens to a sidechain. {{sidechain}} is the track it listens to.",
     "slotTooltips": {
-      "frozen": "Frozen with its track: unfreeze the track (its snowflake) to change it",
       "showsWindowInstrument": "Shows it in the Devices view, and its own window. Ctrl-click to select it with others; right-click to replace or remove it",
       "showsWindowInstrumentListensInside": "Shows it in the Devices view, and its own window. A device in it listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to replace or remove it",
       "showsWindowInstrumentListens": "Shows it in the Devices view, and its own window. Listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to replace or remove it",
@@ -141,15 +141,11 @@
     "instrument": "Instrument",
     "effects": "Effects",
     "addEffect": "+ Effect",
-    "addEffectTooltip": "Adds an effect, which changes the sound, such as a reverb: built in or a plug-in",
     "chooseInstrument": "Choose instrument",
     "addInstrument": "+ Instrument",
-    "needsInstrumentTooltip": "This track has notes, but no instrument to play them, so they make no sound. Choose one: a synth or a sampler",
-    "addInstrumentTooltip": "Adds an instrument, which plays the track's notes: a synth or a sampler, built in or a plug-in",
     "reload_note": "What a plug-in's reload says when it went wrong, or when it reloaded from the project.",
     "reload": {
       "didntReload": "The plug-in didn't reload",
-      "ok": "OK",
       "fromProject": "The plug-in reloaded from the project",
       "fromProjectMessage": "It crashed again a moment after it was reloaded, so it opened with the settings the project holds, not with its own last ones, which the next Reload tries again."
     },
@@ -185,14 +181,10 @@
       "openingThePlugIns": "Opening the plug-in's own window: it shows once the plug-in has loaded and made it. Click to stop waiting.",
       "turnsWhatItModulates": "Turns what it modulates in the container: drag its grip onto a knob of the container's devices, or right-click a knob > Modulate",
       "doubleClickToRename": "Double-click to rename it",
-      "turnsTheDeviceOn": "Turns the device on or off",
       "phazitesPresetsForIt": "Phazite's presets for it, by kind of sound, and yours: the one you pick takes the place of its settings. And Save Preset...",
       "itIsInIts": "It is in its own window: click to bring the window to the front",
       "showsItInA": "Shows it in a window of its own, out of the dock",
-      "addsAnEffectWhich": "Adds an effect, which changes the sound, such as a reverb: built in or a plug-in",
-      "theContainersNameDouble": "The container's name: double-click to rename it",
-      "thisTrackHasNotes": "This track has notes, but no instrument to play them, so they make no sound. Choose one: a synth or a sampler",
-      "addsAnInstrumentWhich": "Adds an instrument, which plays the track's notes: a synth or a sampler, built in or a plug-in"
+      "theContainersNameDouble": "The container's name: double-click to rename it"
     },
     "titles": {
       "presets": "Presets",
@@ -211,10 +203,7 @@
     },
     "nameTooltips_note": "A device's name in the Devices view: what a click and a right-click do, and, but for an instrument, that a drag moves it.",
     "nameTooltips": {
-      "frozen": "Frozen with its track: unfreeze the track (its snowflake) to change it",
-      "window": "Click to show its key knobs and open its window; right-click for its menu",
       "windowMoves": "Click to show its key knobs and open its window; right-click for its menu; drag it to move it",
-      "plain": "Click to show it; right-click for its menu",
       "plainMoves": "Click to show it; right-click for its menu; drag it to move it"
     },
     "crumbs_note": "The path to a device in a container, over the Devices view: the container, the chain, the device. {{name}} is a container's or a chain's name, {{part}} the part of the sound a chain plays (\"Low\", \"Mid\").",
@@ -231,15 +220,9 @@
   },
   "inspector": {
     "texts": {
-      "touch": "Touch",
-      "latch": "Latch",
-      "write": "Write",
-      "read": "Read",
       "track": "Track",
       "color": "Color",
-      "noSoundOfIts": "No sound of its own",
       "master": "Master",
-      "whereTheSoundGoes": "Where the sound goes",
       "chooseInstrument": "Choose instrument",
       "instrument": "+ Instrument",
       "volume": "Volume",
@@ -297,10 +280,7 @@
     "tooltips": {
       "theTracksNameType": "The track's name: type another and press Enter",
       "theTracksColorWhich": "The track's color, which its clips and its channel show. Click for another",
-      "theTracksVolumeClick": "The track's volume. Click it and type a level, or double-click for 0 dB; drag with Shift held for fine steps",
-      "whereTheTrackSits": "Where the track sits between the left and right speakers. Click it and type a position (30L), or double-click to center it",
       "showsTheTracksEffects": "Shows the track's effects in the Devices tab, under the playlist, the first one selected",
-      "howMovingTheTracks": "How moving the track's controls while the song plays writes their automation: Read plays it, Touch writes while a control is held, Latch from the first move until playback stops, and Write overwrites from when playback starts",
       "showsTheTracksAutomation": "Shows the track's automation lanes under it in the playlist, or collapses them",
       "whereTheSoundGoes": "Where the sound goes: to the master, which you hear; into a bus, which the track goes into as a folder; or into another track, which adds it to its own sound before its effects. Click to choose",
       "showsTheInstrumentIn": "Shows the instrument in the Devices tab",
@@ -365,8 +345,6 @@
       "atBeat": "Bar {{number}}, beat {{beat}}",
       "barsAndBeats": "{{bars}}, {{beats}}"
     },
-    "range_note": "The values of several things selected, from the least to the most (\"1.2 to 3.4\", \"50 to 260\").",
-    "range": "{{low}} to {{high}}",
     "track_note": "The track's page. {{target}} is a return's name; {{count}} the track's automation lanes.",
     "track": {
       "noEffects": "No effects",
@@ -465,7 +443,6 @@
   "stripParts": {
     "outputMenu_note": "The menu of where a channel's sound goes. {{name}} is a bus's or a track's name, {{why}} why it can't be chosen.",
     "outputMenu": {
-      "whereTheSoundGoes": "Where the sound goes",
       "tracks": "Tracks",
       "bus": "{{name}} (bus)",
       "cant": "{{name}} ({{why}})",
@@ -474,11 +451,10 @@
     },
     "output_note": "Where a channel's sound goes, on its output button. {{destination}} is the bus's or the track's name.",
     "output": {
-      "noSoundOfItsOwn": "No sound of its own",
       "out": "Out: {{destination}}",
       "master": "Out: Master"
     },
-    "comingIn_note": "Under a track's name: the tracks that play into it, their names joined by commas.",
+    "comingIn_note": "Under a track's name: the tracks that play into it, their names as a list (\"A, B and C\").",
     "comingIn": "Track, from {{tracks}}",
     "kinds": {
       "bus": "Bus: mixes its tracks",
@@ -521,11 +497,6 @@
       "tooltip": "Mix: how much of the sound is the effect. At 100% it is the effect alone; lower lets the sound that comes in through as well. Double-click for {{starting}}",
       "tooltipDelayed": "Mix: how much of the sound is the effect. At 100% it is the effect alone; lower lets the sound that comes in through as well. Double-click for {{starting}}. This effect delays its sound by {{latency}}, and what comes in with it"
     },
-    "dragToModulate": "Drag to modulate",
-    "units_note": "Units this area needs that the units area doesn't have yet.",
-    "units": {
-      "wet_note": "A mix knob's value: how much of the sound is the effect, as a percentage.",
-      "wet": "{{value}}% wet"
-    }
+    "dragToModulate": "Drag to modulate"
   }
 }

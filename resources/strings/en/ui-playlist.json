@@ -59,7 +59,7 @@
       "outsideKey": "Outside the Key",
       "addInBar": "Add a chord in bar {{bar}}, in {{key}}",
       "changeKey": "Change Key from Here",
-      "removeKeyChange": "Remove Key Change Here",
+      "deleteKeyChange": "Delete Key Change Here",
       "chordHeader": "{{chord}}, {{numeral}} in {{key}}",
       "kind": "Kind",
       "inversionMenu": "Inversion",
@@ -130,13 +130,6 @@
     }
   },
   "playlistAutomation": {
-    "modes_note": "A track's automation mode: how moving its controls while the song plays writes their automation.",
-    "modes": {
-      "read": "Read",
-      "touch": "Touch",
-      "latch": "Latch",
-      "write": "Write"
-    },
     "shapes_note": "The shapes the Paint tool draws in an automation lane, as its menu names them, and as a sentence says them (shapesInSentence).",
     "shapes": {
       "line": "Line",
@@ -194,7 +187,7 @@
       "shapeForPaint": "Shape for Paint",
       "mode": "Mode"
     },
-    "header_note": "An automation lane's header: what it says to screen readers, its buttons' tooltips, the name it shows before its parameter is known, and its parts' names: {{name}} is the lane's (as target says it), {{mode}} the track's automation mode (modes).",
+    "header_note": "An automation lane's header: what it says to screen readers, its buttons' tooltips, the name it shows before its parameter is known, and its parts' names: {{name}} is the lane's (as target says it), {{mode}} the track's automation mode, as the model names it.",
     "header": {
       "description": "An automation lane. Double-click to collapse it to a thin row, or to expand it; in a lane without automation, click the parameter's name to show another of the track's; the mode chooses how moving the track's controls while the song plays writes their automation. Drag the bottom edge to resize the lane, and right-click for its menu.",
       "parameterTip": "Shows another of the track's parameters in this lane, which has no automation yet",
@@ -242,8 +235,8 @@
   },
   "playlistRows": {
     "noTracks": "No tracks",
-    "headers_note": "What screen readers hear of the track headers' column: {{count}} is how many tracks there are, {{shown}} how many have headers there. The one track's form says \"tracks\" as the other's does, as it always has.",
-    "headers_one": "{{count}} tracks; the headers of the {{shown}} in view are here, and the arrow keys select the others, which then scroll into view",
+    "headers_note": "What screen readers hear of the track headers' column: {{count}} is how many tracks there are, {{shown}} how many have headers there.",
+    "headers_one": "{{count}} track; its header is here, and the arrow keys select it",
     "headers_other": "{{count}} tracks; the headers of the {{shown}} in view are here, and the arrow keys select the others, which then scroll into view"
   },
   "playlistTools": {
@@ -311,7 +304,6 @@
       "color": "Color...",
       "addSection": "Add Section Here",
       "addChord": "Add Chord Here",
-      "addTempoChange": "Add Tempo Change Here",
       "outline": "Song Outline"
     }
   },
@@ -319,7 +311,7 @@
     "title": "Tempo",
     "hints_note": "What the hint bar says of the tempo lane under the pointer: the lane, the song's first tempo and a later tempo change ({{tempo}} is its tempo, \"120 BPM\"), a ramp's bend handle, and the line between tempo changes.",
     "hints": {
-      "lane": "The song's tempo along it: click to add a tempo change, drag a point to move it, and right-click a line to make it ramp or hold. Remove Tempo Changes takes the lane away.",
+      "lane": "The song's tempo along it: click to add a tempo change, drag a point to move it, and right-click a line to make it ramp or hold. Delete Tempo Changes takes the lane away.",
       "firstTempo": "{{tempo}}, the song's first tempo. Drag it up or down to change it, or right-click it to type it.",
       "tempoChange": "{{tempo}}. Drag the point to move it, right-click it to type its tempo, and double-click it to delete it. Hold Alt to place it freely, and Shift for fine steps.",
       "handle": "Drag the handle up or down to bend the ramp, and double-click it to straighten the ramp.",
@@ -344,11 +336,11 @@
     "header": {
       "title": "Tempo lane",
       "menuTitle": "Tempo lane menu",
-      "menuTip": "Add Tempo Change, where the playhead is, and Remove Tempo Changes, which takes the lane away."
+      "menuTip": "Add Tempo Change, where the playhead is, and Delete Tempo Changes, which takes the lane away."
     }
   },
   "trackHeader": {
-    "description": "Click to select the track, Ctrl+click to add it to the selection, Shift+click to select up to it. Drag it to move the selected tracks, onto a folder to put them in it. Double-click to collapse it or expand it, drag the bottom edge to resize it, click its colour strip at the left for another colour, and right-click for more, such as Rename.",
+    "description": "Click to select the track, Ctrl+click to add it to the selection, Shift+click to select up to it. Drag it to move the selected tracks, onto a folder to put them in it. Double-click to collapse it or expand it, drag the bottom edge to resize it, click its color strip at the left for another color, and right-click for more, such as Rename.",
     "masterDescription": "The master's automation lanes are under it. Double-click to collapse them to thin rows, or to expand them.",
     "nameTitle": "Track name",
     "unfreeze": "Unfreeze track",
@@ -359,6 +351,6 @@
       "folder": "{{track}} (folder)",
       "returnTrack": "{{track}} (return)"
     },
-    "colourTip": "The track's colour: click to choose another"
+    "colourTip": "The track's color: click to choose another"
   }
 }

@@ -363,7 +363,7 @@ StereoEditor::StereoEditor (const DeviceHandle& handle)
                                          3);
     const auto output = makeControlsPart (
         words::stereoEditor::texts::output,
-        { { Stereo::dcFilter, words::stereoEditor::texts::dcFilter }, { Stereo::gain, words::stereoEditor::texts::gain } }, 2);
+        { { Stereo::dcFilter, words::stereoEditor::texts::dcFilter }, { Stereo::gain, words::stereoEditor::texts::output } }, 2);
     const DeviceLayout::Part imagePart { .title = words::stereoEditor::texts::image,
                                          .content = &shown,
                                          .width = 240,

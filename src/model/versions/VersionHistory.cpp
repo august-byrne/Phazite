@@ -680,7 +680,7 @@ void nameKnobs (std::vector<MergeClash>& clashes, const ElementTree& ours, const
 
         const auto ourDevice = findByPath (ours, clash.path), theirDevice = findByPath (theirs, clash.path);
         const auto id = readID ((ourDevice.isValid() ? ourDevice : theirDevice).getValue (schema::deviceID));
-        juce::StringArray details;
+        juce::String knobsSaid;
 
         if (const auto mine = ourValues.find (id), other = theirValues.find (id); mine != ourValues.end() && other != theirValues.end())
         {
@@ -697,19 +697,19 @@ void nameKnobs (std::vector<MergeClash>& clashes, const ElementTree& ours, const
                     knobs.add (parameter.name);
 
             if (knobs.size() > 3)
-                details.add (words::knobsAndMore (knobs[0], knobs[1], knobs.size() - 2));
+                knobsSaid = juce::String (words::knobsAndMore (knobs[0], knobs[1], knobs.size() - 2));
             else if (! knobs.isEmpty())
-                details.add (knobs.joinIntoString (", "));
+                knobsSaid = juce::String (text::joinList (knobs));
         }
 
         const auto ourVersion = ourDevice.getValue (schema::pluginVersion).toString();
         const auto theirVersion = theirDevice.getValue (schema::pluginVersion).toString();
 
         if (ourVersion.isNotEmpty() && theirVersion.isNotEmpty() && ourVersion != theirVersion)
-            details.add (words::pluginVersions (ourVersion, theirVersion));
-
-        if (! details.isEmpty())
-            clash.what += ": " + details.joinIntoString ("; ");
+            clash.what = knobsSaid.isEmpty() ? juce::String (words::clash::ofVersions (clash.what, ourVersion, theirVersion))
+                                             : juce::String (words::clash::ofBoth (clash.what, knobsSaid, ourVersion, theirVersion));
+        else if (knobsSaid.isNotEmpty())
+            clash.what = juce::String (words::clash::ofKnobs (clash.what, knobsSaid));
     }
 }
 
@@ -1368,9 +1368,7 @@ void VersionHistory::open()
                     if (branch.id == current)
                         name = branch.name;
 
-                return juce::String (words::missingBranch) + " "
-                       + (reads ? juce::String (words::worksFromBase) : juce::String (words::worksFromLast (name))) + " "
-                       + juce::String (words::nothingOnMissing (name));
+                return reads ? juce::String (words::missingBranch::fromBase (name)) : juce::String (words::missingBranch::fromLast (name));
             };
 
             if (branchMissing)
@@ -2310,7 +2308,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
     };
 
     if (store == nullptr)
-        return refuse (words::noVersionsKept);
+        return refuse (::phazite::text::model::versions::refusals::noVersionsKept);
 
     if (! hasRead)
         return refuse (words::stillReading);

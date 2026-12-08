@@ -470,7 +470,7 @@ void removeSlice (Song& song, DeviceID id, int slice)
         return;
 
     auto manual = readManualSlices (findSamplerSounds (song, id));
-    const UndoStep step (song, words::steps::removeSlice);
+    const UndoStep step (song, words::steps::deleteSlice);
 
     if (found->byHand && ! manual.added.empty())
         manual.added.erase (findNearest (manual.added, found->position));

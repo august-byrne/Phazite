@@ -379,7 +379,7 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
         change.name = name;
 
         if (touches)
-            change.what.addIfNotAlreadyThere ("automation");
+            nameAutomation (change);
 
         result.changes.push_back (std::move (change));
     };

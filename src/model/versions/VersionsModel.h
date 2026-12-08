@@ -57,8 +57,9 @@ struct VersionChange
     Kind kind = Kind::changed;
     TrackID track; // the track's, or the master's; none for the song's own
     bool isMaster = false, isSong = false;
-    juce::String name; // "Bass", "Master", "Song"
-    juce::String what; // "volume, 12 notes"; empty for a track added or taken away
+    juce::String name;       // "Bass", "Master", "Song"
+    juce::String what;       // what changed as the line shows it ("volume and 12 notes"); empty for a track added or taken away
+    juce::StringArray parts; // what changed, each part as what lists it ("volume", "12 notes"): what the model reads back
 
     bool operator== (const VersionChange&) const = default;
 };

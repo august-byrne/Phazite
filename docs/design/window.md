@@ -114,7 +114,7 @@ The tempo field shows the tempo where the playhead is, and changing it changes t
 one tempo therefore works as if there were no tempo changes at all, and there is no override mode.
 
 - **Add > Add Tempo Change** adds a change at the playhead; a right-click on the time bar offers Add Tempo Change Here.
-- From then on a tempo lane shows under the time bar, above the chord lane, until **Remove Tempo Changes** leaves the
+- From then on a tempo lane shows under the time bar, above the chord lane, until **Delete Tempo Changes** leaves the
   first tempo all the way through.
 - The lane draws the tempo as the engine plays it, with a point where each tempo starts and its value beside it.
 

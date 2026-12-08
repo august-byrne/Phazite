@@ -543,7 +543,7 @@ void removeTempoChanges (Song& song)
         return;
 
     // The first alone, held all the way through.
-    const UndoStep step (song, words::steps::removeTempoChanges);
+    const UndoStep step (song, words::steps::deleteTempoChanges);
     auto first = map.tempos.front();
     first.curve = tempoJump;
     auto next = map;

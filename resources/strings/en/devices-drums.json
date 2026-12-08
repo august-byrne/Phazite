@@ -207,5 +207,21 @@
   "darkSynthwaveHighTom": "Dark Synthwave High Tom",
   "darkSynthwaveCrash": "Dark Synthwave Crash",
   "darkSynthwaveHighTom2": "Dark Synthwave High Tom 2",
-  "darkSynthwaveRide": "Dark Synthwave Ride"
+  "darkSynthwaveRide": "Dark Synthwave Ride",
+  "kits_note": "Each kit of sixteen sounds above, in their order, as the sampler's menu of factory sounds names it.",
+  "kits": {
+    "defaultKit": "Default Kit",
+    "kit808": "808 Kit",
+    "house": "House Kit",
+    "loFi": "Lo-Fi Kit",
+    "punchy": "Punchy Kit",
+    "kit909": "909 Kit",
+    "tight": "Tight Kit",
+    "wide": "Wide Kit",
+    "trap": "Trap Kit",
+    "rhythmBox": "Rhythm Box Kit",
+    "percussion": "Percussion Kit",
+    "synthwave": "Synthwave Kit",
+    "darkSynthwave": "Dark Synthwave Kit"
+  }
 }

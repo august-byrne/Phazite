@@ -273,7 +273,7 @@ private:
         {
             g.setColour (p.textMuted);
             g.setFont (noteFont);
-            g.drawText (words::tunerEditor::pitch::none, area, juce::Justification::centred, false);
+            g.drawText (units::noValue, area, juce::Justification::centred, false);
             return;
         }
 

@@ -39,7 +39,8 @@ namespace
     {
         const auto onChosen = std::make_shared<const Chosen> (std::move (chosen));
         const juce::Component::SafePointer<juce::Component> safeTarget (&target);
-        std::map<juce::String, juce::PopupMenu> plugins;
+        std::map<juce::String, juce::PopupMenu> plugins; // by maker's name
+        juce::PopupMenu noMaker;
 
         for (size_t i = 0; i < types->size(); ++i)
         {
@@ -58,18 +59,20 @@ namespace
             if (type.isBuiltIn)
                 menu.addItem (std::move (item));
             else
-                plugins[type.description.manufacturerName.isNotEmpty() ? type.description.manufacturerName
-                                                                       : juce::String (words::deviceMenus::texts::other)]
+                (type.description.manufacturerName.isNotEmpty() ? plugins[type.description.manufacturerName] : noMaker)
                     .addItem (std::move (item));
         }
 
         menu.addSectionHeader (words::deviceMenus::menu::plugIns);
 
-        if (plugins.empty())
+        if (plugins.empty() && noMaker.getNumItems() == 0)
             menu.addItem (juce::String (instruments ? noInstrumentPlugins : noEffectPlugins), false, false, [] {});
 
         for (auto& [maker, list] : plugins)
             menu.addSubMenu (maker, list);
+
+        if (noMaker.getNumItems() > 0)
+            menu.addSubMenu (words::deviceMenus::texts::other, noMaker); // after the makers'
 
         return menu;
     }

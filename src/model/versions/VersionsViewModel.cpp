@@ -271,8 +271,8 @@ VersionsViewDescription::OpenBar describeOpenVersionBar (const ProjectContext& c
     {
         if (! missing.isEmpty())
             text << ". "
-                 << juce::String (hasBounce ? words::view::notInstalledWithBounce (missing.size(), missing.joinIntoString (", "))
-                                            : words::view::notInstalled (missing.size(), missing.joinIntoString (", ")));
+                 << juce::String (hasBounce ? words::view::notInstalledWithBounce (missing.size(), text::joinList (missing))
+                                            : words::view::notInstalled (missing.size(), text::joinList (missing)));
 
         text << "\n" << juce::String (words::view::changesAreNow);
     }

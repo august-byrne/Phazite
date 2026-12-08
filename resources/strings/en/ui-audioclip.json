@@ -13,11 +13,11 @@
       "fineTuning": "Fine tuning",
       "clipTempo": "Clip tempo"
     },
-    "buttons_note": "The row's buttons, as screen readers name them.",
+    "buttons_note": "The row's buttons, as screen readers name them and the More menu lists them.",
     "buttons": {
       "normalize": "Normalize",
       "reverse": "Reverse",
-      "followTempo": "Follow tempo"
+      "followTempo": "Follow Tempo"
     },
     "tooltips_note": "The row's tooltips. {{level}} is the level Normalize sets the clip's loudest peak to, with its unit (\"-1 dB\").",
     "tooltips": {
@@ -27,22 +27,19 @@
       "fine": "Tunes the clip's pitch in cents, hundredths of a semitone",
       "tempo": "The tempo the clip's audio was played at. It plays at the song's tempo, so setting this right puts it in time",
       "reverse": "Reverse: plays the clip's audio backwards",
-      "followTempo": "Follow tempo: stretches the clip to follow the song's tempo, keeping its pitch. Set the tempo its audio was played at in the field beside this"
+      "followTempo": "Follow Tempo: stretches the clip to follow the song's tempo, keeping its pitch. Set the tempo its audio was played at in the field beside this"
     },
-    "menus_note": "The row's More menu, where a field or a button that doesn't fit is an item: {{field}} is a field's title, {{value}} its value as it shows it; and the menus of a right-click on the audio.",
+    "menus_note": "The row's More menu, where a field or a button that doesn't fit is an item (a button by its name in buttons): {{field}} is a field's title, {{value}} its value as it shows it; and the menus of a right-click on the audio.",
     "menus": {
       "fieldItem": "{{field}}: {{value}}...",
-      "normalize": "Normalize",
-      "reverse": "Reverse",
-      "followTempo": "Follow Tempo",
       "fadeShape": "Fade Shape",
       "fadeIn": "Fade In",
       "fadeOut": "Fade Out",
       "curve": "Curve",
       "sCurve": "S-Curve",
       "warp": "Warp",
-      "removeWarpMarker": "Remove Warp Marker",
-      "removeWarpMarkers": "Remove Warp Markers"
+      "deleteWarpMarker": "Delete Warp Marker",
+      "deleteWarpMarkers": "Delete Warp Markers"
     },
     "quantizeAudio_note": "What Quantize does in this editor, and its item in the warp strip's menu: it moves the hits in the clip's audio to the grid.",
     "quantizeAudio": "Quantize Audio",
@@ -64,8 +61,6 @@
     },
     "hints_note": "What the hint bar says of the part of the audio under the pointer.",
     "hints": {
-      "trimStart": "Drag to trim the start of the clip. Hold Alt to place it freely.",
-      "trimEnd": "Drag to trim the end of the clip. Hold Alt to place it freely.",
       "fadeIn": "Drag to fade the clip in, and double-click to take the fade away.",
       "fadeOut": "Drag to fade the clip out, and double-click to take the fade away.",
       "bendIn": "Drag up or down to bend the fade in, double-click to straighten it, and right-click to switch between a curve and an S-curve.",
@@ -75,10 +70,9 @@
       "hit": "A hit in the audio: drag it to another beat, which makes a warp marker of it, or double-click to pin it where it is with one. Hold Alt to place it off the grid.",
       "warpStrip": "Warp markers: double-click to pin the audio here to its beat with a marker, then drag the marker to stretch the audio to fit. Right-click to quantize the hits to the grid."
     },
-    "trim_note": "What the hint bar says while a clip's edge is dragged: {{span}} is where the clip starts and how long it is (\"5.1.1, 2 bars long\"); {{place}} where it ends, {{length}} how long it is.",
+    "trim_note": "What the hint bar says while a clip's edge is dragged: {{span}} is where the clip starts and how long it is (\"5.1.1, 2 bars long\").",
     "trim": {
-      "startsAt": "Starts at {{span}}",
-      "endsAt": "Ends at {{place}}, {{length}}"
+      "startsAt": "Starts at {{span}}"
     },
     "states_note": "What the audio says where its waveform would be: with no clip to show, while its audio is prepared, if it couldn't be, and without its file ({{file}} is the file's name).",
     "states": {

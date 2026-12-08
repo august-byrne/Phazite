@@ -197,12 +197,12 @@ TEST_CASE ("The chord lane: the chords follow the key, and key changes along the
 
     phazite::removeLaneKeyChange (song.context, beat (16.0));
     CHECK (song.names() == juce::String ("A E F#m D A E F#m D"));
-    CHECK (song.describeUndo() == juce::String ("Undo Remove Key Change"));
+    CHECK (song.describeUndo() == juce::String ("Undo Delete Key Change"));
 
     // The key at the song's start stays.
     phazite::removeLaneKeyChange (song.context, beat (0.0));
     CHECK (phazite::getLaneKeyChanges (song.context).size() == 1);
-    CHECK (song.describeUndo() == juce::String ("Undo Remove Key Change"));
+    CHECK (song.describeUndo() == juce::String ("Undo Delete Key Change"));
 }
 
 TEST_CASE ("The chord lane: chords go with the song's time, as sections do")
@@ -433,7 +433,7 @@ TEST_CASE ("Every edit of the chord lane is one exact undo step, and the walk ba
     inStep ("Clear Range", [&] { phazite::clearLaneRange (model, beats (13.0, 15.0)); });
     inStep ("Set Key", [&] { phazite::setLaneKey (model, beat (16.0), { 5, Scale::major }); });
     inStep ("Set Song Key", [&] { phazite::setLaneKey (model, beat (0.0), { 2, Scale::minor }); });
-    inStep ("Remove Key Change", [&] { phazite::removeLaneKeyChange (model, beat (16.0)); });
+    inStep ("Delete Key Change", [&] { phazite::removeLaneKeyChange (model, beat (16.0)); });
     inStep ("Set Key Again", [&] { phazite::setLaneKey (model, beat (8.0), { 9, Scale::minor }); });
     inStep ("Insert Lane Time", [&] { phazite::insertLaneTime (model, beat (6.0), phazite::BeatDuration::fromBeats (4.0)); });
     inStep ("Remove Lane Time", [&] { phazite::removeLaneTime (model, beats (2.0, 5.0)); });
@@ -449,7 +449,7 @@ TEST_CASE ("Every edit of the chord lane is one exact undo step, and the walk ba
     undo.check ("Change Chord", [&] { phazite::changeLaneChord (song.context, beat (40.0), { 6, 0, ChordType::minorSeventh, 2 }); });
     undo.check ("Change Chord Length", [&] { phazite::setLaneChordEnd (song.context, beat (40.0), beat (42.0)); });
     undo.check ("Change Key", [&] { phazite::setLaneKey (song.context, beat (24.0), { 7, Scale::major }); });
-    undo.check ("Remove Key Change", [&] { phazite::removeLaneKeyChange (song.context, beat (24.0)); });
+    undo.check ("Delete Key Change", [&] { phazite::removeLaneKeyChange (song.context, beat (24.0)); });
     undo.check ("Apply Chord Progression", [&] { phazite::applyProgression (song.context, getProgression ("canon"), beats (48.0, 64.0)); });
     undo.check ("Delete Chord", [&] { phazite::deleteLaneChord (song.context, beat (40.0)); });
     undo.check ("Delete All Chords", [&] { phazite::deleteAllLaneChords (song.context); });

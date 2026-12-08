@@ -84,7 +84,7 @@ devices::Sampler::ManualSlices getManualSlices (const Song&, DeviceID);
 // Where it is sliced now, as its editor shows it: the slices' starts after the first, as parts of the sound's length.
 std::vector<float> getSlicePositions (const Song&, DeviceID);
 
-// A slice moved, added or taken away by hand, each one undo step ("Move Slice", "Add Slice", "Remove Slice"). A slice put
+// A slice moved, added or taken away by hand, each one undo step ("Move Slice", "Add Slice", "Delete Slice"). A slice put
 // in by hand stays whatever slices the sound (its transients at any sensitivity, beats or equal parts), and one it found
 // that is moved or taken away stays away, as Simpler's, Logic's and Bitwig's do (docs/design.md, section 9). A slice is
 // counted from 1: the first starts at the start marker, which slices can't move.

@@ -190,7 +190,7 @@
     "mergeUnreadable": "Nothing was merged: {{version}} or the version both lines have can't be read from the Versions folder. Verify History says what is damaged.",
     "mergeIdsTwice": "Nothing was merged: {{version}} or the version both lines have holds an ID twice, or IDs too large to count on from, which no Phazite writes (another tool wrote it), so what the two lines share can't be told apart.",
     "mergeMovedOn": "Nothing was merged: the branch moved on while {{version}} was read. Merge again.",
-    "mergeHeldTwice": "Nothing was merged: matched by the IDs earlier merges of these lines gave anew, {{version}} or the version both lines have would hold one ID for two different things, which a merge would make one (a history these lines' merges made that Phazite can't follow yet, or records another tool wrote). To bring over what you need from it, open that version and use Restore on its tracks.",
+    "mergeHeldTwice": "Nothing was merged: earlier merges of these lines gave some things new IDs, and matched by those, {{version}} or the version both lines have would use one ID for two different things, which a merge would join into one. Phazite can't follow such a history of merges yet, or another tool wrote these records. To bring over what you need, open that version and use Restore on its tracks.",
     "resetUnreadable": "That version can't be read from the Versions folder any more: nothing was reset.",
     "mergeNotKept": "Nothing was merged: Phazite couldn't write the song as it is into the project's Versions folder, which Cancel Merge would need. Make room on the drive, or check that the folder can be written to, then Merge again.",
     "mergeWhileSaving": "Nothing was merged: Phazite is saving the project into its folder. Merge again once it is saved.",
@@ -251,8 +251,7 @@
     "couldntRead": "Phazite couldn't read \"{{version}}\".",
     "noClips": "\"{{version}}\" has no clips, so there is nothing to bounce.",
     "couldntWrite": "Phazite couldn't write into the project's Versions folder.",
-    "cantNow": "It can't be bounced now: it has a bounce already, or the song is being bounced, exported or recorded.",
-    "couldntStart": "Phazite couldn't start rendering."
+    "cantNow": "It can't be bounced now: it has a bounce already, or the song is being bounced, exported or recorded."
   },
   "missing_note": "A piece of a version that couldn't be read, by the track it was in: \"Bass: a clip\".",
   "missing": {
@@ -280,9 +279,9 @@
     "beforeCancelMerge": "Before Cancel Merge",
     "beforeOpening": "Before Opening a Version"
   },
-  "check_note": "What Verify History found, sentence by sentence: {{version}} is a version's name in quotes, {{versions}} such names with a comma between each, {{packs}} and {{earlier}} the first seven digits of pieces' names with a comma between each, {{files}} an audio file's problems with a semicolon between each, {{time}} when an automatic save was made, {{branch}} a branch's name.",
+  "check_note": "What Verify History found, sentence by sentence: {{percent}} is how far it got, with its unit (\"40%\"), {{version}} is a version's name in quotes, {{versions}} such names as a list (\"A, B and C\"), {{packs}} and {{earlier}} the first seven digits of pieces' names as a list, {{files}} an audio file's problems with a semicolon between each, {{time}} when an automatic save was made, {{branch}} a branch's name.",
   "check": {
-    "verifying": "Verifying the history... {{percent}}%",
+    "verifying": "Verifying the history... {{percent}}",
     "keepingEverything": "Phazite is keeping everything in the Versions folder, because {{why}}. Verify History says what is damaged.",
     "stopped": "Verify History was stopped before it was done.",
     "allWhole": "Verified {{versions}}, {{songs}}, {{pieces}} and {{audioFiles}}: all whole.",
@@ -321,7 +320,7 @@
     "lost_one": "{{count}} version no branch holds: Recover Lost Versions lists them.",
     "lost_other": "{{count}} versions no branch holds: Recover Lost Versions lists them."
   },
-  "restoreProblems_note": "What a restore couldn't take: {{what}} lists the pieces, with a comma between each.",
+  "restoreProblems_note": "What a restore couldn't take: {{what}} lists the pieces (\"A, B and C\").",
   "restoreProblems": {
     "versionUnreadable": "That version can't be read: Verify History says what is damaged.",
     "restoredButFor": "Restored but for what the version's damaged pieces held, which stayed as it was: {{what}}."
@@ -443,17 +442,28 @@
     "songOutline": "song outline",
     "patternSpeed": "pattern speed",
     "numberedAnew": "items numbered anew",
-    "percent": "{{value}}%",
     "moved": "{{parameter}} {{then}} → {{now}}",
     "andMore": "{{first}} and {{more}} more",
     "howManyMore": "{{more}} more",
     "numberedOtherwise": "{{version}} and the song number their tracks and clips differently (one of them is from before the song's items were numbered anew as it opened), so Phazite can't tell which track is which.",
     "theVersion": "The version",
     "noChanges": "No changes",
-    "add": "add {{items}}",
-    "update": "update {{items}}",
-    "remove": "remove {{items}}",
-    "updatedPlugin": "updated {{then}} → {{now}}",
+    "message_note": "The message a new version is offered, by what changed: {{added}}, {{updated}} and {{removed}} each list what was (\"Bass, Drums and 2 more\").",
+    "message": {
+      "add": "Add {{added}}",
+      "update": "Update {{updated}}",
+      "remove": "Remove {{removed}}",
+      "addUpdate": "Add {{added}}; update {{updated}}",
+      "addRemove": "Add {{added}}; remove {{removed}}",
+      "updateRemove": "Update {{updated}}; remove {{removed}}",
+      "addUpdateRemove": "Add {{added}}; update {{updated}}; remove {{removed}}"
+    },
+    "device_note": "A device that changed, in a line of the changes: {{device}} is its name, {{knobs}} the knobs that moved (\"Cutoff 1.2 kHz → 800 Hz\"), {{then}} and {{now}} its plug-in's versions.",
+    "device": {
+      "moved": "{{device}}: {{knobs}}",
+      "updated": "{{device}}: updated {{then}} → {{now}}",
+      "updatedAndMoved": "{{device}}: updated {{then}} → {{now}}; {{knobs}}"
+    },
     "deviceOrder": "device order",
     "clipsAdded_one": "{{count}} clip added",
     "clipsAdded_other": "{{count}} clips added",
@@ -488,14 +498,20 @@
     "beforeMergeIn": "the song before a merge that waits in {{what}}",
     "beforeMergeInSong": "the song before the merge that waits in the song",
     "knobsAndMore": "{{first}}, {{second}} and {{more}} more",
-    "pluginVersions": "version {{here}} here, {{there}} there",
+    "clash_note": "A plug-in's clash in a merge, after what clashes ({{what}}): {{knobs}} the knobs that differ, {{here}} and {{there}} the plug-in's versions on each side.",
+    "clash": {
+      "ofKnobs": "{{what}}: {{knobs}}",
+      "ofVersions": "{{what}}: version {{here}} here, {{there}} there",
+      "ofBoth": "{{what}}: {{knobs}}; version {{here}} here, {{there}} there"
+    },
     "closedBeforeCopied": "The project closed before its versions were copied.",
     "firstVersion": "First version",
     "mergeOf": "Merge {{version}}",
-    "missingBranch": "This song is on a branch this Versions folder doesn't have (yet: another computer's record of it may still be syncing; or it was deleted).",
-    "worksFromBase": "Its changes are worked out against the version it grew from.",
-    "worksFromLast": "The version it grew from can't be read either: its changes are worked out against '{{branch}}''s last version.",
-    "nothingOnMissing": "No version is saved on '{{branch}}', nor any branch switched to, nor '{{branch}}' moved back (Undo Last Version, Reset Branch), meanwhile, which would take that branch's work out or leave the song on it: Create Branch first, which keeps working from the song on a branch of its own.",
+    "missingBranch_note": "The song is on a branch the project's Versions folder doesn't have: what the History says, by which version its changes are worked out against. {{branch}} is the branch's name.",
+    "missingBranch": {
+      "fromBase": "This song is on a branch this Versions folder doesn't have (yet: another computer's record of it may still be syncing; or it was deleted). Its changes are worked out against the version it grew from. Meanwhile, no version is saved on '{{branch}}', no branch is switched to and '{{branch}}' isn't moved back (Undo Last Version, Reset Branch): each would take that branch's work out or leave the song on it. Create Branch first: it keeps working from the song, on a branch of its own.",
+      "fromLast": "This song is on a branch this Versions folder doesn't have (yet: another computer's record of it may still be syncing; or it was deleted). The version it grew from can't be read either: its changes are worked out against the last version of '{{branch}}'. Meanwhile, no version is saved on '{{branch}}', no branch is switched to and '{{branch}}' isn't moved back (Undo Last Version, Reset Branch): each would take that branch's work out or leave the song on it. Create Branch first: it keeps working from the song, on a branch of its own."
+    },
     "baseUnreadable": "The version this song grew from ({{version}}) can't be read from the Versions folder: it is damaged, or its pieces haven't all reached this computer. The changes are worked out against the branch's last version instead, which the song grows from now. Nothing of the song was lost.",
     "lineNotKept": "That line of versions is no longer kept in the Versions folder: more than 30 days went by since it left its branch, and it was let go of.",
     "notAdopted_one": "Phazite couldn't copy {{count}} version or song another computer saved into this computer's own packs: a piece of it can't be read (damaged, or not arrived). It tries again as the project opens.",
@@ -504,7 +520,6 @@
     "headUnreadable": "The last version of branch '{{branch}}' ({{head}}) can't be read from the Versions folder: a piece of it is damaged or missing.",
     "newestReadable": "The newest version of the branch that reads is \"{{name}}\" ({{time}}): Reset Branch to Last Readable Version takes the branch back to it, the song as it is. No version is saved meanwhile. After the reset, the version that can't be read is on no branch: should its pieces become readable (a sync finishing), Recover Lost Versions brings it back.",
     "noneReadable": "Neither its logs nor the packs hold a version of it that reads: Verify History finds what can be recovered, and a version saved starts the branch again from the song as it is.",
-    "noVersionsKept": "This song isn't a project's, so it keeps no versions.",
     "stillReading": "Phazite is still reading the project's versions.",
     "savingIntoFolder": "Phazite is saving the project into its folder.",
     "versionBeingSaved": "A version is being saved.",

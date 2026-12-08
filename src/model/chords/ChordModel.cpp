@@ -162,7 +162,7 @@ void setLaneKey (ProjectContext& context, BeatPosition from, const Key& key)
 void removeLaneKeyChange (ProjectContext& context, BeatPosition at)
 {
     if (at > BeatPosition::fromBeats (1.0e-4))
-        editLane (context, words::steps::removeKeyChange, [&] (Song& song) { removeLaneKeyChange (song, at); });
+        editLane (context, words::steps::deleteKeyChange, [&] (Song& song) { removeLaneKeyChange (song, at); });
 }
 
 std::vector<Numeral> getChordChoices (const ProjectContext& context, BeatPosition where)

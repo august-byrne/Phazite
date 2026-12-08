@@ -1216,6 +1216,12 @@ namespace
         return made;
     }();
 
+    namespace kits = words::kits;
+    constexpr std::string_view kitNames[] = { kits::defaultKit, kits::kit808,    kits::house,        kits::loFi, kits::punchy,
+                                              kits::kit909,     kits::tight,     kits::wide,         kits::trap, kits::rhythmBox,
+                                              kits::percussion, kits::synthwave, kits::darkSynthwave };
+    static_assert (std::size (kitNames) * 16 == numDrums, "a name for each kit of sixteen");
+
     // A kit's sound fades out over its last part, so that it stops without a click however loud it still is.
     void fadeOut (Audio& sound)
     {
@@ -1256,6 +1262,11 @@ std::span<const std::string_view> getFactoryDrumNames()
 std::span<const std::string_view> getFactoryDrumIDs()
 {
     return ids;
+}
+
+std::span<const std::string_view> getFactoryKitNames()
+{
+    return kitNames;
 }
 
 int findFactoryDrum (std::string_view id)

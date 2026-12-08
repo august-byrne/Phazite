@@ -68,7 +68,7 @@ void setLaneChordEnd (ProjectContext&, BeatPosition chordStart, BeatPosition end
 // song's key). The chords keep their numerals, so they move with the key.
 void setLaneKey (ProjectContext&, BeatPosition from, const Key&);
 
-// "Remove Key Change": the key change at a beat goes, and the key before it goes on. The one at 0 stays.
+// "Delete Key Change": the key change at a beat goes, and the key before it goes on. The one at 0 stays.
 void removeLaneKeyChange (ProjectContext&, BeatPosition at);
 
 // The chords a key offers at a beat: the seven of its scale, then common ones from outside it (borrowed from the parallel

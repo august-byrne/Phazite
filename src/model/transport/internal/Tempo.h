@@ -89,7 +89,7 @@ void addTempoChangeAtPlayhead (Song&);
 int moveTempoChange (Song&, int index, BeatPosition, double bpm);
 void setTempoCurve (Song&, int index, float curve);
 
-// Deletes a tempo, "Delete Tempo Change" (never the first); and every tempo but the first, "Remove Tempo Changes", which
+// Deletes a tempo, "Delete Tempo Change" (never the first); and every tempo but the first, "Delete Tempo Changes", which
 // leaves the song at its first tempo throughout.
 void deleteTempoChange (Song&, int index);
 void removeTempoChanges (Song&);

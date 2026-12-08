@@ -6,7 +6,7 @@
   },
   "soundNotTaken": "{{sound}} ({{why}})",
   "soundNotTaken_note": "A preset's sound that wasn't taken, by its file's name, and why: \"Kick.wav (not found)\".",
-  "saving_note": "What a notice says when a preset was saved without some of its sounds, or couldn't be saved: {{preset}} is the preset's name, {{sounds}} lists sounds with a comma between each, {{folder}} is a folder's full path.",
+  "saving_note": "What a notice says when a preset was saved without some of its sounds, or couldn't be saved: {{preset}} is the preset's name, {{sounds}} lists sounds (\"A, B and C\"), {{folder}} is a folder's full path.",
   "saving": {
     "soundsNotSaved": "Some of a preset's sounds weren't saved",
     "savedWithout": "\"{{preset}}\" was saved without {{sounds}}: its devices play their own sounds in their place.",
@@ -15,7 +15,7 @@
     "couldntCopy_one": "Phazite couldn't copy {{sounds}} into {{folder}}, so \"{{preset}}\" would play without it. Nothing was saved.",
     "couldntCopy_other": "Phazite couldn't copy {{sounds}} into {{folder}}, so \"{{preset}}\" would play without them. Nothing was saved."
   },
-  "loading_note": "What a notice says when a preset was loaded without some of what it holds, and the title and the problem of its sounds' copy into the project: {{preset}} is the preset's name, {{sounds}} and {{plugins}} list sounds and plug-ins with a comma between each.",
+  "loading_note": "What a notice says when a preset was loaded without some of what it holds, and the title and the problem of its sounds' copy into the project: {{preset}} is the preset's name, {{sounds}} and {{plugins}} list sounds and plug-ins (\"A, B and C\").",
   "loading": {
     "soundsNotTaken": "Some of a preset's sounds weren't taken",
     "pluginsNotInstalled": "Some of a preset's plug-ins aren't installed",

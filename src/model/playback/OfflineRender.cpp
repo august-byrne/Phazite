@@ -76,12 +76,12 @@ OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendere
         setup.session->getPlugins().sync();
 
         if (const auto loading = setup.session->getPlugins().getLoading(); ! loading.isEmpty())
-            whyNot = words::renders::pluginsLoading (loading.size(), loading.joinIntoString (", "));
+            whyNot = words::renders::pluginsLoading (loading.size(), text::joinList (loading));
 
         // So do the samplers' instruments, which load in the background as plug-ins do: one rendered before it arrived
         // played nothing.
         if (const auto instruments = setup.session->getInstruments().getLoading(); whyNot.isEmpty() && ! instruments.isEmpty())
-            whyNot = words::renders::instrumentsLoading (instruments.size(), instruments.joinIntoString (", "));
+            whyNot = words::renders::instrumentsLoading (instruments.size(), text::joinList (instruments));
 
         // One that couldn't be read plays silent, as a sound file that isn't there does: rendered, and said.
         notices = setup.session->getInstruments().describeFailed();

@@ -199,7 +199,7 @@ TEST_CASE ("In Slice mode, a click under the sampler's drawing adds a slice, and
     mouse.doubleClick ({ x, view.getHeight() / 3 });
     screen.settle();
     CHECK (editor.getSliceXs().empty());
-    CHECK (screen.describeUndo() == juce::String ("Undo Remove Slice"));
+    CHECK (screen.describeUndo() == juce::String ("Undo Delete Slice"));
 }
 
 TEST_CASE ("The sampler's editor fits the default dock: the sound alone on its first page, as wide as the dock")

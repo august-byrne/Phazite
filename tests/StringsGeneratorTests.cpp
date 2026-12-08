@@ -163,7 +163,7 @@ TEST_CASE ("The strings' generator refuses each mistake, naming the file, the ke
     }
 
     // A plural's {{count}} may be in its other form alone, as English says one thing without its number ("Delete Note",
-    // "Delete 3 Notes"); every other part is in both forms (above).
+    // "Delete 3 Notes"); every part of its one form is in its other (above).
     {
         const auto plural = temporary.folder.getChildFile ("plural.json");
         write (plural, "{\n  \"remove_one\": \"Delete Note\",\n  \"remove_other\": \"Delete {{count}} Notes\"\n}\n");
@@ -174,6 +174,20 @@ TEST_CASE ("The strings' generator refuses each mistake, naming the file, the ke
         CHECK (header.loadFileAsString()
                    .replace ("\r\n", "\n")
                    .contains ("inline ::phazite::text::Built remove (::phazite::text::Count count)\n"));
+    }
+
+    // Its one form may leave out another part too ("its header"), which its function takes for the other form.
+    {
+        const auto plural = temporary.folder.getChildFile ("plural.json");
+        write (plural, "{\n  \"headers_one\": \"{{count}} track; its header is here\",\n"
+                       "  \"headers_other\": \"{{count}} tracks; the headers of the {{shown}} in view are here\"\n}\n");
+        const auto header = temporary.folder.getChildFile ("plural.h");
+        const auto run = generate (plural, header);
+        CAPTURE (run.output);
+        CHECK (run.exitCode == 0);
+        CHECK (header.loadFileAsString()
+                   .replace ("\r\n", "\n")
+                   .contains ("inline ::phazite::text::Built headers (::phazite::text::Count count, ::phazite::text::Part shown)\n"));
     }
 
     // An area's name is words of small letters and digits joined by hyphens, each a name C++ can take.

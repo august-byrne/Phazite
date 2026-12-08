@@ -4,6 +4,7 @@
 #include "DeviceTint.h"
 #include "SamplerInstrumentView.h"
 #include "devices/core/Values.h"
+#include "devices/drums/FactoryDrums.h"
 #include "devices/sampler/FactorySamples.h"
 #include "devices/sampler/SampleAnalysis.h"
 #include "devices/sampler/Sampler.h"
@@ -60,14 +61,10 @@ namespace
         const auto names = devices::getFactorySampleNames();
         const auto firstDrum = devices::getNumPitchedFactorySamples();
 
-        for (int first = firstDrum; first < (int) names.size(); first += 16)
-        {
-            const auto kick = toString (names[(size_t) first]);
-            const auto prefix = kick.upToLastOccurrenceOf (" ", false, false);
-            kits.push_back ({ first == firstDrum || prefix == kick ? juce::String (words::samplerEditor::kits::defaultKit)
-                                                                   : juce::String (words::samplerEditor::kits::kit (prefix)),
-                              first, std::min (16, (int) names.size() - first) });
-        }
+        const auto kitNames = devices::getFactoryKitNames();
+
+        for (int first = firstDrum, kit = 0; first < (int) names.size() && kit < (int) kitNames.size(); first += 16, ++kit)
+            kits.push_back ({ toString (kitNames[(size_t) kit]), first, std::min (16, (int) names.size() - first) });
 
         return kits;
     }

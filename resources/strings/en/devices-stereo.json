@@ -11,6 +11,6 @@
     "invertLeft": "Invert Left",
     "invertRight": "Invert Right",
     "dcFilter": "DC Filter",
-    "gain": "Gain"
+    "gain": "Output"
   }
 }

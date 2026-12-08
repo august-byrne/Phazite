@@ -49,7 +49,7 @@ bool CommandRegistry::addMacro (const juce::String& id, const juce::String& name
     macro.id = id;
     macro.name = name;
     macro.category = words::categories::macros;
-    macro.description = words::commands::macro::description (commandIDs.joinIntoString (", "));
+    macro.description = words::commands::macro::description (text::joinList (commandIDs));
 
     macro.perform = [this, commandIDs]
     {

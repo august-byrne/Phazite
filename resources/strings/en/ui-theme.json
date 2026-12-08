@@ -1,6 +1,6 @@
 {
   "themeFile": {
-    "mistakes_note": "What is wrong with a theme's file (a design tokens file of colours), as the gallery shows it after the file's name and the line. {{token}} is a token's path (\"palette.text\"), {{group}} a group's name; $value, $type, $description, colorSpace, components, alpha and hex are the format's own words and stay as they are.",
+    "mistakes_note": "What is wrong with a theme's file (a design tokens file of colors), as the gallery shows it after the file's name and the line. {{token}} is a token's path (\"palette.text\"), {{group}} a group's name; $value, $type, $description, colorSpace, components, alpha and hex are the format's own words and stay as they are.",
     "mistakes": {
       "singleQuotes": "it isn't JSON: a string is in double quotes (\"), not single ones.",
       "comment": "it isn't JSON: JSON has no comments; say it in a $description.",
@@ -10,23 +10,23 @@
       "notJson": "it isn't JSON: {{reason}}",
       "notAnObject": "a token file is a JSON object of groups and tokens.",
       "otherGroup": "{{group}}: a theme's file holds the groups palette, family and change, and nothing else.",
-      "missing": "{{token}}: it is missing: every theme has every colour.",
+      "missing": "{{token}}: it is missing: every theme has every color.",
       "groupNotAnObject": "{{group}}: a group is an object of tokens.",
-      "noSuchColour": "{{token}}: Phazite has no such colour; its names are in the theme files it was built with.",
+      "noSuchColour": "{{token}}: Phazite has no such color; its names are in the theme files it was built with.",
       "noValue": "{{token}}: a token is an object with its $value: { \"$value\": ... }.",
       "notItsOwn_note": "{{property}} is the name of a member inside the token that isn't one of the format's $ properties.",
       "notItsOwn": "{{token}}: a token holds nothing but its own $ properties, and {{property}} is in it: put it beside the token, in its group.",
       "noType": "{{token}}: it has no $type, and no group around it gives one.",
-      "notAColour": "{{token}}: its $type is {{type}}: a theme's tokens are colours (color).",
-      "valueOrAlias": "{{token}}: a colour's $value is an object, or an alias of another colour: \"{palette.text}\".",
-      "aliasNamesNothing": "{{token}}: its alias, {{alias}}, names no colour in this file.",
+      "notAColour": "{{token}}: its $type is {{type}}: a theme's tokens are colors (color).",
+      "valueOrAlias": "{{token}}: a color's $value is an object, or an alias of another color: \"{palette.text}\".",
+      "aliasNamesNothing": "{{token}}: its alias, {{alias}}, names no color in this file.",
       "aliasGoesRound": "{{token}}: its alias, {{alias}}, goes round to itself.",
-      "colourValue": "{{token}}: a colour's $value is an object: { \"colorSpace\": \"srgb\", \"components\": [r, g, b], \"alpha\": a, \"hex\": \"#rrggbb\" }.",
+      "colourValue": "{{token}}: a color's $value is an object: { \"colorSpace\": \"srgb\", \"components\": [r, g, b], \"alpha\": a, \"hex\": \"#rrggbb\" }.",
       "notSrgb": "{{token}}: its colorSpace is srgb: Phazite draws in sRGB.",
-      "components": "{{token}}: a colour's components are numbers from 0 to 1.",
-      "alpha": "{{token}}: a colour's alpha is a number from 0 (clear) to 1 (opaque).",
+      "components": "{{token}}: a color's components are numbers from 0 to 1.",
+      "alpha": "{{token}}: a color's alpha is a number from 0 (clear) to 1 (opaque).",
       "hexDiffers_note": "{{hex}} is the file's hex, {{given}} the one the components give (\"#1e1e1e\").",
-      "hexDiffers": "{{token}}: its hex, {{hex}}, isn't the colour its components give, {{given}}: change both, or leave hex out."
+      "hexDiffers": "{{token}}: its hex, {{hex}}, isn't the color its components give, {{given}}: change both, or leave hex out."
     }
   }
 }

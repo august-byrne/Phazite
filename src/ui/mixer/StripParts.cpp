@@ -6,6 +6,7 @@
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/units.h>
 
@@ -37,7 +38,7 @@ namespace strip
     {
         juce::PopupMenu menu;
         auto& projectContext = context;
-        menu.addSectionHeader (words::stripParts::outputMenu::whereTheSoundGoes);
+        menu.addSectionHeader (words::shared::whereTheSoundGoes);
         auto tracksShown = false;
 
         // The master, the buses, then under a line the tracks it can play through; one whose sound comes back to it greyed,
@@ -91,7 +92,7 @@ namespace strip
             return {};
 
         if (channel->kind == ChannelKind::plainFolder)
-            return words::stripParts::output::noSoundOfItsOwn;
+            return ::phazite::text::ui::components::peakBar::readout::noSoundOfItsOwn;
 
         return channel->output.isNotEmpty() ? juce::String (words::stripParts::output::out (channel->output))
                                             : juce::String (words::stripParts::output::master);
@@ -102,7 +103,7 @@ namespace strip
         if (! channel.has_value() || channel->kind != ChannelKind::track || channel->playingIn.isEmpty())
             return {};
 
-        return words::stripParts::comingIn (channel->playingIn.joinIntoString (", "));
+        return words::stripParts::comingIn (text::joinList (channel->playingIn));
     }
 
     bool sendsFrom (const std::optional<Channel>& channel)
@@ -411,8 +412,7 @@ namespace strip
         auto mix = getMix (context, device.id);
         const auto defaultMix = mix.getDefaultValue();
         auto* knob = knobs.add (new Knob (words::stripParts::mix::title, defaultMix));
-        knob->textFromValueFunction = [] (double value) -> juce::String
-        { return words::stripParts::units::wet (juce::roundToInt (value * 100.0)); };
+        knob->textFromValueFunction = [] (double value) -> juce::String { return units::wet (juce::roundToInt (value * 100.0)); };
         const auto starting = units::percent (juce::roundToInt (defaultMix * 100.0f));
 
         // An effect that delays its sound says by how much: the sound that comes in is delayed as much, so the two stay

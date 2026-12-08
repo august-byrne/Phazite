@@ -79,7 +79,7 @@ after start:
   transport.samplesFollowTempo: on "Samples Follow Tempo"
   transport.patternsFollowTempo: on, ticked "Patterns Follow Tempo"
   transport.addTempoChange: on "Add Tempo Change"
-  transport.removeTempoChanges: off "Remove Tempo Changes"
+  transport.removeTempoChanges: off "Delete Tempo Changes"
   transport.record: off "Record"
   transport.overdub: on, ticked "Overdub"
   transport.quantizeRecordings: on "Quantize Recordings"
@@ -1127,15 +1127,15 @@ after put the playhead at beat 8:
 after transport.addTempoChange:
   edit.undo: on "Undo Add Tempo Change"
   edit.undoOrRedo: on "Undo Add Tempo Change"
-  transport.removeTempoChanges: on "Remove Tempo Changes"
+  transport.removeTempoChanges: on "Delete Tempo Changes"
 after transport.removeTempoChanges:
-  edit.undo: on "Undo Remove Tempo Changes"
-  edit.undoOrRedo: on "Undo Remove Tempo Changes"
-  transport.removeTempoChanges: off "Remove Tempo Changes"
+  edit.undo: on "Undo Delete Tempo Changes"
+  edit.undoOrRedo: on "Undo Delete Tempo Changes"
+  transport.removeTempoChanges: off "Delete Tempo Changes"
 after transport.addTempoChange:
   edit.undo: on "Undo Add Tempo Change"
   edit.undoOrRedo: on "Undo Add Tempo Change"
-  transport.removeTempoChanges: on "Remove Tempo Changes"
+  transport.removeTempoChanges: on "Delete Tempo Changes"
 after add a track Take, which records input 1 unheard, loop beats 0 to 2, and put the playhead at the start:
   edit.undo: on "Undo Change Input Monitoring"
   edit.undoOrRedo: on "Undo Change Input Monitoring"

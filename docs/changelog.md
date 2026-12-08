@@ -12,6 +12,17 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **One word for one thing, in the devices, the mixer, the time line and the versions** (2026-12-08): the strings
+  table says a thing one way there now, by rules written down (`resources/strings/README.md`, "Terms"). What a
+  user reads changed: American spelling throughout ("Color", "Center", "gray"); **Delete** for what is
+  selected on a lane and deleted (a warp marker, a key change, a slice, the tempo changes), **Remove** for what
+  comes off its holder; the Stereo device's "Gain" is "Output", the synth's modulation target "Volume" is
+  "Level", the Note Follower's "Spread" is "Range"; "One-Shot", "Follow Tempo", "1 bar" and "1/2T"
+  spelled one way; lists read "A, B and C" and counts "1 track"; plug-ins without a maker's name are under
+  "Other", last. What is saved keeps its names. Units live in one place, a text said twice has one entry, and
+  the window asks the model for a fact where it compared or cut a shown text (an automatic save, a mixer's own
+  control, a kit's name). Found on the way and fixed: Source Control's list of changes split a line at every
+  comma, so a device named "Drums, Left and Right" was three changes.
 - **A4: no text a user reads is left in C++ outside the strings table** (2026-12-08): the last of it, the services'
   (the browser's places, messages and details, the library's sound types, the plug-ins' and the packs' installs)
   and the main window's (its menus' titles, its title, its notices), is in `services.json` and `app.json`, and the

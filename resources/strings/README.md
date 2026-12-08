@@ -29,9 +29,9 @@ it, and nothing of it but these:
   `"couldntOpen": "Couldn't open {{file}}: {{reason}}"`. Put the parts where the sentence wants them; the code passes
   them by name, so their order is yours.
 - **A plural** is two keys, `_one` and `_other`, with `{{count}}`: `"notes_one": "Cut Note"`, `"notes_other": "Cut
-  {{count}} Notes"`. Both forms have the same parts, but `{{count}}`, which the one form may leave out. The verb agrees
-  inside each form: `"tracksDropped_one": "The track was dropped"`, `"tracksDropped_other": "The {{count}} tracks were
-  dropped"`.
+  {{count}} Notes"`. The one form has no part the other lacks, and may leave out any of the other's (`{{count}}`, or a
+  part that says nothing of one thing: "its header"). The verb agrees inside each form: `"tracksDropped_one": "The track
+  was dropped"`, `"tracksDropped_other": "The {{count}} tracks were dropped"`.
 - **A note** for whoever writes or translates a text is a string under the same key with `_note` at its end: what the
   text is, where it shows, what a part holds, how long it may be. A note may stand beside a text, a group or a plural
   (`"notes_note"` for `notes_one` and `notes_other`). Tools that don't know it ignore it; the build writes it above the
@@ -69,6 +69,47 @@ Add the key to the area of the file that shows it (a new area: a new file, and i
 note if a writer can't tell from the text alone where it shows or what a part holds. The code then names it
 (`src/text/README.md`).
 
+## Terms
+
+One thing has one word, spelled one way, everywhere the window says it.
+
+- **Spelling:** American English in every text a user reads ("color", "center", "gray", "normalize", "license"). A saved
+  name, a parameter's ID or a key keeps its own spelling (the Saturator's `colour`); a search synonym may name the other
+  ("colour").
+- **Case:** a command's, a menu item's, a button's or a parameter's name in title case ("Follow Tempo", "Delete Key
+  Change Here"); a sentence, a tooltip or a field's title in sentence case ("Fine tuning"). A name that opens a card or
+  asks for more before it acts ends in "..." ("Quantize...", "Type a Value...").
+- **Delete and Remove:** Delete takes away an item the user selected on a lane or the time line (a note, a clip, a warp
+  marker, a key change, a tempo change, a slice); Remove takes something off what holds it (a device off its chain, a
+  send, a modulation, a fade off its clip, a MIDI link, a lane off the view).
+- **The parameters' five words**, one meaning each: Mix the dry and wet balance; Gain a boost before the device's work;
+  Output the level after it; Level a voice's, an oscillator's or a pad's; Volume a track's fader alone. **Width** is a
+  stereo image's width; **Spread** spreads voices or copies across it; Range is how far a value reaches (the Note
+  Follower's).
+- **Counts and lists:** a count is a plural (`_one`, `_other`), never "1 tracks"; a list of names is `text::joinList()`
+  ("A, B and C"), never a separator of the area's own. Pieces whose number is fixed are one text with its parts, a text
+  for each mix of them where some may be missing (`model-versions` `changes.message`, the piano roll's Quantize name).
+  Only whole pieces of any number are joined otherwise: sentences with a space, and clauses that hold commas themselves
+  with "; " (what a DAWproject left out, the recordings a take lost, the versions or files a check found unreadable, the
+  knobs a version moved in each device).
+- **Units** live only in `units.json` (a unit, a sign, a ratio, a range, sizes in bytes, the dash of no value), read
+  through `units::` and `src/model/base/UnitText.h`; an area keeps none of its own.
+- **One entry for a text said twice:** it lives in the area of the lowest folder that says it (the model's below the
+  window's; in `src/ui/`: theme, components, input, devices, timeline, playlist, pianoroll, audioclip, mixer, browser,
+  project, versions, shell), and the folders above read it from there; texts a folder's own views share are in its
+  area's `shared` block. The words of buttons and choices (OK, Cancel, Close, Done, Delete, None) are `ui-components`
+  `buttons`. The same words for different things stay apart, each noted (a wavetable's "Comb" and the filter's
+  "Comb +"; the Delete command, the Delete tool and a Delete button).
+- **A shown text is never read back:** code doesn't compare, cut, join with punctuation or change the case of a text
+  from this table. It asks the model or the device's description for the fact (an automatic save, a mixer's own
+  control, a kit's name, a line's automation), or shows a whole text of its own for each case (a sentence's first word a
+  capital: its own text). Two uses stay on purpose: what a user types is read against the words the table shows them
+  (a unit typed into a field, `src/model/base/UnitText.h` and `src/ui/components/ValueText.cpp`; a choice typed by its
+  name, `src/model/devices/ParameterHandle.cpp`), and the changes list marks a device added or taken away with "+ " or
+  "- " before its name. Still open: `src/ui/input/CommandUI.cpp` capitalizes the names JUCE gives keys, `describeKey()`
+  in `src/model/notes/Notes.cpp` writes a scale's name in lower case after its root, and `src/ui/browser/Browser.cpp`
+  writes a title in capitals.
+
 ## What the build refuses
 
 `cmake/Strings.cmake` makes each area into a header as Phazite builds. It stops the build, naming the file, the key and
@@ -83,7 +124,7 @@ what is wrong, for:
 - a `{{` or `}}` that isn't a part's, a part's name that is no C++ name or is one of C++'s words, a part named as a text
   of its group or around it, and i18next's other forms: `$t()` (a text inside a text) and a format after a comma
   (`{{value, number}}`);
-- a plural with one form missing, or a part in one form that the other lacks (but `{{count}}`);
+- a plural with one form missing, or a part in its one form that its other form lacks;
 - a note without its text.
 
 A file may begin with a UTF-8 byte order mark, as some editors save one. An area's name is small letters and digits in

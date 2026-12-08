@@ -27,7 +27,9 @@
 #include "ui/playlist/ChordLane.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-mixer.h>
+#include <PhaziteText/ui-playlist.h>
 #include <PhaziteText/units.h>
 
 #include <algorithm>
@@ -86,22 +88,6 @@ namespace
             return beatsText;
 
         return restText.isEmpty() ? barsText : juce::String (words::inspector::place::barsAndBeats (barsText, beatsText));
-    }
-
-    juce::String getModeName (AutomationMode mode)
-    {
-        switch (mode)
-        {
-            case AutomationMode::touch:
-                return words::inspector::texts::touch;
-            case AutomationMode::latch:
-                return words::inspector::texts::latch;
-            case AutomationMode::write:
-                return words::inspector::texts::write;
-            case AutomationMode::read:
-            default:
-                return words::inspector::texts::read;
-        }
     }
 
     // A color, which a click on offers the palette's others.
@@ -317,9 +303,7 @@ namespace
                     return beingRead;
 
                 const auto text = format (value);
-                return highest - lowest > getStep() / 1000.0
-                           ? juce::String (words::inspector::range (text, format (value + highest - lowest)))
-                           : text;
+                return highest - lowest > getStep() / 1000.0 ? juce::String (units::range (text, format (value + highest - lowest))) : text;
             };
 
             valueFromTextFunction = [this] (const juce::String& text)
@@ -610,9 +594,9 @@ namespace
             };
 
             showAsDecibels (volume);
-            volume.setTooltip (words::inspector::tooltips::theTracksVolumeClick);
+            volume.setTooltip (words::shared::volumeTip);
             showAsPan (pan);
-            pan.setTooltip (words::inspector::tooltips::whereTheTrackSits);
+            pan.setTooltip (words::shared::panTip);
 
             instrumentButton.onClick = [this] { instrumentClicked(); };
             effectsButton.setTooltip (words::inspector::tooltips::showsTheTracksEffects);
@@ -629,10 +613,10 @@ namespace
             addSendButton.onClick = [this] { showNewSendMenu (context, track, addSendButton); }; // the returns there are have rows
 
             for (const auto mode : { AutomationMode::read, AutomationMode::touch, AutomationMode::latch, AutomationMode::write })
-                modeBox.addItem (getModeName (mode), (int) mode + 1);
+                modeBox.addItem (getAutomationModeName (mode), (int) mode + 1);
 
             modeBox.setTitle (words::inspector::titles::automationMode);
-            modeBox.setTooltip (words::inspector::tooltips::howMovingTheTracks);
+            modeBox.setTooltip (::phazite::text::ui::playlist::playlistAutomation::header::modeTip);
             modeBox.onChange = [this] { setAutomationMode (context, track, (AutomationMode) (modeBox.getSelectedId() - 1)); };
             lanesButton.setTooltip (words::inspector::tooltips::showsTheTracksAutomation);
             lanesButton.onClick = [this]
@@ -699,14 +683,15 @@ namespace
             // A track others play into says which, as its strip does ("Track, from Lead, Pad").
             const auto comingIn = strip::describeComingIn (channel);
             kindLabel.setText (comingIn.isNotEmpty() ? comingIn : describeKind (channel->kind), juce::dontSendNotification);
-            outputButton.setButtonText (channel->kind == ChannelKind::plainFolder ? juce::String (words::inspector::texts::noSoundOfIts)
-                                        : channel->output.isNotEmpty()            ? channel->output
-                                                                                  : juce::String (words::inspector::texts::master));
+            outputButton.setButtonText (channel->kind == ChannelKind::plainFolder
+                                            ? juce::String (::phazite::text::ui::components::peakBar::readout::noSoundOfItsOwn)
+                                        : channel->output.isNotEmpty() ? channel->output
+                                                                       : juce::String (words::inspector::texts::master));
 
             // A track, a bus or a return chooses where its sound goes; a plain folder has no sound.
             const auto chooses = channel->kind != ChannelKind::plainFolder && canChooseOutput (context, track);
             outputButton.setEnabled (chooses);
-            outputButton.setTooltip (chooses ? words::inspector::tooltips::whereTheSoundGoes : words::inspector::texts::whereTheSoundGoes);
+            outputButton.setTooltip (chooses ? words::inspector::tooltips::whereTheSoundGoes : words::shared::whereTheSoundGoes);
 
             // A track's instrument; or a button that asks for one while the track's notes make no sound.
             const auto instrument = getInstrument (context, track);
@@ -723,7 +708,8 @@ namespace
             for (const auto& effect : effects)
                 names.add (effect.name);
 
-            effectsButton.setButtonText (names.isEmpty() ? juce::String (words::inspector::track::noEffects) : names.joinIntoString (", "));
+            effectsButton.setButtonText (names.isEmpty() ? juce::String (words::inspector::track::noEffects)
+                                                         : juce::String (text::joinList (names)));
             effectsButton.setEnabled (! effects.empty());
 
             modeBox.setSelectedId ((int) getAutomationMode (context, track) + 1, juce::dontSendNotification);
@@ -1499,7 +1485,7 @@ namespace
 
             const auto [lowest, highest] = std::minmax_element (tempos.begin(), tempos.end(),
                                                                 [] (const TempoChange& a, const TempoChange& b) { return a.bpm < b.bpm; });
-            return units::tempo (words::inspector::range (formatTempoValue (lowest->bpm), formatTempoValue (highest->bpm)));
+            return units::tempo (units::range (formatTempoValue (lowest->bpm), formatTempoValue (highest->bpm)));
         }
 
         ProjectContext& context;

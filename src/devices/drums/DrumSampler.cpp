@@ -8,6 +8,7 @@
 #include "devices/dsp/Math.h"
 
 #include <PhaziteText/devices-drumsampler.h>
+#include <PhaziteText/devices-sampler.h>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -26,7 +27,7 @@ namespace
 
     constexpr std::string_view chokeGroups[] = { words::chokeGroups::off, "1", "2", "3", "4", "5", "6", "7", "8" };
     constexpr std::string_view chokeGroupIDs[] = { "Off", "1", "2", "3", "4", "5", "6", "7", "8" }; // the names saved in projects
-    constexpr std::string_view modes[] = { words::modes::oneShot, words::modes::gate };
+    constexpr std::string_view modes[] = { ::phazite::text::devices::sampler::modes::oneShot, words::modes::gate };
     constexpr std::string_view modeIDs[] = { "One Shot", "Gate" }; // the names saved in projects
     constexpr std::string_view filterTypes[] = { words::filterTypes::off, words::filterTypes::lowPass, words::filterTypes::highPass,
                                                  words::filterTypes::bandPass };

@@ -7,7 +7,6 @@
     "off": "Off"
   },
   "modes": {
-    "oneShot": "One Shot",
     "gate": "Gate"
   },
   "filterTypes": {

@@ -40,7 +40,7 @@ The editor groups them as Width, Bass, Sides and Output.
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
 | DC Filter | Off, On | Off | Takes away an offset and what wanders a few hertz at most, at 12 dB an octave below 5 Hz. |
-| Gain | -36 to +36 dB | 0 dB | A gain on what goes out. |
+| Output | -36 to +36 dB | 0 dB | A gain on what goes out. |
 
 It has no Mix parameter: all of what it puts out plays.
 
@@ -89,7 +89,7 @@ A drag across the disc turns the fan's edge as far as the pointer turns around t
 by hand (a press changes nothing, and Escape takes the drag back), as one undo step, and the wheel opens or closes it a
 step at a time. Beside the picture are its parts, in the order the sound goes through them: Width (Width and Spread as
 large knobs) over Bass (Bass Mono and Frequency), then Sides (Balance, Mono, Swap, Flip Left and Flip Right) over Output
-(DC Filter and Gain).
+(DC Filter and Output).
 
 ## Limits
 

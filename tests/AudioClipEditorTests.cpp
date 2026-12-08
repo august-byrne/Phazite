@@ -204,7 +204,7 @@ TEST_CASE ("In the audio clip editor, a double-click along the top pins the audi
 
     // A double-click on it takes it away; one undo brings it back.
     mouse.doubleClick ({ screen.xOf (9.0), stripY });
-    CHECK (screen.describeUndo() == "Undo Remove Warp Marker");
+    CHECK (screen.describeUndo() == "Undo Delete Warp Marker");
     CHECK (markers().size() == 1);
     phazite::undo (*screen.song);
     CHECK (markers().size() == 2);
@@ -433,7 +433,7 @@ TEST_CASE ("In the audio clip editor, a vocal is turned up, pitched, reversed an
 
     // Stretched to the tempo: it follows the song's, from the song's own, and then from the 60 BPM it was sung at, it plays
     // twice as fast.
-    auto* follow = dynamic_cast<juce::Button*> (&screen.find ("Follow tempo"));
+    auto* follow = dynamic_cast<juce::Button*> (&screen.find ("Follow Tempo"));
     REQUIRE (follow != nullptr);
     phazite::test::Mouse followMouse (*follow);
     followMouse.click (follow->getLocalBounds().getCentre());
@@ -508,7 +508,7 @@ TEST_CASE ("The audio clip editor's settings are in its tool row; one that doesn
     // Each in the row, left to right, where the row is wide enough for them all: no More button.
     auto lastRight = 0;
 
-    for (const auto* title : { "Gain", "Normalize", "Pitch", "Fine tuning", "Reverse", "Follow tempo", "Clip tempo" })
+    for (const auto* title : { "Gain", "Normalize", "Pitch", "Fine tuning", "Reverse", "Follow Tempo", "Clip tempo" })
     {
         CAPTURE (title);
         auto& control = screen.find (title);

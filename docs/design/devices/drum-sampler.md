@@ -22,7 +22,7 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 | Pad N Attack | 0 to 200 ms | 0 ms | A fade in from silence. |
 | Pad N Hold | 0 ms to 10 s | 10 s | How long it stays at full level after the attack. At its longest, 10 s, the whole sound plays. |
 | Pad N Decay | 1 ms to 5 s | 200 ms | The time it takes to fall to silence (-60 dB) after the hold, or, gated, after the note's end. |
-| Pad N Mode | One Shot, Gate | One Shot | One Shot plays on however short the note; Gate starts the decay at the note's end. |
+| Pad N Mode | One-Shot, Gate | One-Shot | One-Shot plays on however short the note; Gate starts the decay at the note's end. |
 
 ### Pad
 

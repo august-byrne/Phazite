@@ -252,7 +252,7 @@ namespace
             if (! longer.isEmpty())
                 reportProblem (
                     context, words::audioWork::quantizedFirstMinutes ((int) (Transients::longestSeconds / 60.0)),
-                    words::audioWork::longerThan (longer.size(), longer.joinIntoString (", "), (int) (Transients::longestSeconds / 60.0)));
+                    words::audioWork::longerThan (longer.size(), text::joinList (longer), (int) (Transients::longestSeconds / 60.0)));
         }
 
     private:
@@ -526,13 +526,13 @@ void moveWarpMarker (ProjectContext& context, ClipID id, double time, BeatPositi
 
 void removeWarpMarker (ProjectContext& context, ClipID id, double time)
 {
-    changeClip (context, id, words::steps::removeWarpMarker, [id, time] (Song& song) { removeWarpMarker (song, id, time); });
+    changeClip (context, id, words::steps::deleteWarpMarker, [id, time] (Song& song) { removeWarpMarker (song, id, time); });
 }
 
 void removeWarpMarkers (ProjectContext& context, ClipID id)
 {
     if (! getWarpMarkers (context, id).empty())
-        changeClip (context, id, words::steps::removeWarpMarkers, [id] (Song& song) { removeWarpMarkers (song, id); });
+        changeClip (context, id, words::steps::deleteWarpMarkers, [id] (Song& song) { removeWarpMarkers (song, id); });
 }
 
 std::optional<std::vector<WarpMarker>> getTransients (const ProjectContext& context, ClipID id)

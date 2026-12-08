@@ -254,7 +254,7 @@ juce::String DynamicsCurve::describeRatio (int point) const
         return units::ratio (juce::String (ratio, 1));
 
     if (const auto expansion = out / in; expansion <= gateRatio)
-        return words::dynamicsCurve::levels::expansion (juce::String (expansion, 1));
+        return units::expansion (juce::String (expansion, 1));
 
     return words::dynamicsCurve::texts::gate;
 }

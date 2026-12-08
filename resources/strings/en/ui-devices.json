@@ -1,7 +1,7 @@
 {
   "ageEditor": {
     "texts": {
-      "theRecordTurningAt": "The record turning at its speed, as far off its centre as its wow swings it, with a speck where each crackle comes; beside it, the pitch it played over the last three seconds; under them, the band the player keeps. Drag up or down for the wow and turn the wheel for its rate; drag the band's ends for its low and high cut.",
+      "theRecordTurningAt": "The record turning at its speed, as far off its center as its wow swings it, with a speck where each crackle comes; beside it, the pitch it played over the last three seconds; under them, the band the player keeps. Drag up or down for the wow and turn the wheel for its rate; drag the band's ends for its low and high cut.",
       "theTapesTwoReels": "The tape's two reels turning at the wow's rate, the tape running between them over the head, its line breaking where a dropout comes; beside them, the pitch it played over the last three seconds; under them, the band the machine keeps. Drag up or down for the wow and turn the wheel for its rate; drag the band's ends for its low and high cut.",
       "recordATurntablesWarp": "Record: a turntable's warp and wow, the groove's distortion of the loud highs, and its surface's hiss and crackle",
       "tapeATapeMachines": "Tape: a tape machine's drift and flutter, its saturation and head bump, and its hiss and dropouts",
@@ -20,21 +20,19 @@
       "tape": "Tape",
       "record": "Record"
     },
-    "readouts_note": "The pictures' corners: {{value}} is the turntable's speed in turns a minute (\"33\"), {{cents}} a pitch in cents (\"+3.2 ct\"), {{range}} how far the pitch wavers either way.",
+    "readouts_note": "The pictures' corners: {{cents}} is a pitch in cents (\"+3.2 ct\").",
     "readouts": {
-      "rpm": "{{value}} rpm",
-      "pitch": "Pitch {{cents}}",
-      "plusOrMinus": "±{{range}}"
+      "pitch": "Pitch {{cents}}"
     }
   },
   "compressorEditor": {
     "texts": {
-      "cleanHearsEachPeak": "Clean: hears each peak and turns it as the curve says, with no colour of its own",
+      "cleanHearsEachPeak": "Clean: hears each peak and turns it as the curve says, with no color of its own",
       "vcaHearsTheAverage": "VCA: hears the average level, so short peaks pass through: punchy, for drums and buses",
       "fetHearsEachPeak": "FET: hears each peak, and adds odd harmonics the harder it turns down: aggressive, for drums and vocals",
       "optoHearsTheAverage": "Opto: hears the average and lets go fast at first, then slowly, the longer it held the slower: smooth, for vocals and bass",
       "tubeHearsTheAverage": "Tube: hears the average, and adds even harmonics the harder it turns down: warm glue for a mix",
-      "compressTurnsTheSound": "Compress: turns the sound down (or up) as its curve says, in its character's colour, by its own level or by the track its sidechain listens to",
+      "compressTurnsTheSound": "Compress: turns the sound down (or up) as its curve says, in its character's color, by its own level or by the track its sidechain listens to",
       "duckTurnsTheSound": "Duck: turns the sound down while another track plays, the one its sidechain listens to (a kick, for sidechain pumping), by its threshold, depth, attack, hold and release",
       "transientTurnsEachHits": "Transient: turns each hit's attack and what follows it up or down, whatever the level of the sound",
       "autoText": "Auto",
@@ -120,8 +118,6 @@
     "parameters": "Parameters {{first}} to {{last}}"
   },
   "deviceGraph": {
-    "range_note": "A range of a picture's values, from the lowest to the highest (\"120 Hz to 8.5 kHz\").",
-    "range": "{{low}} to {{high}}",
     "labelledValue_note": "One of the values a handle of a picture reads, after the name they share, which leads: {{name}} is the rest of its name (\"Low\"), {{value}} its value with its unit (\"120 Hz\").",
     "labelledValue": "{{name}} {{value}}",
     "handleKeys_note": "What the hint bar adds, after what a picture's handle under the pointer is, of the keys and the mouse there, kept short: the bar is one line. {{wheel}} is the name of what the wheel turns.",
@@ -282,12 +278,11 @@
       "smoothAllPoints": "Smooth All Points",
       "resetCurve": "Reset Curve"
     },
-    "levels_note": "A point's levels on the curve. {{in}} and {{out}} are levels with their unit (\"-18.0 dB\"), or silence; silence is shown, and typed back (in any case, as are the words of silenceTyped: lower case, a comma after each, read, never shown). {{value}} is an expansion's ratio, out to in (\"1:2.0\").",
+    "levels_note": "A point's levels on the curve. {{in}} and {{out}} are levels with their unit (\"-18.0 dB\"), or silence; silence is shown, and typed back (in any case, as are the words of silenceTyped: lower case, a comma after each, read, never shown).",
     "levels": {
       "inAndOut": "In {{in}}, Out {{out}}",
       "silence": "silence",
-      "silenceTyped": "-inf, inf",
-      "expansion": "1:{{value}}"
+      "silenceTyped": "-inf, inf"
     },
     "refusals_note": "What a point's typed levels say when they can't be read, in a bubble over the field: {{newLine}} is where its line breaks, {{typed}} what was typed, {{silence}} the word silence as shown.",
     "refusals": {
@@ -454,8 +449,6 @@
       "several": "operators {{list}}",
       "arrow": "→"
     },
-    "ratio_note": "An operator's ratio as its field shows it: {{value}} is the multiple (\"2\", \"0.5\").",
-    "ratio": "×{{value}}",
     "algorithm_note": "The algorithm's picture. {{number}} is the algorithm's number from 1, {{name}} its name, {{uses}} what it is good for (one of algorithmUses).",
     "algorithm": {
       "description": "Algorithm {{number}} of 8, {{name}}: {{uses}}. Click to see all eight, or step through them with the arrow keys.",
@@ -481,7 +474,7 @@
       "modulatorRatio": "Which overtones operator {{number}} adds to {{bent}}: 1 gives a saw-like tone, 2 a hollow, square-like one, higher ones brighter",
       "fine": "Moves operator {{number}}'s ratio between its steps, out of tune with the note: bells, metal and chimes",
       "frequency": "Operator {{number}}'s fixed frequency, the same for every note",
-      "feedback": "Feeds operator {{number}}'s wave back into itself: to the right toward a saw (every harmonic), to the left toward a square (odd harmonics only), each brightest at 50 % (the DX7's feedback 6); further, rougher, toward noise at 100 % (its 7)",
+      "feedback": "Feeds operator {{number}}'s wave back into itself: to the right toward a saw (every harmonic), to the left toward a square (odd harmonics only), each brightest at 50% (the DX7's feedback 6); further, rougher, toward noise at 100% (its 7)",
       "startPhase": "Where in its wave operator {{number}} starts each note, while Phase (under Voice) is Reset: 180 degrees turns a sine or a triangle upside down. What the operators make together depends on where each starts against the others",
       "detune": "Pulls operator {{number}} a few cents off its ratio: two operators a little apart beat, as a chorus does",
       "carrierVelocity": "How much a harder note makes operator {{number}} louder",
@@ -495,14 +488,18 @@
     }
   },
   "levelHistoryView": {
-    "lineTooltip_note": "The line a drag moves on the history (a threshold, a ceiling). {{line}} is its name in a sentence (\"ceiling\").",
-    "lineTooltip": "Drag up or down to move the {{line}} (Shift in fine steps); double-click to put it back; right-click for its menu",
-    "descriptions_note": "What a screen reader hears of a level history: what it shows, then, where it has a line to drag, how. {{key}} is the name of what a ducker listens to, {{shown}} one of the three before, {{line}} the line's name in a sentence.",
+    "lineTooltips_note": "The line a drag moves on the history, by which it is: a compressor's threshold, a limiter's ceiling.",
+    "lineTooltips": {
+      "threshold": "Drag up or down to move the threshold (Shift in fine steps); double-click to put it back; right-click for its menu",
+      "ceiling": "Drag up or down to move the ceiling (Shift in fine steps); double-click to put it back; right-click for its menu"
+    },
+    "descriptions_note": "What a screen reader hears of a level history: what it shows, then, where it has a line to drag, how, by which line it is. {{key}} is the name of what a ducker listens to, {{shown}} one of the three before.",
     "descriptions": {
-      "ducking": "The last two bars: how loud the sound came in (pale) and went out (over it, each duck a dip under what came in), and {{key}}, what it listens to, as a line in its colour, with a faint line at each beat and a stronger one at each bar.",
+      "ducking": "The last two bars: how loud the sound came in (pale) and went out (over it, each duck a dip under what came in), and {{key}}, what it listens to, as a line in its color, with a faint line at each beat and a stronger one at each bar.",
       "turnedUpOrDown": "The last two bars: how loud the sound came in (pale) and went out, and how far it was turned up or down (a line above or below the middle), with a faint line at each beat and a stronger one at each bar.",
       "turnedDown": "The last two bars: how loud the sound came in (pale) and went out, and how far it was turned down (red, from the top), with a faint line at each beat and a stronger one at each bar.",
-      "withLine": "{{shown}} Drag the {{line}}'s line up or down to move it."
+      "withThreshold": "{{shown}} Drag the threshold's line up or down to move it.",
+      "withCeiling": "{{shown}} Drag the ceiling's line up or down to move it."
     },
     "lineReading_note": "The level a line of the history stands at, beside it: {{line}} is its name as shown (\"Threshold\"), {{level}} its level with its unit (\"-18 dB\").",
     "lineReading": "{{line}} {{level}}"
@@ -595,7 +592,7 @@
       "band": "Band"
     },
     "descriptions": {
-      "theLastSecondsOf": "The last seconds of the selected band: what comes in, what goes out, what its compressor hears (the sidechain, in its track's colour and named, while the band's Sidechain is on) and its gain, scrolling; a click pauses it.",
+      "theLastSecondsOf": "The last seconds of the selected band: what comes in, what goes out, what its compressor hears (the sidechain, in its track's color and named, while the band's Sidechain is on) and its gain, scrolling; a click pauses it.",
       "theLowMidAnd": "The low, mid and high bands across the spectrum, each as high as its level, with the spectrum of what the multiband plays over them: drag a crossover, or the low cut's edge at the left, left or right; drag a band up or down for its level (Shift in fine steps); click a band to show its curve and controls; double-click to put one back where it started; right-click one for its menu. The crossovers' slopes are in its top corners."
     },
     "texts": {
@@ -703,12 +700,18 @@
     }
   },
   "parameterControls": {
-    "ranges_note": "What a control ranges over and where it starts, in its description: {{choices}} its choices' names, joined with commas, {{first}} the one it starts at, {{low}} and {{high}} its lowest and highest values, {{first}} where it starts. The first letter is made a capital where it begins a sentence.",
+    "ranges_note": "What a control ranges over and where it starts, in its description: {{choices}} its choices' names, as a list (\"A, B and C\"), {{low}} and {{high}} its lowest and highest values, {{first}} the choice or the value it starts at. Inside a sentence, after the control's name; rangesAsSentence where it begins one.",
     "ranges": {
       "choicesFirst": "{{choices}}, {{first}} at first",
       "onAtFirst": "on or off, on at first",
       "offAtFirst": "on or off, off at first",
       "number": "from {{low}} to {{high}}, {{first}} at first. Drag up or down, or click it and type a value; double-click for where it started, or right-click to automate or modulate it"
+    },
+    "rangesAsSentence_note": "The same, as a sentence of its own after what the control does: its first word a capital.",
+    "rangesAsSentence": {
+      "onAtFirst": "On or off, on at first",
+      "offAtFirst": "On or off, off at first",
+      "number": "From {{low}} to {{high}}, {{first}} at first. Drag up or down, or click it and type a value; double-click for where it started, or right-click to automate or modulate it"
     },
     "described_note": "A control's description: {{name}} is its name, {{range}} what it ranges over (ranges), {{does}} what it does.",
     "described": "{{name}}: {{range}}",
@@ -828,11 +831,6 @@
       "loadSoundFile": "Load Sound File...",
       "findRootKey": "Find Root Key"
     },
-    "kits_note": "The drum kits of the sounds that come with the sampler, in its menu. {{name}} is what the kit's sounds' names start with (\"808\").",
-    "kits": {
-      "defaultKit": "Default Kit",
-      "kit": "{{name}} Kit"
-    },
     "reversed_note": "The sound's corner: {{length}} is its length in seconds (\"1.25 s\"), {{note}} its root key (\"C3\").",
     "reversed": "Reversed  {{length}}",
     "root": "Root {{note}}",
@@ -850,14 +848,12 @@
       "theseRecordingsArentWhere": "These recordings aren't where the instrument says, from its folder:"
     },
     "none": "Choose an SFZ file, or drag one here",
-    "choose": "Choose an SFZ File...",
     "chooseTip": "Chooses an instrument's SFZ file for the sampler to play",
     "reload": "Reload",
     "reloadTip": "Reads the instrument's files again, as they are now on the disk",
     "leftOutTip": "Lists what the instrument says that Phazite leaves out, and why",
     "copy": "Copy",
     "copyTip": "Copies the list, to paste into a message or a note",
-    "close": "Close",
     "closeTip": "Closes the list and shows the instrument's map again",
     "cardTitle": "What the instrument left out",
     "cardTip": "What the instrument says that Phazite leaves out, by why; select it to copy a part",
@@ -872,12 +868,6 @@
     "filesRead_note": "The loading bar's text: {{done}} is how many of the instrument's files were read, {{all}} how many it has, each with thousands' commas (\"1,204\").",
     "filesRead_one": "{{done}} of {{all}} file read",
     "filesRead_other": "{{done}} of {{all}} files read",
-    "bytes_note": "How much memory an instrument's recordings take: {{value}} is a number (\"310\", \"0.5\", \"1.2\").",
-    "bytes": {
-      "gigabytes": "{{value}} GB",
-      "megabytes": "{{value}} MB",
-      "kilobytes": "{{value}} KB"
-    },
     "counts_note": "What an instrument holds, counted. {{number}} is the count with thousands' commas (\"1,204\").",
     "counts": {
       "regions_one": "{{number}} region",
@@ -898,7 +888,7 @@
       "layout": "{{regions}} on {{keys}} in {{layers}}",
       "withReleases": "{{spread}}, {{releases}}"
     },
-    "leftOut_note": "The line of what an instrument left out, each counted with thousands' commas in {{number}}, joined with commas: \"3 settings not read, 12 regions left out, 2 files not found\".",
+    "leftOut_note": "The line of what an instrument left out, each counted with thousands' commas in {{number}}, as a list: \"3 settings not read, 12 regions left out and 2 files not found\".",
     "leftOut": {
       "settings_one": "{{number}} setting not read",
       "settings_other": "{{number}} settings not read",
@@ -949,9 +939,7 @@
       "tooLarge": "it's too large to read",
       "notText": "it isn't text (it may be another kind of file, or text saved as UTF-16)",
       "includeRefused": "it includes \"{{file}}\", a path Phazite doesn't follow",
-      "aFileRefused": "it includes a file by a path Phazite doesn't follow",
       "includeMissing": "it includes \"{{file}}\", which isn't there",
-      "fileMissing": "the file isn't there",
       "includeLoopThrough": "it includes itself, through \"{{file}}\"",
       "includeLoop": "it includes itself",
       "includesTooDeep": "its files include each other more than {{depth}} deep",
@@ -991,7 +979,7 @@
       "theSpectrumOfWhat": "The spectrum of what comes in, pale, and of what goes out, with the band lit between From and To: only the band goes into the curve. Drag either edge sideways.",
       "listen": "Listen",
       "drive": "Drive",
-      "colour": "Colour",
+      "colour": "Color",
       "band": "Band",
       "quality": "Quality",
       "saturation": "Saturation",
@@ -1047,7 +1035,6 @@
       "flipRight": "Flip Right",
       "output": "Output",
       "dcFilter": "DC Filter",
-      "gain": "Gain",
       "image": "Image"
     },
     "readouts_note": "The picture's corner: {{amount}} is the width as a percentage (\"120%\").",
@@ -1084,8 +1071,6 @@
       "drive": "Drive",
       "driven": "Driven",
       "filter": "Filter",
-      "cleanTheFilterIs": "Clean: the filter is linear, and the drive saturates what goes into it, giving back the gain it adds",
-      "drivenTheDrivePushes": "Driven: the drive pushes the sound into the filter's loop, where its resonance saturates: louder and thicker as it is driven, and singing on its own at the top of the Resonance (low-pass, high-pass, band-pass and notch)",
       "rate": "Rate",
       "sync": "Sync",
       "division": "Division",
@@ -1206,14 +1191,13 @@
       "reference": "Reference",
       "mute": "Mute"
     },
-    "pitch_note": "What the tuner says of the pitch it hears: {{note}} is the note's name with its octave (\"A4\"), {{count}} how many cents it is off; none is the dash it shows where there is no pitch.",
+    "pitch_note": "What the tuner says of the pitch it hears: {{note}} is the note's name with its octave (\"A4\"), {{count}} how many cents it is off.",
     "pitch": {
       "inTune": "{{note}}, in tune",
       "flat_one": "{{note}}, {{count}} cent flat",
       "flat_other": "{{note}}, {{count}} cents flat",
       "sharp_one": "{{note}}, {{count}} cent sharp",
-      "sharp_other": "{{note}}, {{count}} cents sharp",
-      "none": "—"
+      "sharp_other": "{{note}}, {{count}} cents sharp"
     }
   },
   "vocoderEditor": {
@@ -1254,8 +1238,10 @@
     },
     "readouts_note": "The bands' corner: {{count}} how many bands, {{low}} and {{high}} the lowest and the highest frequencies (\"120 Hz\"), {{formant}} the formant's shift in semitones (\"+2.0 st\").",
     "readouts": {
-      "bands": "{{count}} bands  {{low}} to {{high}}",
-      "bandsAndFormant": "{{count}} bands  {{low}} to {{high}}  Formant {{formant}}"
+      "bands_one": "{{count}} band  {{low}} to {{high}}",
+      "bands_other": "{{count}} bands  {{low}} to {{high}}",
+      "bandsAndFormant_one": "{{count}} band  {{low}} to {{high}}  Formant {{formant}}",
+      "bandsAndFormant_other": "{{count}} bands  {{low}} to {{high}}  Formant {{formant}}"
     }
   }
 }

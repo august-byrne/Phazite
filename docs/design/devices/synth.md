@@ -109,7 +109,7 @@ Eight rows, each a slot: its source, its target and its amount.
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Mod 1 to 8 Source | None, Envelope 2, Envelope 3, LFO 1, LFO 2, Velocity, Note, Mod Wheel, Random, Drift | Envelope 2 for Mod 1, None for the others | What moves the target. Note is the key around middle C; Random is a value drawn for each note; Drift is a slow wander of each voice's own for each slot, from -1 to 1. |
-| Mod 1 to 8 Target | None, Osc 1 Position, Osc 1 Warp, Osc 1 Pitch, Osc 1 Level, Osc 2 Position, Osc 2 Warp, Osc 2 Pitch, Osc 2 Level, Pitch, Sub Level, Noise Level, Cutoff, Resonance, Volume, Pan, Unison Detune, Mod 1 Amount to Mod 8 Amount | Cutoff for Mod 1, None for the others | What is moved. Pitch is both oscillators' and the sub's. Mod N Amount is another slot's amount: a slot's own is shown in its list but can't be chosen. |
+| Mod 1 to 8 Target | None, Osc 1 Position, Osc 1 Warp, Osc 1 Pitch, Osc 1 Level, Osc 2 Position, Osc 2 Warp, Osc 2 Pitch, Osc 2 Level, Pitch, Sub Level, Noise Level, Cutoff, Resonance, Level, Pan, Unison Detune, Mod 1 Amount to Mod 8 Amount | Cutoff for Mod 1, None for the others | What is moved. Pitch is both oscillators' and the sub's. Mod N Amount is another slot's amount: a slot's own is shown in its list but can't be chosen. |
 | Mod 1 to 8 Amount | -100 to +100 % | 25 % for Mod 1, 0 % for the others | How far. At 100 % a slot moves a position, a warp amount, a level, the resonance or another slot's amount across its whole range, a pitch by 24 semitones, the cutoff by eight octaves, the unison detune by 100 cents, the volume from silence to twice as loud and the pan all the way to a side. |
 
 A new synth's first slot is Envelope 2 on the cutoff at 25 % (two octaves), so it starts as a saw that opens with each
@@ -284,7 +284,7 @@ it (`tests/SynthTests.cpp`, the loudest component off the note's and the LFO's g
 
 | The LFO on | Stepping | Gliding |
 |---|---|---|
-| Volume | -46.7 dB | -87.4 dB |
+| Level | -46.7 dB | -87.4 dB |
 | Pan | -49.5 dB | -90.2 dB |
 | Pitch | -63.4 dB | -94.6 dB |
 | Osc 1 Level | -45.0 dB | -77.2 dB |
@@ -433,7 +433,7 @@ over Voice; Unison and Modulation.
   quiet sound with the word "Driven" in its readout. A dot sits at the cutoff, as high as the resonance: dragging it sets
   both, as one undo step. The Character's two buttons, Clean and Driven, follow the Drive.
 - **The matrix on the knobs.** Each knob a slot can move (the oscillators' Position, Warp Amount, Pitch and Level, the
-  sub's and the noise's levels, Cutoff, Resonance, Level for Volume, Unison Detune, and the slots' own amounts; Pitch
+  sub's and the noise's levels, Cutoff, Resonance, Level, Unison Detune, and the slots' own amounts; Pitch
   moves both oscillators' Pitch knobs; Pan has no knob) shows a dashed ring, in the modulation colour of a modulator's
   ring, just inside where a track's modulators draw their solid one, so that both read, over the range the slots on it
   move it: the sum of the slots, each by its amount over its source's range (the envelopes, velocity, the mod wheel and
@@ -488,7 +488,7 @@ Ten minutes, on a track of its own, in a `windows-profile` build. Hand checks E5
 | What to play | The setting | Listen for |
 | --- | --- | --- |
 | A held chord, C3 E3 G3, then one note at a time | A new Synth, at its defaults | Each note opens and settles (Envelope 2 on the cutoff) with no click at its start or its end |
-| A sine held at B5 (about 1 kHz): the test tone | Basic Shapes at Position 0; LFO 1 at 20 Hz (Sync off) in a slot on Volume at 100 %, then on Pitch | A tremolo, then a vibrato, with no buzz under the note (-87 and -95 dB in `tests/SynthTests.cpp`) |
+| A sine held at B5 (about 1 kHz): the test tone | Basic Shapes at Position 0; LFO 1 at 20 Hz (Sync off) in a slot on Level at 100 %, then on Pitch | A tremolo, then a vibrato, with no buzz under the note (-87 and -95 dB in `tests/SynthTests.cpp`) |
 | A saw from A6 up to C8 | Basic Shapes, Position 67 %, unison 1 | The high notes clean, no whistle that moves against the melody (over 90 dB under in `tests/AntialiasingTests.cpp`) |
 | A line of sixteenths in C2 | `Synth/Bass/Acid Line`; turn Resonance up to 100 %, then switch Character between Clean and Driven on a held note | The squelch turns into a scream without a jump in level; the switch has no dip and no ping |
 | A slow melody over two octaves | `Synth/Lead/Singing Filter` | The filter's sung pitch is right on every key (within a fifth of a cent from C2 to C7, the page's Filter Character) and its vibrato fades in |

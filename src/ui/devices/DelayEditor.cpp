@@ -601,8 +601,8 @@ private:
         }
 
         graph::paintReadout (g, p, area,
-                             words::deviceGraph::range (graph::formatFrequency (parameters[Delay::lowCut].getValue()),
-                                                        graph::formatFrequency (parameters[Delay::highCut].getValue())),
+                             units::range (graph::formatFrequency (parameters[Delay::lowCut].getValue()),
+                                           graph::formatFrequency (parameters[Delay::highCut].getValue())),
                              juce::Justification::centred);
     }
 

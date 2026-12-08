@@ -55,7 +55,7 @@ juce::StringArray describeKeyShare (const CommandBridge& commands, const KeyDisp
 
         if (! losing.isEmpty())
         {
-            const auto losers = losing.joinIntoString (", ");
+            const juce::String losers (text::joinList (losing));
 
             if (asDigit)
                 lines.add (words::keyShares::shares::losesAsDigit (losing.size(), losers, digitKey, command->name));
@@ -72,7 +72,7 @@ juce::StringArray describeKeyShare (const CommandBridge& commands, const KeyDisp
         for (const auto* other : others)
             names.add (other->name);
 
-        lines.add (words::keyShares::shares::others (others.size(), names.joinIntoString (", ")));
+        lines.add (words::keyShares::shares::others (others.size(), text::joinList (names)));
 
         // Which runs, as KeyDispatcher::findCommandForKey() picks one: the enabled command of the highest priority, and of
         // those with the same, the one registered first.

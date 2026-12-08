@@ -289,9 +289,9 @@ TEST_CASE ("A theme's token file with a mistake is refused, saying what is wrong
                BadColour { R"({ "colorSpace": "srgb", "components": [1, "0", 0] })", "from 0 to 1" },
                BadColour { R"({ "colorSpace": "srgb", "components": [1, 0, 0], "alpha": 2 })", "alpha" },
                BadColour { R"({ "colorSpace": "srgb", "components": [1, 0, 0], "hex": "#00ff00" })",
-                           "isn't the colour its components give, #ff0000" },
-               BadColour { R"("#ff0000")", "an alias of another colour" }, BadColour { R"(12)", "is an object" },
-               BadColour { R"("{palette.sparkle}")", "names no colour" }, BadColour { R"("{palette.accent}")", "goes round" } })
+                           "isn't the color its components give, #ff0000" },
+               BadColour { R"("#ff0000")", "an alias of another color" }, BadColour { R"(12)", "is an object" },
+               BadColour { R"("{palette.sparkle}")", "names no color" }, BadColour { R"("{palette.accent}")", "goes round" } })
         {
             CAPTURE (bad.value);
             const auto text = writeThemeText ({ { "palette.accent", bad.value } });

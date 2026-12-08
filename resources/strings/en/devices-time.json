@@ -39,8 +39,6 @@
     "tapeStop": "Tape Stop"
   },
   "everyChoices": {
-    "off": "Off",
-    "bar1": "1 bar",
-    "bars2": "2 bars"
+    "off": "Off"
   }
 }

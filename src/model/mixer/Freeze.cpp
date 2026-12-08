@@ -37,6 +37,7 @@
 
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/model-mixer.h>
+#include <PhaziteText/model-playback.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
@@ -1127,7 +1128,7 @@ namespace
         juce::Result use (const juce::File& file) override
         {
             if (! file.moveFileTo (target))
-                return juce::Result::fail (words::freezing::couldntWrite (target.getFullPathName()));
+                return juce::Result::fail (::phazite::text::model::playback::renders::couldntWrite (target.getFullPathName()));
 
             const auto length = getFileSeconds (target);
 
@@ -1357,7 +1358,7 @@ namespace
         {
             for (const auto& file : files)
                 if (! file.rendered.moveFileTo (file.target))
-                    return juce::Result::fail (words::freezing::couldntWrite (file.target.getFullPathName()));
+                    return juce::Result::fail (::phazite::text::model::playback::renders::couldntWrite (file.target.getFullPathName()));
 
             joinParts (context, *song, parts,
                        [this] (TrackID track)

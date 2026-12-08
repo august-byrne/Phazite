@@ -22,6 +22,7 @@
 
 #include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-versions.h>
+#include <PhaziteText/units.h>
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
@@ -98,7 +99,7 @@ namespace
 
     juce::String describeValue (float value)
     {
-        return words::percent (roundToNearestInt (value * 100.0f)); // a plug-in's value, which may be no number
+        return ::phazite::text::units::percent (roundToNearestInt (value * 100.0f)); // a plug-in's value, which may be no number
     }
 
     // The knobs of a plug-in that moved, by their names: "Cutoff 40% → 55%", and how many more; nothing for none, or
@@ -139,6 +140,12 @@ juce::int64 countElementsCompared()
 juce::int64 countElementsComparedOnMessageThread()
 {
     return elementsComparedOnMessageThread.load();
+}
+
+void nameAutomation (SongChange& change)
+{
+    if (! std::exchange (change.automationChanged, true))
+        change.what.add (words::automation);
 }
 
 juce::String describeNumberedOtherwise (const juce::String& version)
@@ -196,19 +203,24 @@ juce::String summarise (const std::vector<SongChange>& changes)
         return juce::String (text::joinList (names));
     };
 
-    juce::StringArray parts;
+    namespace message = words::message;
+    const auto adds = ! added.isEmpty(), updates = ! updated.isEmpty(), removes = ! removed.isEmpty();
 
-    if (! added.isEmpty())
-        parts.add (words::add (list (added)));
+    if (adds && updates && removes)
+        return message::addUpdateRemove (list (added), list (updated), list (removed));
 
-    if (! updated.isEmpty())
-        parts.add (words::update (list (updated)));
+    if (adds && updates)
+        return message::addUpdate (list (added), list (updated));
 
-    if (! removed.isEmpty())
-        parts.add (words::remove (list (removed)));
+    if (adds && removes)
+        return message::addRemove (list (added), list (removed));
 
-    const auto message = parts.joinIntoString ("; ");
-    return message.substring (0, 1).toUpperCase() + message.substring (1);
+    if (updates && removes)
+        return message::updateRemove (list (updated), list (removed));
+
+    return adds      ? juce::String (message::add (list (added)))
+           : updates ? juce::String (message::update (list (updated)))
+                     : juce::String (message::remove (list (removed)));
 }
 
 //==============================================================================
@@ -588,7 +600,9 @@ namespace
                         continue;
 
                     if (const auto knobs = describeMovedIn (state, item, values); knobs.isNotEmpty())
-                        moved.add (value->form == DeviceValue::Form::container ? knobs : getDeviceName (*value) + ": " + knobs);
+                        moved.add (value->form == DeviceValue::Form::container
+                                       ? knobs
+                                       : juce::String (words::device::moved (getDeviceName (*value), knobs)));
                 }
             }
         }
@@ -638,17 +652,15 @@ namespace
                 continue;
 
             // An update of the plug-in that made its state, then the knobs that moved.
-            juce::StringArray details;
             const auto versionThen = getPluginVersion (pair.before, *then.find (item.second));
             const auto versionNow = getPluginVersion (pair.after, device);
+            const auto name = getDeviceName (device);
 
             if (versionThen.isNotEmpty() && versionNow.isNotEmpty() && versionThen != versionNow)
-                details.add (words::updatedPlugin (versionThen, versionNow));
-
-            if (moved.isNotEmpty())
-                details.add (moved);
-
-            what.add (getDeviceName (device) + (details.isEmpty() ? juce::String() : ": " + details.joinIntoString ("; ")));
+                what.add (moved.isEmpty() ? juce::String (words::device::updated (name, versionThen, versionNow))
+                                          : juce::String (words::device::updatedAndMoved (name, versionThen, versionNow, moved)));
+            else
+                what.add (moved.isEmpty() ? name : juce::String (words::device::moved (name, moved)));
         }
 
         for (const auto& item : itemsThen)
@@ -1150,7 +1162,7 @@ std::vector<SongChange> findChanges (const SongState& before, const SongState& a
     const auto add = [&changes, &touchesAutomation] (SongChange change, TrackID id, bool master)
     {
         if (change.kind == SongChange::Kind::changed && touchesAutomation (id, master))
-            change.what.add (words::automation);
+            nameAutomation (change);
 
         if (change.kind != SongChange::Kind::changed || ! change.what.isEmpty())
             changes.push_back (std::move (change));

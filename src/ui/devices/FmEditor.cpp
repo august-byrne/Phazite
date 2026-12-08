@@ -1080,11 +1080,14 @@ public:
         fine = &make (Field::fine, {}, ParameterStrip::Look::field);
         frequency = &make (Field::frequency, words::fmEditor::texts::hz, ParameterStrip::Look::field);
         ratio->textFromValueFunction = [] (double value)
-        { return juce::String (words::fmEditor::ratio (juce::String (value, juce::exactlyEqual (value, std::round (value)) ? 0 : 1))); };
+        { return juce::String (units::multiple (juce::String (value, juce::exactlyEqual (value, std::round (value)) ? 0 : 1))); };
         fine->textFromValueFunction = [] (double value)
         { return (value > 0.0 ? "+." : ".") + juce::String (juce::roundToInt (value * 100.0)).paddedLeft ('0', 2); };
         frequency->textFromValueFunction = [] (double value)
-        { return value >= 1000.0 ? juce::String (value / 1000.0, 2) + "k" : juce::String (value, value < 100.0 ? 1 : 0); };
+        {
+            return value >= 1000.0 ? juce::String (units::kilohertzShort (juce::String (value / 1000.0, 2)))
+                                   : juce::String (value, value < 100.0 ? 1 : 0);
+        };
 
         for (auto* strip : { level, ratio, fine, frequency })
             content.addAndMakeVisible (*strip);

@@ -34,22 +34,6 @@ namespace
     // A line narrower than this has no bend handle: in its middle, the handle would be within reach of its points.
     constexpr float minimumBendWidth = 3.0f * LaneTint::grabDistance;
 
-    juce::String getModeName (AutomationMode mode)
-    {
-        switch (mode)
-        {
-            case AutomationMode::touch:
-                return words::modes::touch;
-            case AutomationMode::latch:
-                return words::modes::latch;
-            case AutomationMode::write:
-                return words::modes::write;
-            case AutomationMode::read:
-            default:
-                return words::modes::read;
-        }
-    }
-
     juce::String getShapeName (AutomationShape shape)
     {
         switch (shape)
@@ -94,7 +78,7 @@ namespace
     // The lanes' names in menus and headers: "Volume", or "Synth: Cutoff" for a device's.
     juce::String describeTarget (const AutomationTarget& target)
     {
-        return target.deviceName == "Mixer" ? target.name : juce::String (words::target (target.deviceName, target.name));
+        return target.mixerControl ? target.name : juce::String (words::target (target.deviceName, target.name));
     }
 
     // Where a position along the parameter's control's travel is in a lane's curve area, from the bottom up: evenly, so that
@@ -1276,8 +1260,8 @@ void Playlist::AutomationLaneHeader::update (const TrackRow& shown, const LaneRo
     setTitle (words::header::laneTitle (name));
 
     const auto mode = getAutomationMode (playlist.context, track);
-    modeButton.setButtonText (getModeName (mode));
-    modeButton.setTitle (words::header::modeTitle (getModeName (mode)));
+    modeButton.setButtonText (getAutomationModeName (mode));
+    modeButton.setTitle (words::header::modeTitle (getAutomationModeName (mode)));
     updateColours();
     resized();
     repaint();
@@ -1472,7 +1456,7 @@ void Playlist::AutomationLaneHeader::showModeMenu()
     const auto current = getAutomationMode (projectContext, id);
 
     for (const auto mode : { AutomationMode::read, AutomationMode::touch, AutomationMode::latch, AutomationMode::write })
-        menu.addItem (juce::PopupMenu::Item (getModeName (mode))
+        menu.addItem (juce::PopupMenu::Item (getAutomationModeName (mode))
                           .setTicked (mode == current)
                           .setAction ([&projectContext, id, mode] { setAutomationMode (projectContext, id, mode); }));
 
@@ -1538,7 +1522,7 @@ juce::PopupMenu Playlist::makeLaneMenu (TrackID track, const ParameterRef& param
     const auto current = getAutomationMode (projectContext, track);
 
     for (const auto mode : { AutomationMode::read, AutomationMode::touch, AutomationMode::latch, AutomationMode::write })
-        modes.addItem (juce::PopupMenu::Item (getModeName (mode))
+        modes.addItem (juce::PopupMenu::Item (getAutomationModeName (mode))
                            .setTicked (mode == current)
                            .setAction ([&projectContext, track, mode] { setAutomationMode (projectContext, track, mode); }));
 

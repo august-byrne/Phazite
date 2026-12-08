@@ -168,7 +168,7 @@ bool addWarpMarker (ProjectContext&, ClipID, double time);
 // stretched to fit (with none before it there, a marker is added where the clip starts, which holds the audio there).
 void moveWarpMarker (ProjectContext&, ClipID, double time, BeatPosition);
 
-// "Remove Warp Marker"; "Remove Warp Markers": the clip plays straight at its tempo again.
+// "Delete Warp Marker"; "Delete Warp Markers": the clip plays straight at its tempo again.
 void removeWarpMarker (ProjectContext&, ClipID, double time);
 void removeWarpMarkers (ProjectContext&, ClipID);
 

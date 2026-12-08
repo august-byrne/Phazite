@@ -3,7 +3,7 @@
   "parameters": {
     "drive": "Drive",
     "shape": "Shape",
-    "colour": "Colour",
+    "colour": "Color",
     "tone": "Tone",
     "output": "Output",
     "autoGain": "Auto Gain",

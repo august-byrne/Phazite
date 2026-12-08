@@ -6,8 +6,6 @@
 // share them, so their choices read alike, and are saved alike (by their IDs, noteValueIDs).
 #pragma once
 
-#include <PhaziteText/devices-dsp.h>
-
 #include <iterator>
 #include <string_view>
 
@@ -22,24 +20,8 @@ struct NoteLength
     constexpr double inBeats (double barLength) const noexcept { return bars > 0.0 ? bars * barLength : beats; }
 };
 
-// What each is called, and the name it is saved by in projects.
-inline constexpr std::string_view noteValueNames[] = { "1/32",
-                                                       "1/16T",
-                                                       "1/16",
-                                                       "1/16D",
-                                                       "1/8T",
-                                                       "1/8",
-                                                       "1/8D",
-                                                       "1/4T",
-                                                       "1/4",
-                                                       "1/4D",
-                                                       "1/2T",
-                                                       "1/2",
-                                                       "1/2D",
-                                                       text::devices::dsp::noteValues::bar1,
-                                                       text::devices::dsp::noteValues::bars2,
-                                                       text::devices::dsp::noteValues::bars4,
-                                                       text::devices::dsp::noteValues::bars8 };
+// What each is called (NoteValues.cpp: the bars' from the strings table), and the name it is saved by in projects.
+extern const std::string_view noteValueNames[17];
 inline constexpr std::string_view noteValueIDs[] = { "1/32", "1/16T", "1/16", "1/16D", "1/8T",  "1/8",    "1/8D",   "1/4T",  "1/4",
                                                      "1/4D", "1/2T",  "1/2",  "1/2D",  "1 bar", "2 bars", "4 bars", "8 bars" };
 inline constexpr NoteLength noteValueLengths[] = {

@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MultimodeFilter.h"
 
+#include <PhaziteText/devices-dsp.h>
+
 #include <algorithm>
 #include <cmath>
 
 namespace phazite::devices::dsp
 {
+namespace modes = ::phazite::text::devices::dsp::filterModes;
+constexpr std::string_view filterModeNames[9] = { modes::lowPass,   modes::highPass, modes::bandPass, modes::notch,        modes::combPlus,
+                                                  modes::combMinus, modes::vowel,    modes::phaser,   modes::sampleAndHold };
+constexpr std::string_view filterSlopeNames[2] = { ::phazite::text::devices::dsp::filterSlopes::db12,
+                                                   ::phazite::text::devices::dsp::filterSlopes::db24 };
+
 namespace
 {
     // A sung vowel's first three formants: their frequencies, levels and bandwidths (a tenor's, from the Csound manual's

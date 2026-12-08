@@ -766,22 +766,24 @@ void PianoRoll::quantizeSelection()
 
 juce::String PianoRoll::getQuantizeName() const
 {
-    // What Quantize... was given last, which Quantize uses too, unless it is the plain strength and no swing.
+    // What Quantize... was given last, which Quantize uses too, unless it is the plain strength and no swing: a text for
+    // each mix of them.
     const auto& settings = transform.quantize;
-    juce::StringArray parts;
-
-    if (settings.strength < 0.995f)
-        parts.add (words::commands::edit::quantize::strength (units::percent (juce::roundToInt (settings.strength * 100.0f))));
-
-    if (settings.swing > 0.005f)
-        parts.add (words::commands::edit::quantize::swing (units::percent (juce::roundToInt (settings.swing * 100.0f))));
-
-    if (settings.ends)
-        parts.add (words::commands::edit::quantize::ends);
-
+    const auto hasStrength = settings.strength < 0.995f, hasSwing = settings.swing > 0.005f, hasEnds = settings.ends;
+    const auto strength = units::percent (juce::roundToInt (settings.strength * 100.0f));
+    const auto swing = units::percent (juce::roundToInt (settings.swing * 100.0f));
     namespace names = words::commands::edit::quantize;
-    return parts.isEmpty() ? juce::String (names::name)
-                           : juce::String (names::withSettings (parts.joinIntoString (juce::String (names::separator))));
+
+    if (hasStrength && hasSwing)
+        return juce::String (hasEnds ? names::everything (strength, swing) : names::strengthAndSwing (strength, swing));
+
+    if (hasStrength)
+        return juce::String (hasEnds ? names::strengthAndEnds (strength) : names::strengthAlone (strength));
+
+    if (hasSwing)
+        return juce::String (hasEnds ? names::swingAndEnds (swing) : names::swingAlone (swing));
+
+    return hasEnds ? juce::String (names::endsAlone) : juce::String (names::name);
 }
 
 juce::Rectangle<int> PianoRoll::getTimelineArea() const

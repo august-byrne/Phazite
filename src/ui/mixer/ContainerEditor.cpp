@@ -14,6 +14,7 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-mixer.h>
 
 #include <algorithm>
@@ -48,10 +49,10 @@ namespace
     juce::String describeSwitch (const MuteSolo& state)
     {
         if (state.muted && state.soloed)
-            return words::containerEditor::switchTooltips::mutedAndSoloed;
+            return ::phazite::text::ui::components::trackSwitch::tooltips::mutedAndSoloed;
 
         if (state.muted)
-            return words::containerEditor::switchTooltips::muted;
+            return ::phazite::text::ui::components::trackSwitch::tooltips::muted;
 
         if (state.soloed)
             return words::containerEditor::switchTooltips::soloed;
@@ -97,7 +98,7 @@ void ChainSwitch::update()
                            : shown->soloed         ? juce::String (states::soloed)
                            : shown->silencedBySolo ? juce::String (states::silencedBySolo)
                                                    : juce::String (states::playing);
-    setTitle (words::containerEditor::titled (stateText)); // what screen readers say
+    setTitle (::phazite::text::ui::components::trackSwitch::titled (stateText)); // what screen readers say
     setTooltip (shown.has_value() ? describeSwitch (*shown) : juce::String());
     repaint();
 }
@@ -303,7 +304,7 @@ struct ContainerEditor::DeviceLine : public juce::Component
           shown (device)
     {
         setRepaintsOnMouseActivity (true);
-        power.setTooltip (words::containerEditor::powerTooltip);
+        power.setTooltip (words::shared::turnsTheDeviceOn);
         power.onClick = [this] { setDeviceOn (editor.context, shown.id, power.getToggleState()); };
 
         name.onClickedWith = [this] (const juce::ModifierKeys& mods)
@@ -348,9 +349,9 @@ struct ContainerEditor::DeviceLine : public juce::Component
         name.setButtonText (device.name);
         name.setTitle (device.name);
         namespace tips = words::containerEditor::lineTooltips;
-        name.setTooltip (device.frozen        ? tips::frozen
-                         : device.opensWindow ? (isChainInstrument ? tips::window : tips::windowMoves)
-                                              : (isChainInstrument ? tips::plain : tips::plainMoves));
+        name.setTooltip (device.frozen        ? words::shared::frozen
+                         : device.opensWindow ? (isChainInstrument ? words::shared::window : tips::windowMoves)
+                                              : (isChainInstrument ? words::shared::plain : tips::plainMoves));
         power.setToggleState (device.isOn, juce::dontSendNotification);
         power.setEnabled (! device.frozen);
 

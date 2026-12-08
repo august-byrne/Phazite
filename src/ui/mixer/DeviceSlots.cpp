@@ -11,6 +11,7 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-mixer.h>
 
 #include <algorithm>
@@ -110,7 +111,7 @@ struct DeviceSlots::Slot : public juce::Component
                 showDevice (owner.context, owner.commands, shown);
         };
 
-        power.setTooltip (words::deviceSlots::powerTooltip);
+        power.setTooltip (words::shared::turnsTheDeviceOn);
         power.onClick = [this] { setDeviceOn (owner.context, shown.id, power.getToggleState()); };
 
         // An effect moves by a drag on its name, up or down among the channel's effects.
@@ -164,8 +165,7 @@ struct DeviceSlots::Slot : public juce::Component
         nameButton.setButtonText (device.name);
         nameButton.setTitle (device.name);
 
-        nameButton.setTooltip (device.frozen ? juce::String (words::deviceSlots::slotTooltips::frozen)
-                                             : describeSlot (device, owner.kind == Kind::effects));
+        nameButton.setTooltip (device.frozen ? juce::String (words::shared::frozen) : describeSlot (device, owner.kind == Kind::effects));
         power.setToggleState (device.isOn, juce::dontSendNotification);
 
         // A frozen device's sound is in its track's file: its switch is off until the track is unfrozen.
@@ -337,7 +337,7 @@ void DeviceSlots::updateAddButton()
     if (kind == Kind::effects)
     {
         addButton.setButtonText (words::deviceSlots::addEffect);
-        addButton.setTooltip (words::deviceSlots::addEffectTooltip);
+        addButton.setTooltip (words::shared::addEffectTip);
         addButton.setEnabled (master ? context.hasProject() : track.isValid());
         return;
     }
@@ -353,7 +353,7 @@ void DeviceSlots::updateAddButton()
         shownNeed = need;
         const auto& p = getPalette (*this);
         addButton.setButtonText (need == 1 ? words::deviceSlots::chooseInstrument : words::deviceSlots::addInstrument);
-        addButton.setTooltip (need == 1 ? words::deviceSlots::needsInstrumentTooltip : words::deviceSlots::addInstrumentTooltip);
+        addButton.setTooltip (need == 1 ? words::shared::needsInstrumentTip : words::shared::addInstrumentTip);
         addButton.setColour (juce::TextButton::buttonColourId, need == 1 ? p.surfaceRaised.interpolatedWith (p.warning, attentionTint)
                                                                          : juce::Colours::transparentBlack); // clear, as other buttons
     }
@@ -488,7 +488,7 @@ void reloadDevice (ProjectContext& context, DeviceID device, juce::Component& ta
                                                                      .withIconType (juce::MessageBoxIconType::WarningIcon)
                                                                      .withTitle (words::deviceSlots::reload::didntReload)
                                                                      .withMessage (*problem)
-                                                                     .withButton (words::deviceSlots::reload::ok, 0)
+                                                                     .withButton (::phazite::text::ui::components::buttons::ok, 0)
                                                                      .withAssociatedComponent (safeTarget.getComponent()),
                                                                  nullptr);
 
@@ -499,7 +499,7 @@ void reloadDevice (ProjectContext& context, DeviceID device, juce::Component& ta
                                                                      .withIconType (juce::MessageBoxIconType::InfoIcon)
                                                                      .withTitle (words::deviceSlots::reload::fromProject)
                                                                      .withMessage (words::deviceSlots::reload::fromProjectMessage)
-                                                                     .withButton (words::deviceSlots::reload::ok, 0)
+                                                                     .withButton (::phazite::text::ui::components::buttons::ok, 0)
                                                                      .withAssociatedComponent (safeTarget.getComponent()),
                                                                  nullptr);
                            });

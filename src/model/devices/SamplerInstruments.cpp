@@ -972,8 +972,8 @@ namespace
 
         if (result.soundFilesLeftOut > 0)
             return std::pair { juce::String (words::instruments::leftOut),
-                               juce::String (words::instruments::leftOutWhy (name, juce::String (result.soundFilesLeftOut),
-                                                                             juce::String (result.soundFiles))) };
+                               juce::String (
+                                   words::instruments::leftOutWhy (result.soundFiles, name, juce::String (result.soundFilesLeftOut))) };
 
         return std::nullopt;
     }

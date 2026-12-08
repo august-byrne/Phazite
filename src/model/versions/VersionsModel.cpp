@@ -34,8 +34,10 @@
 
 #include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-mixer.h>
 #include <PhaziteText/model-project.h>
 #include <PhaziteText/model-versions.h>
+#include <PhaziteText/units.h>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -481,7 +483,8 @@ namespace
         line.isSong = change.where == SongChange::Where::song;
         line.track = line.isSong ? TrackID() : TrackID::fromRaw (change.trackID);
         line.name = change.name;
-        line.what = change.what.joinIntoString (", ");
+        line.parts = change.what;
+        line.what = juce::String (text::joinList (change.what));
         return line;
     }
 
@@ -494,9 +497,7 @@ namespace
         change.where = line.isSong ? SongChange::Where::song : line.isMaster ? SongChange::Where::master : SongChange::Where::track;
         change.trackID = line.track.getRaw();
         change.name = line.name;
-        change.what = juce::StringArray::fromTokens (line.what, ",", {});
-        change.what.trim();
-        change.what.removeEmptyStrings();
+        change.what = line.parts;
         return change;
     }
 
@@ -2863,7 +2864,7 @@ juce::String describeHistoryCheck (const ProjectContext& context)
         return {};
 
     if (history->isChecking())
-        return words::check::verifying (juce::roundToInt (history->getCheckProgress() * 100.0f));
+        return words::check::verifying (::phazite::text::units::percent (juce::roundToInt (history->getCheckProgress() * 100.0f)));
 
     // What the sweep as the history opened couldn't be sure of, first.
     juce::StringArray parts;
@@ -2898,7 +2899,7 @@ juce::String describeHistoryCheck (const ProjectContext& context)
         for (const auto& pack : check->unreadPacks)
             names.add (pack.substring (0, 7));
 
-        parts.add (words::check::packsUnread (check->unreadPacks.size(), names.joinIntoString (", ")));
+        parts.add (words::check::packsUnread (check->unreadPacks.size(), text::joinList (names)));
     }
 
     if (! check->damagedPieces.isEmpty())
@@ -2911,7 +2912,7 @@ juce::String describeHistoryCheck (const ProjectContext& context)
         for (const auto& [id, missing] : check->damaged)
             names.add (words::check::versionWith (describeVersion (*history, id), describeMissingAndMore (*song, missing)));
 
-        parts.add (words::check::versionsUnreadable (check->damaged.size(), names.joinIntoString (", ")));
+        parts.add (words::check::versionsUnreadable (check->damaged.size(), text::joinList (names)));
     }
 
     // The audio a version plays that isn't as it recorded it, by version: "Verse 2" (Audio/Kick.wav missing).
@@ -2932,7 +2933,7 @@ juce::String describeHistoryCheck (const ProjectContext& context)
             names.add (words::check::versionWith (describeVersion (*history, id), files.joinIntoString ("; ")));
         }
 
-        parts.add (words::check::audioWrong (check->audio.size(), names.joinIntoString (", ")));
+        parts.add (words::check::audioWrong (check->audio.size(), text::joinList (names)));
     }
 
     // Versions whose earlier versions can't be read, which the history and Restore need.
@@ -2943,7 +2944,7 @@ juce::String describeHistoryCheck (const ProjectContext& context)
         for (const auto& parent : parents)
             earlier.add (parent.substring (0, 7));
 
-        parts.add (words::check::parentUnreadable (describeVersion (*history, id), earlier.joinIntoString (", ")));
+        parts.add (words::check::parentUnreadable (describeVersion (*history, id), text::joinList (earlier)));
     }
 
     // The songs kept without a version that can't be read whole: Local History's, those left on branches.
@@ -3030,7 +3031,7 @@ juce::String getRestoreProblem (const ProjectContext& context)
     for (const auto& piece : missing)
         what.addIfNotAlreadyThere (describeMissing (*song, piece));
 
-    return words::restoreProblems::restoredButFor (what.joinIntoString (", "));
+    return words::restoreProblems::restoredButFor (text::joinList (what));
 }
 
 juce::StringArray getDivergentVersions (const ProjectContext& context)
@@ -3092,7 +3093,7 @@ void bounceVersion (ProjectContext& context, const juce::String& versionID, Prog
     }
     else
     {
-        host.progressFinished (nullptr, title, juce::Result::fail (words::bounces::couldntStart));
+        host.progressFinished (nullptr, title, juce::Result::fail (::phazite::text::model::mixer::freezing::couldntStartRendering));
     }
 }
 

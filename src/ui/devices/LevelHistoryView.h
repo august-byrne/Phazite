@@ -81,8 +81,14 @@ public:
     std::vector<Line> getLines() const;
 
     // The line across: its parameter (the caller's handle, which must outlive this or be taken away first), named
-    // ("Ceiling"), or none.
-    void setLine (ParameterHandle*, const juce::String& name);
+    // ("Ceiling") and which it is, for the sentences that name it; or none.
+    enum class LineKind
+    {
+        threshold,
+        ceiling
+    };
+
+    void setLine (ParameterHandle*, const juce::String& name, LineKind = LineKind::threshold);
     bool hasLine() const noexcept { return line != nullptr; }
     bool isLineLit() const; // under the pointer, or dragged
 
@@ -138,6 +144,7 @@ private:
     ParameterHandle* line = nullptr;
     graph::HandleDrag drag { *this }; // what moves the line
     juce::String lineName, keyName;
+    LineKind lineKind = LineKind::threshold;
     juce::Colour keyColour;
     float placedLevel = 0.0f; // the line's value its handle was placed at
 

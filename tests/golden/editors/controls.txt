@@ -526,8 +526,8 @@ column 1
 column 2
   part: Drive
     Drive | drive | knob
-  part: Colour
-    Colour | colour | knob
+  part: Color
+    Color | colour | knob
     Tone | tone | knob
     Auto Gain | autoGain | switch
     Output | output | knob
@@ -765,7 +765,7 @@ column 3
     Flip Right | invertRight | switch
   part: Output
     DC Filter | dcFilter | switch
-    Gain | gain | knob
+    Output | gain | knob
 == Tuner (phaziteTuner)
 column 1
   part: Pitch

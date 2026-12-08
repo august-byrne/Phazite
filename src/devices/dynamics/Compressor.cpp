@@ -5,6 +5,7 @@
 #include "devices/dsp/Math.h"
 
 #include <PhaziteText/devices-compressor.h>
+#include <PhaziteText/devices-curves.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -23,16 +24,27 @@ namespace
                                                 words::characters::opto, words::characters::tube };
     constexpr std::string_view characterIDs[] = { "Clean", "VCA", "FET", "Opto", "Tube" }; // the names saved in projects
 
+    // Each point's parameters' names ("Point 1 X").
+    namespace curveTexts = ::phazite::text::devices::curves;
+    constexpr std::string_view pointFieldNames[] = { curveTexts::fields::x, curveTexts::fields::y, curveTexts::fields::tension,
+                                                     curveTexts::fields::type };
+    constexpr auto pointNames = curves::makePointNames (curveTexts::pointField_text, pointFieldNames);
+
+    constexpr std::string_view getPointName (int point, int field) noexcept
+    {
+        return pointNames[(std::size_t) (point * (int) curves::pointFields + field)].view();
+    }
+
     // A point of its curve. At first it compresses 4:1 over -18 dB (curves::makeCompression(), as a test checks): level in
     // level out to -18 dB, then a straight line to the axes' end.
 #define PHAZITE_COMPRESSOR_POINT(n, x, y, t)                                                                                               \
     { curves::getPointPlace (Compressor::points, n - 1, curves::pointX),                                                                   \
-      { .id = "point" #n "X", .name = curves::getPointName (n - 1, curves::pointX), .defaultValue = x, .unit = Unit::percent } },          \
+      { .id = "point" #n "X", .name = getPointName (n - 1, curves::pointX), .defaultValue = x, .unit = Unit::percent } },                  \
         { curves::getPointPlace (Compressor::points, n - 1, curves::pointY),                                                               \
-          { .id = "point" #n "Y", .name = curves::getPointName (n - 1, curves::pointY), .defaultValue = y, .unit = Unit::percent } },      \
+          { .id = "point" #n "Y", .name = getPointName (n - 1, curves::pointY), .defaultValue = y, .unit = Unit::percent } },              \
         { curves::getPointPlace (Compressor::points, n - 1, curves::pointTension),                                                         \
           { .id = "point" #n "Tension",                                                                                                    \
-            .name = curves::getPointName (n - 1, curves::pointTension),                                                                    \
+            .name = getPointName (n - 1, curves::pointTension),                                                                            \
             .minimum = -1.0f,                                                                                                              \
             .maximum = 1.0f,                                                                                                               \
             .defaultValue = t,                                                                                                             \
@@ -40,7 +52,7 @@ namespace
     {                                                                                                                                      \
         curves::getPointPlace (Compressor::points, n - 1, curves::pointType),                                                              \
         {                                                                                                                                  \
-            .id = "point" #n "Type", .name = curves::getPointName (n - 1, curves::pointType),                                              \
+            .id = "point" #n "Type", .name = getPointName (n - 1, curves::pointType),                                                      \
             .maximum = (float) std::size (curves::pointTypeNames) - 1.0f, .unit = Unit::choice, .choices = curves::pointTypeNames,         \
             .choiceIDs = curves::pointTypeIDs                                                                                              \
         }                                                                                                                                  \

@@ -146,7 +146,7 @@ TEST_CASE ("The chord lane: a chord's menu changes it, its kind and inversion, a
     // The key from a chord on.
     REQUIRE (runMenuItem (screen.lane->getMenuAt (screen.at (9.0)), { "Change Key from Here", "D", "Major" }));
     CHECK (screen.names() == juce::String ("Am7/C Bm G"));
-    REQUIRE (runMenuItem (screen.lane->getMenuAt (screen.at (9.0)), { "Remove Key Change Here" }));
+    REQUIRE (runMenuItem (screen.lane->getMenuAt (screen.at (9.0)), { "Delete Key Change Here" }));
     CHECK (screen.names() == juce::String ("Am7/C Am F"));
 }
 

@@ -173,6 +173,7 @@ target_sources(phazite_core PRIVATE
     src/devices/dsp/MultimodeFilter.cpp
     src/devices/dsp/MultimodeFilter.h
     src/devices/dsp/Noise.h
+    src/devices/dsp/NoteValues.cpp
     src/devices/dsp/NoteValues.h
     src/devices/dsp/Oscillators.cpp
     src/devices/dsp/Oscillators.h

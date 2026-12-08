@@ -1333,6 +1333,15 @@ TEST_CASE ("Strum, humanize and arpeggiate preview in the transform bar and appl
     strength->setValue (50.0, juce::sendNotificationSync);
     REQUIRE (screen.registry.invoke ("note.applyTransform"));
     CHECK (phazite::getCurrentName (*quantizeCommand) == juce::String ("Quantize (50%)"));
+
+    // With a swing too, its settings in brackets as before, not a list in a sentence.
+    REQUIRE (screen.registry.invoke ("note.quantizeSettings"));
+    auto* swing = dynamic_cast<juce::Slider*> (phazite::test::findComponentWithTitle (screen.pianoRoll, "Swing"));
+    REQUIRE (swing != nullptr);
+    strength->setValue (50.0, juce::sendNotificationSync);
+    swing->setValue (20.0, juce::sendNotificationSync);
+    REQUIRE (screen.registry.invoke ("note.applyTransform"));
+    CHECK (phazite::getCurrentName (*quantizeCommand) == juce::String ("Quantize (50%, swing 20%)"));
 }
 
 TEST_CASE ("With Snap on, a move takes notes by the grid's steps from where they were: a note off the grid stays as far off it")

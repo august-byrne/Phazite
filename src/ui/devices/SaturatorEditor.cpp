@@ -10,12 +10,14 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
 
 #include <cmath>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
 
 namespace
 {
@@ -509,7 +511,7 @@ public:
         }
 
         const auto band = Saturator::getBand (values);
-        graph::paintReadout (g, p, area, words::deviceGraph::range (graph::formatFrequency (band.from), graph::formatFrequency (band.to)),
+        graph::paintReadout (g, p, area, units::range (graph::formatFrequency (band.from), graph::formatFrequency (band.to)),
                              juce::Justification::centredTop);
     }
 

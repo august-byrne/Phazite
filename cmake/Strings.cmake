@@ -19,9 +19,9 @@
 # headers take for a macro); two keys that make one name; a value that is neither a text nor a group; an empty text; a
 # text with a control character (a line break, a tab); a {{ that doesn't open a part named as a key is, or i18next's
 # other forms ($t(), a format after a comma); a part named as a text around it; a plural with one form missing, or with a
-# part in one form that the other lacks (but {{count}}, which English's one form may leave out: "Delete Note"); and a
-# note without its text. The header is written only when it changes, so that a change to the file that changes nothing
-# compiles nothing again.
+# part in its one form that its other form lacks (the one form may leave out any part, as English's one says one thing
+# without its number: "Delete Note", "its header"); and a note without its text. The header is written only when it
+# changes, so that a change to the file that changes nothing compiles nothing again.
 
 cmake_minimum_required(VERSION 3.25)
 
@@ -365,9 +365,10 @@ function(_text_object json path outer)
                 set(one "${parts_${base}_one}")
                 set(other "${parts_${base}_other}")
 
-                # Every part is in both forms, but the count, which English's one form may leave out ("Delete Note").
-                foreach(name IN LISTS one other)
-                    if(NOT name STREQUAL "count" AND NOT ("${name}" IN_LIST one AND "${name}" IN_LIST other))
+                # Every part of the one form is in the other, whose parts the function takes; the one form may leave any out,
+                # as English's says one thing without its number ("Delete Note") or the count of those shown ("its header").
+                foreach(name IN LISTS one)
+                    if(NOT name STREQUAL "count" AND NOT "${name}" IN_LIST other)
                         _text_fail("${prefix}${base}" "{{${name}}} is in one of the plural's forms but not in the other.")
                     endif()
                 endforeach()

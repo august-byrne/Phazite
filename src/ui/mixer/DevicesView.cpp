@@ -487,7 +487,7 @@ struct DevicesView::Slot : public juce::Component,
     {
         setTitle (device.name);
         setRepaintsOnMouseActivity (true);
-        power.setTooltip (words::devicesView::tooltips::turnsTheDeviceOn);
+        power.setTooltip (words::shared::turnsTheDeviceOn);
         power.onClick = [this] { setDeviceOn (view.context, shown.id, power.getToggleState()); };
 
         nameButton.onClickedWith = [this] (const juce::ModifierKeys& mods)
@@ -555,9 +555,9 @@ struct DevicesView::Slot : public juce::Component,
         nameButton.setTitle (device.name);
         namespace tips = words::devicesView::nameTooltips;
         const auto instrument = place == DevicePlace::instrument;
-        nameButton.setTooltip (device.frozen        ? tips::frozen
-                               : device.opensWindow ? (instrument ? tips::window : tips::windowMoves)
-                                                    : (instrument ? tips::plain : tips::plainMoves));
+        nameButton.setTooltip (device.frozen        ? words::shared::frozen
+                               : device.opensWindow ? (instrument ? words::shared::window : tips::windowMoves)
+                                                    : (instrument ? words::shared::plain : tips::plainMoves));
         power.setToggleState (device.isOn, juce::dontSendNotification);
 
         if (windowButton != nullptr && device.popsOut)
@@ -736,7 +736,7 @@ DevicesView::DeviceList::DeviceList (DevicesView& v, TrackID channelTrack)
     setTitle (words::devicesView::titles::effects);
     addButton.onClick = [this] { showEffectMenu (view.context, track, addButton); };
     addButton.setTitle (words::devicesView::titles::addEffect);
-    addButton.setTooltip (words::devicesView::tooltips::addsAnEffectWhich);
+    addButton.setTooltip (words::shared::addEffectTip);
     addAndMakeVisible (addButton);
     refresh();
 }
@@ -1559,7 +1559,7 @@ void DevicesView::showInstrumentButton()
     const auto& p = getPalette (*this);
     button.setVisible (needsButton);
     button.setButtonText (needs ? words::devicesView::buttons::chooseInstrument : words::devicesView::buttons::instrument);
-    button.setTooltip (needs ? words::devicesView::tooltips::thisTrackHasNotes : words::devicesView::tooltips::addsAnInstrumentWhich);
+    button.setTooltip (needs ? words::shared::needsInstrumentTip : words::shared::addInstrumentTip);
     button.setColour (juce::TextButton::buttonColourId, needs ? p.surfaceRaised.interpolatedWith (p.warning, attentionTint)
                                                               : juce::Colours::transparentBlack); // clear, as other buttons
 }

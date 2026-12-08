@@ -348,11 +348,11 @@ void ModulatorSlots::showSlotMenu (const ModulatorInfo& modulator)
     for (const auto& modulation : getModulations (context, id))
     {
         const auto target = getAutomationTarget (context, modulation.parameter);
-        const auto name = target.has_value()
-                              ? (target->deviceName == "Mixer"
-                                     ? target->name
-                                     : juce::String (words::modulatorSlots::menu::parameterOfDevice (target->deviceName, target->name)))
-                              : juce::String (words::modulatorSlots::menu::parameter);
+        const auto name =
+            target.has_value()
+                ? (target->mixerControl ? target->name
+                                        : juce::String (words::modulatorSlots::menu::parameterOfDevice (target->deviceName, target->name)))
+                : juce::String (words::modulatorSlots::menu::parameter);
         modulates.addItem (words::modulatorSlots::menu::stopModulating (name),
                            [&projectContext, id, parameter = modulation.parameter] { removeModulation (projectContext, id, parameter); });
     }

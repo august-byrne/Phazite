@@ -645,6 +645,7 @@ std::vector<SongChange> findChanges (const juce::ValueTree& songBefore, const ju
             {
                 if (automated.count (id) > 0)
                 {
+                    change.automationChanged = true; // as the model marks it (SongDiff.h: nameAutomation())
                     change.what.add ("automation");
                     break;
                 }

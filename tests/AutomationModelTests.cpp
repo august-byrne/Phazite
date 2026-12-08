@@ -31,6 +31,8 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-automation.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -482,6 +484,15 @@ TEST_CASE ("Automation keeps its beats when the tempo or the time signature chan
 
     phazite::setTimeSignature (*song.song, { 3, 4 });
     CHECK (phazite::getAutomationPoints (context, makeup)[0].beat.inBeats() == doctest::Approx (4.0));
+}
+
+TEST_CASE ("Each write mode has its one name, which the playlist and the mixer both show")
+{
+    namespace modes = ::phazite::text::model::automation::modes;
+    CHECK (phazite::getAutomationModeName (AutomationMode::read) == juce::String (modes::read));
+    CHECK (phazite::getAutomationModeName (AutomationMode::touch) == juce::String (modes::touch));
+    CHECK (phazite::getAutomationModeName (AutomationMode::latch) == juce::String (modes::latch));
+    CHECK (phazite::getAutomationModeName (AutomationMode::write) == juce::String (modes::write));
 }
 
 TEST_CASE ("Write modes are each track's, the song's, and changing one is no undo step")

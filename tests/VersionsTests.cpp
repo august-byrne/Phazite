@@ -148,19 +148,19 @@ TEST_CASE ("The changes since the last version name each track's, in Phazite's o
 
     s.addNote (clip, 40, 2.0, 1.0);
     s.addNote (clip, 41, 3.0, 1.0);
-    CHECK (describeChanges (s.context) == "Bass: volume, 2 notes");
+    CHECK (describeChanges (s.context) == "Bass: volume and 2 notes");
 
     s.setParameter (synth, "cutoff", 1200.0f);
-    CHECK (describeChanges (s.context) == "Bass: volume, Synth, 2 notes");
+    CHECK (describeChanges (s.context) == "Bass: volume, Synth and 2 notes");
 
     const auto eq = s.addEffect (bass, phazite::devices::Equalizer::typeID);
-    CHECK (describeChanges (s.context) == "Bass: volume, Synth, + EQ, 2 notes");
+    CHECK (describeChanges (s.context) == "Bass: volume, Synth, + EQ and 2 notes");
 
     const auto strings = s.addTrack ("Strings");
-    CHECK (describeChanges (s.context) == "Bass: volume, Synth, + EQ, 2 notes; + Strings");
+    CHECK (describeChanges (s.context) == "Bass: volume, Synth, + EQ and 2 notes; + Strings");
 
     s.addAutomation ({ eq, "band1Gain" }, { { phazite::BeatPosition(), 0.5f }, { phazite::BeatPosition::fromBeats (4.0), 0.7f } });
-    CHECK (describeChanges (s.context).startsWith ("Bass: volume, Synth, + EQ, 2 notes, automation"));
+    CHECK (describeChanges (s.context).startsWith ("Bass: volume, Synth, + EQ, 2 notes and automation"));
 
     s.setTempo (128.0);
     CHECK (describeChanges (s.context).endsWith ("; Song: tempo"));

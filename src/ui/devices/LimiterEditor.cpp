@@ -29,7 +29,7 @@ LimiterDisplay::LimiterDisplay (ParameterHandle c)
       outputMeter (words::limiterEditor::meters::output, -48.0f, 0.0f, ValueMeter::Fill::fromBottom)
 {
     setTitle (words::limiterEditor::titles::limiter);
-    history.setLine (&ceiling, words::limiterEditor::texts::ceiling);
+    history.setLine (&ceiling, words::limiterEditor::texts::ceiling, LevelHistoryView::LineKind::ceiling);
     addAndMakeVisible (history);
 
     // Short names under the meters, whose titles say them in full.

@@ -377,7 +377,7 @@ juce::PopupMenu ChordLane::getMenuAt (juce::Point<int> position)
 
     for (const auto& change : getLaneKeyChanges (context))
         if (change.start > BeatPosition() && isNear (change.start, keyFrom))
-            menu.addItem (words::menu::removeKeyChange, [&ctx, keyFrom] { removeLaneKeyChange (ctx, keyFrom); });
+            menu.addItem (words::menu::deleteKeyChange, [&ctx, keyFrom] { removeLaneKeyChange (ctx, keyFrom); });
 
     menu.addSeparator();
     addCommandItem (menu, editor.getCommands(), "chords.progressions");

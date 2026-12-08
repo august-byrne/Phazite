@@ -47,7 +47,10 @@ LevelHistoryView::LevelHistoryView (const juce::String& title, float lowestLevel
                                               .reach = GraphTint::grabDistance * 0.5f,
                                               .cursor = juce::MouseCursor::UpDownResizeCursor,
                                               .tooltip = [this]
-                                              { return words::levelHistoryView::lineTooltip (lineName.toLowerCase()); } } };
+                                              {
+                                                  namespace tips = words::levelHistoryView::lineTooltips;
+                                                  return juce::String (lineKind == LineKind::ceiling ? tips::ceiling : tips::threshold);
+                                              } } };
     };
 
     // The line moved since (its value set by its knob, automated or modulated): its handle with it.
@@ -70,7 +73,10 @@ void LevelHistoryView::describe()
     const auto shown = keyName.isNotEmpty() ? juce::String (descriptions::ducking (keyName))
                        : gainRange > 0.0f   ? juce::String (descriptions::turnedUpOrDown)
                                             : juce::String (descriptions::turnedDown);
-    setDescription (line != nullptr ? juce::String (descriptions::withLine (shown, lineName.toLowerCase())) : shown);
+    if (line == nullptr)
+        setDescription (shown);
+    else
+        setDescription (lineKind == LineKind::ceiling ? descriptions::withCeiling (shown) : descriptions::withThreshold (shown));
 }
 
 void LevelHistoryView::push (double milliseconds, const SongTime& song, std::span<const Levels> levels)
@@ -201,7 +207,7 @@ std::vector<LevelHistoryView::Line> LevelHistoryView::getLines() const
     return shown;
 }
 
-void LevelHistoryView::setLine (ParameterHandle* handle, const juce::String& name)
+void LevelHistoryView::setLine (ParameterHandle* handle, const juce::String& name, LineKind kind)
 {
     // Taken away (or another given) mid-drag: the drag's step ends as it is.
     if (handle != line)
@@ -209,6 +215,7 @@ void LevelHistoryView::setLine (ParameterHandle* handle, const juce::String& nam
 
     line = handle;
     lineName = name;
+    lineKind = kind;
     drag.handlesChanged();
     describe();
     repaint();
