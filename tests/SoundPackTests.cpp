@@ -2,7 +2,9 @@
 // Phazite Sounds: downloaded only when the user asks, checked against the release Phazite pins, and unpacked into the
 // folder of packs, where the browser finds them (docs/design.md, section 11).
 #include "SoundPackTestHelpers.h"
+#include "TestCataloguePacks.h"
 #include "TestPacks.h"
+#include "services/CatalogueInstalls.h"
 
 using phazite::SoundPack;
 using phazite::test::TemporaryFolder;
@@ -12,9 +14,9 @@ TEST_CASE ("The release of Phazite Sounds that Phazite pins is a GitHub release 
 {
     const auto release = SoundPack::getPinnedRelease();
     CHECK (release.name == juce::String ("Phazite Sounds"));
-    CHECK (release.version >= 1);
-    CHECK (release.zip.toString (false).startsWith ("https://github.com/august-byrne/phazite-sounds/releases/download/v"
-                                                    + juce::String (release.version) + "/"));
+    CHECK (release.version.getIntValue() >= 1);
+    CHECK (release.zip.toString (false).startsWith ("https://github.com/august-byrne/phazite-sounds/releases/download/v" + release.version
+                                                    + "/"));
     CHECK (release.page.toString (false).startsWith ("https://github.com/august-byrne/phazite-sounds/releases/"));
     CHECK (release.size > 0);
     CHECK (release.sha256.length() == 64);
@@ -105,14 +107,14 @@ TEST_CASE ("A release whose zip doesn't hold the pack, or reaches outside its fo
 {
     TemporaryFolder temp, packs;
 
-    // The right file, but with another pack in it.
+    // The right file, but with another pack in it, under its own folder.
     const auto otherPack = phazite::test::writePack (temp.folder.getChildFile ("other"), "Other Sounds");
-    const auto wrongZip = phazite::test::zipFolder (otherPack, temp.folder.getChildFile ("Wrong.zip"), "Phazite Sounds/");
+    const auto wrongZip = phazite::test::zipFolder (otherPack, temp.folder.getChildFile ("Wrong.zip"), "Other Sounds/");
     SoundPack wrong (packs.folder, phazite::test::makeRelease (wrongZip));
     wrong.installFromFile (wrongZip);
     REQUIRE (waitForSoundPack (wrong));
     CHECK (wrong.getState() == SoundPack::State::failed);
-    CHECK (wrong.getError().contains ("doesn't hold Phazite Sounds 1"));
+    CHECK (wrong.getError().contains ("doesn't hold Phazite Sounds"));
     CHECK_FALSE (wrong.getFolder().exists());
 
     // A file in it that would land outside the folder it is unpacked into.
@@ -145,7 +147,7 @@ TEST_CASE ("Phazite pins two packs, Phazite Sounds then Phazite Grand Piano, eac
 
     const auto piano = SoundPack::getGrandPianoRelease();
     CHECK (piano.name == juce::String ("Phazite Grand Piano"));
-    CHECK (piano.version == 1);
+    CHECK (piano.version == juce::String ("1"));
     CHECK (piano.zip.toString (false)
            == juce::String ("https://github.com/august-byrne/phazite-sounds/releases/download/grand-piano-v1/Phazite-Grand-Piano-1.zip"));
     CHECK (piano.page.toString (false) == juce::String ("https://github.com/august-byrne/phazite-sounds/releases/tag/grand-piano-v1"));
@@ -221,6 +223,55 @@ TEST_CASE ("Two packs download at once, each checked and unpacked into its own f
 
     left.sort (true);
     CHECK (left == juce::StringArray { "Phazite Grand Piano", "Phazite Sounds" });
+}
+
+TEST_CASE ("Where the build can't use the web, packs given a stand-in for it download as anywhere, and a pack without one says it can't")
+{
+    const phazite::test::WithoutWeb withoutWeb;
+    REQUIRE_FALSE (phazite::Download::canUseWeb());
+
+    // The piano's pack and a catalogue's pack, at web addresses that only the stand-in answers.
+    phazite::test::PackServer server;
+    phazite::test::PianoPackRelease piano;
+    const phazite::test::StandInPackRelease strings;
+    server.answer (piano.served.zip, piano.zip);
+    server.answer (strings.servedRelease.zip, strings.zip);
+    TemporaryFolder packs;
+    phazite::SoundPacks list (packs.folder, { piano.served, strings.servedRelease }, server.getOpener(),
+                              phazite::PluginInstalls::deleteInstead);
+
+    for (int i = 0; i < list.size(); ++i)
+    {
+        CAPTURE (list[i].getRelease().name);
+        CHECK (list[i].canDownload());
+        list[i].download();
+        CHECK (list[i].getState() == SoundPack::State::downloading);
+    }
+
+    for (int i = 0; i < list.size(); ++i)
+    {
+        CAPTURE (list[i].getRelease().name);
+        REQUIRE (waitForSoundPack (list[i]));
+        CHECK (list[i].getError() == juce::String());
+        CHECK (list[i].getState() == SoundPack::State::installed);
+    }
+
+    CHECK (packs.folder.getChildFile ("Phazite Grand Piano/Grand Piano.sfz").existsAsFile());
+    CHECK (packs.folder.getChildFile ("Stand-In Strings/Bowed.sfz").existsAsFile());
+
+    // Without a stand-in, as the app on such a build: it can't, and says so, and installs from the file.
+    TemporaryFolder elsewhere;
+    SoundPack alone (elsewhere.folder, piano.served);
+    CHECK_FALSE (alone.canDownload());
+    alone.download();
+    REQUIRE (waitForSoundPack (alone));
+    CHECK (alone.getState() == SoundPack::State::failed);
+    CHECK (alone.getError()
+           == juce::String (
+               "This build of Phazite can't download. Download Phazite-Grand-Piano-1.zip in a browser, and install it from the file."));
+    alone.installFromFile (piano.zip);
+    REQUIRE (waitForSoundPack (alone));
+    CHECK (alone.getState() == SoundPack::State::installed);
 }
 
 TEST_CASE ("A pack whose address answers 404 fails plainly, and installs from its file downloaded by hand")

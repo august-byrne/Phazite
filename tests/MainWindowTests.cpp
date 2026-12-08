@@ -16,6 +16,7 @@
 #include "PaintCheck.h"
 #include "SandboxedPlugins.h"
 #include "TestClips.h"
+#include "TestPacks.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
@@ -30,26 +31,32 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/DeviceHandle.h"
+#include "model/devices/internal/DeviceHandle.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/plugins/internal/PluginHost.h"
 #include "model/project/NewProject.h"
+#include "model/project/ProjectContents.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/Playback.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "ui/browser/CataloguePage.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/WindowServices.h"
 #include "ui/devices/DeviceWindowContent.h"
 #include "ui/input/Keymap.h"
 #include "ui/input/KeymapStore.h"
+#include "ui/input/PresetPick.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/Lessons.h"
 #include "ui/shell/ProgressPanel.h"
 #include "ui/shell/SettingsPanel.h"
+#include "ui/shell/Welcome.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <array>
@@ -458,6 +465,27 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
     CHECK (newProject->getName() == "New Project");
     phazite::test::checkPaints (*newProject->getContentComponent(), "New Project");
     closeDialog (screen, newProject);
+}
+
+TEST_CASE ("The welcome window's More sound packs... closes it and shows the catalogue's sound packs in the main window")
+{
+    MainScreen screen;
+    auto* sounds = openDialog (screen, "help.phaziteSounds");
+    juce::Component::SafePointer<juce::DialogWindow> closing (sounds);
+    auto* panel = dynamic_cast<phazite::ui::WelcomePanel*> (sounds->getContentComponent());
+    REQUIRE (panel != nullptr);
+    auto& more = panel->getSoundPackPage().getMoreButton();
+    CHECK (more.isShowing());
+    more.triggerClick();
+    dispatchPendingMessages();
+    CHECK (closing == nullptr);
+    CHECK (screen.getOpenDialogs().isEmpty());
+
+    auto* card = screen.window->getShell().getModal();
+    REQUIRE (card != nullptr);
+    auto* page = dynamic_cast<phazite::ui::CataloguePage*> (&card->getContent());
+    REQUIRE (page != nullptr);
+    CHECK (page->getShown() == phazite::ui::CataloguePage::Show::soundPacks);
 }
 
 TEST_CASE ("The main window's commands switch the theme, the interface size, the keymap, hover help and the computer keyboard")
@@ -1404,6 +1432,60 @@ TEST_CASE ("While work holds the window, the settings' key opens no card, nor do
     peer->handleKeyUpOrDown (false);
     dispatchPendingMessages();
     CHECK (screen.window->getShell().getModal() != nullptr);
+}
+
+TEST_CASE ("The settings opened by their key over the card that offers a preset's pack drop nothing: the pack's card shows "
+           "again once they close, and once the pack is in the presets asked for are put, in the order asked")
+{
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    auto& shell = screen.window->getShell();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto first = phazite::getAllPlaylistTracks (context).back();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto second = phazite::getAllPlaylistTracks (context).back();
+    auto& song = *phazite::findSong (context);
+    const auto pianoOn = [&song] (phazite::TrackID track)
+    {
+        const auto instrument = phazite::getInstrument (song, track);
+        return instrument.isValid()
+               && phazite::makeDeviceHandle (song, instrument).getInstrumentPath() == phazite::test::pianoInstrumentPath;
+    };
+
+    // Asked for on two tracks: one card, no download started (nothing here reaches the web).
+    const auto preset = phazite::test::getFactoryPresetsFolder().getChildFile ("Sampler/Keys/Grand Piano.phazitepreset");
+    REQUIRE (phazite::ui::placePreset (context, preset, first) == phazite::ui::PresetPick::offered);
+    REQUIRE (phazite::ui::placePreset (context, preset, second) == phazite::ui::PresetPick::offered);
+    REQUIRE (shell.getPackCard() != nullptr);
+
+    // Ctrl+, (the settings' key): the settings in the card's place.
+    auto* peer = screen.window->getPeer();
+    REQUIRE (peer != nullptr);
+    const auto keys = screen.commands.getKeyPresses ("options.settings");
+    REQUIRE_FALSE (keys.isEmpty());
+    peer->handleKeyPress (keys[0]);
+    peer->handleKeyUpOrDown (false);
+    dispatchPendingMessages();
+    REQUIRE (shell.getModal() != nullptr);
+    CHECK (dynamic_cast<phazite::ui::SettingsPanel*> (&shell.getModal()->getContent()) != nullptr);
+    CHECK (shell.getPackCard() == nullptr);
+
+    // Closed with their Close button: the pack's card again.
+    auto& close = shell.getModal()->getCloseButton();
+    phazite::test::Mouse (close).click (close.getLocalBounds().getCentre());
+    dispatchPendingMessages();
+    auto* card = shell.getPackCard();
+    REQUIRE (card != nullptr);
+
+    // The pack in (as its download leaves it), the card told: both put, each once, in the order asked.
+    phazite::test::writePianoPack (card->getPack().getFolder());
+    card->onInstalled();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return shell.getPackCard() == nullptr && pianoOn (first) && pianoOn (second); }));
+    CHECK (phazite::getProjectInstruments (context).size() == 1);
+    CHECK (phazite::getProjectInstruments (context)[0].uses == 2);
+    phazite::undo (song);
+    CHECK_FALSE (pianoOn (second));
+    CHECK (pianoOn (first));
 }
 
 namespace

@@ -99,8 +99,63 @@ namespace
         }
     } // namespace words
 
-    constexpr int buttonWidth = 150; // as wide as "Cancel (100%)" and "Open Its Page" need
+    constexpr int buttonWidth = 150; // as wide as "Cancel (100%)", "Open Its Page" and "Install from a File..." need
     constexpr Category categories[] = { Category::instrument, Category::effect, Category::tool };
+
+    using Show = CataloguePage::Show;
+
+    // The buttons over the list, in their order.
+    constexpr Show showChoices[] = { Show::all, Show::instruments, Show::effects, Show::tools, Show::soundPacks };
+
+    juce::String getShowName (Show show)
+    {
+        switch (show)
+        {
+            case Show::all:
+                return said::showAll;
+            case Show::instruments:
+                return said::headings::instruments;
+            case Show::effects:
+                return said::headings::effects;
+            case Show::tools:
+                return said::headings::tools;
+            case Show::soundPacks:
+                return said::headings::soundPacks;
+        }
+
+        return {};
+    }
+
+    // Whether a plug-in of a category shows.
+    bool showsCategory (Show show, Category category)
+    {
+        switch (show)
+        {
+            case Show::all:
+                return true;
+            case Show::instruments:
+                return category == Category::instrument;
+            case Show::effects:
+                return category == Category::effect;
+            case Show::tools:
+                return category == Category::tool;
+            case Show::soundPacks:
+                break;
+        }
+
+        return false;
+    }
+
+    bool showsPacks (Show show)
+    {
+        return show == Show::all || show == Show::soundPacks;
+    }
+
+    // A licence's short name as the list writes it.
+    juce::String describeLicence (const juce::String& spdx)
+    {
+        return spdx == "CC0-1.0" ? juce::String (said::packs::cc0) : spdx;
+    }
 
     // How tall a text is, wrapped to a width, in a font.
     int measureHeight (const juce::String& text, const juce::Font& font, int width)
@@ -134,16 +189,25 @@ namespace
         label.setInterceptsMouseClicks (false, false);
     }
 
-    // Whether an entry has each word of a filter in its name, maker or what it does.
-    bool matches (const CatalogueEntry& entry, const juce::String& filter)
+    // Whether a text has each word of a filter.
+    bool matches (const juce::String& text, const juce::String& filter)
     {
-        const auto text = entry.name + " " + entry.maker + " " + entry.what;
-
         for (const auto& word : juce::StringArray::fromTokens (filter, true))
             if (! text.containsIgnoreCase (word))
                 return false;
 
         return true;
+    }
+
+    // Whether an entry has each word of a filter in its name, maker or what it does; a pack, in its name, maker or what it is.
+    bool matches (const CatalogueEntry& entry, const juce::String& filter)
+    {
+        return matches (entry.name + " " + entry.maker + " " + entry.what, filter);
+    }
+
+    bool matches (const SoundPack::Release& release, const juce::String& filter)
+    {
+        return matches (release.name + " " + release.maker + " " + release.about, filter);
     }
 } // namespace
 
@@ -349,15 +413,264 @@ private:
 };
 
 //==============================================================================
+// One sound pack: its name, who made it and its version, what it is, its licence, its download's size, what went wrong, and
+// its button: Install, Cancel with the share downloaded, Remove, or Update; or, once it failed, Open Its Page and Install
+// from a File... beside it. Each pack downloads and installs on its own, beside the others.
+class CataloguePage::PackRow : public juce::Component,
+                               private juce::ChangeListener
+{
+public:
+    PackRow (CataloguePage& p, SoundPack& sp)
+        : page (p),
+          pack (sp)
+    {
+        const auto& release = pack.getRelease();
+        setTitle (release.name);
+        setDescription (release.about);
+        setUpLabel (name, juce::FontOptions (TextSize::body, juce::Font::bold));
+        setUpLabel (byline, getSmallFont());
+        setUpLabel (what, getBodyFont());
+        setUpLabel (details, getSmallFont());
+        setUpLabel (error, getSmallFont());
+        name.setText (release.name, juce::dontSendNotification);
+        byline.setText (said::entries::bylineWithVersion (release.maker, release.version), juce::dontSendNotification);
+        what.setText (release.about, juce::dontSendNotification);
+        details.setText (juce::File::descriptionOfSizeInBytes (release.size), juce::dontSendNotification);
+
+        licence.setButtonText (describeLicence (release.licence));
+        licence.setTitle (said::entries::licenceTitle (release.name, describeLicence (release.licence)));
+        licence.setTooltip (said::licenceTip);
+        licence.onClick = [this] { pack.getRelease().licenceUrl.launchInDefaultBrowser(); };
+
+        action.setTitle (release.name);
+        action.onClick = [this] { act(); };
+
+        pageButton.setButtonText (said::openPage);
+        pageButton.setTitle (said::openPage);
+        pageButton.setTooltip (said::packs::openPageTip (release.name));
+        pageButton.onClick = [this] { pack.getRelease().page.launchInDefaultBrowser(); };
+
+        fileButton.setButtonText (said::packs::fromFile);
+        fileButton.setTitle (said::packs::fromFile);
+        fileButton.setTooltip (said::packs::fromFileTip (release.name, release.zip.getFileName()));
+        fileButton.onClick = [this] { chooseFile(); };
+
+        for (auto* child : std::initializer_list<juce::Component*> { &name, &byline, &what, &licence, &details, &error, &action,
+                                                                     &pageButton, &fileButton })
+            addAndMakeVisible (child);
+
+        lookAndFeelChanged();
+        pack.addChangeListener (this);
+        refresh();
+    }
+
+    ~PackRow() override { pack.removeChangeListener (this); }
+
+    SoundPack& getPack() const noexcept { return pack; }
+    juce::TextButton& getButton() noexcept { return action; }
+    juce::TextButton& getFileButton() noexcept { return fileButton; }
+    juce::String getError() const { return error.isVisible() ? error.getText() : juce::String(); }
+
+    // Its buttons' words and whether they show, and what went wrong, as the pack is now.
+    void refresh()
+    {
+        using State = SoundPack::State;
+        const auto& release = pack.getRelease();
+        const auto state = pack.getState();
+        const auto size = juce::File::descriptionOfSizeInBytes (release.size);
+        juce::String word, tip;
+        auto enabled = true;
+
+        if (state == State::downloading)
+        {
+            word = words::cancelShare (pack.getProgress());
+            tip = said::packs::cancelTip (release.name);
+        }
+        else if (state == State::installing)
+        {
+            word = said::packs::cancelInstalling;
+            tip = said::packs::cancelTip (release.name);
+        }
+        else if (state == State::removing)
+        {
+            word = said::removing;
+            enabled = false;
+        }
+        else if (pack.isInstalled())
+        {
+            const auto update = pack.hasUpdate();
+            word = update ? said::update : said::remove;
+            tip = update ? juce::String (said::packs::updateTip (release.name, release.version))
+                         : juce::String (said::packs::removeTip (release.name));
+        }
+        else if (pack.canDownload())
+        {
+            word = said::install;
+            tip = said::packs::installTip (release.name, size);
+        }
+        else
+        {
+            word = said::openPage;
+            tip = said::packs::openPageTip (release.name);
+        }
+
+        action.setButtonText (word);
+        action.setTitle (said::entries::actionTitle (word, release.name));
+        action.setTooltip (tip);
+        action.setEnabled (enabled);
+
+        const auto failed = state == State::failed ? pack.getError() : juce::String();
+        error.setText (failed, juce::dontSendNotification);
+        error.setVisible (failed.isNotEmpty());
+        // Where an install or an update failed: not a Remove refused, nor an update whose version before stayed behind.
+        const auto installFailed = failed.isNotEmpty() && (! pack.isInstalled() || pack.hasUpdate());
+        pageButton.setVisible (installFailed && pack.canDownload());
+        fileButton.setVisible (installFailed || (! pack.canDownload() && (! pack.isInstalled() || pack.hasUpdate())));
+    }
+
+    int getHeightFor (int width) const
+    {
+        const auto textWidth = getTextWidth (width);
+        auto height = Space::s + controlHeight + measureHeight (what.getText(), getBodyFont(), textWidth) + controlHeight;
+
+        if (error.isVisible())
+            height += Space::xs + measureHeight (error.getText(), getSmallFont(), textWidth);
+
+        // The buttons beside the text, one under another, may be taller.
+        auto buttons = controlHeight;
+
+        for (const auto* button : { &pageButton, &fileButton })
+            if (button->isVisible())
+                buttons += Space::xs + controlHeight;
+
+        return juce::jmax (height, Space::s + buttons) + Space::s;
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced (Space::s);
+        auto buttons = area.removeFromRight (buttonWidth);
+        action.setBounds (buttons.removeFromTop (controlHeight));
+
+        for (auto* button : { &pageButton, &fileButton })
+        {
+            if (! button->isVisible())
+                continue;
+
+            buttons.removeFromTop (Space::xs);
+            button->setBounds (buttons.removeFromTop (controlHeight));
+        }
+
+        area.removeFromRight (Space::m);
+        const auto textWidth = area.getWidth();
+
+        auto top = area.removeFromTop (controlHeight);
+        const auto nameWidth = juce::jmin (
+            textWidth / 2, juce::roundToInt (juce::GlyphArrangement::getStringWidth (name.getFont(), name.getText())) + Space::s);
+        name.setBounds (top.removeFromLeft (nameWidth).withSizeKeepingCentre (nameWidth, (int) std::ceil (name.getFont().getHeight())));
+        byline.setBounds (top.withSizeKeepingCentre (top.getWidth(), (int) std::ceil (byline.getFont().getHeight())));
+
+        what.setBounds (area.removeFromTop (measureHeight (what.getText(), getBodyFont(), textWidth)));
+
+        auto line = area.removeFromTop (controlHeight);
+        const auto licenceWidth =
+            juce::roundToInt (juce::GlyphArrangement::getStringWidth (getSmallFont(), licence.getButtonText())) + 2 * Space::s;
+        licence.setBounds (line.removeFromLeft (licenceWidth).reduced (0, Space::xs));
+        line.removeFromLeft (Space::s);
+        details.setBounds (line.withSizeKeepingCentre (line.getWidth(), (int) std::ceil (details.getFont().getHeight())));
+
+        if (error.isVisible())
+        {
+            area.removeFromTop (Space::xs);
+            error.setBounds (area.removeFromTop (measureHeight (error.getText(), getSmallFont(), textWidth)));
+        }
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.setColour (getPalette (*this).border);
+        g.fillRect (getLocalBounds().removeFromBottom (1));
+    }
+
+    void lookAndFeelChanged() override
+    {
+        setThemeColour (byline, juce::Label::textColourId, &Palette::textMuted);
+        setThemeColour (details, juce::Label::textColourId, &Palette::textMuted);
+        setThemeColour (error, juce::Label::textColourId, &Palette::warning);
+    }
+
+    void focusOfChildComponentChanged (FocusChangeType) override
+    {
+        if (hasKeyboardFocus (true))
+            page.scrollToShow (*this);
+    }
+
+    // As Install from a File... does with the file chosen.
+    void installFromFile (const juce::File& zip) { pack.installFromFile (zip); }
+
+private:
+    CataloguePage& page;
+    SoundPack& pack; // the services', which outlive it
+    juce::Label name, byline, what, details, error;
+    juce::TextButton licence, action, pageButton, fileButton;
+    std::unique_ptr<juce::FileChooser> chooser;
+
+    static int getTextWidth (int width) { return juce::jmax (0, width - 2 * Space::s - buttonWidth - Space::m); }
+
+    void changeListenerCallback (juce::ChangeBroadcaster*) override
+    {
+        const auto before = getHeightFor (getWidth());
+        refresh();
+
+        if (getHeightFor (getWidth()) != before)
+            page.layOutList(); // an error shown or gone changes its height
+        else
+            resized();
+    }
+
+    void act()
+    {
+        using State = SoundPack::State;
+        const auto state = pack.getState();
+
+        if (state == State::downloading || state == State::installing)
+            pack.cancel();
+        else if (state == State::removing)
+            return;
+        else if (pack.isInstalled() && ! pack.hasUpdate())
+            pack.remove();
+        else if (pack.canDownload())
+            pack.download(); // an install, or an update of what is installed
+        else
+            pack.getRelease().page.launchInDefaultBrowser();
+    }
+
+    void chooseFile()
+    {
+        const auto downloads = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads");
+        chooser = std::make_unique<juce::FileChooser> (said::packs::chooseTitle (pack.getRelease().name),
+                                                       downloads.isDirectory() ? downloads : juce::File(), "*.zip");
+
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [safeThis = juce::Component::SafePointer<PackRow> (this)] (const juce::FileChooser& c)
+                              {
+                                  if (safeThis != nullptr && c.getResult().existsAsFile())
+                                      safeThis->installFromFile (c.getResult());
+                              });
+    }
+};
+
+//==============================================================================
 juce::String CataloguePage::getSourcesSentence()
 {
     return words::sources;
 }
 
-CataloguePage::CataloguePage (PluginInstalls& i)
-    : installs (i)
+CataloguePage::CataloguePage (PluginInstalls& i, SoundPacks* sp)
+    : installs (i),
+      packs (sp)
 {
-    setTitle (words::title);
+    setTitle (said::title);
     setOpaque (true); // it paints the editor's background, so that a repaint here paints nothing behind it (ModalCard.h)
 
     filter.setTitle (words::filter);
@@ -373,16 +686,38 @@ CataloguePage::CataloguePage (PluginInstalls& i)
     };
     addAndMakeVisible (filter);
 
+    // What the list shows: everything, a category of plug-ins, or the sound packs; one at a time, joined.
+    for (const auto show : showChoices)
+    {
+        auto* button = showButtons.add (new juce::TextButton (getShowName (show)));
+        const auto index = showButtons.size() - 1;
+        button->setTitle (getShowName (show));
+        button->setTooltip (said::showTip);
+        button->setClickingTogglesState (true);
+        button->setRadioGroupId (1);
+        button->setConnectedEdges ((index > 0 ? juce::Button::ConnectedOnLeft : 0)
+                                   | (index + 1 < (int) std::size (showChoices) ? juce::Button::ConnectedOnRight : 0));
+        button->onClick = [this, show] { setShown (show); };
+        addAndMakeVisible (button);
+    }
+
+    showButtons.getFirst()->setToggleState (true, juce::dontSendNotification);
+
     setUpLabel (sources, getBodyFont());
     sources.setText (words::sources, juce::dontSendNotification);
     addAndMakeVisible (sources);
 
     setUpLabel (empty, getBodyFont());
-    empty.setText (words::noMatch, juce::dontSendNotification);
+    empty.setText (said::noMatch, juce::dontSendNotification);
     list.addChildComponent (empty);
 
     setUpLabel (footer, getSmallFont());
-    footer.setText (words::footer (installs.getFolder(), installs.getCatalogue().leftOut), juce::dontSendNotification);
+    auto footerText = words::footer (installs.getFolder(), installs.getCatalogue().leftOut);
+
+    if (packs != nullptr)
+        footerText << " " << said::packs::footer (packs->getFolder().getFullPathName());
+
+    footer.setText (footerText, juce::dontSendNotification);
     addAndMakeVisible (footer);
 
     for (const auto category : categories)
@@ -392,14 +727,26 @@ CataloguePage::CataloguePage (PluginInstalls& i)
         heading->setText (words::heading (category), juce::dontSendNotification);
         list.addAndMakeVisible (heading);
 
+        // The catalogue's sound packs show among the packs, below.
         for (const auto& entry : installs.getCatalogue().entries)
         {
-            if (entry.category != category)
+            if (entry.category != category || entry.kind == Kind::sounds)
                 continue;
 
             rows.push_back (std::make_unique<Row> (*this, entry));
             list.addAndMakeVisible (*rows.back());
         }
+    }
+
+    // The sound packs, Phazite's own first, as the list of them has them.
+    setUpLabel (packsHeading, juce::FontOptions (TextSize::title, juce::Font::bold));
+    packsHeading.setText (said::headings::soundPacks, juce::dontSendNotification);
+    list.addChildComponent (packsHeading);
+
+    for (int p = 0; packs != nullptr && p < packs->size(); ++p)
+    {
+        packRows.push_back (std::make_unique<PackRow> (*this, (*packs)[p]));
+        list.addAndMakeVisible (*packRows.back());
     }
 
     listView.setViewedComponent (&list, false);
@@ -417,6 +764,25 @@ CataloguePage::~CataloguePage()
     installs.removeChangeListener (this);
 }
 
+void CataloguePage::setShown (Show show)
+{
+    shown = show;
+
+    for (int b = 0; b < showButtons.size(); ++b)
+        showButtons[b]->setToggleState (showChoices[b] == show, juce::dontSendNotification);
+
+    applyFilter();
+}
+
+juce::TextButton* CataloguePage::getShowButton (Show show) const
+{
+    for (int b = 0; b < showButtons.size(); ++b)
+        if (showChoices[b] == show)
+            return showButtons[b];
+
+    return nullptr;
+}
+
 juce::StringArray CataloguePage::getShownIds() const
 {
     juce::StringArray ids;
@@ -424,6 +790,10 @@ juce::StringArray CataloguePage::getShownIds() const
     for (const auto& row : rows)
         if (row->isVisible())
             ids.add (row->getEntry().id);
+
+    for (const auto& row : packRows)
+        if (row->isVisible())
+            ids.add (row->getPack().getRelease().id);
 
     return ids;
 }
@@ -434,6 +804,19 @@ juce::TextButton* CataloguePage::findButton (const juce::String& id) const
         if (row->getEntry().id == id)
             return &row->getButton();
 
+    for (const auto& row : packRows)
+        if (row->getPack().getRelease().id == id)
+            return &row->getButton();
+
+    return nullptr;
+}
+
+juce::TextButton* CataloguePage::findFileButton (const juce::String& id) const
+{
+    for (const auto& row : packRows)
+        if (row->getPack().getRelease().id == id)
+            return &row->getFileButton();
+
     return nullptr;
 }
 
@@ -441,6 +824,10 @@ juce::String CataloguePage::getErrorShown (const juce::String& id) const
 {
     for (const auto& row : rows)
         if (row->getEntry().id == id)
+            return row->getError();
+
+    for (const auto& row : packRows)
+        if (row->getPack().getRelease().id == id)
             return row->getError();
 
     return {};
@@ -466,7 +853,10 @@ void CataloguePage::applyFilter()
     const auto text = filter.getText().trim();
 
     for (auto& row : rows)
-        row->setVisible (matches (row->getEntry(), text));
+        row->setVisible (showsCategory (shown, row->getEntry().category) && matches (row->getEntry(), text));
+
+    for (auto& row : packRows)
+        row->setVisible (showsPacks (shown) && matches (row->getPack().getRelease(), text));
 
     layOutList();
     listView.setViewPosition (0, 0);
@@ -478,34 +868,39 @@ void CataloguePage::layOutList()
     auto y = 0;
     auto anyShown = false;
 
-    for (int c = 0; c < (int) std::size (categories); ++c)
+    // A heading, then its rows that show; nothing where none does.
+    const auto layOut = [&] (juce::Label& heading, auto& sectionRows, auto&& belongs)
     {
-        auto* heading = headings[c];
-        auto shown = false;
+        auto any = false;
 
-        for (auto& row : rows)
-            shown = shown || (row->isVisible() && row->getEntry().category == categories[c]);
+        for (auto& row : sectionRows)
+            any = any || (row->isVisible() && belongs (*row));
 
-        heading->setVisible (shown);
+        heading.setVisible (any);
 
-        if (! shown)
-            continue;
+        if (! any)
+            return;
 
         y += anyShown ? Space::l : 0;
-        heading->setBounds (Space::s, y, width - 2 * Space::s, controlHeight);
+        heading.setBounds (Space::s, y, width - 2 * Space::s, controlHeight);
         y += controlHeight;
         anyShown = true;
 
-        for (auto& row : rows)
+        for (auto& row : sectionRows)
         {
-            if (! row->isVisible() || row->getEntry().category != categories[c])
+            if (! row->isVisible() || ! belongs (*row))
                 continue;
 
             const auto height = row->getHeightFor (width);
             row->setBounds (0, y, width, height);
             y += height;
         }
-    }
+    };
+
+    for (int c = 0; c < (int) std::size (categories); ++c)
+        layOut (*headings[c], rows, [c] (const Row& row) { return row.getEntry().category == categories[c]; });
+
+    layOut (packsHeading, packRows, [] (const PackRow&) { return true; });
 
     empty.setVisible (! anyShown);
     empty.setBounds (Space::s, 0, width - 2 * Space::s, controlHeight);
@@ -514,13 +909,13 @@ void CataloguePage::layOutList()
 
 void CataloguePage::scrollToShow (const juce::Component& row)
 {
-    const auto shown = listView.getViewArea();
+    const auto shownArea = listView.getViewArea();
     const auto bounds = row.getBounds();
 
-    if (bounds.getY() < shown.getY())
+    if (bounds.getY() < shownArea.getY())
         listView.setViewPosition (0, bounds.getY());
-    else if (bounds.getBottom() > shown.getBottom())
-        listView.setViewPosition (0, juce::jmin (bounds.getY(), bounds.getBottom() - shown.getHeight()));
+    else if (bounds.getBottom() > shownArea.getBottom())
+        listView.setViewPosition (0, juce::jmin (bounds.getY(), bounds.getBottom() - shownArea.getHeight()));
 }
 
 void CataloguePage::visibilityChanged()
@@ -538,6 +933,18 @@ void CataloguePage::resized()
 {
     auto area = getLocalBounds().reduced (Space::l);
     filter.setBounds (area.removeFromTop (controlHeight));
+    area.removeFromTop (Space::s);
+
+    // The buttons that choose what shows, each as wide as its word needs.
+    auto line = area.removeFromTop (controlHeight);
+
+    for (auto* button : showButtons)
+    {
+        const auto width =
+            juce::roundToInt (juce::GlyphArrangement::getStringWidth (getBodyFont(), button->getButtonText())) + 2 * Space::m;
+        button->setBounds (line.removeFromLeft (width));
+    }
+
     area.removeFromTop (Space::s);
 
     if (sources.isVisible())
@@ -559,6 +966,7 @@ void CataloguePage::lookAndFeelChanged()
     setThemeColour (sources, juce::Label::textColourId, &Palette::text);
     setThemeColour (empty, juce::Label::textColourId, &Palette::textMuted);
     setThemeColour (footer, juce::Label::textColourId, &Palette::textMuted);
+    setThemeColour (packsHeading, juce::Label::textColourId, &Palette::heading);
 
     for (auto* heading : headings)
         setThemeColour (*heading, juce::Label::textColourId, &Palette::heading);

@@ -3,6 +3,7 @@
 
 #include <juce_cryptography/juce_cryptography.h>
 
+#include <atomic>
 #include <cstring>
 
 namespace phazite
@@ -126,6 +127,25 @@ namespace
         }
     };
 } // namespace
+
+namespace
+{
+    std::atomic<bool> actingWithoutWeb { false };
+} // namespace
+
+bool Download::canUseWeb()
+{
+#if JUCE_LINUX && ! JUCE_USE_CURL
+    return false; // JUCE's own sockets have no TLS
+#else
+    return ! actingWithoutWeb.load();
+#endif
+}
+
+bool Download::setActingWithoutWeb (bool without)
+{
+    return actingWithoutWeb.exchange (without);
+}
 
 std::unique_ptr<Download::Connection> Download::openWeb (const juce::URL& address)
 {

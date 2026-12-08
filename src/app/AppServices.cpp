@@ -125,18 +125,49 @@ struct AppServices::UndoDepth final : private Settings::Listener
     }
 };
 
+struct AppServices::PacksFollower final : private SoundPacks::Listener
+{
+    PacksFollower (SoundPacks& p, Library& l)
+        : packs (p),
+          library (l)
+    {
+        packs.addListener (this);
+    }
+
+    ~PacksFollower() override { packs.removeListener (this); }
+
+    void soundPackAdded (SoundPack&) override { library.setPacks (packs.getOtherFolders()); }
+
+    SoundPacks& packs;
+    Library& library;
+};
+
+namespace
+{
+    // Phazite's own packs' releases, then the catalogue's sound packs'.
+    std::vector<SoundPack::Release> withCatalogue (std::vector<SoundPack::Release> releases, const Catalogue& catalogue)
+    {
+        for (auto& release : SoundPacks::getCatalogueReleases (catalogue))
+            releases.push_back (std::move (release));
+
+        return releases;
+    }
+} // namespace
+
 AppServices::AppServices (EngineContext& context, AppServicesOptions options)
     : engineContext (context),
       settingsFile (options.settingsInMemory ? nullptr : std::make_unique<juce::PropertiesFile> (Settings::getFileOptions())),
       settings (settingsFile.get()),
       recentProjects (settings),
-      soundPacks (options.packsFolder, std::move (options.soundPackReleases), std::move (options.packsOpener)),
+      soundPacks (options.packsFolder, withCatalogue (std::move (options.soundPackReleases), options.pluginInstalls.catalogue),
+                  std::move (options.packsOpener), std::move (options.packsDiscard)),
       soundPack (soundPacks.getPhaziteSounds()),
       pluginInstalls (withEngine (std::move (options.pluginInstalls), context)),
       updates (settings, options.updatesFolder, options.updateSource),
       library (engineContext, settings, soundPack.getFolder(), options.presetsFolder, options.factoryPresetsFolder,
                options.settingsInMemory ? juce::File() : Settings::getFolder().getChildFile ("Library facts.txt"), nullptr,
                soundPacks.getOtherFolders()),
+      packsFollower (std::make_unique<PacksFollower> (soundPacks, library)),
       previewer (createPreviewer (engineContext))
 {
     // Plug-ins in helper processes: the scan's list, and those that crashed as they loaded kept off.

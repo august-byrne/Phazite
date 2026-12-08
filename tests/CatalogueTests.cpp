@@ -56,6 +56,49 @@ juce::var list (const juce::StringArray& items)
 
     return values;
 }
+
+// An entry made a sound pack's: one archive for every platform, its pack in a top folder with its licence's text, two
+// programs and an instruments' folder.
+void makePack (juce::DynamicObject& entry)
+{
+    entry.setProperty ("kind", "sounds");
+    entry.setProperty ("licence", "CC0-1.0");
+    auto archive = getArchive (entry).clone();
+    archive->removeProperty ("plugins");
+    archive->setProperty ("topFolder", "Pack");
+    archive->setProperty ("licenceFile", "Pack/LICENSE");
+    archive->setProperty ("programs", list ({ "Pack/One.sfz", "Pack/Programs/Two.sfz" }));
+    archive->setProperty ("instrumentFolders", list ({ "Pack/Samples" }));
+    auto* archives = new juce::DynamicObject();
+    archives->setProperty (phazite::anyPlatform, juce::var (archive.release()));
+    entry.setProperty ("archives", juce::var (archives));
+}
+
+juce::DynamicObject& getPackArchive (juce::DynamicObject& entry)
+{
+    return getArchive (entry, phazite::anyPlatform);
+}
+
+// Whether the entry made a sound pack's, then so changed, is left out, or read.
+void checkPackLeftOut (const std::function<void (juce::DynamicObject&)>& change)
+{
+    checkLeftOut (
+        [&change] (auto& e)
+        {
+            makePack (e);
+            change (e);
+        });
+}
+
+void checkPackRead (const std::function<void (juce::DynamicObject&)>& change)
+{
+    checkRead (
+        [&change] (auto& e)
+        {
+            makePack (e);
+            change (e);
+        });
+}
 } // namespace
 
 TEST_CASE (
@@ -67,9 +110,9 @@ TEST_CASE (
 
     // The licence's name as the maker's repository states it (docs/design/catalogue.md): the plain forms, and "-or-later" only
     // where the maker's own words say so.
-    const juce::StringArray allowed { "GPL-3.0",           "GPL-2.0", "AGPL-3.0",     "GPL-3.0-or-later",
-                                      "AGPL-3.0-or-later", "MIT",     "BSD-2-Clause", "BSD-3-Clause",
-                                      "Apache-2.0",        "ISC",     "Zlib",         "BSL-1.0" };
+    const juce::StringArray allowed { "GPL-3.0", "GPL-2.0",      "AGPL-3.0",     "GPL-3.0-or-later", "AGPL-3.0-or-later",
+                                      "MIT",     "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0",       "ISC",
+                                      "Zlib",    "BSL-1.0",      "CC0-1.0" };
 
     std::set<juce::String> ids;
 
@@ -84,6 +127,17 @@ TEST_CASE (
 
         if (entry.kind == CatalogueEntry::Kind::link)
             CHECK (entry.archives.empty());
+
+        // A sound pack is in the public domain, in one zip for every platform.
+        CHECK ((entry.kind == CatalogueEntry::Kind::sounds) == (entry.licence == "CC0-1.0"));
+
+        if (entry.kind == CatalogueEntry::Kind::sounds)
+        {
+            REQUIRE (entry.archives.size() == 1);
+            CHECK (entry.archives.front().platform == phazite::anyPlatform);
+            CHECK (entry.archives.front().licenceFile.isNotEmpty());
+            CHECK (! entry.archives.front().programs.isEmpty());
+        }
 
         // Its page and its licence's text are its maker's repository's, where anyone can check them.
         const auto page = entry.homepage.toString (false);
@@ -119,7 +173,20 @@ TEST_CASE (
         CHECK (entry->kind == CatalogueEntry::Kind::link);
     }
 
-    CHECK (catalogue.entries.size() == (size_t) (plugins.size() + links.size()));
+    // The sound packs (docs/design/catalogue.md, "The sound packs"), each measured as the Sampler loads it.
+    const juce::StringArray packs { "upright-piano-kw",      "spanish-classical-guitar", "emilyguitar", "growlybass",
+                                    "d-smolken-double-bass", "string-cyborgs",           "ganjo" };
+
+    for (const auto& id : packs)
+    {
+        CAPTURE (id);
+        const auto* entry = catalogue.find (id);
+        REQUIRE (entry != nullptr);
+        CHECK (entry->kind == CatalogueEntry::Kind::sounds);
+        CHECK (entry->findArchive (phazite::windowsPlatform) == entry->findArchive (phazite::linuxPlatform));
+    }
+
+    CHECK (catalogue.entries.size() == (size_t) (plugins.size() + links.size() + packs.size()));
 
     // JS80P's build needs AVX, and the page says so.
     CHECK (catalogue.find ("js80p")->note.contains ("AVX"));
@@ -320,15 +387,135 @@ TEST_CASE ("A catalogue's entry that breaks a rule is left out and counted, and 
                 e.removeProperty ("version");
             });
 
-        // A sound pack's archive names no plug-in.
+        // A sound pack's archive names no plug-in, and says what the pack is; a plug-in's says nothing of a pack.
         checkLeftOut ([] (auto& e) { e.setProperty ("kind", "sounds"); });
-        checkRead (
+        checkRead ([] (auto& e) { makePack (e); });
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("plugins", list ({ "Pack/Test.vst3" })); });
+        checkLeftOut ([] (auto& e) { getArchive (e).setProperty ("topFolder", "Test"); });
+        checkLeftOut ([] (auto& e) { getArchive (e).setProperty ("programs", list ({ "Test/A.sfz" })); });
+        checkLeftOut ([] (auto& e) { getArchive (e).setProperty ("instrumentFolders", list ({ "Test/Samples" })); });
+    }
+
+    SUBCASE ("a sound pack's archive: one for every platform, its folder, licence, programs and instruments' folders")
+    {
+        // One archive, for every platform.
+        checkPackLeftOut (
             [] (auto& e)
             {
-                e.setProperty ("kind", "sounds");
-                getArchive (e).removeProperty ("plugins");
-                getArchive (e, phazite::linuxPlatform).removeProperty ("plugins");
+                e.getProperty ("archives")
+                    .getDynamicObject()
+                    ->setProperty (phazite::windowsPlatform, juce::var (getPackArchive (e).clone().release()));
             });
+        checkPackLeftOut (
+            [] (auto& e)
+            {
+                auto* archives = new juce::DynamicObject();
+                archives->setProperty (phazite::windowsPlatform, juce::var (getPackArchive (e).clone().release()));
+                e.setProperty ("archives", juce::var (archives));
+            });
+        checkPackLeftOut ([] (auto& e) { e.getProperty ("archives").getDynamicObject()->setProperty (phazite::anyPlatform, 5); });
+
+        // Its name is a folder's: one part of a path.
+        checkPackLeftOut ([] (auto& e) { e.setProperty ("name", "Some/Pack"); });
+        checkPackLeftOut ([] (auto& e) { e.setProperty ("name", ".."); });
+        checkPackLeftOut ([] (auto& e) { e.setProperty ("name", "CON"); });
+
+        // A name of its own, in any case (a folder in Packs, which Windows tells apart by no case): not Phazite's own packs',
+        // nor a pack's before it.
+        checkPackLeftOut ([] (auto& e) { e.setProperty ("name", "Phazite Sounds"); });
+        checkPackLeftOut ([] (auto& e) { e.setProperty ("name", "phazite grand PIANO"); });
+        {
+            auto first = phazite::test::makeEntryJson ("a"), second = phazite::test::makeEntryJson ("b");
+            auto plugin = phazite::test::makeEntryJson ("c");
+            makePack (*first.getDynamicObject());
+            makePack (*second.getDynamicObject());
+            first.getDynamicObject()->setProperty ("name", "Stand-In Strings");
+            second.getDynamicObject()->setProperty ("name", "STAND-IN strings");
+            plugin.getDynamicObject()->setProperty ("name", "Stand-In Strings"); // a plug-in's: no folder in Packs
+            const auto catalogue = phazite::readCatalogue (phazite::test::makeCatalogueText ({ first, second, plugin }));
+            REQUIRE (catalogue.entries.size() == 2);
+            CHECK (catalogue.entries[0].id == "a");
+            CHECK (catalogue.entries[1].id == "c");
+            REQUIRE (catalogue.problems.size() == 1);
+            CHECK (catalogue.problems[0]
+                   == juce::String ("Entry 2 (b): its name is a sound pack's before it, or one of Phazite's own packs', in any case."));
+        }
+
+        // Up to 700 MiB.
+        checkPackRead ([] (auto& e) { getPackArchive (e).setProperty ("size", (juce::int64) phazite::maxCataloguePackArchive); });
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("size", (juce::int64) phazite::maxCataloguePackArchive + 1); });
+
+        // Its top folder: a path inside the zip, or none (the zip's top).
+        for (const juce::String top : { "../Pack", "/Pack", "Pack/", "" })
+        {
+            CAPTURE (top);
+            checkPackLeftOut ([&top] (auto& e) { getPackArchive (e).setProperty ("topFolder", top); });
+        }
+
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("topFolder", 5); });
+        checkPackRead ([] (auto& e) { getPackArchive (e).removeProperty ("topFolder"); });
+
+        // Its licence's text: there, within the top folder.
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).removeProperty ("licenceFile"); });
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("licenceFile", "Other/LICENSE"); });
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("licenceFile", "PackLICENSE"); });
+
+        // Its programs: 1 to 12 SFZ files within the top folder, none twice (any case).
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).removeProperty ("programs"); });
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("programs", list ({})); });
+
+        for (const juce::String program : { "Other/One.sfz", "Pack/One.wav", "Pack/../One.sfz", "Pack\\One.sfz", "One.sfz" })
+        {
+            CAPTURE (program);
+            checkPackLeftOut ([&program] (auto& e) { getPackArchive (e).setProperty ("programs", list ({ program })); });
+        }
+
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("programs", list ({ "Pack/One.sfz", "Pack/one.SFZ" })); });
+
+        juce::StringArray programs;
+
+        for (int i = 0; i <= phazite::maxCataloguePrograms; ++i)
+            programs.add ("Pack/P" + juce::String (i) + ".sfz");
+
+        checkPackLeftOut ([&programs] (auto& e) { getPackArchive (e).setProperty ("programs", list (programs)); });
+        programs.remove (0);
+        checkPackRead ([&programs] (auto& e) { getPackArchive (e).setProperty ("programs", list (programs)); });
+
+        // Its instruments' folders: up to 64, within the top folder, none holding a program.
+        checkPackRead ([] (auto& e) { getPackArchive (e).removeProperty ("instrumentFolders"); });
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("instrumentFolders", list ({ "Other/Samples" })); });
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("instrumentFolders", "Pack/Samples"); });
+        checkPackLeftOut ([] (auto& e) { getPackArchive (e).setProperty ("instrumentFolders", list ({ "Pack/Programs" })); });
+        checkPackRead ([] (auto& e) { getPackArchive (e).setProperty ("instrumentFolders", list ({ "Pack/Program" })); });
+
+        juce::StringArray folders;
+
+        for (int i = 0; i <= phazite::maxCatalogueInstrumentFolders; ++i)
+            folders.add ("Pack/F" + juce::String (i));
+
+        checkPackLeftOut ([&folders] (auto& e) { getPackArchive (e).setProperty ("instrumentFolders", list (folders)); });
+        folders.remove (0);
+        checkPackRead ([&folders] (auto& e) { getPackArchive (e).setProperty ("instrumentFolders", list (folders)); });
+    }
+
+    SUBCASE ("a sound pack's entry is read as it is written")
+    {
+        auto entry = phazite::test::makeEntryJson ("b");
+        makePack (*entry.getDynamicObject());
+        const auto catalogue = phazite::readCatalogue (phazite::test::makeCatalogueText ({ entry }));
+        CHECK (catalogue.problems.isEmpty());
+        REQUIRE (catalogue.entries.size() == 1);
+        const auto& pack = catalogue.entries.front();
+        CHECK (pack.kind == CatalogueEntry::Kind::sounds);
+        REQUIRE (pack.archives.size() == 1);
+        const auto& archive = pack.archives.front();
+        CHECK (archive.platform == phazite::anyPlatform);
+        CHECK (archive.topFolder == "Pack");
+        CHECK (archive.licenceFile == "Pack/LICENSE");
+        CHECK (archive.programs == juce::StringArray { "Pack/One.sfz", "Pack/Programs/Two.sfz" });
+        CHECK (archive.instrumentFolders == juce::StringArray { "Pack/Samples" });
+        CHECK (pack.findArchive (phazite::windowsPlatform) == &archive);
+        CHECK (pack.findArchive (phazite::linuxPlatform) == &archive);
     }
 
     SUBCASE ("an entry that is no object")

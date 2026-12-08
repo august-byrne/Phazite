@@ -20,6 +20,7 @@
 #include "services/CatalogueInstalls.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/Browser.h"
+#include "ui/browser/CataloguePage.h"
 #include "ui/components/ModalCard.h"
 #include "ui/input/KeyDispatcher.h"
 #include "ui/input/TextFieldRelease.h"
@@ -34,6 +35,7 @@
 #include "ui/versions/BranchPicker.h"
 #include "ui/versions/VersionsView.h"
 
+#include <deque>
 #include <functional>
 #include <vector>
 
@@ -43,7 +45,8 @@ class AppShell : public juce::Component,
                  public juce::DragAndDropContainer, // a view's tab dragged from one area to the other (Panels.h)
                  private juce::FocusChangeListener,
                  private juce::ChangeListener,
-                 private ProjectContext::Listener
+                 private ProjectContext::Listener,
+                 private SoundPacks::Listener
 {
 public:
     // The commands, as menus and keys see them, the open project and the services (settings, Phazite Sounds, the catalogue's
@@ -89,6 +92,9 @@ public:
     ModalCard* getModal() const noexcept { return modal.get(); }
     void closeModal();
 
+    // Shows the catalogue's page with what it lists chosen (Get More Sound Packs... shows the sound packs).
+    void showCatalogue (CataloguePage::Show);
+
     // How far the panels keep from the window's sides: the band there that resizes a restored window on Windows, whose
     // scroll bars it would take (app/MainWindow.h). The bars across the top and the bottom reach the sides.
     void setEdgeInset (int);
@@ -99,15 +105,20 @@ public:
 
     void showCommandPalette();
     void showPluginPicker(); // F8
-    void showCatalogue();    // Get More Plug-ins (ui/browser/CataloguePage.h), in the modal card
+    void showCatalogue();    // Get More Plug-ins and Sound Packs (ui/browser/CataloguePage.h), in the modal card, all of it
 
     // The card that offers the sound pack a preset needs (PackCard.h), as the window's offer for every way of picking a
     // preset (ui/input/PresetPick.h), and for a missing instrument's row in the Project view: its download's progress and
     // Cancel there; once the pack is installed, the card closes and whenInstalled puts the preset where it was asked, at the
     // next turn of the message loop, unless the card was closed meanwhile. Presets asked for while the card for their pack
-    // shows (three dropped from Explorer at once) join it: one card, and once the pack is in, each put in the order asked,
-    // each its own undo step. Whether it showed: not for a pack none of the packs is, nor one installed (the preset then goes
-    // in as it is, its instrument missing, which its load says). And the card that shows now, for tests; none for none.
+    // shows (three dropped from Explorer at once), or once it is installed while those puts still wait for their turn, join
+    // it: one card, and once the pack is in, each put in the order asked, each its own undo step. Presets of another pack
+    // asked for meanwhile wait in line with their own puts: that pack's card shows once this one's puts have run or it was
+    // cancelled, one pack's card at a time, in the order asked. Another card shown in its place (the settings) drops
+    // nothing: the offers and the download or install the card started go on, and the pack's card shows again once that
+    // card closes (closeModal()); its Cancel alone drops them. Whether it showed or waits: not for a pack none of the
+    // packs is, nor one installed with nothing waiting for it (the preset then goes in as it is, its instrument missing,
+    // which its load says). And the card that shows now, for tests; none for none.
     bool offerPack (const juce::String& pack, const juce::String& forName, std::function<void()> whenInstalled);
     PackCard* getPackCard() const;
 
@@ -267,15 +278,35 @@ private:
 
     SoundPacks& soundPacks;
 
-    // The packs after Phazite Sounds (the Grand Piano's): once one is installed or goes, the browser lists its place and the
-    // library its files. Asked of the disk only as a pack's state changes, not at each message of its progress.
+    // The packs after Phazite Sounds (the Grand Piano's and the catalogue's, those added later too): once one is installed
+    // or goes, the browser lists its place and the library its files, and the open project's samplers that name its
+    // instruments read them again. Asked of the disk only as a pack's state changes, not at each message of its progress.
     SelectionListener packsListener;
     std::vector<SoundPack::State> packStates;
     void packsChanged();
-    // The pack card's offer: its number (0 while none shows; each card's own, so that one closed meanwhile is never taken for
-    // the next) and what it puts once the pack is in, in the order asked.
+    void soundPackAdded (SoundPack&) override;
+
+    // The packs' offers, in the order asked, one for each pack: the first's card shows (packOfferShown: its number, 0 while
+    // none shows, each offer's own, so that one closed meanwhile is never taken for the next), and each holds what it puts
+    // once its pack is in, in the order asked. Another card shown over the first's hides it until that card closes, the
+    // offers and the work its card started kept (ownWork: the number of the download or install its card started last,
+    // SoundPack::getWorkNumber(), which a card shown again stops with Cancel only while that one goes on).
+    struct PackOffer
+    {
+        SoundPack* pack = nullptr;
+        juce::String forName {};
+        std::vector<std::function<void()>> puts {};
+        int number = 0;
+        int ownWork = 0;
+    };
+
+    std::deque<PackOffer> packOffers;
     int packOfferShown = 0, packOffersMade = 0;
-    std::vector<std::function<void()>> packPuts;
+    void showPackCard();             // the first offer's
+    void packInstalled (int offer);  // its card goes, its puts run, the next card shows
+    void resumePackOffers();         // with no card showing: the puts of packs in, then the first waiting's card
+    void closeModal (bool replaced); // replaced: by another card, which keeps the offers waiting for its close
+    void dropModal();                // the card goes, the offers as they are
 
     std::unique_ptr<ModalCard> modal; // showModal(): last, so that it goes first
 };

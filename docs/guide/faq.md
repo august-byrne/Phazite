@@ -27,7 +27,7 @@ Windows 11 x64 now. Linux builds and passes its tests, and a beta comes with the
 
 ## Do I need an account? Does Phazite go online?
 
-No account. Phazite goes online only when you ask it to: to download a sound pack (Phazite Sounds, Phazite Grand Piano), or to check for a newer version. [Privacy](privacy.md) has the details.
+No account. Phazite goes online only when you ask it to: to download a sound pack (Phazite Sounds, Phazite Grand Piano, or one from **Get More Sound Packs...**), to install or update a plug-in from **Get More Plug-ins and Sound Packs...**, or to check for a newer version. [Privacy](privacy.md) has the details.
 
 ## Where are my projects?
 

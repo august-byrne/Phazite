@@ -7,6 +7,7 @@
 #include "model/engine/AppInfo.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/EngineContext.h"
+#include "services/SoundPack.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -1195,6 +1196,7 @@ struct Library::Indexer
           state (std::move (walkState)),
           number (state->number),
           rootsGiven (library.getRoots()),
+          packFolders (library.getPacks()),
           skip (std::move (rootsToSkip)),
           members (library.getAllMembers()),
           audioExtensions (library.audioExtensions),
@@ -1227,16 +1229,22 @@ struct Library::Indexer
         juce::int64 size = 0, modified = 0;
     };
 
-    // A folder's files, and those of its folders where the listing meets them, but for the folders a pack's instruments take
-    // their recordings from (`packAbove`: those of the nearest pack the folder is in, Library::findPackAbove()), which
-    // hold no sounds of their own, whichever root reaches them; a folder that links to one
-    // the walk is already inside (a loop, which would be followed to the path's limit) is left out. One that links elsewhere,
-    // as a folder of samples on another drive, is followed. Each folder is known by the volume it is on and what the file
+    // A folder's files, and those of its folders where the listing meets them, but for what the record of the pack the folder
+    // is in leaves out (`packAbove`: Library::PackContents), whichever root reaches it: the folders its instruments take their
+    // recordings from, never entered, and its SFZ files that aren't its programs (which the pack's folder still lists, as
+    // files). A pack's folder is known by its path, one of the library's packs or beside them in the packs' folder
+    // (Library::isPackFolder()): no other folder is asked for a record. The packs' work folder beside them
+    // (Library::isPacksWork()) is never entered. A folder that links to one the walk is already inside (a loop, which would
+    // be followed to the path's limit) is left out. One that links elsewhere, as a folder of samples on another drive, is
+    // followed. Each folder is known by the volume it is on and what the file
     // system knows it by there, links followed (describeWalkedFolder()), so a loop is found however its links are written,
     // through a link or a mount; and by the path its links lead to, as a second way (leadsBackInside()).
-    void walk (const juce::File& folder, const juce::File& root, const juce::Array<juce::File>& packAbove,
+    void walk (const juce::File& folder, const juce::File& root, const std::optional<PackContents>& packAbove,
                std::vector<WalkedFolder>& inside, std::vector<Found>& files)
     {
+        if (Library::isPacksWork (folder, packFolders))
+            return; // a root inside the packs' work folder: nothing of it is indexed
+
         const auto here = describeWalkedFolder (folder, inside.empty() ? nullptr : &inside.back());
 
         if (! inside.empty() && leadsBackInside (here, inside))
@@ -1270,8 +1278,8 @@ struct Library::Indexer
             state->listed.insert (folder.getFullPathName());
         }
 
-        // A pack folder's own list for what is in it, else the one of the pack it is in.
-        const auto pack = Library::isPackFolder (folder) ? Library::findInstrumentFolders (folder) : packAbove;
+        // A pack folder's own record for what is in it, else the one of the pack it is in.
+        const auto pack = Library::isPackFolder (folder, packFolders) ? Library::readPackContents (folder) : packAbove;
 
         for (const auto& entry :
              juce::RangedDirectoryIterator (folder, false, "*", juce::File::findFilesAndDirectories | juce::File::ignoreHiddenFiles))
@@ -1279,10 +1287,14 @@ struct Library::Indexer
             if (shouldStop() || (int) files.size() >= maxIndexed)
                 break;
 
+            if (const auto& file = entry.getFile();
+                pack.has_value() && (entry.isDirectory() ? pack->hidesFolder (file) : pack->hidesInstrument (file)))
+                continue; // a pack's instrument's recordings, or an SFZ file that isn't one of its programs
+
             if (const auto& file = entry.getFile(); entry.isDirectory())
             {
-                if (pack.contains (file))
-                    continue; // a pack's instrument's recordings: no sounds of their own
+                if (Library::isPacksWork (file, packFolders))
+                    continue; // the packs' work folder, beside the packs' folder in a folder of the user's
 
                 // Search finds a folder by its name too, as Ableton Live's and FL Studio's browsers do.
                 if ((int) folders.size() < maxIndexed)
@@ -1331,7 +1343,7 @@ struct Library::Indexer
             {
                 enter (root);
                 std::vector<WalkedFolder> inside;
-                walk (root, root, Library::findPackAbove (root.getParentDirectory()), inside, files);
+                walk (root, root, Library::findPackHolding (root.getParentDirectory(), packFolders), inside, files);
             }
         }
 
@@ -1924,12 +1936,13 @@ struct Library::Indexer
     const std::shared_ptr<Walks> walks;
     const std::shared_ptr<Listings> listings;
     const std::shared_ptr<WalkState> state;
-    const int number;                         // which walk this is (Walks::current)
-    const juce::Array<juce::File> rootsGiven; // the roots, as the library has them, there or not
-    const std::set<juce::File> skip;          // roots a walk left behind is stuck in, left out
-    juce::Array<juce::File> roots;            // those walked
-    const std::vector<Member> members;        // of the sets, as they were when the index started
-    const juce::StringArray audioExtensions;  // of the formats the engine reads
+    const int number;                          // which walk this is (Walks::current)
+    const juce::Array<juce::File> rootsGiven;  // the roots, as the library has them, there or not
+    const juce::Array<juce::File> packFolders; // the sound packs', as the library has them
+    const std::set<juce::File> skip;           // roots a walk left behind is stuck in, left out
+    juce::Array<juce::File> roots;             // those walked
+    const std::vector<Member> members;         // of the sets, as they were when the index started
+    const juce::StringArray audioExtensions;   // of the formats the engine reads
     const juce::File factsFile, keptFile;
     std::vector<Found> folders; // as the walk found them
     std::vector<LibraryItem> folderItems;
@@ -2009,90 +2022,163 @@ Library::~Library()
 
 namespace
 {
-    // What a folder's sources.json says of it, as it was when read: whether it names a pack, and its instruments' folders.
-    struct PackSources
+    // What a pack's record says of it, as it was when read: its size and time, and the contents read.
+    struct PackRecordRead
     {
         juce::int64 size = 0;
         juce::Time modified {};
-        bool isPack = false;
-        juce::Array<juce::File> instrumentFolders {};
+        std::optional<Library::PackContents> contents {};
     };
 
-    // The sources.json of the folders asked about that have one, read once each, and again only once its size or time
-    // changed (a walk asks of every folder it lists). Any thread.
-    struct PackSourcesRead
+    // The records of the packs asked about, read once each, and again only once the record's size or time changed (a walk
+    // asks once for each pack's folder it lists, a listing once for its folder). Any thread.
+    struct PackRecordsRead
     {
         std::mutex lock;
-        std::map<juce::String, PackSources> byFolder;
+        std::map<juce::String, PackRecordRead> byFolder;
     };
 
-    PackSourcesRead& getPackSourcesRead()
+    PackRecordsRead& getPackRecordsRead()
     {
-        static PackSourcesRead read;
+        static PackRecordsRead read;
         return read;
     }
 
-    PackSources readPackSources (const juce::File& folder)
+    juce::Array<juce::File> filesIn (const juce::File& folder, const juce::StringArray& paths)
     {
-        const auto sources = folder.getChildFile ("sources.json");
+        juce::Array<juce::File> files;
 
-        if (! sources.existsAsFile())
-            return {};
+        for (const auto& path : paths)
+            if (const auto file = folder.getChildFile (path); file.isAChildOf (folder))
+                files.addIfNotAlreadyThere (file);
 
-        PackSources read { .size = sources.getSize(), .modified = sources.getLastModificationTime() };
-        auto& all = getPackSourcesRead();
+        return files;
+    }
 
+    // The folder of the pack that holds the file or folder, or is it: one of these packs, or another folder beside them in
+    // the packs' folder (a pack installed while the catalogue's list named it, which it no longer does), which is a pack
+    // where Phazite's record of it is there. None where the file is in neither.
+    juce::File findPackFolder (const juce::File& file, const juce::Array<juce::File>& packFolders)
+    {
+        for (const auto& pack : packFolders)
+            if (pack != juce::File() && (file == pack || file.isAChildOf (pack)))
+                return pack;
+
+        for (const auto& pack : packFolders)
         {
-            const std::scoped_lock held (all.lock);
+            if (const auto packs = pack.getParentDirectory(); pack != juce::File() && file.isAChildOf (packs))
+            {
+                auto top = file;
 
-            if (const auto found = all.byFolder.find (folder.getFullPathName());
-                found != all.byFolder.end() && found->second.size == read.size && found->second.modified == read.modified)
-                return found->second;
+                while (top.getParentDirectory() != packs)
+                    top = top.getParentDirectory();
+
+                return top;
+            }
         }
 
-        // A pack's sources.json names it ("pack") and the folders of its instruments' recordings, as paths from its folder;
-        // one too large for one isn't read.
-        if (read.size <= Library::maxSourcesBytes)
-        {
-            const auto parsed = parseJson (sources);
-            read.isPack = parsed["pack"].toString().isNotEmpty();
-
-            if (const auto* listed = parsed["instrumentFolders"].getArray(); read.isPack && listed != nullptr)
-                for (const auto& path : *listed)
-                    if (path.isString())
-                        if (const auto walked = walkPathWithin (path.toString()); walked.has_value() && walked->isNotEmpty())
-                            if (const auto inside = folder.getChildFile (*walked); inside.isAChildOf (folder)) // not "C:\...", whole
-                                read.instrumentFolders.addIfNotAlreadyThere (inside);
-        }
-
-        const std::scoped_lock held (all.lock);
-        all.byFolder[folder.getFullPathName()] = read;
-        return read;
+        return {};
     }
 } // namespace
 
-juce::Array<juce::File> Library::findInstrumentFolders (const juce::File& packFolder)
+bool Library::isPackFolder (const juce::File& folder, const juce::Array<juce::File>& packFolders)
 {
-    return readPackSources (packFolder).instrumentFolders;
+    return folder != juce::File() && findPackFolder (folder, packFolders) == folder;
 }
 
-bool Library::isPackFolder (const juce::File& folder)
+bool Library::isPacksWork (const juce::File& file, const juce::Array<juce::File>& packFolders)
 {
-    return readPackSources (folder).isPack;
+    return std::any_of (packFolders.begin(), packFolders.end(),
+                        [&file] (const juce::File& pack)
+                        {
+                            if (pack == juce::File())
+                                return false;
+
+                            const auto work = SoundPack::getWorkFolderOf (pack.getParentDirectory());
+                            return file == work || file.isAChildOf (work);
+                        });
 }
 
-juce::Array<juce::File> Library::findPackAbove (const juce::File& folder)
+bool Library::PackContents::hidesFolder (const juce::File& file) const
 {
-    for (auto above = folder; above != juce::File(); above = above.getParentDirectory())
+    return std::any_of (instrumentFolders.begin(), instrumentFolders.end(),
+                        [&file] (const juce::File& each) { return file == each || file.isAChildOf (each); });
+}
+
+bool Library::PackContents::hidesInstrument (const juce::File& file) const
+{
+    // A record that names no program (Phazite Sounds') is of a folder of sounds, which hides none of its files.
+    return ! programs.isEmpty() && isInstrumentFile (file) && file.isAChildOf (folder) && ! programs.contains (file);
+}
+
+std::optional<Library::PackContents> Library::readPackContents (const juce::File& packFolder)
+{
+    const auto recordFile = packFolder.getChildFile (SoundPack::recordFileName);
+
+    if (! recordFile.existsAsFile())
+        return std::nullopt;
+
+    PackRecordRead read { .size = recordFile.getSize(), .modified = recordFile.getLastModificationTime(), .contents = {} };
+    auto& all = getPackRecordsRead();
+
     {
-        if (auto read = readPackSources (above); read.isPack)
-            return std::move (read.instrumentFolders);
+        const std::scoped_lock held (all.lock);
 
-        if (above.isRoot() || above.getParentDirectory() == above)
-            break;
+        if (const auto found = all.byFolder.find (packFolder.getFullPathName());
+            found != all.byFolder.end() && found->second.size == read.size && found->second.modified == read.modified)
+            return found->second.contents;
     }
 
-    return {};
+    if (const auto record = SoundPack::readRecord (packFolder))
+        read.contents = PackContents { .folder = packFolder,
+                                       .instrumentFolders = filesIn (packFolder, record->instrumentFolders),
+                                       .programs = filesIn (packFolder, record->programs) };
+
+    const std::scoped_lock held (all.lock);
+    all.byFolder[packFolder.getFullPathName()] = read;
+    return read.contents;
+}
+
+std::optional<Library::PackContents> Library::findPackHolding (const juce::File& file, const juce::Array<juce::File>& packFolders)
+{
+    if (const auto pack = findPackFolder (file, packFolders); pack != juce::File())
+        return readPackContents (pack);
+
+    return std::nullopt;
+}
+
+juce::Array<juce::File> Library::getPacks() const
+{
+    const std::scoped_lock held (packsLock);
+    return packs;
+}
+
+void Library::setPacks (juce::Array<juce::File> folders)
+{
+    {
+        const std::scoped_lock held (packsLock);
+
+        if (folders == packs)
+            return;
+
+        packs = std::move (folders);
+    }
+
+    reindex();
+}
+
+void Library::leaveOutPacksOwn (std::vector<Entry>& entries, const juce::File& folder, const juce::Array<juce::File>& packFolders)
+{
+    if (isPacksWork (folder, packFolders))
+    {
+        entries.clear(); // the work folder asked for (a root of a user's inside it), or a folder in it: nothing shows
+        return;
+    }
+
+    std::erase_if (entries, [&packFolders] (const Entry& entry) { return entry.isFolder && isPacksWork (entry.file, packFolders); });
+
+    if (const auto pack = findPackHolding (folder, packFolders))
+        std::erase_if (entries, [&pack] (const Entry& entry) { return entry.isFolder && pack->hidesFolder (entry.file); });
 }
 
 bool Library::isSoundFile (const juce::File& file) const
@@ -2158,7 +2244,7 @@ void Library::removeUserFolder (const juce::File& folder)
 juce::Array<juce::File> Library::getRoots() const
 {
     juce::Array<juce::File> roots { factorySounds };
-    roots.addArray (packs);
+    roots.addArray (getPacks());
     roots.addArray (getUserFolders());
     roots.add (presetsFolder);
     roots.add (factoryPresetsFolder);
@@ -2173,7 +2259,7 @@ juce::File Library::findRoot (const juce::File& file) const
 juce::File Library::findRootByPath (const juce::File& file) const
 {
     juce::Array<juce::File> candidates { factorySounds };
-    candidates.addArray (packs);
+    candidates.addArray (getPacks());
     candidates.addArray (getUserFolders());
     candidates.add (presetsFolder);
     candidates.add (factoryPresetsFolder);
@@ -2730,7 +2816,7 @@ void Library::noteFileQuery() noexcept
 
 std::vector<LibraryItem> Library::listFolder (const juce::File& folder) const
 {
-    return readFolder (folder, findRootByPath (folder), audioExtensions, *getFacts()).value_or (std::vector<LibraryItem>());
+    return readFolder (folder, findRootByPath (folder), audioExtensions, *getFacts(), getPacks()).value_or (std::vector<LibraryItem>());
 }
 
 std::optional<std::vector<Library::Entry>> Library::readEntries (const juce::File& folder)
@@ -2791,20 +2877,15 @@ std::vector<LibraryItem> Library::makeItems (const std::vector<Entry>& entries, 
 }
 
 std::optional<std::vector<LibraryItem>> Library::readFolder (const juce::File& folder, const juce::File& root,
-                                                             const juce::StringArray& audioExtensions, const Facts& facts)
+                                                             const juce::StringArray& audioExtensions, const Facts& facts,
+                                                             const juce::Array<juce::File>& packFolders)
 {
-    if (const auto entries = readEntries (folder))
+    if (auto entries = readEntries (folder))
     {
-        auto items = makeItems (*entries, root, audioExtensions, facts);
-
-        // Not a pack's instrument's folder of recordings (the nearest pack's the folder is in), which the walk leaves out too,
-        // whichever root the folder is listed under.
-        if (const auto skipped = findPackAbove (folder); ! skipped.isEmpty())
-            items.erase (std::remove_if (items.begin(), items.end(), [&skipped] (const LibraryItem& item)
-                                         { return item.kind == LibraryItem::Kind::folder && skipped.contains (item.file); }),
-                         items.end());
-
-        return items;
+        // Not what the record of the pack the folder is in leaves out, which the walk leaves out too, whichever root the
+        // folder is listed under.
+        leaveOutPacksOwn (*entries, folder, packFolders);
+        return makeItems (*entries, root, audioExtensions, facts);
     }
 
     return std::nullopt;
@@ -3089,7 +3170,7 @@ std::optional<std::vector<LibraryItem>> Library::listFolders (const juce::Array<
     std::vector<std::optional<std::vector<LibraryItem>>> parts;
 
     for (const auto& folder : folders)
-        parts.push_back (readFolder (folder, findRootByPath (folder), audioExtensions, *getFacts()));
+        parts.push_back (readFolder (folder, findRootByPath (folder), audioExtensions, *getFacts(), getPacks()));
 
     return mergeListings (parts, together);
 }
@@ -3448,11 +3529,12 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
     if (wanted && before != nullptr)
         before (read->folder);
 
-    const auto entries = wanted ? readEntries (read->folder) : std::nullopt;
+    auto entries = wanted ? readEntries (read->folder) : std::nullopt;
 
     std::shared_ptr<const LibraryIndex> index;
     std::shared_ptr<const Facts> facts;
     juce::StringArray extensions;
+    juce::Array<juce::File> packFolders;
     std::function<void (const juce::File&)> beforeHeader;
 
     {
@@ -3486,8 +3568,13 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
         index = shared->library->getWholeIndex();
         facts = shared->library->getFacts();
         extensions = shared->library->audioExtensions;
+        packFolders = shared->library->getPacks();
         beforeHeader = shared->beforeHeader;
     }
+
+    // Not what the record of the pack the folder is in leaves out, as the walk and listFolder() leave it out.
+    if (entries.has_value())
+        leaveOutPacksOwn (*entries, read->folder, packFolders);
 
     // A file's header read (a preset's kind, a WAV's loop data), outside `working`, so that the library's going waits for
     // none: each only while the library is there and someone waits (else the read ends here), and inside the system's call
@@ -3780,8 +3867,15 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
         deliver (again, remade, indexedBefore, true);
 }
 
-void Library::patch (const Patch& made, const Facts& fresh)
+void Library::patch (const Patch& listing, const Facts& fresh)
 {
+    // What the record of the pack the folder is in keeps out of the index (its SFZ files that aren't its programs, which
+    // the listing shows as files) stays out of it, as the walk leaves it out: never among Instruments, nor found.
+    auto made = listing;
+
+    if (const auto pack = findPackHolding (made.folder, getPacks()))
+        std::erase_if (made.listed, [&pack] (const LibraryItem& item) { return pack->hidesInstrument (item.file); });
+
     // A folder the walk under way is still to come to: what a folder new in it holds, the walk finds.
     const auto walkComing = isWalkComingTo (made.folder, made.root);
 
@@ -4024,14 +4118,27 @@ void Library::setListsFromIndex (bool fromIndex) const
 void Library::leaveBehind (std::unique_ptr<BackgroundJobs> jobs)
 {
     // Never destroyed, so that nothing of it goes at the process's end under a thread still in it; each freed once its jobs
-    // are done, as the next is left behind. A read still stuck in the system as the program ends holds the listings' shared
-    // state, its AudioFormatManager with it, to the end: JUCE's leak detector says so once, in a Debug build. Nothing to do:
-    // the read can't be ended by force, and nothing of it runs after the library has gone.
-    static auto& left = *new std::vector<std::unique_ptr<BackgroundJobs>>();
-    std::erase_if (left, [] (const std::unique_ptr<BackgroundJobs>& each) { return each->getNumJobs() == 0; });
+    // are done, as the next is left behind or endListingsLeftBehind() is asked (the tests' end). A read still stuck in the
+    // system as the program ends holds the listings' shared state, its AudioFormatManager with it, to the end: JUCE's leak
+    // detector says so once, in a Debug build. Nothing to do: the read can't be ended by force, and nothing of it runs after
+    // the library has gone.
+    endListingsLeftBehind();
 
     if (jobs != nullptr && jobs->getNumJobs() > 0)
-        left.push_back (std::move (jobs));
+        getListingsLeftBehind().push_back (std::move (jobs));
+}
+
+std::vector<std::unique_ptr<BackgroundJobs>>& Library::getListingsLeftBehind()
+{
+    static auto& left = *new std::vector<std::unique_ptr<BackgroundJobs>>();
+    return left;
+}
+
+int Library::endListingsLeftBehind()
+{
+    auto& left = getListingsLeftBehind();
+    std::erase_if (left, [] (const std::unique_ptr<BackgroundJobs>& each) { return each->getNumJobs() == 0; });
+    return (int) left.size();
 }
 
 std::vector<LibraryItem> Library::listDevices (LibraryItem::Kind kind) const

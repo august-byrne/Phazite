@@ -8,6 +8,7 @@
 // samplers reading the pack's instruments once it is in (model/project/ProjectContents.h: reloadPackInstruments()).
 #include "AppScreen.h"
 #include "EditorScreens.h"
+#include "TestCataloguePacks.h"
 #include "TestHelpers.h"
 #include "TestPacks.h"
 #include "TestSong.h"
@@ -37,6 +38,7 @@
 #include "ui/shell/PackCard.h"
 #include "ui/theme/DesignTokens.h"
 
+#include <atomic>
 #include <cstdlib>
 #include <functional>
 
@@ -162,7 +164,8 @@ struct PianoScreen
         return *browsers[0];
     }
 
-    // The browser showing, searched for a row of that name, which it returns where the tree shows it.
+    // The browser showing, searched for a row of that name, which it returns where the tree shows it: once the search's
+    // results are in (a key pressed while they are still to come waits for them, and acts on them: Browser::queueKey()).
     juce::Rectangle<int> findBrowserRow (const juce::String& name)
     {
         auto& browser = getBrowser();
@@ -186,6 +189,9 @@ struct PianoScreen
         REQUIRE (phazite::test::dispatchMessagesUntil (
             [&]
             {
+                if (browser.isWaitingForRows())
+                    return false;
+
                 for (int i = 0; i < tree.getNumRowsInTree(); ++i)
                     if (auto* item = tree.getItemOnRow (i); item->getAccessibilityName().upToFirstOccurrenceOf (",", false, false) == name)
                     {
@@ -220,8 +226,7 @@ TEST_CASE ("The pack's card opens from the browser's tree at Enter and at a doub
     mouse.click (piano.findBrowserRow ("Grand Piano").getCentre());
     tree.grabKeyboardFocus();
     piano.screen.window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
-    phazite::test::dispatchPendingMessages();
-    REQUIRE (piano.screen.shell.getPackCard() != nullptr);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&piano] { return piano.screen.shell.getPackCard() != nullptr; }));
     CHECK (piano.screen.shell.getModal()->hasKeyboardFocus (true)); // the keys in the card
     piano.screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
     phazite::test::dispatchPendingMessages();
@@ -295,7 +300,7 @@ TEST_CASE ("Cancel on the pack's card, pressed with the mouse during the downloa
     REQUIRE (piano.getBrowser().place (item));
     auto* card = piano.screen.shell.getPackCard();
     REQUIRE (card != nullptr);
-    CHECK (card->getCancelButton().getTooltip() == juce::String ("Puts nothing, and stops the download if it started one"));
+    CHECK (card->getCancelButton().getTooltip() == juce::String ("Puts nothing, and stops the download or installation if it started it"));
 
     auto& download = card->getRow().getMainButton();
     phazite::test::Mouse (download).click (download.getLocalBounds().getCentre());
@@ -313,7 +318,7 @@ TEST_CASE ("Cancel on the pack's card, pressed with the mouse during the downloa
     REQUIRE (piano.getBrowser().place (item));
     card = piano.screen.shell.getPackCard();
     REQUIRE (card != nullptr);
-    CHECK (card->getCancelButton().getTooltip() == juce::String ("Puts nothing; the download started elsewhere goes on"));
+    CHECK (card->getCancelButton().getTooltip() == juce::String ("Puts nothing; the download or installation started elsewhere goes on"));
     auto& leave = card->getCancelButton();
     phazite::test::Mouse (leave).click (leave.getLocalBounds().getCentre());
     phazite::test::dispatchPendingMessages();
@@ -324,6 +329,38 @@ TEST_CASE ("Cancel on the pack's card, pressed with the mouse during the downloa
     phazite::test::dispatchPendingMessages();
     CHECK (pack.isInstalled());
     CHECK (countPianos (context) == 0); // installed, but nothing was asked to wait for it
+}
+
+TEST_CASE ("Cancel on the pack's card, pressed with the mouse as the pack installs, stops the install it started, puts nothing and "
+           "leaves nothing of it")
+{
+    PianoScreen piano;
+    auto& context = piano.screen.session.getContext();
+    auto& pack = piano.getPianoPack();
+    std::atomic<bool> unpacking { false };
+    phazite::test::holdUnpacking (pack, unpacking);
+    REQUIRE (piano.getBrowser().place (makePresetItem (getGrandPianoPreset())));
+    auto* card = piano.screen.shell.getPackCard();
+    REQUIRE (card != nullptr);
+
+    auto& download = card->getRow().getMainButton();
+    phazite::test::Mouse (download).click (download.getLocalBounds().getCentre());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return unpacking.load(); }));
+    REQUIRE (pack.getState() == phazite::SoundPack::State::installing);
+    phazite::test::dispatchPendingMessages();
+    CHECK (card->ownsWork());
+    CHECK (card->getRow().showsProgress());
+
+    auto& cancel = card->getCancelButton();
+    phazite::test::Mouse (cancel).click (cancel.getLocalBounds().getCentre());
+    CHECK (piano.screen.shell.getPackCard() == nullptr);
+    REQUIRE (phazite::test::waitForSoundPack (pack));
+    CHECK (pack.getState() == phazite::SoundPack::State::notInstalled);
+    CHECK_FALSE (pack.isInstalled());
+    CHECK_FALSE (pack.getFolder().exists());
+    CHECK_FALSE (phazite::SoundPack::getWorkFolderOf (pack.getFolder().getParentDirectory()).exists());
+    phazite::test::dispatchPendingMessages();
+    CHECK (countPianos (context) == 0);
 }
 
 TEST_CASE ("Cancel pressed on the pack's card in the turn between the pack's arrival and the preset's put puts nothing")
@@ -399,6 +436,216 @@ TEST_CASE ("Presets asked for while the card for their pack shows join it: one c
     CHECK (countPianos (context) == 0);
 }
 
+TEST_CASE ("A preset asked for once its pack is in, before the presets asked for earlier are put, is put after them")
+{
+    PianoScreen piano;
+    auto& context = piano.screen.session.getContext();
+    auto& song = piano.getSong();
+    const auto first = piano.track;
+    REQUIRE (piano.screen.registry.invoke ("track.add"));
+    const auto second = phazite::getTrackIDs (song).back();
+    const auto preset = getGrandPianoPreset();
+
+    REQUIRE (phazite::ui::placePreset (context, preset, first) == phazite::ui::PresetPick::offered);
+    auto* card = piano.screen.shell.getPackCard();
+    REQUIRE (card != nullptr);
+
+    // The pack in (as its download leaves it), the card told: the first preset's put waits for the next turn. The preset asked
+    // for in that turn, whose instrument is there now, waits behind it.
+    phazite::test::writePianoPack (piano.getPianoPack().getFolder());
+    card->onInstalled();
+    CHECK (phazite::ui::placePreset (context, preset, second) == phazite::ui::PresetPick::offered);
+    CHECK (countPianos (context) == 0);
+
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return countPianos (context) == 2; }));
+    CHECK (piano.screen.shell.getPackCard() == nullptr);
+
+    // In the order asked: Undo takes the second's first.
+    phazite::undo (song);
+    CHECK (getInstrumentPathOn (song, second).isEmpty());
+    CHECK (getInstrumentPathOn (song, first) == pianoInstrumentPath);
+
+    // None waits now: the preset is put at once.
+    CHECK (phazite::ui::placePreset (context, preset, second) == phazite::ui::PresetPick::put);
+    CHECK (countPianos (context) == 2);
+}
+
+TEST_CASE ("Another pack's preset asked for while a pack's card shows waits in a line of its own: its card shows once the first's "
+           "presets are put, or the first is cancelled, and nothing asked for is dropped")
+{
+    PianoScreen piano;
+    auto& context = piano.screen.session.getContext();
+    const auto preset = getGrandPianoPreset();
+    const juce::String other = "Ganjo"; // one of the catalogue's packs, which no test installs
+    REQUIRE (piano.screen.services.soundPacks.find (other) != nullptr);
+    auto othersPut = 0;
+    const auto askOther = [&] { return phazite::ui::offerPack (context, other, "Banjo", [&othersPut] { ++othersPut; }); };
+    const auto getShownPack = [&piano]
+    {
+        auto* card = piano.screen.shell.getPackCard();
+        return card != nullptr ? card->getPack().getRelease().name : juce::String();
+    };
+
+    SUBCASE ("the first pack installed")
+    {
+        REQUIRE (phazite::ui::placePreset (context, preset, piano.track) == phazite::ui::PresetPick::offered);
+        REQUIRE (getShownPack() == pianoPackName);
+        CHECK (askOther()); // waits behind the piano's card
+        CHECK (askOther());
+        CHECK (getShownPack() == pianoPackName);
+
+        phazite::test::writePianoPack (piano.getPianoPack().getFolder());
+        piano.screen.shell.getPackCard()->onInstalled();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return countPianos (context) == 1; }));
+        CHECK (getShownPack() == other); // the next line's card, nothing of it put yet
+        CHECK (othersPut == 0);
+
+        piano.screen.shell.getPackCard()->onInstalled();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return othersPut == 2; }));
+        CHECK (piano.screen.shell.getPackCard() == nullptr);
+        CHECK (countPianos (context) == 1);
+    }
+
+    SUBCASE ("the first pack's card cancelled")
+    {
+        REQUIRE (phazite::ui::placePreset (context, preset, piano.track) == phazite::ui::PresetPick::offered);
+        CHECK (askOther());
+        auto& cancel = piano.screen.shell.getPackCard()->getCancelButton();
+        phazite::test::Mouse (cancel).click (cancel.getLocalBounds().getCentre());
+        phazite::test::dispatchPendingMessages();
+        CHECK (getShownPack() == other);
+
+        piano.screen.shell.getPackCard()->onInstalled();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return othersPut == 1; }));
+        CHECK (countPianos (context) == 0);
+        CHECK (piano.screen.shell.getPackCard() == nullptr);
+    }
+}
+
+TEST_CASE (
+    "Another card shown over the pack's card (Get More Plug-ins and Sound Packs) drops nothing: the pack's card shows again once it closes, "
+    "the download it started goes on meanwhile, and the presets asked for are put once, in the order asked")
+{
+    PianoScreen piano;
+    auto& context = piano.screen.session.getContext();
+    auto& song = piano.getSong();
+    auto& shell = piano.screen.shell;
+    auto& pack = piano.getPianoPack();
+    const auto first = piano.track;
+    REQUIRE (piano.screen.registry.invoke ("track.add"));
+    const auto second = phazite::getTrackIDs (song).back();
+    const auto preset = getGrandPianoPreset();
+    piano.screen.packServer.holdHalfway (piano.piano.served.zip);
+
+    REQUIRE (phazite::ui::placePreset (context, preset, first) == phazite::ui::PresetPick::offered);
+    REQUIRE (phazite::ui::placePreset (context, preset, second) == phazite::ui::PresetPick::offered);
+    auto* card = shell.getPackCard();
+    REQUIRE (card != nullptr);
+    auto& download = card->getRow().getMainButton();
+    phazite::test::Mouse (download).click (download.getLocalBounds().getCentre());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return pack.getProgress() >= 0.4; }));
+
+    // Another card over it: the pack's card goes, the download goes on. (The settings, by their key, in MainWindowTests.cpp.)
+    const auto showOtherCard = [&]
+    {
+        REQUIRE (piano.screen.registry.invoke ("browser.getMore"));
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (shell.getModal() != nullptr);
+        CHECK (shell.getPackCard() == nullptr);
+        CHECK (pack.getState() == phazite::SoundPack::State::downloading);
+    };
+
+    // Once each, in the order asked: Undo takes the second's first.
+    const auto checkPutInOrder = [&]
+    {
+        CHECK (getInstrumentPathOn (song, first) == pianoInstrumentPath);
+        CHECK (getInstrumentPathOn (song, second) == pianoInstrumentPath);
+        phazite::undo (song);
+        CHECK (getInstrumentPathOn (song, second).isEmpty());
+        CHECK (getInstrumentPathOn (song, first) == pianoInstrumentPath);
+    };
+
+    // Closed with its Close button, as the user closes it.
+    const auto closeOtherCard = [&]
+    {
+        auto& close = shell.getModal()->getCloseButton();
+        phazite::test::Mouse (close).click (close.getLocalBounds().getCentre());
+        phazite::test::dispatchPendingMessages();
+    };
+
+    SUBCASE ("the other card closed while it downloads, then the download let go")
+    {
+        showOtherCard();
+        closeOtherCard();
+        card = shell.getPackCard();
+        REQUIRE (card != nullptr); // again, the download still its own
+        CHECK (card->getCancelButton().getTooltip()
+               == juce::String ("Puts nothing, and stops the download or installation if it started it"));
+        CHECK (pack.getState() == phazite::SoundPack::State::downloading);
+        CHECK (countPianos (context) == 0);
+
+        piano.screen.packServer.letGo();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return shell.getPackCard() == nullptr && countPianos (context) == 2; }));
+        checkPutInOrder();
+    }
+
+    SUBCASE ("the download let go while the other card shows, then that card closed")
+    {
+        showOtherCard();
+        piano.screen.packServer.letGo();
+        REQUIRE (phazite::test::waitForSoundPack (pack));
+        phazite::test::dispatchPendingMessages();
+        CHECK (pack.isInstalled());
+        CHECK (countPianos (context) == 0); // they wait for the other card to close
+        closeOtherCard();
+        CHECK (shell.getPackCard() == nullptr);
+        CHECK (countPianos (context) == 2);
+        checkPutInOrder();
+    }
+
+    SUBCASE ("the card's download stopped while the other card shows and another started there: the card shown again leaves it")
+    {
+        showOtherCard();
+        pack.cancel(); // as the page's row's Cancel, then its Install, do
+        REQUIRE (phazite::test::waitForSoundPack (pack));
+        pack.download();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return pack.getProgress() >= 0.4; }));
+        closeOtherCard();
+        card = shell.getPackCard();
+        REQUIRE (card != nullptr);
+        CHECK_FALSE (card->ownsWork());
+        CHECK (card->getCancelButton().getTooltip()
+               == juce::String ("Puts nothing; the download or installation started elsewhere goes on"));
+
+        auto& cancel = card->getCancelButton();
+        phazite::test::Mouse (cancel).click (cancel.getLocalBounds().getCentre());
+        phazite::test::dispatchPendingMessages();
+        CHECK (shell.getPackCard() == nullptr);
+        CHECK (pack.getState() == phazite::SoundPack::State::downloading); // the page's download goes on
+
+        piano.screen.packServer.letGo();
+        REQUIRE (phazite::test::waitForSoundPack (pack));
+        phazite::test::dispatchPendingMessages();
+        CHECK (pack.isInstalled());
+        CHECK (countPianos (context) == 0); // Cancel dropped what waited for it
+    }
+
+    SUBCASE ("Cancel on the card shown again")
+    {
+        showOtherCard();
+        closeOtherCard();
+        card = shell.getPackCard();
+        REQUIRE (card != nullptr);
+        auto& cancel = card->getCancelButton();
+        phazite::test::Mouse (cancel).click (cancel.getLocalBounds().getCentre());
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&] { return shell.getPackCard() == nullptr && pack.getState() != phazite::SoundPack::State::downloading; }));
+        CHECK_FALSE (pack.isInstalled());
+        phazite::test::dispatchPendingMessages();
+        CHECK (countPianos (context) == 0);
+    }
+}
+
 TEST_CASE ("Swap kept with Enter and a device's Presets menu, each through the window's card: the preset goes into the device once "
            "the pack is downloaded")
 {
@@ -419,9 +666,8 @@ TEST_CASE ("Swap kept with Enter and a device's Presets menu, each through the w
     REQUIRE (browser.isSwapping());
     browser.getTree().grabKeyboardFocus();
     piano.screen.window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
-    phazite::test::dispatchPendingMessages();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&piano] { return piano.screen.shell.getPackCard() != nullptr; }));
     auto* card = piano.screen.shell.getPackCard();
-    REQUIRE (card != nullptr);
     CHECK (instrumentOf().isEmpty());
     card->getRow().getMainButton().triggerClick();
     REQUIRE (phazite::test::dispatchMessagesUntil (
@@ -670,6 +916,50 @@ TEST_CASE ("Swap and a device's Presets menu offer a preset's missing pack: Swap
         [&] { return phazite::makeDeviceHandle (*phazite::findSong (song.context), sampler).getInstrumentPath() == pianoInstrumentPath; }));
 }
 
+TEST_CASE ("Swap doesn't try a preset whose pack is in while presets asked for before still wait for it, and keeps it after them")
+{
+    PianoScreen piano;
+    auto& context = piano.screen.session.getContext();
+    auto& song = piano.getSong();
+    const auto sampler = piano.addSampler();
+    REQUIRE (sampler.isValid());
+    REQUIRE (piano.screen.registry.invoke ("track.add"));
+    const auto other = phazite::getTrackIDs (song).back();
+    phazite::test::dispatchPendingMessages();
+    const auto preset = getGrandPianoPreset();
+    const auto instrumentOf = [&] { return phazite::makeDeviceHandle (song, sampler).getInstrumentPath(); };
+
+    // A preset asked for on the other track: its card. The pack in (as its download leaves it), the card not told yet.
+    REQUIRE (phazite::ui::placePreset (context, preset, other) == phazite::ui::PresetPick::offered);
+    auto* card = piano.screen.shell.getPackCard();
+    REQUIRE (card != nullptr);
+    phazite::test::writePianoPack (piano.getPianoPack().getFolder());
+
+    // Swap moves over the preset: it tries nothing, as the preset would wait behind the one asked for; Enter joins the line.
+    auto& browser = piano.getBrowser();
+    browser.startSwap (sampler);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (browser.isSwapping());
+    const auto item = makePresetItem (preset);
+    browser.preview (item);
+    REQUIRE (browser.getSwap() != nullptr);
+    CHECK (browser.getSwap()->getTried() == juce::File());
+    CHECK (instrumentOf().isEmpty());
+    CHECK (browser.place (item));
+    CHECK (browser.isSwapping());
+    CHECK (instrumentOf().isEmpty());
+
+    // The card told: the one asked for first is put first, then the swap's, kept.
+    card->onInstalled();
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return instrumentOf() == pianoInstrumentPath && getInstrumentPathOn (song, other) == pianoInstrumentPath; }));
+    CHECK (piano.screen.shell.getPackCard() == nullptr);
+    CHECK_FALSE (browser.isSwapping());
+    phazite::undo (song);
+    CHECK (instrumentOf().isEmpty());
+    CHECK (getInstrumentPathOn (song, other) == pianoInstrumentPath);
+}
+
 //==============================================================================
 TEST_CASE ("The window's card offers a preset's pack as it is picked in the browser: Download puts it on the selected track once "
            "the pack is in, and Cancel stops its download and puts nothing")
@@ -809,6 +1099,65 @@ TEST_CASE ("A project whose sampler names a missing pack's instrument plays it o
     view.getAudioList().getListBoxModel()->returnKeyPressed (0);
     CHECK (located == 1);
     CHECK (piano.screen.shell.getPackCard() == nullptr);
+}
+
+TEST_CASE ("A project whose sampler names a program of a catalogue's pack not installed offers that pack in the Project view, and "
+           "plays it once it is in")
+{
+    const phazite::test::StandInPackRelease strings;
+    phazite::Catalogue catalogue;
+    catalogue.entries.push_back (strings.served);
+    phazite::test::AppScreen screen { nullptr, catalogue };
+    screen.packServer.answer (strings.servedRelease.zip, strings.zip);
+    juce::StringArray told;
+    screen.session.onError = [&told] (const juce::String& title, const juce::String& message) { told.add (title + ": " + message); };
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    auto& song = *phazite::findSong (screen.session.getContext());
+    const auto track = phazite::getTrackIDs (song).back();
+    phazite::DeviceID sampler;
+
+    for (const auto& type : phazite::getDeviceTypes (screen.session.getContext()))
+        if (type.isBuiltIn && type.name == "Sampler")
+            sampler = phazite::addDeviceTo (song, track, type, nullptr);
+
+    REQUIRE (sampler.isValid());
+    const juce::String program = "pack:" + phazite::test::standInPackName + "/Bowed.sfz";
+    {
+        const phazite::UndoStep step (song, "Name the Strings");
+        phazite::setDeviceSound (song, sampler, phazite::schema::samplerInstrument, program);
+    }
+
+    const auto handle = phazite::makeDeviceHandle (song, sampler);
+    REQUIRE (
+        phazite::test::dispatchMessagesUntil ([&] { return handle.getInstrumentInfo().state == phazite::InstrumentInfo::State::failed; }));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&told] { return ! told.isEmpty(); }));
+    CHECK (told[0].contains ("needs the Stand-In Strings pack"));
+
+    REQUIRE (screen.registry.invoke ("view.project"));
+    phazite::test::dispatchPendingMessages();
+    auto& view = *phazite::test::findAll<phazite::ui::ProjectView> (screen.shell).getFirst();
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            view.refreshNow();
+            return view.getNumAudioFiles() == 1 && view.describeAudioFile (0).contains ("missing");
+        }));
+    CHECK (view.offersPack (0));
+    CHECK (view.getAudioList().getListBoxModel()->getTooltipForRow (0).contains ("the Stand-In Strings pack isn't installed here"));
+
+    view.getAudioList().getListBoxModel()->returnKeyPressed (0);
+    auto* card = screen.shell.getPackCard();
+    REQUIRE (card != nullptr);
+    CHECK (&card->getPack() == screen.services.soundPacks.find (phazite::test::standInPackName));
+
+    card->getRow().getMainButton().triggerClick();
+    REQUIRE (
+        phazite::test::dispatchMessagesUntil ([&] { return handle.getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded; }));
+    CHECK (screen.shell.getPackCard() == nullptr);
+    CHECK (screen.services.soundPacks.find (phazite::test::standInPackName)->isInstalled());
+    CHECK (told.size() == 1);
 }
 
 TEST_CASE ("A pack once installed lists as a folder under Sounds, with its instrument, whose recordings the library never lists or "
@@ -964,7 +1313,9 @@ TEST_CASE ("A pack's instrument's recordings are never listed or found, whicheve
            "user's folder that holds the packs' folder too")
 {
     // Documents added as a library folder, with Phazite's packs inside it: the walk reaches the pack through the user's
-    // folder, which is no pack's, and the pack's own root inside it is walked as part of it.
+    // folder, which is no pack's, and the pack's own root inside it is walked as part of it. The library knows a pack by its
+    // folder's path among the packs it is given (as the app gives it every pack but Phazite Sounds), never by a file it
+    // looks for in each folder it walks: a folder it isn't told of is listed as any other.
     phazite::test::TemporaryFolder temp;
     const auto documents = temp.folder.getChildFile ("Documents");
     const auto packsFolder = documents.getChildFile ("Phazite/Packs");
@@ -972,19 +1323,19 @@ TEST_CASE ("A pack's instrument's recordings are never listed or found, whicheve
     const phazite::test::PacksFolderForTests set (packsFolder);
     phazite::test::writeSound (documents.getChildFile ("Loops/Loop.wav"), 0.2); // a sound of the user's, found
 
-    for (const auto withPackRoot : { false, true })
+    for (const auto packTold : { true, false })
     {
-        CAPTURE (withPackRoot);
+        CAPTURE (packTold);
         phazite::Settings settings;
         phazite::Library library (phazite::test::getEngineContext(), settings, {}, {}, {}, {}, nullptr,
-                                  withPackRoot ? juce::Array<juce::File> { pack } : juce::Array<juce::File>());
+                                  packTold ? juce::Array<juce::File> { pack } : juce::Array<juce::File>());
         library.addUserFolder (documents);
         REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
 
         CHECK_FALSE (library.search ("Loop").empty());
-        CHECK (library.search ("C4").empty());
-        CHECK (library.search ("Samples").empty());
         CHECK_FALSE (library.search ("Grand Piano").empty());
+        CHECK (library.search ("C4").empty() == packTold);
+        CHECK (library.search ("Samples").empty() == packTold);
 
         juce::StringArray inPack;
 
@@ -992,7 +1343,7 @@ TEST_CASE ("A pack's instrument's recordings are never listed or found, whicheve
             inPack.add (item.name);
 
         CHECK (inPack.contains ("Grand Piano"));
-        CHECK_FALSE (inPack.contains ("Samples"));
+        CHECK (inPack.contains ("Samples") != packTold);
     }
 }
 

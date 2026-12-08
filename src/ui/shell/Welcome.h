@@ -67,9 +67,10 @@ private:
 };
 
 //==============================================================================
-// The page of sound packs (Help > Phazite Sounds opens the window at it): a row for each pack (PackRow.h), Phazite Sounds
-// first, each with what it is, its own download (or, where Phazite can't download, its page in a browser), how far that
-// is, what became of it and its own Install from a File...; nothing downloads unless its button is pressed.
+// The page of sound packs (Help > Phazite Sounds opens the window at it): a row for each of Phazite's own packs (PackRow.h),
+// Phazite Sounds first, each with what it is, its own download (or, where Phazite can't download, its page in a browser),
+// how far that is, what became of it and its own Install from a File...; nothing downloads unless its button is pressed.
+// Under them, More sound packs... opens the catalogue's page of packs by other makers (onMoreSoundPacks).
 class SoundPackPage : public juce::Component
 {
 public:
@@ -84,10 +85,14 @@ public:
     juce::TextButton& getMainButton() noexcept { return rows[0]->getMainButton(); }
     juce::TextButton& getShowButton() noexcept { return rows[0]->getShowButton(); }
     juce::String getStatus() const { return rows[0]->getStatus(); }
+    juce::TextButton& getMoreButton() noexcept { return more; }
+
+    std::function<void()> onMoreSoundPacks;
 
 private:
     juce::Label title, about;
     juce::OwnedArray<PackRow> rows;
+    juce::TextButton more;
 };
 
 //==============================================================================

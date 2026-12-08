@@ -3,10 +3,14 @@
 #include "model/base/Json.h"
 #include "model/base/WholeFile.h"
 
+#include <PhaziteText/services.h>
+
 #include <set>
 
 namespace phazite
 {
+namespace said = ::phazite::text::services::catalogue;
+
 namespace
 {
     // The hosts an archive may come from: GitHub's releases alone for now. Another is added here, with what its addresses
@@ -119,6 +123,73 @@ namespace
         return path.fromLastOccurrenceOf ("/", false, false);
     }
 
+    // Whether a path inside an archive is within a folder, or the folder is none (the zip's top).
+    bool isWithin (const juce::String& path, const juce::String& folder)
+    {
+        return folder.isEmpty() || path.startsWith (folder + "/");
+    }
+
+    // A list of paths inside an archive: from least to most, each within the folder, none twice (any case), each an SFZ
+    // file where sfz says so.
+    bool readPaths (const juce::DynamicObject& object, const char* name, int least, int most, const juce::String& within, bool sfz,
+                    juce::StringArray& into)
+    {
+        const auto& value = object.getProperty (name);
+
+        if (value.isVoid() && least == 0)
+            return true;
+
+        const auto* list = value.getArray();
+
+        if (list == nullptr || list->size() < least || list->size() > most)
+            return false;
+
+        for (const auto& each : *list)
+        {
+            const auto path = each.isString() ? readArchivePath (each.toString()) : std::nullopt;
+
+            if (! path.has_value() || ! isWithin (*path, within) || into.contains (*path, true)
+                || (sfz && ! path->endsWithIgnoreCase (".sfz")))
+                return false;
+
+            into.add (*path);
+        }
+
+        return true;
+    }
+
+    // What a sound pack's archive says of the pack: its top folder, its licence's text within it, its programs and its
+    // instruments' folders, none of its programs in one of those.
+    bool readPack (const juce::DynamicObject& object, CatalogueArchive& archive, const juce::String& where, Reading& reading)
+    {
+        if (const auto& top = object.getProperty ("topFolder"); ! top.isVoid())
+        {
+            const auto path = top.isString() ? readArchivePath (top.toString()) : std::nullopt;
+
+            if (! path.has_value())
+                return reading.fail (said::topFolder (where));
+
+            archive.topFolder = *path;
+        }
+
+        if (archive.licenceFile.isEmpty() || ! isWithin (archive.licenceFile, archive.topFolder))
+            return reading.fail (said::packLicence (where));
+
+        if (! readPaths (object, "programs", 1, maxCataloguePrograms, archive.topFolder, true, archive.programs))
+            return reading.fail (said::programs (where, maxCataloguePrograms));
+
+        if (! readPaths (object, "instrumentFolders", 0, maxCatalogueInstrumentFolders, archive.topFolder, false,
+                         archive.instrumentFolders))
+            return reading.fail (said::instrumentFolders (where, maxCatalogueInstrumentFolders));
+
+        for (const auto& program : archive.programs)
+            for (const auto& folder : archive.instrumentFolders)
+                if (program.startsWith (folder + "/"))
+                    return reading.fail (said::programHidden (where));
+
+        return true;
+    }
+
     bool readArchive (const juce::String& platform, const juce::var& value, CatalogueEntry::Kind kind, Reading& reading)
     {
         const auto where = "its archive for " + platform;
@@ -127,7 +198,8 @@ namespace
         if (object == nullptr)
             return reading.fail (where + " isn't an object");
 
-        if (! hasOnly (*object, { "url", "size", "sha256", "plugins", "licenceFile" }, reading, where))
+        if (! hasOnly (*object, { "url", "size", "sha256", "plugins", "licenceFile", "topFolder", "programs", "instrumentFolders" },
+                       reading, where))
             return false;
 
         CatalogueArchive archive;
@@ -138,8 +210,12 @@ namespace
         else
             return reading.fail (where + ": its url isn't the address of a release's file on GitHub");
 
-        if (const auto size = readWhole (object->getProperty ("size")); size.has_value() && *size >= 1 && *size <= maxCatalogueArchive)
+        const auto mostBytes = kind == CatalogueEntry::Kind::sounds ? maxCataloguePackArchive : maxCatalogueArchive;
+
+        if (const auto size = readWhole (object->getProperty ("size")); size.has_value() && *size >= 1 && *size <= mostBytes)
             archive.size = *size;
+        else if (kind == CatalogueEntry::Kind::sounds)
+            return reading.fail (said::packSize (where));
         else
             return reading.fail (where + ": its size isn't a whole number of bytes from 1 to 256 MiB");
 
@@ -183,9 +259,16 @@ namespace
             archive.licenceFile = *path;
         }
 
-        // A plug-in's archive names what to take; a sound pack's takes the pack (a later step), never plug-ins.
+        // A plug-in's archive names what to take; a sound pack's takes the pack, never plug-ins, and says what is in it.
         if ((kind == CatalogueEntry::Kind::plugin) != ! archive.plugins.isEmpty())
             return reading.fail (where + (kind == CatalogueEntry::Kind::plugin ? ": it names no plug-in" : ": it names plug-ins"));
+
+        if (kind == CatalogueEntry::Kind::sounds && ! readPack (*object, archive, where, reading))
+            return false;
+
+        if (kind != CatalogueEntry::Kind::sounds
+            && (object->hasProperty ("topFolder") || object->hasProperty ("programs") || object->hasProperty ("instrumentFolders")))
+            return reading.fail (said::notAPack (where));
 
         reading.entry.archives.push_back (std::move (archive));
         return true;
@@ -228,6 +311,11 @@ namespace
             || ! readText (*object, "note", false, entry.note, reading))
             return false;
 
+        // A sound pack's name is its folder's in Packs: one name, as a part of a path inside an archive is one.
+        if (const auto asPath = readArchivePath (entry.name);
+            entry.kind == CatalogueEntry::Kind::sounds && (! asPath.has_value() || asPath->containsChar ('/')))
+            return reading.fail (said::packName);
+
         // An SPDX identifier: letters, digits, '.', '-' and '+'.
         if (! entry.licence.containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-+"))
             return reading.fail ("its licence isn't an SPDX identifier");
@@ -242,11 +330,16 @@ namespace
         if (platforms == nullptr || platforms->getProperties().isEmpty())
             return reading.fail ("it has no archive");
 
+        // A sound pack's one archive is for every platform; a plug-in's each for one.
+        if (entry.kind == CatalogueEntry::Kind::sounds
+            && (platforms->getProperties().size() != 1 || ! platforms->hasProperty (anyPlatform)))
+            return reading.fail (said::packPlatforms);
+
         for (const auto& platform : platforms->getProperties())
         {
             const auto name = platform.name.toString();
 
-            if (name != windowsPlatform && name != linuxPlatform)
+            if (name != windowsPlatform && name != linuxPlatform && entry.kind != CatalogueEntry::Kind::sounds)
                 return reading.fail ("it has an archive for a platform Phazite doesn't know, " + name.substring (0, 40));
 
             if (! readArchive (name, platform.value, entry.kind, reading))
@@ -272,6 +365,10 @@ const CatalogueArchive* CatalogueEntry::findArchive (const juce::String& platfor
 {
     for (const auto& archive : archives)
         if (archive.platform == platform)
+            return &archive;
+
+    for (const auto& archive : archives)
+        if (archive.platform == anyPlatform)
             return &archive;
 
     return nullptr;
@@ -386,6 +483,11 @@ Catalogue readCatalogue (const juce::String& text)
     }
 
     std::set<juce::String> ids;
+    std::set<juce::String> packNames; // in lower case: a folder's in Packs, which Windows tells apart by no case
+
+    for (const auto* own : phazitePackNames)
+        packNames.insert (juce::String (own).toLowerCase());
+
     int place = 0;
 
     for (const auto& value : *list)
@@ -402,6 +504,9 @@ Catalogue readCatalogue (const juce::String& text)
 
         if (readEntry (value, reading) && ! ids.insert (reading.entry.id).second)
             reading.fail ("an entry before it has its id");
+        else if (reading.problem.isEmpty() && reading.entry.kind == CatalogueEntry::Kind::sounds
+                 && ! packNames.insert (reading.entry.name.toLowerCase()).second)
+            reading.fail (said::packNameTaken);
 
         if (reading.problem.isNotEmpty())
         {

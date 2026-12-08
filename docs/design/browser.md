@@ -30,8 +30,8 @@ name.
 | Phazite Sounds as an optional download | Built | No in-app download on Linux builds without curl |
 | Other sound packs, each pinned and downloaded alone (Phazite Grand Piano); a preset that needs one offers it as it is picked | Built | Phazite Grand Piano's release isn't published yet: its download answers 404 until it is |
 | Updating Phazite Sounds when a new version is pinned | Planned | No roadmap step |
-| A catalogue of free plug-ins, each pinned by its size and SHA-256 (Get More Plug-ins...; [catalogue.md](catalogue.md)) | Built | Windows and Linux archives in zips only; no check on line for a newer list |
-| Sound packs in the catalogue | Planned | After v1 ([roadmap](../roadmap.md#after-10)) |
+| A catalogue of free plug-ins, each pinned by its size and SHA-256 (Get More Plug-ins and Sound Packs...; [catalogue.md](catalogue.md)) | Built | Windows and Linux archives in zips only; no check on line for a newer list |
+| Sound packs in the catalogue, installed, updated and removed from its page, the same way as Phazite's own ([catalogue.md](catalogue.md#a-sound-packs-install)) | Built | Seven packs, each listed only with the programs that play right as the Sampler loads them; no wind or drum pack yet |
 | The user's sounds known by analysis; Show Similar; a pad's next similar sound | Planned | After v1 ([roadmap](../roadmap.md#after-10)) |
 | Tempo detection for loops whose names don't say | Planned | After v1, with the analysis |
 | Sample maps, recorded previews of plug-ins' presets, ratings | Declined | Divisive, or covered by favorites and collections |
@@ -404,9 +404,9 @@ to 174 BPM, risers, impacts and other effects, and foley.
 - **Download:** only when the user asks, over HTTPS, on a thread of its own, with progress in the browser and the
   welcome window. Phazite pins the release it installs by its address, size and SHA-256, so a changed or damaged file
   is refused. A released zip is never replaced: a new release means a new pin in Phazite.
-- **Install:** the zip unpacks into `Documents/Phazite/Packs/Phazite Sounds`, whose `sources.json` names the pack and
-  its version. A zip downloaded by hand installs the same way (**Install from a File...**), for computers without a
-  connection.
+- **Install:** the zip unpacks into `Documents/Phazite/Packs/Phazite Sounds`, with Phazite's record of what it
+  installed (`installed.json`: the pack, its version and its zip's SHA-256). A zip downloaded by hand installs the same
+  way (**Install from a File...**), for computers without a connection.
 - **Linux builds without curl** can't download over HTTPS: there the button opens the release's page in a browser.
 - **CC0 only,** so songs made with them carry no conditions. The sounds repository's README has the rules for what
   may go in and how the pack is made; `phazite_soundkit` (`tools/soundkit/`) renders and zips it from the recipes
@@ -416,24 +416,37 @@ to 174 BPM, risers, impacts and other effects, and foley.
 
 Phazite pins a list of packs, each released as a zip by its address, size and SHA-256 (`src/services/SoundPack.h`:
 `SoundPacks`): Phazite Sounds, and Phazite Grand Piano (226 recordings of a concert grand at four strengths, with its
-SFZ, about 73 MB), which the Grand Piano preset plays on the Sampler ([presets.md](../presets.md)). Each has its own
-folder under `Documents/Phazite/Packs`, its own download, cancel and **Install from a File...**; the list takes packs
-from data too (the catalogue's sound packs, planned).
+SFZ, about 73 MB), which the Grand Piano preset plays on the Sampler ([presets.md](../presets.md)), then the
+catalogue's sound packs, from its data ([catalogue.md](catalogue.md#the-sound-packs-2026-12-08)). Each has its own
+folder under `Documents/Phazite/Packs`, its own download, cancel and **Install from a File...**, and installs, updates
+and is removed the same way ([catalogue.md](catalogue.md#a-sound-packs-install)).
 
-- **Help > Phazite Sounds** and the welcome window list every pack, each with what it is, its size and its button;
-  none is downloaded unless the user asks. A download that fails says so plainly ("Couldn't download: github.com
+- **Help > Phazite Sounds** and the welcome window list Phazite's own packs, each with what it is, its size and its
+  button, and **More sound packs...** under them, which opens the catalogue's page with its sound packs shown; none is
+  downloaded unless the user asks. **Get More Sound Packs...**, the last row under Sounds and in each pack's folder
+  there, opens the same page the same way. A download that fails says so plainly ("Couldn't download: github.com
   answered 404...") with the release's page and **Install from a File...** beside it.
-- **The browser lists a pack's instruments, never its recordings.** An installed pack shows as a folder under Sounds,
-  with its SFZ files. The folders its `sources.json` names as its instruments' own (`instrumentFolders`) are never
-  listed, walked or found by search: a user looking for a kick doesn't wade through "FF A#2". A user's own SFZ
-  folders elsewhere are listed as before.
+- **The browser lists a pack's programs, never its recordings.** An installed pack shows as a folder under Sounds,
+  named after it, with its programs, which Instruments lists among the SFZ instruments and search finds. What Phazite's
+  record names as the pack's instruments' folders is never listed, walked, indexed or found by search: a user looking
+  for a kick doesn't wade through "FF A#2". Its SFZ files that aren't programs are neither indexed (not under
+  Instruments) nor found by search, but its folder lists them, as files. Which they are is the record's word alone
+  (read again only when the record changes, never from the pack's own files), for a folder in the packs' folder that
+  holds it whether or not the list still names the pack; a user's own SFZ folders elsewhere are listed as before. A
+  song or preset names a program in a pack by the pack's form, `pack:<pack>/<path>.sfz`, and the Project view offers the
+  download of a pack a song needs that isn't installed. The packs' work folder beside them (`Packs (work)`: what an
+  install unpacks, a version an update kept) is never listed, indexed or found, whichever of the library's folders
+  reaches it.
 - **A preset that needs a pack not installed** shows a small download mark in its row, and its hint names the pack and
   its size. Picked any way (Enter, a double-click, a drag onto the playlist, a track, a channel or the master, a
   device's Presets menu, Enter in Swap), it isn't put at once: one card says "Grand Piano needs the Phazite Grand Piano
-  pack (73.3 MB)." with **Download** and **Cancel**. Download shows its progress there; Cancel stops it. Once the pack
+  pack (73.3 MB)." with **Download** and **Cancel**. Download shows its progress there; Cancel stops it, while it
+  downloads or unpacks. Another card shown over it (the settings) drops nothing: the pack's card shows again once that
+  card closes, its download having gone on, and Cancel on it stays the only way to drop what waits. Once the pack
   is installed the card goes and the preset is put where it was asked, as one undo step, exactly as if the pack had
   been there; if another project opened meanwhile, or the track it was asked for went, nothing is put. Swap doesn't
-  try such a preset as the selection moves over it. One function of the window does this for every way of picking
+  try such a preset as the selection moves over it, nor one whose pack is in while presets asked for before still wait
+  for it. One function of the window does this for every way of picking
   (`src/ui/input/PresetPick.h`).
 
 ## Decisions

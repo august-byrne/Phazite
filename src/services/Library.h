@@ -462,6 +462,12 @@ public:
     // index's reads beside them (tests). Any thread.
     static int getWalksUnderWay() noexcept { return walksUnderWay.load(); }
 
+    // The folders' listings that libraries gone left behind with a read still running (one inside the system's call, or
+    // ending as the library went): those whose reads have ended go now, their threads waited for; how many still run.
+    // The app leaves them, as a read may never return; the tests' end waits for none to run (tests/TestMain.cpp), as a
+    // thread still there as the program's static objects go trips JUCE's leak detector. Message thread.
+    static int endListingsLeftBehind();
+
     // The index as it was built last: shared, never changed (the next one is another); and its files alone.
     std::shared_ptr<const LibraryIndex> getWholeIndex() const;
     std::shared_ptr<const std::vector<LibraryItem>> getIndex() const;
@@ -562,25 +568,47 @@ public:
 
     juce::File getFactorySounds() const { return factorySounds; } // the library that comes with Phazite
 
-    // The other sound packs' folders (services/SoundPack.h: Phazite Grand Piano's), each a root of the library's, there
-    // or not, as Phazite Sounds' is; the browser shows each that is there as a folder under Sounds, named after it. The folders
-    // a pack says are its instruments' own (its sources.json: "instrumentFolders", paths from the pack's folder) are never
-    // listed, nor indexed, nor found, whichever of the library's folders reaches them (a user's folder that holds the packs'
-    // folder too): their recordings aren't sounds to pick one by one. A folder is judged by the nearest pack's folder above
-    // it (findPackAbove()), a folder whose sources.json names its pack.
-    const juce::Array<juce::File>& getPacks() const noexcept { return packs; }
+    // The other sound packs' folders (services/SoundPack.h: Phazite Grand Piano's and the catalogue's), each a root of the
+    // library's, there or not, as Phazite Sounds' is; the browser shows each that is there as a folder under Sounds, named
+    // after it. A pack added later (the catalogue's list grows) is taken in by setPacks(), which walks the roots again. What
+    // Phazite's record of an installed pack (SoundPack::Record, never a file the pack holds) says are its instruments' own
+    // is left out, whichever of the library's folders reaches it (a user's folder that holds the packs' folder too): the
+    // folders of their recordings, which aren't sounds to pick one by one, are never listed, nor indexed, nor found; the SFZ
+    // files it holds that its programs aren't (another program's parts, a mapping that doesn't play right) are neither
+    // indexed nor found (not under Instruments, nor by search), but the pack's folder lists them, as files. A pack is known
+    // by its folder's path alone (isPackFolder()): one of these, or another folder beside them in the packs' folder, as a
+    // pack installed while the catalogue's list named it is once the list no longer does. Any thread.
+    juce::Array<juce::File> getPacks() const;
+    void setPacks (juce::Array<juce::File>); // message thread
 
-    // A pack's folder's instruments' folders, each within it; none for a folder that is no pack's (no sources.json that names
-    // a pack, or one larger than maxSourcesBytes). Its sources.json is read again only once its size or time changed. Asks
-    // the disk; any thread.
-    static juce::Array<juce::File> findInstrumentFolders (const juce::File& packFolder);
-    static bool isPackFolder (const juce::File&);
+    // What a pack's record says the browser leaves out of it, as paths in its folder.
+    struct PackContents
+    {
+        juce::File folder {};
+        juce::Array<juce::File> instrumentFolders {}, programs {};
 
-    // The instruments' folders of the nearest pack's folder that holds this one, or this one itself (none where no pack's
-    // does): what of its folders a listing or a walk leaves out. Asks the disk for each folder above it; any thread.
-    static juce::Array<juce::File> findPackAbove (const juce::File& folder);
+        bool hidesFolder (const juce::File&) const; // an instrument's folder, or one inside it
+        // An SFZ file that isn't one of its programs, which the index leaves out; none where the record names no program
+        // (Phazite Sounds', a folder of sounds).
+        bool hidesInstrument (const juce::File&) const;
+    };
 
-    static constexpr juce::int64 maxSourcesBytes = 4 * 1024 * 1024; // a pack's sources.json (Phazite Grand Piano's: 190 KB)
+    // Whether the folder is a pack's own, by its path: one of these packs, or another folder beside them in the packs'
+    // folder (whose record, if Phazite wrote one, readPackContents() reads). Asks no disk.
+    static bool isPackFolder (const juce::File& folder, const juce::Array<juce::File>& packFolders);
+
+    // Whether the file or folder is the packs' work folder beside these packs' folder (SoundPack::getWorkFolderOf()), or in
+    // it: what an install unpacks, and a version an update kept, which the library never lists, walks or finds, whichever of
+    // its folders reaches it. Asks no disk.
+    static bool isPacksWork (const juce::File&, const juce::Array<juce::File>& packFolders);
+
+    // A pack's folder's contents as its record says; none for a folder without one Phazite reads. The record is read again
+    // only once its size or time changed. Asks the disk; any thread.
+    static std::optional<PackContents> readPackContents (const juce::File& packFolder);
+
+    // The contents of the pack that holds the file or folder, or is it (isPackFolder(): among these folders or beside them);
+    // none where none does. Asks the disk for that pack's record alone.
+    static std::optional<PackContents> findPackHolding (const juce::File&, const juce::Array<juce::File>& packFolders);
 
     static constexpr int maxRecent = 50;
     static constexpr int maxIndexed = 200000; // sounds; a larger library is searched as far as this
@@ -607,7 +635,8 @@ private:
     EngineContext& engine;
     Settings& settings;
     const juce::File factorySounds, presetsFolder, factoryPresetsFolder, factsFile, keptFile;
-    const juce::Array<juce::File> packs;
+    mutable std::mutex packsLock; // guards packs, which setPacks() changes and the walks and listings copy
+    juce::Array<juce::File> packs;
     juce::StringArray audioExtensions; // of the formats the engine reads, as ".wav"
 
     // What the index's walks (Indexer) share with the library, which a walk left behind keeps: the library while it is there,
@@ -736,8 +765,14 @@ private:
     static std::optional<std::vector<Entry>> readEntries (const juce::File& folder);
     static std::vector<LibraryItem> makeItems (const std::vector<Entry>&, const juce::File& root, const juce::StringArray& audioExtensions,
                                                const Facts&);
+
+    // The folders among a folder's entries that a pack's record leaves out (PackContents: its instruments' recordings), for
+    // the pack that holds the folder (findPackHolding()); its other SFZ files stay, as files. And the packs' work folder
+    // (isPacksWork()): left out where it is listed, and what it holds, asked for, is nothing.
+    static void leaveOutPacksOwn (std::vector<Entry>&, const juce::File& folder, const juce::Array<juce::File>& packFolders);
     static std::optional<std::vector<LibraryItem>> readFolder (const juce::File& folder, const juce::File& root,
-                                                               const juce::StringArray& audioExtensions, const Facts&);
+                                                               const juce::StringArray& audioExtensions, const Facts&,
+                                                               const juce::Array<juce::File>& packFolders);
     static LibraryItem makeItemOf (const juce::File&, const juce::File& root, const SoundFacts*, bool knownFile);
     std::shared_ptr<const Facts> getFacts() const;
     void reindex(); // the index built again on its thread, the one before stopped
@@ -841,8 +876,9 @@ private:
     mutable std::unique_ptr<BackgroundJobs> spareListings = // while every listing thread is stuck: one more, up to the roots + 1
         std::make_unique<BackgroundJobs> ("Phazite folder listing (spare)", 16, juce::Thread::Priority::normal);
     static inline std::atomic<juce::int64> fileQueriesOnMessageThread { 0 }, headersReadByListings { 0 };
-    static void leaveBehind (std::unique_ptr<BackgroundJobs>); // never destroyed while a job of theirs still runs
-    static constexpr double stuckMilliseconds = 3000.0;        // inside the system's call this long: its root's turn goes on
+    static void leaveBehind (std::unique_ptr<BackgroundJobs>);                    // never destroyed while a job of theirs still runs
+    static std::vector<std::unique_ptr<BackgroundJobs>>& getListingsLeftBehind(); // never destroyed itself (leaveBehind())
+    static constexpr double stuckMilliseconds = 3000.0; // inside the system's call this long: its root's turn goes on
 
     std::unique_ptr<FolderListing> listFolderOf (const juce::File& folder, Listed, std::optional<std::vector<LibraryItem>> shown,
                                                  bool againstIndex) const;

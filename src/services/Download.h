@@ -33,6 +33,13 @@ public:
     using Opener = std::function<std::unique_ptr<Connection> (const juce::URL&)>;
     static std::unique_ptr<Connection> openWeb (const juce::URL&);
 
+    // Whether this build reaches the web over HTTPS: not a Linux build without curl, whose JUCE sockets have no TLS.
+    static bool canUseWeb();
+
+    // For tests: while set, canUseWeb() answers as such a build does, on every system, so that what such a build shows and
+    // does is tested where the tests run. Returns what was set before.
+    static bool setActingWithoutWeb (bool);
+
     // GitHub's downloads take one.
     static constexpr int maxRedirects = 5;
 

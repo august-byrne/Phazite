@@ -9,7 +9,8 @@ sidebar:
 
 - **No account and no telemetry.** Phazite sends nothing about you or what you do with it.
 - **It goes online only when you ask it to:**
-  - **Sound packs** (Phazite Sounds, Phazite Grand Piano) download from GitHub over HTTPS when you ask for them, each checked against the SHA-256 Phazite was built with.
+  - **Sound packs** (Phazite Sounds, Phazite Grand Piano, and those **Get More Sound Packs...** lists) download from GitHub over HTTPS when you ask for them, each checked against the SHA-256 Phazite was built with.
+  - **Plug-ins** from **Get More Plug-ins and Sound Packs...** download from their makers' releases on GitHub over HTTPS only when you click **Install** or **Update**, each checked against the size and SHA-256 in the list that comes with Phazite; opening the page asks nothing of the network.
   - **Updates:** **Help > Check for Updates...** reads one small file from Phazite's latest release on GitHub, and sends nothing but the request. **Check for Updates When Phazite Opens**, off until you turn it on, does the same each time Phazite opens. An installer downloads only when you click **Download and Install**: over HTTPS, from Phazite's own releases, and checked by its size and SHA-256 before it runs.
   - GitHub sees these requests as it sees any visit to it, under [its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 - **Your projects hold no personal data.** A project file is the song alone, without your name; it keeps the files it plays by their paths within the project's folder, and its versions know each computer by an ID made at random, never by its name or yours.

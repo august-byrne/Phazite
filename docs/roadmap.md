@@ -204,7 +204,8 @@ Not in 1.0, in no fixed order. More, with reasons, is in the [backlog](backlog.m
   translations, Ableton Link and control surfaces.
 - **From the comparison with another DAW (2026-11-17):** sound packs installed from inside Phazite as the catalogue's
   free plug-ins are (built 2026-12-07: 18 plug-ins installed and 11 linked, each pinned by its size and SHA-256, never
-  an installer that runs; [design/catalogue.md](design/catalogue.md)); vocal
+  an installer that runs; and 2026-12-08: 7 CC0 sound packs, each listed only with the programs the Sampler plays
+  right; [design/catalogue.md](design/catalogue.md)); vocal
   pitch correction, at the standard stage 6 sets for a device; tools that write notes in the piano roll (Euclidean
   rhythms, a seeded melody in the clip's scale, stacked chords).
 - **Devices the audit of 2026-11-17 left for later:** none left: the Tuner, Time (half speed, stutter and tape stop)

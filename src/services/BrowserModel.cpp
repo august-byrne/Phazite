@@ -808,6 +808,8 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
                 if (pack.isDirectory())
                     contents.items.push_back (library.makeFileItem (pack, pack));
 
+            contents.offersSoundPacks = true;
+
             if (! isSoundPackInstalled())
             {
                 contents.offersSoundPack = true;
@@ -820,6 +822,7 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
         }
         case Kind::folder:
             contents.items = listed.value_or (std::vector<LibraryItem>());
+            contents.offersSoundPacks = library.getPacks().contains (place.folder); // a pack's own folder
             hint = listed.has_value() ? "No sounds here" : "This folder isn't there any more";
             break;
         case Kind::otherPresets:
@@ -1102,12 +1105,13 @@ juce::String BrowserModel::getSoundPackText() const
         case SoundPack::State::failed:
             return "The download didn't finish";
         case SoundPack::State::notInstalled:
+        case SoundPack::State::removing:
         case SoundPack::State::installed: // but its folder has gone
             break;
     }
 
     const auto size = juce::File::descriptionOfSizeInBytes (soundPack.getRelease().size);
-    return SoundPack::canDownload() ? "Download (" + size + ")" : "Get Them (" + size + ")...";
+    return soundPack.canDownload() ? "Download (" + size + ")" : "Get Them (" + size + ")...";
 }
 
 juce::String BrowserModel::getSoundPackTooltip() const
@@ -1120,11 +1124,12 @@ juce::String BrowserModel::getSoundPackTooltip() const
         case SoundPack::State::failed:
             return soundPack.getError() + " Click for more.";
         case SoundPack::State::notInstalled:
+        case SoundPack::State::removing:
         case SoundPack::State::installed:
             break;
     }
 
-    if (! SoundPack::canDownload())
+    if (! soundPack.canDownload())
         return "Opens a page that tells how to download them in a browser, and install them from the file";
 
     return "Downloads free drums, loops and effects, all public domain (CC0), into "
@@ -1134,7 +1139,7 @@ juce::String BrowserModel::getSoundPackTooltip() const
 bool BrowserModel::canStartSoundPackDownload() const
 {
     const auto state = soundPack.getState();
-    return (state == SoundPack::State::notInstalled || state == SoundPack::State::installed) && SoundPack::canDownload();
+    return (state == SoundPack::State::notInstalled || state == SoundPack::State::installed) && soundPack.canDownload();
 }
 
 bool BrowserModel::isSoundPackBusy() const

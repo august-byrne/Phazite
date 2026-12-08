@@ -111,6 +111,15 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
                   {
                       const auto* known = soundPacks.find (pack);
                       return known != nullptr && ! known->isInstalled();
+                  },
+                  [this]
+                  {
+                      juce::StringArray waiting;
+
+                      for (const auto& offer : packOffers)
+                          waiting.add (offer.pack->getRelease().name);
+
+                      return waiting;
                   });
 
     // The other packs, as each is installed or goes: the browser lists its folder and the library indexes it, and the open
@@ -123,6 +132,11 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
         packStates.push_back (soundPacks[i].getState());
         soundPacks[i].addChangeListener (&packsListener);
     }
+
+    soundPacks.addListener (this); // the packs added later, as the catalogue's list grows
+
+    // A pack the open project's samplers play isn't removed (model/project/ProjectContents.h: usesPack()).
+    soundPacks.setInUse ([this] (const juce::String& pack) { return usesPack (projectContext, pack); });
 
     getHintBar().setDefaultHint ([this] { return getDefaultHint(); });
 
@@ -179,6 +193,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
     playlist.onBrowserSoundPlaced = [this] (const juce::File& file) { browser.notePlaced (file); }; // once its clip is in
     browser.onShowSoundPack = [this] { commands.invoke ("help.phaziteSounds"); };
     browser.onGetMorePlugins = [this] { commands.invoke ("browser.getMore"); };
+    browser.onGetMoreSoundPacks = [this] { showCatalogue (CataloguePage::Show::soundPacks); };
     devices.onShowPresets = [this] (DeviceID device, const juce::String& name, juce::Component& target)
     { browser.showDevicePresetMenu (device, name, target); };
 
@@ -255,7 +270,18 @@ AppShell::~AppShell()
 {
     beingDeleted = true;
     setPackOffer ({});
+    soundPacks.setInUse ({});
+
+    // What the packs' offers started stops as the window goes, as their cards' Cancel would stop it.
+    if (auto* card = getPackCard())
+        card->stopOwnWork();
+
+    for (const auto& offer : packOffers)
+        if (offer.ownWork != 0 && offer.pack->getWorkNumber() == offer.ownWork)
+            offer.pack->cancel(); // nothing once it has ended
     setPlacedLaterListener ({});
+
+    soundPacks.removeListener (this);
 
     for (size_t i = 0; i < packStates.size(); ++i)
         soundPacks[(int) i + 1].removeChangeListener (&packsListener);
@@ -421,7 +447,7 @@ void AppShell::keepOverlaysInFront()
 
 ModalCard& AppShell::showModal (std::unique_ptr<juce::Component> content, const juce::String& title, Icon icon, bool fitsContent)
 {
-    closeModal();
+    closeModal (true);
 
     // The keys held now go up under the card, which takes their releases: the notes they play end, the tools spring back.
     computerKeyboard.releaseAll();
@@ -453,11 +479,21 @@ ModalCard& AppShell::showModal (std::unique_ptr<juce::Component> content, const 
 
 void AppShell::showCatalogue()
 {
-    // Asked again while it shows, it stays as it is.
-    if (modal != nullptr && dynamic_cast<CataloguePage*> (&modal->getContent()) != nullptr)
-        return;
+    showCatalogue (CataloguePage::Show::all);
+}
 
-    auto page = std::make_unique<CataloguePage> (pluginInstalls);
+void AppShell::showCatalogue (CataloguePage::Show shown)
+{
+    // Asked again while it shows, it shows what was asked for.
+    if (modal != nullptr)
+        if (auto* page = dynamic_cast<CataloguePage*> (&modal->getContent()))
+        {
+            page->setShown (shown);
+            return;
+        }
+
+    auto page = std::make_unique<CataloguePage> (pluginInstalls, &soundPacks);
+    page->setShown (shown);
     const auto title = page->getTitle();
     showModal (std::move (page), title, Icon::download);
 }
@@ -466,65 +502,122 @@ bool AppShell::offerPack (const juce::String& packName, const juce::String& forN
 {
     auto* pack = soundPacks.find (packName);
 
-    if (pack == nullptr || pack->isInstalled())
+    if (pack == nullptr)
         return false;
 
-    // Asked again while the card for the same pack shows: one card, and this preset put after those asked before it.
-    if (auto* shown = getPackCard(); shown != nullptr && &shown->getPack() == pack && packOfferShown != 0)
+    // Asked again while an offer for the same pack is in line (its card shows, or it waits, or its pack is in and its puts
+    // wait for their turn): this preset is put after those asked before it.
+    for (auto& offer : packOffers)
     {
-        if (whenInstalled != nullptr)
-            packPuts.push_back (std::move (whenInstalled));
+        if (offer.pack == pack)
+        {
+            if (whenInstalled != nullptr)
+                offer.puts.push_back (std::move (whenInstalled));
 
-        return true;
+            return true;
+        }
     }
 
-    auto card = std::make_unique<PackCard> (*pack, forName);
+    if (pack->isInstalled())
+        return false;
+
+    PackOffer offer { .pack = pack, .forName = forName, .puts = {}, .number = ++packOffersMade };
+
+    if (whenInstalled != nullptr)
+        offer.puts.push_back (std::move (whenInstalled));
+
+    packOffers.push_back (std::move (offer));
+
+    // The first in line shows its card at once; another waits for the card before it.
+    if (packOffers.size() == 1)
+        showPackCard();
+
+    return true;
+}
+
+void AppShell::showPackCard()
+{
+    const auto& offer = packOffers.front();
+    auto card = std::make_unique<PackCard> (*offer.pack, offer.forName, offer.ownWork);
     card->onCancel = [this] { closeModal(); };
 
     // Once the pack is in: the card goes, then each preset is put, at the next turn of the message loop, outside the card's
     // own call; nothing if the card was closed meanwhile (Cancel pressed in that turn), whatever card shows by then.
-    const auto offer = ++packOffersMade;
-    card->onInstalled = [safeThis = juce::Component::SafePointer<AppShell> (this), offer]
+    card->onInstalled = [safeThis = juce::Component::SafePointer<AppShell> (this), number = offer.number]
     {
         juce::MessageManager::callAsync (
-            [safeThis, offer]
+            [safeThis, number]
             {
-                if (safeThis == nullptr || safeThis->packOfferShown != offer)
-                    return;
-
-                const auto puts = std::exchange (safeThis->packPuts, {});
-                safeThis->closeModal();
-
-                for (const auto& put : puts)
-                    put();
+                if (safeThis != nullptr)
+                    safeThis->packInstalled (number);
             });
     };
 
-    showModal (std::move (card), packName, Icon::download, true);
-    packOfferShown = offer;
-    packPuts.clear();
+    const auto title = offer.pack->getRelease().name;
+    const auto number = offer.number;
+    showModal (std::move (card), title, Icon::download, true);
+    packOfferShown = number;
+}
 
-    if (whenInstalled != nullptr)
-        packPuts.push_back (std::move (whenInstalled));
+void AppShell::packInstalled (int number)
+{
+    if (packOfferShown != number || packOffers.empty() || packOffers.front().number != number)
+        return;
 
-    return true;
+    const auto puts = std::move (packOffers.front().puts);
+    packOffers.pop_front();
+    packOfferShown = 0; // its card goes as it did its work: the offers after it stay in line
+    dropModal();
+
+    for (const auto& put : puts)
+        put();
+
+    // The next pack's card, once these are put.
+    resumePackOffers();
+}
+
+void AppShell::resumePackOffers()
+{
+    // The first offer's card, unless another card shows; one of a pack installed meanwhile (while another card hid its own)
+    // puts its presets at once, in the order asked.
+    while (! packOffers.empty() && modal == nullptr && ! beingDeleted)
+    {
+        if (! packOffers.front().pack->isInstalled())
+        {
+            showPackCard();
+            break;
+        }
+
+        const auto installedPuts = std::move (packOffers.front().puts);
+        packOffers.pop_front();
+
+        for (const auto& put : installedPuts)
+            put();
+    }
 }
 
 void AppShell::packsChanged()
 {
     auto changed = false;
 
-    for (size_t i = 0; i < packStates.size(); ++i) // those watched: the packs after Phazite Sounds as this was made
+    for (size_t i = 0; i < packStates.size(); ++i) // those watched: the packs after Phazite Sounds
     {
         auto& was = packStates[i];
+        auto& pack = soundPacks[(int) i + 1];
 
-        if (const auto state = soundPacks[(int) i + 1].getState(); was != state)
+        if (const auto state = pack.getState(); was != state)
         {
-            changed = changed || state == SoundPack::State::installed || was == SoundPack::State::installed;
+            // A Remove refused (the open project plays it) changes nothing; an update in whose end the version before couldn't
+            // go to the recycle bin installed the new one.
+            using State = SoundPack::State;
+            const auto installedOrGone = state == State::installed || (was == State::installed && state != State::failed)
+                                         || (was == State::removing && state == State::notInstalled)
+                                         || (was == State::installing && state == State::failed && pack.isInstalled());
+            changed = changed || installedOrGone;
 
-            // The open project's samplers that name its instruments, missing until now, read them.
-            if (state == SoundPack::State::installed)
-                reloadPackInstruments (projectContext, soundPacks[(int) i + 1].getRelease().name);
+            // The open project's samplers that name its instruments, missing until now or gone now, read them again.
+            if (installedOrGone)
+                reloadPackInstruments (projectContext, pack.getRelease().name);
 
             was = state;
         }
@@ -534,6 +627,12 @@ void AppShell::packsChanged()
         browser.packsChanged();
 }
 
+void AppShell::soundPackAdded (SoundPack& pack)
+{
+    packStates.push_back (pack.getState());
+    pack.addChangeListener (&packsListener);
+}
+
 PackCard* AppShell::getPackCard() const
 {
     return modal != nullptr ? dynamic_cast<PackCard*> (&modal->getContent()) : nullptr;
@@ -541,12 +640,45 @@ PackCard* AppShell::getPackCard() const
 
 void AppShell::closeModal()
 {
+    closeModal (false);
+}
+
+void AppShell::closeModal (bool replaced)
+{
     if (modal == nullptr)
         return;
 
-    // A pack's card closed puts nothing it was asked for.
+    // A pack's card closed (Cancel, its Close or Escape) puts nothing it was asked for and stops the work it started. One
+    // that another card replaces keeps its offer and the work it started, and shows again once that card closes: Cancel on
+    // the card is the only way to drop what waits for the pack.
+    if (packOfferShown != 0 && ! packOffers.empty())
+    {
+        auto* card = getPackCard();
+
+        if (replaced)
+        {
+            packOffers.front().ownWork = card != nullptr ? card->getOwnWork() : 0;
+        }
+        else
+        {
+            if (card != nullptr)
+                card->stopOwnWork();
+
+            packOffers.pop_front();
+        }
+    }
+
     packOfferShown = 0;
-    packPuts.clear();
+    dropModal();
+
+    if (! replaced)
+        resumePackOffers();
+}
+
+void AppShell::dropModal()
+{
+    if (modal == nullptr)
+        return;
 
     // Called from the card's own Close, Escape or press: it goes as this returns.
     const auto closing = std::move (modal);

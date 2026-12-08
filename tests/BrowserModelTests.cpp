@@ -41,7 +41,7 @@ juce::StringArray getNames (const std::vector<phazite::LibraryItem>& items)
 juce::File makePacks (const juce::File& packs, bool installed)
 {
     if (installed)
-        phazite::test::writePack (packs.getChildFile (phazite::SoundPack::getPinnedRelease().name));
+        phazite::test::writePack (packs.getChildFile (phazite::SoundPack::getPinnedRelease().name), "Phazite Sounds", 1, true);
 
     return packs;
 }
@@ -223,8 +223,8 @@ TEST_CASE ("Until Phazite Sounds are installed, Sounds offers to download them")
     CHECK (sounds.items.empty());
     CHECK (sounds.messages == juce::StringArray { "Free drums, loops and effects to start with" });
 
-    CHECK (libraries.model.getSoundPackText().startsWith (phazite::SoundPack::canDownload() ? "Download (" : "Get Them ("));
-    CHECK (libraries.model.canStartSoundPackDownload() == phazite::SoundPack::canDownload());
+    CHECK (libraries.model.getSoundPackText().startsWith (libraries.pack.canDownload() ? "Download (" : "Get Them ("));
+    CHECK (libraries.model.canStartSoundPackDownload() == libraries.pack.canDownload());
     CHECK_FALSE (libraries.model.isSoundPackBusy());
 }
 

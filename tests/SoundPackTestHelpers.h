@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -16,12 +17,36 @@
 
 namespace phazite::test
 {
-// A pack's folder: two sounds, and the sources.json that names the pack and its version.
-inline juce::File writePack (const juce::File& folder, const juce::String& name = "Phazite Sounds", int version = 1)
+// The id a pack of this name has, as Phazite's own two have theirs: "Phazite Sounds" is "phazite-sounds".
+inline juce::String getPackId (const juce::String& name)
+{
+    return name.toLowerCase().replaceCharacter (' ', '-');
+}
+
+// What Phazite writes of a pack it installed (SoundPack::Record), in its folder: of the pack of this name and version, with
+// these programs and instruments' folders. A pack written by hand is installed so.
+inline void markInstalled (const juce::File& folder, const juce::String& name, int version = 1, const juce::StringArray& programs = {},
+                           const juce::StringArray& instrumentFolders = {})
+{
+    SoundPack::writeRecord (folder, { .id = getPackId (name),
+                                      .version = juce::String (version),
+                                      .sha256 = juce::String::repeatedString ("a", 64),
+                                      .programs = programs,
+                                      .instrumentFolders = instrumentFolders,
+                                      .licenceFile = {} });
+}
+
+// A pack's folder: two sounds, and the sources.json that names the pack and its version; and, for one installed by hand
+// (not one to zip), Phazite's record of it.
+inline juce::File writePack (const juce::File& folder, const juce::String& name = "Phazite Sounds", int version = 1, bool installed = false)
 {
     writeSound (folder.getChildFile ("Drums/Kick.wav"), 0.3);
     writeSound (folder.getChildFile ("Loops/Break 120 BPM.wav"), 4.0);
     folder.getChildFile ("sources.json").replaceWithText ("{ \"pack\": \"" + name + "\", \"version\": " + juce::String (version) + " }");
+
+    if (installed)
+        markInstalled (folder, name, version);
+
     return folder;
 }
 
@@ -43,11 +68,21 @@ inline juce::File zipFolder (const juce::File& folder, const juce::File& zip, co
 inline SoundPack::Release makeRelease (const juce::File& zip)
 {
     return { .name = "Phazite Sounds",
-             .version = 1,
+             .version = "1",
              .zip = juce::URL (zip),
              .page = juce::URL ("https://example.com/phazite-sounds"),
              .size = zip.getSize(),
-             .sha256 = juce::SHA256 (zip).toHexString() };
+             .sha256 = juce::SHA256 (zip).toHexString(),
+             .about = {},
+             .id = "phazite-sounds",
+             .maker = {},
+             .licence = {},
+             .licenceUrl = {},
+             .topFolder = "Phazite Sounds",
+             .licenceFile = {},
+             .programs = {},
+             .instrumentFolders = {},
+             .catalogued = false };
 }
 
 // A pack in a zip, as the release has it, and the release that pins it.
@@ -224,15 +259,41 @@ private:
     juce::StringArray asked;
 };
 
-// Waits for a download or an installation to end, as the message thread would.
+// For as long as it lives, the tests act as a build that can't use the web (a Linux build without curl) does, on any system
+// (Download::setActingWithoutWeb()); then as before.
+struct WithoutWeb
+{
+    WithoutWeb() = default;
+    ~WithoutWeb() { Download::setActingWithoutWeb (before); }
+
+    const bool before = Download::setActingWithoutWeb (true);
+
+    JUCE_DECLARE_NON_COPYABLE (WithoutWeb)
+};
+
+// Waits for a download, an installation or a removal to end, as the message thread would.
 inline bool waitForSoundPack (const SoundPack& pack)
 {
     return runTimersUntil (
         [&pack]
         {
             const auto state = pack.getState();
-            return state != SoundPack::State::downloading && state != SoundPack::State::installing;
-        },
-        20000);
+            return state != SoundPack::State::downloading && state != SoundPack::State::installing && state != SoundPack::State::removing;
+        });
+}
+
+// Holds the pack's installs as each begins to unpack, its first file open, until it is told to stop (or a hang's limit
+// passes); unpacking is set once one holds there. The flag outlives the pack's work.
+inline void holdUnpacking (SoundPack& pack, std::atomic<bool>& unpacking)
+{
+    pack.setBeforeUnpacking (
+        [&unpacking] (const std::function<bool()>& shouldStop)
+        {
+            unpacking = true;
+            const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) hangTimeout;
+
+            while (! shouldStop() && juce::Time::getMillisecondCounter() < until)
+                juce::Thread::sleep (1);
+        });
 }
 } // namespace phazite::test

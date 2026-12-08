@@ -12,6 +12,19 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **Sound packs from the catalogue** (2026-12-08): seven free packs in the public domain (an upright piano, a
+  classical guitar, an electric guitar, two basses, a double bass, bowed strings as a synth, a guitar banjo) on
+  **Get More Plug-ins and Sound Packs...**, each installed, updated and removed from its row as Phazite's own packs
+  are: pinned by size and SHA-256, unpacked by the unpacker that trusts nothing, moved into `Packs/<name>` with
+  Phazite's own record, cancellable while it downloads or unpacks from every row and the card; Remove refused while
+  the open project plays the pack; an update whose old version the recycle bin refuses keeps it whole in
+  `Packs (work)`, which the browser never lists or finds; what a stopped run left there is tidied at start. The
+  page's Sound Packs filter opens from **Get More Sound Packs...** under Sounds and **More sound packs...** on the
+  Welcome window; a pack's programs are listed and its recordings never; the Project view offers a missing one. A
+  pack's card comes back, with its download and the presets that wait for it, after another card took its place. A
+  pack downloads wherever it has a way to (the tests' packs have a stand-in for the web, which the builds that
+  can't use the web refused: the piano's tests failed on Linux for it). A pack folder without Phazite's record,
+  as an earlier build left Phazite Sounds, shows as not installed, and Download replaces it.
 - **A4 (part): the project session's, the plug-in window's and the update check's text in the table**
   (2026-12-08): the questions and notices of opening, saving, restoring and backing up a project, the plug-in
   window's menu and titles, and what the update check says are in the strings table (`app.json`, `services.json`;

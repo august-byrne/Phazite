@@ -29,9 +29,14 @@ using PackOffer = std::function<bool (const juce::String& pack, const juce::Stri
 // Whether the window would offer a pack now (it knows the pack, and the pack isn't installed), without offering it.
 using PackKnown = std::function<bool (const juce::String& pack)>;
 
-// The window's offer from now on, with what tells whether it would offer a pack; none takes it away (and a preset whose
-// pack is missing is then put as it is, its instrument missing, which its load says). One at a time: the shell's.
-void setPackOffer (PackOffer, PackKnown = {});
+// The packs whose presets, asked for before, the window hasn't put yet: its card shows, waits behind another's, or its pack
+// is in and their turn hasn't come (the next turn of the message loop). A preset of one of them is put after those.
+using PacksWaiting = std::function<juce::StringArray()>;
+
+// The window's offer from now on, with what tells whether it would offer a pack, and which packs' presets wait; none takes
+// it away (and a preset whose pack is missing is then put as it is, its instrument missing, which its load says). One at a
+// time: the shell's.
+void setPackOffer (PackOffer, PackKnown = {}, PacksWaiting = {});
 
 // Whether the window would offer a pack now: what a missing instrument's row in the Project view shows (Download, rather
 // than Locate...).
@@ -47,9 +52,9 @@ enum class PresetPick
     refused
 };
 
-// A preset put where it was picked: put() now, where it needs no pack, its pack is here or the offer doesn't know it;
-// else the pack offered, and put() called once it is installed if the same project is still open, then whenPutLater if
-// put() put it.
+// A preset put where it was picked: put() now, where it needs no pack, its pack is here (and none of its presets asked for
+// before waits: PacksWaiting) or the offer doesn't know it; else the pack offered, and put() called once it is installed
+// (after those asked before it) if the same project is still open, then whenPutLater if put() put it.
 PresetPick pickPreset (const ProjectContext&, const juce::File& preset, std::function<bool()> put, std::function<void()> whenPutLater = {});
 
 // A preset put for a track (or below the tracks, for none) as PresetModel.h's loadPreset() puts it, through pickPreset():
@@ -65,7 +70,8 @@ bool dropPreset (ProjectContext&, const juce::var& description, const juce::File
 // pack).
 bool offerPack (const ProjectContext&, const juce::String& pack, const juce::String& forName, std::function<void()> whenInstalled);
 
-// Whether a preset would be offered its pack now, rather than put (findPackMissingFor()), while an offer is set: what Swap
+// Whether a preset would be offered its pack now, rather than put, while an offer is set: its pack is missing
+// (findPackMissingFor()), or presets asked for before wait for it to go in, which this one would wait behind. What Swap
 // leaves untried as the browser moves over it.
 bool needsPackOffer (const juce::File& preset);
 } // namespace phazite::ui

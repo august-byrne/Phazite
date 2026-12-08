@@ -19,9 +19,9 @@ selected sound and the preview's controls.
 | Favorites | What you starred |
 | Recent | The last items you put into the song |
 | Collections | Your named sets, then **New Collection...** |
-| Sounds | The free Phazite Sounds, once downloaded, by their folders (Drums, Loops...); until then a row that downloads them. Then a folder for each other sound pack you installed (Phazite Grand Piano), with its instruments |
-| Instruments | Phazite's instruments, and the instrument plug-ins found by scanning, each with its presets; then the SFZ instruments in your folders; then **Get More Plug-ins...** |
-| Effects | Phazite's effects, and the effect plug-ins found by scanning, each with its presets; then **Get More Plug-ins...** |
+| Sounds | The free Phazite Sounds, once downloaded, by their folders (Drums, Loops...); until then a row that downloads them. Then a folder for each other sound pack you installed (Phazite Grand Piano, and those from **Get More Sound Packs...**), with its instruments; then **Get More Sound Packs...** |
+| Instruments | Phazite's instruments, and the instrument plug-ins found by scanning, each with its presets; then the SFZ instruments in your folders and the sound packs' instruments; then **Get More Plug-ins and Sound Packs...** |
+| Effects | Phazite's effects, and the effect plug-ins found by scanning, each with its presets; then **Get More Plug-ins and Sound Packs...** |
 | Track Presets | Your track presets |
 | Other Presets | Only while there are some: your presets that belong to no device listed |
 | Your folders | Each folder you added, as it is on disk |
@@ -172,6 +172,35 @@ Welcome window and **Help > Phazite Sounds** list it too, and a project that pla
 and offers it in the Project view. The browser lists the pack under Sounds with its instrument; its recordings aren't
 listed or found by search, so a search for a kick doesn't wade through piano notes.
 
+## More sound packs
+
+**Get More Sound Packs...**, the last row under Sounds (and in each sound pack's folder there), or **More sound
+packs...** on the Welcome window's Phazite Sounds page, opens the same page as **Get More Plug-ins and Sound Packs...**
+with **Sound Packs** chosen: Phazite's own two packs, then free packs other people made and released in the public
+domain (CC0), so songs made with them owe nothing to anyone: an upright piano, a classical guitar, an electric guitar,
+two basses, a double bass, bowed strings played as a synth, and a guitar banjo. Each row says what the pack is, who made
+it, its license (**CC0 1.0**, click it to read it) and how large its download is, and has the same one button as a
+plug-in's row: **Install**, **Cancel (n%)** while it downloads, **Cancel (Installing...)** while it unpacks,
+**Remove**, or **Update** when the list has a newer version. Phazite lists only the instruments of a pack that play
+right in its Sampler, and a pack's note says what it leaves out.
+
+- **An installed pack shows under Sounds** as a folder named after it, with its instruments, which Instruments and
+  search list too; its recordings never show. Its other SFZ files (parts of its instruments, or mappings that don't play
+  right in Phazite) are in its folder, as files, but not under Instruments nor in search. A project or preset that
+  plays one names it by the pack, so it plays on any computer where the pack is installed, and the Project view offers
+  the download where it isn't.
+- **Each is checked byte for byte** against the list before anything of it is installed, and Phazite takes only the
+  pack's own files from the download, never a program. A pack downloaded in a browser installs with **Install from a
+  File...**, beside **Open Its Page** once a download failed.
+- **Remove** sends the pack's folder to the recycle bin. While the open project plays the pack, Remove says so and
+  leaves it: close the project, or take the pack's instruments out of it, first. Another program that has its files
+  open keeps it in use the same way. Phazite deletes nothing of a pack itself, but on Windows the recycle bin deletes,
+  without asking, a folder too large for it.
+- **Keep your own sounds outside `Documents\Phazite\Packs`:** a folder there with a pack's name that Phazite didn't
+  install goes to the recycle bin as that pack is installed in its place.
+- **If the recycle bin won't take the version before an update,** the new version is installed and its files stay whole
+  in `Documents\Phazite\Packs (work)`, which the pack's row names, and which the browser never shows.
+
 ## Plug-ins
 
 **Scan for Plug-ins**, in the menu of the gear at the bottom left, finds your VST®3 plug-ins. They then show under
@@ -192,11 +221,13 @@ Instruments and Effects, in the **+ Instrument** and **+ Effect** menus and in t
 
 ## Get more plug-ins
 
-**Get More Plug-ins...**, the last row of Instruments and of Effects (or the gear's menu at the bottom left, or the command search), lists free plug-ins under
-open licences, made by other people, that Phazite can install for you: synths, a drum and sample slicer, reverbs, a
+**Get More Plug-ins and Sound Packs...**, the last row of Instruments and of Effects (or the gear's menu at the bottom
+left, or the command search), lists free plug-ins under open licences, made by other people, that Phazite can install
+for you: synths, a drum and sample slicer, reverbs, a
 mastering chain, compressors and more, by category, with a field to filter them. Each row says what the plug-in is, who
 makes it, its licence (click it to read the licence), how large its download is, and anything to know (JS80P needs a
-processor with AVX, say).
+processor with AVX, say). The buttons over the list show all of it, the instruments, the effects or the tools alone, or
+the sound packs ([More sound packs](#more-sound-packs)).
 
 | The row's button says | Clicking it |
 |---|---|

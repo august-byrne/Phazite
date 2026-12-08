@@ -1661,6 +1661,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/BrowserTreeStateTests.cpp
         tests/CatalogueInstallTests.cpp
         tests/CatalogueOnlineTests.cpp
+        tests/CataloguePackTests.cpp
         tests/CataloguePageTests.cpp
         tests/CatalogueTestHelpers.h
         tests/CatalogueTests.cpp
@@ -1940,6 +1941,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SynthTests.cpp
         tests/TestAudioDevice.cpp
         tests/TestAudioDevice.h
+        tests/TestCataloguePacks.h
         tests/TestClips.h
         tests/TestDeviceValues.cpp
         tests/TestDeviceValues.h

@@ -1811,33 +1811,49 @@ TEST_CASE ("Fuzz: the library's kept index is read into an index of files within
                      });
 }
 
-TEST_CASE ("Fuzz: a sound pack's sources.json gives folders of its instruments within the pack, or none; a name in the pack's "
-           "form names a file within the packs' folder, or nothing")
+TEST_CASE ("Fuzz: a sound pack's record gives folders of its instruments and programs within the pack, or none; a name in the "
+           "pack's form names a file within the packs' folder, or nothing")
 {
     phazite::test::TemporaryFolder temp;
     const auto packs = temp.folder.getChildFile ("Packs");
     const phazite::test::PacksFolderForTests set (packs);
     const auto pack = phazite::test::writePianoPack (packs.getChildFile (phazite::test::pianoPackName));
-    const auto sources = pack.getChildFile ("sources.json");
+    const auto record = pack.getChildFile (phazite::SoundPack::recordFileName);
     const auto bytesOf = [] (const juce::String& text) { return juce::MemoryBlock (text.toRawUTF8(), text.getNumBytesAsUTF8()); };
+    const auto sha = juce::String::repeatedString ("a", 64);
 
-    // The stand-in's own, Phazite Sounds' (no instruments' folders), and ones that name folders deeper, twice, or climbing.
+    // The stand-in's own, a catalogue pack's (no instruments' folders), and ones that name folders deeper, twice, climbing,
+    // absolute or of a drive, too many, or not as text.
     const std::vector<juce::MemoryBlock> seeds {
-        readBytes (sources),
-        bytesOf (R"({ "pack": "Phazite Sounds", "version": 1 })"),
-        bytesOf (R"({ "pack": "Phazite Grand Piano", "version": 2, "instrumentFolders": [ "Piano/Samples", "Samples", "Samples" ] })"),
-        bytesOf (R"({ "pack": "Phazite Grand Piano", "instrumentFolders": [ "../Other", "/Samples", "C:\\Samples", "" ] })"),
+        readBytes (record),
+        bytesOf (R"({ "id": "phazite-sounds", "version": "1", "sha256": ")" + sha
+                 + R"(", "programs": [], "instrumentFolders": [], "licenceFile": "LICENSE.txt" })"),
+        bytesOf (R"({ "id": "upright-piano", "version": "2022-02-21", "sha256": ")" + sha
+                 + R"(", "programs": [ "Piano.sfz", "Keys/Soft.sfz" ], "instrumentFolders": [ "Piano/Samples", "Samples", "Samples" ] })"),
+        bytesOf (R"({ "id": "x", "version": "1", "sha256": ")" + sha
+                 + R"(", "programs": [ "../Other.sfz", 7 ], "instrumentFolders": [ "../Other", "/Samples", "C:\\Samples", "" ] })"),
     };
 
-    fuzz::run ("pack sources", seeds, fuzz::Shape::json, 300,
+    fuzz::run ("pack records", seeds, fuzz::Shape::json, 300,
                [&] (const juce::MemoryBlock& input) -> std::string
                {
-                   if (! sources.replaceWithData (input.getData(), input.getSize()))
-                       return "the stand-in's sources.json couldn't be written";
+                   if (! record.replaceWithData (input.getData(), input.getSize()))
+                       return "the stand-in's record couldn't be written";
 
-                   for (const auto& folder : phazite::Library::findInstrumentFolders (pack))
-                       if (! folder.isAChildOf (pack))
-                           return "an instrument's folder outside its pack: " + folder.getFullPathName().toStdString();
+                   if (const auto contents = phazite::Library::readPackContents (pack))
+                   {
+                       for (const auto& folder : contents->instrumentFolders)
+                           if (! folder.isAChildOf (pack))
+                               return "an instrument's folder outside its pack: " + folder.getFullPathName().toStdString();
+
+                       for (const auto& program : contents->programs)
+                           if (! program.isAChildOf (pack))
+                               return "a program outside its pack: " + program.getFullPathName().toStdString();
+                   }
+
+                   if (const auto read = phazite::SoundPack::readRecord (pack))
+                       if (! phazite::isCatalogueId (read->id) || read->programs.size() > phazite::maxCataloguePrograms)
+                           return "a record read with an id or a list the catalogue's rules refuse";
 
                    return {};
                });

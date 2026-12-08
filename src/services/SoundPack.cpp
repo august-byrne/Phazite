@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SoundPack.h"
 #include "model/base/Json.h"
-#include "model/base/Numbers.h"
+#include "model/base/WholeFile.h"
 #include "model/engine/AppInfo.h"
+#include "services/CatalogueInstalls.h"
 #include "services/Download.h"
 
 #include <PhaziteText/services.h>
 
 #include <juce_cryptography/juce_cryptography.h>
+
+#include <map>
+#include <mutex>
+#include <utility>
 
 namespace phazite
 {
@@ -15,21 +20,188 @@ namespace words = ::phazite::text::services;
 
 namespace
 {
-    // The pack's own list of sounds, sources.json, names the pack and its version.
-    int readVersion (const juce::File& folder, const juce::String& name)
+    // In the work folder: an unpacking, and a pack set aside, to be thrown away.
+    constexpr const char* installingSuffix = " (installing)"; // not user text: a folder's name
+    constexpr const char* removingSuffix = " (removing)";     // not user text: a folder's name
+
+    // A path in the zip as a path from the pack's folder: what follows its top folder.
+    juce::String fromTop (const juce::String& path, const juce::String& topFolder)
     {
-        const auto manifest = parseJson (folder.getChildFile ("sources.json"));
-        return manifest["pack"].toString() == name ? toWhole<int> (manifest["version"]) : 0;
+        return topFolder.isEmpty() ? path : path.fromFirstOccurrenceOf (topFolder + "/", false, false);
     }
+
+    juce::StringArray fromTop (const juce::StringArray& paths, const juce::String& topFolder)
+    {
+        juce::StringArray read;
+
+        for (const auto& path : paths)
+            read.add (fromTop (path, topFolder));
+
+        return read;
+    }
+
+    juce::var listOf (const juce::StringArray& paths)
+    {
+        juce::Array<juce::var> list;
+
+        for (const auto& path : paths)
+            list.add (path);
+
+        return list;
+    }
+
+    // A list of paths in the record, each one inside the pack's folder, or none if one isn't.
+    std::optional<juce::StringArray> readPathList (const juce::var& value, int most)
+    {
+        const auto* list = value.getArray();
+
+        if (list == nullptr || list->size() > most)
+            return std::nullopt;
+
+        juce::StringArray read;
+
+        for (const auto& each : *list)
+        {
+            const auto path = each.isString() ? readArchivePath (each.toString()) : std::nullopt;
+
+            if (! path.has_value())
+                return std::nullopt;
+
+            read.add (*path);
+        }
+
+        return read;
+    }
+
+    // The release's page of a GitHub release's asset: /<owner>/<repo>/releases/download/<tag>/<file> is
+    // /<owner>/<repo>/releases/tag/<tag>.
+    juce::URL getReleasePage (const juce::URL& zip)
+    {
+        const auto parts = juce::StringArray::fromTokens (zip.getSubPath(), "/", {});
+
+        if (parts.size() != 6 || parts[2] != "releases" || parts[3] != "download")
+            return zip;
+
+        return juce::URL ("https://" + zip.getDomain() + "/" + parts[0] + "/" + parts[1] + "/releases/tag/" + parts[4]);
+    }
+
+    // The work folders in use, by path, so that the last job to end removes one, empty, and none removes it under another.
+    struct WorkFolders
+    {
+        std::mutex lock;
+        std::map<juce::String, int> users;
+    };
+
+    WorkFolders& getWorkFolders()
+    {
+        static WorkFolders folders;
+        return folders;
+    }
+
+    // The work folder gone once it is empty (and not a link: what it leads to isn't Phazite's). With the lock held.
+    void removeIfEmpty (const juce::File& work)
+    {
+        if (work.isDirectory() && ! isLinkElsewhere (work)
+            && work.findChildFiles (juce::File::findFilesAndDirectories, false, "*", juce::File::FollowSymlinks::no).isEmpty())
+            work.deleteFile();
+    }
+
+    // What a run stopped by force (a crash, the power going) left in the work folder, or a job stopped as Phazite quit: an
+    // unpacking, a download and the file it was written into first, deleted; a pack set aside, thrown away (sent to the recycle
+    // bin, or left whole where it refuses: Phazite deletes none of it itself); a link, alone, never what it leads to. With the lock held, while no
+    // job uses the folder; between two of its files, it stops when asked.
+    void tidy (const juce::File& work, const SoundPack::Discard& throwAway, const std::function<bool()>& shouldStop)
+    {
+        if (! work.isDirectory() || isLinkElsewhere (work))
+            return;
+
+        for (const auto& left : work.findChildFiles (juce::File::findFilesAndDirectories, false, "*", juce::File::FollowSymlinks::no))
+        {
+            if (shouldStop())
+                return;
+
+            const auto name = left.getFileName();
+
+            if (isLinkElsewhere (left))
+                left.deleteFile();
+            else if (name.contains (removingSuffix))
+                throwAway (left);
+            else if (name.contains (installingSuffix) || name.endsWithIgnoreCase (".zip") || name.endsWithIgnoreCase (".part"))
+                left.deleteRecursively();
+        }
+
+        removeIfEmpty (work);
+    }
+
+    // A job begins to use the work folder: the first to, while none other does, tidies it first.
+    bool beginWork (const juce::File& work, const SoundPack::Discard& throwAway, const std::function<bool()>& shouldStop)
+    {
+        auto& all = getWorkFolders();
+        const std::scoped_lock held (all.lock);
+
+        if (all.users[work.getFullPathName()]++ == 0)
+            tidy (work, throwAway, shouldStop);
+
+        return work.isDirectory() || work.createDirectory().wasOk();
+    }
+
+    void endWork (const juce::File& work)
+    {
+        auto& all = getWorkFolders();
+        const std::scoped_lock held (all.lock);
+
+        if (--all.users[work.getFullPathName()] > 0)
+            return;
+
+        all.users.erase (work.getFullPathName());
+        removeIfEmpty (work);
+    }
+
+    // The work folder tidied as Phazite starts, unless a job uses it already (which tidied it as it began).
+    void tidyIfUnused (const juce::File& work, const SoundPack::Discard& throwAway, const std::function<bool()>& shouldStop)
+    {
+        auto& all = getWorkFolders();
+        const std::scoped_lock held (all.lock);
+
+        if (const auto found = all.users.find (work.getFullPathName()); found == all.users.end() || found->second == 0)
+            tidy (work, throwAway, shouldStop);
+    }
+
+    // A stream read through that ends once it is asked to stop: what the SHA-256 of a large file reads, so that it stops
+    // between two of its blocks.
+    struct StoppingStream final : juce::InputStream
+    {
+        StoppingStream (juce::InputStream& s, std::function<bool()> stop)
+            : source (s),
+              shouldStop (std::move (stop))
+        {
+        }
+
+        juce::int64 getTotalLength() override { return source.getTotalLength(); }
+        bool isExhausted() override { return stopped || source.isExhausted(); }
+        juce::int64 getPosition() override { return source.getPosition(); }
+        bool setPosition (juce::int64) override { return false; }
+
+        int read (void* destination, int wanted) override
+        {
+            stopped = stopped || shouldStop();
+            return stopped ? 0 : source.read (destination, wanted);
+        }
+
+        juce::InputStream& source;
+        const std::function<bool()> shouldStop;
+        bool stopped = false;
+    };
 } // namespace
 
 //==============================================================================
-// Downloads the release, or takes a zip downloaded by hand, then checks it and installs it.
+// Downloads the release, or takes a zip downloaded by hand, then checks it and installs it; or removes the pack.
 struct SoundPack::Job : public juce::Thread
 {
-    Job (SoundPack& p, juce::File zipToInstall)
+    Job (SoundPack& p, Task t, juce::File zipToInstall)
         : juce::Thread (p.getRelease().name), // the pack's own name
           owner (p),
+          task (t),
           file (std::move (zipToInstall))
     {
     }
@@ -48,51 +220,60 @@ struct SoundPack::Job : public juce::Thread
 
     void run() override
     {
+        const auto work = getWorkFolderOf (owner.packs);
+
+        // Another pack's first job may make the folders at the same moment (JUCE's createDirectory() then fails, the folder
+        // there): only a folder that isn't there after it fails.
+        const auto made = owner.packs.createDirectory();
+        const auto working = beginWork (work, [this] (const juce::File& left) { return owner.throwAway (left); }, shouldStop);
+        auto result = juce::Result::ok();
+
+        if ((made.failed() && ! owner.packs.isDirectory()) || ! working)
+            result = juce::Result::fail (words::downloads::couldntMakeFolder (owner.packs.getFullPathName()));
+        else
+            result = task == Task::remove ? owner.removeFolder (shouldStop) : runInstall (work);
+
+        endWork (work);
+
+        if (threadShouldExit())
+            owner.update (owner.getRestingState(), 0.0); // cancelled: nothing changed, and nothing is wrong
+        else
+            finish (result);
+    }
+
+    juce::Result runInstall (const juce::File& work)
+    {
         const auto& pinned = owner.release;
 
         if (file != juce::File())
-        {
-            finish (owner.isRelease (file) ? owner.install (file)
-                                           : juce::Result::fail (file.getFileName() + " isn't " + owner.getTitle() + ". Download "
-                                                                 + pinned.zip.getFileName() + " from its page, and install that file."));
-            return;
-        }
-
-        // Another pack's first download may make the folder at the same moment (JUCE's createDirectory() then fails, the
-        // folder there): only a folder that isn't there after it fails.
-        if (const auto made = owner.packs.createDirectory(); made.failed() && ! owner.packs.isDirectory())
-        {
-            finish (juce::Result::fail ("Phazite couldn't make the folder " + owner.packs.getFullPathName() + "."));
-            return;
-        }
+            return owner.isRelease (file, shouldStop)
+                       ? owner.install (file, shouldStop)
+                       : juce::Result::fail (file.getFileName() + " isn't " + owner.getTitle() + ". Download " + pinned.zip.getFileName()
+                                             + " from its page, and install that file.");
 
         // Never more than the release, whatever the server sends; byte for byte the release, or nothing.
-        auto got = download.fetch (pinned.zip, owner.packs.getChildFile (pinned.name + ".zip"),
+        auto got = download.fetch (pinned.zip, work.getChildFile (pinned.name + ".zip"),
                                    { .maxSize = pinned.size,
                                      .expectedSize = pinned.size,
                                      .onProgress = [this] (double done) { owner.update (State::downloading, done); },
                                      .open = owner.opener != nullptr ? owner.opener : Download::Opener (Download::openWeb) });
 
         if (threadShouldExit())
-        {
-            got.file = nullptr;
-            owner.update (owner.findInstalledVersion() >= pinned.version ? State::installed : State::notInstalled, 0.0); // cancelled
-            return;
-        }
+            return juce::Result::ok();
 
         auto result = juce::Result::ok();
 
         if (! got.arrived())
             result = juce::Result::fail (describe (got));
         else if (got.size != pinned.size)
-            result = juce::Result::fail ("The download stopped before it finished. Check the internet connection and try again.");
+            result = juce::Result::fail (words::downloads::stoppedEarly);
         else if (got.sha256 != pinned.sha256)
             result = juce::Result::fail ("The download was damaged. Try again.");
         else
-            result = owner.install (got.file->getFile());
+            result = owner.install (got.file->getFile(), shouldStop);
 
         got.file = nullptr; // the zip goes before the pack says it is installed
-        finish (result);
+        return result;
     }
 
     // Why the download didn't arrive, in the words the user reads.
@@ -103,19 +284,19 @@ struct SoundPack::Job : public juce::Thread
         switch (got.problem)
         {
             case Download::Problem::noFile:
-                return "There is no " + got.address.getLocalFile().getFullPathName() + ".";
+                return words::downloads::noFile (got.address.getLocalFile().getFullPathName());
             case Download::Problem::notHttps:
                 return "Phazite downloads over HTTPS only, and " + got.address.toString (false) + " isn't.";
             case Download::Problem::noConnection:
-                return "Phazite couldn't connect to " + domain + ". Check the internet connection and try again.";
+                return words::downloads::noConnection (domain);
             case Download::Problem::refusedRedirect:
-                return domain + " sent Phazite somewhere it doesn't download from, so it stopped.";
+                return words::downloads::refusedRedirect (domain);
             case Download::Problem::badStatus:
                 return words::soundPacks::answered (domain, got.status, owner.release.name);
             case Download::Problem::tooLarge:
                 return "The download was larger than " + owner.getTitle() + ", so Phazite stopped it.";
             case Download::Problem::cannotWrite:
-                return "Phazite couldn't write to " + owner.packs.getFullPathName() + ".";
+                return words::downloads::cannotWrite (owner.packs.getFullPathName());
             case Download::Problem::none:
             case Download::Problem::cancelled:
                 break;
@@ -126,41 +307,156 @@ struct SoundPack::Job : public juce::Thread
 
     void finish (const juce::Result& result)
     {
-        if (result.wasOk())
-            owner.update (State::installed, 1.0);
-        else
+        if (result.failed())
             owner.update (State::failed, 0.0, result.getErrorMessage());
+        else
+            owner.update (owner.getRestingState(), 1.0);
     }
 
     SoundPack& owner;
+    const Task task;
     const juce::File file; // a zip to install, or none: download one
     Download download;
+    const std::function<bool()> shouldStop = [this] { return threadShouldExit(); };
 };
 
 //==============================================================================
+std::optional<SoundPack::Release> SoundPack::Release::fromCatalogue (const CatalogueEntry& entry)
+{
+    const auto* archive = entry.findArchive (anyPlatform);
+
+    if (entry.kind != CatalogueEntry::Kind::sounds || archive == nullptr || ! archive->isPack())
+        return std::nullopt;
+
+    return Release { .name = entry.name,
+                     .version = entry.version,
+                     .zip = archive->url,
+                     .page = getReleasePage (archive->url),
+                     .size = archive->size,
+                     .sha256 = archive->sha256,
+                     .about = entry.what,
+                     .id = entry.id,
+                     .maker = entry.maker,
+                     .licence = entry.licence,
+                     .licenceUrl = entry.licenceUrl,
+                     .topFolder = archive->topFolder,
+                     .licenceFile = archive->licenceFile,
+                     .programs = archive->programs,
+                     .instrumentFolders = archive->instrumentFolders,
+                     .catalogued = true };
+}
+
+CatalogueArchive SoundPack::Release::toArchive() const
+{
+    return { .platform = anyPlatform,
+             .url = zip,
+             .size = size,
+             .sha256 = sha256,
+             .plugins = {},
+             .licenceFile = licenceFile,
+             .topFolder = topFolder,
+             .programs = programs,
+             .instrumentFolders = instrumentFolders };
+}
+
+SoundPack::Record SoundPack::makeRecord (const Release& release)
+{
+    return { .id = release.id,
+             .version = release.version,
+             .sha256 = release.sha256,
+             .programs = fromTop (release.programs, release.topFolder),
+             .instrumentFolders = fromTop (release.instrumentFolders, release.topFolder),
+             .licenceFile = release.licenceFile.isEmpty() ? juce::String() : fromTop (release.licenceFile, release.topFolder) };
+}
+
+std::optional<SoundPack::Record> SoundPack::readRecord (const juce::File& packFolder)
+{
+    const auto file = packFolder.getChildFile (recordFileName);
+
+    if (! file.existsAsFile() || file.getSize() > maxRecordBytes)
+        return std::nullopt;
+
+    const auto json = parseJson (file);
+    const auto* object = json.getDynamicObject();
+
+    if (object == nullptr)
+        return std::nullopt;
+
+    const auto& id = object->getProperty ("id");
+    const auto& version = object->getProperty ("version");
+    const auto& sha = object->getProperty ("sha256");
+    const auto& licence = object->getProperty ("licenceFile");
+    const auto programs = readPathList (object->getProperty ("programs"), maxCataloguePrograms);
+    const auto folders = readPathList (object->getProperty ("instrumentFolders"), maxCatalogueInstrumentFolders);
+    const auto licencePath = licence.isString() && licence.toString().isNotEmpty() ? readArchivePath (licence.toString())
+                                                                                   : std::optional<juce::String> (juce::String());
+
+    if (! id.isString() || ! isCatalogueId (id.toString()) || ! version.isString() || ! isCatalogueText (version.toString(), true)
+        || ! sha.isString() || ! isSha256 (sha.toString()) || ! programs.has_value() || ! folders.has_value() || ! licencePath.has_value())
+        return std::nullopt;
+
+    return Record { .id = id.toString(),
+                    .version = version.toString(),
+                    .sha256 = sha.toString(),
+                    .programs = *programs,
+                    .instrumentFolders = *folders,
+                    .licenceFile = *licencePath };
+}
+
+bool SoundPack::writeRecord (const juce::File& packFolder, const Record& record)
+{
+    auto object = std::make_unique<juce::DynamicObject>();
+    object->setProperty ("id", record.id);
+    object->setProperty ("version", record.version);
+    object->setProperty ("sha256", record.sha256);
+    object->setProperty ("programs", listOf (record.programs));
+    object->setProperty ("instrumentFolders", listOf (record.instrumentFolders));
+    object->setProperty ("licenceFile", record.licenceFile);
+    const auto json = juce::JSON::toString (juce::var (object.release()));
+    return writeWholeFile (packFolder.getChildFile (recordFileName), json.toRawUTF8(), json.getNumBytesAsUTF8()).wasOk();
+}
+
 SoundPack::Release SoundPack::getPinnedRelease()
 {
     // Phazite-Sounds-1.zip, which phazite_soundkit --zip makes from the phazite-sounds repository at its tag v1.
-    return { .name = "Phazite Sounds",
-             .version = 1,
+    return { .name = phazitePackNames[0],
+             .version = "1",
              .zip = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/download/v1/Phazite-Sounds-1.zip"),
              .page = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/tag/v1"),
              .size = 9801851,
              .sha256 = "f0a13ffc5b98b07e45a22b34ccfb7270922903813cec77f9620e1c29401217a3",
-             .about = words::soundPacks::phaziteSoundsAbout };
+             .about = words::soundPacks::phaziteSoundsAbout,
+             .id = "phazite-sounds",
+             .maker = appName,
+             .licence = "CC0-1.0",
+             .licenceUrl = juce::URL ("https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE"),
+             .topFolder = "Phazite Sounds",               // not user text: the folder in its zip
+             .licenceFile = "Phazite Sounds/LICENSE.txt", // not user text: a path in its zip
+             .programs = {},
+             .instrumentFolders = {},
+             .catalogued = false };
 }
 
 SoundPack::Release SoundPack::getGrandPianoRelease()
 {
     // Phazite-Grand-Piano-1.zip, which phazite_soundkit --zip makes from the pack the phazite-sounds repository's recipe
     // makes (its README, "The Grand Piano"), released at its tag grand-piano-v1.
-    return { .name = "Phazite Grand Piano",
-             .version = 1,
+    return { .name = phazitePackNames[1],
+             .version = "1",
              .zip = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/download/grand-piano-v1/Phazite-Grand-Piano-1.zip"),
              .page = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/tag/grand-piano-v1"),
              .size = 76886189,
              .sha256 = "7054eb72925ebba09f2c5995bca9be251a5dfae6a7e72297c3c67578c0fb86fe",
-             .about = words::soundPacks::grandPianoAbout };
+             .about = words::soundPacks::grandPianoAbout,
+             .id = "phazite-grand-piano",
+             .maker = appName,
+             .licence = "CC0-1.0",
+             .licenceUrl = juce::URL ("https://github.com/august-byrne/phazite-sounds/blob/main/LICENSE"),
+             .topFolder = "Phazite Grand Piano", // not user text: the folder in its zip
+             .licenceFile = {},
+             .programs = { "Phazite Grand Piano/Grand Piano.sfz" },  // not user text: a path in its zip
+             .instrumentFolders = { "Phazite Grand Piano/Samples" }, // not user text: a folder in its zip
+             .catalogued = false };
 }
 
 std::vector<SoundPack::Release> SoundPack::getPinnedReleases()
@@ -169,12 +465,68 @@ std::vector<SoundPack::Release> SoundPack::getPinnedReleases()
 }
 
 //==============================================================================
-SoundPacks::SoundPacks (juce::File packsFolder, std::vector<SoundPack::Release> releases, Download::Opener open)
-    : folder (std::move (packsFolder)),
-      opener (std::move (open))
+// What a run stopped by force left in the packs' work folder, thrown away as Phazite starts, on a thread of its own (a pack
+// set aside goes to the recycle bin, which takes a while); a job that begins meanwhile waits for it.
+struct SoundPacks::Tidy : public juce::Thread
 {
+    explicit Tidy (const SoundPacks& p)
+        : juce::Thread ("Phazite sound packs' tidy"),
+          owner (p)
+    {
+    }
+
+    ~Tidy() override
+    {
+        signalThreadShouldExit();
+        stopThread (-1); // it stops between two files: never ended by force
+    }
+
+    void run() override
+    {
+        const auto& given = owner.discard;
+        tidyIfUnused (
+            SoundPack::getWorkFolderOf (owner.folder), [&given] (const juce::File& left)
+            { return given != nullptr ? given (left) : left.moveToTrash(); }, [this] { return threadShouldExit(); });
+    }
+
+    const SoundPacks& owner;
+};
+
+SoundPacks::SoundPacks (juce::File packsFolder, std::vector<SoundPack::Release> releases, Download::Opener open, SoundPack::Discard d)
+    : folder (std::move (packsFolder)),
+      opener (std::move (open)),
+      discard (std::move (d))
+{
+    tidy = std::make_unique<Tidy> (*this);
+    tidy->startThread();
+
     for (auto& release : releases)
         add (std::move (release));
+}
+
+SoundPacks::~SoundPacks()
+{
+    tidy = nullptr; // first, stopped between two files: a job that begins waits for it
+    packs.clear();
+}
+
+void SoundPacks::setInUse (SoundPack::InUse asked)
+{
+    inUse = std::move (asked);
+
+    for (const auto& pack : packs)
+        pack->setInUse (inUse);
+}
+
+std::vector<SoundPack::Release> SoundPacks::getCatalogueReleases (const Catalogue& catalogue)
+{
+    std::vector<SoundPack::Release> releases;
+
+    for (const auto& entry : catalogue.entries)
+        if (auto release = SoundPack::Release::fromCatalogue (entry))
+            releases.push_back (std::move (*release));
+
+    return releases;
 }
 
 SoundPack* SoundPacks::find (const juce::String& name) const
@@ -201,8 +553,11 @@ SoundPack& SoundPacks::add (SoundPack::Release release)
     if (auto* there = find (release.name))
         return *there;
 
-    packs.push_back (std::make_unique<SoundPack> (folder, std::move (release), opener));
-    return *packs.back();
+    packs.push_back (std::make_unique<SoundPack> (folder, std::move (release), opener, discard));
+    auto& added = *packs.back();
+    added.setInUse (inUse);
+    listeners.call ([&added] (Listener& l) { l.soundPackAdded (added); });
+    return added;
 }
 
 juce::File SoundPack::getDefaultPacksFolder()
@@ -210,13 +565,18 @@ juce::File SoundPack::getDefaultPacksFolder()
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (appName).getChildFile ("Packs");
 }
 
-SoundPack::SoundPack (juce::File packsFolder, Release r, Download::Opener open)
+juce::File SoundPack::getWorkFolderOf (const juce::File& packsFolder)
+{
+    return packsFolder.getSiblingFile (packsFolder.getFileName() + " (work)"); // not user text: a folder's name
+}
+
+SoundPack::SoundPack (juce::File packsFolder, Release r, Download::Opener open, Discard d)
     : packs (std::move (packsFolder)),
       release (std::move (r)),
-      opener (std::move (open))
+      opener (std::move (open)),
+      discard (std::move (d))
 {
-    if (findInstalledVersion() >= release.version)
-        state = State::installed;
+    state = getRestingState();
 }
 
 SoundPack::~SoundPack()
@@ -226,17 +586,40 @@ SoundPack::~SoundPack()
 
 juce::String SoundPack::getTitle() const
 {
-    return release.name + " " + juce::String (release.version);
+    return release.name + " " + release.version;
 }
 
-int SoundPack::findInstalledVersion() const
+bool SoundPack::isRelease (const juce::File& zip, const std::function<bool()>& shouldStop) const
 {
-    return readVersion (getFolder(), release.name);
-}
+    if (zip.getSize() != release.size)
+        return false;
 
-bool SoundPack::isRelease (const juce::File& zip) const
-{
-    return zip.getSize() == release.size && juce::SHA256 (zip).toHexString() == release.sha256;
+    juce::FileInputStream file (zip);
+
+    if (! file.openedOk())
+        return false;
+
+    // Read in large blocks, and stopped between them when asked (Cancel, or Phazite quitting); the first look at whether to
+    // stop is the tests' moment to act as it checks.
+    std::function<void (const std::function<bool()>&)> hook;
+
+    {
+        const juce::ScopedLock sl (lock);
+        hook = beforeChecking;
+    }
+
+    auto asked = false;
+    juce::BufferedInputStream buffered (file, 1 << 16);
+    StoppingStream stopping (buffered,
+                             [&]
+                             {
+                                 if (! std::exchange (asked, true) && hook != nullptr)
+                                     hook (shouldStop);
+
+                                 return shouldStop();
+                             });
+    const auto sha256 = juce::SHA256 (stopping, -1).toHexString();
+    return ! shouldStop() && sha256 == release.sha256;
 }
 
 SoundPack::State SoundPack::getState() const
@@ -245,9 +628,21 @@ SoundPack::State SoundPack::getState() const
     return state;
 }
 
+SoundPack::State SoundPack::getRestingState() const
+{
+    return isInstalled() ? State::installed : State::notInstalled;
+}
+
 bool SoundPack::isInstalled() const
 {
-    return findInstalledVersion() >= release.version;
+    const auto record = readRecord (getFolder());
+    return record.has_value() && record->id == release.id;
+}
+
+bool SoundPack::hasUpdate() const
+{
+    const auto record = readRecord (getFolder());
+    return record.has_value() && record->id == release.id && record->sha256 != release.sha256;
 }
 
 double SoundPack::getProgress() const
@@ -274,13 +669,26 @@ void SoundPack::update (State newState, double newProgress, const juce::String& 
     sendChangeMessage(); // to the message thread
 }
 
-bool SoundPack::canDownload()
+void SoundPack::setBeforeUnpacking (std::function<void (const std::function<bool()>&)> hook)
 {
-#if JUCE_LINUX && ! JUCE_USE_CURL
-    return false; // JUCE's own sockets have no TLS
-#else
-    return true;
-#endif
+    const juce::ScopedLock sl (lock);
+    beforeUnpacking = std::move (hook);
+}
+
+void SoundPack::setBeforeChecking (std::function<void (const std::function<bool()>&)> hook)
+{
+    const juce::ScopedLock sl (lock);
+    beforeChecking = std::move (hook);
+}
+
+void SoundPack::setInUse (InUse asked)
+{
+    inUse = std::move (asked);
+}
+
+bool SoundPack::canDownload() const
+{
+    return opener != nullptr || Download::canUseWeb();
 }
 
 void SoundPack::download()
@@ -291,69 +699,190 @@ void SoundPack::download()
         return;
     }
 
-    start ({});
+    start (Task::install, {});
 }
 
 void SoundPack::installFromFile (const juce::File& zip)
 {
-    start (zip);
+    start (Task::install, zip);
 }
 
-void SoundPack::start (const juce::File& zip)
+void SoundPack::remove()
 {
-    if (const auto now = getState(); now == State::downloading || now == State::installing)
+    if (isBusy())
+        return;
+
+    // Never while the open project plays it (a sampler names one of its programs), whether its recordings are read whole,
+    // which no file's being open shows, or from disk: it says so, and nothing changes. A program that holds one of its
+    // files open stops it too, on Windows (removeFolder()).
+    if (inUse != nullptr && inUse (release.name))
+    {
+        update (State::failed, 0.0, words::soundPacks::usedByProject (release.name));
+        return;
+    }
+
+    start (Task::remove, {});
+}
+
+bool SoundPack::isBusy() const
+{
+    const auto now = getState();
+    return now == State::downloading || now == State::installing || now == State::removing;
+}
+
+void SoundPack::start (Task task, const juce::File& zip)
+{
+    if (isBusy())
         return;
 
     job = nullptr; // the last one, which has finished
-    update (zip == juce::File() ? State::downloading : State::installing, 0.0);
-    job = std::make_unique<Job> (*this, zip);
+    ++workNumber;
+    update (task == Task::remove ? State::removing : zip == juce::File() ? State::downloading : State::installing, 0.0);
+    job = std::make_unique<Job> (*this, task, zip);
     job->startThread();
 }
 
 void SoundPack::cancel()
 {
-    if (job != nullptr && getState() == State::downloading)
+    if (const auto now = getState(); job != nullptr && (now == State::downloading || now == State::installing))
         job->cancel();
 }
 
-juce::Result SoundPack::install (const juce::File& zip)
+bool SoundPack::throwAway (const juce::File& old) const
+{
+    if (! old.exists())
+        return true;
+
+    if (isLinkElsewhere (old))
+        return old.deleteFile(); // the link alone: what it leads to isn't Phazite's
+
+    return discard != nullptr ? discard (old) : old.moveToTrash();
+}
+
+juce::Result SoundPack::install (const juce::File& zip, const std::function<bool()>& shouldStop)
 {
     update (State::installing, 1.0);
-
-    // Unpacked next to where it goes, then moved there, so that the pack is either all there or not at all.
-    const auto staging = packs.getChildFile (release.name + " (installing)");
+    const auto work = getWorkFolderOf (packs);
     const auto target = getFolder();
-    staging.deleteRecursively(); // left by an installation that didn't finish
 
-    juce::ZipFile archive (zip);
+    if (isLinkElsewhere (target))
+        return juce::Result::fail (words::soundPacks::linked (release.name, target.getFullPathName()));
 
-    if (const auto unpacked = archive.uncompressTo (staging); unpacked.failed())
+    // Unpacked in the work folder, where no listing looks, then moved where it goes, on the same volume, so that the pack is
+    // either all there or not at all; what an unpacking that didn't finish left there goes first.
+    const auto staging = work.getChildFile (release.name + installingSuffix);
+    staging.deleteRecursively();
+
+    // The first look at whether to stop is the tests' moment to act as it unpacks.
+    std::function<void (const std::function<bool()>&)> hook;
+
+    {
+        const juce::ScopedLock sl (lock);
+        hook = beforeUnpacking;
+    }
+
+    auto asked = false;
+    const std::function<bool()> stopUnpacking = [&]
+    {
+        if (! asked && hook != nullptr)
+        {
+            asked = true;
+            hook (shouldStop);
+        }
+
+        return shouldStop();
+    };
+
+    auto unpacked = juce::Result::ok();
+
+    {
+        juce::ZipFile archive (zip);
+        unpacked = unpackArchive (archive, release.toArchive(), staging, stopUnpacking, UnpackLimits::forPacks());
+    }
+
+    if (shouldStop())
+    {
+        staging.deleteRecursively();
+        return juce::Result::ok(); // cancelled
+    }
+
+    if (unpacked.failed())
     {
         staging.deleteRecursively();
         return juce::Result::fail ("Phazite couldn't unpack " + release.name + ": " + unpacked.getErrorMessage());
     }
 
-    const auto unpackedFolder = staging.getChildFile (release.name);
-
-    if (readVersion (unpackedFolder, release.name) != release.version)
+    if (! writeRecord (staging, makeRecord (release)))
     {
         staging.deleteRecursively();
-        return juce::Result::fail (zip.getFileName() + " doesn't hold " + getTitle() + ".");
+        return juce::Result::fail (words::soundPacks::notWritten (staging.getChildFile (recordFileName).getFullPathName()));
     }
 
-    // A pack there already, or what is left of one, goes to the trash, or aside where there is none.
-    if (target.exists() && ! target.moveToTrash() && ! target.moveFileTo (packs.getNonexistentChildFile (release.name + " (old)", {})))
+    // A folder there already (an update, what is left of one, or a pack without Phazite's record of it) goes aside first,
+    // whole, into the work folder: nothing of it moves while a project plays its recordings (on Windows). Each of its files
+    // is opened to find that out, which stops between two of them when asked.
+    const auto held = target.exists() && holdsFileOpen (target, shouldStop);
+
+    if (shouldStop())
     {
         staging.deleteRecursively();
-        return juce::Result::fail ("Phazite couldn't replace " + target.getFullPathName()
-                                   + ". Close anything that uses a sound in it, and try again.");
+        return juce::Result::ok(); // cancelled
     }
 
-    const auto moved = unpackedFolder.moveFileTo (target);
-    staging.deleteRecursively();
+    const auto old = work.getNonexistentChildFile (release.name + removingSuffix, {}, true);
 
-    if (! moved)
+    if (target.exists() && (held || ! target.moveFileTo (old)))
+    {
+        staging.deleteRecursively();
+        return juce::Result::fail (words::soundPacks::inUse (release.name));
+    }
+
+    if (! staging.moveFileTo (target))
+    {
+        if (old.exists())
+            old.moveFileTo (target);
+
+        staging.deleteRecursively();
         return juce::Result::fail ("Phazite couldn't put " + release.name + " in " + packs.getFullPathName() + ".");
+    }
+
+    // What was there is sent to the recycle bin (Phazite deletes none of it itself); where the bin refuses, it stays whole in
+    // the work folder, which the row names. Phazite quitting, it stays there for the next start to throw away: a move to the bin, once
+    // begun, can't be stopped, and takes longer the more files the folder holds.
+    if (shouldStop())
+        return juce::Result::ok();
+
+    if (! throwAway (old))
+        return juce::Result::fail (words::soundPacks::oldKept (release.name, old.getFullPathName()));
+
+    return juce::Result::ok();
+}
+
+juce::Result SoundPack::removeFolder (const std::function<bool()>& shouldStop)
+{
+    const auto target = getFolder();
+
+    if (isLinkElsewhere (target))
+        return juce::Result::fail (words::soundPacks::linked (release.name, target.getFullPathName()));
+
+    if (! target.exists())
+        return juce::Result::ok();
+
+    // Aside first, whole, into the work folder, or not at all; then to the recycle bin, or back where it was. Phazite
+    // quitting, it stays aside for the next start to throw away (install() says why).
+    const auto old = getWorkFolderOf (packs).getNonexistentChildFile (release.name + removingSuffix, {}, true);
+
+    if (holdsFileOpen (target, shouldStop) || shouldStop() || ! target.moveFileTo (old))
+        return juce::Result::fail (words::soundPacks::inUse (release.name));
+
+    if (shouldStop())
+        return juce::Result::ok();
+
+    if (! throwAway (old))
+    {
+        old.moveFileTo (target);
+        return juce::Result::fail (words::soundPacks::notRemoved (release.name));
+    }
 
     return juce::Result::ok();
 }

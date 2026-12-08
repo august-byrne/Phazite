@@ -430,8 +430,9 @@ the project's folder, outside the folders the copy takes along, by its whole pat
   ("An instrument's sound pack isn't installed": "Grand Piano" needs the Phazite Grand Piano pack...), and the Project
   view's row for the missing instrument offers the pack's download in place of Locate.... Once a pack is installed,
   however it was downloaded, the open project's Samplers that name its instruments read them again
-  (`reloadPackInstruments()`, `src/model/project/ProjectContents.h`). Picking a preset that needs a pack not installed offers the pack first
-  (`docs/design/browser.md`, "Sound packs").
+  (`reloadPackInstruments()`, `src/model/project/ProjectContents.h`), and a pack they name isn't removed while the
+  project is open (`usesPack()`), whether its recordings are read whole or from disk. Picking a preset that needs a
+  pack not installed offers the pack first (`docs/design/browser.md`, "Sound packs").
 - **Loading it.** In the background, never waited for: its text read, then each sound file it names found, its own
   root key and loop read (a WAV's `smpl` data), and the start of each region that plays it read into memory (its first
   two channels), then the instrument made. A sound file is found relative to the SFZ file's folder, by its name as written, else by the one name in each

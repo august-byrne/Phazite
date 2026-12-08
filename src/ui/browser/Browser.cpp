@@ -566,6 +566,28 @@ struct Browser::GetMoreNode : public Node
 };
 
 //==============================================================================
+// Last under Sounds and in each sound pack's folder: a row that opens the same page with the sound packs shown
+// (onGetMoreSoundPacks).
+struct Browser::GetMoreSoundPacksNode : public Node
+{
+    using Node::Node;
+
+    juce::String getText() const override { return words::getMoreSoundPacks::row; }
+    std::optional<Icon> getIcon() const override { return Icon::download; }
+    juce::String getUniqueName() const override { return "getMoreSoundPacks"; }
+
+    void clicked() override
+    {
+        if (browser.onGetMoreSoundPacks != nullptr)
+            browser.onGetMoreSoundPacks();
+    }
+
+    void activate() override { clicked(); }
+
+    juce::String getTooltip() override { return words::getMoreSoundPacks::tip; }
+};
+
+//==============================================================================
 // A sound, MIDI file, preset, device or folder. A device's row opens to its presets, while it has some.
 struct Browser::ItemNode : public Node
 {
@@ -1183,6 +1205,9 @@ void Browser::addRows (juce::TreeViewItem& parent, const BrowserContents& conten
 
     if (contents.offersPlugins)
         parent.addSubItem (new GetMoreNode (*this));
+
+    if (contents.offersSoundPacks)
+        parent.addSubItem (new GetMoreSoundPacksNode (*this));
 }
 
 void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& contents)
@@ -1196,7 +1221,8 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
         place,
         item,
         message,
-        getMore
+        getMore,
+        getMoreSoundPacks
     };
 
     struct Wanted
@@ -1223,6 +1249,9 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
 
     if (contents.offersPlugins)
         wanted.push_back ({ "getMorePlugins", Kind::getMore, 0 });
+
+    if (contents.offersSoundPacks)
+        wanted.push_back ({ "getMoreSoundPacks", Kind::getMoreSoundPacks, 0 });
 
     std::set<juce::String> wantedNames;
 
@@ -1309,6 +1338,9 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
                 break;
             case Kind::getMore:
                 made = new GetMoreNode (*this);
+                break;
+            case Kind::getMoreSoundPacks:
+                made = new GetMoreSoundPacksNode (*this);
                 break;
         }
 

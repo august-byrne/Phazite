@@ -78,7 +78,12 @@ void PackRow::update()
     juce::String mainText, mainTip, statusText;
     auto statusColour = p.textMuted;
 
-    if (installed)
+    if (installed && state == State::failed) // installed, but what came before it couldn't go to the recycle bin
+    {
+        statusText = pack.getError();
+        statusColour = p.danger;
+    }
+    else if (installed)
     {
         statusText = said::installed (pack.getFolder().getFullPathName());
     }
@@ -94,11 +99,17 @@ void PackRow::update()
     }
     else if (state == State::installing)
     {
+        if (! compact)
+        {
+            mainText = said::cancel;
+            mainTip = said::stopInstallTip;
+        }
+
         statusText = said::installing;
     }
     else
     {
-        if (SoundPack::canDownload())
+        if (pack.canDownload())
         {
             mainText = state == State::failed ? juce::String (said::tryAgain)
                        : compact              ? juce::String (said::download)
@@ -117,7 +128,7 @@ void PackRow::update()
                                             : juce::String (said::failedDownload (pack.getError()));
             statusColour = p.danger;
         }
-        else if (SoundPack::canDownload())
+        else if (pack.canDownload())
         {
             statusText = said::from (release.zip.getDomain(), pack.getFolder().getParentDirectory().getFullPathName());
         }
@@ -130,9 +141,9 @@ void PackRow::update()
     mainButton.setButtonText (mainText);
     mainButton.setTooltip (mainTip);
     mainButton.setVisible (mainText.isNotEmpty());
-    setPrimary (mainButton, state != State::downloading);
+    setPrimary (mainButton, ! busy);
     fileButton.setVisible (! busy && ! installed);
-    pageButton.setVisible (state == State::failed && SoundPack::canDownload()); // where it can't, Open the Download Page is it
+    pageButton.setVisible (state == State::failed && pack.canDownload()); // where it can't, Open the Download Page is it
     showButton.setVisible (installed);
     progress = state == State::installing ? -1.0 : pack.getProgress();
     progressBar.setVisible (busy);
@@ -147,11 +158,11 @@ void PackRow::update()
 
 void PackRow::mainButtonClicked()
 {
-    if (pack.getState() == SoundPack::State::downloading)
+    if (const auto state = pack.getState(); state == SoundPack::State::downloading || state == SoundPack::State::installing)
     {
         pack.cancel();
     }
-    else if (SoundPack::canDownload())
+    else if (pack.canDownload())
     {
         installingFromFile = false;
         pack.download();

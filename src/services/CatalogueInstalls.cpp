@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CatalogueInstalls.h"
-#include "SoundPack.h"
 #include "model/base/Json.h"
 #include "model/base/WholeFile.h"
 #include "model/engine/AppInfo.h"
@@ -9,6 +8,8 @@
 #include <atomic>
 #include <set>
 #include <utility>
+
+#include <PhaziteText/services.h>
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -22,6 +23,8 @@
 
 namespace phazite
 {
+namespace said = ::phazite::text::services; // the strings table's (the words below are still this file's own)
+
 namespace
 {
     constexpr const char* installedFileName = "installed.json";
@@ -91,8 +94,22 @@ namespace
         if (zip.getNumEntries() > limits.maxEntries)
             return juce::Result::fail ("it holds more than " + juce::String (limits.maxEntries) + " files");
 
+        // What it must hold: a plug-in archive's plug-ins (each a file or a folder of files); a sound pack's top folder (a
+        // folder with a file in it) and its programs.
+        const auto isPack = archive.isPack();
+        const auto top = archive.topFolder.isEmpty() ? juce::String() : archive.topFolder + "/";
+        auto wanted = archive.plugins;
+
+        if (isPack)
+        {
+            if (archive.topFolder.isNotEmpty())
+                wanted.add (archive.topFolder);
+
+            wanted.addArray (archive.programs);
+        }
+
         std::set<juce::String> names; // each file's, in lower case: Windows takes two that differ by case for one
-        std::vector<bool> found ((size_t) archive.plugins.size(), false);
+        std::vector<bool> found ((size_t) wanted.size(), false);
         auto licenceFound = archive.licenceFile.isEmpty();
         juce::int64 declared = 0;
 
@@ -120,20 +137,28 @@ namespace
 
             juce::String to;
 
-            for (int p = 0; p < archive.plugins.size(); ++p)
+            for (int p = 0; p < wanted.size(); ++p)
             {
-                const auto& plugin = archive.plugins[p];
+                const auto& each = wanted[p];
 
-                if (walked == plugin || walked.startsWith (plugin + "/"))
+                if (walked == each || walked.startsWith (each + "/"))
                 {
-                    to = lastPart (plugin) + walked.substring (plugin.length());
+                    if (! isPack)
+                        to = lastPart (each) + walked.substring (each.length());
+
                     found[(size_t) p] = true;
                 }
             }
 
+            // A sound pack's every file under its top folder, where it is there.
+            if (isPack && walked.startsWith (top))
+                to = walked.substring (top.length());
+
             if (archive.licenceFile.isNotEmpty() && walked == archive.licenceFile)
             {
-                to = lastPart (walked);
+                if (! isPack)
+                    to = lastPart (walked);
+
                 licenceFound = true;
             }
 
@@ -147,9 +172,9 @@ namespace
             declared += juce::jmax (juce::int64 { 0 }, entry->uncompressedSize);
         }
 
-        for (int p = 0; p < archive.plugins.size(); ++p)
+        for (int p = 0; p < wanted.size(); ++p)
             if (! found[(size_t) p])
-                return juce::Result::fail ("it doesn't hold " + archive.plugins[p]);
+                return juce::Result::fail ("it doesn't hold " + wanted[p]);
 
         if (! licenceFound)
             return juce::Result::fail ("it doesn't hold " + archive.licenceFile);
@@ -209,7 +234,7 @@ namespace
         return juce::var (object.release());
     }
 
-    // Why a download didn't arrive, in the words the user reads (as SoundPack's).
+    // Why a download didn't arrive, in the words the user reads (as a sound pack's).
     juce::String describeDownload (const Download::Result& got, const CatalogueEntry& entry, const juce::File& folder)
     {
         const auto domain = got.address.getDomain();
@@ -217,20 +242,20 @@ namespace
         switch (got.problem)
         {
             case Download::Problem::noFile:
-                return "There is no " + got.address.getLocalFile().getFullPathName() + ".";
+                return said::downloads::noFile (got.address.getLocalFile().getFullPathName());
             case Download::Problem::notHttps:
                 return "Phazite downloads over HTTPS only, and " + got.address.toString (false) + " isn't.";
             case Download::Problem::noConnection:
-                return "Phazite couldn't connect to " + domain + ". Check the internet connection and try again.";
+                return said::downloads::noConnection (domain);
             case Download::Problem::refusedRedirect:
-                return domain + " sent Phazite somewhere it doesn't download from, so it stopped.";
+                return said::downloads::refusedRedirect (domain);
             case Download::Problem::badStatus:
                 return domain + " answered " + juce::String (got.status) + " instead of sending " + entry.name
                        + ". Try again later, or open its page.";
             case Download::Problem::tooLarge:
                 return "The download was larger than " + entry.name + ", so Phazite stopped it.";
             case Download::Problem::cannotWrite:
-                return "Phazite couldn't write to " + folder.getFullPathName() + ".";
+                return said::downloads::cannotWrite (folder.getFullPathName());
             case Download::Problem::none:
             case Download::Problem::cancelled:
                 break;
@@ -398,6 +423,11 @@ bool isLinkElsewhere (const juce::File& file)
 #endif
 }
 
+bool holdsFileOpen (const juce::File& folder, const std::function<bool()>& shouldStop)
+{
+    return findHeld (folder, shouldStop) == Held::held;
+}
+
 //==============================================================================
 // Downloads an entry's archive and installs it, or removes an entry, then has the plug-in scan follow.
 struct PluginInstalls::Job : public juce::Thread
@@ -455,7 +485,7 @@ struct PluginInstalls::Job : public juce::Thread
         {
             if (! made.createDirectory())
             {
-                owner.finish (juce::Result::fail ("Phazite couldn't make the folder " + made.getFullPathName() + "."));
+                owner.finish (juce::Result::fail (said::downloads::couldntMakeFolder (made.getFullPathName())));
                 return;
             }
         }
@@ -480,7 +510,7 @@ struct PluginInstalls::Job : public juce::Thread
         if (! got.arrived())
             result = juce::Result::fail (describeDownload (got, entry, owner.workFolder));
         else if (got.size != archive->size)
-            result = juce::Result::fail ("The download stopped before it finished. Check the internet connection and try again.");
+            result = juce::Result::fail (said::downloads::stoppedEarly);
         else if (got.sha256 != archive->sha256)
             result = juce::Result::fail ("The download was damaged. Try again.");
         else
@@ -681,7 +711,7 @@ void PluginInstalls::install (const CatalogueEntry& entry)
     if (! canInstall (entry))
         return;
 
-    if (open == nullptr && ! SoundPack::canDownload() && ! entry.findArchive (platform)->url.isLocalFile())
+    if (open == nullptr && ! Download::canUseWeb() && ! entry.findArchive (platform)->url.isLocalFile())
     {
         {
             const juce::ScopedLock sl (lock);
@@ -770,7 +800,7 @@ juce::Result PluginInstalls::place (const CatalogueEntry& entry, const Catalogue
     const auto staging = workFolder.getNonexistentChildFile (entry.id + installingSuffix, {}, true);
 
     if (! staging.createDirectory())
-        return juce::Result::fail ("Phazite couldn't make the folder " + staging.getFullPathName() + ".");
+        return juce::Result::fail (said::downloads::couldntMakeFolder (staging.getFullPathName()));
 
     auto unpacked = juce::Result::ok();
 
@@ -860,7 +890,7 @@ juce::Result PluginInstalls::removeFolder (const juce::String& id, const juce::S
     }
 
     if (! workFolder.createDirectory())
-        return juce::Result::fail ("Phazite couldn't make the folder " + workFolder.getFullPathName() + ".");
+        return juce::Result::fail (said::downloads::couldntMakeFolder (workFolder.getFullPathName()));
 
     // Aside first, whole, into the work folder, or not at all: nothing of a plug-in a helper has loaded moves (on Windows).
     const auto old = workFolder.getNonexistentChildFile (id + removingSuffix, {}, true);

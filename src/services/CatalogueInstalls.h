@@ -32,13 +32,20 @@ namespace phazite
 // or has a part that ends in a dot or a space; an entry that is a link (a symbolic link, as juce::ZipFile reads it from the
 // entry's attributes) refused, as are two entries of one name (any case, as Windows folds it), more than maxEntries
 // entries, and more than maxBytes written in all, counted as it writes (an entry that holds more than it says stops there,
-// refused). Only the entries under the archive's listed plug-ins and its licence file are written: each plug-in as the
-// last part of its path, the licence as its own name, directly in the folder; a listed plug-in (or licence) the zip doesn't
-// hold refuses it. What it wrote stays where it failed: its caller unpacks into a folder of its own, which it deletes.
+// refused). From a plug-in's archive, only the entries under its listed plug-ins and its licence file are written: each
+// plug-in as the last part of its path, the licence as its own name, directly in the folder. From a sound pack's (one that
+// lists no plug-in), every file under its top folder, at its path from there (the zip's top where it names none). A listed
+// plug-in, program or licence the zip doesn't hold refuses it, as does a top folder with no file in it; and an entry
+// that would be written as the folder's installed.json, which says what is installed. What it wrote stays where it
+// failed: its caller unpacks into a folder of its own, which it deletes.
 struct UnpackLimits
 {
     int maxEntries = 20000;
     juce::int64 maxBytes = juce::int64 { 1 } << 30;
+
+    // A sound pack's: 20,000 files and 2 GiB unpacked (the catalogue's largest, 4,871 files and 731 MB; Phazite Grand
+    // Piano, 230 files).
+    static UnpackLimits forPacks() noexcept { return { .maxEntries = 20000, .maxBytes = juce::int64 { 2 } << 30 }; }
 };
 
 // What the archive's names say before anything is written: the same refusals, but of the bytes. Nothing is written.
@@ -51,6 +58,11 @@ juce::Result unpackArchive (juce::ZipFile&, const CatalogueArchive&, const juce:
 // keeps, say), which is the folder itself; elsewhere juce::File::isSymbolicLink(). JUCE workaround W70
 // (docs/juce-workarounds.md).
 bool isLinkElsewhere (const juce::File&);
+
+// Whether a program holds one of the folder's files open, which a removal would leave behind: on Windows, a recording a
+// project plays, a plug-in a helper has loaded, a virus scanner or a window on the folder (each file opened to write;
+// nothing written; links inside never followed). Elsewhere none is. False once shouldStop says so.
+bool holdsFileOpen (const juce::File& folder, const std::function<bool()>& shouldStop = {});
 
 //==============================================================================
 class PluginInstalls : public juce::ChangeBroadcaster

@@ -82,6 +82,7 @@ struct AppScreen
                              .presetsFolder = temp.folder.getChildFile ("Presets"),
                              .soundPackReleases = packReleases,
                              .packsOpener = packServer.getOpener(),
+                             .packsDiscard = phazite::PluginInstalls::deleteInstead,
                              .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"),
                                                  .catalogue = catalogue,
                                                  .discard = phazite::PluginInstalls::deleteInstead } } };

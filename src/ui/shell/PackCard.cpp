@@ -9,10 +9,20 @@ namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
 
-PackCard::PackCard (SoundPack& pack, const juce::String& preset)
+namespace
+{
+    bool isBusy (const SoundPack& pack)
+    {
+        const auto state = pack.getState();
+        return state == SoundPack::State::downloading || state == SoundPack::State::installing;
+    }
+} // namespace
+
+PackCard::PackCard (SoundPack& pack, const juce::String& preset, int own)
     : presetName (preset),
       row (pack, true),
-      downloadingAtOpen (pack.getState() == SoundPack::State::downloading)
+      ownWork (own),
+      shownAt (pack.getWorkNumber())
 {
     setTitle (pack.getRelease().name);
     setOpaque (true); // it paints the editor's background, as the modal card's content does (ModalCard.h)
@@ -54,8 +64,9 @@ void PackCard::fit()
 
 void PackCard::updateCancelTip()
 {
-    // Closing leaves a download started elsewhere going (the Welcome window's), and stops one it started.
-    cancelButton.setTooltip (downloadingAtOpen ? juce::String (words::packs::cancelLeavesTip) : juce::String (words::packs::cancelTip));
+    // Cancel leaves a download started elsewhere going (the Welcome window's), and stops one it started.
+    const auto leaves = isBusy (getPack()) && ! ownsWork();
+    cancelButton.setTooltip (leaves ? juce::String (words::packs::cancelLeavesTip) : juce::String (words::packs::cancelTip));
 }
 
 void PackCard::paint (juce::Graphics& g)
@@ -66,9 +77,24 @@ void PackCard::paint (juce::Graphics& g)
 PackCard::~PackCard()
 {
     getPack().removeChangeListener (this);
+}
 
-    // Closed while a download it started goes on: that stops it, as Cancel does.
-    if (! downloadingAtOpen && getPack().getState() == SoundPack::State::downloading)
+bool PackCard::ownsWork() const
+{
+    const auto& pack = getPack();
+    const auto number = pack.getWorkNumber();
+    return isBusy (pack) && (number == ownWork || number > shownAt);
+}
+
+int PackCard::getOwnWork() const
+{
+    const auto number = getPack().getWorkNumber();
+    return number > shownAt ? number : ownWork;
+}
+
+void PackCard::stopOwnWork()
+{
+    if (ownsWork())
         getPack().cancel();
 }
 
@@ -76,11 +102,7 @@ void PackCard::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     const auto& pack = getPack();
 
-    if (pack.getState() != SoundPack::State::downloading && downloadingAtOpen)
-    {
-        downloadingAtOpen = false;
-        updateCancelTip();
-    }
+    updateCancelTip(); // the work going on may have ended, or another begun
 
     if (told || pack.getState() != SoundPack::State::installed || ! pack.isInstalled())
         return;

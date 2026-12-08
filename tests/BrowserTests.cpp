@@ -4,6 +4,7 @@
 #include "EditorScreens.h"
 #include "InstrumentFiles.h"
 #include "SoundPackTestHelpers.h"
+#include "TestCataloguePacks.h"
 #include "TestDeviceValues.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
@@ -38,13 +39,14 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 
 namespace
 {
 const juce::KeyPress downKey (juce::KeyPress::downKey), returnKey (juce::KeyPress::returnKey), escapeKey (juce::KeyPress::escapeKey);
 
-// Phazite Sounds, installed in a folder of packs: a few sounds, and the list that names the pack.
+// Phazite Sounds, installed in a folder of packs: a few sounds, the list that names the pack, and Phazite's record of it.
 juce::File writeSoundPack (const juce::File& packs)
 {
     const auto folder = packs.getChildFile ("Phazite Sounds");
@@ -52,6 +54,7 @@ juce::File writeSoundPack (const juce::File& packs)
     phazite::test::writeSound (folder.getChildFile ("Drums/Snare.wav"), 0.3);
     phazite::test::writeSound (folder.getChildFile ("Loops/Break 120 BPM.wav"), 4.0);
     folder.getChildFile ("sources.json").replaceWithText (R"({ "pack": "Phazite Sounds", "version": 1 })");
+    phazite::test::markInstalled (folder, "Phazite Sounds");
     return packs;
 }
 
@@ -229,8 +232,8 @@ TEST_CASE ("The browser shows its places, plays a sound when clicked, and Enter 
 
     // Sounds are open at first, with Phazite Sounds' folders.
     CHECK (screen.getRows()
-           == juce::StringArray { "Favorites", "Recent", "Collections", "Sounds", "Drums", "Loops", "Instruments", "Effects",
-                                  "Track Presets", "Add Folder..." });
+           == juce::StringArray { "Favorites", "Recent", "Collections", "Sounds", "Drums", "Loops", "Get More Sound Packs...",
+                                  "Instruments", "Effects", "Track Presets", "Add Folder..." });
 
     // One click opens a folder; a click on a sound plays it.
     phazite::test::Mouse mouse (screen.browser.getTree());
@@ -1907,16 +1910,16 @@ TEST_CASE ("Until Phazite Sounds are installed, the browser offers them, and lis
     const auto place = rows.indexOf ("Sounds");
     REQUIRE (place >= 0);
     REQUIRE (rows.size() > place + 2);
-    CHECK (rows[place + 1].startsWith (phazite::SoundPack::canDownload() ? "Download (" : "Get Them ("));
+    CHECK (rows[place + 1].startsWith (soundPack.canDownload() ? "Download (" : "Get Them ("));
     CHECK (rows[place + 2] == juce::String ("Free drums, loops and effects to start with"));
 
     // A click downloads them. Where Phazite can't download, it shows the page instead, and the user installs the zip
     // downloaded in a browser.
     phazite::test::Mouse mouse (browser.getTree());
     mouse.click (getRow (browser, rows[place + 1]).getCentre());
-    CHECK (pageShown != phazite::SoundPack::canDownload());
+    CHECK (pageShown != soundPack.canDownload());
 
-    if (! phazite::SoundPack::canDownload())
+    if (! soundPack.canDownload())
         soundPack.installFromFile (source.zip);
 
     REQUIRE (phazite::test::waitForSoundPack (soundPack));
@@ -2901,11 +2904,11 @@ TEST_CASE ("Instruments and Effects end with a row that opens Get More Plug-ins,
     mouse.click (screen.getRow ("Instruments").getCentre());
     phazite::test::dispatchPendingMessages(); // the tree shows the rows of a place it opens
     const auto rows = screen.getRows();
-    const auto at = rows.indexOf ("Get More Plug-ins...");
+    const auto at = rows.indexOf ("Get More Plug-ins and Sound Packs...");
     REQUIRE (at > rows.indexOf ("Instruments"));
     CHECK (at == rows.indexOf ("Effects") - 1); // the last of Instruments' rows
 
-    mouse.click (screen.getRow ("Get More Plug-ins...").getCentre());
+    mouse.click (screen.getRow ("Get More Plug-ins and Sound Packs...").getCentre());
     CHECK (asked == 1);
     screen.window.pressKey (returnKey);
     CHECK (asked == 2);
@@ -2914,6 +2917,125 @@ TEST_CASE ("Instruments and Effects end with a row that opens Get More Plug-ins,
     mouse.click (screen.getRow ("Effects").getCentre());
     phazite::test::dispatchPendingMessages();
     const auto all = screen.getRows();
-    CHECK (all.indexOf ("Get More Plug-ins...", false, all.indexOf ("Effects")) == all.indexOf ("Track Presets") - 1);
-    CHECK (all.indexOf ("Get More Plug-ins...") > all.indexOf ("Instruments"));
+    CHECK (all.indexOf ("Get More Plug-ins and Sound Packs...", false, all.indexOf ("Effects")) == all.indexOf ("Track Presets") - 1);
+    CHECK (all.indexOf ("Get More Plug-ins and Sound Packs...") > all.indexOf ("Instruments"));
+}
+
+TEST_CASE ("Sounds, and each sound pack's folder there, end with a row that opens Get More Sound Packs, at a click and at Enter; a "
+           "pack's folder lists its programs alone")
+{
+    BrowserScreen screen;
+    auto asked = 0;
+    screen.browser.onGetMoreSoundPacks = [&asked] { ++asked; };
+
+    // A pack installed beside Phazite Sounds, as the library is told of one the catalogue added.
+    const auto pack = screen.temp.folder.getChildFile ("Stand-In Strings");
+    phazite::test::writeStandInPack (pack);
+    phazite::test::markInstalled (pack, "Stand-In Strings", 1, { "Bowed.sfz", "Plucked.sfz" }, { "Samples" });
+    screen.library.setPacks ({ pack });
+    REQUIRE (phazite::test::runTimersUntil ([&screen] { return ! screen.library.isIndexing(); }));
+    screen.browser.packsChanged();
+    phazite::test::dispatchPendingMessages();
+
+    // Sounds, open at first: Phazite Sounds' folders, the pack's, then the row.
+    const auto rows = screen.getRows();
+    const auto at = rows.indexOf ("Get More Sound Packs...");
+    INFO (rows.joinIntoString (" | "));
+    REQUIRE (at > rows.indexOf ("Stand-In Strings"));
+    CHECK (rows.indexOf ("Stand-In Strings") > rows.indexOf ("Loops"));
+    CHECK (at == rows.indexOf ("Instruments") - 1); // the last of Sounds' rows
+
+    phazite::test::Mouse mouse (screen.browser.getTree());
+    mouse.click (screen.getRow ("Get More Sound Packs...").getCentre());
+    CHECK (asked == 1);
+    screen.window.pressKey (returnKey);
+    CHECK (asked == 2);
+
+    // The pack's folder: its programs, never its recordings or what isn't a sound; then the row.
+    mouse.click (screen.getRow ("Stand-In Strings").getCentre());
+    phazite::test::dispatchPendingMessages();
+    const auto inPack = screen.getRows();
+    INFO (inPack.joinIntoString (" | "));
+    const auto folder = inPack.indexOf ("Stand-In Strings");
+    CHECK (inPack[folder + 1] == "Extras"); // a folder of the pack's that isn't an instrument's, listed
+    const auto bowed = folder + 2;
+    CHECK (inPack[bowed].startsWith ("Bowed"));
+    CHECK (inPack[bowed + 1].startsWith ("Plucked"));
+    CHECK (inPack[bowed + 2] == "Get More Sound Packs...");
+    CHECK_FALSE (inPack.contains ("Samples"));
+    CHECK_FALSE (inPack.contains ("C3"));
+
+    for (const auto& row : inPack)
+        CHECK_FALSE (row.startsWith ("Map"));
+
+    // Its SFZ that no list names stays a file in its folder, which loads as any SFZ file does (neither among Instruments nor
+    // found by search: CataloguePackTests.cpp).
+    // (Read from the disk: the index, which search and Instruments read, never holds it.)
+    mouse.click (screen.getRow ("Extras").getCentre());
+    juce::StringArray inExtras;
+    INFO (inExtras.joinIntoString (" | "));
+    CHECK (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            inExtras = screen.getRows();
+            return inExtras[inExtras.indexOf ("Extras") + 1].startsWith ("Map");
+        }));
+
+    // Phazite Sounds' own folders have none.
+    mouse.click (screen.getRow ("Drums").getCentre());
+    phazite::test::dispatchPendingMessages();
+    const auto drums = screen.getRows();
+    CHECK (drums[drums.indexOf ("Drums") + 1] != "Get More Sound Packs...");
+    CHECK (drums[drums.indexOf ("Drums") + 1].startsWith ("Kick"));
+}
+
+TEST_CASE ("A folder in the packs' folder that Phazite's record says is a pack is one to the library, though the packs it is told "
+           "of don't name it: its instruments' recordings are never walked, listed or found")
+{
+    phazite::test::TemporaryFolder temp;
+    const auto packsFolder = temp.folder.getChildFile ("Packs");
+    const auto sounds = phazite::test::writePack (packsFolder.getChildFile ("Phazite Sounds"), "Phazite Sounds", 1, true);
+    const auto listed = packsFolder.getChildFile ("Listed Strings");
+    phazite::test::writeStandInPack (listed);
+    phazite::test::markInstalled (listed, "Listed Strings", 1, { "Bowed.sfz", "Plucked.sfz" }, { "Samples" });
+
+    // Installed by another list (an earlier build's catalogue): the library isn't told of it.
+    const auto unlisted = packsFolder.getChildFile ("Stand-In Strings");
+    phazite::test::writeStandInPack (unlisted);
+    phazite::test::markInstalled (unlisted, "Stand-In Strings", 1, { "Bowed.sfz", "Plucked.sfz" }, { "Samples" });
+
+    // A user's folder that holds the packs' folder, as one added to the browser reaches them.
+    std::mutex guard;
+    juce::Array<juce::File> walked;
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings, sounds, {}, {}, {},
+                              [&] (const juce::File& folder)
+                              {
+                                  const std::scoped_lock lock (guard);
+                                  walked.add (folder);
+                              },
+                              { listed });
+    library.addUserFolder (temp.folder);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+
+    {
+        const std::scoped_lock lock (guard);
+        CHECK (walked.contains (unlisted));
+        CHECK_FALSE (walked.contains (unlisted.getChildFile ("Samples")));
+    }
+
+    juce::StringArray found;
+
+    for (const auto& item : *library.getIndex())
+        found.add (item.file.getRelativePathFrom (packsFolder).replaceCharacter ('\\', '/'));
+
+    INFO (found.joinIntoString (" | "));
+    CHECK (found.contains ("Stand-In Strings/Bowed.sfz"));
+    CHECK_FALSE (found.contains ("Stand-In Strings/Samples/C3.wav"));
+    CHECK_FALSE (found.contains ("Stand-In Strings/Extras/Map.sfz"));
+    CHECK_FALSE (found.contains ("Listed Strings/Samples/C3.wav"));
+
+    // Its folder's listing, as the browser shows it: no folder of its recordings.
+    for (const auto& item : library.listFolder (unlisted))
+        CHECK_FALSE (item.file.getFileName() == juce::String ("Samples"));
 }

@@ -228,10 +228,23 @@ SoundPackPage::SoundPackPage (SoundPacks& packs)
 
     for (int i = 0; i < packs.size(); ++i)
     {
+        if (packs[i].getRelease().catalogued)
+            continue; // the catalogue's, which its page lists
+
         auto* row = rows.add (new PackRow (packs[i]));
         row->onChange = [this] { resized(); };
         addAndMakeVisible (row);
     }
+
+    more.setButtonText (said::moreSoundPacks);
+    more.setTitle (said::moreSoundPacks);
+    more.setTooltip (said::moreSoundPacksTip);
+    more.onClick = [this]
+    {
+        if (onMoreSoundPacks != nullptr)
+            onMoreSoundPacks();
+    };
+    addAndMakeVisible (more);
 
     lookAndFeelChanged();
 }
@@ -252,6 +265,11 @@ void SoundPackPage::resized()
         area.removeFromTop (Space::m);
         row->setBounds (area.removeFromTop (row->getHeightFor (area.getWidth())));
     }
+
+    area.removeFromTop (Space::m);
+    const auto moreWidth =
+        juce::roundToInt (juce::GlyphArrangement::getStringWidth (juce::FontOptions (TextSize::body), more.getButtonText())) + 2 * Space::m;
+    more.setBounds (area.removeFromTop (controlHeight).removeFromLeft (moreWidth));
 }
 
 //==============================================================================

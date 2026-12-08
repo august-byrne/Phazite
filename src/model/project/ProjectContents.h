@@ -119,6 +119,10 @@ bool locateInstrument (ProjectContext&, const juce::String& path, const juce::Fi
 // song. How many samplers' instruments it read again: none for a pack no sampler names.
 int reloadPackInstruments (ProjectContext&, const juce::String& pack);
 
+// Whether the open project plays the sound pack (services/SoundPack.h): a sampler of its song names an instrument of it by
+// the pack's form, in any mode, whether its files are there or not. The pack's name in any case; false with no project.
+bool usesPack (const ProjectContext&, const juce::String& pack);
+
 //==============================================================================
 // How a plug-in plays now (model/plugins/internal/PluginInstances.h).
 enum class PluginState

@@ -593,6 +593,171 @@
       "licenceUrl": "https://github.com/DISTRHO/Cardinal/blob/main/LICENSE",
       "homepage": "https://github.com/DISTRHO/Cardinal",
       "version": "26.02"
+    },
+    {
+      "id": "upright-piano-kw",
+      "name": "Upright Piano KW",
+      "maker": "FreePats",
+      "kind": "sounds",
+      "category": "instrument",
+      "what": "An upright piano recorded in a living room, across the whole keyboard.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/freepats/upright-piano-KW/blob/main/LICENSE",
+      "homepage": "https://github.com/freepats/upright-piano-KW",
+      "version": "2022-02-21",
+      "archives": {
+        "any": {
+          "url": "https://github.com/freepats/upright-piano-KW/releases/download/v1.0.0/UprightPianoKW-20220221.zip",
+          "size": 32413525,
+          "sha256": "3d602dcff94bcf9fb9b2d78df8c689814c895fd2776ee104a95b73c44bdc7e18",
+          "licenceFile": "LICENSE",
+          "programs": [ "UprightPianoKW-20220221.sfz" ],
+          "instrumentFolders": [ "samples" ]
+        }
+      }
+    },
+    {
+      "id": "spanish-classical-guitar",
+      "name": "Spanish Classical Guitar",
+      "maker": "FreePats",
+      "kind": "sounds",
+      "category": "instrument",
+      "what": "A nylon-string classical guitar, plucked across its range.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/freepats/spanish-classical-guitar/blob/main/LICENSE",
+      "homepage": "https://github.com/freepats/spanish-classical-guitar",
+      "version": "2019-06-18",
+      "archives": {
+        "any": {
+          "url": "https://github.com/freepats/spanish-classical-guitar/releases/download/v1.0.0/SpanishClassicalGuitar-20190618.zip",
+          "size": 4943846,
+          "sha256": "173f775222991061291767724d57c7c21242a3c3254407b266aabd548df23dbb",
+          "licenceFile": "LICENSE",
+          "programs": [ "SpanishClassicalGuitar-20190618.sfz" ],
+          "instrumentFolders": [ "samples" ]
+        }
+      }
+    },
+    {
+      "id": "emilyguitar",
+      "name": "Emilyguitar",
+      "maker": "Karoryfer Samples",
+      "kind": "sounds",
+      "category": "instrument",
+      "what": "An electric guitar recorded direct, with string noises and releases, in plain and layered programs.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/sfzinstruments/karoryfer.emilyguitar/blob/master/LICENSE",
+      "homepage": "https://github.com/sfzinstruments/karoryfer.emilyguitar",
+      "version": "1.001",
+      "note": "Its two chord programs, played by key switches, aren't listed: Phazite's Sampler doesn't read key switches yet.",
+      "archives": {
+        "any": {
+          "url": "https://github.com/sfzinstruments/karoryfer.emilyguitar/releases/download/v1.001/Karoryfer.Emilyguitar.v1.001.zip",
+          "size": 103484350,
+          "sha256": "ffef3b28972763820bee73660a25cf47ea6e13b184342fd5d325a5631598cacb",
+          "topFolder": "Emilyguitar",
+          "licenceFile": "Emilyguitar/LICENSE",
+          "programs": [ "Emilyguitar/emily_basic.sfz", "Emilyguitar/emily_clean.sfz", "Emilyguitar/emily_three_voice.sfz",
+                        "Emilyguitar/emily_five_voice.sfz" ],
+          "instrumentFolders": [ "Emilyguitar/noises", "Emilyguitar/notes", "Emilyguitar/release" ]
+        }
+      }
+    },
+    {
+      "id": "growlybass",
+      "name": "Growlybass",
+      "maker": "Karoryfer Samples",
+      "kind": "sounds",
+      "category": "instrument",
+      "what": "An electric bass, sustained and staccato, from clean to growling, in seven programs.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/sfzinstruments/karoryfer.growlybass/blob/master/LICENSE",
+      "homepage": "https://github.com/sfzinstruments/karoryfer.growlybass",
+      "version": "1.002",
+      "archives": {
+        "any": {
+          "url": "https://github.com/sfzinstruments/karoryfer.growlybass/releases/download/v1.002/Karoryfer.Growlybass.v1.002.zip",
+          "size": 167454256,
+          "sha256": "b92dca75494fa39d6e8d8b8addaabfe70c5aaa59b5f9a0f624be6de51a2374bc",
+          "topFolder": "Growlybass",
+          "licenceFile": "Growlybass/LICENSE",
+          "programs": [ "Growlybass/growlybass_clean.sfz", "Growlybass/growlybass_dirty.sfz", "Growlybass/growlybass_angry.sfz",
+                        "Growlybass/growlybass_vicious.sfz", "Growlybass/growlybass_excessive.sfz", "Growlybass/growlybass_shifty.sfz",
+                        "Growlybass/growlybass_strange.sfz" ],
+          "instrumentFolders": [ "Growlybass/release", "Growlybass/scrape", "Growlybass/staccato", "Growlybass/sustain" ]
+        }
+      }
+    },
+    {
+      "id": "d-smolken-double-bass",
+      "name": "D. Smolken Double Bass",
+      "maker": "D. Smolken",
+      "kind": "sounds",
+      "category": "instrument",
+      "what": "A 1958 Otto Rubner double bass, bowed and plucked, each in a program of its own.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/sfzinstruments/dsmolken.double-bass/blob/master/LICENSE",
+      "homepage": "https://github.com/sfzinstruments/dsmolken.double-bass",
+      "version": "1.001",
+      "note": "Its program that switches between bowed and plucked by key switches isn't listed: Phazite's Sampler doesn't read key switches yet.",
+      "archives": {
+        "any": {
+          "url": "https://github.com/sfzinstruments/dsmolken.double-bass/releases/download/v1.001/DSmolken.double_bass.v1.001.zip",
+          "size": 265232156,
+          "sha256": "380986bb52ee6b6469d28e9089792a3ed37cbd163fe5a19160bf4f98785e7ccb",
+          "topFolder": "dsmolken_double_bass",
+          "licenceFile": "dsmolken_double_bass/LICENSE",
+          "programs": [ "dsmolken_double_bass/d_smolken_rubner_bass_arco.sfz", "dsmolken_double_bass/d_smolken_rubner_bass_pizz.sfz" ],
+          "instrumentFolders": [ "dsmolken_double_bass/arco", "dsmolken_double_bass/pizz" ]
+        }
+      }
+    },
+    {
+      "id": "string-cyborgs",
+      "name": "String Cyborgs",
+      "maker": "Karoryfer Samples",
+      "kind": "sounds",
+      "category": "instrument",
+      "what": "A bowed cello and a bowed double bass, played as a synth's oscillators.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/sfzinstruments/karoryfer.string-cyborgs/blob/master/LICENSE",
+      "homepage": "https://github.com/sfzinstruments/karoryfer.string-cyborgs",
+      "version": "1.001",
+      "note": "Two of its programs are listed: the others are played by controllers Phazite's Sampler doesn't read yet.",
+      "archives": {
+        "any": {
+          "url": "https://github.com/sfzinstruments/karoryfer.string-cyborgs/releases/download/v1.001/Karoryfer.String_Cyborgs.v1.001.zip",
+          "size": 63765812,
+          "sha256": "92974bfef97c7dfc0e50abb9a262d6d39b8551efa5750b5fce5a62cb532da3e2",
+          "topFolder": "String_Cyborgs",
+          "licenceFile": "String_Cyborgs/LICENSE",
+          "programs": [ "String_Cyborgs/Programs/blackheart_one.sfz", "String_Cyborgs/Programs/zinc_one_voice.sfz" ],
+          "instrumentFolders": [ "String_Cyborgs/Samples", "String_Cyborgs/GUI", "String_Cyborgs/Presets" ]
+        }
+      }
+    },
+    {
+      "id": "ganjo",
+      "name": "Ganjo",
+      "maker": "itsclipping",
+      "kind": "sounds",
+      "category": "instrument",
+      "what": "A six-string guitar banjo, plucked.",
+      "licence": "CC0-1.0",
+      "licenceUrl": "https://github.com/sfzinstruments/ganjo/blob/main/LICENSE.md",
+      "homepage": "https://github.com/sfzinstruments/ganjo",
+      "version": "1.000",
+      "archives": {
+        "any": {
+          "url": "https://github.com/sfzinstruments/ganjo/releases/download/v1.000/ganjo-v1.000.zip",
+          "size": 24314117,
+          "sha256": "94f3e91cf74abab0b72e034ebf88e447af3682ae1c308625eb40f0b7b11488a1",
+          "topFolder": "ganjo",
+          "licenceFile": "ganjo/LICENSE.md",
+          "programs": [ "ganjo/ganjo.sfz" ],
+          "instrumentFolders": [ "ganjo/Common" ]
+        }
+      }
     }
   ]
 }

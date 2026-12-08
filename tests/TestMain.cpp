@@ -17,6 +17,7 @@
 #include "model/project/ProjectContents.h"
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
+#include "services/Download.h"
 #include "services/Library.h"
 
 #include <algorithm>
@@ -743,12 +744,19 @@ namespace
 // way then (a test that left one held).
 bool waitForThreadsLeftToEnd()
 {
-    const auto left = [] { return phazite::Library::getWalksUnderWay() + phazite::MissingAudioCheck::getChecksUnderWay(); };
+    const auto left = []
+    {
+        return phazite::Library::getWalksUnderWay() + phazite::Library::endListingsLeftBehind()
+               + phazite::MissingAudioCheck::getChecksUnderWay();
+    };
 
     if (phazite::test::runTimersUntil ([&left] { return left() == 0; }))
         return true;
 
-    std::fprintf (stderr, "%d of the library's walks and the missing files' checks were still under way as the tests ended.\n", left());
+    std::fprintf (
+        stderr,
+        "%d of the library's walks and listings left behind and the missing files' checks were still under way as the tests ended.\n",
+        left());
     std::fflush (stderr);
     return false;
 }
@@ -834,6 +842,11 @@ int main (int argc, char** argv)
     // Before anything asks for the temporary folder (getSystemTemporaryFolder() says why).
     const auto temporaryFolder = useTemporaryFolderOfOwn();
 
+    // Asked: the whole run as a build that can't use the web (a Linux build without curl) runs, on any system
+    // (services/Download.h: setActingWithoutWeb()), so that the tests show here what fails only there.
+    if (juce::SystemStats::getEnvironmentVariable ("PHAZITE_TEST_NO_WEB", {}).isNotEmpty())
+        phazite::Download::setActingWithoutWeb (true);
+
     int result = 0;
 
     {
@@ -864,9 +877,10 @@ int main (int argc, char** argv)
         doctest::Context context (argc, argv);
         result = context.run();
 
-        // The library's walks and the missing files' checks, which nothing waits for (services/Library.h, model/project/
-        // ProjectContents.h), ended before the program does: one still unwinding as static objects go trips JUCE's leak
-        // detector (each runs on a juce::Thread of its own), which fails the run after main() has returned.
+        // The library's walks, the listings a library gone left behind (Library::endListingsLeftBehind()) and the missing
+        // files' checks, which nothing waits for (services/Library.h, model/project/ProjectContents.h), ended before the
+        // program does: one still unwinding as static objects go trips JUCE's leak detector (each runs on a juce::Thread of
+        // its own), which fails the run after main() has returned.
         if (! waitForThreadsLeftToEnd() && result == 0)
             result = EXIT_FAILURE;
 

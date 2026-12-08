@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One sound pack as the window offers it (services/SoundPack.h): its name and what it is, a button that downloads it (or,
-// where Phazite can't download, opens its release's page in a browser; Cancel while it downloads; Try Again once it failed),
+// where Phazite can't download, opens its release's page in a browser; Cancel while it downloads or installs; Try Again once it failed),
 // how far the download is, what became of it (where it went, or "Couldn't download: " and why, with the release's page and
 // Install from a File... beside it), and a button that installs it from a zip downloaded by hand. The welcome window's
 // page of packs shows one for each pack; the card that offers the pack a preset needs (PackCard.h) shows one without its
@@ -17,8 +17,8 @@ class PackRow : public juce::Component,
                 private juce::ChangeListener
 {
 public:
-    // Compact: no name or what it is, "Download" without the size, and no Cancel of its own while it downloads (the card
-    // that holds it has one).
+    // Compact: no name or what it is, "Download" without the size, and no Cancel of its own while it downloads or installs
+    // (the card that holds it has one).
     explicit PackRow (SoundPack&, bool compact = false);
     ~PackRow() override;
 

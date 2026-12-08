@@ -432,6 +432,18 @@ int reloadPackInstruments (ProjectContext& context, const juce::String& pack)
     return samplers;
 }
 
+bool usesPack (const ProjectContext& context, const juce::String& pack)
+{
+    const auto* song = findSong (context);
+
+    if (song == nullptr || pack.isEmpty())
+        return false;
+
+    const auto named = getNamedInstruments (*song);
+    return std::any_of (named.begin(), named.end(),
+                        [&pack] (const NamedInstrument& each) { return findInstrumentPack (each.path).equalsIgnoreCase (pack); });
+}
+
 std::vector<ProjectPlugin> getProjectPlugins (const ProjectContext& context)
 {
     std::vector<ProjectPlugin> plugins;

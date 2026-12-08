@@ -12,21 +12,34 @@
 
 namespace phazite
 {
-// What the reader takes at most: a file of 1 MiB, 1,000 entries, a text of 2,000 bytes; and an archive of 256 MiB.
+// What the reader takes at most: a file of 1 MiB, 1,000 entries, a text of 2,000 bytes; a plug-in's archive of 256 MiB and a
+// sound pack's of 700 MiB; and a sound pack's 12 programs and 64 instruments' folders.
 inline constexpr juce::int64 maxCatalogueBytes = 1 << 20;
 inline constexpr int maxCatalogueEntries = 1000;
 inline constexpr int maxCatalogueText = 2000;
 inline constexpr juce::int64 maxCatalogueArchive = juce::int64 { 256 } << 20;
+inline constexpr juce::int64 maxCataloguePackArchive = juce::int64 { 700 } << 20;
 inline constexpr int maxCatalogueArchivePlugins = 64;
+inline constexpr int maxCataloguePrograms = 12;
+inline constexpr int maxCatalogueInstrumentFolders = 64;
 
-// The platforms an archive is for, as the file names them; and this one's ("" where there is none: macOS for now).
+// The platforms an archive is for, as the file names them; and this one's ("" where there is none: macOS for now). A sound
+// pack's one archive is for every platform ("any"), and for that alone.
 inline constexpr const char* windowsPlatform = "windows-x64";
 inline constexpr const char* linuxPlatform = "linux-x64";
+inline constexpr const char* anyPlatform = "any";
 juce::String getThisPlatform();
 
-// An entry's archive for one platform: a zip at a GitHub release's address, its size and SHA-256, and what to take from it:
-// the paths inside it of each VST3 (a bundle's folder or a single .vst3 file) and of its licence's text, if it holds one,
-// each with "/" between its parts.
+// The names of Phazite's own packs (services/SoundPack.h), each its folder in Packs: no catalogue's pack has one of them, in
+// any case, nor the name of a pack before it.
+// not user text: the packs' folders and names, which the catalogue compares
+inline constexpr const char* phazitePackNames[] { "Phazite Sounds", "Phazite Grand Piano" };
+
+// An entry's archive for one platform: a zip at a GitHub release's address, its size and SHA-256, and what to take from it,
+// each path inside it with "/" between its parts. A plug-in's: the paths of each VST3 (a bundle's folder or a single .vst3
+// file) and of its licence's text, if it holds one. A sound pack's (one that names no plug-in): everything under its top
+// folder (none: the zip's top), its licence's text (which it must hold), its programs (the SFZ files the browser lists, each
+// a file in the top folder or below) and the folders of its instruments' recordings, which the browser never lists.
 struct CatalogueArchive
 {
     juce::String platform {};
@@ -35,6 +48,10 @@ struct CatalogueArchive
     juce::String sha256 {}; // lowercase hexadecimal
     juce::StringArray plugins {};
     juce::String licenceFile {}; // none: empty
+    juce::String topFolder {};   // a sound pack's: none, the zip's top
+    juce::StringArray programs {}, instrumentFolders {};
+
+    bool isPack() const noexcept { return plugins.isEmpty(); }
 };
 
 struct CatalogueEntry
@@ -42,7 +59,7 @@ struct CatalogueEntry
     enum class Kind
     {
         plugin, // VST3s, unpacked from an archive into a folder of Phazite's own
-        sounds, // a sound pack: the reader knows it, the installer doesn't install it yet
+        sounds, // a sound pack, one archive for every platform, installed as Phazite's own packs are (services/SoundPack.h)
         link    // installed only by its maker's installer: its page opens in the browser, and Phazite downloads nothing
     };
 
@@ -64,6 +81,7 @@ struct CatalogueEntry
     juce::String note {};    // what the user should know, or empty
     std::vector<CatalogueArchive> archives {};
 
+    // Its archive for the platform, or the one for every platform; none for none.
     const CatalogueArchive* findArchive (const juce::String& platform) const;
 };
 

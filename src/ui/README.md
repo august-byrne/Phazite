@@ -196,7 +196,7 @@ The mixer, the Devices view and the inspector.
 | `FilterBar.*` | The filters under its search. |
 | `SoundView.*` | What a sound selected in the browser holds, under its tree: its waveform, whether it is a loop (at what tempo, how many bars) or a one-shot, how long it lasts, and its format. |
 | `PluginPicker.*` | The plug-in picker (F8). |
-| `CataloguePage.*` | Get More Plug-ins (`browser.getMore`), in the window's modal card: the catalogue's free plug-ins by category, a filter, and each row's one button whose word is its state (Install, Cancel with the share downloaded, Remove, Update, Open Its Page), through `services/CatalogueInstalls.h`. Every word it shows is in one place at the top of its `.cpp`. |
+| `CataloguePage.*` | Get More Plug-ins and Sound Packs (`browser.getMore`), in the window's modal card: the catalogue's free plug-ins by category, then the sound packs (Phazite's own first, through `services/SoundPack.h`), a filter, the buttons that show one part of the list (`Show`), and each row's one button whose word is its state (Install, Cancel with the share downloaded, Remove, Update, Open Its Page; a pack's failed install adds Install from a File...), through `services/CatalogueInstalls.h`. Every word it shows is in one place at the top of its `.cpp`. |
 | `TreeState.*` | What the browser's tree shows of its rows, as a value: the rows open by their paths, the row selected and how far it is scrolled, which each of its roots holds and its tree is brought to; and the open rows as the settings keep them between sessions. |
 
 ## project/
@@ -220,7 +220,7 @@ The window's content and everything around the views.
 
 | File | What it holds |
 |---|---|
-| `AppShell.*` | The window's content: it owns the views and the bars, wires their callbacks, lays out the bars, places the cards over the corner, and registers the commands that belong to no part. |
+| `AppShell.*` | The window's content: it owns the views and the bars, wires their callbacks, lays out the bars, places the cards over the corner, and registers the commands that belong to no part; it shows the card that offers a preset's missing pack, the offers in line one pack at a time. |
 | `ShellLayout.*` | The window's layout, which AppShell hands its panels to: which panels show, how large, which fills the window and which is in a window of its own (`PanelLayout`), what the left panel shows (`LeftPanel`), which views each area holds and which shows (`ViewPlaces`), which of them have a tab for what is selected and what a plain click on a header or a clip shows (`updateTabsShown()`, `followClick()`), the dividers' drags, the panels' corner buttons and cards, kept in the settings as they change and read back as the window opens, and the commands that change them. |
 | `ActivityBar.*` | The activity bar down the window's left edge, whose icons show the left panel's views: the browser, the project and the versions. |
 | `TitleBar.*` | The title bar: Phazite's logo, the menus, Undo and Redo beside the command search, the panels' switches and, on Windows, where it is the window's own, the window's buttons and what its frame does where. |
@@ -239,9 +239,9 @@ The window's content and everything around the views.
 | `PanelLayout.*` | Which panels show, which one fills the window and their sizes, and where a divider's drag takes them (`withDividerDragged()`: each panel's limits, the window's room, where it snaps shut and opens again), what a layout shows (`arrange()`), a divider's double-click (`resetSize()`) and an activity bar icon's click (`pickLeftView()`), with the buttons in each panel's corner. |
 | `SettingsPanel.*` | The Settings, as VS Code's Settings editor, in the window's modal card: a search with its count, Clear and Filter (@modified), the table of contents beside a sash and one list of every setting under its group's title, each a row with its control in the settings' colours, its modified line and Reset Setting; a switch's row its command's name and description; the Audio rows set the device through the engine context; Shortcuts is a page of its own. It reads its rows again once a turn of the message loop, however many changes told of meanwhile (a row a click changed at once), greys a switch whose command can't run now, and polls at the displays' ticks only what tells no one. |
 | `ShortcutsEditor.*` | The Shortcuts page's list, as VS Code's Keyboard Shortcuts editor: search by name or key, the keys of every command, changed in a card that says what else a key does. |
-| `Welcome.*` | The welcome window. |
+| `Welcome.*` | The welcome window; its page of Phazite's own packs ends with More sound packs..., which opens the catalogue's packs. |
 | `PackRow.*` | One sound pack as the window offers it: what it is, its download with its progress and Cancel, why one failed with the release's page, and Install from a File...; the welcome window lists one for each pack. |
-| `PackCard.*` | The card that offers the sound pack a preset (or a project's missing instrument) needs, with the pack's row and Cancel, which tells the window once the pack is installed. |
+| `PackCard.*` | The card that offers the sound pack a preset (or a project's missing instrument) needs, with the pack's row and Cancel, which stops the download or install it started, and tells the window once the pack is installed; another card shown over it hides it until that card closes, its work going on (`ownsWork()`). |
 | `NewProjectPanel.*` | The new-project window. |
 | `ExportPanel.*` | The export window, for the song or its stems. |
 | `ProgressPanel.*` | The progress window: what is in progress (a render such as a freeze or a bounce, or a wait), naming a plug-in a render has waited for as long as a hang takes. |

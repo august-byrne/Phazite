@@ -34,12 +34,29 @@ An example song that someone else made ships as its notes alone (`resources/song
 
 ## Offered, not shipped
 
-**Get More Plug-ins...** lists free plug-ins that other people make, under licences Phazite's may sit beside, and installs
-those the user picks from their makers' releases on GitHub ([design/catalogue.md](design/catalogue.md)). They are not
+**Get More Plug-ins and Sound Packs...** lists free plug-ins that other people make, under licences Phazite's may sit
+beside, and sound packs they released in the public domain, and installs those the user picks from their makers' releases
+on GitHub ([design/catalogue.md](design/catalogue.md)). They are not
 part of Phazite: none of their code is in it, nothing of theirs goes into the installer or into
 `resources/licenses/notices.json`, and Phazite downloads one only when the user asks, checked byte for byte against the
 list. Each stays under its own licence, which its row names and links to, and whose text, where its archive holds one, is
 installed beside it. The list itself, `resources/catalogue/catalogue.json`, is Phazite's own data: names, addresses,
 sizes and hashes.
+
+The sound packs it lists, each under CC0 1.0 by the licence's text in its zip and by its maker's repository, so that
+what a user makes with them owes nothing to anyone (the row says "CC0 1.0", and the licence's text is installed with
+the pack):
+
+| Pack | Maker | Its repository |
+|---|---|---|
+| Upright Piano KW | FreePats | https://github.com/freepats/upright-piano-KW |
+| Spanish Classical Guitar | FreePats | https://github.com/freepats/spanish-classical-guitar |
+| Emilyguitar | Karoryfer Samples | https://github.com/sfzinstruments/karoryfer.emilyguitar |
+| Growlybass | Karoryfer Samples | https://github.com/sfzinstruments/karoryfer.growlybass |
+| D. Smolken Double Bass | D. Smolken | https://github.com/sfzinstruments/dsmolken.double-bass |
+| String Cyborgs | Karoryfer Samples | https://github.com/sfzinstruments/karoryfer.string-cyborgs |
+| Ganjo | itsclipping | https://github.com/sfzinstruments/ganjo |
+
+Phazite's own packs, Phazite Sounds and Phazite Grand Piano, are CC0 1.0 too, and released from their own repository.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. ASIO is a registered trademark of Steinberg Media Technologies GmbH. Phazite shows neither's logo ([design section 22](design.md#22-privacy-licences-and-trademarks)). Visual Studio Code is a trademark of Microsoft Corporation; Phazite isn't affiliated with or endorsed by Microsoft, and its themes don't carry VS Code's name.

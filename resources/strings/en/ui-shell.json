@@ -57,9 +57,9 @@
     },
     "browser": {
       "getMore": {
-        "name": "Get More Plug-ins...",
-        "description": "Lists free plug-ins under open licences to install from their makers' releases on GitHub, each checked byte for byte, and removes or updates those installed.",
-        "synonyms": "download plug-ins, install plug-ins, free plugins, vst, vst3, catalogue, catalog, more instruments, more effects, synths"
+        "name": "Get More Plug-ins and Sound Packs...",
+        "description": "Lists free plug-ins and sound packs under open licences to install from their makers' releases on GitHub, each checked byte for byte, and removes or updates those installed.",
+        "synonyms": "download plug-ins, install plug-ins, free plugins, vst, vst3, catalogue, catalog, more instruments, more effects, synths, sound packs, samples, sfz, sample library, download sounds"
       }
     },
     "view": {
@@ -214,10 +214,11 @@
     "openReleasePage": "Open the Release's Page",
     "openReleasePageTip": "Opens the page it downloads from in a browser, to download it there and install it from the file",
     "cancel": "Cancel",
-    "cancelTip": "Puts nothing, and stops the download if it started one",
-    "cancelLeavesTip": "Puts nothing; the download started elsewhere goes on",
+    "cancelTip": "Puts nothing, and stops the download or installation if it started it",
+    "cancelLeavesTip": "Puts nothing; the download or installation started elsewhere goes on",
     "downloadTip": "Downloads it ({{size}}) and installs it",
     "stopTip": "Stops the download",
+    "stopInstallTip": "Stops the installation, and leaves nothing of it behind",
     "openPageTip": "Opens its download page in a browser, to download it there and install it from the file",
     "tryAgain": "Try Again",
     "fromFile": "Install from a File...",
@@ -234,7 +235,9 @@
     "failedDownload": "Couldn't download: {{why}}",
     "failedFile": "Couldn't install it from the file: {{why}}",
     "needs_note": "The card's sentence: {{preset}} is the preset picked (Grand Piano), {{pack}} the pack it needs (Phazite Grand Piano).",
-    "needs": "{{preset}} needs the {{pack}} pack ({{size}})."
+    "needs": "{{preset}} needs the {{pack}} pack ({{size}}).",
+    "moreSoundPacks": "More sound packs...",
+    "moreSoundPacksTip": "Opens the list of free sound packs by other makers to install"
   },
   "panels_note": "The window's panels: their names as a command names them, and as a sentence names them.",
   "panels": {

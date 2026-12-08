@@ -5,9 +5,22 @@
 // catalogue's entries are only listed, never installed.
 #include "AppScreen.h"
 #include "CatalogueTestHelpers.h"
+#include "TestCataloguePacks.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/base/internal/Schema.h"
+#include "model/commands/internal/Undo.h"
+#include "model/devices/DeviceHandle.h"
+#include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/internal/DeviceHandle.h"
+#include "model/mixer/MixerModel.h"
+#include "model/mixer/internal/Mixer.h"
+#include "model/project/ProjectContents.h"
+#include "model/project/internal/ProjectContext.h"
 #include "ui/browser/Browser.h"
 #include "ui/browser/CataloguePage.h"
 
+#include <atomic>
+#include <functional>
 #include <typeinfo>
 
 using phazite::test::AppScreen;
@@ -21,7 +34,7 @@ CataloguePage& openPage (AppScreen& screen)
     phazite::test::dispatchPendingMessages();
     auto* card = screen.shell.getModal();
     REQUIRE (card != nullptr);
-    CHECK (card->getCardTitle() == "Get More Plug-ins");
+    CHECK (card->getCardTitle() == "Get More Plug-ins and Sound Packs");
     auto* page = dynamic_cast<CataloguePage*> (&card->getContent());
     REQUIRE (page != nullptr);
     return *page;
@@ -62,14 +75,15 @@ struct TestCatalogue
 };
 } // namespace
 
-TEST_CASE ("Get More Plug-ins opens by its command in the window's card, lists the catalogue by category, and filters it")
+TEST_CASE ("Get More Plug-ins and Sound Packs opens by its command in the window's card, lists the catalogue by category, then "
+           "the sound packs, and filters it")
 {
     AppScreen screen;
     auto& page = openPage (screen);
 
     const auto& entries = screen.services.pluginInstalls.getCatalogue().entries;
-    REQUIRE (entries.size() >= 29);
-    CHECK (page.getShownIds().size() == (int) entries.size());
+    REQUIRE (entries.size() >= 36);
+    CHECK (page.getShownIds().size() == (int) entries.size() + 2); // and Phazite's own two packs
     CHECK (page.showsSourcesSentence());
     CHECK (page.getFilter().hasKeyboardFocus (false)); // the keys in the filter, as the card opens
 
@@ -77,6 +91,11 @@ TEST_CASE ("Get More Plug-ins opens by its command in the window's card, lists t
     const auto shown = page.getShownIds();
     CHECK (shown.indexOf ("dexed") < shown.indexOf ("dragonfly-reverb"));
     CHECK (shown.indexOf ("dragonfly-reverb") < shown.indexOf ("neuralnote"));
+
+    // The sound packs last, Phazite's own first.
+    CHECK (shown.indexOf ("neuralnote") < shown.indexOf ("phazite-sounds"));
+    CHECK (shown.indexOf ("phazite-sounds") < shown.indexOf ("phazite-grand-piano"));
+    CHECK (shown.indexOf ("phazite-grand-piano") < shown.indexOf ("upright-piano-kw"));
 
     REQUIRE (page.findButton ("dexed") != nullptr);
     CHECK (page.findButton ("dexed")->getButtonText() == "Install");
@@ -100,8 +119,11 @@ TEST_CASE ("Get More Plug-ins opens by its command in the window's card, lists t
     type ("nothing like this");
     CHECK (page.getShownIds().isEmpty());
 
+    type ("karoryfer bass");                                                            // a pack's maker and what it is
+    CHECK (page.getShownIds() == juce::StringArray { "growlybass", "string-cyborgs" }); // not D. Smolken's double bass
+
     type ({});
-    CHECK (page.getShownIds().size() == (int) entries.size());
+    CHECK (page.getShownIds().size() == (int) entries.size() + 2);
 }
 
 TEST_CASE ("Get More Plug-ins installs a plug-in and removes it again, and says in its row why a download failed")
@@ -148,9 +170,17 @@ TEST_CASE ("Get More Plug-ins is used by the keys alone: Tab to a row's button s
     auto& page = openPage (screen);
     REQUIRE (page.getFilter().hasKeyboardFocus (false));
 
-    // Tab from the filter: the first row's button.
+    // Tab from the filter: the buttons that choose what shows, then the first row's button.
     screen.window.pressKey (juce::KeyPress (juce::KeyPress::tabKey));
     phazite::test::dispatchPendingMessages();
+    CHECK (page.getShowButton (CataloguePage::Show::all)->hasKeyboardFocus (false));
+
+    for (int tabs = 0; tabs < 5; ++tabs)
+    {
+        screen.window.pressKey (juce::KeyPress (juce::KeyPress::tabKey));
+        phazite::test::dispatchPendingMessages();
+    }
+
     auto* install = page.findButton ("test-plugin");
     REQUIRE (install != nullptr);
     const auto* taken = juce::Component::getCurrentlyFocusedComponent();
@@ -194,7 +224,7 @@ TEST_CASE ("Get More Plug-ins is used by the keys alone: Tab to a row's button s
     screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
     phazite::test::dispatchPendingMessages();
     CHECK (page.getFilter().isEmpty());
-    CHECK (page.getShownIds().size() == 14);
+    CHECK (page.getShownIds().size() == 16); // with Phazite's own two packs
     CHECK (screen.shell.getModal() != nullptr);
 }
 
@@ -208,6 +238,10 @@ TEST_CASE ("Get More Plug-ins fits the smallest window: the filter, the rows and
     CHECK (page.getLocalBounds().contains (page.getFilter().getBounds()));
     CHECK (page.getLocalBounds().contains (page.getListView().getBounds()));
     CHECK (page.getListView().getHeight() >= 3 * phazite::ui::controlHeight);
+
+    for (const auto show : { CataloguePage::Show::all, CataloguePage::Show::instruments, CataloguePage::Show::effects,
+                             CataloguePage::Show::tools, CataloguePage::Show::soundPacks })
+        CHECK (page.getLocalBounds().contains (page.getShowButton (show)->getBounds()));
 
     for (const auto& id : page.getShownIds())
     {
@@ -233,4 +267,275 @@ TEST_CASE ("The browser's row for the catalogue opens Get More Plug-ins in the w
     phazite::test::dispatchPendingMessages();
     REQUIRE (screen.shell.getModal() != nullptr);
     CHECK (dynamic_cast<CataloguePage*> (&screen.shell.getModal()->getContent()) != nullptr);
+}
+
+TEST_CASE ("Get More Plug-ins and Sound Packs shows one part of its list at a time, by the buttons over it, with the mouse and the "
+           "keys; the sound packs Phazite's own first")
+{
+    AppScreen screen;
+    auto& page = openPage (screen);
+    const auto& entries = screen.services.pluginInstalls.getCatalogue().entries;
+    CHECK (page.getShown() == CataloguePage::Show::all);
+    CHECK (page.getShowButton (CataloguePage::Show::all)->getToggleState());
+
+    const auto click = [] (juce::Button& button)
+    {
+        phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
+        phazite::test::dispatchPendingMessages();
+    };
+
+    // The sound packs: Phazite's own two, then the catalogue's in its order; one button down at a time.
+    click (*page.getShowButton (CataloguePage::Show::soundPacks));
+    CHECK (page.getShown() == CataloguePage::Show::soundPacks);
+    CHECK (page.getShowButton (CataloguePage::Show::soundPacks)->getToggleState());
+    CHECK_FALSE (page.getShowButton (CataloguePage::Show::all)->getToggleState());
+    juce::StringArray packs { "phazite-sounds", "phazite-grand-piano" };
+
+    for (const auto& entry : entries)
+        if (entry.kind == phazite::CatalogueEntry::Kind::sounds)
+            packs.add (entry.id);
+
+    CHECK (packs.size() == 9);
+    CHECK (page.getShownIds() == packs);
+
+    // The filter within them.
+    page.getFilter().setText ("piano", true);
+    phazite::test::dispatchPendingMessages();
+    CHECK (page.getShownIds() == juce::StringArray { "phazite-grand-piano", "upright-piano-kw" });
+    page.getFilter().setText ({}, true);
+    phazite::test::dispatchPendingMessages();
+
+    // Effects alone, with the mouse: no instrument, tool or pack.
+    click (*page.getShowButton (CataloguePage::Show::effects));
+    const auto effects = page.getShownIds();
+    CHECK (effects.contains ("dragonfly-reverb"));
+    CHECK_FALSE (effects.contains ("dexed"));
+    CHECK_FALSE (effects.contains ("neuralnote"));
+    CHECK_FALSE (effects.contains ("phazite-sounds"));
+
+    // Instruments, by the keys: Return on its button.
+    auto& instruments = *page.getShowButton (CataloguePage::Show::instruments);
+    instruments.grabKeyboardFocus();
+    screen.window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    phazite::test::dispatchPendingMessages();
+    CHECK (page.getShown() == CataloguePage::Show::instruments);
+    CHECK (page.getShownIds().contains ("dexed"));
+    CHECK_FALSE (page.getShownIds().contains ("dragonfly-reverb"));
+    CHECK_FALSE (page.getShownIds().contains ("upright-piano-kw")); // a pack is no plug-in, whatever its category
+
+    click (*page.getShowButton (CataloguePage::Show::all));
+    CHECK (page.getShownIds().size() == (int) entries.size() + 2);
+}
+
+TEST_CASE ("A sound pack's row installs it, shows its download's share with Cancel, offers an update and removes it; a failed "
+           "install says why, with Open Its Page and Install from a File...")
+{
+    const phazite::test::StandInPackRelease source;
+    phazite::Catalogue catalogue;
+    catalogue.entries.push_back (source.served);
+    AppScreen screen (nullptr, catalogue);
+    auto* pack = screen.services.soundPacks.find (phazite::test::standInPackName);
+    REQUIRE (pack != nullptr);
+    const auto& address = source.servedRelease.zip;
+    const auto id = phazite::test::standInPackId;
+
+    auto& page = openPage (screen);
+    page.setShown (CataloguePage::Show::soundPacks);
+    CHECK (page.getShownIds() == juce::StringArray { "phazite-sounds", "phazite-grand-piano", id });
+    auto* button = page.findButton (id);
+    REQUIRE (button != nullptr);
+    CHECK (button->getButtonText() == "Install");
+    CHECK_FALSE (page.findFileButton (id)->isVisible());
+
+    // Its download held halfway: Cancel, with the share downloaded.
+    screen.packServer.answer (address, source.zip);
+    screen.packServer.holdHalfway (address);
+    phazite::test::Mouse (*button).click (button->getLocalBounds().getCentre());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return button->getButtonText().startsWith ("Cancel ("); }));
+    CHECK (button->getButtonText().endsWith ("%)"));
+    screen.packServer.letGo();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return button->getButtonText() == "Remove"; }));
+    CHECK (pack->isInstalled());
+    CHECK (pack->getFolder().getChildFile ("Bowed.sfz").existsAsFile());
+
+    // Removed: Install again.
+    phazite::test::Mouse (*button).click (button->getLocalBounds().getCentre());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return button->getButtonText() == "Install"; }));
+    CHECK_FALSE (pack->getFolder().exists());
+
+    // A download that fails says why, with the maker's page and the way to install a zip downloaded elsewhere.
+    screen.packServer.forget (address);
+    phazite::test::Mouse (*button).click (button->getLocalBounds().getCentre());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return page.getErrorShown (id).isNotEmpty(); }));
+    CHECK (button->getButtonText() == "Install");
+    CHECK (page.findFileButton (id)->isVisible());
+    auto pagesShown = 0;
+
+    for (auto* each : phazite::test::findAll<juce::TextButton> (page))
+        pagesShown += each->getTitle() == "Open Its Page" && each->isVisible() ? 1 : 0;
+
+    CHECK (pagesShown == 1); // the failed row's alone
+    CHECK (page.getErrorShown ("phazite-sounds").isEmpty());
+
+    // The file chosen (as Install from a File... gives it) installs: the row says so, its error gone.
+    pack->installFromFile (source.zip);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return button->getButtonText() == "Remove"; }));
+    CHECK (page.getErrorShown (id).isEmpty());
+    CHECK_FALSE (page.findFileButton (id)->isVisible());
+
+    // Installed of another zip than the catalogue pins: Update.
+    phazite::test::markInstalled (pack->getFolder(), phazite::test::standInPackName);
+    screen.shell.closeModal();
+    screen.shell.showCatalogue (CataloguePage::Show::soundPacks); // the page again, which reads the record afresh
+    REQUIRE (screen.shell.getModal() != nullptr);
+    auto* again = dynamic_cast<CataloguePage*> (&screen.shell.getModal()->getContent());
+    REQUIRE (again != nullptr);
+    CHECK (again->findButton (id)->getButtonText() == "Update");
+}
+
+TEST_CASE ("A sound pack's row offers Cancel while the pack installs, which stops it and leaves nothing of it")
+{
+    const phazite::test::StandInPackRelease source;
+    phazite::Catalogue catalogue;
+    catalogue.entries.push_back (source.served);
+    AppScreen screen (nullptr, catalogue);
+    auto* pack = screen.services.soundPacks.find (phazite::test::standInPackName);
+    REQUIRE (pack != nullptr);
+    const auto id = phazite::test::standInPackId;
+    screen.packServer.answer (source.servedRelease.zip, source.zip);
+    std::atomic<bool> unpacking { false };
+    phazite::test::holdUnpacking (*pack, unpacking);
+
+    auto& page = openPage (screen);
+    page.setShown (CataloguePage::Show::soundPacks);
+    auto* button = page.findButton (id);
+    REQUIRE (button != nullptr);
+    phazite::test::Mouse (*button).click (button->getLocalBounds().getCentre());
+    REQUIRE (
+        phazite::test::dispatchMessagesUntil ([&] { return unpacking.load() && button->getButtonText() == "Cancel (Installing...)"; }));
+    CHECK (pack->getState() == phazite::SoundPack::State::installing);
+    CHECK (button->isEnabled());
+    CHECK (button->getTooltip().isNotEmpty());
+
+    phazite::test::Mouse (*button).click (button->getLocalBounds().getCentre());
+    REQUIRE (phazite::test::waitForSoundPack (*pack));
+    CHECK (pack->getState() == phazite::SoundPack::State::notInstalled);
+    CHECK_FALSE (pack->getFolder().exists());
+    CHECK_FALSE (phazite::SoundPack::getWorkFolderOf (pack->getFolder().getParentDirectory()).exists());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return button->getButtonText() == "Install"; }));
+    CHECK (page.getErrorShown (id).isEmpty());
+}
+
+TEST_CASE ("A sound pack the open project plays isn't removed: its row says so and nothing changes; once that project is closed, "
+           "or where the project open doesn't play it, Remove sends it to the recycle bin")
+{
+    const phazite::test::StandInPackRelease source;
+    phazite::Catalogue catalogue;
+    catalogue.entries.push_back (source.served);
+    AppScreen screen (nullptr, catalogue);
+    auto* pack = screen.services.soundPacks.find (phazite::test::standInPackName);
+    REQUIRE (pack != nullptr);
+    const auto id = phazite::test::standInPackId;
+    pack->installFromFile (source.zip);
+    REQUIRE (phazite::test::waitForSoundPack (*pack));
+    REQUIRE (pack->isInstalled());
+
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    auto& context = screen.session.getContext();
+    auto& song = *phazite::findSong (context);
+    const auto track = phazite::getTrackIDs (song).back();
+
+    const auto clickRemove = [&screen, &id]
+    {
+        auto& page = openPage (screen);
+        page.setShown (CataloguePage::Show::soundPacks);
+        auto* button = page.findButton (id);
+        REQUIRE (button != nullptr);
+        REQUIRE (button->getButtonText() == "Remove");
+        phazite::test::Mouse (*button).click (button->getLocalBounds().getCentre());
+        return button;
+    };
+
+    SUBCASE ("played by the open project, its recordings wholly in memory; then the project closed")
+    {
+        // A sampler that plays one of its programs, read whole: no file of the pack is open.
+        phazite::DeviceID sampler;
+
+        for (const auto& type : phazite::getDeviceTypes (context))
+            if (type.isBuiltIn && type.name == "Sampler")
+                sampler = phazite::addDeviceTo (song, track, type, nullptr);
+
+        REQUIRE (sampler.isValid());
+        {
+            const phazite::UndoStep step (song, "Instrument");
+            phazite::setDeviceSound (song, sampler, phazite::schema::samplerInstrument,
+                                     "pack:" + phazite::test::standInPackName + "/Bowed.sfz");
+        }
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&] { return phazite::makeDeviceHandle (song, sampler).getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded; }));
+        CHECK (phazite::usesPack (context, phazite::test::standInPackName));
+        CHECK (phazite::usesPack (context, phazite::test::standInPackName.toUpperCase())); // in any case
+
+        auto* button = clickRemove();
+        auto& page = *dynamic_cast<CataloguePage*> (&screen.shell.getModal()->getContent());
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return page.getErrorShown (id).isNotEmpty(); }));
+        CHECK (page.getErrorShown (id)
+               == "Phazite didn't remove Stand-In Strings: the open project plays it. Close the project, or take the pack's "
+                  "instruments out of it, and try again.");
+        CHECK (button->getButtonText() == "Remove");
+        CHECK_FALSE (page.findFileButton (id)->isVisible()); // nothing failed to install
+        CHECK (pack->isInstalled());
+        CHECK (pack->getFolder().getChildFile ("Bowed.sfz").existsAsFile());
+        CHECK (phazite::makeDeviceHandle (song, sampler).getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded);
+
+        // The project closed (its changes left): Remove goes.
+        screen.shell.closeModal();
+        screen.session.askToSave =
+            [] (const juce::File&, const juce::String&, std::function<void (phazite::ProjectSession::UnsavedChanges)> answer)
+        { answer (phazite::ProjectSession::UnsavedChanges::discard); };
+        auto closed = false;
+        screen.session.closeThen ([&closed] (bool wasClosed) { closed = wasClosed; });
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&closed] { return closed; }));
+        auto finished = false;
+        screen.session.closeAndFinishThen ([&finished] { finished = true; }); // as Phazite closes it, the window staying
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&finished] { return finished; }));
+        REQUIRE_FALSE (context.hasProject());
+        CHECK_FALSE (phazite::usesPack (context, phazite::test::standInPackName));
+    }
+
+    SUBCASE ("a project open that doesn't play it")
+    {
+        CHECK_FALSE (phazite::usesPack (context, phazite::test::standInPackName));
+    }
+
+    auto* button = clickRemove();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return button->getButtonText() == "Install"; }));
+    CHECK_FALSE (pack->isInstalled());
+    CHECK_FALSE (pack->getFolder().exists());
+}
+
+TEST_CASE ("The browser's rows for more sound packs open the page with its sound packs shown")
+{
+    // Its row, under Sounds and in each pack's folder there, at a click or Enter, calls onGetMoreSoundPacks (BrowserTests.cpp).
+    AppScreen screen;
+    auto* browser = phazite::test::findAll<phazite::ui::Browser> (screen.shell).getFirst();
+    REQUIRE (browser != nullptr);
+    REQUIRE (browser->onGetMoreSoundPacks != nullptr);
+    browser->onGetMoreSoundPacks();
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.shell.getModal() != nullptr);
+    auto* page = dynamic_cast<CataloguePage*> (&screen.shell.getModal()->getContent());
+    REQUIRE (page != nullptr);
+    CHECK (page->getShown() == CataloguePage::Show::soundPacks);
+    CHECK (page->getShownIds()[0] == "phazite-sounds");
+    CHECK_FALSE (page->getShownIds().contains ("dexed"));
+
+    // The command opens it with everything shown.
+    REQUIRE (screen.registry.invoke ("browser.getMore"));
+    phazite::test::dispatchPendingMessages();
+    auto* all = dynamic_cast<CataloguePage*> (&screen.shell.getModal()->getContent());
+    REQUIRE (all != nullptr);
+    CHECK (all->getShown() == CataloguePage::Show::all);
 }

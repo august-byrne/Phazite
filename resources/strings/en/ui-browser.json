@@ -98,11 +98,11 @@
     "readingPresets": "Reading the presets..."
   },
   "cataloguePage": {
-    "title": "Get More Plug-ins",
-    "sources": "Phazite downloads each from its maker's release on GitHub and checks that it is exactly the file listed here; these are other people's programs under their own licences.",
+    "title": "Get More Plug-ins and Sound Packs",
+    "sources": "Phazite downloads each from its maker's release on GitHub and checks that it is exactly the file listed here; these are other people's programs and recordings under their own licences.",
     "filter": "Filter by name, maker or what it does",
-    "filterDescription": "Shows only the plug-ins whose name, maker or description has each word typed",
-    "noMatch": "No plug-in here matches the filter.",
+    "filterDescription": "Shows only the plug-ins and sound packs whose name, maker or description has each word typed",
+    "noMatch": "Nothing here matches the filter.",
     "install": "Install",
     "update": "Update",
     "remove": "Remove",
@@ -113,13 +113,17 @@
     "fromItsPage": "Installed by its maker's own installer",
     "notHere": "No download for this computer",
     "licenceTip": "Opens the text of its licence in the browser",
-    "headings_note": "The page's lists, by the kind of plug-in.",
+    "headings_note": "The page's lists, by the kind of plug-in, and the sound packs'; the buttons over them that choose which show say them too.",
     "headings": {
       "instruments": "Instruments",
       "effects": "Effects",
-      "tools": "Tools"
+      "tools": "Tools",
+      "soundPacks": "Sound Packs"
     },
-    "entries_note": "A plug-in's entry: {{maker}} is its maker, {{version}} its version, {{plugin}} its name, {{size}} its download's size as the system writes it (12.4 MB), {{installed}} the version installed, {{licence}} its licence's name (GPL-3.0), {{percent}} how much of it has come, with its unit (45%), {{action}} its button's word (Install).",
+    "showAll_note": "The button over the lists that shows them all.",
+    "showAll": "All",
+    "showTip": "Shows only these in the list",
+    "entries_note": "A plug-in's entry, and a sound pack's for the texts they share (the byline, the licence, Cancel, the button's title): {{maker}} is its maker, {{version}} its version, {{plugin}} its name (a plug-in's or a pack's), {{size}} its download's size as the system writes it (12.4 MB), {{installed}} the version installed, {{licence}} its licence's name (GPL-3.0), {{percent}} how much of it has come, with its unit (45%), {{action}} its button's word (Install).",
     "entries": {
       "byline": "by {{maker}}",
       "bylineWithVersion": "by {{maker}}, version {{version}}",
@@ -135,7 +139,24 @@
     "footer_note": "Under the lists: {{folder}} is the folder the plug-ins go in; and how many entries ({{count}}) the catalogue holds that couldn't be read.",
     "footer": "Installed in {{folder}}, which Scan for Plug-ins always looks in.",
     "footerWithLeftOut_one": "Installed in {{folder}}, which Scan for Plug-ins always looks in. {{count}} entry of the catalogue couldn't be read and isn't listed.",
-    "footerWithLeftOut_other": "Installed in {{folder}}, which Scan for Plug-ins always looks in. {{count}} entries of the catalogue couldn't be read and aren't listed."
+    "footerWithLeftOut_other": "Installed in {{folder}}, which Scan for Plug-ins always looks in. {{count}} entries of the catalogue couldn't be read and aren't listed.",
+    "packs_note": "A sound pack's row (its byline, licence and Cancel are a plug-in's entry's): {{pack}} is a pack's name (Upright Piano KW), {{version}} its version as its maker writes it (2022-02-21), {{size}} its download's size as the system writes it (31 MB), {{file}} its zip's name.",
+    "packs": {
+      "cc0_note": "How the list writes the CC0 1.0 Universal public domain dedication, a sound pack's licence.",
+      "cc0": "CC0 1.0",
+      "installTip": "Downloads {{pack}} ({{size}}) from its maker's release and installs it for the browser and the Sampler",
+      "cancelTip": "Stops installing {{pack}}",
+      "cancelInstalling_note": "The button while a pack is unpacked and checked, which stops it.",
+      "cancelInstalling": "Cancel (Installing...)",
+      "removeTip": "Sends {{pack}} to the recycle bin, unless the open project plays it. A song that plays it offers to download it again.",
+      "updateTip": "Installs {{pack}} {{version}} in place of the version installed",
+      "openPageTip": "Opens the page {{pack}} downloads from, to download it in a browser",
+      "fromFile": "Install from a File...",
+      "fromFileTip": "Installs {{pack}} from {{file}}, downloaded in a browser",
+      "chooseTitle": "Install {{pack}} from a file",
+      "footer_note": "Under the lists, after the plug-ins' folder: {{folder}} is the sound packs' folder's full path.",
+      "footer": "Sound packs are installed in {{folder}}, and each shows under Sounds in the browser."
+    }
   },
   "filterBar": {
     "texts": {
@@ -210,5 +231,10 @@
     },
     "separator_note": "Between the facts the details give of a sound (Loop, 120 BPM, 2 bars...).",
     "separator": " · "
+  },
+  "getMoreSoundPacks_note": "The browser's row last under Sounds and in each sound pack's folder, which opens the page of packs to install, and its hover help.",
+  "getMoreSoundPacks": {
+    "row": "Get More Sound Packs...",
+    "tip": "Free sound packs by other makers to download and install, each under its own licence"
   }
 }

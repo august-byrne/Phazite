@@ -540,13 +540,13 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | D2-3 | `Reverb/Shapes/Gated Drums`, then `Short Gate`, on a snare loop | A dense room held, then cut; no click at the cut | |
 | D2-4 | In Impulse, turn Size and Decay while it plays; then draw a lane on Decay | Each change is heard after a moment and glides in; no click, no dropout | |
 
-### Free plug-ins (Get More Plug-ins...), 2026-12-07
+### Free plug-ins (Get More Plug-ins and Sound Packs...), 2026-12-07
 
 These need an internet connection.
 
 | # | Check | Proves | Checked on |
 |---|---|---|---|
-| GP1 | Open **Get More Plug-ins...** from the end of Effects in the browser, then from the gear's menu and from the command search; type "reverb" in its filter, click a licence, and click **Open Its Page** on a linked row | The page lists the plug-ins by category with maker, licence, size and notes; the filter narrows them; the licence's text and the maker's page open in the web browser | |
+| GP1 | Open **Get More Plug-ins and Sound Packs...** from the end of Effects in the browser, then from the gear's menu and from the command search; type "reverb" in its filter, click a licence, and click **Open Its Page** on a linked row | The page lists the plug-ins by category with maker, licence, size and notes; the filter narrows them; the licence's text and the maker's page open in the web browser | |
 | GP2 | Click **Install** on a small effect (gate12, say), then on another and **Cancel** halfway | The first shows "Cancel (n%)", then **Remove**, and is under Effects at once with no scan, and plays on a track. The cancelled one shows **Install** again with no error, and `Documents/Phazite/Plug-ins (work)` is empty | |
 | GP3 | Put the installed effect on a track, click **Remove**; close the project and click **Remove** again | The first is refused ("Phazite or another program has one of its files open...") and the plug-in still plays; the second sends the folder to the recycle bin, the effect leaves Effects, and `Plug-ins (work)` is empty | |
 | GP4 | Open the installed plug-in's folder in File Explorer, click **Remove**; close the Explorer window and click **Remove** again | The same refusal while the window is open (on some PCs Explorer holds nothing and Remove goes through: note which); then it is removed | |
@@ -556,6 +556,23 @@ These need an internet connection.
 | GP8 | With the network off, click **Install** | The row says why it couldn't, and nothing is left in `Plug-ins` or `Plug-ins (work)` | |
 | GP9 | Scan for Plug-ins: `Documents/Phazite/Plug-ins` is among the folders; remove it there and open the scan again | It is back: Phazite's own folder can't be lost by accident | |
 | GP10 | Optional (it puts a folder in your recycle bin): run `phazite_tests.exe --test-suite=catalogue-recycle --no-skip` from a `windows-debug` build | It passes, and a folder of the test's is in the recycle bin | |
+
+### Sound packs from the catalogue, 2026-12-08
+
+These need an internet connection.
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| SP1 | Open **Get More Sound Packs...** under Sounds, then **More sound packs...** on the Welcome window's Phazite Sounds page, then **Get More Plug-ins and Sound Packs...** from the command search; click each button over the list | The page shows its Sound Packs (Phazite's own two first), then each part alone; the Welcome window closes as the page opens | |
+| SP2 | Install Spanish Classical Guitar (4.7 MB); play its program from Instruments | The row says Cancel (n%) then Remove; Sounds lists a "Spanish Classical Guitar" folder with the program alone; the guitar plays across the keys | |
+| SP3 | Install Growlybass (160 MB) and Cancel halfway through the download, then again while it unpacks (**Cancel (Installing...)** on the page's row), and once more from the pack's card after asking for one of its presets; then quit Phazite while it unpacks | Nothing is left in `Documents/Phazite/Packs` or `Packs (work)`; Phazite quits at once | |
+| SP4 | Search the browser for "release" or a note name with Emilyguitar installed | None of the pack's recordings is found; its programs are | |
+| SP5 | Save a project that plays Ganjo, Remove the pack (the project closed), open the project | The Project view lists the program missing with Download; Download shows the pack's card and the program plays once it is in | |
+| SP6 | Remove a pack while the open project plays it | The row says Phazite didn't remove it because the open project plays it, and nothing changes; after closing the project, Remove sends it to the recycle bin | |
+| SP7 | Download a pack's zip in the web browser, make its Install fail (network off), then **Install from a File...** with that zip | The pack installs from the file | |
+| SP8 | With a pack folder left by an earlier build (`Documents/Phazite/Packs/Phazite Sounds` without `installed.json`), open Help > Phazite Sounds | The row offers Download; after it the old folder is in the recycle bin and the new one in place | |
+| SP9 | Ask for the Grand Piano preset, start its download, press Ctrl+comma, then close the settings | The pack's card shows again with its download still going; once installed, the preset is put | |
+| SP10 | With a library folder added that holds `Documents\Phazite`, start an update of a pack and search for one of its files while it unpacks | Nothing from `Packs (work)` shows, and that folder isn't listed | |
 
 ## Performance on other machines
 

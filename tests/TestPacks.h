@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A sound pack with an instrument in it, for tests: a stand-in for Phazite Grand Piano under its own name and its
-// instrument's (a few sines as WAV files, its SFZ, the sources.json that names the pack and its instrument's folder),
+// instrument's (a few sines as WAV files, its SFZ, the sources.json that names the pack, Phazite's record of it),
 // zipped as its release is, with a release that pins the zip; and the packs' folder the model knows of
 // (SamplerInstrumentModel.h: setPacksFolder()), set for as long as a test needs it.
 #pragma once
@@ -30,9 +30,10 @@ struct PacksFolderForTests
 inline const juce::String pianoPackName = "Phazite Grand Piano";
 inline const juce::String pianoInstrumentPath = "pack:Phazite Grand Piano/Grand Piano.sfz";
 
-// The stand-in's folder: three recordings in Samples/ (an instrument's own folder, as sources.json says), Grand Piano.sfz
-// across the keys, a README, and the sources.json that names the pack.
-inline juce::File writePianoPack (const juce::File& folder, int version = 1)
+// The stand-in's folder: three recordings in Samples/ (an instrument's own folder), Grand Piano.sfz across the keys, a README,
+// and the sources.json that names the pack; and, for one installed by hand (not one to zip), Phazite's record of it, which
+// names Grand Piano.sfz its program and Samples its instrument's folder.
+inline juce::File writePianoPack (const juce::File& folder, int version = 1, bool installed = true)
 {
     writeTone (folder.getChildFile ("Samples/C3.wav"), 130.81, 0.4);
     writeTone (folder.getChildFile ("Samples/C4.wav"), 261.63, 0.4);
@@ -44,6 +45,10 @@ inline juce::File writePianoPack (const juce::File& folder, int version = 1)
     writeText (folder.getChildFile ("README.txt"), "A stand-in for the piano's pack.\n");
     writeText (folder.getChildFile ("sources.json"), "{ \"pack\": \"" + pianoPackName + "\", \"version\": " + juce::String (version)
                                                          + ", \"instrumentFolders\": [ \"Samples\" ] }");
+
+    if (installed)
+        markInstalled (folder, pianoPackName, version, { "Grand Piano.sfz" }, { "Samples" });
+
     return folder;
 }
 
@@ -53,7 +58,7 @@ inline juce::File writePianoPack (const juce::File& folder, int version = 1)
 struct PianoPackRelease
 {
     TemporaryFolder temp;
-    const juce::File folder = writePianoPack (temp.folder.getChildFile ("piano"));
+    const juce::File folder = writePianoPack (temp.folder.getChildFile ("piano"), 1, false);
     const juce::File zip = zipFolder (folder, temp.folder.getChildFile ("Phazite-Grand-Piano-1.zip"), pianoPackName + "/");
     const SoundPack::Release release = makePianoRelease (zip);
     const SoundPack::Release served = makeServed (release);
@@ -62,6 +67,10 @@ struct PianoPackRelease
     {
         auto made = makeRelease (zip);
         made.name = pianoPackName;
+        made.id = getPackId (pianoPackName);
+        made.topFolder = pianoPackName;
+        made.programs = { pianoPackName + "/Grand Piano.sfz" };
+        made.instrumentFolders = { pianoPackName + "/Samples" };
         made.page = juce::URL ("https://example.com/grand-piano");
         return made;
     }

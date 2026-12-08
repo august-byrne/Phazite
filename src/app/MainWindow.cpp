@@ -813,6 +813,17 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
                 safeThis->commands.invoke (commandID);
         },
         [this] { return services.engineContext.getAudioOutput().isBluetooth; });
+    // More sound packs...: the window goes, and the catalogue's page shows the sound packs in this one.
+    panel->getSoundPackPage().onMoreSoundPacks = [safeThis = juce::Component::SafePointer<MainWindow> (this)]
+    {
+        if (safeThis == nullptr)
+            return;
+
+        if (auto* window = safeThis->welcomeWindow.getComponent())
+            window->exitModalState (0); // which deletes it
+
+        safeThis->shell->showCatalogue (ui::CataloguePage::Show::soundPacks);
+    };
     panel->setSize (600, 560);
     panel->showPage (page);
     welcomePanel = panel;
