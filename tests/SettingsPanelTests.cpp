@@ -82,7 +82,7 @@ TEST_CASE ("The settings are one page: the contents list the groups, a click scr
     SettingsScreen s;
     const auto groups = s.panel.getListedGroups();
 
-    for (const auto* group : { SettingsPanel::audio, SettingsPanel::midi, SettingsPanel::recording, SettingsPanel::appearance,
+    for (const auto& group : { SettingsPanel::audio, SettingsPanel::midi, SettingsPanel::recording, SettingsPanel::appearance,
                                SettingsPanel::editing, SettingsPanel::files, SettingsPanel::versions })
     {
         INFO (group);
@@ -98,7 +98,7 @@ TEST_CASE ("The settings are one page: the contents list the groups, a click scr
     const auto& list = s.panel.getList();
     const auto maxScroll = juce::jmax (0, list.getViewedComponent()->getHeight() - list.getViewHeight());
 
-    for (const auto* group : { SettingsPanel::editing, SettingsPanel::midi, SettingsPanel::versions })
+    for (const auto& group : { SettingsPanel::editing, SettingsPanel::midi, SettingsPanel::versions })
     {
         INFO (group);
         const auto entry = s.panel.getContentsEntry (group);

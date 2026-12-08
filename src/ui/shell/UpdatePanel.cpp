@@ -36,17 +36,16 @@ bool isUpdateWaiting (const Updates& updates)
 
 UpdatePanel::UpdatePanel (Updates& u, std::function<void()> installUpdate)
     : updates (u),
-      install (std::move (installUpdate))
+      install (std::move (installUpdate)),
+      checkAtStart (words::updatePanel::controls::checkAtStart)
 {
-    setTitle ("Updates");
-    title.setText ("Updates", juce::dontSendNotification);
+    setTitle (words::updatePanel::titles::updates);
+    title.setText (words::updatePanel::labels::updates, juce::dontSendNotification);
     title.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
-    running.setText ("This is " + juce::String (appName) + " " + updates.getRunningVersion() + ".", juce::dontSendNotification);
+    running.setText (words::updatePanel::running (std::string_view (appName), updates.getRunningVersion()), juce::dontSendNotification);
     status.setJustificationType (juce::Justification::topLeft);
     status.setFont (juce::FontOptions (TextSize::body));
-    privacy.setText ("Phazite then asks its releases on GitHub for one small file each time it opens, and sends nothing about you or your "
-                     "songs. Otherwise it asks only when you open this window.",
-                     juce::dontSendNotification);
+    privacy.setText (words::updatePanel::labels::phaziteThenAsksIts, juce::dontSendNotification);
     privacy.setJustificationType (juce::Justification::topLeft);
     privacy.setFont (juce::FontOptions (TextSize::small));
 
@@ -57,7 +56,7 @@ UpdatePanel::UpdatePanel (Updates& u, std::function<void()> installUpdate)
         (found.has_value() ? found->notes : updates.getSource().releasesPage).launchInDefaultBrowser();
     };
 
-    checkAtStart.setTooltip ("Off until you turn it on: Phazite asks for nothing on the internet unless you do");
+    checkAtStart.setTooltip (words::updatePanel::tooltips::offUntilYouTurn);
     checkAtStart.onClick = [this] { updates.setChecksAtStart (checkAtStart.getToggleState()); };
 
     for (auto* component :
@@ -79,61 +78,58 @@ void UpdatePanel::refresh()
 {
     const auto state = updates.getState();
     const auto found = updates.getAvailable();
-    const auto version = found.has_value() ? juce::String (appName) + " " + found->version : juce::String();
+    namespace says = words::updatePanel::status;
+    namespace steps = words::updatePanel::steps;
+    const std::string_view app (appName);
+    const auto version = found.has_value() ? found->version : juce::String();
     const auto canInstall = found.has_value() && ! found->installer.isEmpty(); // Windows: elsewhere, the release's page
     juce::String said, step;
 
     switch (state)
     {
         case State::checking:
-            said = "Asking Phazite's releases on GitHub for the latest version...";
-            step = "Cancel";
+            said = juce::String (says::checking);
+            step = juce::String (steps::cancel);
             break;
 
         case State::upToDate:
         {
             const auto latest = updates.getLatestVersion();
             said = Updates::compareVersions (updates.getRunningVersion(), latest) > 0
-                       ? "This Phazite is newer than its latest release, " + latest + "."
-                       : juce::String (appName) + " " + updates.getRunningVersion() + " is the latest version.";
-            step = "Check Again";
+                       ? juce::String (says::newer (latest))
+                       : juce::String (says::latest (app, updates.getRunningVersion()));
+            step = juce::String (steps::checkAgain);
             break;
         }
 
         case State::available:
-            said = canInstall ? version
-                                    + " is out. Download and Install downloads its installer and checks that its SHA-256 is the "
-                                      "release's; Phazite then closes, asking to save first, installs it and opens again."
-                              : version + " is out: its release's page has the download.";
-            step = canInstall ? "Download and Install" : "";
+            said = canInstall ? juce::String (says::available (app, version)) : juce::String (says::availableOnPage (app, version));
+            step = canInstall ? juce::String (steps::download) : juce::String();
             break;
 
         case State::downloading:
         {
             const auto size = found.has_value() ? found->size : (juce::int64) 0;
-            said = "Downloading " + version + ": " + describeSize ((juce::int64) (updates.getProgress() * (double) size)) + " of "
-                   + describeSize (size) + ".";
-            step = "Cancel";
+            said = juce::String (says::downloading (app, version, describeSize ((juce::int64) (updates.getProgress() * (double) size)),
+                                                    describeSize (size)));
+            step = juce::String (steps::cancel);
             break;
         }
 
         case State::ready:
-            said = version
-                   + " is downloaded, and its SHA-256 is the release's. Install and Restart closes Phazite, asking to save "
-                     "first, installs it and opens it again.";
-            step = "Install and Restart";
+            said = juce::String (says::ready (app, version));
+            step = juce::String (steps::install);
             break;
 
         case State::failed:
             said = updates.getError();
-            step = updates.canCheckSource() ? "Try Again" : "";
+            step = updates.canCheckSource() ? juce::String (steps::tryAgain) : juce::String();
             break;
 
         case State::idle:
         default:
-            said = updates.canCheckSource() ? "Phazite hasn't looked for a newer version yet."
-                                            : "This build of Phazite can't check for updates: its releases page lists them.";
-            step = updates.canCheckSource() ? "Check Now" : "";
+            said = updates.canCheckSource() ? juce::String (says::notYet) : juce::String (says::cantCheck);
+            step = updates.canCheckSource() ? juce::String (steps::checkNow) : juce::String();
             break;
     }
 
@@ -143,10 +139,10 @@ void UpdatePanel::refresh()
     progressBar.setVisible (state == State::downloading);
     action.setButtonText (step);
     action.setVisible (step.isNotEmpty());
-    action.setTooltip (step == "Install and Restart" ? "Closes Phazite, asking to save first, and installs the update" : juce::String());
-    release.setButtonText (found.has_value() ? "Release Notes" : "All Releases");
-    release.setTooltip (found.has_value() ? "Opens the release's page in the browser"
-                                          : "Opens the list of Phazite's releases in the browser");
+    action.setTooltip (state == State::ready ? juce::String (words::updatePanel::installTip) : juce::String());
+    release.setButtonText (found.has_value() ? words::updatePanel::buttons::releaseNotes : words::updatePanel::buttons::allReleases);
+    release.setTooltip (found.has_value() ? words::updatePanel::tooltips::opensTheReleasesPage
+                                          : words::updatePanel::tooltips::opensTheListOf);
     checkAtStart.setToggleState (updates.checksAtStart(), juce::dontSendNotification);
 }
 

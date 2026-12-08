@@ -8,26 +8,34 @@
 
 #include <cmath>
 
+#include <PhaziteText/ui-browser.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::browser;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     constexpr int detailsHeight = 18;
 
-    const juce::String separator { juce::CharPointer_UTF8 (" \xc2\xb7 ") };
+    const juce::String separator { words::soundView::separator };
 
     // A second or less to the hundredth, as a one-shot's length matters to it; minutes and seconds past a minute.
     juce::String describeSeconds (double seconds)
     {
-        return seconds < 60.0 ? juce::String (seconds, seconds < 10.0 ? 2 : 1) + " s" : formatDuration (seconds);
+        return seconds < 60.0 ? juce::String (units::seconds (juce::String (seconds, seconds < 10.0 ? 2 : 1))) : formatDuration (seconds);
     }
 
     juce::String describeFormat (double sampleRate, int bits, int channels)
     {
-        const auto layout = channels == 1   ? juce::String ("mono")
-                            : channels == 2 ? juce::String ("stereo")
-                                            : juce::String (channels) + " channels";
-        return formatSampleRate (sampleRate) + ", " + (bits > 0 ? juce::String (bits) + "-bit " : juce::String()) + layout;
+        namespace said = words::soundView;
+        const auto layout = channels == 1   ? juce::String (said::layouts::mono)
+                            : channels == 2 ? juce::String (said::layouts::stereo)
+                                            : juce::String (said::layouts::many (channels));
+        return bits > 0 ? juce::String (said::format::withBits (formatSampleRate (sampleRate), bits, layout))
+                        : juce::String (said::format::plain (formatSampleRate (sampleRate), layout));
     }
 
     // A loop's tempo from its tags ("120 BPM"), as the library found it in its name.
@@ -48,17 +56,17 @@ namespace
         if (std::abs (bars - std::round (bars)) < 0.05 && bars >= 0.95)
         {
             const auto whole = roundToWhole<int> (bars); // a file's length, as its header says it
-            return juce::String (whole) + (whole == 1 ? " bar" : " bars");
+            return units::beats::bars (whole);
         }
 
-        return juce::String (beats, 1) + " beats";
+        return units::beats::decimal (juce::String (beats, 1));
     }
 } // namespace
 
 SoundView::SoundView()
 {
-    setTitle ("Sound");
-    setDescription ("The selected sound's waveform, and what it is: a loop or a one-shot, how long it lasts and its format");
+    setTitle (words::soundView::titles::sound);
+    setDescription (words::soundView::descriptions::theSelectedSoundsWaveform);
     formats.registerBasicFormats();
     thumbnail.addChangeListener (this);
 }
@@ -91,17 +99,17 @@ void SoundView::show (const std::optional<LibraryItem>& item)
 
         if (item->tags.contains ("Loop"))
         {
-            parts.add ("Loop");
+            parts.add (words::soundView::texts::loop);
 
             if (const auto tempo = getTaggedTempo (*item); tempo.has_value() && *tempo > 0.0)
             {
-                parts.add (juce::String (juce::roundToInt (*tempo)) + " BPM");
+                parts.add (units::tempo (juce::roundToInt (*tempo)));
                 parts.add (describeBeats (seconds * *tempo / 60.0));
             }
         }
         else
         {
-            parts.add ("One-shot");
+            parts.add (words::soundView::texts::oneShot);
         }
 
         parts.add (describeSeconds (seconds));
@@ -109,7 +117,7 @@ void SoundView::show (const std::optional<LibraryItem>& item)
         details = parts.joinIntoString (separator);
     }
 
-    setDescription (details.isNotEmpty() ? details : juce::String ("No sound selected"));
+    setDescription (details.isNotEmpty() ? details : juce::String (words::soundView::texts::noSoundSelected));
     repaint();
 }
 

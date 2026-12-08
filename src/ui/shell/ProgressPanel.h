@@ -53,7 +53,7 @@ private:
     double progress = 0.0; // what the progress bar shows
     juce::Label title;
     juce::ProgressBar progressBar { progress };
-    juce::TextButton cancelButton { "Cancel" }, goOnButton;
+    juce::TextButton cancelButton, goOnButton;
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool isKeyDown) override;
     juce::String shownWait; // what the bar says of a plug-in the render waits for (showWait())

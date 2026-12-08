@@ -52,7 +52,8 @@ public:
     ~Browser() override;
 
     // Saving presets of the selected device and the selected track (model/presets/PresetModel.h), each in a dialog that
-    // starts in its folder of the presets: "device.savePreset" and "track.savePreset".
+    // starts in its folder of the presets: "device.savePreset" and "track.savePreset". The registry's "browser.getMore"
+    // names the row that opens Get More Plug-ins.
     void addCommands (CommandRegistry&);
     bool canSaveDevicePreset() const;
     bool canSaveTrackPreset() const;
@@ -198,11 +199,12 @@ private:
     SoundPack& soundPack;
     Settings& settings;
     const ProjectContext& projectContext;
-    BrowserModel model;                        // what the tree shows
-    bool soundPackInstalled = false;           // when the tree last showed it
-    std::optional<SoundPack::State> packState; // the download's, as last told
+    const CommandRegistry* commandRegistry = nullptr; // addCommands()'s
+    BrowserModel model;                               // what the tree shows
+    bool soundPackInstalled = false;                  // when the tree last showed it
+    std::optional<SoundPack::State> packState;        // the download's, as last told
 
-    ViewTitle title { "Browser" };
+    ViewTitle title;
     SearchField searchField;
     FilterBar filterBar;
     BrowserFilters filters;
@@ -234,8 +236,8 @@ private:
     std::unique_ptr<TreeHover> treeHover;
     int hoveredRow = -1; // its number in the tree
     bool pointerOverTree = false, keysMovedSelection = false;
-    IconButton previewButton { "Preview sounds when selected", Icon::preview };
-    Fader volumeFader { Fader::Direction::horizontal, "Preview volume", decibelsToFaderPosition (-6.0f) };
+    IconButton previewButton;
+    Fader volumeFader;
     std::unique_ptr<juce::FileChooser> folderChooser, presetChooser;
     SoundView soundView;             // under the tree: the sound selected
     juce::Rectangle<int> statusArea; // under it: what plays
@@ -395,7 +397,7 @@ juce::PopupMenu makeDevicePresetMenu (const Library&, const juce::String& folder
 using KnownPresetRows = std::function<std::optional<std::optional<std::vector<LibraryItem>>> (const juce::Array<juce::File>& folders)>;
 juce::PopupMenu makeDevicePresetMenu (const Library&, const KnownPresetRows& rows, const juce::String& folderName,
                                       const juce::String& deviceName, std::function<void (const juce::File&)> load);
-inline constexpr const char* readingPresetsText = "Reading the presets...";
+juce::String getReadingPresetsText(); // what a device's presets menu says while it reads them
 
 // Asks where to save a preset, in a dialog that starts in a folder of the user's presets (made if it isn't there), with
 // the name of what the preset holds. Calls save with the file chosen, with the presets' extension, unless the dialog is

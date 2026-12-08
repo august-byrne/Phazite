@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CataloguePage.h"
+#include "text/Text.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <cmath>
 
+#include <PhaziteText/ui-browser.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace said = ::phazite::text::ui::browser::cataloguePage;
+
 namespace
 {
     using Kind = CatalogueEntry::Kind;
@@ -15,33 +21,31 @@ namespace
     // Every word the page shows, in one place.
     namespace words
     {
-        constexpr const char* title = "Get More Plug-ins";
-        constexpr const char* sources = "Phazite downloads each from its maker's release on GitHub and checks that it is exactly the "
-                                        "file listed here; these are other people's programs under their own licences.";
-        constexpr const char* filter = "Filter by name, maker or what it does";
-        constexpr const char* filterDescription = "Shows only the plug-ins whose name, maker or description has each word typed";
-        constexpr const char* noMatch = "No plug-in here matches the filter.";
-        constexpr const char* install = "Install";
-        constexpr const char* update = "Update";
-        constexpr const char* remove = "Remove";
-        constexpr const char* cancel = "Cancel";
-        constexpr const char* installing = "Installing...";
-        constexpr const char* removing = "Removing...";
-        constexpr const char* openPage = "Open Its Page";
-        constexpr const char* fromItsPage = "Installed by its maker's own installer";
-        constexpr const char* notHere = "No download for this computer";
-        constexpr const char* licenceTip = "Opens the text of its licence in the browser";
+        constexpr text::Text title = said::title;
+        constexpr text::Text sources = said::sources;
+        constexpr text::Text filter = said::filter;
+        constexpr text::Text filterDescription = said::filterDescription;
+        constexpr text::Text noMatch = said::noMatch;
+        constexpr text::Text install = said::install;
+        constexpr text::Text update = said::update;
+        constexpr text::Text remove = said::remove;
+        constexpr text::Text installing = said::installing;
+        constexpr text::Text removing = said::removing;
+        constexpr text::Text openPage = said::openPage;
+        constexpr text::Text fromItsPage = said::fromItsPage;
+        constexpr text::Text notHere = said::notHere;
+        constexpr text::Text licenceTip = said::licenceTip;
 
         juce::String heading (Category category)
         {
             switch (category)
             {
                 case Category::instrument:
-                    return "Instruments";
+                    return said::headings::instruments;
                 case Category::effect:
-                    return "Effects";
+                    return said::headings::effects;
                 case Category::tool:
-                    return "Tools";
+                    return said::headings::tools;
             }
 
             return {};
@@ -49,54 +53,49 @@ namespace
 
         juce::String byline (const CatalogueEntry& entry)
         {
-            return "by " + entry.maker + (entry.version.isNotEmpty() ? ", version " + entry.version : juce::String());
+            return entry.version.isNotEmpty() ? juce::String (said::entries::bylineWithVersion (entry.maker, entry.version))
+                                              : juce::String (said::entries::byline (entry.maker));
         }
 
         juce::String installTip (const CatalogueEntry& entry, juce::int64 size)
         {
-            return "Downloads " + entry.name + " (" + juce::File::descriptionOfSizeInBytes (size)
-                   + ") from its maker's release and installs it for Phazite";
+            return said::entries::installTip (entry.name, juce::File::descriptionOfSizeInBytes (size));
         }
 
         juce::String updateTip (const CatalogueEntry& entry, const juce::String& installed)
         {
-            return "Installs " + entry.name + " " + entry.version + " in place of " + installed;
+            return said::entries::updateTip (entry.name, entry.version, installed);
         }
 
         juce::String removeTip (const CatalogueEntry& entry)
         {
-            return "Sends " + entry.name + " to the recycle bin";
+            return said::entries::removeTip (entry.name);
         }
 
         juce::String cancelTip (const CatalogueEntry& entry)
         {
-            return "Stops downloading " + entry.name;
+            return said::entries::cancelTip (entry.name);
         }
 
         juce::String licenceTitle (const CatalogueEntry& entry)
         {
-            return "Licence of " + entry.name + ": " + entry.licence;
+            return said::entries::licenceTitle (entry.name, entry.licence);
         }
 
         juce::String pageTip (const CatalogueEntry& entry)
         {
-            return "Opens " + entry.name + "'s page in the browser";
+            return said::entries::pageTip (entry.name);
         }
 
         juce::String cancelShare (double progress)
         {
-            return juce::String (cancel) + " (" + juce::String (juce::roundToInt (progress * 100.0)) + "%)";
+            return said::entries::cancelShare (::phazite::text::units::percent (juce::roundToInt (progress * 100.0)));
         }
 
         juce::String footer (const juce::File& folder, int leftOut)
         {
-            auto text = "Installed in " + folder.getFullPathName() + ", which Scan for Plug-ins always looks in.";
-
-            if (leftOut > 0)
-                text << " " << leftOut << (leftOut == 1 ? " entry" : " entries") << " of the catalogue couldn't be read and "
-                     << (leftOut == 1 ? "isn't" : "aren't") << " listed.";
-
-            return text;
+            return leftOut > 0 ? juce::String (said::footerWithLeftOut (leftOut, folder.getFullPathName()))
+                               : juce::String (said::footer (folder.getFullPathName()));
         }
     } // namespace words
 
@@ -172,9 +171,9 @@ public:
         note.setText (entry.note, juce::dontSendNotification);
 
         const auto* archive = entry.findArchive (page.installs.getPlatform());
-        details.setText (entry.kind == Kind::link ? words::fromItsPage
+        details.setText (entry.kind == Kind::link ? juce::String (words::fromItsPage)
                          : archive != nullptr     ? juce::File::descriptionOfSizeInBytes (archive->size)
-                                                  : words::notHere,
+                                                  : juce::String (words::notHere),
                          juce::dontSendNotification);
 
         licence.setButtonText (entry.licence);
@@ -219,7 +218,7 @@ public:
         }
         else if (mine)
         {
-            word = work == Work::removing ? words::removing : words::installing;
+            word = work == Work::removing ? juce::String (words::removing) : juce::String (words::installing);
             enabled = false;
         }
         else if (installed.has_value() && (installed->version != entry.version || installed->sha256 != archive->sha256))
@@ -242,7 +241,7 @@ public:
         }
 
         action.setButtonText (word);
-        action.setTitle (word + " " + entry.name);
+        action.setTitle (said::entries::actionTitle (word, entry.name));
         action.setTooltip (tip);
         action.setEnabled (enabled);
 
@@ -350,7 +349,7 @@ private:
 };
 
 //==============================================================================
-const char* CataloguePage::getSourcesSentence()
+juce::String CataloguePage::getSourcesSentence()
 {
     return words::sources;
 }

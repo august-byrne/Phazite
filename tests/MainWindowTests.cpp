@@ -47,6 +47,7 @@
 #include "ui/input/Keymap.h"
 #include "ui/input/KeymapStore.h"
 #include "ui/shell/ExportPanel.h"
+#include "ui/shell/Lessons.h"
 #include "ui/shell/ProgressPanel.h"
 #include "ui/shell/SettingsPanel.h"
 #include "ui/theme/LookAndFeel.h"
@@ -1775,4 +1776,29 @@ TEST_CASE ("A scan for plug-ins looks in the catalogue's plug-ins' folder too, p
     phazite::keepScanFolder (settingsFile, *vst3, folder);
     CHECK (countOf (folder) == 1);
     CHECK (countOf (theirs) == 1);
+}
+
+TEST_CASE ("Every command a lesson's step runs is one the app registers, so that no step shows a command's ID")
+{
+    // A step's "{run:<id>}" becomes how to run that command; one the app doesn't have shows the mark itself.
+    MainScreen screen;
+    auto marks = 0;
+
+    for (const auto& lesson : phazite::ui::Lessons::getAll())
+    {
+        for (const auto& step : lesson.steps)
+        {
+            const juce::String said (step.text);
+
+            for (auto from = said.indexOf ("{run:"); from >= 0; from = said.indexOf (from + 1, "{run:"))
+            {
+                const auto id = said.substring (from + 5, said.indexOf (from, "}"));
+                INFO (juce::String (lesson.id).toStdString() << ": " << id.toStdString());
+                CHECK (screen.registry.find (id) != nullptr);
+                ++marks;
+            }
+        }
+    }
+
+    CHECK (marks > 0);
 }

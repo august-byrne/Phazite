@@ -16,21 +16,21 @@
 #include <utility>
 #include <vector>
 
+#include <PhaziteText/ui-shell.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     // 44100 as "44.1 kHz", 48000 as "48 kHz".
     juce::String formatSampleRate (double rate)
     {
         const auto kilohertz = rate / 1000.0;
-        return juce::String (kilohertz, juce::approximatelyEqual (kilohertz, std::round (kilohertz)) ? 0 : 1) + " kHz";
-    }
-
-    // "1 clip", "3 clips".
-    juce::String count (size_t number, const juce::String& one, const juce::String& many)
-    {
-        return juce::String ((juce::int64) number) + " " + (number == 1 ? one : many);
+        return units::kilohertz (juce::String (kilohertz, juce::approximatelyEqual (kilohertz, std::round (kilohertz)) ? 0 : 1));
     }
 
     // What is selected, in a few words: a time range by its bars ("Bars 5 to 8"); else notes, automation points, devices,
@@ -45,25 +45,28 @@ namespace
             const auto beats = range.getRange();
             const auto first = getBarAt (context, beats.getStart()) + 1;
             const auto last = std::max (first, getBarAt (context, beats.getEnd() - BeatDuration::fromBeats (1.0e-6)) + 1);
-            return first == last ? "Bar " + juce::String (first) : "Bars " + juce::String (first) + " to " + juce::String (last);
+            return first == last ? juce::String (words::statusBar::range::oneBar (first))
+                                 : juce::String (words::statusBar::range::bars (first, last));
         }
+
+        namespace counted = words::statusBar::counted;
 
         const auto& selection = context.getSongSelection();
 
         if (const auto notes = selection.getNotes(); ! notes.empty())
-            return count (notes.size(), "note", "notes");
+            return counted::notes (notes.size());
 
         if (const auto points = selection.getSelectedAutomationPoints(); ! points.indices.empty())
-            return count (points.indices.size(), "point", "points");
+            return counted::points (points.indices.size());
 
         if (const auto devices = selection.getDevices(); ! devices.empty())
-            return count (devices.size(), "device", "devices");
+            return counted::devices (devices.size());
 
         if (const auto clips = selection.getClips(); ! clips.empty())
-            return count (clips.size(), "clip", "clips");
+            return counted::clips (clips.size());
 
         if (const auto sections = selection.getSections(); ! sections.empty())
-            return count (sections.size(), "section", "sections");
+            return counted::sections (sections.size());
 
         if (const auto tracks = selection.getTracks(); ! tracks.empty())
         {
@@ -71,7 +74,7 @@ namespace
                 if (const auto channel = getChannel (context, tracks.front()))
                     return channel->name;
 
-            return count (tracks.size(), "track", "tracks");
+            return counted::tracks (tracks.size());
         }
 
         return {};
@@ -81,11 +84,8 @@ namespace
     juce::String formatMilliseconds (double seconds)
     {
         const auto milliseconds = seconds * 1000.0;
-        return (milliseconds < 10.0 ? juce::String (milliseconds, 1) : juce::String (juce::roundToInt (milliseconds))) + " ms";
+        return units::milliseconds (milliseconds < 10.0 ? juce::String (milliseconds, 1) : juce::String (juce::roundToInt (milliseconds)));
     }
-
-    const juce::String separator = juce::String::fromUTF8 (" \xc2\xb7 "); // " · "
-    const juce::String arrow = juce::String::fromUTF8 (" \xe2\x86\x92 "); // " → "
 } // namespace
 
 //==============================================================================
@@ -239,37 +239,35 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
       engine (e),
       commands (bridge),
       context (c),
-      saveItem (std::make_unique<Item> ("Saved")),
-      branchItem (std::make_unique<Item> ("Branch")),
-      selectionItem (std::make_unique<Item> ("Selection")),
-      midiItem (std::make_unique<Item> ("MIDI")),
-      renderItem (std::make_unique<Item> ("Stretching")),
-      pluginsItem (std::make_unique<Item> ("Plug-ins loading")),
-      delayItem (std::make_unique<Item> ("Delay compensation")),
-      audioItem (std::make_unique<Item> ("Audio output")),
-      lowLatencyItem (std::make_unique<Item> ("Low latency")),
-      cpuItem (std::make_unique<Item> ("CPU"))
+      saveItem (std::make_unique<Item> (words::statusBar::texts::saved)),
+      branchItem (std::make_unique<Item> (words::statusBar::texts::branch)),
+      selectionItem (std::make_unique<Item> (words::statusBar::texts::selection)),
+      midiItem (std::make_unique<Item> (words::statusBar::texts::midi)),
+      renderItem (std::make_unique<Item> (words::statusBar::texts::stretching)),
+      pluginsItem (std::make_unique<Item> (words::statusBar::texts::plugInsLoading)),
+      delayItem (std::make_unique<Item> (words::statusBar::texts::delayCompensation)),
+      audioItem (std::make_unique<Item> (words::statusBar::texts::audioOutput)),
+      lowLatencyItem (std::make_unique<Item> (words::statusBar::texts::lowLatency)),
+      cpuItem (std::make_unique<Item> (words::statusBar::texts::cpu))
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Status bar");
+    setTitle (words::statusBar::titles::statusBar);
     saveItem->onClick = [this] { commands.invoke ("project.save"); };
     branchItem->onClick = [this] { commands.invoke ("version.pickBranch"); };
     midiItem->onClick = [this] { commands.invoke ("options.midiSettings"); };
     delayItem->onClick = [this] { commands.invoke ("options.audioSettings"); };
     audioItem->onClick = [this] { commands.invoke ("options.audioSettings"); };
     lowLatencyItem->setIcon (Icon::lowLatency);
-    lowLatencyItem->show ("Low latency", Item::Emphasis::quiet);
+    lowLatencyItem->show (words::statusBar::texts::lowLatency, Item::Emphasis::quiet);
     lowLatencyItem->onClick = [this]
     {
         commands.invoke ("transport.lowLatency");
         showLowLatency();
     };
-    selectionItem->setTooltip ("What is selected in the song: what Delete, Duplicate, the arrow keys and the other edits act on");
-    renderItem->setTooltip ("Audio clips that follow the tempo, or are pitched or reversed, are being made again in the background "
-                            "after a change: each one is silent until it is ready");
-    pluginsItem->setTooltip ("This project's plug-ins are still loading. Each plays once it has loaded, and is silent meanwhile.");
-    cpuItem->setTooltip ("How much of the time available for each audio block the engine uses. Near 100%, the sound breaks up: "
-                         "freeze tracks, or choose a larger buffer in the audio settings");
+    selectionItem->setTooltip (words::statusBar::tooltips::whatIsSelectedIn);
+    renderItem->setTooltip (words::statusBar::tooltips::audioClipsThatFollow);
+    pluginsItem->setTooltip (words::statusBar::tooltips::thisProjectsPlugIns);
+    cpuItem->setTooltip (words::statusBar::tooltips::howMuchOfThe);
 
     addAndMakeVisible (hintBar);
 
@@ -296,13 +294,9 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
 void StatusBar::refreshTooltips()
 {
     const auto on = engine.isLowLatency();
-    lowLatencyItem->setTooltip (withShortcut (commands,
-                                              juce::String ("Low latency, ") + (on ? "on" : "off")
-                                                  + ": while on, what you play has no delay to wait for. Devices that look ahead "
-                                                    "are bypassed, delay compensation is off and the buffer shrinks. Turn it on "
-                                                    "to play or record, off to mix. Click to turn it "
-                                                  + (on ? "off" : "on"),
-                                              "transport.lowLatency"));
+    lowLatencyItem->setTooltip (withShortcut (
+        commands, on ? juce::String (words::statusBar::lowLatency::tipOn) : juce::String (words::statusBar::lowLatency::tipOff),
+        "transport.lowLatency"));
 }
 
 void StatusBar::showLowLatency()
@@ -318,7 +312,7 @@ void StatusBar::showLowLatency()
         return;
 
     lowLatencyItem->setToggleState (on, juce::dontSendNotification);
-    lowLatencyItem->setTitle (juce::String ("Low latency: ") + (on ? "on" : "off"));
+    lowLatencyItem->setTitle (on ? words::statusBar::lowLatency::titleOn : words::statusBar::lowLatency::titleOff);
     refreshTooltips();
     lowLatencyItem->repaint();
 }
@@ -353,43 +347,46 @@ void StatusBar::showSaveState (SaveState state, std::optional<juce::Time> lastAu
 
     if (autosaveFailed && (state == SaveState::unsaved || state == SaveState::neverSaved))
     {
-        saveItem->show ("Autosave failed", Emphasis::warning);
-        saveItem->setTooltip (withShortcut (commands,
-                                            "Phazite couldn't save your changes automatically, several times in a row: click to save the "
-                                            "project, and check that its folder can be written to",
-                                            "project.save"));
+        saveItem->show (words::statusBar::texts::autosaveFailed, Emphasis::warning);
+        saveItem->setTooltip (withShortcut (commands, words::statusBar::texts::phaziteCouldntSaveYour, "project.save"));
         resized();
         return;
     }
 
     // How long ago the changes were autosaved, in whole minutes, which the window brings up to date once a second.
-    juce::String autosaved, autosavedTip;
+    namespace said = words::statusBar::save;
+    juce::String autosaved;
 
     if (lastAutosave.has_value())
     {
+        namespace when = words::statusBar::autosavedWhen;
         const auto minutes = (int) (juce::Time::getCurrentTime() - *lastAutosave).inMinutes();
-        autosaved = juce::String::fromUTF8 (" \xc2\xb7 autosaved ")
-                    + (minutes < 1    ? juce::String ("just now")
-                       : minutes < 60 ? juce::String (minutes) + " min ago"
-                                      : juce::String ("over an hour ago"));
-        autosavedTip = ". Autosaved: if Phazite closes without saving, it offers the changes back when it starts again";
+        autosaved = minutes < 1    ? juce::String (when::justNow)
+                    : minutes < 60 ? juce::String (when::minutes (minutes))
+                                   : juce::String (when::overAnHour);
     }
 
     switch (state)
     {
         case SaveState::saved:
-            saveItem->show ("Saved", Emphasis::quiet);
-            saveItem->setTooltip ("Every change is saved");
+            saveItem->show (words::statusBar::texts::saved, Emphasis::quiet);
+            saveItem->setTooltip (words::statusBar::tooltips::everyChangeIsSaved);
             break;
         case SaveState::unsaved:
-            saveItem->show ("Unsaved changes" + autosaved, Emphasis::normal);
+            saveItem->show (autosaved.isEmpty() ? juce::String (words::statusBar::texts::unsavedChanges)
+                                                : juce::String (said::unsavedAutosaved (autosaved)),
+                            Emphasis::normal);
             saveItem->setTooltip (
-                withShortcut (commands, "Changes since the project was last saved: click to save them" + autosavedTip, "project.save"));
+                withShortcut (commands, autosaved.isEmpty() ? juce::String (said::unsavedTip) : juce::String (said::unsavedTipAutosaved),
+                              "project.save"));
             break;
         case SaveState::neverSaved:
-            saveItem->show (juce::String ("Not saved yet") + autosaved, Emphasis::normal);
+            saveItem->show (autosaved.isEmpty() ? juce::String (words::statusBar::texts::notSavedYet)
+                                                : juce::String (said::neverSavedAutosaved (autosaved)),
+                            Emphasis::normal);
             saveItem->setTooltip (withShortcut (
-                commands, "The project has never been saved: click to choose its name and where it goes" + autosavedTip, "project.save"));
+                commands, autosaved.isEmpty() ? juce::String (said::neverSavedTip) : juce::String (said::neverSavedTipAutosaved),
+                "project.save"));
             break;
         case SaveState::none:
         default:
@@ -405,25 +402,27 @@ void StatusBar::showAudioOutput (const EngineContext::AudioOutput& output)
 
     if (! output.isOpen)
     {
-        audioItem->show ("No audio output", Emphasis::warning);
-        audioItem->setTooltip ("Nothing can be heard: click to choose an audio output in the audio settings");
+        audioItem->show (words::statusBar::texts::noAudioOutput, Emphasis::warning);
+        audioItem->setTooltip (words::statusBar::tooltips::nothingCanBeHeard);
     }
     else
     {
         // "48 kHz · 10 ms": how late what is played comes out of the device, as its driver reports, Bluetooth's own delay
         // on top.
-        const auto delay = juce::String (juce::roundToInt (output.latencySeconds * 1000.0)) + " ms";
-        auto text = formatSampleRate (output.sampleRate) + separator + delay;
+        namespace said = words::statusBar::output;
+        const auto delay = juce::String (units::milliseconds (juce::roundToInt (output.latencySeconds * 1000.0)));
+        const auto rate = formatSampleRate (output.sampleRate);
 
         if (output.isBluetooth)
-            text << separator << "Bluetooth";
-
-        audioItem->show (text, output.isBluetooth ? Emphasis::warning : Emphasis::quiet);
-        audioItem->setTooltip (
-            output.name + " (" + output.type + "), " + juce::String (output.bufferSamples) + " samples a block: what is played comes out "
-            + delay + " later"
-            + (output.isBluetooth ? ", and Bluetooth adds about 200 ms more. Wired headphones or speakers play in time" : juce::String())
-            + ". Click for the audio settings");
+        {
+            audioItem->show (said::shownBluetooth (rate, delay), Emphasis::warning);
+            audioItem->setTooltip (said::tipBluetooth (output.bufferSamples, output.name, output.type, delay));
+        }
+        else
+        {
+            audioItem->show (said::shown (rate, delay), Emphasis::quiet);
+            audioItem->setTooltip (said::tip (output.bufferSamples, output.name, output.type, delay));
+        }
     }
 
     resized();
@@ -444,16 +443,16 @@ void StatusBar::showBranch()
     {
         const auto changed = hasChangesSinceLastVersion (context);
         const auto looking = describeOpenVersion (context);
-        branchItem->show (branch->name + (changed ? "*" : "") + (looking.isNotEmpty() ? juce::String (" - ") + looking : juce::String()),
-                          looking.isNotEmpty() ? Item::Emphasis::normal : Item::Emphasis::quiet);
+        namespace said = words::statusBar::branch;
+        const auto shown = looking.isNotEmpty() ? juce::String (changed ? said::changedLooking (branch->name, looking)
+                                                                        : said::looking (branch->name, looking))
+                           : changed            ? juce::String (said::changed (branch->name))
+                                                : branch->name;
+        branchItem->show (shown, looking.isNotEmpty() ? Item::Emphasis::normal : Item::Emphasis::quiet);
         branchItem->setTooltip (
             looking.isNotEmpty()
-                ? withShortcut (commands, looking + " in place of the song: A/B, or Back to Now in the Versions view, brings the song back",
-                                "version.compare")
-                : withShortcut (commands,
-                                juce::String ("The branch the song is on") + (changed ? ", with changes since its last version (*)" : "")
-                                    + ": click to switch to another, or to create one",
-                                "version.pickBranch"));
+                ? withShortcut (commands, said::lookingTip (looking), "version.compare")
+                : withShortcut (commands, changed ? juce::String (said::changedTip) : juce::String (said::tip), "version.pickBranch"));
     }
 
     if (wasVisible != branchItem->isVisible() || oldWidth != branchItem->getPreferredWidth())
@@ -483,16 +482,13 @@ void StatusBar::showMidi()
 
     if (channel.has_value())
     {
-        midiItem->show ("MIDI" + arrow + channel->name, Item::Emphasis::quiet);
-        midiItem->setTooltip ("What you play on a MIDI keyboard or the computer keyboard goes to " + channel->name
-                              + ", and records onto it. Select another track with an instrument to play that one. Click for the MIDI "
-                                "settings");
+        midiItem->show (words::statusBar::midi::toTrack (channel->name), Item::Emphasis::quiet);
+        midiItem->setTooltip (words::statusBar::midi::toTrackTip (channel->name));
     }
     else
     {
-        midiItem->show ("MIDI" + arrow + "no track", Item::Emphasis::quiet);
-        midiItem->setTooltip ("No track has an instrument, so what you play on a MIDI keyboard or the computer keyboard isn't heard: "
-                              "give a track an instrument. Click for the MIDI settings");
+        midiItem->show (words::statusBar::midi::noTrack, Item::Emphasis::quiet);
+        midiItem->setTooltip (words::statusBar::midi::noTrackTip);
     }
 
     if (wasVisible != midiItem->isVisible() || oldWidth != midiItem->getPreferredWidth())
@@ -510,9 +506,9 @@ void StatusBar::showRenders()
     if (progress.renders > 0)
     {
         const auto percent = juce::roundToInt (progress.done * 100.0);
-        renderItem->show ("Stretching " + count ((size_t) progress.renders, "clip", "clips"), Item::Emphasis::normal);
+        renderItem->show (words::statusBar::renders::shown (progress.renders), Item::Emphasis::normal);
         renderItem->showProgress (percent / 100.0);
-        renderItem->setTitle (renderItem->getButtonText() + ", " + juce::String (percent) + "%");
+        renderItem->setTitle (words::statusBar::renders::title (renderItem->getButtonText(), units::percent (percent)));
     }
     else
     {
@@ -533,7 +529,7 @@ void StatusBar::showPluginsLoading()
     pluginsItem->setVisible (loading > 0);
 
     if (loading > 0)
-        pluginsItem->show ("Loading " + count ((size_t) loading, "plug-in", "plug-ins"), Item::Emphasis::normal);
+        pluginsItem->show (words::statusBar::pluginsLoading (loading), Item::Emphasis::normal);
 
     if (wasVisible != pluginsItem->isVisible() || oldWidth != pluginsItem->getPreferredWidth())
         resized();
@@ -557,13 +553,12 @@ void StatusBar::showDelay()
         juce::StringArray devices;
 
         for (const auto& [name, seconds] : compensation.devices)
-            devices.add (name + " (" + formatMilliseconds (seconds) + ")");
+            devices.add (words::statusBar::delay::lateDevice (name, formatMilliseconds (seconds)));
 
-        delayItem->show ("Delay comp. " + delay, Item::Emphasis::quiet);
-        delayItem->setTooltip ("The song plays " + delay + " late, so that every track lines up with the devices that look ahead"
-                               + (devices.isEmpty() ? juce::String() : ": " + devices.joinIntoString (", "))
-                               + ". What you play live comes out as late: turn on Low Latency, beside the CPU, while you play. "
-                                 "Click for the audio settings");
+        delayItem->show (words::statusBar::delay::shown (delay), Item::Emphasis::quiet);
+        delayItem->setTooltip (devices.isEmpty()
+                                   ? juce::String (words::statusBar::delay::tip (delay))
+                                   : juce::String (words::statusBar::delay::tipWithDevices (delay, text::joinList (devices))));
     }
 
     if (wasVisible != delayItem->isVisible() || oldWidth != delayItem->getPreferredWidth())
@@ -665,7 +660,7 @@ void StatusBar::tick()
         return;
 
     shownCpu = percent;
-    cpuItem->show ("CPU " + juce::String (percent) + "%",
+    cpuItem->show (words::statusBar::cpu (units::percent (percent)),
                    percent >= Shell::busyCpuPercent ? Item::Emphasis::warning : Item::Emphasis::quiet);
 }
 
@@ -680,7 +675,7 @@ void StatusBar::resized()
     // The CPU as wide as it is at its widest, so that the others don't move as it changes. A little in from the window's sides,
     // as the panels' cards are.
     auto area = getLocalBounds().reduced (Shell::cardGap, 0);
-    cpuItem->setBounds (area.removeFromRight (cpuItem->getWidthFor ("CPU 100%")));
+    cpuItem->setBounds (area.removeFromRight (cpuItem->getWidthFor (words::statusBar::cpu (units::percent (100)))));
     lowLatencyItem->setBounds (area.removeFromRight (lowLatencyItem->getPreferredWidth()));
     audioItem->setBounds (area.removeFromRight (audioItem->getPreferredWidth()));
 

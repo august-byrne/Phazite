@@ -57,7 +57,8 @@ struct ShellLayout::PanelWindow : public juce::DocumentWindow,
 {
     PanelWindow (juce::Component& panel, const juce::Component& mainWindowContent, juce::Rectangle<int> bounds, KeyDispatcher& shortcuts,
                  ComputerKeyboard& keyboard, std::function<void()> onClose)
-        : juce::DocumentWindow (panel.getTitle() + " - Phazite", getPalette (panel).background, juce::DocumentWindow::allButtons),
+        : juce::DocumentWindow (words::shellLayout::windowTitle (panel.getTitle()), getPalette (panel).background,
+                                juce::DocumentWindow::allButtons),
           mainContent (mainWindowContent),
           close (std::move (onClose))
     {
@@ -109,7 +110,7 @@ LeftPanel::LeftPanel (juce::Component& browser, juce::Component& project, juce::
       projectView (project),
       versionsView (versions)
 {
-    setTitle ("Left panel");
+    setTitle (words::shellLayout::titles::leftPanel);
     addChildComponent (browserView);
     addChildComponent (projectView);
     addChildComponent (versionsView);

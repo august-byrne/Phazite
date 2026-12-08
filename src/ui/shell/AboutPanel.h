@@ -47,7 +47,7 @@ private:
     const std::vector<ThirdPartyNotice> notices;
     std::unique_ptr<juce::Drawable> logo;
     juce::Label name, version, copyright, legal, licencesHeading, trademarks;
-    juce::TextButton sourceButton { "Source Code" }, copyButton { "Copy Version" };
+    juce::TextButton sourceButton, copyButton;
     juce::ListBox list;
     juce::TextEditor text;
     int shown = -1;

@@ -70,14 +70,13 @@ private:
         }
     };
 
-    IconButton playButton { "Play", Icon::play }, captureButton { "Capture", Icon::capture }, loopButton { "Loop", Icon::loop },
-        keyboardButton { "Computer keyboard", Icon::keyboard };
-    OptionsButton recordButton { "Record", Icon::record }, metronomeButton { "Metronome", Icon::metronome };
+    IconButton playButton, captureButton, loopButton, keyboardButton;
+    OptionsButton recordButton, metronomeButton;
 
     // Record's and the metronome's options, which a right-click also opens: an arrow joined to each, as a split button's
     // (the owner's UX audit, 2026-11-12: nothing showed they were there), as Ableton Live has its metronome's pull-down
     // switch beside it.
-    JoinedButton recordMenuButton { "Record options", Icon::expanded }, metronomeMenuButton { "Metronome options", Icon::expanded };
+    JoinedButton recordMenuButton, metronomeMenuButton;
     NumberField tempoField;               // dragged, scrolled or typed, a drag being one undo step
     TempoHandle tempo;                    // the open project's, which owns those steps
     TempoStretchPanel tempoStretch;       // what a tempo change stretches, under the field while the tempo changes
@@ -102,8 +101,8 @@ private:
     double fieldValueAtDrag = 0.0;
     void updatePosition (std::optional<double> frameMilliseconds = {});
     bool isEditing (const NumberField&) const; // dragged or typed in: what it shows is what is being set
-    LevelMeter masterMeter { "Master level" };
-    Fader masterVolume { Fader::Direction::horizontal, "Master volume", decibelsToFaderPosition (0.0f) };
+    LevelMeter masterMeter;
+    Fader masterVolume;
     ParameterAttachment masterVolumeAttachment { masterVolume };
     int shownKeyboardState = -1;          // what the keyboard button shows, to update it only on changes
     juce::uint32 shownKeyboardLayout = 0; // and the layout its tooltip names the keys of (KeyboardLayout::getFingerprint())
@@ -112,7 +111,7 @@ private:
     // another the song again; lit while it is heard, or bounced to be; shown only while there is a version to compare with, so
     // that the bar has nothing on it that can't be used. And beside it what is heard ("Hearing: Verse 2"), or bounced to be,
     // while that isn't the song: nothing hidden.
-    juce::TextButton compareButton { "A/B" };
+    juce::TextButton compareButton;
     juce::Label hearing;
     void updateCompare();
 

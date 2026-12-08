@@ -2,8 +2,12 @@
 #include "CleanUpPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int buttonWidth = 96; // as the export window's
@@ -13,10 +17,12 @@ CleanUpPanel::CleanUpPanel (ProjectContext& c, Removal r)
     : context (c),
       removal (r),
       finder (c),
-      list ("Unused audio files", this)
+      list (words::cleanUpPanel::texts::unusedAudioFiles, this),
+      deleteButton (words::cleanUpPanel::controls::deleteFiles),
+      cancelButton (words::cleanUpPanel::controls::cancel)
 {
-    setTitle ("Clean Up Unused Audio");
-    title.setText ("Audio files no song of this project plays", juce::dontSendNotification);
+    setTitle (words::cleanUpPanel::titles::cleanUpUnusedAudio);
+    title.setText (words::cleanUpPanel::labels::audioFilesNoSong, juce::dontSendNotification);
     title.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
     summary.setFont (juce::FontOptions (TextSize::body));
     summary.setJustificationType (juce::Justification::topLeft);
@@ -24,9 +30,8 @@ CleanUpPanel::CleanUpPanel (ProjectContext& c, Removal r)
     list.setTitle (list.getName());
     list.setRowHeight (controlHeight);
     list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
-    list.setTooltip ("Files in the project's Audio and Generated folders that neither the song, nor its file as saved, nor a "
-                     "backup, nor a version, nor a branch plays. Click one to keep it");
-    deleteButton.setTooltip ("Moves the ticked files to the recycle bin");
+    list.setTooltip (words::cleanUpPanel::tooltips::filesInTheProjects);
+    deleteButton.setTooltip (words::cleanUpPanel::tooltips::movesTheTickedFiles);
     deleteButton.onClick = [this] { deleteTicked(); };
     cancelButton.onClick = [this] { close(); };
 
@@ -56,7 +61,9 @@ juce::String CleanUpPanel::describeFile (int row) const
         return {};
 
     const auto& file = files[(size_t) row];
-    return file.name + ", " + juce::File::descriptionOfSizeInBytes (file.size) + (ticked[(size_t) row] ? ", to delete" : ", kept");
+    namespace said = words::cleanUpPanel::rows;
+    const auto size = juce::File::descriptionOfSizeInBytes (file.size);
+    return ticked[(size_t) row] ? said::toDelete (file.name, size) : said::kept (file.name, size);
 }
 
 bool CleanUpPanel::isTicked (int row) const
@@ -92,27 +99,23 @@ void CleanUpPanel::refreshSummary()
     // file once saved in a version always is (model/project/UnusedAudio.h).
     const auto& found = finder.getFound();
     const auto why = getWhyNotCleanUpAudio (context);
-    const juce::String kept ("Files a version or an automatic save still plays are kept.");
+    namespace status = words::cleanUpPanel::status;
     juce::String said;
 
     if (finder.isDeleting())
-        said = "Deleting " + juce::String (count) + (count == 1 ? " file..." : " files...");
+        said = juce::String (status::deleting (count));
     else if (found.has_value() && ! found->unreadable.isEmpty())
-        said = "Phazite can't tell which audio files are unused now: " + found->unreadable.joinIntoString ("; ") + ". " + kept;
+        said = juce::String (status::unreadable (found->unreadable.joinIntoString ("; ")));
     else if (finder.isLooking() || (! found.has_value() && why.isEmpty()))
-        said = "Looking for the audio files nothing plays...";
+        said = juce::String (status::looking);
     else if (! found.has_value())
         said = why;
     else if (files.empty())
-        said = "No unused audio: the song, its saved files, its versions or its branches play every file in the project's Audio "
-               "and Generated folders. "
-               + kept;
+        said = juce::String (status::noneUnused);
     else
-        said = juce::String (count) + " of " + juce::String ((int) files.size()) + " ticked, taking "
-               + juce::File::descriptionOfSizeInBytes (size) + ". " + kept
-               + " Undo doesn't bring deleted files back; the recycle bin keeps them.";
+        said = juce::String (status::ticked (count, (int) files.size(), juce::File::descriptionOfSizeInBytes (size)));
 
-    summary.setText (done.isNotEmpty() ? done + " " + said : said, juce::dontSendNotification);
+    summary.setText (done.isNotEmpty() ? juce::String (status::then (done, said)) : said, juce::dontSendNotification);
     deleteButton.setEnabled (count > 0 && ! finder.isLooking() && ! finder.isDeleting() && why.isEmpty());
 }
 
@@ -131,12 +134,13 @@ void CleanUpPanel::deleteTicked()
 
 void CleanUpPanel::showDeleted (const UnusedAudioFinder::Deleted& deleted)
 {
-    const auto counted = juce::String (deleted.count) + (deleted.count == 1 ? " file" : " files");
-    const auto moved = removal == Removal::toRecycleBin ? "Moved " + counted + " to the recycle bin." : "Deleted " + counted + ".";
+    namespace status = words::cleanUpPanel::status;
+    const auto moved =
+        removal == Removal::toRecycleBin ? juce::String (status::moved (deleted.count)) : juce::String (status::deleted (deleted.count));
     done = deleted.count == 0 && deleted.refused.isNotEmpty() ? deleted.refused
-           : deleted.refused.isNotEmpty()                     ? moved + " " + deleted.refused
+           : deleted.refused.isNotEmpty()                     ? juce::String (status::then (moved, deleted.refused))
                                                               : moved;
-    cancelButton.setButtonText ("Close");
+    cancelButton.setButtonText (words::cleanUpPanel::buttons::close);
     files.clear();
     ticked.clear();
     list.updateContent();

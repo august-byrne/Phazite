@@ -55,6 +55,7 @@ namespace
     {
         std::vector<OpenRow> rows;
 
+        // not user text: the settings' element name for an open row, saved
         for (const auto* child : element.getChildWithTagNameIterator ("OPEN"))
         {
             const auto name = child->getStringAttribute ("id");
@@ -128,6 +129,7 @@ void OpenRows::keepOpenOf (const RowPath& folder, const juce::StringArray& names
 
 std::unique_ptr<juce::XmlElement> writeOpenRows (const OpenRows& open)
 {
+    // not user text: the settings' element name for an open row, saved
     auto root = std::make_unique<juce::XmlElement> ("OPEN");
     root->setAttribute ("id", "root");
     writeRows (*root, open.firstLevel);

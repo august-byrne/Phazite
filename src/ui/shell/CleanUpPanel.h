@@ -45,7 +45,7 @@ private:
     std::vector<bool> ticked;
     juce::Label title, summary;
     juce::ListBox list;
-    juce::TextButton deleteButton { "Delete" }, cancelButton { "Cancel" };
+    juce::TextButton deleteButton, cancelButton;
 
     void showFound();
     void deleteTicked();

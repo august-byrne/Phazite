@@ -4,11 +4,15 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 juce::String getLeftViewCommandID (LeftView view)
 {
-    return "view." + getLeftViewKey (view);
+    return "view." + getLeftViewKey (view); // not user text: the command's ID
 }
 
 juce::String getLeftViewName (LeftView view)
@@ -16,12 +20,12 @@ juce::String getLeftViewName (LeftView view)
     switch (view)
     {
         case LeftView::project:
-            return "Project";
+            return words::commands::view::project::name;
         case LeftView::versions:
-            return "Versions";
+            return words::commands::view::versions::name;
         case LeftView::browser:
         default:
-            return "Browser";
+            return words::commands::view::browser::name;
     }
 }
 
@@ -108,7 +112,7 @@ public:
         if (std::exchange (badge, count) == count)
             return;
 
-        setDescription (count > 0 ? juce::String (count) + (count == 1 ? " change" : " changes") : juce::String());
+        setDescription (count > 0 ? juce::String (words::activityBar::changes (count)) : juce::String());
         repaint();
     }
 
@@ -125,13 +129,9 @@ public:
 
     void refreshTooltip()
     {
-        const auto about = view == LeftView::versions
-                               ? juce::String ("Versions: save a version of the song as it is now, see what changed since, and "
-                                               "go back. Click again to hide the left panel")
-                           : view == LeftView::project
-                               ? juce::String ("Project: what the song holds, its notes, the audio files it plays and its "
-                                               "plug-ins, with any that are missing or crashed. Click again to hide the left panel")
-                               : juce::String ("Browser: sounds, instruments, effects and presets. Click again to hide the left panel");
+        const auto about = view == LeftView::versions  ? juce::String (words::activityBar::texts::versionsSaveAVersion)
+                           : view == LeftView::project ? juce::String (words::activityBar::texts::projectWhatTheSong)
+                                                       : juce::String (words::activityBar::texts::browserSoundsInstruments);
         setTooltip (withShortcut (commands, about, getLeftViewCommandID (view)));
     }
 
@@ -188,10 +188,10 @@ ActivityBar::ActivityBar (CommandBridge& bridge, ProjectContext& projectContext)
       browserItem (std::make_unique<Item> (bridge, LeftView::browser, Icon::library)),
       projectItem (std::make_unique<Item> (bridge, LeftView::project, Icon::project)),
       versionsItem (std::make_unique<Item> (bridge, LeftView::versions, Icon::versions)),
-      settingsItem (std::make_unique<FootItem> ("Settings", Icon::settings))
+      settingsItem (std::make_unique<FootItem> (juce::String(), Icon::settings)) // named after its command (refreshTooltips())
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Activity bar");
+    setTitle (words::activityBar::titles::activityBar);
 
     settingsItem->onClick = [this]
     { makeSettingsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (settingsItem.get())); };
@@ -235,7 +235,14 @@ void ActivityBar::refreshTooltips()
     browserItem->refreshTooltip();
     projectItem->refreshTooltip();
     versionsItem->refreshTooltip();
-    settingsItem->setTooltip (withShortcut (commands, "Settings: audio, MIDI, keys, themes and the other settings", "options.settings"));
+
+    if (const auto* command = commands.getRegistry().find ("options.settings"))
+    {
+        settingsItem->setName (command->name);
+        settingsItem->setTitle (command->name);
+    }
+
+    settingsItem->setTooltip (withShortcut (commands, words::activityBar::texts::settingsAudioMidiKeys, "options.settings"));
 }
 
 bool ActivityBar::isMarked (LeftView view) const
@@ -260,7 +267,7 @@ juce::Button& ActivityBar::getSettingsButton()
 
 void ActivityBar::showUpdateBadge (bool shown)
 {
-    settingsItem->setBadge (shown, "an update is waiting");
+    settingsItem->setBadge (shown, words::activityBar::texts::anUpdateIsWaiting);
 }
 
 bool ActivityBar::showsUpdateBadge() const
@@ -290,8 +297,8 @@ juce::PopupMenu ActivityBar::makeSettingsMenu()
             addCommandItem (keymaps, commands, command->id);
     }
 
-    menu.addSubMenu ("Theme", themes, themes.containsAnyActiveItems());
-    menu.addSubMenu ("Keymap", keymaps, keymaps.containsAnyActiveItems());
+    menu.addSubMenu (words::activityBar::menu::theme, themes, themes.containsAnyActiveItems());
+    menu.addSubMenu (words::activityBar::menu::keymap, keymaps, keymaps.containsAnyActiveItems());
     addCommandItems (menu, commands, { "options.startupSound" });
 
     // And last, as in VS Code's: Check for Updates..., or the update found (the main window's command, ui/shell/UpdatePanel.h).

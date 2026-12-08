@@ -6,10 +6,13 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
 #include <algorithm>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     const auto closeSize = juce::roundToInt (TextSize::title) + Space::xs; // as the device notices' and the lesson card's
@@ -68,7 +71,7 @@ public:
             addAndMakeVisible (actionButton);
         }
 
-        closeButton.setTooltip ("Closes the notice");
+        closeButton.setTooltip (words::notices::tooltips::closesTheNotice);
         closeButton.onClick = [this]
         {
             if (notice.closed != nullptr)
@@ -145,7 +148,7 @@ private:
     TintedIcon icon;
     juce::Label title, message;
     juce::TextButton actionButton;
-    IconButton closeButton { "Close the Notice", Icon::close };
+    IconButton closeButton { words::notices::texts::closeTheNotice, Icon::close };
 
     // The text's width in a card so wide: the card's, but its padding, the icon and the close button.
     static int getTextWidth (int width)
@@ -157,7 +160,7 @@ private:
 //==============================================================================
 Notices::Notices()
 {
-    setTitle ("Notices");
+    setTitle (words::notices::titles::notices);
     setInterceptsMouseClicks (false, true); // between the cards, what is under them takes clicks
     setVisible (false);
 }
@@ -392,15 +395,15 @@ void ProjectNotices::midiLearnChanged()
     if (const auto name = getMidiLearnName (context))
     {
         const auto cancel = [this] { cancelMidiLearn (context); };
-        notices.show ({ .title = "MIDI Learn",
-                        .text = "Move a knob or fader on your MIDI controller to link it to " + *name + ".",
-                        .actionName = "Cancel",
+        notices.show ({ .title = words::notices::texts::midiLearn,
+                        .text = words::notices::learnTo (*name),
+                        .actionName = words::notices::texts::cancel,
                         .action = cancel,
                         .lasts = [this, learning = *name] { return getMidiLearnName (context) == learning; },
                         .closed = cancel });
     }
 
     if (const auto made = takeMidiLinkMade (context))
-        notices.show ({ .title = "MIDI Link", .text = *made });
+        notices.show ({ .title = words::notices::texts::midiLink, .text = *made });
 }
 } // namespace phazite::ui

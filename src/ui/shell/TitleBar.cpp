@@ -3,18 +3,23 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 //==============================================================================
 // The command search, shaped as a field: a click opens the palette, which hangs from it.
 struct TitleBar::SearchBox : public juce::Button
 {
     explicit SearchBox (CommandBridge& bridge)
-        : juce::Button ("Search commands"),
+        : juce::Button (words::titleBar::search::name),
           commands (bridge),
           icon (createIcon (Icon::search))
     {
-        setTitle ("Search commands");
+        setTitle (words::titleBar::search::name);
         setMouseClickGrabsKeyboardFocus (false);
         onClick = [this] { commands.invoke ("view.commandPalette"); };
     }
@@ -38,7 +43,7 @@ struct TitleBar::SearchBox : public juce::Button
         // The icon and "Search commands" in the middle, the palette's key at the right, where there is room.
         const auto colour = p.textMuted.withMultipliedAlpha (dimmed ? Shell::inactiveAlpha : 1.0f);
         const auto font = juce::Font (juce::FontOptions (TextSize::body));
-        const auto label = juce::String ("Search commands");
+        static const juce::String label (words::titleBar::search::name);
         const auto key = getKeyText (commands, "view.commandPalette");
         auto area = getLocalBounds().reduced (Space::s, 0);
         const auto keyWidth = key.isEmpty() ? 0 : juce::roundToInt (juce::GlyphArrangement::getStringWidth (font, key)) + Space::s;
@@ -155,14 +160,14 @@ struct TitleBar::PanelSwitch : public juce::Button
         switch (panel)
         {
             case Panel::left:
-                return "Left panel";
+                return words::titleBar::switches::left;
             case Panel::editor:
-                return "Lower panel";
+                return words::titleBar::switches::editor;
             case Panel::inspector:
-                return "Inspector";
+                return words::titleBar::switches::inspector;
             case Panel::song:
             default:
-                return "Upper panel";
+                return words::titleBar::switches::song;
         }
     }
 
@@ -211,13 +216,17 @@ TitleBar::TitleBar (CommandBridge& bridge)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 4.0),
       commands (bridge),
       logo (createLogo()),
+      menuButton (words::titleBar::controls::menus, Icon::menu),
+      undoButton (::phazite::text::model::commands::commands::edit::undo::name, Icon::undo),
+      redoButton (::phazite::text::model::commands::commands::edit::redo::name, Icon::redo),
+      layoutButton (words::titleBar::controls::layout, Icon::layout),
       searchBox (std::make_unique<SearchBox> (bridge)),
       leftSwitch (std::make_unique<PanelSwitch> (bridge, Panel::left)),
       editorSwitch (std::make_unique<PanelSwitch> (bridge, Panel::editor)),
       inspectorSwitch (std::make_unique<PanelSwitch> (bridge, Panel::inspector))
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Title bar");
+    setTitle (words::titleBar::titles::titleBar);
 
 #if JUCE_MAC
     logoShown = false; // VS Code shows no logo there, where the menus are at the top of the screen
@@ -335,9 +344,9 @@ void TitleBar::setWindowActions (std::optional<WindowActions> actions)
 
     if (windowActions.has_value())
     {
-        minimiseButton = std::make_unique<WindowButton> ("Minimise", Icon::minimiseWindow, false);
-        maximiseButton = std::make_unique<WindowButton> ("Maximise", Icon::maximiseWindow, false);
-        closeButton = std::make_unique<WindowButton> ("Close", Icon::close, true);
+        minimiseButton = std::make_unique<WindowButton> (words::titleBar::window::minimise, Icon::minimiseWindow, false);
+        maximiseButton = std::make_unique<WindowButton> (words::titleBar::window::maximise, Icon::maximiseWindow, false);
+        closeButton = std::make_unique<WindowButton> (words::titleBar::window::close, Icon::close, true);
 
         // Windows sends clicks on them to the window (MainWindow); screen readers press them here.
         minimiseButton->onClick = [this] { windowActions->minimise(); };
@@ -365,13 +374,13 @@ void TitleBar::setLogoShown (bool shouldShow)
 void TitleBar::setProjectName (const juce::String& name, bool unsavedChanges)
 {
     // A dot after it, as editors show unsaved changes.
-    const auto text = unsavedChanges ? name + juce::String::fromUTF8 (" \xe2\x80\xa2") : name;
+    const auto text = unsavedChanges ? juce::String (words::titleBar::projectName::unsaved (name)) : name;
 
     if (projectName.getText() == text)
         return;
 
     projectName.setText (text, juce::dontSendNotification);
-    projectName.setTooltip (unsavedChanges ? name + ": changed since it was saved" : name);
+    projectName.setTooltip (unsavedChanges ? juce::String (words::titleBar::projectName::unsavedTip (name)) : name);
     resized();
 }
 
@@ -410,13 +419,12 @@ juce::Component& TitleBar::getSearchBox() noexcept
 
 void TitleBar::refreshTooltips()
 {
-    searchBox->setTooltip (
-        withShortcut (commands, "Search commands: find and run any command by typing part of its name", "view.commandPalette"));
-    menuButton.setTooltip (withShortcut (commands, "The menus: File, Edit, Add, View and Help", "view.menus"));
-    layoutButton.setTooltip ("Layout: arrange the panels, show or hide each, or fill the window with one");
+    searchBox->setTooltip (withShortcut (commands, words::titleBar::search::tip, "view.commandPalette"));
+    menuButton.setTooltip (withShortcut (commands, words::titleBar::texts::theMenusFileEdit, "view.menus"));
+    layoutButton.setTooltip (words::titleBar::tooltips::layoutArrangeThePanels);
 
     for (auto* panelSwitch : { leftSwitch.get(), editorSwitch.get(), inspectorSwitch.get() })
-        panelSwitch->setTooltip (withShortcut (commands, "Shows or hides " + describePanel (panelSwitch->panel),
+        panelSwitch->setTooltip (withShortcut (commands, words::titleBar::switches::tip (describePanel (panelSwitch->panel)),
                                                getPanelCommandID ("toggle", panelSwitch->panel)));
 
     tick();
@@ -439,7 +447,8 @@ void TitleBar::tick()
     if (maximiseButton != nullptr && windowActions.has_value() && windowActions->isMaximised != nullptr)
     {
         const auto maximised = windowActions->isMaximised();
-        const auto title = juce::String (maximised ? "Restore" : "Maximise");
+        static const juce::String restore (words::titleBar::window::restore), maximise (words::titleBar::window::maximise);
+        const auto& title = maximised ? restore : maximise;
 
         if (maximiseButton->getTitle() != title)
         {

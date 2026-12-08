@@ -36,7 +36,7 @@ namespace
     juce::String pressOr (const CommandBridge& commands, const juce::String& commandID, const juce::String& otherwise)
     {
         const auto key = getKeyText (commands, commandID);
-        return key.isNotEmpty() ? "press " + key : otherwise;
+        return key.isNotEmpty() ? juce::String (words::guide::press (key)) : otherwise;
     }
 
     bool isComputerKeyboardOff (const CommandBridge& commands)
@@ -118,9 +118,7 @@ juce::String Guide::getHint() const
         case Step::play:
         {
             const auto key = getKeyText (commands, "transport.playStop");
-            return "Try this: "
-                   + (key.isNotEmpty() ? "press " + key + " to play the song, and " + key + " again to stop it."
-                                       : juce::String ("click the play button at the top left to play the song."));
+            return key.isNotEmpty() ? juce::String (words::guide::tries::play (key)) : juce::String (words::guide::tries::playWithoutKey);
         }
 
         case Step::playNotes:
@@ -129,31 +127,27 @@ juce::String Guide::getHint() const
             const auto whiteKeys = keyboard.getWhiteKeysText();
 
             if (isComputerKeyboardOff (commands))
-                return "Try this: " + pressOr (commands, "input.computerKeyboard", "click the keyboard button at the top")
-                       + " to play notes on your computer keyboard, then " + whiteKeys + " on a track with an instrument.";
+                return words::guide::tries::turnOnKeyboard (pressOr (commands, "input.computerKeyboard", words::guide::otherwise::keyboard),
+                                                            whiteKeys);
 
-            return "Try this: select a track with an instrument and play it on your computer keyboard: " + whiteKeys
-                   + " are the white keys, " + keyboard.getBlackKeysText() + " the black ones.";
+            return words::guide::tries::playNotes (whiteKeys, keyboard.getBlackKeysText());
         }
 
         case Step::addSound:
-            return "Try this: drag an instrument or a sound from the browser on the left into the playlist, or open an example song "
-                   "from Help > Example Songs to hear what Phazite does.";
+            return words::guide::tries::addSound;
 
         case Step::record:
         {
-            auto text = "Try this: " + pressOr (commands, "transport.record", "click the red record button")
-                        + " to record what you play onto the selected track, and again to stop.";
+            const auto record = pressOr (commands, "transport.record", words::guide::otherwise::record);
 
             if (const auto capture = getKeyText (commands, "transport.capture"); capture.isNotEmpty())
-                text << " Played something good without recording? " << capture << " captures it.";
+                return words::guide::tries::recordOrCapture (record, capture);
 
-            return text;
+            return words::guide::tries::record (record);
         }
 
         case Step::exportSong:
-            return "Try this: " + pressOr (commands, "project.export", "choose File > Export Song")
-                   + " to export the song as a WAV file that plays anywhere.";
+            return words::guide::tries::exportSong (pressOr (commands, "project.export", words::guide::otherwise::exportSong));
     }
 
     return {};

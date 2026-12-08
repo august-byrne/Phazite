@@ -5,8 +5,14 @@
 #include "model/project/ProjectContext.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
+
+#include <utility>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int rowHeight = 44;
@@ -20,12 +26,12 @@ namespace
         switch (target)
         {
             case ProgressionsPanel::Target::selectedSections:
-                return "The selected sections";
+                return words::progressionsPanel::texts::theSelectedSections;
             case ProgressionsPanel::Target::selectedRange:
-                return "The selected time range";
+                return words::progressionsPanel::texts::theSelectedTimeRange;
             case ProgressionsPanel::Target::wholeSong:
             default:
-                return "The whole song";
+                return words::progressionsPanel::texts::theWholeSong;
         }
     }
 
@@ -55,37 +61,40 @@ ProgressionsPanel::ProgressionsPanel (ProjectContext& c, Previewer& p)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 4.0),
       context (c),
       previewer (p),
-      previewFile (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Phazite chord progression.mid"))
+      previewFile (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Phazite chord progression.mid")),
+      list (words::progressionsPanel::controls::list, this),
+      playButton (words::progressionsPanel::play::play),
+      applyButton (words::progressionsPanel::controls::apply)
 {
-    setTitle ("Chord Progressions");
+    setTitle (words::progressionsPanel::titles::chordProgressions);
 
-    heading.setText ("Chord Progressions", juce::dontSendNotification);
+    heading.setText (words::progressionsPanel::titles::chordProgressions, juce::dontSendNotification);
     heading.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
     about.setJustificationType (juce::Justification::topLeft);
 
-    moodLabel.setText ("Mood", juce::dontSendNotification);
-    genreLabel.setText ("Genre", juce::dontSendNotification);
-    targetLabel.setText ("Put on", juce::dontSendNotification);
+    moodLabel.setText (words::progressionsPanel::titles::mood, juce::dontSendNotification);
+    genreLabel.setText (words::progressionsPanel::titles::genre, juce::dontSendNotification);
+    targetLabel.setText (words::progressionsPanel::labels::putOn, juce::dontSendNotification);
 
-    moodBox.setTitle ("Mood");
-    fillTagBox (moodBox, "Any mood", getProgressionMoods());
+    moodBox.setTitle (words::progressionsPanel::titles::mood);
+    fillTagBox (moodBox, words::progressionsPanel::texts::anyMood, getProgressionMoods());
     moodBox.onChange = [this] { filterChanged(); };
 
-    genreBox.setTitle ("Genre");
-    fillTagBox (genreBox, "Any genre", getProgressionGenres());
+    genreBox.setTitle (words::progressionsPanel::titles::genre);
+    fillTagBox (genreBox, words::progressionsPanel::texts::anyGenre, getProgressionGenres());
     genreBox.onChange = [this] { filterChanged(); };
 
-    targetBox.setTitle ("Where the progression goes");
+    targetBox.setTitle (words::progressionsPanel::titles::whereTheProgression);
     targetBox.onChange = [this] { updateButtons(); };
 
-    list.setTitle ("Progressions");
+    list.setTitle (words::progressionsPanel::titles::progressions);
     list.setRowHeight (rowHeight);
     list.setMultipleSelectionEnabled (false);
 
-    playButton.setTooltip ("Plays the selected progression in the song's key and tempo, over and over");
+    playButton.setTooltip (words::progressionsPanel::tooltips::playsTheSelectedProgression);
     playButton.onClick = [this] { isPlaying() ? stop() : play(); };
 
-    applyButton.setTooltip ("Lays the selected progression on the chord lane, repeated to fill where it goes");
+    applyButton.setTooltip (words::progressionsPanel::tooltips::laysTheSelectedProgression);
     applyButton.onClick = [this] { apply(); };
 
     for (auto* component : std::initializer_list<juce::Component*> { &heading, &about, &moodLabel, &moodBox, &genreLabel, &genreBox, &list,
@@ -252,13 +261,15 @@ bool ProgressionsPanel::isPlaying() const
 void ProgressionsPanel::updateButtons()
 {
     const auto canUse = getSelected() != nullptr && context.hasProject();
-    playButton.setButtonText (isPlaying() ? "Stop" : "Play");
-    playButton.setEnabled (canUse || isPlaying());
+    const auto playing = isPlaying();
+
+    if (std::exchange (showsPlaying, playing) != playing)
+        playButton.setButtonText (playing ? words::progressionsPanel::play::stop : words::progressionsPanel::play::play);
+
+    playButton.setEnabled (canUse || playing);
     applyButton.setEnabled (canUse);
 
-    about.setText ("Play one to hear it in the song's key (" + describeKey (getKey())
-                       + ") and tempo, then put it on the chord lane. Change the key there, and the chords follow.",
-                   juce::dontSendNotification);
+    about.setText (words::progressionsPanel::about (describeKey (getKey())), juce::dontSendNotification);
     list.repaint(); // the chords' names, in the key where it would go
 }
 
@@ -268,7 +279,7 @@ void ProgressionsPanel::tick()
     if (getTargets() != targets)
         updateTargets();
 
-    if (playButton.getButtonText() != (isPlaying() ? "Stop" : "Play"))
+    if (showsPlaying != isPlaying())
         updateButtons();
 }
 

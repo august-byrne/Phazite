@@ -12,6 +12,13 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **A4 (part): the shell's, the browser's and the project view's text in the table** (2026-12-08): every text a
+  user reads in `src/ui/shell`, `src/ui/browser` and `src/ui/project` is in the strings table (`ui-shell.json`,
+  `ui-browser.json`, `ui-project.json`), and the rule counts none left there (`user-text` 1425 to 428). What a
+  user reads changed in three lists, which are joined with "and" now as every other list is: the devices that
+  delay the song (in the settings and the status bar, cut after three with "and N more"), the stems an export
+  names, and a new project's outline. The browser's "Get More Plug-ins..." row and the activity bar's Settings
+  item take their names from the commands they run, and a lesson's steps are checked to name commands that exist.
 - **A4 (part): the model's, the engine's, the sandbox's and the helper's text in the table** (2026-12-08): every text
   a user reads in `src/model`, `src/engine`, `src/sandbox` and `src/host` is in the strings table (the `model-*`
   areas, `sandbox.json`, `host.json`), and the rule counts none left there (`user-text` 2759 to 1425). Two things a

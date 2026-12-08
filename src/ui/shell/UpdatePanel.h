@@ -40,7 +40,7 @@ private:
     double progress = 0.0; // what the progress bar shows
     juce::ProgressBar progressBar { progress };
     juce::TextButton action, release;
-    juce::ToggleButton checkAtStart { "Check for updates when Phazite opens" };
+    juce::ToggleButton checkAtStart;
 
     void refresh(); // as the update check is now
     void runAction();

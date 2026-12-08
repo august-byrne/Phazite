@@ -74,11 +74,10 @@ private:
     KeyDispatcher keys; // to find commands by keys as the window's keys do, never to run them
 
     SearchField searchField;
-    IconButton recordButton { "Record Keys", Icon::keyboard };
+    IconButton recordButton;
     juce::ListBox list;
     juce::Label help;
-    juce::TextButton changeButton { "Change Key..." }, addButton { "Add Key..." }, removeButton { "Remove Key" }, resetButton { "Reset" },
-        resetAllButton { "Reset All" };
+    juce::TextButton changeButton, addButton, removeButton, resetButton, resetAllButton;
     TintedIcon pencil { Icon::draw };
     std::unique_ptr<KeyCapture> capture;
 
@@ -145,7 +144,7 @@ private:
     const juce::String keymapName;
     std::optional<juce::KeyPress> key;
     juce::Label heading, share;
-    juce::TextButton assignButton { "Assign" }, cancelButton { "Cancel" };
+    juce::TextButton assignButton, cancelButton;
 
     static bool isSystemKey (const juce::KeyPress&); // Alt+F4, Alt+Tab, Alt+Esc, Alt+Space, Ctrl+Esc
     juce::Rectangle<int> getCard() const;

@@ -59,7 +59,7 @@ public:
 private:
     class Chip;
     std::array<std::unique_ptr<Chip>, 4> chips;
-    juce::TextButton clearButton { "Clear" };
+    juce::TextButton clearButton;
     BrowserFilters filters;
     bool searchHasWords = false;
 

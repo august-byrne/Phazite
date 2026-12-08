@@ -70,8 +70,8 @@ private:
     const std::function<juce::Component*(const juce::String&)> findTarget;
     Ring ring;
     juce::Label kind, name, progress, text;
-    juce::TextButton backButton { "Back" }, nextButton;
-    IconButton closeButton { "Stop the Lesson", Icon::close };
+    juce::TextButton backButton, nextButton;
+    IconButton closeButton;
     juce::String shownStep;  // the lesson and step shown, whose ring pulses as it first shows
     double pulseStart = 0.0; // when the step started, in milliseconds (juce::Time::getMillisecondCounterHiRes())
 

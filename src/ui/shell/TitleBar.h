@@ -76,9 +76,9 @@ private:
     bool logoShown = true;
     juce::MenuBarModel* menuModel = nullptr;
     std::unique_ptr<juce::MenuBarComponent> menuBar;
-    IconButton menuButton { "Menus", Icon::menu }; // the menus, folded, in a narrow window
+    IconButton menuButton; // the menus, folded, in a narrow window
     juce::Label projectName;
-    IconButton undoButton { "Undo", Icon::undo }, redoButton { "Redo", Icon::redo }, layoutButton { "Layout", Icon::layout };
+    IconButton undoButton, redoButton, layoutButton;
     std::unique_ptr<SearchBox> searchBox;
     std::unique_ptr<PanelSwitch> leftSwitch, editorSwitch, inspectorSwitch;
     std::unique_ptr<WindowButton> minimiseButton, maximiseButton, closeButton;

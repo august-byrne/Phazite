@@ -3,29 +3,35 @@
 #include "model/transport/TransportModel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int switchWidth = 96;
     constexpr int headingHeight = 16, footerHeight = 32;
-    const juce::String headingText ("Changing the tempo stretches");
-    const juce::String footerText ("What isn't stretched keeps its speed. Every clip still starts on the same beat.");
+    const juce::String headingText (words::tempoStretchPanel::heading);
+    const juce::String footerText (words::tempoStretchPanel::footer);
+
+    namespace said = words::tempoStretchPanel::states;
 
     juce::String describeSamples (const TempoStretch& stretch)
     {
         const auto all = stretch.samples, following = stretch.samplesFollowing;
 
         if (all == 0)
-            return "None in the song";
+            return said::none;
 
         if (following == all)
-            return all == 1 ? "It follows the tempo" : "All " + juce::String (all) + " follow the tempo";
+            return said::follow (all);
 
         if (following == 0)
-            return all == 1 ? "It keeps its speed" : "All " + juce::String (all) + " keep their speed";
+            return said::keep (all);
 
-        return juce::String (following) + " of " + juce::String (all) + " follow the tempo";
+        return said::someFollow (all, following);
     }
 
     juce::String describePatterns (const TempoStretch& stretch)
@@ -33,25 +39,27 @@ namespace
         const auto all = stretch.patterns;
 
         if (all == 0)
-            return "None in the song";
+            return said::none;
 
         if (stretch.patternsFollow)
-            return all == 1 ? "It follows the tempo" : "All " + juce::String (all) + " follow the tempo";
+            return said::follow (all);
 
-        return all == 1 ? "It keeps its speed" : "All " + juce::String (all) + " keep their speed";
+        return said::keep (all);
     }
 } // namespace
 
 TempoStretchPanel::TempoStretchPanel (CommandBridge& bridge, ProjectContext& c)
     : commands (bridge),
-      context (c)
+      context (c),
+      samples (words::tempoStretchPanel::controls::samples),
+      patterns (words::tempoStretchPanel::controls::patterns)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (headingText);
     setWantsKeyboardFocus (false);
 
-    samples.setTitle ("Samples follow the tempo");
-    patterns.setTitle ("Patterns follow the tempo");
+    samples.setTitle (words::tempoStretchPanel::titles::samplesFollowTheTempo);
+    patterns.setTitle (words::tempoStretchPanel::titles::patternsFollowTheTempo);
     samples.onClick = [this]
     {
         commands.invoke ("transport.samplesFollowTempo");

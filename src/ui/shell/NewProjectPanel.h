@@ -45,7 +45,7 @@ private:
     juce::Label heading, saveText, tempoLabel, timeSignatureLabel, keyLabel, outlineLabel, outlineText, error;
     NumberField tempoField;
     juce::ComboBox timeSignatureBox, keyBox, scaleBox, outlineBox;
-    juce::TextButton cancelButton { "Cancel" }, createButton { "Create" };
+    juce::TextButton cancelButton, createButton;
 
     void updateOutlineText();
     void createClicked();

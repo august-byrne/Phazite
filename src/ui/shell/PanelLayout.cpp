@@ -67,7 +67,7 @@ std::optional<Panel> findPanelByKey (const juce::String& key)
 juce::String getPanelCommandID (const char* verb, Panel panel)
 {
     const auto key = getPanelKey (panel);
-    return "view." + juce::String (verb) + key.substring (0, 1).toUpperCase() + key.substring (1);
+    return "view." + juce::String (verb) + key.substring (0, 1).toUpperCase() + key.substring (1); // not user text: the command's ID
 }
 
 juce::String getPanelName (Panel panel)
@@ -369,14 +369,16 @@ juce::String PanelLayout::toText() const
         if (isShown (panel))
             shownKeys.add (getPanelKey (panel));
 
+    // not user text: the layout as the settings keep it, by its keys (fromText())
     juce::String text ("shown=" + shownKeys.joinIntoString (","));
 
     if (maximized.has_value())
-        text << " maximized=" << getPanelKey (*maximized);
+        text << " maximized=" << getPanelKey (*maximized); // not user text: as above
 
+    // not user text: as above
     text << " left=" << leftWidth << " leftView=" << getLeftViewKey (leftView) << " inspector=" << inspectorWidth
-         << " editor=" << juce::String (editorShare, 3) << " upperSplit=" << juce::String (rowShares[0], 3)
-         << " lowerSplit=" << juce::String (rowShares[1], 3);
+         << " editor=" << juce::String (editorShare, 3) << " upperSplit=" << juce::String (rowShares[0], 3) // not user text: as above
+         << " lowerSplit=" << juce::String (rowShares[1], 3);                                               // not user text: as above
     return text;
 }
 
@@ -437,11 +439,11 @@ void PanelLayout::setFromText (const juce::String& text)
 PanelButtons::PanelButtons (CommandBridge& bridge, Panel shownPanel)
     : commands (bridge),
       panel (shownPanel),
-      maximizeButton ("Maximize", Icon::maximizePanel),
-      detachButton ("Its own window", Icon::detach),
-      hideButton ("Hide", Icon::close) // VS Code's X, which hides its panel
+      maximizeButton (words::panelLayout::texts::maximize, Icon::maximizePanel),
+      detachButton (words::panelLayout::texts::itsOwnWindow, Icon::detach),
+      hideButton (words::panelLayout::texts::hide, Icon::close) // VS Code's X, which hides its panel
 {
-    setTitle ("Panel buttons");
+    setTitle (words::panelLayout::titles::panelButtons);
     maximizeButton.onClick = [this] { commands.invoke (getPanelCommandID ("maximize", panel)); };
     detachButton.onClick = [this] { commands.invoke (getPanelCommandID ("detach", panel)); };
     hideButton.onClick = [this] { commands.invoke (getPanelCommandID ("toggle", panel)); };
@@ -473,26 +475,19 @@ void PanelButtons::update (const PanelLayout& layout)
 
     maximized = layout.isMaximized (panel);
     maximizeButton.setIcon (maximized ? Icon::restorePanels : Icon::maximizePanel);
-    maximizeButton.setTitle (maximized ? "Restore the panels" : "Maximize");
+    maximizeButton.setTitle (maximized ? words::panelLayout::titles::restoreThePanels : words::panelLayout::titles::maximize);
     refreshTooltips();
 }
 
 void PanelButtons::refreshTooltips()
 {
     const auto name = describePanel (panel);
+    namespace said = words::panelLayout::buttons;
     maximizeButton.setTooltip (withShortcut (commands,
-                                             maximized ? juce::String ("Restore the panels: the others come back as they were")
-                                                       : "Maximize " + name
-                                                             + ": it fills the window, and the other panels hide until you "
-                                                               "restore them",
+                                             maximized ? juce::String (said::restoreTip) : juce::String (said::maximizeTip (name)),
                                              getPanelCommandID ("maximize", panel)));
-    detachButton.setTooltip (withShortcut (commands,
-                                           "Moves " + name
-                                               + " to a window of its own, for example on a second monitor. Close that "
-                                                 "window to put it back",
-                                           getPanelCommandID ("detach", panel)));
-    hideButton.setTooltip (withShortcut (commands, "Hides " + name + ". Its switch at the top of the window shows it again",
-                                         getPanelCommandID ("toggle", panel)));
+    detachButton.setTooltip (withShortcut (commands, said::detachTip (name), getPanelCommandID ("detach", panel)));
+    hideButton.setTooltip (withShortcut (commands, said::hideTip (name), getPanelCommandID ("toggle", panel)));
 }
 
 int PanelButtons::getButtonSize() const noexcept

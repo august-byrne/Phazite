@@ -3,8 +3,12 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int rowHeight = ListRow::height; // as VS Code's quick input's
@@ -13,12 +17,12 @@ namespace
 
 CommandPalette::CommandPalette (CommandBridge& bridge)
     : commands (bridge),
-      list ("Commands", this)
+      list (words::commandPalette::texts::commands, this)
 {
-    setTitle ("Command palette");
+    setTitle (words::commandPalette::titles::commandPalette);
 
-    searchField.setTitle ("Search commands");
-    searchField.setTextToShowWhenEmpty ("Type a command, e.g. undo", getPalette (*this).textMuted);
+    searchField.setTitle (words::commandPalette::titles::searchCommands);
+    searchField.setTextToShowWhenEmpty (words::commandPalette::placeholders::typeACommandE, getPalette (*this).textMuted);
     searchField.setFont (juce::FontOptions (TextSize::body)); // as VS Code's quick input
     searchField.addListener (this);
     searchField.setWantsKeyboardFocus (true);

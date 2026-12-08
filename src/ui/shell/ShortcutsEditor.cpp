@@ -7,8 +7,12 @@
 
 #include <algorithm>
 
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int confirmMilliseconds = 4000; // how long Reset All waits for its second click
@@ -36,14 +40,20 @@ ShortcutsEditor::ShortcutsEditor (CommandBridge& bridge, const ComputerKeyboard&
     : commands (bridge),
       keyboard (computerKeyboard),
       keys (bridge, computerKeyboard.getLayout()),
-      list ("Shortcuts", this)
+      recordButton (words::shortcutsEditor::controls::recordKeys, Icon::keyboard),
+      list (words::shortcutsEditor::texts::shortcuts, this),
+      changeButton (words::shortcutsEditor::controls::change),
+      addButton (words::shortcutsEditor::controls::add),
+      removeButton (words::shortcutsEditor::controls::remove),
+      resetButton (words::shortcutsEditor::controls::reset),
+      resetAllButton (words::shortcutsEditor::controls::resetAll)
 {
-    setTitle ("Keyboard shortcuts");
+    setTitle (words::shortcutsEditor::titles::keyboardShortcuts);
     const auto& p = getPalette (*this);
 
-    searchField.setTitle ("Search shortcuts");
-    searchField.setTooltip ("Finds commands by name or by key: type a name or Ctrl+Z, or turn on Record Keys and press the key");
-    searchField.setTextToShowWhenEmpty ("Type a command or a key, e.g. undo or Ctrl+Z", p.textMuted);
+    searchField.setTitle (words::shortcutsEditor::titles::searchShortcuts);
+    searchField.setTooltip (words::shortcutsEditor::tooltips::findsCommandsByName);
+    searchField.setTextToShowWhenEmpty (words::shortcutsEditor::placeholders::typeACommandOr, p.textMuted);
     searchField.setFont (juce::FontOptions (TextSize::body));
     searchField.onTextChange = [this]
     {
@@ -83,16 +93,15 @@ ShortcutsEditor::ShortcutsEditor (CommandBridge& bridge, const ComputerKeyboard&
     };
 
     recordButton.setClickingTogglesState (true);
-    recordButton.setTooltip ("Record Keys: a key pressed in the search finds the commands it runs; click again to type a search");
+    recordButton.setTooltip (words::shortcutsEditor::tooltips::recordKeysAKey);
     recordButton.onClick = [this]
     {
         search ({});
         searchField.grabKeyboardFocus();
     };
 
-    list.setTitle ("Shortcuts");
-    list.setTooltip ("Every command, a row for each of its keys, and where the key comes from: Enter or the pencil changes a key, "
-                     "Delete removes it, a right-click shows the rest");
+    list.setTitle (words::shortcutsEditor::titles::shortcuts);
+    list.setTooltip (words::shortcutsEditor::tooltips::everyCommandARow);
     list.setRowHeight (ListRow::height);
     list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
 
@@ -101,21 +110,21 @@ ShortcutsEditor::ShortcutsEditor (CommandBridge& bridge, const ComputerKeyboard&
     help.setMinimumHorizontalScale (1.0f);
     setThemeColour (help, juce::Label::textColourId, &Palette::textMuted);
 
-    changeButton.setTooltip ("Changes the selected key, in a card that asks for the new one (Enter)");
+    changeButton.setTooltip (words::shortcutsEditor::tooltips::changesTheSelectedKey);
     changeButton.onClick = [this] { changeSelectedKey(); };
-    addButton.setTooltip ("Gives the selected command another key, in a card that asks for it");
+    addButton.setTooltip (words::shortcutsEditor::tooltips::givesTheSelectedCommand);
     addButton.onClick = [this] { addKeyToSelected(); };
-    removeButton.setTooltip ("Takes the selected key from its command; other commands that have it keep it (Delete)");
+    removeButton.setTooltip (words::shortcutsEditor::tooltips::takesTheSelectedKey);
     removeButton.onClick = [this] { removeSelectedKey(); };
-    resetButton.setTooltip ("Gives the selected command its keymap's keys again");
+    resetButton.setTooltip (words::shortcutsEditor::tooltips::givesTheSelectedCommand2);
     resetButton.onClick = [this] { resetSelected(); };
-    resetAllButton.setTooltip ("Gives every command its keymap's keys again, taking away your changes to this keymap: click twice");
+    resetAllButton.setTooltip (words::shortcutsEditor::tooltips::givesEveryCommandIts);
     resetAllButton.onClick = [this]
     {
         if (! confirmingResetAll)
         {
             confirmingResetAll = true;
-            resetAllButton.setButtonText ("Click Again to Reset All");
+            resetAllButton.setButtonText (words::shortcutsEditor::buttons::clickAgainToReset);
             startTimer (confirmMilliseconds);
             resized();
             return;
@@ -147,9 +156,9 @@ juce::String ShortcutsEditor::getSource (const Row& row) const
     const auto defaults = commands.getDefaultKeyPresses (row.command->id);
 
     if (row.key.has_value())
-        return defaults.contains (*row.key) ? commands.getKeymap().name : juce::String ("User");
+        return defaults.contains (*row.key) ? commands.getKeymap().name : juce::String (words::shortcutsEditor::user);
 
-    return defaults.isEmpty() ? juce::String() : juce::String ("User"); // the keymap's keys taken away
+    return defaults.isEmpty() ? juce::String() : juce::String (words::shortcutsEditor::user); // the keymap's keys taken away
 }
 
 int ShortcutsEditor::findRow (const juce::String& commandID, std::optional<juce::KeyPress> key) const
@@ -270,7 +279,8 @@ void ShortcutsEditor::showSelected()
 
     if (row == nullptr)
     {
-        help.setText (rows.empty() ? "No command matches the search." : "Select a command to change its keys.", juce::dontSendNotification);
+        help.setText (rows.empty() ? words::shortcutsEditor::labels::noCommandMatchesThe : words::shortcutsEditor::labels::selectACommandTo,
+                      juce::dontSendNotification);
         return;
     }
 
@@ -365,10 +375,10 @@ void ShortcutsEditor::showMenu (int row)
 
     const auto& shown = rows[(size_t) row];
     juce::PopupMenu menu;
-    menu.addItem (changeItem, shown.key.has_value() ? "Change Key..." : "Give It a Key...");
-    menu.addItem (addItem, "Add Key...", shown.key.has_value());
-    menu.addItem (removeItem, "Remove Key", shown.key.has_value());
-    menu.addItem (resetItem, "Reset", resetButton.isEnabled());
+    menu.addItem (changeItem, shown.key.has_value() ? words::shortcutsEditor::menu::changeKey : words::shortcutsEditor::menu::giveItAKey);
+    menu.addItem (addItem, words::shortcutsEditor::menu::addKey, shown.key.has_value());
+    menu.addItem (removeItem, words::shortcutsEditor::menu::removeKey, shown.key.has_value());
+    menu.addItem (resetItem, words::shortcutsEditor::menu::reset, resetButton.isEnabled());
 
     menu.showMenuAsync (getContextMenuOptions (list),
                         [safe = juce::Component::SafePointer<ShortcutsEditor> (this)] (int result)
@@ -480,8 +490,9 @@ juce::String ShortcutsEditor::getNameForRow (int row)
 
     const auto& shown = rows[(size_t) row];
     const auto source = getSource (shown);
-    return shown.command->name + ", " + (shown.key.has_value() ? describe (*shown.key) : juce::String ("no key"))
-           + (source.isNotEmpty() ? ", " + source : juce::String());
+    namespace said = words::shortcutsEditor::row;
+    const auto key = shown.key.has_value() ? describe (*shown.key) : juce::String (said::noKey);
+    return source.isNotEmpty() ? said::withSource (shown.command->name, key, source) : said::plain (shown.command->name, key);
 }
 
 void ShortcutsEditor::changeListenerCallback (juce::ChangeBroadcaster*)
@@ -497,7 +508,7 @@ void ShortcutsEditor::timerCallback()
 {
     stopTimer();
     confirmingResetAll = false;
-    resetAllButton.setButtonText ("Reset All");
+    resetAllButton.setButtonText (words::shortcutsEditor::buttons::resetAll);
     resized();
 }
 
@@ -509,7 +520,9 @@ void ShortcutsEditor::paint (juce::Graphics& g)
     g.setColour (p.textMuted);
     g.setFont (juce::FontOptions (TextSize::small));
     const auto headings = list.getBounds().withHeight (ListRow::height).translated (0, -ListRow::height);
-    const juce::StringArray names { "", "Command", "Key", "Source" };
+    namespace columns = words::shortcutsEditor::columns;
+    static const juce::StringArray names { juce::String(), juce::String (columns::command), juce::String (columns::key),
+                                           juce::String (columns::source) };
 
     for (int i = 1; i < names.size(); ++i)
         g.drawText (names[i], getColumn (i, list.getVisibleRowWidth()) + headings.getPosition(),
@@ -549,15 +562,17 @@ ShortcutsEditor::KeyCapture::KeyCapture (ShortcutsEditor& owner, const Command& 
     : editor (owner),
       command (c),
       replacing (keyReplaced),
-      keymapName (owner.commands.getKeymap().name)
+      keymapName (owner.commands.getKeymap().name),
+      assignButton (words::shortcutsEditor::controls::assign),
+      cancelButton (words::shortcutsEditor::controls::cancel)
 {
-    setTitle ("Key for " + command.name);
-    setDescription ("Press the keys to give " + command.name + ", then Tab to Assign");
+    namespace said = words::shortcutsEditor::capture;
+    setTitle (said::title (command.name));
+    setDescription (said::description (command.name));
     setWantsKeyboardFocus (true);
 
-    heading.setText ((replacing.has_value() ? "Press the keys for " + command.name + ", in place of " + describe (*replacing)
-                                            : "Press the keys to give " + command.name)
-                         + ". Tab goes on to Assign.",
+    heading.setText (replacing.has_value() ? juce::String (said::replace (command.name, describe (*replacing)))
+                                           : juce::String (said::give (command.name)),
                      juce::dontSendNotification);
     heading.setFont (juce::FontOptions (TextSize::body));
     heading.setJustificationType (juce::Justification::topLeft);
@@ -571,7 +586,7 @@ ShortcutsEditor::KeyCapture::KeyCapture (ShortcutsEditor& owner, const Command& 
     heading.setInterceptsMouseClicks (false, false);
     share.setInterceptsMouseClicks (false, false);
 
-    assignButton.setTooltip ("Gives " + command.name + " the key pressed; the other commands that have it keep it");
+    assignButton.setTooltip (said::assignTip (command.name));
     assignButton.setEnabled (false);
     setPrimary (assignButton, true);
     assignButton.onClick = [this]
@@ -583,7 +598,7 @@ ShortcutsEditor::KeyCapture::KeyCapture (ShortcutsEditor& owner, const Command& 
         editor.closeKeyCapture();
     };
 
-    cancelButton.setTooltip ("Closes this without changing a key (Escape, from the buttons)");
+    cancelButton.setTooltip (words::shortcutsEditor::tooltips::closesThisWithoutChanging);
     cancelButton.onClick = [this] { editor.closeKeyCapture(); };
 
     for (auto* c2 : std::initializer_list<juce::Component*> { &heading, &share, &assignButton, &cancelButton })
@@ -647,8 +662,7 @@ void ShortcutsEditor::KeyCapture::take (const juce::KeyPress& pressed)
     // A key AltGr typed a character with runs no shortcut (KeyDispatcher): not taken, and the card says what to press.
     if (isTypedWithAltGr (pressed, editor.keys.getLayout()))
     {
-        share.setText ("AltGr types " + juce::String::charToString (pressed.getTextCharacter())
-                           + " with this key, so it can't run a command: press it with the left Alt instead, or another key.",
+        share.setText (words::shortcutsEditor::capture::altGr (juce::String::charToString (pressed.getTextCharacter())),
                        juce::dontSendNotification);
         juce::AccessibilityHandler::postAnnouncement (share.getText(), juce::AccessibilityHandler::AnnouncementPriority::medium);
         return;
@@ -657,12 +671,12 @@ void ShortcutsEditor::KeyCapture::take (const juce::KeyPress& pressed)
     // As the command would keep it (getShortcutKey()); what else it does, by the key as it came.
     key = getShortcutKey (pressed, editor.keys.getLayout());
     const auto shares = describeKeyShare (editor.commands, editor.keys, editor.keyboard, command.id, pressed);
-    share.setText (shares.isEmpty() ? juce::String ("No other command has this key.") : shares.joinIntoString ("\n"),
+    share.setText (shares.isEmpty() ? juce::String (words::shortcutsEditor::texts::noOtherCommandHas) : shares.joinIntoString ("\n"),
                    juce::dontSendNotification);
     assignButton.setEnabled (true);
-    setDescription (describe (*key) + ". " + share.getText());
-    juce::AccessibilityHandler::postAnnouncement (describe (*key) + ". " + share.getText(),
-                                                  juce::AccessibilityHandler::AnnouncementPriority::medium);
+    const juce::String pressedText (words::shortcutsEditor::capture::pressed (describe (*key), share.getText()));
+    setDescription (pressedText);
+    juce::AccessibilityHandler::postAnnouncement (pressedText, juce::AccessibilityHandler::AnnouncementPriority::medium);
     repaint();
 }
 
@@ -713,7 +727,8 @@ void ShortcutsEditor::KeyCapture::paint (juce::Graphics& g)
     {
         g.setColour (p.textMuted);
         g.setFont (juce::FontOptions (TextSize::body));
-        g.drawText ("Waiting for a key...", keyArea.reduced ((float) Space::s, 0.0f), juce::Justification::centredLeft, true);
+        static const juce::String waiting (words::shortcutsEditor::capture::waiting);
+        g.drawText (waiting, keyArea.reduced ((float) Space::s, 0.0f), juce::Justification::centredLeft, true);
     }
 }
 

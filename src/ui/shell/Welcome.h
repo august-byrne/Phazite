@@ -60,7 +60,7 @@ private:
     juce::AudioDeviceManager& deviceManager;
     const std::function<bool()> isOutputBluetooth;
     juce::Label title, about, help, warning;
-    juce::TextButton testButton { "Play a Test Sound" };
+    juce::TextButton testButton;
     std::unique_ptr<juce::Component> deviceChooser;
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the output changed
@@ -164,7 +164,7 @@ private:
     SoundPage soundPage;
     SoundPackPage soundPackPage;
     StartPage startPage;
-    juce::TextButton backButton { "Back" }, closeButton, nextButton { "Next" };
+    juce::TextButton backButton, closeButton, nextButton;
 
     void updateButtons();
     void close(); // calls onClose, and closes the dialog window

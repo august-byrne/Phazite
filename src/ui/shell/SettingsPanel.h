@@ -175,18 +175,9 @@ class SettingsPanel : public juce::Component,
                       private juce::AsyncUpdater
 {
 public:
-    // The groups, in the order the table of contents lists them; Shortcuts is a page of its own, last.
-    static constexpr const char* audio = "Audio";
-    static constexpr const char* midi = "MIDI";
-    static constexpr const char* recording = "Recording";
-    static constexpr const char* appearance = "Appearance";
-    static constexpr const char* help = "Help";
-    static constexpr const char* editing = "Editing";
-    static constexpr const char* files = "Files";
-    static constexpr const char* versions = "Versions";
-    static constexpr const char* startup = "Startup";
-    static constexpr const char* updates = "Updates";
-    static constexpr const char* shortcuts = "Shortcuts";
+    // The groups, by the names their titles show, in the order the table of contents lists them; Shortcuts is a page of its
+    // own, last.
+    static const juce::String audio, midi, recording, appearance, help, editing, files, versions, startup, updates, shortcuts;
 
     // What the window's owner does for it: another keymap (MainWindow::setKeymap()), and another interface size (its
     // setInterfaceScale()); without the second, there is no Interface Size row. The preferences that have a command (a
@@ -209,7 +200,7 @@ public:
     // left in each group, the count at the field's end saying how many in all; with none, one line says so. "@modified" among
     // the words (Filter's Modified puts it there) keeps only the settings that differ from their defaults.
     void search (const juce::String& text);
-    static constexpr const char* modifiedFilter = "@modified";
+    static constexpr const char* modifiedFilter = "@modified"; // not user text: the word VS Code's settings filter by
 
     // The search's end: its count ("3 Settings Found", or nothing while it doesn't search), Clear (enabled while there is
     // something to clear) and Filter, whose menu has Modified. Clear and Filter are one Tab stop after the search, as VS Code's
@@ -300,9 +291,9 @@ private:
 
     SearchField searchField;
     juce::Label countLabel, noResults;
-    SearchButton clearButton { "Clear Settings Search Input", Icon::clearSearch }, filterButton { "Filter Settings", Icon::filter };
-    IconButton contentsButton { "Contents", Icon::menu };
-    PanelDivider sash { "Table of contents' edge", true };
+    SearchButton clearButton, filterButton;
+    IconButton contentsButton;
+    PanelDivider sash;
     int contentsWidth = SettingsTint::tocWidth, shownContentsWidth = SettingsTint::tocWidth, widthAtDragStart = 0;
     std::unique_ptr<Contents> contents;
     std::unique_ptr<ListView> listView;
@@ -321,12 +312,12 @@ private:
     juce::Component::SafePointer<SettingRow> focusedRow;
     bool onShortcuts = false;
 
-    SettingRow& addRow (const char* group, const juce::String& title, const juce::String& description);
+    SettingRow& addRow (const juce::String& group, const juce::String& title, const juce::String& description);
 
     // A preference that a command switches (and the menus tick): its row takes the command's name and description, as the
     // command palette and the shortcuts show them, runs the command, and puts the setting's default back. None where the
     // command isn't registered.
-    void addSwitch (const char* group, const juce::String& commandID, const BoolSetting&);
+    void addSwitch (const juce::String& group, const juce::String& commandID, const BoolSetting&);
     bool isCommandEnabled (const juce::String& commandID) const; // a switch's row is greyed while it isn't
 
     // The computer keyboard's switch, which runs its command ("input.computerKeyboard") as the others do, but with words of

@@ -19,5 +19,196 @@
   "packs_note": "A preset whose sound is in a sound pack that isn't installed: its row's hover help. {{preset}} is the preset's name (Grand Piano), {{pack}} the pack's (Phazite Grand Piano), {{size}} the download's size as the system writes it (73.3 MB).",
   "packs": {
     "needed": "{{preset}} needs the {{pack}} pack ({{size}}): pick it to download the pack, and it goes where you put it once the pack is in"
+  },
+  "browser": {
+    "texts": {
+      "readingThisFolder": "Reading this folder...",
+      "thisDriveIsntAnswering": "This drive isn't answering...",
+      "freePlugInsTo": "Free plug-ins to download and install, each under its own licence",
+      "keep": "Keep",
+      "putBack": "Put Back",
+      "itMovesToThe": "It moves to the recycle bin, with its sounds.",
+      "deleteText": "Delete",
+      "cancel": "Cancel",
+      "phaziteCouldntRename": "Phazite couldn't rename the preset",
+      "phaziteCouldntDelete": "Phazite couldn't delete the preset",
+      "ok": "OK",
+      "itsSoundsPresetsAnd": "Its sounds, presets and devices stay where they are.",
+      "newCollection": "New Collection",
+      "addAFolderOf": "Add a folder of sounds to the browser",
+      "saveAPreset": "Save a Preset"
+    },
+    "titles": {
+      "swap": "Swap",
+      "browser": "Browser",
+      "searchSoundsInstruments": "Search sounds, instruments and effects",
+      "soundsInstrumentsAnd": "Sounds, instruments and effects",
+      "name": "Name"
+    },
+    "tooltips": {
+      "keepsWhatIsIn": "Keeps what is in its place now, as one step to undo (Enter)",
+      "putsBackWhatWas": "Puts back what was there before (Esc)",
+      "typeToFindSounds": "Type to find sounds, presets, instruments and effects, the best matches first; Down or Enter goes to them",
+      "playsEachSoundAs": "Plays each sound as you click it or move to it with the arrow keys; Esc stops it",
+      "howLoudSoundsPlay": "How loud sounds play while you browse. Click it and type a level, or double-click for -6 dB"
+    },
+    "menu": {
+      "addToTheSong": "Add to the Song",
+      "removeFromFavorites": "Remove from Favorites",
+      "addToFavorites": "Add to Favorites",
+      "newCollection": "New Collection...",
+      "addToCollection": "Add to Collection",
+      "removeFromTheBrowser": "Remove from the Browser",
+      "rename": "Rename...",
+      "deletePreset": "Delete Preset",
+      "deleteCollection": "Delete Collection",
+      "swapTryThemIn": "Swap: Try Them in Place",
+      "savePreset": "Save Preset..."
+    },
+    "placeholders": {
+      "searchSoundsAndDevices": "Search sounds and devices"
+    },
+    "rowNames_note": "A row as screen readers say it: {{name}} is its name, {{detail}} what it says beside it (a preset's device, a sound's length).",
+    "rowNames": {
+      "withDetail": "{{name}}, {{detail}}",
+      "favorite": "{{name}}, favorite"
+    },
+    "swap_note": "The Swap bar over the browser while something is tried in place of another: {{target}} is what is swapped (Pad 1, Kick), {{tried}} what is tried now, {{old}} what was there before.",
+    "swap": {
+      "title": "Swap {{target}}",
+      "moveToSound": "Move to a sound to try it",
+      "moveToPreset": "Move to a preset to try it",
+      "moveToSoundInPlaceOf": "Move to a sound to try it in place of {{old}}",
+      "moveToPresetInPlaceOf": "Move to a preset to try it in place of {{old}}",
+      "triedInPlaceOf": "{{tried}} in place of {{old}}",
+      "status": "Swapping: Enter keeps it, Esc puts the old one back"
+    },
+    "asks_note": "Questions before deleting: {{name}} is the preset's or the collection's name; and a device's presets menu without any ({{device}} its name).",
+    "asks": {
+      "deletePreset": "Delete the preset {{name}}?",
+      "deleteCollection": "Delete the collection {{name}}?",
+      "noPresets": "No presets for {{device}} yet"
+    },
+    "preview_note": "The browser's preview: its switch and its volume, as screen readers name them.",
+    "preview": {
+      "button": "Preview sounds when selected",
+      "volume": "Preview volume"
+    },
+    "readingPresets_note": "What a device's presets menu says while it reads them.",
+    "readingPresets": "Reading the presets..."
+  },
+  "cataloguePage": {
+    "title": "Get More Plug-ins",
+    "sources": "Phazite downloads each from its maker's release on GitHub and checks that it is exactly the file listed here; these are other people's programs under their own licences.",
+    "filter": "Filter by name, maker or what it does",
+    "filterDescription": "Shows only the plug-ins whose name, maker or description has each word typed",
+    "noMatch": "No plug-in here matches the filter.",
+    "install": "Install",
+    "update": "Update",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "installing": "Installing...",
+    "removing": "Removing...",
+    "openPage": "Open Its Page",
+    "fromItsPage": "Installed by its maker's own installer",
+    "notHere": "No download for this computer",
+    "licenceTip": "Opens the text of its licence in the browser",
+    "headings_note": "The page's lists, by the kind of plug-in.",
+    "headings": {
+      "instruments": "Instruments",
+      "effects": "Effects",
+      "tools": "Tools"
+    },
+    "entries_note": "A plug-in's entry: {{maker}} is its maker, {{version}} its version, {{plugin}} its name, {{size}} its download's size as the system writes it (12.4 MB), {{installed}} the version installed, {{licence}} its licence's name (GPL-3.0), {{percent}} how much of it has come, with its unit (45%), {{action}} its button's word (Install).",
+    "entries": {
+      "byline": "by {{maker}}",
+      "bylineWithVersion": "by {{maker}}, version {{version}}",
+      "installTip": "Downloads {{plugin}} ({{size}}) from its maker's release and installs it for Phazite",
+      "updateTip": "Installs {{plugin}} {{version}} in place of {{installed}}",
+      "removeTip": "Sends {{plugin}} to the recycle bin",
+      "cancelTip": "Stops downloading {{plugin}}",
+      "licenceTitle": "Licence of {{plugin}}: {{licence}}",
+      "pageTip": "Opens {{plugin}}'s page in the browser",
+      "cancelShare": "Cancel ({{percent}})",
+      "actionTitle": "{{action}} {{plugin}}"
+    },
+    "footer_note": "Under the lists: {{folder}} is the folder the plug-ins go in; and how many entries ({{count}}) the catalogue holds that couldn't be read.",
+    "footer": "Installed in {{folder}}, which Scan for Plug-ins always looks in.",
+    "footerWithLeftOut_one": "Installed in {{folder}}, which Scan for Plug-ins always looks in. {{count}} entry of the catalogue couldn't be read and isn't listed.",
+    "footerWithLeftOut_other": "Installed in {{folder}}, which Scan for Plug-ins always looks in. {{count}} entries of the catalogue couldn't be read and aren't listed."
+  },
+  "filterBar": {
+    "texts": {
+      "type": "Type",
+      "loop": "Loop",
+      "tempo": "Tempo",
+      "key": "Key",
+      "onlySoundsOfA": "Only sounds of a type: kicks, snares, bass..., as the words in their names and folders say",
+      "onlyLoopsOrOnly": "Only loops, or only one-shots",
+      "onlySoundsAtA": "Only sounds at a tempo, as their names or loop data say",
+      "onlySoundsInA": "Only sounds in a key, or tuned to a note, as their names or loop data say",
+      "noneAmongWhatShows": "None among what shows"
+    },
+    "titles": {
+      "filters": "Filters",
+      "clearTheFiltersAnd": "Clear the filters and the search"
+    },
+    "tooltips": {
+      "takesEveryFilterAway": "Takes every filter away, and the search's words"
+    },
+    "chipTitles_note": "A filter's chip as screen readers name it: {{filter}} is the filter's name (Tempo), {{value}} what it is set to (120 BPM).",
+    "chipTitles": {
+      "unset": "{{filter}} filter",
+      "set": "{{filter}} filter: {{value}}"
+    },
+    "loopValues_note": "What the Loop filter is set to, on its chip and in its menu.",
+    "loopValues": {
+      "loops": "Loops",
+      "oneShots": "One-shots"
+    },
+    "clear_note": "The button that clears every filter and the search.",
+    "clear": "Clear"
+  },
+  "pluginPicker": {
+    "texts": {
+      "builtIn": "Built in",
+      "devices": "Devices"
+    },
+    "titles": {
+      "plugInPicker": "Plug-in picker",
+      "searchInstrumentsAnd": "Search instruments and effects"
+    },
+    "placeholders": {
+      "typeAnInstrumentOr": "Type an instrument or effect, e.g. reverb"
+    },
+    "about_note": "What a row says after the device's name: {{category}} is what it is (Instrument|Synth), {{maker}} who makes it.",
+    "about": "{{category}} - {{maker}}"
+  },
+  "soundView": {
+    "titles": {
+      "sound": "Sound"
+    },
+    "descriptions": {
+      "theSelectedSoundsWaveform": "The selected sound's waveform, and what it is: a loop or a one-shot, how long it lasts and its format"
+    },
+    "texts": {
+      "loop": "Loop",
+      "oneShot": "One-shot",
+      "noSoundSelected": "No sound selected"
+    },
+    "format_note": "A sound file's format, as the sound's details say it: {{rate}} is its sample rate (44.1 kHz), {{bits}} its bits per sample, {{layout}} its channels (layouts).",
+    "format": {
+      "withBits": "{{rate}}, {{bits}}-bit {{layout}}",
+      "plain": "{{rate}}, {{layout}}"
+    },
+    "layouts_note": "A sound file's channels: one, two, or more ({{count}}).",
+    "layouts": {
+      "mono": "mono",
+      "stereo": "stereo",
+      "many_one": "{{count}} channels",
+      "many_other": "{{count}} channels"
+    },
+    "separator_note": "Between the facts the details give of a sound (Loop, 120 BPM, 2 bars...).",
+    "separator": " · "
   }
 }

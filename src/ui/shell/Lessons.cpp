@@ -19,24 +19,27 @@ namespace
     // "press F7", or how to find a command that has no key.
     juce::String describeRun (const CommandBridge& commands, const juce::String& id)
     {
+        namespace said = words::lessons::run;
+
         if (const auto key = getKeyText (commands, id); key.isNotEmpty())
-            return "press " + key;
+            return said::press (key);
 
         const auto* command = commands.getRegistry().find (id);
+        const auto name = command != nullptr ? command->name : id;
         const auto palette = getKeyText (commands, "view.commandPalette");
-        return "search for " + (command != nullptr ? command->name : id)
-               + (palette.isNotEmpty() ? " with " + palette : juce::String (" in the command search"));
+        return palette.isNotEmpty() ? said::search (name, palette) : said::searchWithoutKey (name);
     }
 
     // A step's text with its commands' keys, each sentence starting with a capital letter.
     juce::String fill (const CommandBridge& commands, juce::String text)
     {
         juce::String filled;
+        static const juce::String run ("{run:"); // not user text: the mark of a command in a lesson's step, which keeps its ID
 
-        while (text.contains ("{run:"))
+        while (text.contains (run))
         {
-            filled << text.upToFirstOccurrenceOf ("{run:", false, false);
-            text = text.fromFirstOccurrenceOf ("{run:", false, false);
+            filled << text.upToFirstOccurrenceOf (run, false, false);
+            text = text.fromFirstOccurrenceOf (run, false, false);
             filled << describeRun (commands, text.upToFirstOccurrenceOf ("}", false, false));
             text = text.fromFirstOccurrenceOf ("}", false, false);
         }
@@ -70,89 +73,59 @@ const std::vector<Lessons::Lesson>& Lessons::getAll()
 {
     // Each starts from an empty project, as a new one is (the owner, 2026-11-01), and points at the control of each step.
     static const std::vector<Lesson> lessons {
-        { "beat",
-          "Make a Beat",
-          "From an empty song to a beat: a drum sampler, drum hits clicked into the piano roll, played and repeated.",
-          { { .text = "{run:device.add}, type Drum Sampler and press Enter: it plays on a new track.",
-              .isDone = hasInstrument,
-              .target = "view.commandPalette" },
+        { "beat", // not user text: the lesson's ID, the end of its command's ID
+          words::lessons::beat::name,
+          words::lessons::beat::description,
+          { { .text = words::lessons::beat::steps::first, .isDone = hasInstrument, .target = "view.commandPalette" },
             // Done while the piano roll shows: as F7 hides the lower panel when it shows the piano roll already (FL Studio's
             // F7), pressing it then would hide what the next step asks for.
-            { .text = "{run:view.pianoRoll} to show the track's notes in the piano roll.",
-              .target = "view.pianoRoll",
-              .doneWhenShown = "pianoRoll" },
-            { .text = "Click in the piano roll to add drum hits, a row for each drum; a right-click takes one away. Click Next when you "
-                      "have a few.",
-              .target = "pianoRoll" },
-            { .text = "{run:transport.playStop} to hear them, and again to stop.",
-              .doneBy = { "transport.playStop", "transport.playPause" } },
-            { .text = "Click the beat's clip in the playlist, then {run:edit.duplicate} to repeat it after itself.",
-              .doneBy = { "edit.duplicate", "edit.duplicateAsAlias" },
-              .target = "playlist" } },
-          "That is a beat. Help > Lessons has more." },
+            { .text = words::lessons::beat::steps::second, .target = "view.pianoRoll", .doneWhenShown = "pianoRoll" },
+            { .text = words::lessons::beat::steps::third, .target = "pianoRoll" },
+            { .text = words::lessons::beat::steps::fourth, .doneBy = { "transport.playStop", "transport.playPause" } },
+            { .text = words::lessons::beat::steps::fifth, .doneBy = { "edit.duplicate", "edit.duplicateAsAlias" }, .target = "playlist" } },
+          words::lessons::beat::finished },
 
-        { "recording",
-          "Record Audio",
-          "Records a voice or an instrument through the audio interface: its input, the metronome, a take, and punching in to do a "
-          "part again.",
-          { { .text = "{run:track.add} to add a track for it: without an instrument, a track records audio.", .doneBy = { "track.add" } },
-            { .text = "Right-click the track's arm button, the hollow circle in its header, and choose the input your microphone or "
-                      "instrument is on: the track is armed.",
+        { "recording", // not user text: the lesson's ID, the end of its command's ID
+          words::lessons::recording::name,
+          words::lessons::recording::description,
+          { { .text = words::lessons::recording::steps::first, .doneBy = { "track.add" } },
+            { .text = words::lessons::recording::steps::second,
               .doneBy = { "track.arm" },
               .isDone = [] (const ProjectContext& project) { return ! getArmedTracks (project).empty(); },
               .target = "track.arm" },
-            { .text = "{run:transport.metronome} to hear the beat, then {run:transport.record} to record, and again to stop.",
-              .doneBy = { "transport.record" } },
-            { .text = "To do a part again, click its section's name above the tracks and {run:section.loop}, then right-click the "
-                      "record button, turn on Punch In and record again: only the looped part changes.",
-              .doneBy = { "transport.punch" },
-              .target = "transport.record" } },
-          "Recorded. Each time round a looped part is a take: right-click the clip to choose one." },
+            { .text = words::lessons::recording::steps::third, .doneBy = { "transport.record" } },
+            { .text = words::lessons::recording::steps::fourth, .doneBy = { "transport.punch" }, .target = "transport.record" } },
+          words::lessons::recording::finished },
 
-        { "arranging",
-          "Arrange a Song",
-          "Lays out a song in sections, repeats one with everything in it, and exports the song.",
-          { { .text = "Choose an outline in Add > Song Outline: it lays out sections, such as Intro, Verse and Chorus, above the tracks.",
-              .doneBy = { "section.outline.*", "section.add" },
-              .target = "view.menus" },
-            { .text = "Click a section's name to select it, then {run:edit.duplicate} to repeat it, with everything in it, right after it.",
+        { "arranging", // not user text: the lesson's ID, the end of its command's ID
+          words::lessons::arranging::name,
+          words::lessons::arranging::description,
+          { { .text = words::lessons::arranging::steps::first, .doneBy = { "section.outline.*", "section.add" }, .target = "view.menus" },
+            { .text = words::lessons::arranging::steps::second,
               .doneBy = { "edit.duplicate", "edit.duplicateAsAlias" },
               .target = "sections" },
-            { .text = "{run:transport.goToStart} to go back to the start, and {run:transport.playStop} to play the song.",
-              .doneBy = { "transport.playStop", "transport.playPause" } },
-            { .text = "{run:project.export} to export the song as a WAV file that plays anywhere.",
-              .doneBy = { "project.export" },
-              .target = "view.menus" } },
-          "That is the song's shape: fill its sections in the playlist." },
+            { .text = words::lessons::arranging::steps::third, .doneBy = { "transport.playStop", "transport.playPause" } },
+            { .text = words::lessons::arranging::steps::fourth, .doneBy = { "project.export" }, .target = "view.menus" } },
+          words::lessons::arranging::finished },
 
-        { "effects",
-          "Add Effects",
-          "Adds an effect to a track in the mixer, and draws how one of its knobs changes over the song.",
-          { { .text = "{run:view.mixer} to see the mixer: a strip for each track. No tracks yet? Help > Example Songs has songs to try "
-                      "this on.",
-              .doneBy = { "view.mixer" } },
-            { .text = "Click a strip to select its track, then {run:device.add}, type an effect such as Reverb, and press Enter.",
-              .doneBy = { "device.add" },
-              .target = "mixer" },
-            { .text = "Turn one of the effect's knobs, then {run:automation.automateLastTouched} and draw how it changes in the lane "
-                      "that opens under the track.",
-              .doneBy = { "automation.automateLastTouched" },
-              .target = "view.devices" },
-            { .text = "{run:transport.playStop} to hear it.", .doneBy = { "transport.playStop", "transport.playPause" } } },
-          "Any knob can change over the song this way." },
+        { "effects", // not user text: the lesson's ID, the end of its command's ID
+          words::lessons::effects::name,
+          words::lessons::effects::description,
+          { { .text = words::lessons::effects::steps::first, .doneBy = { "view.mixer" } },
+            { .text = words::lessons::effects::steps::second, .doneBy = { "device.add" }, .target = "mixer" },
+            { .text = words::lessons::effects::steps::third, .doneBy = { "automation.automateLastTouched" }, .target = "view.devices" },
+            { .text = words::lessons::effects::steps::fourth, .doneBy = { "transport.playStop", "transport.playPause" } } },
+          words::lessons::effects::finished },
 
-        { "chords",
-          "Write Chords",
-          "Puts a chord progression on the song's chord lane, and writes a part that plays it.",
-          { { .text = "{run:chords.progressions} to open Chord Progressions: listen to a few, and put one on the song. Its chords show "
-                      "in the chord lane, under the bar numbers.",
+        { "chords", // not user text: the lesson's ID, the end of its command's ID
+          words::lessons::chords::name,
+          words::lessons::chords::description,
+          { { .text = words::lessons::chords::steps::first,
               .isDone = [] (const ProjectContext& project) { return hasLaneChords (project); } },
-            { .text = "Click a chord in the lane under the bar numbers to change it. Click Next when you like it.", .target = "chordLane" },
-            { .text = "Double-click a row of a track with an instrument, under the chords, to add a clip. In the piano roll, the rows of "
-                      "the chord's notes are tinted: draw notes there. Click Next when you have some.",
-              .target = "pianoRoll" },
-            { .text = "{run:transport.playStop} to hear them.", .doneBy = { "transport.playStop", "transport.playPause" } } },
-          "The chord lane is a guide: change a chord, and the piano roll tints its notes." },
+            { .text = words::lessons::chords::steps::second, .target = "chordLane" },
+            { .text = words::lessons::chords::steps::third, .target = "pianoRoll" },
+            { .text = words::lessons::chords::steps::fourth, .doneBy = { "transport.playStop", "transport.playPause" } } },
+          words::lessons::chords::finished },
     };
 
     return lessons;
@@ -225,10 +198,9 @@ juce::String Lessons::getHint() const
         return {};
 
     if (isFinished())
-        return juce::String (lesson->name) + ", done: " + lesson->finished;
+        return words::lessons::hint::done (lesson->name, lesson->finished);
 
-    return juce::String (lesson->name) + ", " + juce::String (step + 1) + " of " + juce::String ((int) lesson->steps.size()) + ": "
-           + getText();
+    return words::lessons::hint::step (lesson->name, step + 1, (int) lesson->steps.size(), getText());
 }
 
 juce::String Lessons::getTarget() const

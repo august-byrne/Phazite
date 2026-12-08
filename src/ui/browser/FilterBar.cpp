@@ -7,8 +7,14 @@
 #include <cmath>
 #include <utility>
 
+#include <PhaziteText/ui-browser.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::browser;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using Filter = FilterBar::Filter;
@@ -19,13 +25,13 @@ namespace
         switch (filter)
         {
             case Filter::type:
-                return "Type";
+                return words::filterBar::texts::type;
             case Filter::loops:
-                return "Loop";
+                return words::filterBar::texts::loop;
             case Filter::tempo:
-                return "Tempo";
+                return words::filterBar::texts::tempo;
             case Filter::key:
-                return "Key";
+                return words::filterBar::texts::key;
         }
 
         return {};
@@ -36,13 +42,13 @@ namespace
         switch (filter)
         {
             case Filter::type:
-                return "Only sounds of a type: kicks, snares, bass..., as the words in their names and folders say";
+                return words::filterBar::texts::onlySoundsOfA;
             case Filter::loops:
-                return "Only loops, or only one-shots";
+                return words::filterBar::texts::onlyLoopsOrOnly;
             case Filter::tempo:
-                return "Only sounds at a tempo, as their names or loop data say";
+                return words::filterBar::texts::onlySoundsAtA;
             case Filter::key:
-                return "Only sounds in a key, or tuned to a note, as their names or loop data say";
+                return words::filterBar::texts::onlySoundsInA;
         }
 
         return {};
@@ -56,9 +62,11 @@ namespace
             case Filter::type:
                 return filters.type;
             case Filter::loops:
-                return filters.loops.has_value() ? juce::String (*filters.loops ? "Loops" : "One-shots") : juce::String();
+                return filters.loops.has_value()
+                           ? juce::String (*filters.loops ? words::filterBar::loopValues::loops : words::filterBar::loopValues::oneShots)
+                           : juce::String();
             case Filter::tempo:
-                return filters.tempo.has_value() ? juce::String (*filters.tempo) + " BPM" : juce::String();
+                return filters.tempo.has_value() ? juce::String (units::tempo (*filters.tempo)) : juce::String();
             case Filter::key:
                 return filters.key.has_value() ? filters.key->describe() : juce::String();
         }
@@ -111,7 +119,8 @@ public:
 
     void refresh()
     {
-        setTitle (isSet() ? getFilterName (filter) + " filter: " + getValue() : getFilterName (filter) + " filter");
+        setTitle (isSet() ? juce::String (words::filterBar::chipTitles::set (getFilterName (filter), getValue()))
+                          : juce::String (words::filterBar::chipTitles::unset (getFilterName (filter))));
         repaint();
     }
 
@@ -204,8 +213,9 @@ private:
 
 //==============================================================================
 FilterBar::FilterBar()
+    : clearButton (words::filterBar::clear)
 {
-    setTitle ("Filters");
+    setTitle (words::filterBar::titles::filters);
 
     for (const auto filter : allFilters)
     {
@@ -214,8 +224,8 @@ FilterBar::FilterBar()
         addAndMakeVisible (*chip);
     }
 
-    clearButton.setTitle ("Clear the filters and the search");
-    clearButton.setTooltip ("Takes every filter away, and the search's words");
+    clearButton.setTitle (words::filterBar::titles::clearTheFiltersAnd);
+    clearButton.setTooltip (words::filterBar::tooltips::takesEveryFilterAway);
     clearButton.onClick = [this]
     {
         if (onClear != nullptr)
@@ -298,7 +308,8 @@ juce::PopupMenu FilterBar::getMenu (Filter filter, const FilterOptions& options)
                 {
                     auto chosen = filters;
                     chosen.loops = loops;
-                    add (loops ? "Loops" : "One-shots", count, filters.loops == loops, chosen);
+                    add (loops ? words::filterBar::loopValues::loops : words::filterBar::loopValues::oneShots, count,
+                         filters.loops == loops, chosen);
                 }
             }
 
@@ -308,7 +319,7 @@ juce::PopupMenu FilterBar::getMenu (Filter filter, const FilterOptions& options)
             {
                 auto chosen = filters;
                 chosen.tempo = tempo;
-                add (juce::String (tempo) + " BPM", count, filters.tempo == tempo, chosen);
+                add (units::tempo (tempo), count, filters.tempo == tempo, chosen);
             }
 
             break;
@@ -332,7 +343,7 @@ juce::PopupMenu FilterBar::getMenu (Filter filter, const FilterOptions& options)
         menu.addItem (juce::PopupMenu::Item (stillLookingText).setEnabled (false));
 
     if (menu.getNumItems() == 0)
-        menu.addItem (juce::PopupMenu::Item ("None among what shows").setEnabled (false));
+        menu.addItem (juce::PopupMenu::Item (words::filterBar::texts::noneAmongWhatShows).setEnabled (false));
 
     return menu;
 }

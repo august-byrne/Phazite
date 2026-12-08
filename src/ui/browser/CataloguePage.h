@@ -27,7 +27,7 @@ public:
     ~CataloguePage() override;
 
     // What it says before the first install since Phazite started.
-    static const char* getSourcesSentence();
+    static juce::String getSourcesSentence();
 
     // For tests: the filter, the entries shown, an entry's button and what its row says went wrong, the sentence, and the
     // list's view (whose position a button that takes the keys scrolls into sight).

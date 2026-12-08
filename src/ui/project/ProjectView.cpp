@@ -10,6 +10,7 @@
 #include "ui/mixer/DeviceSlots.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/model-project.h>
 #include <PhaziteText/ui-project.h>
 
 #include <algorithm>
@@ -96,13 +97,13 @@ namespace
         switch (state)
         {
             case PluginState::crashed:
-                return "crashed";
+                return words::projectView::states::crashed;
             case PluginState::missing:
-                return "not installed";
+                return words::projectView::states::missing;
             case PluginState::off:
-                return "off";
+                return words::projectView::states::off;
             case PluginState::loading:
-                return "loading";
+                return words::projectView::states::loading;
             case PluginState::playing:
             default:
                 return {};
@@ -112,14 +113,22 @@ namespace
     // What a header says is wrong, or still to come, after its name: "2 missing"; "1 crashed, 1 not installed"; "3 loading".
     juce::String describeProblems (const std::vector<ProjectPlugin>& plugins)
     {
-        juce::StringArray problems;
+        namespace states = words::projectView::states;
+        juce::String problems;
 
         for (const auto state : { PluginState::crashed, PluginState::missing, PluginState::off, PluginState::loading })
             if (const auto count = std::count_if (plugins.begin(), plugins.end(), [state] (const auto& p) { return p.state == state; });
                 count > 0)
-                problems.add (juce::String ((int) count) + " " + describeState (state));
+            {
+                const auto n = (int) count;
+                const juce::String said (state == PluginState::crashed   ? juce::String (states::crashedCount (n))
+                                         : state == PluginState::missing ? juce::String (states::missingCount (n))
+                                         : state == PluginState::off     ? juce::String (states::offCount (n))
+                                                                         : juce::String (states::loadingCount (n)));
+                problems = problems.isEmpty() ? said : juce::String (words::projectView::clause (problems, said));
+            }
 
-        return problems.joinIntoString (", ");
+        return problems;
     }
 } // namespace
 
@@ -233,13 +242,15 @@ public:
         if (const auto pack = findMissingPack (file); pack.isNotEmpty())
             return words::packs::missing (showable (file, findInstrumentInPack (file.path)), pack);
 
+        namespace says = words::projectView::audioRows;
+
         if (file.missing && file.instrument)
-            return where + ": missing. Locate... (or a double-click) puts another SFZ file in its place, on every sampler that plays it";
+            return says::missingInstrumentTip (where);
 
         if (file.missing)
-            return where + ": missing. Locate... (or a double-click) puts a file in its place, in every clip and sound that plays it";
-
-        return where + (file.instrument ? ": an instrument played by " : ": played by ") + file.channels.joinIntoString (", ");
+            return says::missingFileTip (where);
+        const auto tracks = file.channels.joinIntoString (", ");
+        return file.instrument ? juce::String (says::instrumentTip (where, tracks)) : juce::String (says::fileTip (where, tracks));
     }
 
 private:
@@ -315,24 +326,24 @@ public:
             return {};
 
         const auto& plugin = view.plugins[(size_t) row];
-        const auto who = plugin.name + (plugin.maker.isNotEmpty() ? " by " + plugin.maker : juce::String()) + " (" + plugin.format
-                         + "), on " + plugin.channelName;
+        namespace says = words::projectView::pluginRows;
+        const auto who = plugin.maker.isNotEmpty()
+                             ? juce::String (says::whoWithMaker (plugin.name, plugin.maker, plugin.format, plugin.channelName))
+                             : juce::String (says::whoPlain (plugin.name, plugin.format, plugin.channelName));
 
         switch (plugin.state)
         {
             case PluginState::crashed:
-                return who + ": crashed, and plays nothing until it is reloaded. Its arrow reloads it";
+                return says::crashedTip (who);
             case PluginState::missing:
-                return who + ": not installed here, or not found yet. Scan for Plug-ins, in the gear's menu, looks again";
+                return says::missingTip (who);
             case PluginState::off:
-                return who
-                       + ": off, as the project was opened after Phazite closed unexpectedly. Open it again to turn its "
-                         "plug-ins on";
+                return says::offTip (who);
             case PluginState::loading:
-                return who + ": loading. It plays once it has loaded, and is silent meanwhile";
+                return says::loadingTip (who);
             case PluginState::playing:
             default:
-                return who + ". Click to show it";
+                return says::playingTip (who);
         }
     }
 
@@ -389,9 +400,8 @@ public:
 
     juce::String getTooltipForRow (int row) override
     {
-        return juce::isPositiveAndBelow (row, getNumRows())
-                   ? view.describeLink (row) + ". Click to show it; its cross removes the link (Remove MIDI Link)"
-                   : juce::String();
+        return juce::isPositiveAndBelow (row, getNumRows()) ? juce::String (words::projectView::linkRows::tip (view.describeLink (row)))
+                                                            : juce::String();
     }
 
 private:
@@ -402,17 +412,22 @@ private:
 ProjectView::ProjectView (CommandBridge& bridge, ProjectContext& projectContext)
     : commands (bridge),
       context (projectContext),
+      title (words::projectView::titles::project),
+      notesSection (words::projectView::texts::notes, SectionHeader::Style::pane),
+      audioSection (words::projectView::texts::audioFiles, SectionHeader::Style::pane),
+      pluginSection (words::projectView::texts::plugIns, SectionHeader::Style::pane),
+      linkSection (words::projectView::texts::midiLinks, SectionHeader::Style::pane),
       notesField (std::make_unique<NotesField> (*this)),
       audioModel (std::make_unique<AudioModel> (*this)),
       pluginModel (std::make_unique<PluginModel> (*this)),
       linkModel (std::make_unique<LinkModel> (*this)),
-      audioList ("Audio Files", audioModel.get()),
-      pluginList ("Plug-ins", pluginModel.get()),
-      linkList ("MIDI Links", linkModel.get()),
+      audioList (words::projectView::texts::audioFiles, audioModel.get()),
+      pluginList (words::projectView::texts::plugIns, pluginModel.get()),
+      linkList (words::projectView::texts::midiLinks, linkModel.get()),
       unusedFinder (projectContext),
       pressElsewhere (std::make_unique<PressElsewhere> (*this))
 {
-    setTitle ("Project");
+    setTitle (words::projectView::titles::project);
     setWantsKeyboardFocus (true); // its icon gives it the keys (and a screen reader its name), and Tab goes on into its parts
     const auto& p = getPalette (*this);
 
@@ -425,16 +440,16 @@ ProjectView::ProjectView (CommandBridge& bridge, ProjectContext& projectContext)
         addAndMakeVisible (section);
     }
 
-    notesSection.set ("Notes", {}, 0);
-    audioSection.set ("Audio Files", {}, 0);
-    pluginSection.set ("Plug-ins", {}, 0);
-    linkSection.set ("MIDI Links", {}, 0);
-    notesField->setTitle ("Notes");
+    notesSection.set (words::projectView::texts::notes, {}, 0);
+    audioSection.set (words::projectView::texts::audioFiles, {}, 0);
+    pluginSection.set (words::projectView::texts::plugIns, {}, 0);
+    linkSection.set (words::projectView::texts::midiLinks, {}, 0);
+    notesField->setTitle (words::projectView::titles::notes);
     notesField->setMultiLine (true, true);
     notesField->setReturnKeyStartsNewLine (true);
     notesField->setScrollbarsShown (true);
     notesField->setFont (juce::FontOptions (TextSize::body));
-    notesField->setTextToShowWhenEmpty ("Notes about the song: ideas, lyrics, what is left to do", p.textMuted);
+    notesField->setTextToShowWhenEmpty (words::projectView::placeholders::notesAboutTheSong, p.textMuted);
     notesField->onTextChange = [this] { notesChanged(); };
     addAndMakeVisible (*notesField);
 
@@ -467,15 +482,13 @@ ProjectView::ProjectView (CommandBridge& bridge, ProjectContext& projectContext)
         addChildComponent (label);
     }
 
-    emptyAudio.setText ("No audio files yet: the song's audio clips and the samples its devices play show here.",
-                        juce::dontSendNotification);
-    emptyPlugins.setText ("No plug-ins: those the song's tracks hold show here, with any that crashed or aren't installed.",
-                          juce::dontSendNotification);
-    emptyLinks.setText ("No MIDI links. Right-click a control and choose MIDI Learn.", juce::dontSendNotification);
+    emptyAudio.setText (words::projectView::labels::noAudioFilesYet, juce::dontSendNotification);
+    emptyPlugins.setText (words::projectView::labels::noPlugInsThose, juce::dontSendNotification);
+    emptyLinks.setText (words::projectView::labels::noMidiLinksRight, juce::dontSendNotification);
     unusedText.setJustificationType (juce::Justification::centredLeft);
-    unusedText.setTitle ("Unused audio files");
+    unusedText.setTitle (words::projectView::titles::unusedAudioFiles);
 
-    cleanUpButton.setButtonText ("Clean Up...");
+    cleanUpButton.setButtonText (words::projectView::buttons::cleanUp);
     cleanUpButton.onClick = [this] { commands.invoke ("project.cleanUpAudio"); };
     addChildComponent (cleanUpButton);
     addAndMakeVisible (title);
@@ -510,19 +523,15 @@ juce::TextEditor& ProjectView::getNotesField() noexcept
 
 void ProjectView::refreshTooltips()
 {
-    notesSection.setTooltip ("Folds the notes written about the song, or shows them again");
-    audioSection.setTooltip ("Folds the song's audio files, or shows them again");
-    pluginSection.setTooltip ("Folds the song's plug-ins, or shows them again");
-    linkSection.setTooltip ("Folds the song's MIDI links, or shows them again");
-    notesField->setTooltip ("Notes about the song, kept in it: what it is, ideas, lyrics, what is left to do");
-    audioList.setTooltip ("The audio files and the SFZ instruments the song plays, with the tracks that play them; a missing one "
-                          "says so");
-    pluginList.setTooltip ("The plug-ins the song holds, on their tracks, and any that crashed, aren't installed or are off");
-    linkList.setTooltip ("The knobs and faders of MIDI controllers linked to the song's parameters, and what each turns");
-    cleanUpButton.setTooltip (withShortcut (commands,
-                                            "Clean Up Unused Audio: lists the audio files in the project's folder that nothing "
-                                            "plays, any version included, to move those you tick to the recycle bin",
-                                            "project.cleanUpAudio"));
+    notesSection.setTooltip (words::projectView::tooltips::foldsTheNotesWritten);
+    audioSection.setTooltip (words::projectView::tooltips::foldsTheSongsAudio);
+    pluginSection.setTooltip (words::projectView::tooltips::foldsTheSongsPlug);
+    linkSection.setTooltip (words::projectView::tooltips::foldsTheSongsMidi);
+    notesField->setTooltip (words::projectView::tooltips::notesAboutTheSong);
+    audioList.setTooltip (words::projectView::tooltips::theAudioFilesAnd);
+    pluginList.setTooltip (words::projectView::tooltips::thePlugInsThe);
+    linkList.setTooltip (words::projectView::tooltips::theKnobsAndFaders);
+    cleanUpButton.setTooltip (withShortcut (commands, words::projectView::texts::cleanUpUnusedAudio, "project.cleanUpAudio"));
 }
 
 void ProjectView::refreshNow()
@@ -572,9 +581,11 @@ void ProjectView::read (bool look)
     links = std::move (newLinks);
 
     const auto missing = (int) std::count_if (audioFiles.begin(), audioFiles.end(), [] (const auto& file) { return file.missing; });
-    audioSection.set ("Audio Files", missing > 0 ? juce::String (missing) + " missing" : juce::String(), (int) audioFiles.size());
-    pluginSection.set ("Plug-ins", describeProblems (plugins), (int) plugins.size());
-    linkSection.set ("MIDI Links", {}, (int) links.size());
+    audioSection.set (words::projectView::texts::audioFiles,
+                      missing > 0 ? juce::String (words::projectView::audioRows::missingCount (missing)) : juce::String(),
+                      (int) audioFiles.size());
+    pluginSection.set (words::projectView::texts::plugIns, describeProblems (plugins), (int) plugins.size());
+    linkSection.set (words::projectView::texts::midiLinks, {}, (int) links.size());
 
     audioList.updateContent();
     pluginList.updateContent();
@@ -592,15 +603,10 @@ void ProjectView::showUnused()
     const auto& found = unusedFinder.getFound();
     const auto problem = found.has_value() && ! found->unreadable.isEmpty() ? found->unreadable[0] : juce::String();
     const auto newUnused = found.has_value() ? (int) found->files.size() : 0;
-    const auto why =
-        problem.isNotEmpty() ? "Phazite can't tell which audio files are unused: " + problem + "." : getWhyNotCleanUpAudio (context);
+    const auto why = problem.isNotEmpty() ? juce::String (words::projectView::unused::cantTell (problem)) : getWhyNotCleanUpAudio (context);
     cleanUpButton.setEnabled (why.isEmpty());
-    cleanUpButton.setTooltip (why.isNotEmpty() ? why
-                                               : withShortcut (commands,
-                                                               "Clean Up Unused Audio: lists the audio files in the project's folder "
-                                                               "that nothing plays, any version included, to move those you tick to "
-                                                               "the recycle bin",
-                                                               "project.cleanUpAudio"));
+    cleanUpButton.setTooltip (
+        why.isNotEmpty() ? why : withShortcut (commands, words::projectView::texts::cleanUpUnusedAudio, "project.cleanUpAudio"));
 
     const auto sameCount = std::exchange (unusedFiles, newUnused) == newUnused;
     const auto sameProblem = std::exchange (unusedProblem, problem) == problem;
@@ -608,9 +614,8 @@ void ProjectView::showUnused()
     if (sameCount && sameProblem)
         return;
 
-    unusedText.setText (unusedProblem.isNotEmpty() ? juce::String ("Can't tell which audio files are unused yet")
-                        : unusedFiles == 1         ? juce::String ("1 file in the project's folder is unused")
-                                                   : juce::String (unusedFiles) + " files in the project's folder are unused",
+    unusedText.setText (unusedProblem.isNotEmpty() ? juce::String (words::projectView::unused::cantTellYet)
+                                                   : juce::String (words::projectView::unused::files (unusedFiles)),
                         juce::dontSendNotification);
     resized();
 }
@@ -641,7 +646,7 @@ void ProjectView::notesChanged()
 
     if (notesTyping == nullptr)
     {
-        notesTyping = std::make_unique<SongGesture> (context, "Change Notes");
+        notesTyping = std::make_unique<SongGesture> (context, ::phazite::text::model::project::steps::changeNotes);
 
         if (! std::exchange (hearsPresses, true))
             juce::Desktop::getInstance().addGlobalMouseListener (pressElsewhere.get());
@@ -703,9 +708,9 @@ void ProjectView::locate (int row)
         return;
     }
 
-    chooser =
-        std::make_unique<juce::FileChooser> ("Locate " + showable (missing, missing.file.getFileName()), missing.file.getParentDirectory(),
-                                             missing.instrument ? instrumentFilePattern : audioFilePattern);
+    chooser = std::make_unique<juce::FileChooser> (words::projectView::audioRows::locate (showable (missing, missing.file.getFileName())),
+                                                   missing.file.getParentDirectory(),
+                                                   missing.instrument ? instrumentFilePattern : audioFilePattern);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [put] (const juce::FileChooser& chosen)
                           {
@@ -765,9 +770,15 @@ juce::String ProjectView::describeAudioFile (int row) const
     if (! juce::isPositiveAndBelow (row, (int) audioFiles.size()))
         return {};
 
+    namespace says = words::projectView::audioRows;
     const auto& file = audioFiles[(size_t) row];
-    return showable (file, file.file.getFileName()) + (file.instrument ? ", an instrument" : "") + (file.missing ? ", missing" : "") + ": "
-           + file.channels.joinIntoString (", ");
+    const auto name = showable (file, file.file.getFileName());
+    const auto tracks = file.channels.joinIntoString (", ");
+
+    if (file.instrument)
+        return file.missing ? juce::String (says::instrumentMissing (name, tracks)) : juce::String (says::instrument (name, tracks));
+
+    return file.missing ? juce::String (says::missing (name, tracks)) : juce::String (says::named (name, tracks));
 }
 
 juce::String ProjectView::describePlugin (int row) const
@@ -777,7 +788,8 @@ juce::String ProjectView::describePlugin (int row) const
 
     const auto& plugin = plugins[(size_t) row];
     const auto state = describeState (plugin.state);
-    return plugin.name + (state.isNotEmpty() ? ", " + state : juce::String()) + ": " + plugin.channelName;
+    return state.isNotEmpty() ? juce::String (words::projectView::pluginRows::withState (plugin.name, state, plugin.channelName))
+                              : juce::String (words::projectView::pluginRows::named (plugin.name, plugin.channelName));
 }
 
 juce::String ProjectView::describeLink (int row) const
@@ -786,7 +798,7 @@ juce::String ProjectView::describeLink (int row) const
         return {};
 
     const auto& link = links[(size_t) row];
-    return describeMidiController (link.controller) + ": " + link.turns;
+    return words::projectView::linkRows::named (describeMidiController (link.controller), link.turns);
 }
 
 juce::Rectangle<int> ProjectView::getRemovePosition (int row) const

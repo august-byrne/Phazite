@@ -90,7 +90,7 @@ private:
         fileLabel, fileName, status;
     juce::ComboBox whatBox, formatBox, sampleRateBox, bitDepthBox, loudnessBox;
     NumberField targetField, ceilingField;
-    juce::TextButton changeFileButton { "Change..." }, showButton, closeButton { "Cancel" }, exportButton { "Export" };
+    juce::TextButton changeFileButton, showButton, closeButton, exportButton;
     juce::ProgressBar progressBar { progress };
     juce::String shownWait; // what the bar says of a plug-in the export waits for (ProgressPanel::showWait())
 

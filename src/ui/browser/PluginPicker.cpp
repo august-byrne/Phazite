@@ -3,8 +3,12 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-browser.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::browser;
+
 namespace
 {
     constexpr int rowHeight = 30;
@@ -16,20 +20,21 @@ namespace
         if (! item.device.has_value())
             return {};
 
-        const auto maker = item.device->isBuiltIn ? juce::String ("Built in") : item.device->description.manufacturerName;
-        return item.device->category + (maker.isNotEmpty() ? " - " + maker : juce::String());
+        const auto maker =
+            item.device->isBuiltIn ? juce::String (words::pluginPicker::texts::builtIn) : item.device->description.manufacturerName;
+        return maker.isNotEmpty() ? juce::String (words::pluginPicker::about (item.device->category, maker)) : item.device->category;
     }
 } // namespace
 
 PluginPicker::PluginPicker (const Library& l, std::function<void (const LibraryItem&)> chosen)
     : library (l),
       onChosen (std::move (chosen)),
-      list ("Devices", this)
+      list (words::pluginPicker::texts::devices, this)
 {
-    setTitle ("Plug-in picker");
+    setTitle (words::pluginPicker::titles::plugInPicker);
 
-    searchField.setTitle ("Search instruments and effects");
-    searchField.setTextToShowWhenEmpty ("Type an instrument or effect, e.g. reverb", getPalette (*this).textMuted);
+    searchField.setTitle (words::pluginPicker::titles::searchInstrumentsAnd);
+    searchField.setTextToShowWhenEmpty (words::pluginPicker::placeholders::typeAnInstrumentOr, getPalette (*this).textMuted);
     searchField.setFont (juce::FontOptions (TextSize::body)); // as VS Code's quick input
     searchField.addListener (this);
     searchField.setWantsKeyboardFocus (true);

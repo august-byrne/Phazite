@@ -72,8 +72,9 @@ private:
 
     juce::Label heading, about, moodLabel, genreLabel, targetLabel;
     juce::ComboBox moodBox, genreBox, targetBox;
-    juce::ListBox list { "Progressions", this };
-    juce::TextButton playButton { "Play" }, applyButton { "Put on the Chord Lane" };
+    juce::ListBox list;
+    juce::TextButton playButton, applyButton;
+    bool showsPlaying = false; // what playButton says: Stop while the progression plays
 
     std::optional<BeatRange> getTargetRange (Target) const;
     BeatRange getRangeFor (const Progression&) const; // where the selected target is, or once from the start

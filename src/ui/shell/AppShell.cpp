@@ -82,10 +82,13 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
       activityBar (bridge, context),
       guide (bridge, s, keyboard),
       lessons (bridge, context, s),
+      leftDivider (words::appShell::dividers::left, true),
+      inspectorDivider (words::appShell::dividers::inspector, true),
+      editorDivider (words::appShell::dividers::editor, false),
       soundPacks (packs)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Phazite");
+    setTitle (words::appShell::titles::phazite);
 
     // The guide's steps that no command does. The first note's step is saved after the notes played with it have gone out:
     // marking it writes the settings file.
@@ -204,7 +207,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
 
     // Until a project is open, as Phazite starts: the window shows at once, painted, while the project loads (docs/
     // performance-audit.md, R4).
-    openingLabel.setText ("Opening...", juce::dontSendNotification);
+    openingLabel.setText (words::appShell::labels::opening, juce::dontSendNotification);
     openingLabel.setJustificationType (juce::Justification::centred);
     openingLabel.setFont (juce::FontOptions (TextSize::heading));
     setThemeColour (openingLabel, juce::Label::backgroundColourId, &Palette::surface);
@@ -587,8 +590,7 @@ void AppShell::updateAudioAlert()
     if (output.isOpen)
         getHintBar().setAlert ({}, nullptr);
     else
-        getHintBar().setAlert ("No audio output: nothing can be heard. Click here to choose one in the audio settings.",
-                               [this] { commands.invoke ("options.audioSettings"); });
+        getHintBar().setAlert (words::appShell::texts::noAudioOutputNothing, [this] { commands.invoke ("options.audioSettings"); });
 }
 
 void AppShell::showProject (const juce::String& name, bool unsavedChanges, bool neverSaved, std::optional<juce::Time> lastAutosave,
@@ -838,7 +840,7 @@ juce::String AppShell::getDefaultHint() const
         return next;
 
     const auto paletteKey = getKeyText (commands, "view.commandPalette");
-    return paletteKey.isEmpty() ? juce::String ("Search for any command with \"Search commands\" at the top.")
-                                : "Press " + paletteKey + " to search for any command.";
+    return paletteKey.isEmpty() ? juce::String (words::appShell::searchHint::withoutKey)
+                                : juce::String (words::appShell::searchHint::withKey (paletteKey));
 }
 } // namespace phazite::ui

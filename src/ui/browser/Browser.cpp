@@ -279,10 +279,10 @@ struct Browser::Node : public juce::TreeViewItem
         auto name = getText();
 
         if (const auto detail = getDetail(); detail.isNotEmpty())
-            name << ", " << detail;
+            name = juce::String (words::browser::rowNames::withDetail (name, detail));
 
         if (const auto* item = getItem(); item != nullptr && browser.library.isFavorite (*item))
-            name << ", favorite";
+            name = juce::String (words::browser::rowNames::favorite (name));
 
         return name;
     }
@@ -426,6 +426,7 @@ struct Browser::MessageNode : public Node
 
     juce::String getText() const override { return text; }
     bool canBeSelected() const override { return false; }
+    // not user text: the row's key among the tree's rows, never shown
     juce::String getUniqueName() const override { return "message:" + text; }
     juce::String getTooltip() override { return text; } // for a message too long for the row
 
@@ -445,7 +446,7 @@ void Browser::Node::openWith (const Opening& open, Opening check)
     {
         reading = true;
         browser.openingRows.insert (this);
-        addSubItem (new MessageNode (browser, "Reading this folder..."));
+        addSubItem (new MessageNode (browser, words::browser::texts::readingThisFolder));
     }
 }
 
@@ -453,7 +454,7 @@ void Browser::Node::show (BrowserContents contents)
 {
     // What several folders gave while one of them doesn't answer: its line says so, under them, until the rest comes.
     if (listing != nullptr && listing->isPartial())
-        contents.messages.add ("This drive isn't answering...");
+        contents.messages.add (words::browser::texts::thisDriveIsntAnswering);
 
     if (filled)
         browser.updateRows (*this, contents); // what changed since the index's rows, in place
@@ -475,7 +476,7 @@ void Browser::Node::sayIfLate()
 
     saidLate = true;
     clearSubItems();
-    addSubItem (new MessageNode (browser, "This drive isn't answering..."));
+    addSubItem (new MessageNode (browser, words::browser::texts::thisDriveIsntAnswering));
 }
 
 void Browser::Node::filledWith (const BrowserContents& contents)
@@ -544,9 +545,11 @@ struct Browser::GetMoreNode : public Node
 {
     using Node::Node;
 
-    static juce::String getRowText() { return "Get More Plug-ins..."; }
-
-    juce::String getText() const override { return getRowText(); }
+    juce::String getText() const override
+    {
+        const auto* command = browser.commandRegistry != nullptr ? browser.commandRegistry->find ("browser.getMore") : nullptr;
+        return command != nullptr ? command->name : juce::String();
+    }
     std::optional<Icon> getIcon() const override { return Icon::download; }
     juce::String getUniqueName() const override { return "getMorePlugins"; }
 
@@ -559,7 +562,7 @@ struct Browser::GetMoreNode : public Node
 
     void activate() override { clicked(); }
 
-    juce::String getTooltip() override { return "Free plug-ins to download and install, each under its own licence"; }
+    juce::String getTooltip() override { return words::browser::texts::freePlugInsTo; }
 };
 
 //==============================================================================
@@ -681,6 +684,7 @@ struct Browser::PlaceNode : public Node
     }
 
     bool mightContainSubItems() override { return place.holdsItems(); }
+    // not user text: the row's key among the tree's rows, never shown
     juce::String getUniqueName() const override { return "place:" + place.getKey(); }
     void populate() override
     {
@@ -908,10 +912,10 @@ struct Browser::SwapStrip : public juce::Component
     explicit SwapStrip (Browser& b)
         : browser (b)
     {
-        setTitle ("Swap");
-        keepButton.setTooltip ("Keeps what is in its place now, as one step to undo (Enter)");
+        setTitle (words::browser::titles::swap);
+        keepButton.setTooltip (words::browser::tooltips::keepsWhatIsIn);
         keepButton.onClick = [this] { browser.keepSwap(); };
-        putBackButton.setTooltip ("Puts back what was there before (Esc)");
+        putBackButton.setTooltip (words::browser::tooltips::putsBackWhatWas);
         putBackButton.onClick = [this] { browser.putBackSwap(); };
         addAndMakeVisible (keepButton);
         addAndMakeVisible (putBackButton);
@@ -921,7 +925,7 @@ struct Browser::SwapStrip : public juce::Component
     juce::String getTitleText() const
     {
         const auto* open = browser.swap.get();
-        return open != nullptr ? "Swap " + open->getTargetName() : juce::String();
+        return open != nullptr ? juce::String (words::browser::swap::title (open->getTargetName())) : juce::String();
     }
 
     juce::String getStatusText() const
@@ -933,12 +937,16 @@ struct Browser::SwapStrip : public juce::Component
 
         const auto tried = open->getTried().getFileNameWithoutExtension();
         const auto old = open->getOldName();
-        const auto what = open->getPad() >= 0 ? juce::String ("sound") : juce::String ("preset");
+        const auto sound = open->getPad() >= 0;
+        namespace said = words::browser::swap;
+
+        if (tried.isEmpty() && old.isEmpty())
+            return sound ? said::moveToSound : said::moveToPreset;
 
         if (tried.isEmpty())
-            return "Move to a " + what + " to try it" + (old.isNotEmpty() ? " in place of " + old : juce::String());
+            return sound ? said::moveToSoundInPlaceOf (old) : said::moveToPresetInPlaceOf (old);
 
-        return old.isNotEmpty() ? tried + " in place of " + old : tried;
+        return old.isNotEmpty() ? juce::String (said::triedInPlaceOf (tried, old)) : tried;
     }
 
     void update()
@@ -981,7 +989,7 @@ struct Browser::SwapStrip : public juce::Component
     }
 
     Browser& browser;
-    juce::TextButton keepButton { "Keep" }, putBackButton { "Put Back" };
+    juce::TextButton keepButton { words::browser::texts::keep }, putBackButton { words::browser::texts::putBack };
 };
 
 //==============================================================================
@@ -1001,18 +1009,21 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
       projectContext (context),
       model (l, pack),
       soundPackInstalled (pack.isInstalled()),
+      title (words::browser::titles::browser),
       tree (std::make_unique<Tree> (*this)),
-      searchRoot (std::make_unique<RootNode> (*this))
+      searchRoot (std::make_unique<RootNode> (*this)),
+      previewButton (words::browser::preview::button, Icon::preview),
+      volumeFader (Fader::Direction::horizontal, words::browser::preview::volume, decibelsToFaderPosition (-6.0f))
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Browser");
+    setTitle (words::browser::titles::browser);
 
     // Its icon gives it the keys (and a screen reader its name), not its search field, so that Space plays on; Tab goes on into
     // its parts.
     setWantsKeyboardFocus (true);
 
-    searchField.setTitle ("Search sounds, instruments and effects");
-    searchField.setTooltip ("Type to find sounds, presets, instruments and effects, the best matches first; Down or Enter goes to them");
+    searchField.setTitle (words::browser::titles::searchSoundsInstruments);
+    searchField.setTooltip (words::browser::tooltips::typeToFindSounds);
     searchField.setFont (juce::FontOptions (TextSize::body));
     searchField.addListener (this);
     searchField.onNavigationKey = [this] (const juce::KeyPress& key)
@@ -1025,7 +1036,7 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
     };
 
     // Each level so far in as VS Code's trees; the rows draw their own chevrons, in its sizes (Node::paintItem()).
-    tree->setTitle ("Sounds, instruments and effects");
+    tree->setTitle (words::browser::titles::soundsInstrumentsAnd);
     tree->setRootItemVisible (false);
     tree->setIndentSize (SideBar::indent);
     tree->setOpenCloseButtonsVisible (false);
@@ -1038,7 +1049,7 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
 
     previewButton.setClickingTogglesState (true);
     previewButton.setToggleState (isPreviewOn(), juce::dontSendNotification);
-    previewButton.setTooltip ("Plays each sound as you click it or move to it with the arrow keys; Esc stops it");
+    previewButton.setTooltip (words::browser::tooltips::playsEachSoundAs);
     previewButton.onClick = [this]
     {
         settings.set (Settings::browserPreview, previewButton.getToggleState());
@@ -1052,7 +1063,7 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
 
     showAsDecibels (volumeFader);
     volumeFader.setValue (settings.get (Settings::browserPreviewVolume, previewer.getVolume()), juce::dontSendNotification);
-    volumeFader.setTooltip ("How loud sounds play while you browse. Click it and type a level, or double-click for -6 dB");
+    volumeFader.setTooltip (words::browser::tooltips::howLoudSoundsPlay);
     volumeFader.onValueChange = [this]
     {
         previewer.setVolume ((float) volumeFader.getValue());
@@ -1202,13 +1213,13 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
         wanted.push_back ({ "soundPack", Kind::pack, 0 });
 
     for (size_t i = 0; i < contents.places.size(); ++i)
-        wanted.push_back ({ "place:" + contents.places[i].getKey(), Kind::place, i });
+        wanted.push_back ({ "place:" + contents.places[i].getKey(), Kind::place, i }); // not user text: a row's key
 
     for (size_t i = 0; i < contents.items.size(); ++i)
         wanted.push_back ({ contents.items[i].getKey(), Kind::item, i });
 
     for (int i = 0; i < contents.messages.size(); ++i)
-        wanted.push_back ({ "message:" + contents.messages[i], Kind::message, (size_t) i });
+        wanted.push_back ({ "message:" + contents.messages[i], Kind::message, (size_t) i }); // not user text: a row's key
 
     if (contents.offersPlugins)
         wanted.push_back ({ "getMorePlugins", Kind::getMore, 0 });
@@ -1770,7 +1781,7 @@ void Browser::refreshOtherPresets()
         shown.add (placesRoot->getSubItem (i)->getUniqueName());
 
     for (const auto& place : model.getPlaces())
-        wanted.add ("place:" + place.getKey());
+        wanted.add ("place:" + place.getKey()); // not user text: a row's key
 
     if (shown != wanted)
         rebuildPlaces();
@@ -2154,14 +2165,14 @@ juce::PopupMenu Browser::getItemMenu (const LibraryItem& item, bool canRemoveFol
     juce::PopupMenu menu;
 
     if (BrowserModel::canPlace (item) && ! isSwapping())
-        menu.addItem ("Add to the Song",
+        menu.addItem (words::browser::menu::addToTheSong,
                       [safeThis, item]
                       {
                           if (safeThis != nullptr)
                               safeThis->place (item);
                       });
 
-    menu.addItem (library.isFavorite (item) ? "Remove from Favorites" : "Add to Favorites",
+    menu.addItem (library.isFavorite (item) ? words::browser::menu::removeFromFavorites : words::browser::menu::addToFavorites,
                   [safeThis, item]
                   {
                       if (safeThis != nullptr)
@@ -2186,19 +2197,19 @@ juce::PopupMenu Browser::getItemMenu (const LibraryItem& item, bool canRemoveFol
     if (collections.getNumItems() > 0)
         collections.addSeparator();
 
-    collections.addItem ("New Collection...",
+    collections.addItem (words::browser::menu::newCollection,
                          [safeThis, item]
                          {
                              if (safeThis != nullptr)
                                  safeThis->newCollection (item);
                          });
-    menu.addSubMenu ("Add to Collection", collections);
+    menu.addSubMenu (words::browser::menu::addToCollection, collections);
 
     if (item.isFile())
         menu.addItem (getShowInFolderText(), [file = item.file] { file.revealToUser(); });
 
     if (canRemoveFolder)
-        menu.addItem ("Remove from the Browser",
+        menu.addItem (words::browser::menu::removeFromTheBrowser,
                       [safeThis, folder = item.file]
                       {
                           if (safeThis == nullptr)
@@ -2213,13 +2224,13 @@ juce::PopupMenu Browser::getItemMenu (const LibraryItem& item, bool canRemoveFol
     if (isUserPreset (item))
     {
         menu.addSeparator();
-        menu.addItem ("Rename...",
+        menu.addItem (words::browser::menu::rename,
                       [safeThis, file = item.file]
                       {
                           if (safeThis != nullptr)
                               safeThis->renamePreset (file);
                       });
-        menu.addItem ("Delete Preset",
+        menu.addItem (words::browser::menu::deletePreset,
                       [safeThis, file = item.file]
                       {
                           if (safeThis == nullptr)
@@ -2228,10 +2239,10 @@ juce::PopupMenu Browser::getItemMenu (const LibraryItem& item, bool canRemoveFol
                           const auto name = file.getFileNameWithoutExtension();
                           juce::AlertWindow::showAsync (juce::MessageBoxOptions()
                                                             .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                                                            .withTitle ("Delete the preset " + name + "?")
-                                                            .withMessage ("It moves to the recycle bin, with its sounds.")
-                                                            .withButton ("Delete", 1)
-                                                            .withButton ("Cancel", 0)
+                                                            .withTitle (words::browser::asks::deletePreset (name))
+                                                            .withMessage (words::browser::texts::itMovesToThe)
+                                                            .withButton (words::browser::texts::deleteText, 1)
+                                                            .withButton (words::browser::texts::cancel, 0)
                                                             .withAssociatedComponent (safeThis.getComponent()),
                                                         [safeThis, file] (int chosen)
                                                         {
@@ -2277,7 +2288,7 @@ void Browser::renamePreset (const juce::File& preset)
                         return;
 
                     if (const auto renamed = renameUserPreset (safeThis->library.getPresetsFolder(), preset, newName); renamed.failed())
-                        safeThis->showPresetProblem ("Phazite couldn't rename the preset", renamed.getErrorMessage());
+                        safeThis->showPresetProblem (words::browser::texts::phaziteCouldntRename, renamed.getErrorMessage());
                     else
                         safeThis->presetFileChanged (preset, preset.getSiblingFile (newName.trim() + presetExtension));
                 });
@@ -2288,7 +2299,7 @@ void Browser::deletePreset (const juce::File& preset)
     const auto deleted = deleteUserPreset (library.getPresetsFolder(), preset);
 
     if (deleted.failed())
-        showPresetProblem ("Phazite couldn't delete the preset", deleted.getErrorMessage());
+        showPresetProblem (words::browser::texts::phaziteCouldntDelete, deleted.getErrorMessage());
 
     // Told whether or not it all went: its folder of sounds may stay when the preset went.
     presetFileChanged (preset, {});
@@ -2368,7 +2379,7 @@ void Browser::showPresetProblem (const juce::String& heading, const juce::String
                                       .withIconType (juce::MessageBoxIconType::WarningIcon)
                                       .withTitle (heading)
                                       .withMessage (reason)
-                                      .withButton ("OK", 0)
+                                      .withButton (words::browser::texts::ok, 0)
                                       .withAssociatedComponent (this),
                                   nullptr);
 }
@@ -2381,7 +2392,7 @@ juce::PopupMenu Browser::getPlaceMenu (const BrowserPlace& place)
     if (place.kind == BrowserPlace::Kind::collection)
     {
         juce::PopupMenu menu;
-        menu.addItem ("Rename...",
+        menu.addItem (words::browser::menu::rename,
                       [safeThis, name = place.name]
                       {
                           if (safeThis == nullptr)
@@ -2402,7 +2413,7 @@ juce::PopupMenu Browser::getPlaceMenu (const BrowserPlace& place)
                                                         safeThis->refreshPlace (BrowserPlace::Kind::collections);
                                                 });
                       });
-        menu.addItem ("Delete Collection",
+        menu.addItem (words::browser::menu::deleteCollection,
                       [safeThis, name = place.name]
                       {
                           if (safeThis == nullptr)
@@ -2410,10 +2421,10 @@ juce::PopupMenu Browser::getPlaceMenu (const BrowserPlace& place)
 
                           juce::AlertWindow::showAsync (juce::MessageBoxOptions()
                                                             .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                                                            .withTitle ("Delete the collection " + name + "?")
-                                                            .withMessage ("Its sounds, presets and devices stay where they are.")
-                                                            .withButton ("Delete", 1)
-                                                            .withButton ("Cancel", 0)
+                                                            .withTitle (words::browser::asks::deleteCollection (name))
+                                                            .withMessage (words::browser::texts::itsSoundsPresetsAnd)
+                                                            .withButton (words::browser::texts::deleteText, 1)
+                                                            .withButton (words::browser::texts::cancel, 0)
                                                             .withAssociatedComponent (safeThis.getComponent()),
                                                         [safeThis, name] (int chosen)
                                                         {
@@ -2443,7 +2454,7 @@ void Browser::askForName (const juce::TreeViewItem* row, const juce::String& nam
 {
     nameField = std::make_unique<NameField>();
     auto& field = *nameField;
-    field.setTitle ("Name");
+    field.setTitle (words::browser::titles::name);
     field.setFont (juce::FontOptions (TextSize::body));
     field.setText (name, false);
     field.done = std::move (done);
@@ -2500,7 +2511,7 @@ void Browser::newCollection (std::optional<LibraryItem> toAdd)
             row = node;
 
     const juce::Component::SafePointer<Browser> safeThis (this);
-    askForName (row, "New Collection",
+    askForName (row, words::browser::texts::newCollection,
                 [safeThis, toAdd] (const juce::String& name)
                 {
                     if (safeThis == nullptr)
@@ -2723,7 +2734,7 @@ std::unique_ptr<Browser::RootNode> Browser::makeSwapRoot (DeviceID device)
 
 void Browser::chooseFolderToAdd()
 {
-    folderChooser = std::make_unique<juce::FileChooser> ("Add a folder of sounds to the browser",
+    folderChooser = std::make_unique<juce::FileChooser> (words::browser::texts::addAFolderOf,
                                                          juce::File::getSpecialLocation (juce::File::userMusicDirectory));
 
     folderChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
@@ -2742,6 +2753,8 @@ void Browser::chooseFolderToAdd()
 //==============================================================================
 void Browser::addCommands (CommandRegistry& registry)
 {
+    commandRegistry = &registry;
+
     registry.add ({ .id = "device.savePreset",
                     .name = words::commands::device::savePreset::name,
                     .category = categories::device,
@@ -2846,7 +2859,7 @@ juce::PopupMenu Browser::getDevicePresetMenu (DeviceID device, const juce::Strin
 
     if (getDeviceHandle (context, device).isValid())
     {
-        menu.addItem ("Swap: Try Them in Place",
+        menu.addItem (words::browser::menu::swapTryThemIn,
                       [safeThis, device]
                       {
                           if (safeThis != nullptr)
@@ -2859,10 +2872,10 @@ juce::PopupMenu Browser::getDevicePresetMenu (DeviceID device, const juce::Strin
         menu.addItem (item.getItem());
 
     if (presets.getNumItems() == 0)
-        menu.addItem ("No presets for " + name + " yet", false, false, nullptr);
+        menu.addItem (words::browser::asks::noPresets (name), false, false, nullptr);
 
     menu.addSeparator();
-    menu.addItem ("Save Preset...",
+    menu.addItem (words::browser::menu::savePreset,
                   [safeThis, device, folder, name]
                   {
                       if (safeThis != nullptr)
@@ -2886,7 +2899,7 @@ namespace
 
         if (! known.has_value())
         {
-            menu.addItem (readingPresetsText, false, false, nullptr);
+            menu.addItem (getReadingPresetsText(), false, false, nullptr);
             return menu;
         }
 
@@ -2908,6 +2921,11 @@ namespace
     }
 } // namespace
 
+juce::String getReadingPresetsText()
+{
+    return words::browser::readingPresets;
+}
+
 juce::PopupMenu makeDevicePresetMenu (const Library& library, const juce::String& folderName, const juce::String& deviceName,
                                       std::function<void (const juce::File&)> load)
 {
@@ -2927,7 +2945,8 @@ void askWhereToSavePreset (std::unique_ptr<juce::FileChooser>& chooser, const ju
                            std::function<void (const juce::File&)> save)
 {
     folder.createDirectory();
-    chooser = std::make_unique<juce::FileChooser> ("Save a Preset", folder.getChildFile (makeUsableFileName (name) + presetExtension),
+    chooser = std::make_unique<juce::FileChooser> (words::browser::texts::saveAPreset,
+                                                   folder.getChildFile (makeUsableFileName (name) + presetExtension),
                                                    "*" + juce::String (presetExtension));
 
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
@@ -3190,9 +3209,9 @@ void Browser::paint (juce::Graphics& g)
 
     g.setColour (p.textMuted);
     g.setFont (juce::FontOptions (TextSize::small));
-    g.drawText (isSwapping() ? juce::String ("Swapping: Enter keeps it, Esc puts the old one back")
-                             : BrowserModel::getPreviewStatus (isPreviewOn(), previewer),
-                statusArea, juce::Justification::centredLeft, true);
+    static const juce::String swapping (words::browser::swap::status); // made once, not at each paint
+    g.drawText (isSwapping() ? swapping : BrowserModel::getPreviewStatus (isPreviewOn(), previewer), statusArea,
+                juce::Justification::centredLeft, true);
 
     // A track about to be saved as a preset, as a mixer channel shows a device about to be dropped on it.
     if (trackDropping)
@@ -3301,7 +3320,7 @@ void Browser::stopWhileHidden()
 
 void Browser::lookAndFeelChanged()
 {
-    searchField.setTextToShowWhenEmpty ("Search sounds and devices", getPalette (*this).textMuted);
+    searchField.setTextToShowWhenEmpty (words::browser::placeholders::searchSoundsAndDevices, getPalette (*this).textMuted);
 }
 
 void Browser::timerCallback()

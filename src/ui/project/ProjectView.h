@@ -111,9 +111,8 @@ private:
     CommandBridge& commands;
     ProjectContext& context;
 
-    ViewTitle title { "Project" };
-    SectionHeader notesSection { "Notes", SectionHeader::Style::pane }, audioSection { "Audio Files", SectionHeader::Style::pane },
-        pluginSection { "Plug-ins", SectionHeader::Style::pane }, linkSection { "MIDI Links", SectionHeader::Style::pane };
+    ViewTitle title;
+    SectionHeader notesSection, audioSection, pluginSection, linkSection;
     std::unique_ptr<NotesField> notesField;
     std::unique_ptr<SongGesture> notesTyping; // a burst of typing's one undo step, until a pause or the keys go elsewhere
     juce::uint32 lastTyped = 0;               // when the last key of the burst changed the notes

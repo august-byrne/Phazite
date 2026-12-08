@@ -4,11 +4,14 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
 #include <algorithm>
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     const auto closeSize = juce::roundToInt (TextSize::title) + Space::xs; // as the lesson card's
@@ -16,7 +19,8 @@ namespace
 
     juce::String getMessageFor (const AudioDeviceName& device)
     {
-        return device.name + (device.isInput ? " is connected. Record from it?" : " is connected. Play through it?");
+        return device.isInput ? words::deviceNotices::connected::input (device.name)
+                              : words::deviceNotices::connected::output (device.name);
     }
 } // namespace
 
@@ -29,7 +33,7 @@ public:
           owner (shownIn),
           icon (device.isInput ? Icon::sound : Icon::preview)
     {
-        setTitle (device.isInput ? "Audio Input Connected" : "Audio Output Connected");
+        setTitle (device.isInput ? words::deviceNotices::titles::audioInputConnected : words::deviceNotices::titles::audioOutputConnected);
         message.setFont (getMessageFont());
         message.setJustificationType (juce::Justification::topLeft);
         message.setMinimumHorizontalScale (1.0f);
@@ -40,15 +44,14 @@ public:
 
         // A Bluetooth output says what it costs, as the audio settings do.
         if (isBluetoothDevice (device))
-            detail.setText ("Bluetooth adds about 150 to 250 ms between a key and its sound: fine for listening, too slow for playing.",
-                            juce::dontSendNotification);
+            detail.setText (words::deviceNotices::labels::bluetoothAddsAbout150, juce::dontSendNotification);
 
         showMessage (getMessageFor (device));
-        switchButton.setTooltip (device.isInput ? "Records from it from now on, as choosing it in the audio settings would"
-                                                : "Plays through it from now on, as choosing it in the audio settings would");
+        switchButton.setTooltip (device.isInput ? words::deviceNotices::tooltips::recordsFromItFrom
+                                                : words::deviceNotices::tooltips::playsThroughItFrom);
         setPrimary (switchButton, true);
         switchButton.onClick = [this] { switchToIt(); };
-        closeButton.setTooltip ("Closes the notice. The audio settings switch devices too");
+        closeButton.setTooltip (words::deviceNotices::tooltips::closesTheNoticeThe);
         closeButton.onClick = [this] { owner.close (*this); };
 
         for (auto* label : { &message, &detail })
@@ -124,8 +127,8 @@ private:
     DeviceNotices& owner;
     TintedIcon icon;
     juce::Label message, detail;
-    juce::TextButton switchButton { "Switch" };
-    IconButton closeButton { "Close the Notice", Icon::close };
+    juce::TextButton switchButton { words::deviceNotices::texts::switchText };
+    IconButton closeButton { words::deviceNotices::texts::closeTheNotice, Icon::close };
 
     static juce::FontOptions getMessageFont() { return juce::FontOptions (TextSize::body); }
     static juce::FontOptions getDetailFont() { return juce::FontOptions (TextSize::small); }
@@ -147,7 +150,7 @@ private:
         // It closes, done; or it stays, with what went wrong, and the device stays as it was.
         if (const auto error = switchToAudioDevice (owner.devices, device); error.isNotEmpty())
         {
-            showMessage ("Phazite couldn't switch to " + device.name + ": " + error);
+            showMessage (words::deviceNotices::cantSwitch (device.name, error));
             switchButton.setVisible (false);
             owner.noticesChanged();
             return;
@@ -162,7 +165,7 @@ DeviceNotices::DeviceNotices (juce::AudioDeviceManager& manager)
     : devices (manager),
       watch (manager)
 {
-    setTitle ("Notices");
+    setTitle (words::deviceNotices::titles::notices);
     setInterceptsMouseClicks (false, true); // between the cards, what is under them takes clicks
     watch.onChange = [this] (const auto& plugged, const auto& gone) { devicesChanged (plugged, gone); };
     setVisible (false);

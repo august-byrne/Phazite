@@ -9,8 +9,12 @@
 #include <iterator>
 #include <utility>
 
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int labelWidth = 112;
@@ -63,10 +67,12 @@ namespace
 
     juce::String getBitDepthName (int bits)
     {
-        if (bits == 16)
-            return "16-bit, dithered";
+        namespace said = words::exportPanel::bitDepths;
 
-        return juce::String (bits) + (bits == 32 ? "-bit float" : "-bit");
+        if (bits == 16)
+            return said::dithered;
+
+        return bits == 32 ? said::floating (bits) : said::whole (bits);
     }
 
     // The ID of the item whose value is closest to the one given.
@@ -89,15 +95,22 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
       startExport (std::move (start)),
       songSeconds (seconds),
       stemNames (stems),
-      targetField ("Loudness target", minLoudnessTarget, maxLoudnessTarget, 0.5, Settings::exportLoudnessTarget.defaultValue),
-      ceilingField ("True-peak ceiling", minTruePeakCeiling, maxTruePeakCeiling, 0.1, Settings::exportTruePeakCeiling.defaultValue)
+      targetField (words::exportPanel::texts::loudnessTarget, minLoudnessTarget, maxLoudnessTarget, 0.5,
+                   Settings::exportLoudnessTarget.defaultValue),
+      ceilingField (words::exportPanel::texts::truePeakCeiling, minTruePeakCeiling, maxTruePeakCeiling, 0.1,
+                    Settings::exportTruePeakCeiling.defaultValue),
+      changeFileButton (words::exportPanel::controls::change),
+      closeButton (words::exportPanel::controls::cancel),
+      exportButton (words::exportPanel::controls::exportFile)
 {
-    setTitle ("Export");
+    setTitle (words::exportPanel::titles::exportText);
     heading.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
 
-    const std::pair<juce::Label*, const char*> labelTexts[] {
-        { &whatLabel, "Export" },       { &formatLabel, "Format" }, { &sampleRateLabel, "Sample rate" }, { &bitDepthLabel, "Bit depth" },
-        { &loudnessLabel, "Loudness" }, { &targetLabel, "Target" }, { &ceilingLabel, "Ceiling" }
+    const std::pair<juce::Label*, text::Text> labelTexts[] {
+        { &whatLabel, words::exportPanel::texts::exportText },       { &formatLabel, words::exportPanel::texts::format },
+        { &sampleRateLabel, words::exportPanel::texts::sampleRate }, { &bitDepthLabel, words::exportPanel::texts::bitDepth },
+        { &loudnessLabel, words::exportPanel::texts::loudness },     { &targetLabel, words::exportPanel::texts::target },
+        { &ceilingLabel, words::exportPanel::texts::ceiling }
     };
 
     for (const auto& [label, text] : labelTexts)
@@ -106,49 +119,49 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
     for (auto* label : { &about, &hint, &status })
         label->setJustificationType (juce::Justification::topLeft);
 
-    whatBox.setTitle ("Export");
-    whatBox.addItem ("The song", songID);
-    whatBox.addItem ("Stems: a file for each channel", stemsID);
+    whatBox.setTitle (words::exportPanel::titles::exportText);
+    whatBox.addItem (words::exportPanel::menu::theSong, songID);
+    whatBox.addItem (words::exportPanel::menu::stemsAFileFor, stemsID);
     whatBox.onChange = [this]
     {
         updateTexts();
         updateControls();
     };
 
-    formatBox.setTitle ("Format");
-    formatBox.addItem ("WAV", wavID);
-    formatBox.addItem ("FLAC (lossless, smaller)", flacID);
+    formatBox.setTitle (words::exportPanel::titles::format);
+    formatBox.addItem (words::exportPanel::menu::wav, wavID);
+    formatBox.addItem (words::exportPanel::menu::flacLosslessSmaller, flacID);
     formatBox.onChange = [this]
     {
         updateControls();
         setFile (file);
     };
 
-    sampleRateBox.setTitle ("Sample rate");
+    sampleRateBox.setTitle (words::exportPanel::titles::sampleRate);
 
     for (int i = 0; i < numSampleRates; ++i)
         sampleRateBox.addItem (formatSampleRate (exportSampleRates[i]), i + 1);
 
-    bitDepthBox.setTitle ("Bit depth");
+    bitDepthBox.setTitle (words::exportPanel::titles::bitDepth);
 
     for (int i = 0; i < numBitDepths; ++i)
         bitDepthBox.addItem (getBitDepthName (exportBitDepths[i]), i + 1);
 
-    loudnessBox.setTitle ("Loudness");
-    loudnessBox.addItem ("Off: as it plays", offID);
-    loudnessBox.addItem ("Normalize", normalizeID);
+    loudnessBox.setTitle (words::exportPanel::titles::loudness);
+    loudnessBox.addItem (words::exportPanel::menu::offAsItPlays, offID);
+    loudnessBox.addItem (words::exportPanel::menu::normalize, normalizeID);
     loudnessBox.onChange = [this] { updateControls(); };
 
     showAsLoudness (targetField);
-    targetField.setTooltip ("The song's integrated loudness (EBU R 128) after normalizing: drag it, scroll, or click it and type");
+    targetField.setTooltip (words::exportPanel::tooltips::theSongsIntegratedLoudness);
     showAsTruePeak (ceilingField);
-    ceilingField.setTooltip ("Normalizing never takes the song's true peak above this");
+    ceilingField.setTooltip (words::exportPanel::tooltips::normalizingNeverTakes);
 
-    fileName.setTitle ("File");
-    changeFileButton.setTooltip ("Chooses another file or folder to export to");
+    fileName.setTitle (words::exportPanel::titles::file);
+    changeFileButton.setTooltip (words::exportPanel::tooltips::choosesAnotherFileOr);
     changeFileButton.onClick = [this] { chooseFile(); };
     showButton.setButtonText (getShowInFolderText());
-    showButton.setTooltip ("Shows what was exported");
+    showButton.setTooltip (words::exportPanel::tooltips::showsWhatWasExported);
     showButton.onClick = [this] { exportedTo.revealToUser(); };
     closeButton.onClick = [this]
     {
@@ -165,19 +178,19 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
             window->exitModalState (0); // which deletes it
     };
     exportButton.onClick = [this] { exportClicked(); };
-    progressBar.setTitle ("Export progress");
+    progressBar.setTitle (words::exportPanel::titles::exportProgress);
 
     askToReplace = [this] (const juce::File& existing, std::function<void (bool)> callback)
     {
-        const auto replaces = existing.isDirectory() ? juce::String (" Exporting replaces it, and the old one goes to the recycle bin.")
-                                                     : juce::String (" Exporting replaces it.");
+        namespace said = words::exportPanel::replace;
+        const auto where = existing.getParentDirectory().getFullPathName();
         juce::AlertWindow::showAsync (
             juce::MessageBoxOptions()
                 .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                .withTitle ("Replace " + existing.getFileName() + "?")
-                .withMessage ("It is in " + existing.getParentDirectory().getFullPathName() + " already." + replaces)
-                .withButton ("Replace", 1)
-                .withButton ("Cancel", 0)
+                .withTitle (said::title (existing.getFileName()))
+                .withMessage (existing.isDirectory() ? juce::String (said::folder (where)) : juce::String (said::file (where)))
+                .withButton (words::exportPanel::texts::replace, 1)
+                .withButton (words::exportPanel::texts::cancel, 0)
                 .withAssociatedComponent (this),
             [answer = std::move (callback)] (int result) { answer (result == 1); });
     };
@@ -186,10 +199,10 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
     {
         juce::AlertWindow::showAsync (juce::MessageBoxOptions()
                                           .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                                          .withTitle ("Stop the export?")
-                                          .withMessage ("What it has written so far is thrown away; a file that was there stays as it was.")
-                                          .withButton ("Stop Exporting", 1)
-                                          .withButton ("Keep Exporting", 0)
+                                          .withTitle (words::exportPanel::texts::stopTheExport)
+                                          .withMessage (words::exportPanel::texts::whatItHasWritten)
+                                          .withButton (words::exportPanel::texts::stopExporting, 1)
+                                          .withButton (words::exportPanel::texts::keepExporting, 0)
                                           .withAssociatedComponent (this),
                                       [answer = std::move (callback)] (int result) { answer (result == 1); });
     };
@@ -326,35 +339,27 @@ void ExportPanel::writeSettings()
 void ExportPanel::updateTexts()
 {
     const auto length = formatDuration (songSeconds);
-    const auto tails = juce::String (juce::roundToInt (tailSeconds));
+    const auto tails = juce::roundToInt (tailSeconds);
 
     if (isExportingStems())
     {
-        heading.setText ("Export Stems", juce::dontSendNotification);
-        about.setText (stemNames.isEmpty() ? juce::String ("No channel plays anything yet, so there are no stems to export.")
-                                           : "A file for each channel that reaches the master: " + stemNames.joinIntoString (", ")
-                                                 + ". Each runs from the song's start to the end of its last bar (" + length
-                                                 + "), then its tails, so that they line up. Muted channels have none.",
+        heading.setText (words::exportPanel::labels::exportStems, juce::dontSendNotification);
+        about.setText (stemNames.isEmpty() ? juce::String (words::exportPanel::texts::noChannelPlaysAnything)
+                                           : juce::String (words::exportPanel::about::stems (text::joinList (stemNames), length)),
                        juce::dontSendNotification);
-        hint.setText ("Stems keep their levels, so that together they sound as the mix does without the master's devices: "
-                      "normalizing is for the song.",
-                      juce::dontSendNotification);
-        fileLabel.setText ("Save in", juce::dontSendNotification);
-        fileName.setText (folder.getFileName() + ", in " + folder.getParentDirectory().getFileName(), juce::dontSendNotification);
+        hint.setText (words::exportPanel::labels::stemsKeepTheirLevels, juce::dontSendNotification);
+        fileLabel.setText (words::exportPanel::labels::saveIn, juce::dontSendNotification);
+        fileName.setText (words::exportPanel::where (folder.getFileName(), folder.getParentDirectory().getFileName()),
+                          juce::dontSendNotification);
         fileName.setTooltip (folder.getFullPathName());
         return;
     }
 
-    heading.setText ("Export the Song", juce::dontSendNotification);
-    about.setText ("From its start to the end of its last bar (" + length
-                       + "), then the tails of notes and effects until they fall silent, " + tails
-                       + " seconds at most. Muted tracks stay silent.",
-                   juce::dontSendNotification);
-    hint.setText ("Spotify plays songs at -14 LUFS, and broadcasters use -23 (EBU R 128). Normalizing turns the whole song up or "
-                  "down without limiting it, so the ceiling may keep it quieter than the target.",
-                  juce::dontSendNotification);
-    fileLabel.setText ("Save as", juce::dontSendNotification);
-    fileName.setText (file.getFileName() + ", in " + file.getParentDirectory().getFileName(), juce::dontSendNotification);
+    heading.setText (words::exportPanel::labels::exportTheSong, juce::dontSendNotification);
+    about.setText (words::exportPanel::about::song (tails, length), juce::dontSendNotification);
+    hint.setText (words::exportPanel::labels::spotifyPlaysSongsAt, juce::dontSendNotification);
+    fileLabel.setText (words::exportPanel::labels::saveAs, juce::dontSendNotification);
+    fileName.setText (words::exportPanel::where (file.getFileName(), file.getParentDirectory().getFileName()), juce::dontSendNotification);
     fileName.setTooltip (file.getFullPathName());
 }
 
@@ -381,8 +386,9 @@ void ExportPanel::updateControls()
 
     exportButton.setVisible (! busy);
     exportButton.setEnabled (! stems || ! stemNames.isEmpty());
-    closeButton.setButtonText (busy ? "Cancel" : (exported ? "Close" : "Cancel"));
-    closeButton.setTooltip (busy ? "Stops the export" : juce::String());
+    closeButton.setButtonText (busy ? words::exportPanel::buttons::cancel
+                                    : (exported ? words::exportPanel::texts::close : words::exportPanel::texts::cancel));
+    closeButton.setTooltip (busy ? juce::String (words::exportPanel::texts::stopsTheExport) : juce::String());
     progressBar.setVisible (busy);
     resized();
 }
@@ -392,7 +398,7 @@ void ExportPanel::chooseFile()
     if (isExportingStems())
     {
         // The stems' folder goes into the folder chosen, named as before.
-        chooser = std::make_unique<juce::FileChooser> ("Export the stems into", folder.getParentDirectory());
+        chooser = std::make_unique<juce::FileChooser> (words::exportPanel::texts::exportTheStemsInto, folder.getParentDirectory());
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
                               [safeThis = juce::Component::SafePointer<ExportPanel> (this)] (const juce::FileChooser& c)
                               {
@@ -403,7 +409,7 @@ void ExportPanel::chooseFile()
     }
 
     const auto suffix = getFileSuffix (getSettings().format);
-    chooser = std::make_unique<juce::FileChooser> ("Export the song as", file, "*" + suffix);
+    chooser = std::make_unique<juce::FileChooser> (words::exportPanel::texts::exportTheSongAs, file, "*" + suffix);
 
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                               | juce::FileBrowserComponent::warnAboutOverwriting,
@@ -450,8 +456,9 @@ void ExportPanel::start()
     const auto destination = getDestination();
     writeSettings();
     showButton.setVisible (false);
-    status.setText (chosen.stems ? "Exporting " + juce::String (stemNames.size()) + " stems into " + destination.getFileName() + "..."
-                                 : "Exporting " + destination.getFileName() + "...",
+    namespace said = words::exportPanel::status;
+    status.setText (chosen.stems ? juce::String (said::exportingStems (stemNames.size(), destination.getFileName()))
+                                 : juce::String (said::exportingSong (destination.getFileName())),
                     juce::dontSendNotification);
     setThemeColour (status, juce::Label::textColourId, &Palette::textMuted);
     progress = 0.0;
@@ -469,7 +476,7 @@ void ExportPanel::start()
 void ExportPanel::cancel()
 {
     running = nullptr;
-    status.setText ("Export cancelled.", juce::dontSendNotification);
+    status.setText (words::exportPanel::labels::exportCancelled, juce::dontSendNotification);
     setThemeColour (status, juce::Label::textColourId, &Palette::textMuted);
     updateControls();
 }
@@ -480,8 +487,9 @@ void ExportPanel::finished (const ExportSettings& chosen, const ExportReport& re
 
     if (report.result.failed())
     {
-        status.setText ((chosen.stems ? "Phazite couldn't export the stems: " : "Phazite couldn't export the song: ")
-                            + report.result.getErrorMessage(),
+        namespace said = words::exportPanel::status;
+        status.setText (chosen.stems ? juce::String (said::stemsFailed (report.result.getErrorMessage()))
+                                     : juce::String (said::songFailed (report.result.getErrorMessage())),
                         juce::dontSendNotification);
         setThemeColour (status, juce::Label::textColourId, &Palette::danger);
     }
@@ -490,28 +498,26 @@ void ExportPanel::finished (const ExportSettings& chosen, const ExportReport& re
         exported = true;
         exportedTo = report.file;
         confirmedFile = report.file; // exporting again replaces it without asking
-        juce::String text;
+        namespace said = words::exportPanel::status;
+        juce::String done;
 
         if (chosen.stems)
         {
-            text << "Exported " << report.stems.size() << (report.stems.size() == 1 ? " stem into " : " stems into ")
-                 << report.file.getFileName() << ", from the song's start (" << formatDuration (report.seconds) << " with their tails).";
+            done = juce::String (said::stemsDone (report.stems.size(), report.file.getFileName(), formatDuration (report.seconds)));
         }
         else
         {
-            text << "Exported " << report.file.getFileName() << ": " << formatDuration (report.seconds);
-
-            if (report.integratedLufs > -100.0)
-                text << ", " << formatLoudness (report.integratedLufs) << ", true peak " << formatTruePeak (report.truePeakDb) << ".";
-            else
-                text << ", too quiet to measure its loudness.";
+            const auto name = report.file.getFileName();
+            const auto length = formatDuration (report.seconds);
+            done = report.integratedLufs > -100.0 ? juce::String (said::songDone (name, length, formatLoudness (report.integratedLufs),
+                                                                                  formatTruePeak (report.truePeakDb)))
+                                                  : juce::String (said::songDoneQuiet (name, length));
 
             if (const auto shortfall = getLoudnessShortfall (chosen, report); shortfall > 0.0)
-                text << " The ceiling kept it " << juce::String (shortfall, 1)
-                     << " LU under the target: a limiter at the end of the master's devices can make it louder.";
+                done = juce::String (said::shortOfTarget (done, juce::String (shortfall, 1)));
         }
 
-        status.setText (text, juce::dontSendNotification);
+        status.setText (done, juce::dontSendNotification);
         setThemeColour (status, juce::Label::textColourId, &Palette::text);
     }
 

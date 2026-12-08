@@ -4,13 +4,17 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/timeline/TimelineEditor.h"
 
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 HintBar::HintBar()
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), hintHz)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Hint bar");
+    setTitle (words::hintBar::titles::hintBar);
     juce::Desktop::getInstance().addGlobalMouseListener (&dragWatch);
 }
 
@@ -131,7 +135,8 @@ void HintBar::tick()
             text = client->getTooltip();
 
         if (text.isEmpty() && c->getDescription().isNotEmpty())
-            text = c->getTitle().isNotEmpty() ? c->getTitle() + ": " + c->getDescription() : c->getDescription();
+            text = c->getTitle().isNotEmpty() ? juce::String (words::hintBar::described (c->getTitle(), c->getDescription()))
+                                              : c->getDescription();
     }
 
     if (text.isEmpty() && defaultHint != nullptr)

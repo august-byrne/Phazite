@@ -56,6 +56,28 @@ TEST_CASE ("The audio settings say how long a note takes to sound, and why")
     CHECK (text.contains ("Delay compensation: off, as Low Latency is on"));
 }
 
+TEST_CASE ("The audio settings name up to three devices that look ahead, and say how many more there are")
+{
+    const auto output = getWiredOutput();
+    phazite::DelayCompensation compensation {
+        0.005,
+        { { "Limiter on Master", 0.005 }, { "Compressor on Bass", 0.003 }, { "Equalizer on Keys", 0.002 } }
+    };
+    CHECK (describe (output, compensation)
+               .contains ("Delay compensation: 5.0 ms, for Limiter on Master (5.0 ms), Compressor on Bass (3.0 ms) and Equalizer "
+                          "on Keys (2.0 ms). "));
+
+    // A fourth, and a fifth: the sentence names the first three, and says the list goes on.
+    compensation.devices.push_back ({ "Delay on Lead", 0.001 });
+    CHECK (describe (output, compensation)
+               .contains ("Delay compensation: 5.0 ms, for Limiter on Master (5.0 ms), Compressor on Bass (3.0 ms), Equalizer on "
+                          "Keys (2.0 ms) and 1 more. "));
+    compensation.devices.push_back ({ "Reverb on Lead", 0.001 });
+    CHECK (describe (output, compensation)
+               .contains ("Delay compensation: 5.0 ms, for Limiter on Master (5.0 ms), Compressor on Bass (3.0 ms), Equalizer on "
+                          "Keys (2.0 ms) and 2 more. "));
+}
+
 TEST_CASE ("The audio settings suggest ASIO drivers, warn of Bluetooth, and say when no output is open")
 {
     auto output = getWiredOutput();

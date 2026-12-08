@@ -2,5 +2,95 @@
   "packs_note": "A missing instrument's row in the Project view whose instrument is in a sound pack: its hover help. {{where}} is the instrument's file within its pack (Grand Piano.sfz), {{pack}} the pack's name (Phazite Grand Piano).",
   "packs": {
     "missing": "{{where}}: missing, as the {{pack}} pack isn't installed here. Download (or a double-click) offers it, and every sampler that plays it plays it once it is in"
+  },
+  "projectView": {
+    "texts": {
+      "audioFiles": "Audio Files",
+      "plugIns": "Plug-ins",
+      "midiLinks": "MIDI Links",
+      "notes": "Notes",
+      "cleanUpUnusedAudio": "Clean Up Unused Audio: lists the audio files in the project's folder that nothing plays, any version included, to move those you tick to the recycle bin"
+    },
+    "titles": {
+      "project": "Project",
+      "notes": "Notes",
+      "unusedAudioFiles": "Unused audio files"
+    },
+    "placeholders": {
+      "notesAboutTheSong": "Notes about the song: ideas, lyrics, what is left to do"
+    },
+    "labels": {
+      "noAudioFilesYet": "No audio files yet: the song's audio clips and the samples its devices play show here.",
+      "noPlugInsThose": "No plug-ins: those the song's tracks hold show here, with any that crashed or aren't installed.",
+      "noMidiLinksRight": "No MIDI links. Right-click a control and choose MIDI Learn."
+    },
+    "buttons": {
+      "cleanUp": "Clean Up..."
+    },
+    "tooltips": {
+      "foldsTheNotesWritten": "Folds the notes written about the song, or shows them again",
+      "foldsTheSongsAudio": "Folds the song's audio files, or shows them again",
+      "foldsTheSongsPlug": "Folds the song's plug-ins, or shows them again",
+      "foldsTheSongsMidi": "Folds the song's MIDI links, or shows them again",
+      "notesAboutTheSong": "Notes about the song, kept in it: what it is, ideas, lyrics, what is left to do",
+      "theAudioFilesAnd": "The audio files and the SFZ instruments the song plays, with the tracks that play them; a missing one says so",
+      "thePlugInsThe": "The plug-ins the song holds, on their tracks, and any that crashed, aren't installed or are off",
+      "theKnobsAndFaders": "The knobs and faders of MIDI controllers linked to the song's parameters, and what each turns"
+    },
+    "states_note": "What is wrong with a plug-in, or still to come, as its row says it after its name, and as the Plug-ins header counts them ({{count}}).",
+    "states": {
+      "crashed": "crashed",
+      "missing": "not installed",
+      "off": "off",
+      "loading": "loading",
+      "crashedCount_one": "{{count}} crashed",
+      "crashedCount_other": "{{count}} crashed",
+      "missingCount_one": "{{count}} not installed",
+      "missingCount_other": "{{count}} not installed",
+      "offCount_one": "{{count}} off",
+      "offCount_other": "{{count}} off",
+      "loadingCount_one": "{{count}} loading",
+      "loadingCount_other": "{{count}} loading"
+    },
+    "clause_note": "One thing said after another, in a header and a row: {{said}} is what was said, {{more}} the next.",
+    "clause": "{{said}}, {{more}}",
+    "audioRows_note": "An audio file's row as screen readers say it: {{file}} is its name, {{tracks}} the tracks that play it; and its hover help, {{where}} being its whole path.",
+    "audioRows": {
+      "named": "{{file}}: {{tracks}}",
+      "instrument": "{{file}}, an instrument: {{tracks}}",
+      "missing": "{{file}}, missing: {{tracks}}",
+      "instrumentMissing": "{{file}}, an instrument, missing: {{tracks}}",
+      "missingInstrumentTip": "{{where}}: missing. Locate... (or a double-click) puts another SFZ file in its place, on every sampler that plays it",
+      "missingFileTip": "{{where}}: missing. Locate... (or a double-click) puts a file in its place, in every clip and sound that plays it",
+      "instrumentTip": "{{where}}: an instrument played by {{tracks}}",
+      "fileTip": "{{where}}: played by {{tracks}}",
+      "missingCount_one": "{{count}} missing",
+      "missingCount_other": "{{count}} missing",
+      "locate": "Locate {{file}}"
+    },
+    "pluginRows_note": "A plug-in's row as screen readers say it ({{plugin}} its name, {{state}} what is wrong with it, states, {{channel}} its track's), and its hover help: {{who}} names it, by its maker ({{maker}}), its format ({{format}}, VST3) and its track.",
+    "pluginRows": {
+      "named": "{{plugin}}: {{channel}}",
+      "withState": "{{plugin}}, {{state}}: {{channel}}",
+      "whoPlain": "{{plugin}} ({{format}}), on {{channel}}",
+      "whoWithMaker": "{{plugin}} by {{maker}} ({{format}}), on {{channel}}",
+      "crashedTip": "{{who}}: crashed, and plays nothing until it is reloaded. Its arrow reloads it",
+      "missingTip": "{{who}}: not installed here, or not found yet. Scan for Plug-ins, in the gear's menu, looks again",
+      "offTip": "{{who}}: off, as the project was opened after Phazite closed unexpectedly. Open it again to turn its plug-ins on",
+      "loadingTip": "{{who}}: loading. It plays once it has loaded, and is silent meanwhile",
+      "playingTip": "{{who}}. Click to show it"
+    },
+    "linkRows_note": "A MIDI link's row as screen readers say it: {{controller}} is the controller's knob (\"CC 7, Channel 1\"), {{turns}} what it turns; and its hover help, {{link}} the row as said.",
+    "linkRows": {
+      "named": "{{controller}}: {{turns}}",
+      "tip": "{{link}}. Click to show it; its cross removes the link (Remove MIDI Link)"
+    },
+    "unused_note": "What the Project view says of the project's unused audio files: {{problem}} is why it can't tell, {{count}} how many.",
+    "unused": {
+      "cantTell": "Phazite can't tell which audio files are unused: {{problem}}.",
+      "cantTellYet": "Can't tell which audio files are unused yet",
+      "files_one": "{{count}} file in the project's folder is unused",
+      "files_other": "{{count}} files in the project's folder are unused"
+    }
   }
 }

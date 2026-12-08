@@ -9,16 +9,19 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-shell.h>
 #include <algorithm>
 #include <utility>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int tabBarDepth = 32;
-    constexpr int dragThreshold = 4; // how far a tab moves before it is dragged rather than clicked
-    constexpr const char* dragPrefix = "phazite.view:";
+    constexpr int dragThreshold = 4;                    // how far a tab moves before it is dragged rather than clicked
+    constexpr const char* dragPrefix = "phazite.view:"; // not user text: the start of a dragged view's description, by its key
     constexpr std::array allViews { View::playlist, View::mixer, View::clipEditor, View::devices };
     constexpr std::array viewNames { "playlist", "mixer", "clipEditor", "devices" };
 
@@ -47,9 +50,9 @@ namespace
         }
     }
 
-    juce::String getOtherAreaName (Panel area)
+    juce::String getMoveToOtherArea (Panel area)
     {
-        return area == Panel::song ? "the Lower Panel" : "the Upper Panel";
+        return area == Panel::song ? words::viewAreas::moveTo::lower : words::viewAreas::moveTo::upper;
     }
 
     Panel getOtherRow (Panel row)
@@ -274,7 +277,7 @@ ClipEditorView::ClipEditorView (ProjectContext& projectContext, PianoRoll& notes
       pianoRoll (notes),
       audioClipEditor (audio)
 {
-    setTitle ("Clip editor");
+    setTitle (words::viewAreas::titles::clipEditor);
     addAndMakeVisible (pianoRoll);
     addChildComponent (audioClipEditor);
     context.getSongSelection().addChangeListener (this);
@@ -407,13 +410,15 @@ ViewArea::ViewArea (ViewPlace which, const Views& shown)
       place (which),
       views (shown)
 {
-    setTitle (juce::String (place.row == Panel::song ? "Upper panel" : "Lower panel") + (place.column == 0 ? "" : ", right"));
+    namespace areas = words::viewAreas::areas;
+    setTitle (place.row == Panel::song ? (place.column == 0 ? areas::upper : areas::upperRight)
+                                       : (place.column == 0 ? areas::lower : areas::lowerRight));
     setTabBarDepth (tabBarDepth);
     setOutline (0);
 
     for (auto& holder : holders)
     {
-        holder.setTitle ("View");
+        holder.setTitle (words::viewAreas::titles::view);
         holder.keysStay = &keysStay;
     }
 }
@@ -620,17 +625,16 @@ ViewArea::TabText ViewArea::describeTab (View tab) const
     switch (tab)
     {
         case View::playlist:
-            return { "Playlist", "Playlist: the song's tracks and their clips, over time" };
+            return { words::commands::view::playlist::name, words::viewAreas::texts::playlistTheSongsTracks };
         case View::mixer:
-            return { "Mixer", "Mixer: a strip for each track, with its devices, sends, pan and fader" };
+            return { words::commands::view::mixer::name, words::viewAreas::texts::mixerAStripFor };
         case View::clipEditor:
             return views.clipEditor.showsAudioClip()
-                       ? TabText { "Audio clip", "Audio clip: the selected audio clip's edges, fades, gain, pitch and tempo" }
-                       : TabText { "Piano roll", "Piano roll: the notes of the selected clips" };
+                       ? TabText { words::viewAreas::texts::audioClip, words::viewAreas::texts::audioClipTheSelected }
+                       : TabText { words::viewAreas::texts::pianoRoll, words::viewAreas::texts::pianoRollTheNotes };
         case View::devices:
         default:
-            return { "Devices", "Devices: the selected track's instrument and effects, one shown at a time, with its modulators and "
-                                "macros" };
+            return { words::commands::view::devices::name, words::viewAreas::texts::devicesTheSelectedTracks };
     }
 }
 
@@ -647,7 +651,7 @@ void ViewArea::refreshTabs()
         if (auto* button = bar.getTabButton (i))
         {
             button->setComponentID (getCommandID (tab));
-            const auto text = about + ". Drag the tab onto another panel to move it there, or onto a panel's side to put it beside";
+            const juce::String text (words::viewAreas::tabTip (about));
 
             // The audio clip editor has no key of its own.
             const auto keyed = shortcuts != nullptr && ! (tab == View::clipEditor && views.clipEditor.showsAudioClip());
@@ -672,13 +676,13 @@ void ViewArea::popupMenuClickOnTab (int index, const juce::String&)
     const auto other = getOtherRow (place.row);
     const juce::Component::SafePointer<ViewArea> safeThis (this);
     juce::PopupMenu menu;
-    menu.addItem ("Move to " + getOtherAreaName (place.row),
+    menu.addItem (getMoveToOtherArea (place.row),
                   [safeThis, view, other]
                   {
                       if (safeThis != nullptr && safeThis->onMove != nullptr)
                           safeThis->onMove (view, { other, 0 }, -1);
                   });
-    menu.addItem ("Reset View Places",
+    menu.addItem (words::viewAreas::menu::resetViewPlaces,
                   [safeThis]
                   {
                       if (safeThis != nullptr && safeThis->onReset != nullptr)
@@ -743,8 +747,8 @@ void ViewArea::paint (juce::Graphics& g)
         g.fillAll (p.surface);
         g.setColour (p.textMuted);
         g.setFont (juce::FontOptions (TextSize::body));
-        g.drawFittedText ("A folder, a return and the master hold no clips to edit here. Select a track or a clip.",
-                          getLocalBounds().reduced (Space::l), juce::Justification::centred, 3);
+        static const juce::String noClips (words::viewAreas::noClips);
+        g.drawFittedText (noClips, getLocalBounds().reduced (Space::l), juce::Justification::centred, 3);
     }
 }
 
@@ -902,9 +906,9 @@ void ViewArea::itemDropped (const SourceDetails& details)
 //==============================================================================
 ViewRow::ViewRow (Panel which, const ViewArea::Views& views)
     : row (which),
-      divider (which == Panel::song ? "Line between the upper areas" : "Line between the lower areas", true)
+      divider (which == Panel::song ? words::viewAreas::texts::lineBetweenTheUpper : words::viewAreas::texts::lineBetweenTheLower, true)
 {
-    setTitle (row == Panel::song ? "Upper row" : "Lower row");
+    setTitle (row == Panel::song ? words::viewAreas::titles::upperRow : words::viewAreas::titles::lowerRow);
 
     for (int column = 0; column < 2; ++column)
     {

@@ -179,7 +179,7 @@ TEST_CASE ("A plug-in window's menu lists its presets without reading the disk a
     auto menu = menuBar->getMenuForIndex (0, "Plug-in");
     CHECK (phazite::Library::getFileQueriesOnMessageThread() == queries);
     CHECK (item (menu, { "Load Preset" }).isEnabled);
-    CHECK_FALSE (item (menu, { "Load Preset", phazite::ui::readingPresetsText }).isEnabled);
+    CHECK_FALSE (item (menu, { "Load Preset", phazite::ui::getReadingPresetsText() }).isEnabled);
     CHECK (phazite::test::findMenuItem (menu, { "Load Preset", "Saved Before" }) == nullptr);
 
     // Its listing in: the preset, still without a read of the disk as the menu opens.
@@ -190,7 +190,7 @@ TEST_CASE ("A plug-in window's menu lists its presets without reading the disk a
     const auto after = phazite::Library::getFileQueriesOnMessageThread();
     menu = menuBar->getMenuForIndex (0, "Plug-in");
     CHECK (phazite::Library::getFileQueriesOnMessageThread() == after);
-    CHECK (phazite::test::findMenuItem (menu, { "Load Preset", phazite::ui::readingPresetsText }) == nullptr);
+    CHECK (phazite::test::findMenuItem (menu, { "Load Preset", phazite::ui::getReadingPresetsText() }) == nullptr);
 
     // Looked at again while the disk is held (each use of the menu, and a save from the window, does): what it showed stays,
     // with no line of a read under way, until the new rows land.
@@ -202,7 +202,7 @@ TEST_CASE ("A plug-in window's menu lists its presets without reading the disk a
         menu = menuBar->getMenuForIndex (0, "Plug-in");
         phazite::test::dispatchPendingMessages();
         CHECK (phazite::test::findMenuItem (menu, { "Load Preset", "Saved Before" }) != nullptr);
-        CHECK (phazite::test::findMenuItem (menu, { "Load Preset", phazite::ui::readingPresetsText }) == nullptr);
+        CHECK (phazite::test::findMenuItem (menu, { "Load Preset", phazite::ui::getReadingPresetsText() }) == nullptr);
     }
 
     CHECK (library.isReadingFolders());

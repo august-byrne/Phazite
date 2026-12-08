@@ -14,8 +14,26 @@
 #include <iterator>
 #include <utility>
 
+#include <PhaziteText/ui-shell.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+namespace units = ::phazite::text::units;
+
+const juce::String SettingsPanel::audio { words::settingsPanel::groups::audio };
+const juce::String SettingsPanel::midi { words::settingsPanel::groups::midi };
+const juce::String SettingsPanel::recording { words::settingsPanel::groups::recording };
+const juce::String SettingsPanel::appearance { words::settingsPanel::groups::appearance };
+const juce::String SettingsPanel::help { words::settingsPanel::groups::help };
+const juce::String SettingsPanel::editing { words::settingsPanel::groups::editing };
+const juce::String SettingsPanel::files { words::settingsPanel::groups::files };
+const juce::String SettingsPanel::versions { words::settingsPanel::groups::versions };
+const juce::String SettingsPanel::startup { words::settingsPanel::groups::startup };
+const juce::String SettingsPanel::updates { words::settingsPanel::groups::updates };
+const juce::String SettingsPanel::shortcuts { words::settingsPanel::groups::shortcuts };
+
 namespace
 {
     juce::Font getBodyFont()
@@ -80,12 +98,12 @@ namespace
 
     juce::String describeBuffer (int samples, double sampleRate)
     {
-        auto text = juce::String (samples) + " samples";
+        namespace said = words::settingsPanel::buffer;
 
         if (sampleRate > 0.0)
-            text << " (" << juce::String (samples * 1000.0 / sampleRate, 1) << " ms)";
+            return said::timed (samples, units::milliseconds (juce::String (samples * 1000.0 / sampleRate, 1)));
 
-        return text;
+        return said::plain (samples);
     }
 
     // The words of a search, each to be found.
@@ -128,7 +146,10 @@ namespace
 
     // The theme's names and commands, in the order of Settings::theme's words.
     const juce::StringArray themeValues = Settings::theme.getWords();
-    const juce::StringArray themeNames { "Dark", "Light", "High Contrast", "Follow System" };
+    const juce::StringArray themeNames { juce::String (words::settingsPanel::texts::dark),
+                                         juce::String (words::settingsPanel::texts::light),
+                                         juce::String (words::settingsPanel::texts::highContrast),
+                                         juce::String (words::settingsPanel::texts::followSystem) };
     const juce::StringArray themeCommands { "options.theme.dark", "options.theme.light", "options.theme.highcontrast",
                                             "options.theme.followsystem" };
     static_assert (std::size (Settings::themeWords) == 4, "a name and a command for each of the theme's words");
@@ -142,27 +163,27 @@ DelayDescription describeDelay (const EngineContext::AudioOutput& output, const 
 
     if (! output.isOpen)
     {
-        description.lines.add ("No audio output is open, so nothing can be heard: choose one above.");
+        description.lines.add (words::settingsPanel::delay::noOutput);
         return description;
     }
 
     const auto ms = [] (double seconds)
     {
         const auto milliseconds = seconds * 1000.0;
-        return juce::String (milliseconds, milliseconds < 100.0 ? 1 : 0) + " ms";
+        return juce::String (units::milliseconds (juce::String (milliseconds, milliseconds < 100.0 ? 1 : 0)));
     };
 
     const auto shortest = output.latencySeconds + (lowLatency ? 0.0 : compensation.seconds);
     auto& lines = description.lines;
-    lines.add ("A note you play sounds " + ms (shortest) + " to " + ms (shortest + output.bufferSeconds) + " later"
-               + (output.isBluetooth ? ", and Bluetooth adds more." : "."));
-    lines.add ("The buffer: " + juce::String (output.bufferSamples) + " samples, " + ms (output.bufferSeconds)
-               + ", which a note waits for at most.");
-    lines.add ("The output: " + ms (output.latencySeconds) + ", as its driver reports it.");
+    namespace said = words::settingsPanel::delay;
+    lines.add (output.isBluetooth ? juce::String (said::noteLaterBluetooth (ms (shortest), ms (shortest + output.bufferSeconds)))
+                                  : juce::String (said::noteLater (ms (shortest), ms (shortest + output.bufferSeconds))));
+    lines.add (said::buffer (output.bufferSamples, ms (output.bufferSeconds)));
+    lines.add (said::output (ms (output.latencySeconds)));
 
     if (lowLatency)
     {
-        lines.add ("Delay compensation: off, as Low Latency is on; Phazite's devices that look ahead are bypassed.");
+        lines.add (said::compensationOff);
     }
     else if (compensation.seconds > 0.0)
     {
@@ -170,23 +191,24 @@ DelayDescription describeDelay (const EngineContext::AudioOutput& output, const 
 
         for (const auto& [name, seconds] : compensation.devices)
             if (late.size() < 3)
-                late.add (name + " (" + ms (seconds) + ")");
+                late.add (said::lateDevice (name, ms (seconds)));
 
-        lines.add ("Delay compensation: " + ms (compensation.seconds) + ", for " + late.joinIntoString (", ")
-                   + ". Low Latency, in the status bar, turns it off while you play.");
+        // The first three, and how many more there are.
+        const auto more = (int) compensation.devices.size() - late.size();
+        lines.add (
+            said::compensation (ms (compensation.seconds), more > 0 ? juce::String (said::lateDevicesCut (more, late[0], late[1], late[2]))
+                                                                    : juce::String (text::joinList (late))));
     }
     else
     {
-        lines.add ("Delay compensation: none, as no device in this song looks ahead.");
+        lines.add (said::compensationNone);
     }
 
     if (hasAsioDrivers && ! output.type.equalsIgnoreCase ("ASIO"))
-        lines.add ("With an audio interface, choose ASIO above, then its driver: sound comes with less delay.");
+        lines.add (said::asio);
 
     if (output.isBluetooth)
-        description.warning = "This output is Bluetooth, which adds about 150 to 250 ms that no driver reports: fine for listening, "
-                              "too slow for playing and recording. For those, plug in wired headphones or speakers and choose them "
-                              "above.";
+        description.warning = said::bluetooth;
 
     return description;
 }
@@ -218,10 +240,10 @@ SettingRow::SettingRow (const juce::String& groupName, const juce::String& name,
 
     // The gear, in the gutter at its left, which shows under the pointer or with the keyboard focus (VS Code's
     // setting-toolbar-container): the keys reach its menu with Shift+F10 instead.
-    auto button = std::make_unique<IconButton> ("More Actions for " + title, Icon::settings);
+    auto button = std::make_unique<IconButton> (words::settingsPanel::gear (title), Icon::settings);
     button->setQuiet (true);
     button->setWantsKeyboardFocus (false);
-    button->setTooltip ("Reset Setting");
+    button->setTooltip (words::settingsPanel::tooltips::resetSetting);
     button->onClick = [this] { showMenu(); };
     gear = std::move (button);
     addChildComponent (*gear);
@@ -500,7 +522,7 @@ juce::PopupMenu SettingRow::getMenu()
         return menu;
 
     // What it puts back shows in the row at once, as its own control's change does.
-    juce::PopupMenu::Item item ("Reset Setting");
+    juce::PopupMenu::Item item (words::settingsPanel::texts::resetSetting);
     item.isEnabled = isEnabled() && (isModified == nullptr || isModified());
     item.action = [safeThis = juce::Component::SafePointer<SettingRow> (this)]
     {
@@ -617,7 +639,7 @@ public:
     explicit Contents (SettingsPanel& owner)
         : panel (owner)
     {
-        setTitle ("Table of contents");
+        setTitle (words::settingsPanel::titles::tableOfContents);
         setFocusContainerType (FocusContainerType::none);
     }
 
@@ -710,8 +732,8 @@ private:
               panel (p)
         {
             setTitle (name);
-            setDescription (name == juce::String (SettingsPanel::shortcuts) ? "Shows every command's keys"
-                                                                            : "Scrolls the settings to " + name);
+            setDescription (name == SettingsPanel::shortcuts ? juce::String (words::settingsPanel::contents::shortcuts)
+                                                             : juce::String (words::settingsPanel::contents::group (name)));
             onClick = [this] { panel.showGroup (getName()); };
         }
 
@@ -800,7 +822,7 @@ public:
     explicit ListView (SettingsPanel& owner)
         : panel (owner)
     {
-        setTitle ("Settings");
+        setTitle (words::settingsPanel::titles::settings);
         setScrollBarsShown (true, false);
     }
 
@@ -920,17 +942,21 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
       computerKeyboard (keyboard),
       projectContext (context),
       settings (s),
-      actions (std::move (a))
+      actions (std::move (a)),
+      clearButton (words::settingsPanel::search::clear, Icon::clearSearch),
+      filterButton (words::settingsPanel::search::filter, Icon::filter),
+      contentsButton (words::settingsPanel::search::contents, Icon::menu),
+      sash (words::settingsPanel::search::sash, true)
 {
-    setTitle ("Settings");
+    setTitle (words::settingsPanel::titles::settings);
     setOpaque (true); // it paints the editor's background, so that a repaint here paints nothing behind it (ModalCard.h)
     const auto& p = getPalette (*this);
 
     // The search, as VS Code's, in the settings' field colours: its count at its right end while it searches, then Clear and
     // Filter.
-    searchField.setTitle ("Search settings");
-    searchField.setDescription ("Shows only the settings whose name, description or group have each word typed");
-    searchField.setTextToShowWhenEmpty ("Search settings", p.textMuted);
+    searchField.setTitle (words::settingsPanel::titles::searchSettings);
+    searchField.setDescription (words::settingsPanel::descriptions::showsOnlyTheSettings);
+    searchField.setTextToShowWhenEmpty (words::settingsPanel::placeholders::searchSettings, p.textMuted);
     searchField.setFont (getBodyFont());
     searchField.setIndents (Space::s - 2, (SettingsTint::searchHeight - (int) TextSize::body) / 2 - 1);
     takeSettingsColours (searchField);
@@ -984,7 +1010,7 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
     // Contents, in the narrow layout (resized()), first in Tab's order.
     contentsButton.setToolbarStyle (true);
     contentsButton.setTooltip (contentsButton.getTitle());
-    contentsButton.setDescription ("Lists the groups of settings and Shortcuts, to go to one");
+    contentsButton.setDescription (words::settingsPanel::descriptions::listsTheGroupsOf);
     contentsButton.setExplicitFocusOrder (1);
     contentsButton.onClick = [this] { getContentsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&contentsButton)); };
     addChildComponent (contentsButton);
@@ -1002,7 +1028,7 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
         settings.set (Settings::settingsContentsWidth, (double) contentsWidth);
     };
 
-    noResults.setText ("No Settings Found", juce::dontSendNotification);
+    noResults.setText (words::settingsPanel::labels::noSettingsFound, juce::dontSendNotification);
     noResults.setFont (getBodyFont());
     noResults.setBorderSize ({});
     setThemeColour (noResults, juce::Label::textColourId, &Palette::text);
@@ -1012,7 +1038,7 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
     addAndMakeVisible (*contents);
     listView = std::make_unique<ListView> (*this);
     list = std::make_unique<juce::Component>();
-    list->setTitle ("Settings list");
+    list->setTitle (words::settingsPanel::titles::settingsList);
     listView->setViewedComponent (list.get(), false);
     addAndMakeVisible (*listView);
 
@@ -1025,12 +1051,12 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
     addPreferenceRows();
 
     // The groups that have rows, in their order.
-    for (const auto* group : { audio, midi, recording, appearance, help, editing, files, versions, startup, updates })
+    for (const auto* group : { &audio, &midi, &recording, &appearance, &help, &editing, &files, &versions, &startup, &updates })
     {
-        if (std::any_of (rows.begin(), rows.end(), [group] (const auto& row) { return row->group == group; }))
+        if (std::any_of (rows.begin(), rows.end(), [group] (const auto& row) { return row->group == *group; }))
         {
-            groups.add (group);
-            list->addAndMakeVisible (titles.add (std::make_unique<GroupTitle> (group)));
+            groups.add (*group);
+            list->addAndMakeVisible (titles.add (std::make_unique<GroupTitle> (*group)));
         }
     }
 
@@ -1070,13 +1096,13 @@ juce::Component& SettingsPanel::getContents() noexcept
     return *contents;
 }
 
-SettingRow& SettingsPanel::addRow (const char* group, const juce::String& title, const juce::String& description)
+SettingRow& SettingsPanel::addRow (const juce::String& group, const juce::String& title, const juce::String& description)
 {
     rows.push_back (std::make_unique<SettingRow> (group, title, description));
     return *rows.back();
 }
 
-void SettingsPanel::addSwitch (const char* group, const juce::String& commandID, const BoolSetting& setting)
+void SettingsPanel::addSwitch (const juce::String& group, const juce::String& commandID, const BoolSetting& setting)
 {
     // The command runs, so that the row and the menus show the same.
     const auto* command = commands.getRegistry().find (commandID);
@@ -1145,16 +1171,15 @@ void SettingsPanel::addAudioRows()
         layOutList();
     };
 
-    a.driver = addChoice ("Driver", "How Phazite reaches the audio devices. An audio interface's own ASIO driver gives the least delay.",
-                          a.driverBox);
+    a.driver = addChoice (words::settingsPanel::texts::driver, words::settingsPanel::texts::howPhaziteReachesThe, a.driverBox);
     a.driverBox->onChange = [this, choose]
     { choose (audioRows->driver, [this] { return engine.chooseAudioDriver (audioRows->driverBox->getText()); }); };
 
-    a.output = addChoice ("Output Device", "Where Phazite plays.", a.outputBox);
+    a.output = addChoice (words::settingsPanel::texts::outputDevice, words::settingsPanel::texts::wherePhazitePlays, a.outputBox);
     a.outputBox->onChange = [this, choose]
     { choose (audioRows->output, [this] { return engine.chooseAudioOutput (audioRows->outputBox->getText()); }); };
 
-    a.input = addChoice ("Input Device", "Where audio tracks record from, through the inputs their tracks choose.", a.inputBox);
+    a.input = addChoice (words::settingsPanel::texts::inputDevice, words::settingsPanel::texts::whereAudioTracksRecord, a.inputBox);
     a.inputBox->onChange = [this, choose]
     {
         const auto index = audioRows->inputBox->getSelectedItemIndex();
@@ -1173,10 +1198,12 @@ void SettingsPanel::addAudioRows()
         return &row;
     };
 
-    a.outputChannels = addPairs ("Output Channels", "The device's outputs Phazite plays through, two by two.", false, a.outputPairs);
-    a.inputChannels = addPairs ("Input Channels", "The device's inputs Phazite opens, two by two.", true, a.inputPairs);
+    a.outputChannels =
+        addPairs (words::settingsPanel::texts::outputChannels, words::settingsPanel::texts::theDevicesOutputsPhazite, false, a.outputPairs);
+    a.inputChannels =
+        addPairs (words::settingsPanel::texts::inputChannels, words::settingsPanel::texts::theDevicesInputsPhazite, true, a.inputPairs);
 
-    a.sampleRate = addChoice ("Sample Rate", "How many samples a second the device plays.", a.rateBox);
+    a.sampleRate = addChoice (words::settingsPanel::texts::sampleRate, words::settingsPanel::texts::howManySamplesA, a.rateBox);
     a.rateBox->onChange = [this, choose]
     {
         const auto index = audioRows->rateBox->getSelectedItemIndex();
@@ -1185,10 +1212,7 @@ void SettingsPanel::addAudioRows()
             choose (audioRows->sampleRate, [this, rate = audioRows->shown.sampleRates[index]] { return engine.chooseSampleRate (rate); });
     };
 
-    a.bufferSize = addChoice ("Buffer Size",
-                              "How many samples the device takes at a time: fewer let what you play sound sooner, more keep a busy song "
-                              "from crackling.",
-                              a.bufferBox);
+    a.bufferSize = addChoice (words::settingsPanel::texts::bufferSize, words::settingsPanel::texts::howManySamplesThe, a.bufferBox);
     a.bufferBox->onChange = [this, choose]
     {
         const auto index = audioRows->bufferBox->getSelectedItemIndex();
@@ -1198,19 +1222,19 @@ void SettingsPanel::addAudioRows()
     };
 
     // What the choices mean for delay (describeDelay()), under them, and the Bluetooth warning.
-    a.delay = &addRow (audio, "Delay", {});
-    a.bluetooth = &addRow (audio, "Bluetooth Output", {});
+    a.delay = &addRow (audio, words::settingsPanel::rows::delay, {});
+    a.bluetooth = &addRow (audio, words::settingsPanel::rows::bluetoothOutput, {});
     a.bluetooth->setWarning (true);
 
-    a.testSound = &addRow (audio, "Test Sound", "Plays a short tone through the output, to hear that it works.");
-    auto test = std::make_unique<juce::TextButton> ("Test Sound");
+    a.testSound = &addRow (audio, words::settingsPanel::rows::testSound, words::settingsPanel::rows::playsAShortTone);
+    auto test = std::make_unique<juce::TextButton> (words::settingsPanel::texts::testSound);
     test->changeWidthToFitText (SettingsTint::controlHeight);
     const auto testWidth = test->getWidth();
     test->onClick = [this] { engine.playTestSound(); };
     a.testSound->setControl (std::move (test), testWidth);
 
-    a.controlPanel = &addRow (audio, "Driver Control Panel", "The driver's own settings, in its own window.");
-    auto panelButton = std::make_unique<juce::TextButton> ("Control Panel");
+    a.controlPanel = &addRow (audio, words::settingsPanel::rows::driverControlPanel, words::settingsPanel::rows::theDriversOwnSettings);
+    auto panelButton = std::make_unique<juce::TextButton> (words::settingsPanel::texts::controlPanel);
     panelButton->changeWidthToFitText (SettingsTint::controlHeight);
     const auto panelWidth = panelButton->getWidth();
     panelButton->onClick = [this]
@@ -1240,7 +1264,7 @@ void SettingsPanel::updateAudio()
     a.output->setAvailable (! choices.drivers.isEmpty());
     a.driver->setAvailable (! choices.drivers.isEmpty());
 
-    juce::StringArray inputs ("None");
+    juce::StringArray inputs { juce::String (words::settingsPanel::texts::none) };
     inputs.addArray (choices.inputs);
     showItems (*a.inputBox, inputs, choices.input.isEmpty() ? 0 : inputs.indexOf (choices.input));
     a.input->setAvailable (choices.inputsApart && ! choices.inputs.isEmpty());
@@ -1253,7 +1277,7 @@ void SettingsPanel::updateAudio()
     juce::StringArray rates, sizes;
 
     for (const auto rate : choices.sampleRates)
-        rates.add (juce::String (juce::roundToInt (rate)) + " Hz");
+        rates.add (units::hertz (juce::String (juce::roundToInt (rate))));
 
     for (const auto size : choices.bufferSizes)
         sizes.add (describeBuffer (size, choices.sampleRate));
@@ -1298,12 +1322,12 @@ juce::String SettingsPanel::getWarning() const
 void SettingsPanel::addMidiRows()
 {
     // The MIDI inputs' rows come and go with them (updateMidi()), before these.
-    auto& none = addRow (midi, "MIDI Inputs", "No MIDI devices found. Connect a MIDI keyboard: it shows up here within a few seconds.");
+    auto& none = addRow (midi, words::settingsPanel::rows::midiInputs, words::settingsPanel::rows::noMidiDevicesFound);
     none.setAvailable (false);
 
     addKeyboardSwitch();
 
-    auto& routing = addRow (midi, "Live MIDI", {});
+    auto& routing = addRow (midi, words::settingsPanel::rows::liveMidi, {});
     liveMidiRow = &routing;
     routing.refresh = [this, &routing]
     {
@@ -1320,7 +1344,7 @@ void SettingsPanel::addKeyboardSwitch()
     if (commands.getRegistry().find (commandID) == nullptr)
         return;
 
-    auto& row = addRow (midi, "Computer Keyboard", {});
+    auto& row = addRow (midi, words::settingsPanel::rows::computerKeyboard, {});
     auto& button = row.makeSwitch();
     keysRow = &row;
 
@@ -1348,10 +1372,9 @@ void SettingsPanel::addKeyboardSwitch()
 
         // The keys as the layout in use types them: a switch of layouts tells no one (pollWhatTellsNoOne()).
         polledLayout = computerKeyboard.getLayout().getFingerprint();
-        row.setDescriptionText ("Plays the selected track's instrument from the typing keyboard: " + computerKeyboard.getWhiteKeysText()
-                                + " play the white keys from middle C, and " + computerKeyboard.getBlackKeysText() + " the black keys. "
-                                + computerKeyboard.getOctaveKeysText() + " change the octave, " + computerKeyboard.getVelocityKeysText()
-                                + " the velocity. Hold Shift for single-key shortcuts.");
+        row.setDescriptionText (words::settingsPanel::keyboard (computerKeyboard.getWhiteKeysText(), computerKeyboard.getBlackKeysText(),
+                                                                computerKeyboard.getOctaveKeysText(),
+                                                                computerKeyboard.getVelocityKeysText()));
     };
     row.isModified = [isOn] { return isOn() != Settings::computerKeyboard.defaultValue; };
     row.reset = [setOn] { setOn (Settings::computerKeyboard.defaultValue); };
@@ -1360,10 +1383,9 @@ void SettingsPanel::addKeyboardSwitch()
 juce::String SettingsPanel::describeLiveMidi (TrackID live) const
 {
     if (const auto track = getChannel (projectContext, live))
-        return "What the MIDI inputs and the computer keyboard play goes to the track \"" + track->name
-               + "\", the one selected last with an instrument.";
+        return words::settingsPanel::liveMidi::toTrack (track->name);
 
-    return "Live MIDI plays no track yet: it goes to the first track with an instrument.";
+    return words::settingsPanel::liveMidi::noTrack;
 }
 
 void SettingsPanel::updateMidi()
@@ -1394,8 +1416,7 @@ void SettingsPanel::updateMidi()
 
         for (const auto& input : inputs)
         {
-            auto row =
-                std::make_unique<SettingRow> (midi, input.name, "Plays into the track live MIDI plays, as the computer keyboard does.");
+            auto row = std::make_unique<SettingRow> (midi, input.name, words::settingsPanel::texts::playsIntoTheTrack);
             row->getProperties().set ("midiInput", true);
             auto& button = row->makeSwitch();
             const auto id = input.id;
@@ -1433,15 +1454,14 @@ void SettingsPanel::addPreferenceRows()
     addSwitch (recording, "transport.countIn", Settings::recordCountIn);
 
     {
-        auto& row = addRow (recording, "Recording Correction",
-                            "Moves what the audio inputs record earlier by this much, after the delays the driver reports. Leave it at "
-                            "0 ms unless recordings come out late with this audio interface.");
+        auto& row = addRow (recording, words::settingsPanel::rows::recordingCorrection, words::settingsPanel::rows::movesWhatTheAudio);
         constexpr auto range = Settings::recordingCorrection.range;
-        auto field = std::make_unique<NumberField> ("Recording Correction", range.least, range.greatest, 0.1,
+        auto field = std::make_unique<NumberField> (words::settingsPanel::texts::recordingCorrection, range.least, range.greatest, 0.1,
                                                     Settings::recordingCorrection.defaultValue);
         field->wheelNeedsFocus = true;
         auto& made = *field;
-        made.textFromValueFunction = [] (double milliseconds) { return juce::String (milliseconds, 1) + " ms"; };
+        made.textFromValueFunction = [] (double milliseconds)
+        { return juce::String (units::milliseconds (juce::String (milliseconds, 1))); };
         made.valueFromTextFunction = [] (const juce::String& text) { return text.retainCharacters ("-0123456789.").getDoubleValue(); };
         made.updateText();
         made.onValueChange = [this, &made] { engine.setRecordingCorrection (made.getValue()); };
@@ -1459,7 +1479,7 @@ void SettingsPanel::addPreferenceRows()
     // Appearance: the theme, as its commands set it, and the interface's size.
     if (commands.getRegistry().find (themeCommands[0]) != nullptr)
     {
-        auto& row = addRow (appearance, "Theme", "Dark or light, high contrast, or as the operating system is set, changing when it does.");
+        auto& row = addRow (appearance, words::settingsPanel::rows::theme, words::settingsPanel::rows::darkOrLightHigh);
         auto box = std::make_unique<juce::ComboBox>();
         auto& made = *box;
         made.addItemList (themeNames, 1);
@@ -1486,9 +1506,7 @@ void SettingsPanel::addPreferenceRows()
 
     if (actions.setInterfaceScale != nullptr)
     {
-        auto& row = addRow (appearance, "Interface Size",
-                            "Makes everything in Phazite's windows bigger or smaller. View > Larger Interface and Smaller Interface step "
-                            "through these sizes.");
+        auto& row = addRow (appearance, words::settingsPanel::rows::interfaceSize, words::settingsPanel::rows::makesEverythingInPhazites);
         auto box = std::make_unique<juce::ComboBox>();
         auto& made = *box;
 
@@ -1528,12 +1546,11 @@ void SettingsPanel::addPreferenceRows()
 
     {
         constexpr auto range = Settings::undoSteps.range;
-        auto& row =
-            addRow (editing, "Undo Steps",
-                    "How many steps back each project's Undo can go, from " + withThousands (roundToWhole<juce::int64> (range.least))
-                        + " to " + withThousands (roundToWhole<juce::int64> (range.greatest))
-                        + ", for the projects opened from now on. Each step is kept whatever its size.");
-        auto field = std::make_unique<NumberField> ("Undo Steps", range.least, range.greatest, 10.0, Settings::undoSteps.defaultValue);
+        auto& row = addRow (editing, words::settingsPanel::rows::undoSteps,
+                            words::settingsPanel::undoSteps (withThousands (roundToWhole<juce::int64> (range.least)),
+                                                             withThousands (roundToWhole<juce::int64> (range.greatest))));
+        auto field = std::make_unique<NumberField> (words::settingsPanel::texts::undoSteps, range.least, range.greatest, 10.0,
+                                                    Settings::undoSteps.defaultValue);
         field->wheelNeedsFocus = true;
         auto& made = *field;
         made.textFromValueFunction = [] (double steps) { return juce::String (juce::roundToInt (steps)); };
@@ -1843,9 +1860,8 @@ void SettingsPanel::layOutList()
     const auto none = searching && found == 0;
     noResults.setVisible (none && ! onShortcuts);
     countLabel.setText (! searching  ? juce::String()
-                        : found == 0 ? juce::String ("No Settings Found")
-                        : found == 1 ? juce::String ("1 Setting Found")
-                                     : juce::String (found) + " Settings Found",
+                        : found == 0 ? juce::String (words::settingsPanel::found::none)
+                                     : juce::String (words::settingsPanel::found::some (found)),
                         juce::dontSendNotification);
     placeSearchEnd();
     markGroupInView();
@@ -1876,7 +1892,7 @@ juce::PopupMenu SettingsPanel::getFilterMenu()
 {
     // As VS Code's Filter's menu, of which Phazite has the one filter that means something here.
     juce::PopupMenu menu;
-    juce::PopupMenu::Item item ("Modified");
+    juce::PopupMenu::Item item (words::settingsPanel::texts::modified);
     item.action = [safeThis = juce::Component::SafePointer<SettingsPanel> (this)]
     {
         if (safeThis != nullptr)
@@ -2071,8 +2087,8 @@ ShortcutSettings::ShortcutSettings (CommandBridge& commands, const ComputerKeybo
                                     std::function<void (const juce::String&)> chooseKeymap)
     : editor (commands, computerKeyboard)
 {
-    setTitle ("Shortcuts");
-    keymapLabel.setText ("Keymap", juce::dontSendNotification);
+    setTitle (words::settingsPanel::titles::shortcuts);
+    keymapLabel.setText (words::settingsPanel::labels::keymap, juce::dontSendNotification);
     keymapLabel.setFont (getNameFont());
     keymapLabel.setBorderSize ({});
     setThemeColour (keymapLabel, juce::Label::textColourId, &Palette::heading);
@@ -2082,10 +2098,10 @@ ShortcutSettings::ShortcutSettings (CommandBridge& commands, const ComputerKeybo
     for (int i = 0; i < keymaps.size(); ++i)
         keymapBox.addItem (keymaps[i].name, i + 1);
 
-    keymapBox.setTitle ("Keymap");
-    keymapBox.setDescription ("Which app's shortcuts to start from. Your own changes are kept for each keymap.");
+    keymapBox.setTitle (words::settingsPanel::titles::keymap);
+    keymapBox.setDescription (words::settingsPanel::descriptions::whichAppsShortcutsTo);
     keymapBox.setText (commands.getKeymap().name, juce::dontSendNotification);
-    keymapBox.setTooltip ("Which app's shortcuts to start from. Your own changes are kept for each keymap.");
+    keymapBox.setTooltip (words::settingsPanel::tooltips::whichAppsShortcutsTo);
     keymapBox.onChange = [this, choose = std::move (chooseKeymap)]
     {
         if (choose != nullptr)

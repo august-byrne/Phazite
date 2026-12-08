@@ -19,6 +19,8 @@
 #include "ui/versions/BranchPicker.h"
 #include "ui/versions/VersionsView.h"
 
+#include <PhaziteText/app.h>
+
 #include <algorithm>
 #include <cstdlib>
 #include <map>
@@ -534,6 +536,10 @@ TEST_CASE ("The activity bar's icons are switches screen readers name, with tool
 TEST_CASE ("The settings sit alone at the foot of the activity bar, their menu holding the settings' commands")
 {
     Screen screen;
+    // The settings' icon is named after its command, which the main window registers (src/app/MainWindow.cpp), as here.
+    REQUIRE (screen.registry.add (
+        { .id = "options.settings", .name = phazite::text::app::commands::options::settings::name, .perform = [] {} }));
+    screen.shell.refreshShortcutTexts();
     auto& bar = screen.getBar();
     auto& settings = bar.getSettingsButton();
     CHECK (settings.getBottom() == bar.getHeight() - phazite::ui::Shell::activityItemGap / 2);
@@ -547,7 +553,7 @@ TEST_CASE ("The settings sit alone at the foot of the activity bar, their menu h
     CHECK (juce::FocusTraverser().getAllComponents (&bar) == icons);
     CHECK (juce::KeyboardFocusTraverser().getAllComponents (&bar) == icons);
 
-    // As VS Code's Manage menu: the command search, the settings' windows (the app's, which this screen hasn't), the looks.
+    // As VS Code's Manage menu: the command search, the settings' windows (the app's, of which this screen has Settings alone), the looks.
     const auto menu = bar.makeSettingsMenu();
     CHECK (phazite::test::findMenuItem (menu, { "Search Commands" }) != nullptr);
     CHECK (phazite::test::findMenuItem (menu, { "Theme" }) != nullptr);

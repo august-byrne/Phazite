@@ -33,6 +33,8 @@
 #include "ui/playlist/Playlist.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
+
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -86,6 +88,9 @@ struct BrowserScreen
     explicit BrowserScreen (juce::StringArray userFolders = {})
         : foldersGiven ((settings.set (phazite::Settings::browserFolders, userFolders), true))
     {
+        // As the window does: the command its Get More Plug-ins row is named after, and the browser's own.
+        registry.add ({ .id = "browser.getMore", .name = phazite::text::ui::shell::commands::browser::getMore::name, .perform = [] {} });
+        browser.addCommands (registry);
         setSong (context, song.get());
         browser.onPlace = [this] (const phazite::LibraryItem& item, std::function<void()>)
         {
@@ -111,6 +116,7 @@ struct BrowserScreen
     phazite::Library library { phazite::test::getEngineContext(), settings, soundPack.getFolder() };
     std::unique_ptr<phazite::Previewer> previewerOwner = phazite::createPreviewer (phazite::test::getEngineContext());
     phazite::Previewer& previewer = *previewerOwner;
+    phazite::CommandRegistry registry;
     phazite::ui::Browser browser { library, previewer, soundPack, settings, context };
     phazite::test::TestWindow window { browser, 320, 700 };
     std::vector<phazite::LibraryItem> placed;

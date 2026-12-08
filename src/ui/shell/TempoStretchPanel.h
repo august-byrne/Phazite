@@ -36,7 +36,7 @@ public:
 private:
     CommandBridge& commands;
     ProjectContext& context;
-    juce::ToggleButton samples { "Samples" }, patterns { "Patterns" };
+    juce::ToggleButton samples, patterns;
     std::optional<TempoStretch> shown; // what it says
 };
 } // namespace phazite::ui

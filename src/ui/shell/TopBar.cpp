@@ -13,8 +13,16 @@
 #include <cmath>
 #include <utility>
 
+#include <PhaziteText/model-transport.h>
+#include <PhaziteText/ui-shell.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+namespace units = ::phazite::text::units;
+namespace transportCommands = ::phazite::text::model::transport::commands::transport;
+
 namespace
 {
     // The farthest a place or a time can be typed.
@@ -59,14 +67,25 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
       commands (bridge),
       computerKeyboard (keyboard),
       projectContext (context),
-      tempoField ("Tempo", minTempo, maxTempo, 1.0, 120.0),
+      playButton (words::topBar::play::play, Icon::play),
+      captureButton (transportCommands::capture::name, Icon::capture),
+      loopButton (transportCommands::loop::name, Icon::loop),
+      keyboardButton (words::topBar::controls::keyboard, Icon::keyboard),
+      recordButton (transportCommands::record::name, Icon::record),
+      metronomeButton (transportCommands::metronome::name, Icon::metronome),
+      recordMenuButton (words::topBar::controls::recordOptions, Icon::expanded),
+      metronomeMenuButton (words::topBar::controls::metronomeOptions, Icon::expanded),
+      tempoField (words::topBar::texts::tempo, minTempo, maxTempo, 1.0, 120.0),
       tempoStretch (bridge, context),
       outsideClick (std::make_unique<OutsideClick> (*this)),
-      positionField ("Playhead position", 0.0, latestBeat, 1.0, 0.0),
-      timeField ("Playhead time", 0.0, latestSeconds, 1.0, 0.0)
+      positionField (words::topBar::texts::playheadPosition, 0.0, latestBeat, 1.0, 0.0),
+      timeField (words::topBar::texts::playheadTime, 0.0, latestSeconds, 1.0, 0.0),
+      masterMeter (words::topBar::controls::masterLevel),
+      masterVolume (Fader::Direction::horizontal, words::topBar::controls::masterVolume, decibelsToFaderPosition (0.0f)),
+      compareButton (words::topBar::controls::compare)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Transport");
+    setTitle (words::topBar::titles::transport);
 
     // Lessons point at controls by the commands they run (Lessons::Step::target).
     playButton.setComponentID ("transport.playStop");
@@ -103,10 +122,9 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
 
     // Each options arrow joined to its button's right, as one split button.
     recordMenuButton.onClick = [this] { showRecordMenu(); };
-    recordMenuButton.setTooltip ("Record's options: the count-in, punch-in, overdub, quantizing recordings, and recording an input "
-                                 "on a new track");
+    recordMenuButton.setTooltip (words::topBar::tooltips::recordsOptionsTheCount);
     metronomeMenuButton.onClick = [this] { showMetronomeMenu(); };
-    metronomeMenuButton.setTooltip ("The metronome's options: the count-in before recording");
+    metronomeMenuButton.setTooltip (words::topBar::tooltips::theMetronomesOptions);
 
     for (auto [button, arrow] : { std::pair<JoinedButton*, JoinedButton*> { &recordButton, &recordMenuButton },
                                   std::pair<JoinedButton*, JoinedButton*> { &metronomeButton, &metronomeMenuButton } })
@@ -135,11 +153,10 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
         tempo.setValue (tempoField.getValue());
         showTempoStretch();
     };
-    tempoField.setTooltip ("Tempo, in beats per minute: drag it up or down, scroll, or click it and type. As it changes, it shows "
-                           "what it stretches");
+    tempoField.setTooltip (words::topBar::tooltips::tempoInBeatsPer);
 
-    timeSignatureButton.setTitle ("Time signature");
-    timeSignatureButton.setTooltip ("Time signature: the beats in a bar, and the note that counts as a beat. Click for others");
+    timeSignatureButton.setTitle (words::topBar::titles::timeSignature);
+    timeSignatureButton.setTooltip (words::topBar::tooltips::timeSignatureTheBeats);
     timeSignatureButton.onClick = [this] { showTimeSignatureMenu(); };
 
     // Where the playhead is, in bars and in time: dragged, scrolled or typed, each takes it there. A drag silences the song
@@ -153,8 +170,7 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
         if (! draggedWhileRecording)
             movePlayhead (projectContext, BeatPosition::fromBeats (positionField.getValue()));
     };
-    positionField.setTooltip ("Where the playhead is, in bars, beats and sixteenths: drag it, scroll, or click it and type a bar and a "
-                              "beat (17.3) to go there");
+    positionField.setTooltip (words::topBar::tooltips::whereThePlayheadIs);
     timeField.textFromValueFunction = [] (double seconds) { return formatSongTime (seconds); };
     timeField.valueFromTextFunction = [this] (const juce::String& text) { return parseSongTime (text).value_or (timeField.getValue()); };
     timeField.onValueChange = [this]
@@ -162,8 +178,7 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
         if (! draggedWhileRecording)
             movePlayhead (projectContext, getBeatAtSeconds (projectContext, timeField.getValue()));
     };
-    timeField.setTooltip ("Where the playhead is, in minutes and seconds from the song's start: drag it, scroll, or click it and "
-                          "type a time (1:23.5) to go there");
+    timeField.setTooltip (words::topBar::tooltips::whereThePlayheadIs2);
 
     for (auto* field : { &positionField, &timeField })
     {
@@ -217,8 +232,7 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
     refreshTooltips();
 
     showAsDecibels (masterVolume);
-    masterVolume.setTooltip ("The volume of everything Phazite plays. Click it and type a level, or double-click to put it back where "
-                             "it starts");
+    masterVolume.setTooltip (words::topBar::tooltips::theVolumeOfEverything);
 
     // Clicking these buttons leaves the keyboard focus where it was; Tab still reaches them.
     for (auto* button : std::initializer_list<juce::Button*> { &playButton, &recordButton, &captureButton, &loopButton, &metronomeButton,
@@ -232,16 +246,15 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
         addAndMakeVisible (c);
 
     // A/B, and nothing hidden: while a version is open in the song's place, or its bounce heard, the bar says so.
-    compareButton.setTitle ("A/B");
+    compareButton.setTitle (words::topBar::titles::aB);
     compareButton.setMouseClickGrabsKeyboardFocus (false);
     compareButton.onClick = [this] { commands.invoke ("version.compare"); };
     addChildComponent (compareButton);
 
-    hearing.setTitle ("Hearing");
+    hearing.setTitle (words::topBar::titles::hearing);
     hearing.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
     hearing.setJustificationType (juce::Justification::centredLeft);
-    hearing.setTooltip ("A version is open in place of the song, or its bounce is heard. A/B, or Back to Now in the Versions view, "
-                        "brings the song back as it was");
+    hearing.setTooltip (words::topBar::tooltips::aVersionIsOpen);
     addChildComponent (hearing);
 
     lookAndFeelChanged();
@@ -303,19 +316,11 @@ void TopBar::projectChanged()
 
 void TopBar::refreshTooltips()
 {
-    playButton.setTooltip (withShortcut (commands, "Play or stop", "transport.playStop"));
+    playButton.setTooltip (withShortcut (commands, words::topBar::texts::playOrStop, "transport.playStop"));
     refreshRecordTooltip();
-    captureButton.setTooltip (withShortcut (commands,
-                                            "Capture: turns what you played in the last 30 seconds into a clip on the selected "
-                                            "track, recording or not",
-                                            "transport.capture"));
-    loopButton.setTooltip (withShortcut (commands,
-                                         "Loop: at the end of the song, playback starts again from its start. The song ends with "
-                                         "the bar its last clip ends in, so the loop grows as you add clips later",
-                                         "transport.loop"));
-    metronomeButton.setTooltip (
-        withShortcut (commands, "Metronome: clicks on every beat while the song plays. Its arrow, or a right-click, has the count-in",
-                      "transport.metronome"));
+    captureButton.setTooltip (withShortcut (commands, words::topBar::texts::captureTurnsWhatYou, "transport.capture"));
+    loopButton.setTooltip (withShortcut (commands, words::topBar::texts::loopAtTheEnd, "transport.loop"));
+    metronomeButton.setTooltip (withShortcut (commands, words::topBar::texts::metronomeClicksOnEvery, "transport.metronome"));
 
     shownKeyboardState = -1; // its tooltip names a shortcut too
     updateKeyboardButton();
@@ -338,15 +343,14 @@ void TopBar::updateKeyboardButton()
     const auto from = juce::MidiMessage::getMidiNoteName (lowestNote, true, true, 4); // C4 is middle C
 
     keyboardButton.setToggleState (on, juce::dontSendNotification);
-    keyboardButton.setButtonText (on ? from : juce::String ("Off"));
-    keyboardButton.setTooltip (
-        withShortcut (commands,
-                      on ? "The computer keyboard plays notes: " + computerKeyboard.getWhiteKeysText() + " from " + from + ", and "
-                               + computerKeyboard.getBlackKeysText() + " the black keys. " + computerKeyboard.getOctaveKeysText()
-                               + " change the octave, " + computerKeyboard.getVelocityKeysText() + " the velocity (now "
-                               + juce::String (velocity) + "). Hold Shift for single-key shortcuts. Click to turn it off"
-                         : juce::String ("Click to play notes with the computer keyboard"),
-                      "input.computerKeyboard"));
+    keyboardButton.setButtonText (on ? from : juce::String (units::toggle::off));
+    keyboardButton.setTooltip (withShortcut (
+        commands,
+        on ? juce::String (words::topBar::keyboard::onTip (computerKeyboard.getWhiteKeysText(), from, computerKeyboard.getBlackKeysText(),
+                                                           computerKeyboard.getOctaveKeysText(), computerKeyboard.getVelocityKeysText(),
+                                                           velocity))
+           : juce::String (words::topBar::keyboard::offTip),
+        "input.computerKeyboard"));
 }
 
 bool TopBar::isEditing (const NumberField& field) const
@@ -444,7 +448,7 @@ void TopBar::showRecordMenu()
     juce::PopupMenu menu;
 
     if (! isCommandEnabled ("transport.record"))
-        menu.addSectionHeader ("Nothing records yet: arm a track, or record an input on a new track");
+        menu.addSectionHeader (words::topBar::menu::nothingRecordsYetArm);
 
     addCommandItems (menu, commands,
                      { "transport.record", "transport.countIn", "transport.punch", "transport.overdub", "transport.quantizeRecordings" });
@@ -458,8 +462,7 @@ void TopBar::showRecordMenu()
 
     if (inputs.empty())
     {
-        menu.addItem ("Record an Input on a New Track (no audio inputs: choose an input device in the audio settings)", false, false,
-                      nullptr);
+        menu.addItem (words::topBar::menu::recordAnInputOn, false, false, nullptr);
     }
     else
     {
@@ -468,7 +471,7 @@ void TopBar::showRecordMenu()
         for (const auto& input : inputs)
             choices.addItem (input.name, [&context, id = input.id] { addTrackForInput (context, id); });
 
-        menu.addSubMenu ("Record an Input on a New Track", choices, context.hasProject());
+        menu.addSubMenu (words::topBar::menu::recordAnInputOn2, choices, context.hasProject());
     }
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (recordButton));
@@ -477,13 +480,8 @@ void TopBar::showRecordMenu()
 void TopBar::refreshRecordTooltip()
 {
     // What it records onto, as the tracks' arm switches show it, or what to do while it would record nothing.
-    const auto text = recordTargets.isNotEmpty()
-                          ? "Record onto " + recordTargets
-                                + ", from where playback starts. Its arrow, or a right-click, records an input on a new track, and "
-                                  "has the count-in, punch-in, overdub and quantizing"
-                          : juce::String ("Record: nothing records yet. Arm a track with the circle in its header: one with an instrument "
-                                          "records what you play on MIDI, one without records an input. Click to record an input on "
-                                          "a new track; its arrow, or a right-click, has the count-in, punch-in, overdub and quantizing");
+    const auto text = recordTargets.isNotEmpty() ? juce::String (words::topBar::record::ontoTip (recordTargets))
+                                                 : juce::String (words::topBar::record::nothingTip);
     recordButton.setTooltip (withShortcut (commands, text, "transport.record"));
 }
 
@@ -624,7 +622,9 @@ void TopBar::tick()
     const bool playing = isPlaying (projectContext);
 
     // The play button shows what clicking it does, and screen readers say so.
-    if (const auto title = juce::String (playing ? "Stop" : "Play"); playButton.getTitle() != title)
+    static const juce::String stopTitle (words::topBar::play::stop), playTitle (words::topBar::play::play);
+
+    if (const auto& title = playing ? stopTitle : playTitle; playButton.getTitle() != title)
     {
         playButton.setTitle (title);
         playButton.setIcon (playing ? Icon::stop : Icon::play);

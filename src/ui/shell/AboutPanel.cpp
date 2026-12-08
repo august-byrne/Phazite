@@ -3,8 +3,12 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int buttonWidth = 120; // as wide as "Copy Version" needs
@@ -21,23 +25,21 @@ AboutPanel::AboutPanel (juce::File licencesFolder)
     : licences (std::move (licencesFolder)),
       notices (getThirdPartyNotices()),
       logo (createLogo()),
-      list ("Licenses and notices", this)
+      sourceButton (words::aboutPanel::controls::source),
+      copyButton (words::aboutPanel::controls::copyVersion),
+      list (words::aboutPanel::labels::licensesAndNotices, this)
 {
-    setTitle ("About Phazite");
+    setTitle (words::aboutPanel::titles::aboutPhazite);
 
     name.setText (appName, juce::dontSendNotification);
     name.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
-    version.setText ("Version " + getVersionString(), juce::dontSendNotification);
+    version.setText (words::aboutPanel::version (getVersionString()), juce::dontSendNotification);
     copyright.setText (getCopyrightNotice() + ".", juce::dontSendNotification);
 
     // What the GNU AGPL (section 0 and 5 d) asks every interactive program under it to show.
-    legal.setText ("Phazite is free software: you may share it and change it under the GNU Affero General Public License, version 3 "
-                   "or (at your option) any later version. It comes with no warranty, to the extent the law allows. The license "
-                   "is first in the list below, and the code and fonts from others that Phazite is built with follow it, each with "
-                   "its own.",
-                   juce::dontSendNotification);
+    legal.setText (words::aboutPanel::labels::phaziteIsFreeSoftware, juce::dontSendNotification);
     legal.setJustificationType (juce::Justification::topLeft);
-    licencesHeading.setText ("Licenses and notices", juce::dontSendNotification);
+    licencesHeading.setText (words::aboutPanel::labels::licensesAndNotices, juce::dontSendNotification);
     licencesHeading.setFont (juce::FontOptions (TextSize::title, juce::Font::bold));
     trademarks.setText (getTrademarkNotices().joinIntoString (" "), juce::dontSendNotification);
     trademarks.setJustificationType (juce::Justification::topLeft);
@@ -45,17 +47,17 @@ AboutPanel::AboutPanel (juce::File licencesFolder)
     for (auto* label : { &version, &copyright, &legal, &trademarks })
         label->setFont (juce::FontOptions (label == &legal ? TextSize::body : TextSize::small));
 
-    sourceButton.setTooltip ("Opens Phazite's source code on GitHub, in the browser: " + getSourceCodeAddress());
+    sourceButton.setTooltip (words::aboutPanel::sourceTip (getSourceCodeAddress()));
     sourceButton.onClick = [] { juce::URL (getSourceCodeAddress()).launchInDefaultBrowser(); };
-    copyButton.setTooltip ("Copies Phazite's version and the system it runs on, for a report of what went wrong");
+    copyButton.setTooltip (words::aboutPanel::tooltips::copiesPhazitesVersion);
     copyButton.onClick = [] { juce::SystemClipboard::copyTextToClipboard (describeVersion()); };
 
     list.setTitle (list.getName());
     list.setRowHeight (ListRow::height);
     list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
-    list.setTooltip ("Phazite's license, then those of the code and fonts it is built with. Choose one to read it");
+    list.setTooltip (words::aboutPanel::tooltips::phazitesLicenseThen);
 
-    text.setTitle ("License text");
+    text.setTitle (words::aboutPanel::titles::licenseText);
     text.setReadOnly (true);
     text.setMultiLine (true, true);
     text.setScrollbarsShown (true);
@@ -74,20 +76,23 @@ AboutPanel::AboutPanel (juce::File licencesFolder)
 
 juce::String AboutPanel::describeVersion()
 {
-    return juce::String (appName) + " " + getVersionString() + " (" + juce::SystemStats::getOperatingSystemName() + ", "
-           + (juce::SystemStats::isOperatingSystem64Bit() ? "64-bit" : "32-bit") + ")";
+    return words::aboutPanel::versionReport (std::string_view (appName), getVersionString(), juce::SystemStats::getOperatingSystemName(),
+                                             juce::SystemStats::isOperatingSystem64Bit() ? 64 : 32);
 }
 
 juce::String AboutPanel::describeRow (int row) const
 {
     if (row == 0)
-        return juce::String (appName) + ", " + "AGPL-3.0-or-later";
+    {
+        // not user text: the licence's SPDX identifier
+        return words::aboutPanel::row (std::string_view (appName), std::string_view ("AGPL-3.0-or-later"));
+    }
 
     if (! juce::isPositiveAndBelow (row - 1, (int) notices.size()))
         return {};
 
     const auto& notice = notices[(size_t) row - 1];
-    return withVersion (notice.name, notice.version) + ", " + notice.licence;
+    return words::aboutPanel::row (withVersion (notice.name, notice.version), notice.licence);
 }
 
 juce::String AboutPanel::getNoticeText (int row) const
@@ -98,12 +103,15 @@ juce::String AboutPanel::getNoticeText (int row) const
     {
         const auto file = licences.getChildFile (fileName);
         return file.existsAsFile() ? file.loadFileAsString().removeCharacters ("\f")
-                                   : "The license's text should be in " + file.getFullPathName() + ", but that file isn't there.";
+                                   : juce::String (words::aboutPanel::missingLicence (file.getFullPathName()));
     };
 
     if (row == 0)
+    {
+        // not user text: the licence's SPDX identifier, as the notices name each licence
         return withVersion (appName, getVersionString()) + "\nAGPL-3.0-or-later\n" + getCopyrightNotice() + "\n" + getSourceCodeAddress()
                + "\n\n" + readFile (licenceFileName);
+    }
 
     if (! juce::isPositiveAndBelow (row - 1, (int) notices.size()))
         return {};
@@ -111,7 +119,7 @@ juce::String AboutPanel::getNoticeText (int row) const
     const auto& notice = notices[(size_t) row - 1];
     auto said = withVersion (notice.name, notice.version) + "\n" + notice.licence + "\n" + notice.copyright + "\n" + notice.use + ".\n"
                 + notice.url + "\n\n";
-    return said + (notice.file.isEmpty() ? juce::String ("In the public domain: there is no license to show.") : readFile (notice.file));
+    return said + (notice.file.isEmpty() ? juce::String (words::aboutPanel::texts::inThePublicDomain) : readFile (notice.file));
 }
 
 void AboutPanel::showNotice (int row)

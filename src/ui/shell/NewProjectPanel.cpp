@@ -4,10 +4,13 @@
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
 #include <juce_audio_basics/juce_audio_basics.h> // MidiMessage
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int labelWidth = 128;
@@ -31,22 +34,23 @@ namespace
 
 NewProjectPanel::NewProjectPanel (Create createProject)
     : create (std::move (createProject)),
-      tempoField ("Tempo", minTempo, maxTempo, 1.0, NewProjectSettings().tempo)
+      tempoField (words::newProjectPanel::texts::tempo, minTempo, maxTempo, 1.0, NewProjectSettings().tempo),
+      cancelButton (words::newProjectPanel::controls::cancel),
+      createButton (words::newProjectPanel::controls::create)
 {
-    setTitle ("New Project");
+    setTitle (words::newProjectPanel::titles::newProject);
 
-    heading.setText ("New Project", juce::dontSendNotification);
+    heading.setText (words::newProjectPanel::titles::newProject, juce::dontSendNotification);
     heading.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
-    saveText.setText ("Its first save asks what to call it and where its folder goes. Everything here can change later.",
-                      juce::dontSendNotification);
+    saveText.setText (words::newProjectPanel::labels::itsFirstSaveAsks, juce::dontSendNotification);
 
     for (auto* label : { &saveText, &outlineText, &error })
         label->setJustificationType (juce::Justification::topLeft);
 
-    const std::pair<juce::Label*, const char*> labelTexts[] { { &tempoLabel, "Tempo" },
-                                                              { &timeSignatureLabel, "Time signature" },
-                                                              { &keyLabel, "Key" },
-                                                              { &outlineLabel, "Song outline" } };
+    const std::pair<juce::Label*, text::Text> labelTexts[] { { &tempoLabel, words::newProjectPanel::texts::tempo },
+                                                             { &timeSignatureLabel, words::newProjectPanel::texts::timeSignature },
+                                                             { &keyLabel, words::newProjectPanel::texts::key },
+                                                             { &outlineLabel, words::newProjectPanel::texts::songOutline } };
 
     for (const auto& [label, text] : labelTexts)
         label->setText (text, juce::dontSendNotification);
@@ -54,9 +58,9 @@ NewProjectPanel::NewProjectPanel (Create createProject)
     tempoField.textFromValueFunction = [] (double bpm) { return formatTempo (bpm); };
     tempoField.valueFromTextFunction = [this] (const juce::String& typed) { return parseTempo (typed).value_or (tempoField.getValue()); };
     tempoField.updateText();
-    tempoField.setTooltip ("The song's tempo, in beats per minute: drag it up or down, scroll, or click it and type");
+    tempoField.setTooltip (words::newProjectPanel::tooltips::theSongsTempoIn);
 
-    timeSignatureBox.setTitle ("Time signature");
+    timeSignatureBox.setTitle (words::newProjectPanel::titles::timeSignature);
 
     for (int i = 0; i < numTimeSignatures; ++i)
     {
@@ -67,9 +71,9 @@ NewProjectPanel::NewProjectPanel (Create createProject)
             timeSignatureBox.setSelectedId (i + 1, juce::dontSendNotification);
     }
 
-    keyBox.setTitle ("Key");
-    keyBox.setTooltip ("The key the piano roll shades and snaps notes to, on every track; None leaves it for later");
-    keyBox.addItem ("None", noneID);
+    keyBox.setTitle (words::newProjectPanel::titles::key);
+    keyBox.setTooltip (words::newProjectPanel::tooltips::theKeyThePiano);
+    keyBox.addItem (words::newProjectPanel::menu::none, noneID);
 
     for (int root = 0; root < 12; ++root)
         keyBox.addItem (getRootName (root), root + 2);
@@ -77,15 +81,15 @@ NewProjectPanel::NewProjectPanel (Create createProject)
     keyBox.setSelectedId (noneID, juce::dontSendNotification);
     keyBox.onChange = [this] { scaleBox.setEnabled (keyBox.getSelectedId() != noneID); };
 
-    scaleBox.setTitle ("Scale");
-    scaleBox.addItem ("Major", majorID);
-    scaleBox.addItem ("Minor", minorID);
+    scaleBox.setTitle (words::newProjectPanel::titles::scale);
+    scaleBox.addItem (words::newProjectPanel::menu::majorText, majorID);
+    scaleBox.addItem (words::newProjectPanel::menu::minorText, minorID);
     scaleBox.setSelectedId (majorID, juce::dontSendNotification);
     scaleBox.setEnabled (false);
 
-    outlineBox.setTitle ("Song outline");
-    outlineBox.setTooltip ("Lays out the song's sections with their usual lengths, each with a tip; you can change them later");
-    outlineBox.addItem ("None", noneID);
+    outlineBox.setTitle (words::newProjectPanel::titles::songOutline);
+    outlineBox.setTooltip (words::newProjectPanel::tooltips::laysOutTheSongs);
+    outlineBox.addItem (words::newProjectPanel::menu::none, noneID);
     const auto& outlines = getBuiltInOutlines();
 
     for (size_t i = 0; i < outlines.size(); ++i)
@@ -147,16 +151,16 @@ void NewProjectPanel::updateOutlineText()
 
     if (outline == nullptr)
     {
-        outlineText.setText ("The song starts without sections. Add > Song Outline lays them out later.", juce::dontSendNotification);
+        outlineText.setText (words::newProjectPanel::labels::theSongStartsWithout, juce::dontSendNotification);
         return;
     }
 
     juce::StringArray sections;
 
     for (const auto& section : outline->sections)
-        sections.add (section.name + " " + juce::String (section.bars));
+        sections.add (words::newProjectPanel::outline::section (section.name, section.bars));
 
-    outlineText.setText (sections.joinIntoString (", ") + " (" + juce::String (outline->getLengthInBars()) + " bars)",
+    outlineText.setText (words::newProjectPanel::outline::sections (outline->getLengthInBars(), text::joinList (sections)),
                          juce::dontSendNotification);
 }
 

@@ -2,8 +2,14 @@
 #include "ProgressPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     constexpr int buttonWidth = 96; // as the export window's
@@ -11,13 +17,15 @@ namespace
 
 ProgressPanel::ProgressPanel (std::unique_ptr<ProgressItem> toShow)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 10.0),
-      item (std::move (toShow))
+      item (std::move (toShow)),
+      cancelButton (words::progressPanel::controls::cancel)
 {
     setTitle (item != nullptr ? item->getTitle() : juce::String());
-    title.setText ((item != nullptr ? item->getTitle() : juce::String ("Rendering")) + "...", juce::dontSendNotification);
+    title.setText (words::progressPanel::working (item != nullptr ? item->getTitle() : juce::String (words::progressPanel::rendering)),
+                   juce::dontSendNotification);
     title.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
-    progressBar.setTitle ("Progress");
-    cancelButton.setTooltip ("Stops it, leaving the project as it was");
+    progressBar.setTitle (words::progressPanel::titles::progress);
+    cancelButton.setTooltip (words::progressPanel::tooltips::stopsItLeavingThe);
     cancelButton.onClick = [this] { cancel(); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &title, &progressBar, &cancelButton })
@@ -28,10 +36,10 @@ ProgressPanel::ProgressPanel (std::unique_ptr<ProgressItem> toShow)
     if (const auto name = item != nullptr ? item->getGoOnName() : juce::String(); name.isNotEmpty())
     {
         goOnButton.setButtonText (name);
-        goOnButton.setTooltip ("Goes on with the settings each plug-in gave last");
+        goOnButton.setTooltip (words::progressPanel::tooltips::goesOnWithThe);
         goOnButton.onClick = [this] { goOn(); };
         addAndMakeVisible (goOnButton);
-        cancelButton.setTooltip ("Drops what waits, changing nothing");
+        cancelButton.setTooltip (words::progressPanel::tooltips::dropsWhatWaitsChanging);
     }
 
     setWantsKeyboardFocus (true);
@@ -116,7 +124,8 @@ void ProgressPanel::tick()
 
 void ProgressPanel::showWait (juce::ProgressBar& bar, juce::String& shown, const std::optional<RenderWait>& wait)
 {
-    const auto text = wait.has_value() ? "Waiting for " + wait->plugin + " (" + juce::String ((int) wait->seconds) + " s)" : juce::String();
+    const auto text = wait.has_value() ? juce::String (words::progressPanel::waiting (wait->plugin, units::seconds ((int) wait->seconds)))
+                                       : juce::String();
 
     if (text == shown)
         return;

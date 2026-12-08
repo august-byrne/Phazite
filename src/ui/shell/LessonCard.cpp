@@ -3,10 +3,13 @@
 #include "ui/components/Controls.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     const auto headerHeight = juce::roundToInt (TextSize::title) + Space::xs;
@@ -69,10 +72,12 @@ void LessonCard::Ring::paint (juce::Graphics& g)
 //==============================================================================
 LessonCard::LessonCard (Lessons& l, std::function<juce::Component*(const juce::String&)> find)
     : lessons (l),
-      findTarget (std::move (find))
+      findTarget (std::move (find)),
+      backButton (words::lessonCard::controls::back),
+      closeButton (words::lessonCard::controls::stop, Icon::close)
 {
-    setTitle ("Lesson");
-    kind.setText ("Lesson", juce::dontSendNotification);
+    setTitle (words::lessonCard::titles::lesson);
+    kind.setText (words::lessonCard::labels::lesson, juce::dontSendNotification);
     kind.setFont (juce::FontOptions (TextSize::small, juce::Font::bold));
     name.setFont (juce::FontOptions (TextSize::title, juce::Font::bold));
     progress.setFont (juce::FontOptions (TextSize::small));
@@ -80,10 +85,10 @@ LessonCard::LessonCard (Lessons& l, std::function<juce::Component*(const juce::S
     text.setJustificationType (juce::Justification::topLeft);
     text.setMinimumHorizontalScale (1.0f);
 
-    backButton.setTooltip ("Goes back to the step before");
+    backButton.setTooltip (words::lessonCard::tooltips::goesBackToThe);
     backButton.onClick = [this] { lessons.back(); };
     nextButton.onClick = [this] { lessons.next(); };
-    closeButton.setTooltip ("Stops the lesson. Help > Lessons starts it again");
+    closeButton.setTooltip (words::lessonCard::tooltips::stopsTheLessonHelp);
     closeButton.onClick = [this] { lessons.stop(); };
 
     for (auto* label : { &kind, &name, &progress, &text })
@@ -116,16 +121,18 @@ void LessonCard::update()
     setThemeColour (kind, juce::Label::textColourId, &Palette::focus); // text in the focus colour, which reads on the card (4.5:1)
     setThemeColour (progress, juce::Label::textColourId, &Palette::textMuted);
     name.setText (lesson->name, juce::dontSendNotification);
-    progress.setText (finished ? juce::String ("Done")
-                               : "Step " + juce::String (lessons.getStep() + 1) + " of " + juce::String ((int) lesson->steps.size()),
+    progress.setText (finished ? juce::String (words::lessonCard::done)
+                               : juce::String (words::lessonCard::step (lessons.getStep() + 1, (int) lesson->steps.size())),
                       juce::dontSendNotification);
     text.setText (lessons.getText(), juce::dontSendNotification);
     setDescription (lessons.getHint()); // what screen readers say of the card
     backButton.setVisible (! finished && lessons.getStep() > 0);
-    nextButton.setButtonText (finished ? "Done" : waits ? "Next" : "Skip");
-    nextButton.setTooltip (finished ? "Ends the lesson"
-                           : waits  ? "Goes on to the next step"
-                                    : "Goes on to the next step, leaving this one as it is");
+    nextButton.setButtonText (finished ? words::lessonCard::buttons::done
+                              : waits  ? words::lessonCard::buttons::next
+                                       : words::lessonCard::buttons::skip);
+    nextButton.setTooltip (finished ? words::lessonCard::tooltips::endsTheLesson
+                           : waits  ? words::lessonCard::tooltips::goesOnToThe
+                                    : words::lessonCard::tooltips::goesOnToThe2);
     setPrimary (nextButton, finished || waits);
 
     // A new step: the ring around its control pulses again.

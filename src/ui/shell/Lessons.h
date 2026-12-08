@@ -8,6 +8,7 @@
 #pragma once
 
 #include "services/Settings.h"
+#include "text/Text.h"
 #include "ui/input/CommandBridge.h"
 
 #include <functional>
@@ -31,7 +32,7 @@ public:
     // A step about showing something is done while the control with the ID doneWhenShown shows (isShown).
     struct Step
     {
-        const char* text;
+        ::phazite::text::Text text;
         std::vector<const char*> doneBy {};
         std::function<bool (const ProjectContext&)> isDone {};
         const char* target = nullptr;
@@ -41,10 +42,10 @@ public:
     struct Lesson
     {
         const char* id; // its command is "help.lesson." and this
-        const char* name;
-        const char* description;
+        ::phazite::text::Text name;
+        ::phazite::text::Text description;
         std::vector<Step> steps;
-        const char* finished; // what shows after the last step
+        ::phazite::text::Text finished; // what shows after the last step
     };
 
     // The lessons, in the order Help > Lessons lists them.

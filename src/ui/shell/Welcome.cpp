@@ -13,6 +13,8 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int titleHeight = controlHeight;
@@ -24,27 +26,25 @@ namespace
 
     struct ComingFromChoice
     {
-        const char* name;
-        const char* description;
+        text::Text name;
+        text::Text description;
         const char* keymap;
     };
 
     // clang-format off
     constexpr ComingFromChoice comingFromChoices[ComingFromPage::numChoices] {
-        { "FL Studio",
-          "FL Studio's shortcuts, and its playlist's mouse: a click places the last clip you used, right-click deletes, and "
-          "Ctrl+drag selects a time range that loops.",
-          "FL Studio" },
-        { "Ableton Live",
-          "Live's shortcuts: F9 records, Ctrl+L loops the selected time, 0 mutes clips, S solos and C arms tracks, and Ctrl+Alt+M "
-          "shows the mixer.",
-          "Ableton Live" },
-        { "Logic Pro or another app",
-          "Phazite's shortcuts, which follow what most music apps share: Space plays, R records, Ctrl+D duplicates.",
-          "Phazite" },
-        { "None: I'm new to making music",
-          "Phazite's shortcuts. The hint bar along the bottom of the window suggests what to try next.",
-          "Phazite" },
+        { words::welcome::comingFrom::flStudio::name,
+          words::welcome::comingFrom::flStudio::description,
+          "FL Studio" }, // not user text: the keymap's name, as the settings keep it
+        { words::welcome::comingFrom::live::name,
+          words::welcome::comingFrom::live::description,
+          "Ableton Live" }, // not user text: the keymap's name, as the settings keep it
+        { words::welcome::comingFrom::other::name,
+          words::welcome::comingFrom::other::description,
+          "Phazite" }, // not user text: the keymap's name, as the settings keep it
+        { words::welcome::comingFrom::none::name,
+          words::welcome::comingFrom::none::description,
+          "Phazite" }, // not user text: the keymap's name, as the settings keep it
     };
     // clang-format on
 
@@ -61,10 +61,9 @@ namespace
 ComingFromPage::ComingFromPage (const juce::String& keymapName, std::function<void (const juce::String&)> choose)
     : chooseKeymap (std::move (choose))
 {
-    setTitle ("Coming from another app?");
-    makeTitle (title, "Coming from another music app?");
-    about.setText ("Phazite can use the shortcuts you know. Keymap, in the gear's menu at the bottom left, changes them later.",
-                   juce::dontSendNotification);
+    setTitle (words::welcome::titles::comingFromAnotherApp);
+    makeTitle (title, words::welcome::texts::comingFromAnotherMusic);
+    about.setText (words::welcome::labels::phaziteCanUseThe, juce::dontSendNotification);
 
     for (const auto& choice : comingFromChoices)
     {
@@ -126,29 +125,24 @@ void ComingFromPage::resized()
 //==============================================================================
 SoundPage::SoundPage (juce::AudioDeviceManager& manager, std::function<bool()> isBluetooth)
     : deviceManager (manager),
-      isOutputBluetooth (std::move (isBluetooth))
+      isOutputBluetooth (std::move (isBluetooth)),
+      testButton (words::welcome::controls::testSound)
 {
-    setTitle ("Sound");
-    makeTitle (title, "Hear Phazite");
-    about.setText ("Turn your volume down a little, then click Play a Test Sound: you should hear a beep for a second. If you don't, "
-                   "choose another output below.",
-                   juce::dontSendNotification);
+    setTitle (words::welcome::titles::sound);
+    makeTitle (title, words::welcome::texts::hearPhazite);
+    about.setText (words::welcome::labels::turnYourVolumeDown, juce::dontSendNotification);
 #if JUCE_WINDOWS
-    help.setText ("With an audio interface, choose ASIO as the device type, then its driver: sound comes with less delay. Some ASIO "
-                  "drivers play one app at a time, so others may go quiet while Phazite is open.",
-                  juce::dontSendNotification);
+    help.setText (words::welcome::labels::withAnAudioInterface, juce::dontSendNotification);
 #else
-    help.setText ("With an audio interface, choose it as the output: sound comes with less delay.", juce::dontSendNotification);
+    help.setText (words::welcome::labels::withAnAudioInterface2, juce::dontSendNotification);
 #endif
 
-    warning.setText ("This output is Bluetooth, which adds about 150 to 250 ms between a key and its sound: fine for listening, "
-                     "too slow for playing. For playing and recording, plug in wired headphones or speakers and choose them below.",
-                     juce::dontSendNotification);
+    warning.setText (words::welcome::labels::thisOutputIsBluetooth, juce::dontSendNotification);
 
     for (auto* label : { &about, &help, &warning })
         label->setJustificationType (juce::Justification::topLeft);
 
-    testButton.setTooltip ("Plays a beep through the output chosen below");
+    testButton.setTooltip (words::welcome::tooltips::playsABeepThrough);
     testButton.onClick = [this] { deviceManager.playTestSound(); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &title, &about, &testButton, &help })
@@ -183,7 +177,7 @@ void SoundPage::visibilityChanged()
     if (isVisible() && deviceChooser == nullptr)
     {
         deviceChooser = std::make_unique<juce::AudioDeviceSelectorComponent> (deviceManager, 0, 0, 1, 2, false, false, true, true);
-        deviceChooser->setTitle ("Audio output");
+        deviceChooser->setTitle (words::welcome::titles::audioOutput);
         addAndMakeVisible (*deviceChooser);
         resized();
     }
@@ -264,14 +258,12 @@ void SoundPackPage::resized()
 StartPage::StartPage (std::function<void (const juce::String&)> runCommand)
     : run (std::move (runCommand))
 {
-    setTitle ("Where to start");
-    makeTitle (title, "Where to start");
-    about.setText ("A new project starts empty. Open an example song to hear what Phazite does and take it apart, or take a "
-                   "short lesson. Help > Example Songs and Help > Lessons have them too.",
-                   juce::dontSendNotification);
+    setTitle (words::welcome::titles::whereToStart);
+    makeTitle (title, words::welcome::texts::whereToStart);
+    about.setText (words::welcome::labels::aNewProjectStarts, juce::dontSendNotification);
     about.setJustificationType (juce::Justification::topLeft);
-    examplesHeading.setText ("Example songs", juce::dontSendNotification);
-    lessonsHeading.setText ("Lessons", juce::dontSendNotification);
+    examplesHeading.setText (words::welcome::labels::exampleSongs, juce::dontSendNotification);
+    lessonsHeading.setText (words::welcome::labels::lessons, juce::dontSendNotification);
 
     for (auto* heading : { &examplesHeading, &lessonsHeading })
         heading->setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
@@ -291,8 +283,8 @@ StartPage::StartPage (std::function<void (const juce::String&)> runCommand)
 
     for (const auto& song : getExampleSongs())
     {
-        addChoice (examples, song.name, "Opens " + juce::String (song.name) + " as a new project, to play, change and save as your own",
-                   "help.example." + juce::String (song.id));
+        addChoice (examples, song.name, words::welcome::openExample (std::string_view (song.name)),
+                   "help.example." + juce::String (song.id)); // not user text: the command's ID
         auto* description = exampleDescriptions.add (new juce::Label ({}, song.description));
         description->setJustificationType (juce::Justification::topLeft);
         description->setFont (juce::FontOptions (TextSize::small));
@@ -300,7 +292,7 @@ StartPage::StartPage (std::function<void (const juce::String&)> runCommand)
     }
 
     for (const auto& lesson : Lessons::getAll())
-        addChoice (lessons, lesson.name, lesson.description, "help.lesson." + juce::String (lesson.id));
+        addChoice (lessons, lesson.name, lesson.description, "help.lesson." + juce::String (lesson.id)); // not user text: the command's ID
 
     for (auto* c : std::initializer_list<juce::Component*> { &title, &about, &examplesHeading, &lessonsHeading })
         addAndMakeVisible (c);
@@ -376,14 +368,15 @@ WelcomePanel::WelcomePanel (SoundPacks& packs, juce::AudioDeviceManager& deviceM
                   juce::MessageManager::callAsync ([run, commandID] { run (commandID); });
 
               close();
-          })
+          }),
+      backButton (words::welcome::controls::back),
+      nextButton (words::welcome::controls::next)
 {
-    setTitle ("Welcome to Phazite");
+    setTitle (words::welcome::titles::welcomeToPhazite);
 
-    heading.setText ("Welcome to Phazite", juce::dontSendNotification);
+    heading.setText (words::welcome::labels::welcomeToPhazite, juce::dontSendNotification);
     heading.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
-    intro.setText ("Three things to set up, all of them optional, and where to start. Help > Welcome brings this window back.",
-                   juce::dontSendNotification);
+    intro.setText (words::welcome::labels::threeThingsToSet, juce::dontSendNotification);
 
     closeButton.onClick = [this] { close(); };
     backButton.onClick = [this] { showPage ((Page) juce::jmax (0, (int) page - 1)); };
@@ -412,7 +405,7 @@ void WelcomePanel::showPage (Page newPage)
     soundPage.setVisible (page == sound);
     soundPackPage.setVisible (page == sounds);
     startPage.setVisible (page == start);
-    stepLabel.setText (juce::String ((int) page + 1) + " of " + juce::String (numPages), juce::dontSendNotification);
+    stepLabel.setText (words::welcome::page ((int) page + 1, (int) numPages), juce::dontSendNotification);
     updateButtons();
 }
 
@@ -423,7 +416,7 @@ void WelcomePanel::updateButtons()
     const auto state = soundPack.getState();
     const auto untouched = (state == SoundPack::State::notInstalled || state == SoundPack::State::failed) && ! soundPack.isInstalled();
     const auto last = page == numPages - 1;
-    closeButton.setButtonText (last || (page == sounds && ! untouched) ? "Done" : "Not Now");
+    closeButton.setButtonText (last || (page == sounds && ! untouched) ? words::welcome::buttons::done : words::welcome::buttons::notNow);
     backButton.setVisible (page > 0);
     nextButton.setVisible (! last);
     resized();

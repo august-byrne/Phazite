@@ -46,6 +46,8 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/versions/VersionsView.h"
 
+#include <PhaziteText/app.h>
+
 #include <algorithm>
 #include <cstdlib>
 #include <functional>
@@ -1063,6 +1065,10 @@ TEST_CASE ("Every control in the window has a name and a role for screen readers
     const phazite::test::TestPlugin testPlugin;
     const phazite::test::SandboxedPlugins sandboxedPlugins;
     Screen screen;
+    // The settings' icon is named after its command, which the main window registers (src/app/MainWindow.cpp), as here.
+    REQUIRE (screen.registry.add (
+        { .id = "options.settings", .name = phazite::text::app::commands::options::settings::name, .perform = [] {} }));
+    screen.shell.refreshShortcutTexts();
     screen.session.openAtStartup();
     phazite::test::dispatchPendingMessages();
     auto& context = screen.session.getContext();

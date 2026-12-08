@@ -193,8 +193,7 @@ private:
 
     // Dragged, they size the panels beside them, which keep those sizes (PanelLayout), or close them, dragged far enough;
     // double-clicked, the panel is back at the size it starts at.
-    PanelDivider leftDivider { "Left panel's edge", true }, inspectorDivider { "Inspector's edge", true },
-        editorDivider { "Editor's edge", false };
+    PanelDivider leftDivider, inspectorDivider, editorDivider;
     CentrePanel centre; // the two rows of views, one over the other
 
     // In the lower panel's top right corner, as in VS Code's panel's: Maximize, a window of its own, and Hide; and the X at
