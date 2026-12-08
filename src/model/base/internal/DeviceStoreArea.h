@@ -44,4 +44,5 @@ template <ElementView View>
 void readHeldDeviceStoreIn (const View& song, SongState&);
 extern template void readHeldDeviceStoreIn (const NodeView&, SongState&);
 extern template void readHeldDeviceStoreIn (const TreeView&, SongState&);
+extern template void readHeldDeviceStoreIn (const ElementTree&, SongState&);
 } // namespace phazite

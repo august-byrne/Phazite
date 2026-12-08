@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongMerge.h"
 #include "model/arrangement/internal/AudioClips.h"
-#include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
@@ -38,18 +37,13 @@ namespace
     }
 
     // A merge's element as a clash keeps it (SongMerge.h: MergeClash), a copy of it; none for none.
-    juce::ValueTree toClashElement (const ElementTree& element)
+    ElementTree toClashElement (const ElementTree& element)
     {
-        if (! element.isValid())
-            return {};
-
-        TreeSink sink;
-        copyElement (element, sink);
-        return sink.take();
+        return element.isValid() ? element.createCopy() : ElementTree();
     }
 
     //==============================================================================
-    // Two elements compared as the versions' differences compare them (SongDiff.h: holdTheSame()): the same type, the same
+    // Two elements compared as the versions' differences compare what a file would hold (SongDiff.h): the same type, the same
     // counted properties (each as its file would hold it), and the same counted children: those with keys by their types and
     // keys, the keys of those in an order in that order, the others by their types in their order. Not counted among the
     // differences' comparisons (SongDiff.h: countElementsCompared()), which no gate reads around a merge.
@@ -145,7 +139,7 @@ namespace
     //==============================================================================
     // A song's tracks, top to bottom, a folder's before those in it; a track's name as the window shows it; and the IDs that
     // a track's automation can name: its fader's and VCA's, its devices', containers', chains', sends', modulators' and macros'
-    // (SongDiff.h: getTrackElements(), getTrackNameIn(), getAutomatableIDs(), of a tree).
+    // (as SongDiff.h reads them of a state: getTrackNameIn(), getAutomatableIDs()).
     void addTracks (const ElementTree& parent, std::vector<ElementTree>& tracks)
     {
         for (const auto child : parent)
@@ -1615,43 +1609,6 @@ namespace
         keepAliasGroups (result, base, ours, other);
         return result;
     }
-
-    //==============================================================================
-    // Tree helpers of the translations, which take a version's songs as trees still.
-    juce::String keyOf (const juce::ValueTree& element)
-    {
-        return element.getType().toString() + ":" + schema::getElementKey (element);
-    }
-
-    juce::String getNoteGroup (const juce::ValueTree& clip)
-    {
-        return clip.hasProperty (schema::clipLink) ? "link " + clip[schema::clipLink].toString()
-                                                   : "clip " + clip[schema::clipID].toString();
-    }
-
-    void collectIDs (const juce::ValueTree& tree, std::set<std::uint64_t>& ids)
-    {
-        for (const auto& child : tree)
-        {
-            if (! child.hasType (schema::NOTE))
-                for (const auto* property : { &schema::trackID, &schema::channelFader, &schema::channelVCA, &schema::clipLink })
-                    if (child.hasProperty (*property) && schema::holdsID (child, *property))
-                        ids.insert (readID (child[*property]));
-
-            collectIDs (child, ids);
-        }
-    }
-
-    void collectClips (const juce::ValueTree& tree, std::map<std::uint64_t, juce::ValueTree>& clips)
-    {
-        for (const auto& child : tree)
-        {
-            if (child.hasType (schema::CLIP))
-                clips.emplace (readID (child[schema::clipID]), child);
-            else
-                collectClips (child, clips);
-        }
-    }
 } // namespace
 
 void setMergeReference (MergeReference reference)
@@ -1683,7 +1640,7 @@ namespace
     // compared with the merge of their trees.
     MergeResult mergeStates (const std::optional<SongState>& base, const SongState& ours, const SongState& theirs,
                              const std::vector<SongChange>& lines, bool linesGiven, const std::function<std::uint64_t()>& makeID,
-                             const MergeTrees* trees, const MergeWritten* given, MergeWants wants)
+                             const MergeWritten* given, MergeWants wants)
     {
         const auto written = given != nullptr ? *given : writeForMerge (base, ours, theirs);
 
@@ -1702,7 +1659,6 @@ namespace
                          .ours = &ours,
                          .theirs = &theirs,
                          .lines = linesGiven ? &lines : nullptr,
-                         .trees = trees,
                          .written = &written,
                          .writtenGiven = given != nullptr,
                          .idsMade = &idsMade,
@@ -1731,28 +1687,26 @@ namespace
     }
 } // namespace
 
-MergeResult mergeSongs (const SongState& base, const SongState& ours, const SongState& theirs, const std::function<std::uint64_t()>& makeID,
-                        const MergeTrees* trees)
+MergeResult mergeSongs (const SongState& base, const SongState& ours, const SongState& theirs, const std::function<std::uint64_t()>& makeID)
 {
-    return mergeStates (base, ours, theirs, findChanges (base, theirs), false, makeID, trees, nullptr, MergeWants::wholeSong);
+    return mergeStates (base, ours, theirs, findChanges (base, theirs), false, makeID, nullptr, MergeWants::wholeSong);
 }
 
 MergeResult mergeSongs (const std::optional<SongState>& base, const SongState& ours, const SongState& theirs,
-                        const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID, const MergeTrees* trees,
-                        const MergeWritten* written)
+                        const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID, const MergeWritten* written)
 {
-    return mergeStates (base, ours, theirs, lines, true, makeID, trees, written, MergeWants::wholeSong);
+    return mergeStates (base, ours, theirs, lines, true, makeID, written, MergeWants::wholeSong);
 }
 
 MergeClashes findMergeClashes (const std::optional<SongState>& base, const SongState& ours, const SongState& theirs,
-                               const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID, const MergeTrees* trees,
+                               const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID,
                                const MergeWritten* written)
 {
-    auto merged = mergeStates (base, ours, theirs, lines, true, makeID, trees, written, MergeWants::clashesAlone);
+    auto merged = mergeStates (base, ours, theirs, lines, true, makeID, written, MergeWants::clashesAlone);
     return { .clashes = std::move (merged.clashes), .notes = std::move (merged.notes), .renumbered = std::move (merged.renumbered) };
 }
 
-void translateIDs (juce::ValueTree song, const std::vector<RenumberedID>& renumbered)
+void translateIDs (const ElementTree& song, const std::vector<RenumberedID>& renumbered)
 {
     CopiedIDs items;
     std::map<std::pair<juce::String, std::uint64_t>, std::uint64_t> notes;
@@ -1770,7 +1724,7 @@ void translateIDs (juce::ValueTree song, const std::vector<RenumberedID>& renumb
 
     // Items first, what holds an ID and what names one, so that a clip's alias group is numbered as this side's; then each
     // clip's notes, by that group.
-    const std::function<void (juce::ValueTree)> translateItems = [&] (juce::ValueTree tree)
+    const std::function<void (const ElementTree&)> translateItems = [&] (const ElementTree& tree)
     {
         for (auto child : tree)
         {
@@ -1778,16 +1732,17 @@ void translateIDs (juce::ValueTree song, const std::vector<RenumberedID>& renumb
             {
                 const auto property = child.getPropertyName (i);
 
-                if ((schema::holdsID (child, property) && ! child.hasType (schema::NOTE)) || schema::namesID (child, property))
-                    if (const auto found = items.find (readID (child[property])); found != items.end())
-                        child.setProperty (property, writeIDLike (child[property], found->second), nullptr);
+                if ((schema::holdsID (child.getType(), property) && ! child.hasType (schema::NOTE))
+                    || schema::namesID (child.getType(), property))
+                    if (const auto found = items.find (readID (child.getValue (property))); found != items.end())
+                        child.setProperty (property, writeIDLike (child.getValue (property), found->second));
             }
 
             translateItems (child);
         }
     };
 
-    const std::function<void (juce::ValueTree)> translateNotes = [&] (juce::ValueTree tree)
+    const std::function<void (const ElementTree&)> translateNotes = [&] (const ElementTree& tree)
     {
         for (auto child : tree)
         {
@@ -1801,8 +1756,8 @@ void translateIDs (juce::ValueTree song, const std::vector<RenumberedID>& renumb
 
             for (auto note : child)
                 if (note.hasType (schema::NOTE))
-                    if (const auto found = notes.find ({ group, readID (note[schema::noteID]) }); found != notes.end())
-                        note.setProperty (schema::noteID, (juce::int64) found->second, nullptr);
+                    if (const auto found = notes.find ({ group, readID (note.getValue (schema::noteID)) }); found != notes.end())
+                        note.setProperty (schema::noteID, (juce::int64) found->second);
         }
     };
 
@@ -1862,7 +1817,7 @@ PluginParameterValues translateKnobs (PluginParameterValues knobs, const std::ve
     return translated;
 }
 
-Translation findTranslation (const juce::ValueTree& base, const juce::ValueTree& theirs, const std::vector<RenumberedID>& recorded,
+Translation findTranslation (const ElementTree& base, const ElementTree& theirs, const std::vector<RenumberedID>& recorded,
                              const std::function<std::uint64_t()>& makeID, const std::vector<RenumberedID>& crossed)
 {
     // What was recorded, the later merge's word for an ID over an earlier's, without what isn't one to one (a record of a
@@ -1911,7 +1866,7 @@ Translation findTranslation (const juce::ValueTree& base, const juce::ValueTree&
     // The notes, by their clips' groups as the songs are numbered once their items are translated (getNoteGroup()).
     using NoteKey = std::pair<juce::String, std::uint64_t>;
 
-    const auto collectNotes = [&items] (const juce::ValueTree& song, std::set<NoteKey>& found)
+    const auto collectNotes = [&items] (const ElementTree& song, std::set<NoteKey>& found)
     {
         const auto translated = [&items] (const juce::var& value)
         {
@@ -1920,17 +1875,17 @@ Translation findTranslation (const juce::ValueTree& base, const juce::ValueTree&
             return juce::String ((juce::uint64) (to != items.end() ? to->second : id));
         };
 
-        std::map<std::uint64_t, juce::ValueTree> clips;
+        std::map<std::uint64_t, ElementTree> clips;
         collectClips (song, clips);
 
         for (const auto& [id, clip] : clips)
         {
-            const auto group = clip.hasProperty (schema::clipLink) ? "link " + translated (clip[schema::clipLink])
-                                                                   : "clip " + translated (clip[schema::clipID]);
+            const auto group = clip.hasProperty (schema::clipLink) ? "link " + translated (clip.getValue (schema::clipLink))
+                                                                   : "clip " + translated (clip.getValue (schema::clipID));
 
             for (const auto& note : clip)
                 if (note.hasType (schema::NOTE))
-                    found.insert ({ group, readID (note[schema::noteID]) });
+                    found.insert ({ group, readID (note.getValue (schema::noteID)) });
         }
     };
 
@@ -1983,13 +1938,13 @@ Translation findTranslation (const juce::ValueTree& base, const juce::ValueTree&
     return result;
 }
 
-juce::ValueTree findByPath (const juce::ValueTree& song, const juce::StringArray& path)
+ElementTree findByPath (const ElementTree& song, const juce::StringArray& path)
 {
     auto element = song;
 
     for (const auto& step : path)
     {
-        juce::ValueTree next;
+        ElementTree next;
 
         for (const auto& child : element)
         {

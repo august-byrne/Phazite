@@ -41,4 +41,5 @@ template <ElementView View>
 void readHeldCurvesIn (const View& song, SongState&, std::uint64_t& nextPointKey);
 extern template void readHeldCurvesIn (const NodeView&, SongState&, std::uint64_t&);
 extern template void readHeldCurvesIn (const TreeView&, SongState&, std::uint64_t&);
+extern template void readHeldCurvesIn (const ElementTree&, SongState&, std::uint64_t&);
 } // namespace phazite

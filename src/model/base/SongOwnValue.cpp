@@ -453,10 +453,13 @@ SongOutside readHeldSongOutside (const View& phazite)
 
 template SongOwnValue readHeldSongOwn (const NodeView&);
 template SongOwnValue readHeldSongOwn (const TreeView&);
+template SongOwnValue readHeldSongOwn (const ElementTree&);
 template SongStanding readHeldSongStanding (const NodeView&);
 template SongStanding readHeldSongStanding (const TreeView&);
+template SongStanding readHeldSongStanding (const ElementTree&);
 template SongOutside readHeldSongOutside (const NodeView&);
 template SongOutside readHeldSongOutside (const TreeView&);
+template SongOutside readHeldSongOutside (const ElementTree&);
 
 namespace
 {
@@ -550,6 +553,7 @@ MergingRecord readMergingRecord (const View& merging)
 
 template MergingRecord readMergingRecord (const NodeView&);
 template MergingRecord readMergingRecord (const TreeView&);
+template MergingRecord readMergingRecord (const ElementTree&);
 
 juce::ValueTree writeMergingElement (const MergingRecord& record)
 {

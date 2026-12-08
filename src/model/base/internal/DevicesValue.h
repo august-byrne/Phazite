@@ -200,6 +200,7 @@ template <ElementView View>
 DevicePlace readDevicePlace (const View& element);
 extern template DevicePlace readDevicePlace (const NodeView&);
 extern template DevicePlace readDevicePlace (const TreeView&);
+extern template DevicePlace readDevicePlace (const ElementTree&);
 
 inline DevicePlace readDevicePlace (const juce::ValueTree& element)
 {
@@ -212,6 +213,7 @@ template <ElementView View>
 std::optional<DeviceValue::Form> readDeviceForm (const View& element);
 extern template std::optional<DeviceValue::Form> readDeviceForm (const NodeView&);
 extern template std::optional<DeviceValue::Form> readDeviceForm (const TreeView&);
+extern template std::optional<DeviceValue::Form> readDeviceForm (const ElementTree&);
 
 inline std::optional<DeviceValue::Form> readDeviceForm (const juce::ValueTree& element)
 {
@@ -243,6 +245,7 @@ template <ElementView View>
 std::optional<DeviceValue> readHeldDevice (const View& element, const DevicePlace&);
 extern template std::optional<DeviceValue> readHeldDevice (const NodeView&, const DevicePlace&);
 extern template std::optional<DeviceValue> readHeldDevice (const TreeView&, const DevicePlace&);
+extern template std::optional<DeviceValue> readHeldDevice (const ElementTree&, const DevicePlace&);
 
 inline std::optional<DeviceValue> readHeldDevice (const juce::ValueTree& element, const DevicePlace& place)
 {
@@ -257,6 +260,7 @@ template <ElementView View>
 std::optional<DeviceValue> readHeldDeviceFields (const View& element, const DevicePlace&);
 extern template std::optional<DeviceValue> readHeldDeviceFields (const NodeView&, const DevicePlace&);
 extern template std::optional<DeviceValue> readHeldDeviceFields (const TreeView&, const DevicePlace&);
+extern template std::optional<DeviceValue> readHeldDeviceFields (const ElementTree&, const DevicePlace&);
 
 inline std::optional<DeviceValue> readHeldDeviceFields (const juce::ValueTree& element, const DevicePlace& place)
 {
@@ -320,6 +324,7 @@ template <ElementView View>
 SongDevices readDevicesFields (const View& song);
 extern template SongDevices readDevicesFields (const NodeView&);
 extern template SongDevices readDevicesFields (const TreeView&);
+extern template SongDevices readDevicesFields (const ElementTree&);
 
 inline SongDevices readDevicesFields (const juce::ValueTree& song)
 {
@@ -343,6 +348,7 @@ template <ElementView View>
 DeviceID readDeviceElementID (const View& element); // a DEVICE's, a CONTAINER's (deviceID), a CHAIN's (chainID)
 extern template DeviceID readDeviceElementID (const NodeView&);
 extern template DeviceID readDeviceElementID (const TreeView&);
+extern template DeviceID readDeviceElementID (const ElementTree&);
 
 inline DeviceID readDeviceElementID (const juce::ValueTree& element)
 {
@@ -355,6 +361,7 @@ template <ElementView View>
 PluginIdentity readPluginIdentity (const View& device);
 extern template PluginIdentity readPluginIdentity (const NodeView&);
 extern template PluginIdentity readPluginIdentity (const TreeView&);
+extern template PluginIdentity readPluginIdentity (const ElementTree&);
 
 inline PluginIdentity readPluginIdentity (const juce::ValueTree& device)
 {
@@ -365,6 +372,7 @@ template <ElementView View>
 juce::String readDeviceElementName (const View& element); // a CONTAINER's (containerName), a CHAIN's (chainName)
 extern template juce::String readDeviceElementName (const NodeView&);
 extern template juce::String readDeviceElementName (const TreeView&);
+extern template juce::String readDeviceElementName (const ElementTree&);
 
 inline juce::String readDeviceElementName (const juce::ValueTree& element)
 {

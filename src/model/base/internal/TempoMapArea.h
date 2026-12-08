@@ -36,4 +36,5 @@ template <ElementView View>
 void readHeldTempoMapIn (const View& song, SongState&);
 extern template void readHeldTempoMapIn (const NodeView&, SongState&);
 extern template void readHeldTempoMapIn (const TreeView&, SongState&);
+extern template void readHeldTempoMapIn (const ElementTree&, SongState&);
 } // namespace phazite

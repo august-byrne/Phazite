@@ -20,6 +20,7 @@
 #include "TestSong.h"
 #include "TestSongTrees.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
 #include "model/arrangement/internal/Arrangement.h"
@@ -758,9 +759,10 @@ TEST_CASE ("Song values' curves: a merge's clash on a curve is chosen each way t
 
     const std::optional<phazite::CurveValue> curves[] = { phazite::getCurveValue (*base, volume), phazite::getCurveValue (*ours, volume),
                                                           phazite::getCurveValue (*theirs, volume) };
-    const phazite::MergeSides sides { phazite::test::copyWholeSong (*base), phazite::test::copyWholeSong (*ours),
-                                      phazite::test::copyWholeSong (*theirs) };
-    const auto merged = phazite::mergeSongs (sides.base, sides.before, sides.theirs, [&ours] { return ours->makeID(); });
+    const auto sides = phazite::test::sidesOf (phazite::test::copyWholeSong (*base), phazite::test::copyWholeSong (*ours),
+                                               phazite::test::copyWholeSong (*theirs));
+    const auto merged = phazite::mergeSongs (phazite::test::toValueTree (sides.base), phazite::test::toValueTree (sides.before),
+                                             phazite::test::toValueTree (sides.theirs), [&ours] { return ours->makeID(); });
     const phazite::MergeClash* clash = nullptr;
 
     for (const auto& each : merged.clashes)

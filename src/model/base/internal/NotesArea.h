@@ -46,6 +46,7 @@ template <ElementView View>
 void takeClipNotes (NotesByClip& notes, const SongClips& clips, const ClipValue& clip, const View& element);
 extern template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const NodeView&);
 extern template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const TreeView&);
+extern template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const ElementTree&);
 
 // The largest ID the notes' area holds below schema::maxID (IDsHeld.h): each note's ID (an alias group's clips hold one
 // value, counted under each of their IDs). 0 for none.

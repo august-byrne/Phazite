@@ -36,4 +36,5 @@ template <ElementView View>
 void readHeldMidiLinksIn (const View& song, SongState&);
 extern template void readHeldMidiLinksIn (const NodeView&, SongState&);
 extern template void readHeldMidiLinksIn (const TreeView&, SongState&);
+extern template void readHeldMidiLinksIn (const ElementTree&, SongState&);
 } // namespace phazite

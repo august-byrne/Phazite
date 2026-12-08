@@ -9,6 +9,7 @@
 // place.
 //   phazite_tests.exe --test-case="Device store*"
 #include "GoldenFiles.h"
+#include "ReferenceDiff.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"

@@ -37,6 +37,7 @@ void readHeldTempoMapIn (const View& song, SongState& into)
 
 template void readHeldTempoMapIn (const NodeView&, SongState&);
 template void readHeldTempoMapIn (const TreeView&, SongState&);
+template void readHeldTempoMapIn (const ElementTree&, SongState&);
 
 //==============================================================================
 void SongValues::setTempoMap (Song& song, TempoMapValue next)

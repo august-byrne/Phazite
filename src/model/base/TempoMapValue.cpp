@@ -223,6 +223,7 @@ TempoMapValue readHeldTempoMap (const View& tempoMap)
 
 template TempoMapValue readHeldTempoMap (const NodeView&);
 template TempoMapValue readHeldTempoMap (const TreeView&);
+template TempoMapValue readHeldTempoMap (const ElementTree&);
 
 bool isHeldAsTheSongHoldsIt (const TempoMapValue& value)
 {
@@ -374,20 +375,20 @@ namespace
     }
 } // namespace
 
-std::optional<TempoMapValue> withEntryAt (const TempoMapValue& value, const juce::String& step, const juce::ValueTree& element)
+std::optional<TempoMapValue> withEntryAt (const TempoMapValue& value, const juce::String& step, const ElementTree& element)
 {
     const auto type = step.upToFirstOccurrenceOf (":", false, false);
     const auto key = step.fromFirstOccurrenceOf (":", false, false);
 
     if (type == schema::TEMPO.toString() && (! element.isValid() || element.hasType (schema::TEMPO)))
     {
-        const auto put = element.isValid() ? std::optional (readHeldTempo (TreeView (element))) : std::nullopt;
+        const auto put = element.isValid() ? std::optional (readHeldTempo (element)) : std::nullopt;
         return TempoMapValue { withEntryOfKind (value.tempos, key, put), value.signatures };
     }
 
     if (type == schema::TIMESIGNATURE.toString() && (! element.isValid() || element.hasType (schema::TIMESIGNATURE)))
     {
-        const auto put = element.isValid() ? std::optional (readHeldSignature (TreeView (element))) : std::nullopt;
+        const auto put = element.isValid() ? std::optional (readHeldSignature (element)) : std::nullopt;
         return TempoMapValue { value.tempos, withEntryOfKind (value.signatures, key, put) };
     }
 

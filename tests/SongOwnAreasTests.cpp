@@ -14,6 +14,7 @@
 #include "TestSong.h"
 #include "TestSongOwn.h"
 #include "TestSongTrees.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/synth/Synth.h"
@@ -159,7 +160,7 @@ TEST_CASE ("Song's own areas: a merge waiting set by hand in a song just opened 
     phazite::setProjectNotes (s.context, "Notes");
 
     const phazite::test::ExpectedAssertion withSteps ("VersionHistory.cpp");
-    phazite::setWaitingMerge (reopened, {});
+    phazite::setWaitingMerge (reopened, std::nullopt);
 #if JUCE_DEBUG
     CHECK (withSteps.getCount() == 1);
 #endif

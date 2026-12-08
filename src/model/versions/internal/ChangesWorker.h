@@ -14,7 +14,7 @@
 #include "model/base/Song.h"
 #include "model/base/internal/SongState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <atomic>
 #include <functional>
@@ -61,11 +61,9 @@ public:
 
     // Message thread. A reference to compare with: a new one (another version's song, its plug-ins' knobs), after which
     // everything is compared again unless the song is known to be the same as it (known: a version just saved of it). Its
-    // song as a state, or as a tree of the file's form, read into a state on the history's thread as the first round begins
-    // (an invalid tree: an empty song).
+    // song as a state (none: an empty song).
     void setReference (std::shared_ptr<const SongState> song, PluginParameterValues parameters, bool withReported,
                        bool knownTheSame = false);
-    void setReference (const juce::ValueTree& song, PluginParameterValues parameters, bool withReported, bool knownTheSame = false);
     bool hasReference() const noexcept { return state != nullptr; }
     void clear(); // none: no changes, nothing to work out
 

@@ -758,7 +758,7 @@ bool eraseChannelDevices (Song& song, const std::vector<TrackID>& channels)
     return values->setAllDevices (song, std::move (next));
 }
 
-void takeDevicesOf (Song& song, const juce::ValueTree& channel)
+void takeDevicesOf (Song& song, const ElementTree& channel)
 {
     auto* values = song.getValues();
     const auto onMaster = channel.hasType (schema::MASTER);
@@ -774,7 +774,7 @@ void takeDevicesOf (Song& song, const juce::ValueTree& channel)
     // Each as the song holds it, an owner before what it holds, one of an ID the song holds left out with what it holds.
     auto next = values->devices.get();
 
-    const auto add = [&next] (const juce::ValueTree& element, const DevicePlace& at)
+    const auto add = [&next] (const ElementTree& element, const DevicePlace& at)
     {
         auto value = readHeldDevice (element, at);
 
@@ -1467,7 +1467,7 @@ bool eraseTrackSends (Song& song, const std::vector<TrackID>& tracks)
     return ! gone.empty() && values->eraseSends (song, gone);
 }
 
-void takeSendsOf (Song& song, const juce::ValueTree& track)
+void takeSendsOf (Song& song, const ElementTree& track)
 {
     auto* values = song.getValues();
     const auto from = readTrackElementID (track);
@@ -1559,7 +1559,7 @@ AreaChoice chooseSendClash (Song& song, const MergeClash& clash, int value, cons
     if (! from.isValid() || ! id.isValid() || (held.has_value() && held->from != from))
         return AreaChoice::refused;
 
-    const juce::ValueTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
+    const ElementTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
     const juce::var* chosenValues[] = { &clash.base, &clash.ours, &clash.theirs };
 
     // Its own property: the value chosen given to it (SendsValue.h: setSendProperty(), a void value taking it away). A send both
@@ -1574,10 +1574,10 @@ AreaChoice chooseSendClash (Song& song, const MergeClash& clash, int value, cons
         if (clash.property == schema::sendID)
             return AreaChoice::refused;
 
-        const juce::ValueTree* songs[] = { &sides.base, &sides.before, &sides.theirs };
+        const ElementTree* songs[] = { &sides.base, &sides.before, &sides.theirs };
         const auto& side = *songs[value];
         const auto canRead = side.hasType (schema::PHAZITE);
-        const auto there = canRead ? findByPath (side, clash.path) : juce::ValueTree();
+        const auto there = canRead ? findByPath (side, clash.path) : ElementTree();
 
         if (held.has_value() && canRead && ! there.isValid())
         {

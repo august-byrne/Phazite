@@ -15,6 +15,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
@@ -534,9 +535,10 @@ TEST_CASE ("Song values' MIDI links: a merge's clash on a link is chosen each wa
         phazite::linkMidiController (*theirs, { 1, 1 }, { s.synth, "glide" });
     }
 
-    const phazite::MergeSides sides { phazite::test::copyWholeSong (base), phazite::test::copyWholeSong (*ours),
-                                      phazite::test::copyWholeSong (*theirs) };
-    const auto merged = phazite::mergeSongs (sides.base, sides.before, sides.theirs, [&ours] { return ours->makeID(); });
+    const auto sides = phazite::test::sidesOf (phazite::test::copyWholeSong (base), phazite::test::copyWholeSong (*ours),
+                                               phazite::test::copyWholeSong (*theirs));
+    const auto merged = phazite::mergeSongs (phazite::test::toValueTree (sides.base), phazite::test::toValueTree (sides.before),
+                                             phazite::test::toValueTree (sides.theirs), [&ours] { return ours->makeID(); });
     const phazite::MergeClash* clash = nullptr;
 
     for (const auto& each : merged.clashes)

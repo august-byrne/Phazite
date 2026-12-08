@@ -4,6 +4,7 @@
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "HeldFile.h"
+#include "ReferenceDiff.h"
 #include "SessionIdle.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"

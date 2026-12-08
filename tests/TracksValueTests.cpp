@@ -14,6 +14,7 @@
 #include "BenchmarkSong.h"
 #include "GoldenFiles.h"
 #include "PerformanceCounts.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestHelpers.h"

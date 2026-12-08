@@ -89,7 +89,7 @@ namespace
     }
 
     // An element's step in a merge's clash's path (model/versions/SongMerge.cpp): its type and key ("MODULATOR:93").
-    juce::String getPathStep (const juce::ValueTree& element)
+    juce::String getPathStep (const ElementTree& element)
     {
         return element.getType().toString() + ":" + schema::getElementKey (element);
     }
@@ -469,7 +469,7 @@ bool eraseModulatorsOf (Song& song, const std::vector<ModulatorPlace>& owners)
     return ! gone.empty() && values->eraseModulators (song, gone);
 }
 
-void takeModulatorsOf (Song& song, const juce::ValueTree& owner)
+void takeModulatorsOf (Song& song, const ElementTree& owner)
 {
     for (const auto& element : owner)
     {
@@ -1002,7 +1002,7 @@ AreaChoice chooseModulationClash (Song& song, const MergeClash& clash, int value
     if (! place.has_value() || ! id.isValid() || (held.has_value() && (! isSameOwner (held->place, *place) || held->isMacro() != isMacro)))
         return AreaChoice::refused;
 
-    const juce::ValueTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
+    const ElementTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
     const juce::var* values[] = { &clash.base, &clash.ours, &clash.theirs };
 
     // One's own property: the value chosen given to it (ModulationValue.h: setModulatorProperty(), a void value taking it away).
@@ -1053,8 +1053,8 @@ AreaChoice chooseModulationClash (Song& song, const MergeClash& clash, int value
     if (! held.has_value() || ! (isModulates || (inPath.startsWith (schema::VALUES.toString() + ":") && ! held->isMacro())))
         return AreaChoice::refused;
 
-    auto element = writeModulatorElement (*held);
-    juce::ValueTree inside;
+    auto element = writeElementTreeOf ([&held] (VirtualSink& sink) { writeModulator (sink, *held); });
+    ElementTree inside;
 
     for (const auto& child : element)
         if (getPathStep (child) == inPath)
@@ -1069,15 +1069,15 @@ AreaChoice chooseModulationClash (Song& song, const MergeClash& clash, int value
         // A modulation the side chosen holds none of, which both lines made (the property's clash has no value before), taken
         // away rather than left without its amount (known bug 239's shape), where that side's song can be read; and one the
         // song holds none of (an earlier choice took it away) put back first as the side chosen holds it.
-        const juce::ValueTree* songs[] = { &sides.base, &sides.before, &sides.theirs };
+        const ElementTree* songs[] = { &sides.base, &sides.before, &sides.theirs };
         const auto& side = *songs[value];
         const auto canRead = side.hasType (schema::PHAZITE);
-        const auto there = canRead ? findByPath (side, clash.path) : juce::ValueTree();
+        const auto there = canRead ? findByPath (side, clash.path) : ElementTree();
 
         if (isModulates && canRead && ! there.isValid())
         {
             if (inside.isValid())
-                element.removeChild (inside, nullptr);
+                element.removeChild (inside);
         }
         else
         {
@@ -1086,14 +1086,14 @@ AreaChoice chooseModulationClash (Song& song, const MergeClash& clash, int value
                 if (isModulates && (! there.isValid() || holdsStandIn (there)))
                     return AreaChoice::refused;
 
-                inside = isModulates ? there.createCopy() : juce::ValueTree (schema::VALUES);
-                element.appendChild (inside, nullptr);
+                inside = isModulates ? there.createCopy() : ElementTree (schema::VALUES);
+                element.appendChild (inside);
             }
 
             if (values[value]->isVoid())
-                inside.removeProperty (clash.property, nullptr);
+                inside.removeProperty (clash.property);
             else
-                inside.setProperty (clash.property, *values[value], nullptr);
+                inside.setProperty (clash.property, *values[value]);
         }
     }
     else
@@ -1106,10 +1106,10 @@ AreaChoice chooseModulationClash (Song& song, const MergeClash& clash, int value
         const auto at = element.indexOf (inside);
 
         if (inside.isValid())
-            element.removeChild (inside, nullptr);
+            element.removeChild (inside);
 
         if (chosen.isValid())
-            element.addChild (chosen.createCopy(), at, nullptr);
+            element.addChild (chosen.createCopy(), at);
     }
 
     const auto next = readHeldModulator (element, held->place);

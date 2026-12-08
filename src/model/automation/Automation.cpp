@@ -1324,7 +1324,7 @@ AreaChoice chooseCurveClash (Song& song, const MergeClash& clash, int value, con
     if (clash.path.size() != 2 || ! clash.path[1].startsWith (schema::CURVE.toString() + ":"))
         return AreaChoice::refused;
 
-    const juce::ValueTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
+    const ElementTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
     const auto parameter = readCurveKeyText (clash.path[1].fromFirstOccurrenceOf (":", false, false));
 
     if (clash.property.isValid() || ! juce::isPositiveAndBelow (value, 3) || ! parameter.has_value())

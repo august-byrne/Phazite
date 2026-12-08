@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A merge of three songs (model/versions/internal/SongMerge.h) given as trees, as many tests hold them (a song's copy:
 // copyWholeSong(), changed by hand where a test makes what no model function makes). The model's merge of them as states
-// (each tree read into one, the parting none for the song of nothing), which the comparison with the tree form checks
-// (MergeAlike.h, given the trees); and the same merge of the trees as they are (SongMerge.h: mergeElementTrees(), given the IDs
+// (each tree read into one, the parting none for the empty song), which the comparison with the tree form checks
+// (MergeAlike.h, with those states written as trees); and the same merge of the trees as they are (SongMerge.h: mergeElementTrees(), given the IDs
 // the first was given, in their order), whose own tree, as the merge made it, before any reader reads it, is the song the
 // test reads: what it holds that the readers would drop or fold (an element Phazite doesn't know, an ID twice, an element
 // out of its place) is there for the test to see. The two merges' clashes, notes and IDs given anew are the same, and so are
@@ -10,6 +10,7 @@
 #pragma once
 
 #include "MergeAlike.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestHelpers.h"
 #include "model/base/internal/ElementTree.h"
@@ -43,19 +44,17 @@ namespace phazite
 inline test::MergedTrees mergeSongs (const juce::ValueTree& base, const juce::ValueTree& ours, const juce::ValueTree& theirs,
                                      const std::function<std::uint64_t()>& makeID)
 {
-    // The parting none where it is the song of nothing (two lines that share no version), as the versions merge them.
+    // The parting none where it is the empty song (two lines that share no version), as the versions merge them.
     const auto noParting = base.getNumProperties() == 0 && base.getNumChildren() == 0;
     const auto lines = findChanges (base, theirs);
-    const MergeTrees trees { base, ours, theirs };
     std::vector<std::uint64_t> made;
-    const auto byState = mergeSongs (
-        noParting ? std::nullopt : std::optional (readSongTree (base)), readSongTree (ours), readSongTree (theirs), lines,
-        [&made, &makeID]
-        {
-            made.push_back (makeID());
-            return made.back();
-        },
-        &trees);
+    const auto byState =
+        mergeSongs (noParting ? std::nullopt : std::optional (readSongTree (base)), readSongTree (ours), readSongTree (theirs), lines,
+                    [&made, &makeID]
+                    {
+                        made.push_back (makeID());
+                        return made.back();
+                    });
 
     // The same merge of the trees themselves, given the same IDs in their order.
     std::size_t asked = 0;

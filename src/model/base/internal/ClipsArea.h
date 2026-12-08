@@ -42,6 +42,7 @@ template <ElementView View>
 void readHeldClipsIn (const View& song, SongState&);
 extern template void readHeldClipsIn (const NodeView&, SongState&);
 extern template void readHeldClipsIn (const TreeView&, SongState&);
+extern template void readHeldClipsIn (const ElementTree&, SongState&);
 
 // The largest ID the clips' area holds below schema::maxID (IDsHeld.h): each clip's ID and its alias group's. 0 for none.
 std::uint64_t findLargestIDIn (const SongClips&);

@@ -11,12 +11,14 @@
 #include "ApplyAlike.h"
 #include "RandomEdits.h"
 #include "ReferenceApply.h"
+#include "ReferenceDiff.h"
 #include "RepresentativeSong.h"
 #include "SandboxedPlugins.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
@@ -407,7 +409,7 @@ TEST_CASE ("Applied as values: a version read without one of its pieces, a plug-
         const auto damaged = readWithout (loss.name);
         std::vector<phazite::MissingPiece> missing, missingThere;
         const auto inPart = phazite::joinSongInPart (damaged.song, makeReader (damaged), nullptr, &missing);
-        const auto tree = phazite::joinSong (damaged.song, makeReader (damaged), nullptr, &missingThere);
+        const auto tree = phazite::test::toTree (phazite::joinSong (damaged.song, makeReader (damaged), nullptr, &missingThere));
         REQUIRE (inPart.has_value());
         REQUIRE (tree.isValid());
         CHECK (missing.size() == missingThere.size());

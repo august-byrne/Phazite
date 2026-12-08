@@ -294,8 +294,10 @@ ClipNotes readClipNotes (const View& clipState)
 
 template NoteValues readNoteValues (const NodeView&);
 template NoteValues readNoteValues (const TreeView&);
+template NoteValues readNoteValues (const ElementTree&);
 template ClipNotes readClipNotes (const NodeView&);
 template ClipNotes readClipNotes (const TreeView&);
+template ClipNotes readClipNotes (const ElementTree&);
 
 ClipNotes readClipNotes (const std::vector<juce::ValueTree>& events)
 {

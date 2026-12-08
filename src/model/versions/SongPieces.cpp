@@ -60,28 +60,8 @@ namespace
         return { out.getData(), out.getDataSize() };
     }
 
-    void writePlainElement (juce::OutputStream& out, const juce::ValueTree& element)
-    {
-        auto properties = getPropertyTexts (element);
-        sortByName (properties);
-        writeStartTag (out, element.getType().toString(), properties);
-
-        if (element.getNumChildren() == 0)
-        {
-            out << "/>";
-            return;
-        }
-
-        out << '>';
-
-        for (const auto& child : element)
-            writePlainElement (out, child);
-
-        out << "</" << element.getType().toString() << '>';
-    }
-
     // What tells an element from others of its type in its parent ("TRACK:12"), as a merge's clash names it.
-    juce::String describe (const juce::ValueTree& element)
+    juce::String describe (const ElementTree& element)
     {
         return element.getType().toString() + ":" + schema::getElementKey (element);
     }
@@ -391,7 +371,7 @@ namespace
             element.start = texts[element.text].size();
         }
 
-        // A value, as a tree's var holds it (ElementSink.h: TreeSink) and a piece writes it (SongText.h: writeValue(), escaped):
+        // A value, as a sink is given it (ElementSink.h) and a piece writes it (SongText.h: writeValue(), escaped):
         // into values for the start tag; a property whose value is bytes out of line, as a piece of its own.
         void setValue (std::string_view name, const juce::var& value)
         {
@@ -723,20 +703,20 @@ namespace
 
     // What a reference names, made of what the reference says of it: a stand-in, its type and key alone (for the pieces a piece
     // names: findReferences()).
-    juce::ValueTree makeStandIn (const NodeView& reference)
+    ElementTree makeStandIn (const NodeView& reference)
     {
         const auto type = reference[versions::pieceType].text();
 
         if (! isValidXmlName (type))
             return {}; // a damaged reference names no type an element can have
 
-        juce::ValueTree standIn (type);
+        ElementTree standIn { juce::Identifier (type) };
 
         for (int i = 0; i < reference.getNumProperties(); ++i)
             if (! reference.getPropertyNameText (i).starts_with ('_'))
-                standIn.setProperty (reference.getPropertyName (i), reference.getProperty (i).text(), nullptr);
+                standIn.setProperty (reference.getPropertyName (i), reference.getProperty (i).text());
 
-        standIn.setProperty (versions::missing, true, nullptr);
+        standIn.setProperty (versions::missing, true);
         return standIn;
     }
 
@@ -1016,7 +996,7 @@ namespace
     }
 
     // A tree's element cut as the song's state is: walked into the same cutter.
-    SongPieces cutTree (const juce::ValueTree& element, const PluginParameterValues& parameters)
+    SongPieces cutTree (const ElementTree& element, const PluginParameterValues& parameters)
     {
         SongPieces result;
 
@@ -1030,7 +1010,7 @@ namespace
         }
 
         Cutter cutter (result, parameters, nullptr, false);
-        copyElement (TreeView (element), static_cast<VirtualSink&> (cutter));
+        copyElement (element, static_cast<VirtualSink&> (cutter));
         return result;
     }
 
@@ -1080,17 +1060,17 @@ SongPieces splitSong (const SongState& state, const PluginParameterValues& param
         memory->clipsGiven = cutter.countGiven();
     }
 
-    // In the tests, the same as a second writer's pieces of the song written as a tree (setSplitReference()).
+    // In the tests, the same as a second writer's pieces of the song (setSplitReference()).
     if (const auto reference = splitReference.load(); reference != nullptr)
     {
-        [[maybe_unused]] const auto difference = findDifference (result, reference (writeSongTree (state), parameters));
+        [[maybe_unused]] const auto difference = findDifference (result, reference (state, parameters));
         jassert (difference.isEmpty());
     }
 
     return result;
 }
 
-SongPieces splitSong (const juce::ValueTree& song, const PluginParameterValues& parameters)
+SongPieces splitSong (const ElementTree& song, const PluginParameterValues& parameters)
 {
     if (song.hasType (schema::PHAZITE))
         countSplit();
@@ -1146,8 +1126,8 @@ std::optional<SongState> loadCommitDocument (xml::Document& joined, const juce::
     return readConsistentSong (joined);
 }
 
-juce::ValueTree joinSong (const juce::String& name, const ReadPiece& read, PluginParameterValues* parameters,
-                          std::vector<MissingPiece>* missing, const juce::File& projectFolder, bool* idsGivenAnew, JoinedAs as)
+JoinedSong joinSong (const juce::String& name, const ReadPiece& read, PluginParameterValues* parameters, std::vector<MissingPiece>* missing,
+                     const juce::File& projectFolder, bool* idsGivenAnew, JoinedAs as)
 {
     if (idsGivenAnew != nullptr)
         *idsGivenAnew = false;
@@ -1163,30 +1143,27 @@ juce::ValueTree joinSong (const juce::String& name, const ReadPiece& read, Plugi
     if (! root.hasType (schema::PHAZITE))
     {
         makeExponentsReadable (*joined);
-        TreeSink sink;
-        copyElement (root, sink);
-        return sink.take();
+        return { std::nullopt, std::move (joined) };
     }
 
     if (idsGivenAnew != nullptr)
         *idsGivenAnew = ! holdsEachIDOnce (root);
 
-    // Read whole, the song as it opens, as the song holds it (SongState.h: writeSongTree()). Read in part, what names an ID it
-    // hasn't may name what wasn't read: kept, for the song it is taken into to judge, its stand-ins in their places, each
-    // element as the passes left it. The project's file isn't read: the checks take the folder it is in.
+    // Read whole, the song as it opens, its state. Read in part, what names an ID it hasn't may name what wasn't read: kept,
+    // for the song it is taken into to judge, its stand-ins in their places, each element as the passes left it. The project's
+    // file isn't read: the checks take the folder it is in.
     if (! holdsStandIn (root))
     {
-        const auto state = as == JoinedAs::commit ? loadCommitDocument (*joined, projectFolder) : loadSong (*joined, projectFolder);
-        return state.has_value() ? writeSongTree (*state) : juce::ValueTree();
+        auto state = as == JoinedAs::commit ? loadCommitDocument (*joined, projectFolder) : loadSong (*joined, projectFolder);
+        return { std::move (state), std::nullopt };
     }
 
     makeDocumentConsistent (*joined, projectFolder, ReadAs::inPart);
 
     if (as == JoinedAs::commit)
         takeOutWhatIsNoVersions (*joined);
-    TreeSink sink;
-    copyElement (NodeView::root (*joined), sink);
-    return sink.take();
+
+    return { std::nullopt, std::move (joined) };
 }
 
 std::optional<SongInPart> joinSongInPart (const juce::String& name, const ReadPiece& read, PluginParameterValues* parameters,
@@ -1238,31 +1215,7 @@ std::optional<SongInPart> joinSongInPart (const juce::String& name, const ReadPi
     return song;
 }
 
-SongInPart readSongTreeInPart (const juce::ValueTree& consistent)
-{
-    if (! consistent.hasType (schema::PHAZITE))
-        return {};
-
-    if (! holdsStandIn (consistent))
-        return SongInPart { readSongTree (consistent), {} };
-
-    // A copy, the stand-ins taken out of it once they are kept, each from its own parent.
-    const auto copy = consistent.createCopy();
-    std::vector<TreeView> standIns;
-    SongInPart song;
-    song.standIns = findStandIns (TreeView (copy), &standIns);
-
-    for (const auto& standIn : standIns)
-    {
-        auto element = standIn.getTree();
-        element.getParent().removeChild (element, nullptr);
-    }
-
-    song.state = readSongTree (copy);
-    return song;
-}
-
-bool holdsStandIn (const juce::ValueTree& element)
+bool holdsStandIn (const ElementTree& element)
 {
     if (element.hasProperty (schema::versions::missing))
         return true;
@@ -1343,26 +1296,17 @@ std::vector<PieceReference> findReferences (const juce::MemoryBlock& piece, bool
     return found;
 }
 
-juce::MemoryBlock writeElement (const juce::ValueTree& element)
-{
-    juce::MemoryOutputStream out;
-    writePlainElement (out, element);
-    return toBlock (out);
-}
-
-juce::ValueTree readElement (const juce::MemoryBlock& block)
+std::optional<MergingRecord> readPieceMerging (const juce::MemoryBlock& block)
 {
     if (! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (block.getData()), (int) block.getSize()))
-        return {};
+        return std::nullopt;
 
-    // Read by Phazite's reader of XML (XmlReader.h), which leaves out the text between tags.
     const auto read = xml::read (std::make_shared<const juce::MemoryBlock> (block), schema::getNameTable());
 
     if (read.problem != xml::Problem::none)
-        return {};
+        return std::nullopt;
 
-    TreeSink sink;
-    copyElement (NodeView::root (read.document), sink);
-    return sink.take();
+    const auto merging = NodeView::root (read.document).getChildWithName (schema::MERGING);
+    return merging.isValid() ? std::optional (readMergingRecord (merging)) : std::nullopt;
 }
 } // namespace phazite

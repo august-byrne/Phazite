@@ -5,13 +5,22 @@
 // its own packs never takes what this one merged, saved on top of, branched from, undid back onto or recovered. And what
 // the history says when it can't be sure: a version whose earlier one can't be read, a sweep that kept everything, a clock
 // set back, an audio file that can't be read, Verify stopped by a save or a read.
+#include "ChangesAlike.h"
 #include "HeldFile.h"
+#include "MergeAlike.h"
+#include "RandomEdits.h"
+#include "ReferenceDiff.h"
 #include "TestSong.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongState.h"
+#include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/versions/VersionsModel.h"
+#include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/SongPieces.h"
 #include "model/versions/internal/StoreSweep.h"
 #include "model/versions/internal/VersionHistory.h"
@@ -151,7 +160,7 @@ struct TwoComputers
     bool reads (const juce::String& version)
     {
         auto* history = phazite::getVersionHistory (s.context);
-        return history->findVersion (version) != nullptr && history->readSong (version).isValid();
+        return history->findVersion (version) != nullptr && phazite::test::toTree (history->readSong (version)).isValid();
     }
 };
 } // namespace
@@ -572,4 +581,153 @@ TEST_CASE ("A floor for the stamps from a damaged file, or from a time thousands
     REQUIRE (record != nullptr);
     CHECK (record->saved < juce::Time::currentTimeMillis() + 24LL * 60 * 60 * 1000);
     CHECK (record->saved > phazite::getVersionHistory (s.context)->findVersion (first)->saved);
+}
+
+TEST_CASE ("Two lines that share no version: the merge's list, and its clashes read again as it waits, are the tree form's from the "
+           "empty song")
+{
+    // Another computer's first version, of no line of this one's: this song edited at random (its numbering kept, so that the
+    // two can merge), with a section, a chord, a key, the project's notes and, for every second seed, a tempo of its own. Its
+    // lines in the merge's list are the other side's changes from no song: the tree form's from the empty song (not from the
+    // song of nothing, whose tempo map is the default), and so are those its clashes are found from again as the merge waits after the
+    // project opens again (VersionHistory.cpp: findMergeAgain()), which the merges' comparison checks (MergeAlike.h: the
+    // lines it was given).
+    for (const auto seed : { 31, 32, 33, 34 })
+    {
+        CAPTURE (seed);
+        const auto differingBefore = countMergesDiffering();
+        TestSong s;
+        s.addTrack ("Bass");
+        keepVersion (s.context, "First");
+        const auto folder = phazite::getVersionsFolder (*phazite::findSong (s.context));
+
+        const auto theirSong = phazite::makeSong (phazite::getSongState (*phazite::findSong (s.context)));
+        REQUIRE (theirSong != nullptr);
+        RandomEdits edits (*theirSong, seed);
+        edits.edit (25);
+
+        {
+            const phazite::UndoStep step (*theirSong, "One of Each");
+            edits.addOneOfEach();
+
+            for (const auto kind : { 9, 11, 12, 15 })
+                edits.editOneArea (kind);
+
+            if (seed % 2 == 0)
+                edits.editOneArea (10);
+        }
+
+        {
+            phazite::VersionStore b (folder, "computer-b");
+            phazite::VersionRecord record;
+            record.name = "B's first";
+            record.branch = "theirs";
+            record.saved = juce::Time::currentTimeMillis();
+            const auto id = b.writeVersion (record, phazite::splitSong (phazite::test::copyWholeSong (*theirSong)));
+            REQUIRE (id.isNotEmpty());
+
+            phazite::BranchRecord theirs;
+            theirs.id = "theirs";
+            theirs.name = "theirs";
+            theirs.head = id;
+            theirs.computer = "computer-b";
+            theirs.changed = juce::Time::currentTimeMillis();
+            REQUIRE (b.writeBranch (theirs));
+            b.getPieces().closeFiles();
+        }
+
+        s.reopen();
+        REQUIRE (waitForVersionHistory (s.context));
+        REQUIRE (finished (s.context, [&s] { return phazite::mergeBranch (s.context, "theirs"); }));
+
+        const auto* history = phazite::getVersionHistory (s.context);
+        REQUIRE (history->preview.has_value());
+        REQUIRE_FALSE (history->preview->baseState.has_value());
+        const auto expected =
+            phazite::findChanges (juce::ValueTree (phazite::schema::PHAZITE), writeAsReference (history->preview->theirsState));
+        REQUIRE_FALSE (expected.empty());
+        CHECK (describeChanges (history->preview->lines) == describeChanges (expected));
+        CHECK (history->preview->lines == expected);
+
+        // Taken in, waiting for its commit, and read again as the project opens.
+        REQUIRE (phazite::finishMerge (s.context));
+        REQUIRE (phazite::isMerging (s.context));
+        REQUIRE (waitForVersionHistory (s.context));
+        const auto comparedBefore = countMergesCompared();
+        s.reopen();
+        REQUIRE (waitForVersionHistory (s.context));
+        REQUIRE (phazite::isMerging (s.context));
+        REQUIRE (dispatchMessagesUntil ([&s] { return ! phazite::getMergeProblem (s.context).startsWith ("Reading"); }));
+        CHECK (phazite::getMergeProblem (s.context).isEmpty());
+        CHECK (countMergesCompared() > comparedBefore);
+        CHECK (countMergesDiffering() == differingBefore);
+    }
+}
+
+TEST_CASE ("A version whose song is no song (a track's piece, as another tool could write it) is refused by Merge, and a merge "
+           "waiting of it says it can't be read whole")
+{
+    // Another computer's version after this one's first, on a branch of its own, whose song is the piece of one of its tracks;
+    // and this branch moved on, so that a merge of it is no fast-forward. The merge's list reads the version's song in part
+    // (VersionsModel.cpp: readMerge()) and refuses what isn't a song; and so does the merge waiting read again as the project
+    // opens (VersionHistory.cpp: findMergeAgain()), which then can't be read whole. Before, each went on with the track's
+    // element as the song.
+    TestSong s;
+    const auto bass = s.addTrack ("Bass");
+    const auto first = keepVersion (s.context, "First");
+    const auto folder = phazite::getVersionsFolder (*phazite::findSong (s.context));
+    juce::String notASong;
+
+    {
+        phazite::VersionStore b (folder, "computer-b");
+        auto pieces = phazite::splitSong (phazite::getSongState (*phazite::findSong (s.context)));
+
+        for (const auto& [name, piece] : pieces.pieces)
+            if (piece.toString().startsWith ("<" + phazite::schema::TRACK.toString()))
+                pieces.song = name;
+
+        REQUIRE (pieces.pieces.at (pieces.song).toString().startsWith ("<" + phazite::schema::TRACK.toString()));
+        phazite::VersionRecord record;
+        record.name = "A track";
+        record.parents.add (first);
+        record.branch = "theirs";
+        record.saved = juce::Time::currentTimeMillis();
+        notASong = b.writeVersion (record, pieces);
+        REQUIRE (notASong.isNotEmpty());
+
+        phazite::BranchRecord theirs;
+        theirs.id = "theirs";
+        theirs.name = "theirs";
+        theirs.head = notASong;
+        theirs.computer = "computer-b";
+        theirs.changed = juce::Time::currentTimeMillis();
+        REQUIRE (b.writeBranch (theirs));
+        b.getPieces().closeFiles();
+    }
+
+    s.setVolume (bass, -4.0f);
+    const auto second = keepVersion (s.context, "Second");
+    s.reopen();
+    REQUIRE (waitForVersionHistory (s.context));
+    REQUIRE (phazite::getVersionHistory (s.context)->findVersion (notASong) != nullptr);
+
+    CHECK_FALSE (finished (s.context, [&s] { return phazite::mergeBranch (s.context, "theirs"); }));
+    CHECK (phazite::getReadingProblem (s.context).contains ("Nothing was merged"));
+    CHECK (phazite::getReadingProblem (s.context).contains ("can't be read"));
+    CHECK_FALSE (phazite::isMerging (s.context));
+
+    // A merge of it waiting in the song (as a song from anyone could hold one), from the song as it was at Second.
+    auto song = phazite::test::copyWholeSong (*phazite::findSong (s.context));
+    const auto* secondRecord = phazite::getVersionHistory (s.context)->findVersion (second);
+    REQUIRE (secondRecord != nullptr);
+    song.appendChild (juce::ValueTree (phazite::schema::MERGING, { { phazite::schema::mergingVersion, notASong },
+                                                                   { phazite::schema::mergingHead, second },
+                                                                   { phazite::schema::mergingBefore, secondRecord->song } }),
+                      nullptr);
+    s.openSong (song);
+    REQUIRE (waitForVersionHistory (s.context));
+    REQUIRE (phazite::isMerging (s.context));
+    REQUIRE (dispatchMessagesUntil ([&s] { return ! phazite::getMergeProblem (s.context).startsWith ("Reading"); }));
+    CHECK (phazite::getMergeProblem (s.context).contains ("can't read all of the merge"));
+    CHECK (phazite::getClashes (s.context).empty());
 }

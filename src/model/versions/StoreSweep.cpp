@@ -72,8 +72,8 @@ void setSweepLetsGoForTests (bool letsGo)
     letsGoForTests = letsGo;
 }
 
-Named findNamedPieces (VersionStore& store, const juce::ValueTree& openMerging, const juce::StringArray& alsoFrom, juce::int64 asOf,
-                       const std::function<bool()>& shouldStop)
+Named findNamedPieces (VersionStore& store, const std::optional<MergingRecord>& openMerging, const juce::StringArray& alsoFrom,
+                       juce::int64 asOf, const std::function<bool()>& shouldStop)
 {
     Named named;
 
@@ -94,10 +94,10 @@ Named findNamedPieces (VersionStore& store, const juce::ValueTree& openMerging, 
             toVisit.add (id);
     };
 
-    const auto nameMerge = [&name] (const juce::ValueTree& merging)
+    const auto nameMerge = [&name] (const MergingRecord& merging)
     {
-        for (const auto* property : { &schema::mergingBefore, &schema::mergingVersion, &schema::mergingHead })
-            name (merging[*property].toString());
+        for (const auto* id : { &merging.before, &merging.version, &merging.head })
+            name (*id);
     };
 
     // Every branch as every computer's records make it (a branch deleted everywhere is none), each line read for it: the
@@ -166,8 +166,8 @@ Named findNamedPieces (VersionStore& store, const juce::ValueTree& openMerging, 
     for (const auto& kept : store.findKeptSongs (asOf))
         name (kept.piece);
 
-    if (openMerging.isValid())
-        nameMerge (openMerging);
+    if (openMerging.has_value())
+        nameMerge (*openMerging);
 
     // Each piece walked down to what it names: a version to its song and the versions it follows, a song's pieces to theirs
     // and, for a whole song, to the merge waiting in it. A plug-in's state and its parameters' values name nothing: only
@@ -253,15 +253,16 @@ Named findNamedPieces (VersionStore& store, const juce::ValueTree& openMerging, 
         }
 
         if (startsWith (*bytes, "<PHAZITE"))
-            nameMerge (readElement (*bytes).getChildWithName (schema::MERGING));
+            if (const auto merging = readPieceMerging (*bytes))
+                nameMerge (*merging);
     }
 
     pieces.closeFiles();
     return named;
 }
 
-Sweep sweepStore (VersionStore& store, const juce::ValueTree& openMerging, int maxPacks, const std::function<bool()>& shouldStop,
-                  bool force)
+Sweep sweepStore (VersionStore& store, const std::optional<MergingRecord>& openMerging, int maxPacks,
+                  const std::function<bool()>& shouldStop, bool force)
 {
     Sweep sweep;
     auto& pieces = store.getPieces();
@@ -478,9 +479,9 @@ Adopted adoptVersions (VersionStore& store, Adoption& left, const std::function<
                 treeWhole = treeWhole && ! unknown;
 
                 if (startsWith (*bytes, "<PHAZITE"))
-                    if (const auto merging = readElement (*bytes).getChildWithName (schema::MERGING); merging.isValid())
-                        for (const auto* property : { &schema::mergingBefore, &schema::mergingVersion, &schema::mergingHead })
-                            stack.push_back ({ merging[*property].toString(), false });
+                    if (const auto merging = readPieceMerging (*bytes))
+                        for (const auto* id : { &merging->before, &merging->version, &merging->head })
+                            stack.push_back ({ *id, false });
             }
 
             read.emplace (name, std::move (*bytes));

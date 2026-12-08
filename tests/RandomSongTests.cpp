@@ -9,11 +9,13 @@
 #include "GoldenFiles.h"
 #include "PlanCheck.h"
 #include "RandomEdits.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "SongIDs.h"
 #include "TestHelpers.h"
 #include "TestSongTrees.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
@@ -164,14 +166,15 @@ TEST_CASE ("Random songs: a song cut into a version's pieces and joined again is
         // joinSong()), left out first.
         leaveOutWhatNamesNothing (*song);
         const auto pieces = phazite::splitSong (phazite::test::copyWholeSong (*song));
-        const auto joined = phazite::joinSong (pieces.song,
-                                               [&pieces] (const juce::String& name) -> std::optional<juce::MemoryBlock>
-                                               {
-                                                   if (const auto found = pieces.pieces.find (name); found != pieces.pieces.end())
-                                                       return found->second;
+        const auto joined =
+            phazite::test::toTree (phazite::joinSong (pieces.song,
+                                                      [&pieces] (const juce::String& name) -> std::optional<juce::MemoryBlock>
+                                                      {
+                                                          if (const auto found = pieces.pieces.find (name); found != pieces.pieces.end())
+                                                              return found->second;
 
-                                                   return std::nullopt;
-                                               });
+                                                          return std::nullopt;
+                                                      }));
         REQUIRE (joined.isValid());
         const auto written = toText (phazite::test::copyWholeSong (*song)), again = toText (joined);
         INFO ("joined: " << findDifference (written, again));

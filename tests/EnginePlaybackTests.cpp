@@ -8,6 +8,7 @@
 #include "TestDevices.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
+#include "TreeForm.h"
 #include "UndoCheck.h"
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"

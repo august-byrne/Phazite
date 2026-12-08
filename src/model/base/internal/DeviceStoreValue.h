@@ -216,6 +216,7 @@ template <ElementView View>
 void readHeldStoreOf (const View& element, DeviceStore&);
 extern template void readHeldStoreOf (const NodeView&, DeviceStore&);
 extern template void readHeldStoreOf (const TreeView&, DeviceStore&);
+extern template void readHeldStoreOf (const ElementTree&, DeviceStore&);
 
 inline void readHeldStoreOf (const juce::ValueTree& element, DeviceStore& store)
 {
@@ -256,6 +257,7 @@ template <ElementView View>
 std::optional<WindowPlace> readWindowPlaceOf (const View& device);
 extern template std::optional<WindowPlace> readWindowPlaceOf (const NodeView&);
 extern template std::optional<WindowPlace> readWindowPlaceOf (const TreeView&);
+extern template std::optional<WindowPlace> readWindowPlaceOf (const ElementTree&);
 
 inline std::optional<WindowPlace> readWindowPlaceOf (const juce::ValueTree& device)
 {

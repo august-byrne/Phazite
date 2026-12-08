@@ -76,6 +76,7 @@ template <ElementView View>
 SectionsValue readHeldSections (const View& sectionsElement);
 extern template SectionsValue readHeldSections (const NodeView&);
 extern template SectionsValue readHeldSections (const TreeView&);
+extern template SectionsValue readHeldSections (const ElementTree&);
 
 inline SectionsValue readHeldSections (const juce::ValueTree& sectionsElement)
 {
@@ -92,6 +93,7 @@ template <ElementView View>
 std::optional<SectionValue> readHeldSection (const View& sectionElement);
 extern template std::optional<SectionValue> readHeldSection (const NodeView&);
 extern template std::optional<SectionValue> readHeldSection (const TreeView&);
+extern template std::optional<SectionValue> readHeldSection (const ElementTree&);
 
 inline std::optional<SectionValue> readHeldSection (const juce::ValueTree& sectionElement)
 {

@@ -24,8 +24,6 @@
 #include "model/base/internal/ElementTree.h"
 #include "model/base/internal/SongState.h"
 
-#include <juce_data_structures/juce_data_structures.h>
-
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -35,8 +33,8 @@
 namespace phazite
 {
 // A change both sides made, to different values: this side's to start with, with all three. Its values and elements are as
-// the songs' writers write them (ElementTree.h): a whole number an int64 (where a tree of juce::ValueTree's own, as
-// writeSongTree() writes it, holds an int's as an int), each compared as a file holds it (SongText.h: isSameValue()).
+// the songs' writers write them (ElementTree.h): a whole number an int64, each compared as a file holds it (SongText.h:
+// isSameValue()). Its elements are copies of their own, which a choice reads (AreaClashes.h).
 struct MergeClash
 {
     juce::String line;            // the line it is on: a track's name, "Master" or "Song"
@@ -44,8 +42,8 @@ struct MergeClash
     juce::StringArray path;       // the element it is in, from the song down: each element's type and key ("TRACK:12")
     juce::Identifier property;    // its property, or none for the element as a whole (a curve, the chord lane)
     juce::var base, ours, theirs; // the property's three values, void where it had none
-    juce::ValueTree baseElement, oursElement, theirsElement; // the element's, invalid where there was none
-    juce::String what;                                       // in Phazite's own words: "volume", "Synth: cutoff", "automation"
+    ElementTree baseElement, oursElement, theirsElement; // the element's, a copy of its own, invalid where there was none
+    juce::String what;                                   // in Phazite's own words: "volume", "Synth: cutoff", "automation"
 };
 
 // An ID a merge gave anew to what the other side added, as the other side has it and as this one does now: an item's, or a
@@ -84,8 +82,8 @@ enum class MergeWants
     clashesAlone
 };
 
-// The three songs written for a merge (ElementTree.h: writeElementTree()), each once: the parting's the song of nothing (an
-// empty PHAZITE element, nothing written) where there is none. The merge's list writes them on the history's thread and Merge
+// The three songs written for a merge (ElementTree.h: writeElementTree()), each once: the parting's the empty song element (an
+// empty PHAZITE, nothing written) where there is none. The merge's list writes them on the history's thread and Merge
 // merges the same ones on the message thread, where it merges the same states (VersionHistory.h: Merge::written); the merge
 // reads them and never changes them, so that two merges may share them, one at a time.
 struct MergeWritten
@@ -95,25 +93,17 @@ struct MergeWritten
 
 MergeWritten writeForMerge (const std::optional<SongState>& base, const SongState& ours, const SongState& theirs);
 
-// The three songs' trees, where a caller holds them beside the states it merges (the versions read trees still): what
-// the tests' comparison of each merge with the tree form is given (tests/MergeAlike.h), never read by the merge.
-struct MergeTrees
-{
-    juce::ValueTree base, ours, theirs;
-};
-
 // A merge as it was made, for the tests' comparison: its songs (base none for no parting), its lines (none where it worked
-// them out), the trees given (none for none), the trees it merged (the caller's where it gave them), the IDs makeID gave it in
-// order, the merged song's tree as the merge made it, before any reader read it, and its result (its song an empty state, never
-// read, for a merge of its clashes alone: wants says which). TestMain.cpp sets the reference for every test but those that time or count what they do; none
-// elsewhere. Any thread.
+// them out), the trees it merged (the caller's where it gave them), the IDs makeID gave it in order, the
+// merged song's tree as the merge made it, before any reader read it, and its result (its song an empty state, never read,
+// for a merge of its clashes alone: wants says which). TestMain.cpp sets the reference for every test but those that time or
+// count what they do; none elsewhere. Any thread.
 struct MergeCall
 {
     const SongState* base = nullptr;
     const SongState* ours = nullptr;
     const SongState* theirs = nullptr;
     const std::vector<SongChange>* lines = nullptr;
-    const MergeTrees* trees = nullptr;
     const MergeWritten* written = nullptr;
     bool writtenGiven = false;
     const std::vector<std::uint64_t>* idsMade = nullptr;
@@ -131,7 +121,7 @@ MergeReference getMergeReference() noexcept;
 // A song's IDs as earlier merges gave them anew (each from, its item's and what names it, or its note's in that clip, made
 // to): the other side's song, and where the lines parted, numbered as this side's before they are merged again. All at
 // once, so that one ID given anew never meets another.
-void translateIDs (juce::ValueTree song, const std::vector<RenumberedID>&);
+void translateIDs (const ElementTree& song, const std::vector<RenumberedID>&);
 
 // What the parting's song (base) and the other side's (theirs) are translated through before a merge of a line merged
 // before (translateIDs()), from what this line's earlier merges of it recorded, oldest first (VersionHistory.h:
@@ -148,7 +138,7 @@ struct Translation
     std::vector<RenumberedID> all, givenAnew;
 };
 
-Translation findTranslation (const juce::ValueTree& base, const juce::ValueTree& theirs, const std::vector<RenumberedID>& recorded,
+Translation findTranslation (const ElementTree& base, const ElementTree& theirs, const std::vector<RenumberedID>& recorded,
                              const std::function<std::uint64_t()>& makeID, const std::vector<RenumberedID>& crossed = {});
 
 // Records (oldest first) as findTranslation() takes them: the later record's word for each ID (an item's, a note's by its
@@ -165,19 +155,18 @@ PluginParameterValues translateKnobs (PluginParameterValues, const std::vector<R
 // Merges every line the other side changed since the two parted into a copy of this side's song: never some of them, as a
 // merge is recorded whole. The lines are findChanges (base, theirs), as the merge's list holds them already (so that Merge
 // doesn't compare two whole songs again), or worked out here. New IDs come from makeID (the song's: Song::makeID()). No
-// parting (base none), for two lines that share no version: they parted from a song of nothing, not even what every song
-// holds, which no state is; then the lines are given.
+// parting (base none), for two lines that share no version: they parted from no song at all, not even what every song holds;
+// then the lines are given, those from the empty state (SongDiff.h: getNoSong()).
 // The songs as written for it where the caller wrote them already (writeForMerge(), of these same states), else written here.
 MergeResult mergeSongs (const std::optional<SongState>& base, const SongState& ours, const SongState& theirs,
-                        const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID, const MergeTrees* = nullptr,
-                        const MergeWritten* = nullptr);
-MergeResult mergeSongs (const SongState& base, const SongState& ours, const SongState& theirs, const std::function<std::uint64_t()>& makeID,
-                        const MergeTrees* = nullptr);
+                        const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID, const MergeWritten* = nullptr);
+MergeResult mergeSongs (const SongState& base, const SongState& ours, const SongState& theirs,
+                        const std::function<std::uint64_t()>& makeID);
 
 // The same merge, its clashes, notes and IDs given anew alone: the merged song is never read.
 MergeClashes findMergeClashes (const std::optional<SongState>& base, const SongState& ours, const SongState& theirs,
                                const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID,
-                               const MergeTrees* = nullptr, const MergeWritten* = nullptr);
+                               const MergeWritten* = nullptr);
 
 // The same merge of three songs' trees as they are, no state read or written: its song the merge's own tree, as it made it.
 // For the tests that merge trees of their own making (tests/MergeFromTree.h); the merges above go through it.
@@ -192,7 +181,7 @@ struct MergedElements
 MergedElements mergeElementTrees (const ElementTree& base, const ElementTree& ours, const ElementTree& theirs,
                                   const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID);
 
-// The element a clash's path names in a song, invalid if it has none.
-juce::ValueTree findByPath (const juce::ValueTree& song, const juce::StringArray& path);
+// The element a clash's path names in a song (one written for a merge), invalid if it has none.
+ElementTree findByPath (const ElementTree& song, const juce::StringArray& path);
 
 } // namespace phazite

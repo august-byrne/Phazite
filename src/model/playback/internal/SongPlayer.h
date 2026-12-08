@@ -181,13 +181,13 @@ public:
     void makePluginsAnew();
 
     // A version's bounce compared with the song, which of the two is heard switched through its state
-    // (engine/nodes/Comparison.h), in the live plans from the next on: its file, and the version's song (a song's state, of
-    // which only its tempo map counts here); or none. The same file again keeps the comparison as it was, its loudness so far
+    // (engine/nodes/Comparison.h), in the live plans from the next on: its file, and the version's tempo map, by which each beat
+    // is in it; or none. The same file again keeps the comparison as it was, its loudness so far
     // too. Its state is none while there is no comparison.
     struct Comparison
     {
         juce::File file;
-        juce::ValueTree song;
+        TempoMapValue tempo;
     };
 
     void setComparison (std::optional<Comparison>);

@@ -14,6 +14,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongOwn.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "model/arrangement/GridSettings.h"
@@ -288,7 +289,7 @@ TEST_CASE ("Song values' own: the key set last and the versions' names are writt
     CHECK (waiting.steps == 0);
     CHECK (phazite::test::hasWaitingMerge (w.song));
 
-    const auto gone = w.hear ([&] { phazite::setWaitingMerge (w.song, {}); });
+    const auto gone = w.hear ([&] { phazite::setWaitingMerge (w.song, std::nullopt); });
     checkOwnOnce (gone, SongOwnChange::merging);
     CHECK_FALSE (phazite::test::hasWaitingMerge (w.song));
 
@@ -495,11 +496,11 @@ TEST_CASE ("Song values' own: what is counted makes the project unsaved and its 
     // Set by hand in a song with nothing to undo, as one just opened (setWaitingMerge()).
     w.song.getHistory().clear();
     phazite::setWaitingMerge (w.song, phazite::writeMergingElement (merge));
-    phazite::setWaitingMerge (w.song, {});
+    phazite::setWaitingMerge (w.song, std::nullopt);
     check (false);
     phazite::setWaitingMerge (w.song, phazite::writeMergingElement (merge));
     check (true);
-    phazite::setWaitingMerge (w.song, {});
+    phazite::setWaitingMerge (w.song, std::nullopt);
     phazite::test::checkSong (w.song);
     REQUIRE (project.save().wasOk());
     check (false);
@@ -545,9 +546,9 @@ phazite::MergeClash makeKeyClash (int base, std::optional<int> theirs)
     phazite::MergeClash clash;
     clash.line = "Song";
     clash.path.add (schema::LASTKEY.toString() + ":");
-    clash.baseElement = key (base);
-    clash.oursElement = key (base);
-    clash.theirsElement = theirs.has_value() ? key (*theirs) : juce::ValueTree();
+    clash.baseElement = phazite::test::toElementTree (key (base));
+    clash.oursElement = phazite::test::toElementTree (key (base));
+    clash.theirsElement = phazite::test::toElementTree (theirs.has_value() ? key (*theirs) : juce::ValueTree());
     return clash;
 }
 
@@ -611,7 +612,7 @@ TEST_CASE ("Song values' own: a merge's choice the song can't hold is refused, w
     auto deeper = makeKeyClash (1, 4);
     deeper.path.add ("NOTE:1");
     auto noRoot = makeKeyClash (1, 4);
-    noRoot.theirsElement.removeProperty (schema::keyRoot, nullptr);
+    noRoot.theirsElement.removeProperty (schema::keyRoot);
     auto pianoRoll = makePropertyClash (schema::gridSnap, true, true, false);
     pianoRoll.path.add (schema::PIANOROLL.toString() + ":");
     auto merging = makePropertyClash (schema::mergingChosen, "1", "1", "2");

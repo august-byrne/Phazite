@@ -17,6 +17,7 @@
 #include "InstrumentFiles.h"
 #include "PerformanceCounts.h"
 #include "RandomEdits.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
@@ -125,6 +126,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -4307,7 +4309,7 @@ TEST_CASE (
 
     // What the whole song's comparison looks at, against which the others are measured: the version's song read as a state of
     // its own, which shares nothing with the song's, so that every entry is compared.
-    const auto versionSong = phazite::readSongTree (history->getLastVersionSong());
+    const auto versionSong = phazite::readSongTree (phazite::writeSongTree (*history->getLastVersionState()));
     before = phazite::countElementsCompared();
     REQUIRE (phazite::findChanges (versionSong, phazite::getSongState (song)).empty());
     const auto wholeSong = phazite::countElementsCompared() - before;
@@ -4470,7 +4472,8 @@ TEST_CASE ("Performance gate: a round of the versions' changes after a rename on
     }
 
     phazite::ChangesWorker worker;
-    worker.setReference (phazite::test::copyWholeSong (*song), {}, true, true);
+    worker.setReference (std::make_shared<const phazite::SongState> (phazite::readSongTree (phazite::test::copyWholeSong (*song))), {},
+                         true, true);
     const phazite::ChangesWorker::KnobReader none = [] (const std::set<std::uint64_t>&) { return phazite::PluginParameterValues(); };
 
     const auto rename = [&] (const juce::String& name)
@@ -5829,9 +5832,9 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
     edit();
     commit(); // main moves on, so that a merge has something of each line
 
-    // A branch made from a version open, by an edit on it (VersionHistory::branchFromShown()): one tree on the message thread,
-    // the version's song written as the branch's base, as the base is kept as a tree beside its state; it goes with the
-    // baselines kept as states. Then back to main.
+    // A branch made from a version open, by an edit on it (VersionHistory::branchFromShown()): no tree on the message thread,
+    // the branch's base kept as the version's state (one was written there while the base was kept as a tree beside its
+    // state). Then back to main.
     {
         INFO ("a branch made from a version open");
         INFO (phazite::whyNotOpenVersion (s.context, first).toStdString());
@@ -5840,7 +5843,7 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
         s.setVolume (built.tracks[0], volume -= 0.5f);
         phazite::test::dispatchPendingMessages();
         CHECK (phazite::getOpenVersion (s.context).isEmpty());
-        CHECK (onMessageThread() - before == 1);
+        CHECK (onMessageThread() == before);
         REQUIRE (phazite::test::finished (s.context, [&] { return phazite::switchBranch (s.context, main, save); }));
     }
 

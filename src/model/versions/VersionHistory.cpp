@@ -44,18 +44,6 @@ namespace
     // Why Save Version saved nothing, where the song held nothing a version would record.
     constexpr const char* nothingChanged = "Nothing changed since the last version.";
 
-    // The plug-ins' elements in a part of the song, their containers' too.
-    void findPlugins (const juce::ValueTree& element, std::vector<juce::ValueTree>& found)
-    {
-        for (const auto& child : element)
-        {
-            if (child.hasType (schema::DEVICE) && child[schema::deviceType].toString() == schema::deviceIsPlugin)
-                found.push_back (child);
-
-            findPlugins (child, found);
-        }
-    }
-
     // Branches in the order they were made: by their first versions' times, the ones without any last.
     std::vector<BranchRecord> sortByFirstVersion (std::vector<BranchRecord> branches, const std::map<juce::String, VersionRecord>& versions)
     {
@@ -103,15 +91,19 @@ namespace
         std::erase_if (versions, [&reachable] (const auto& entry) { return reachable.count (entry.first) == 0; });
     }
 
-    // The plug-ins' stored settings in a song, by their devices' IDs.
-    std::map<std::uint64_t, juce::String> getPluginStates (const juce::ValueTree& song)
+    // The plug-ins' stored settings in a song, by their devices' IDs: each plug-in's, its containers' too, none for none.
+    std::map<std::uint64_t, PluginBytes> getPluginStates (const SongState& song)
     {
-        std::vector<juce::ValueTree> plugins;
-        findPlugins (song, plugins);
-        std::map<std::uint64_t, juce::String> states;
+        std::map<std::uint64_t, PluginBytes> states;
 
-        for (const auto& plugin : plugins)
-            states[readID (plugin[schema::deviceID])] = plugin[schema::pluginState].toString();
+        for (const auto& [id, device] : song.devices.devices)
+        {
+            if (device.form != DeviceValue::Form::plugin)
+                continue;
+
+            const auto* stored = song.deviceStore.states.find (id);
+            states[id] = stored != nullptr ? *stored : PluginBytes {};
+        }
 
         return states;
     }
@@ -205,28 +197,31 @@ namespace
         return ids;
     }
 
-    // What names a merge's element but for its choices, which change while it waits: by which the merge found is known again.
-    juce::String getMergeKey (const juce::ValueTree& element)
+    // What names a merge's record but for its choices, which change while it waits: by which the merge found is known again.
+    // Each property its element holds (SongOwnValue.h: writeMergingElement()), by their names, whatever their order.
+    juce::String getMergeKey (const MergingRecord& record)
     {
-        // Its properties by their names, whatever their order (a song read back from its pieces holds them sorted).
         juce::StringArray properties;
 
-        for (int i = 0; i < element.getNumProperties(); ++i)
-            if (const auto name = element.getPropertyName (i); name != schema::mergingChosen)
-                properties.add (name.toString() + "=" + element[name].toString());
+        for (const auto& [property, text] :
+             { std::pair (&schema::mergingVersion, &record.version), std::pair (&schema::mergingHead, &record.head),
+               std::pair (&schema::mergingBefore, &record.before), std::pair (&schema::mergingRenumbered, &record.renumbered),
+               std::pair (&schema::mergingTranslated, &record.translated), std::pair (&schema::mergingCrossed, &record.crossed) })
+            if (text->isNotEmpty())
+                properties.add (property->getName().toString() + "=" + *text);
 
         properties.sort (false);
         return properties.joinIntoString (";");
     }
 } // namespace
 
-bool holdsEachIDOnce (const juce::ValueTree& song)
+bool holdsEachIDOnce (const ElementTree& song)
 {
     std::set<std::uint64_t> items;
     auto once = true;
 
     // A lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its three references.
-    const auto visit = [&items, &once] (const auto& self, const juce::ValueTree& element) -> void
+    const auto visit = [&items, &once] (const auto& self, const ElementTree& element) -> void
     {
         for (const auto& child : element)
         {
@@ -239,7 +234,7 @@ bool holdsEachIDOnce (const juce::ValueTree& song)
                         once = once && notes.insert (readID (note[schema::noteID])).second;
             }
 
-            if (! child.hasType (schema::NOTE) && child.hasProperty (schema::trackID) && schema::holdsID (child, schema::trackID))
+            if (! child.hasType (schema::NOTE) && child.hasProperty (schema::trackID) && schema::holdsID (child.getType(), schema::trackID))
                 once = once && items.insert (readID (child[schema::trackID])).second;
 
             self (self, child);
@@ -289,8 +284,8 @@ namespace
     };
 } // namespace
 
-juce::ValueTree readCommitSong (const VersionStore& store, const juce::String& songPiece, PluginParameterValues* parameters,
-                                std::vector<MissingPiece>* missing, bool* idsGivenAnew)
+JoinedSong readCommitSong (const VersionStore& store, const juce::String& songPiece, PluginParameterValues* parameters,
+                           std::vector<MissingPiece>* missing, bool* idsGivenAnew)
 {
     return store.readSong (songPiece, parameters, missing, idsGivenAnew, JoinedAs::commit);
 }
@@ -330,23 +325,7 @@ namespace
     {
         return std::make_shared<const SongState> (std::move (state));
     }
-
-    // The merge waiting in a song as its element (Schema.h: MERGING) is written from what the song holds of it
-    // (SongOwnValue.h: SongOwnValue::merging): a tree of its own, which nothing shares with the song; invalid for none.
-    juce::ValueTree copyMergeWaiting (const Song& song)
-    {
-        const auto own = getSongOwn (song);
-        return own.merging.has_value() ? writeMergingElement (*own.merging) : juce::ValueTree();
-    }
 } // namespace
-
-std::optional<MergeState> readMergeState (const juce::ValueTree& element)
-{
-    if (! element.hasType (schema::MERGING))
-        return std::nullopt;
-
-    return readMergeState (readMergingRecord (element));
-}
 
 std::optional<MergeState> readMergeState (const MergingRecord& record)
 {
@@ -379,7 +358,7 @@ std::optional<MergeState> readMergeState (const MergingRecord& record)
     return state;
 }
 
-juce::ValueTree writeMergeState (const MergeState& state)
+MergingRecord writeMergeState (const MergeState& state)
 {
     // Its record, each text empty for none, written as the song's own conversion writes a merge's element.
     MergingRecord record;
@@ -402,20 +381,19 @@ juce::ValueTree writeMergeState (const MergeState& state)
     if (! state.crossed.empty())
         record.crossed = writeMergeIDs (state.crossed);
 
-    return writeMergingElement (record);
+    return record;
 }
 
-void setWaitingMerge (Song& song, const juce::ValueTree& merging)
+void setWaitingMerge (Song& song, const std::optional<MergingRecord>& merging)
 {
     // The song's own value, its record read as the element holds it, outside the history whatever step is open. Only for a
     // song whose history holds no step to undo or redo: the merge waiting is a field of a plain area's value (SongOwnArea.h:
     // songOwn), whose Undo and Redo put back the whole value their step held, so that an Undo of a step before this call (or a
     // Redo of one undone) would put back a song without the merge set here (ValueArea.h: setOutsideHistory()).
-    jassert (! merging.isValid() || merging.hasType (schema::MERGING));
     jassert (! song.getHistory().canUndo() && ! song.getHistory().canRedo());
     const Song::OutsideHistory outside (song);
     auto own = getSongOwn (song);
-    own.merging = merging.isValid() ? std::optional (readMergingRecord (merging)) : std::nullopt;
+    own.merging = merging;
     setSongOwn (song, std::move (own));
 }
 
@@ -432,54 +410,72 @@ VersionHistory::Merge findMergeAgain (const VersionStore& store, const std::map<
     merge.beforePiece = state.before;
 
     // The song before it, whatever else can be read, for Abort Merge: a whole song, never a piece of another kind (a
-    // track's) named here, which would make Abort Merge empty the song.
-    if (auto before = store.readSong (state.before); before.hasType (schema::PHAZITE))
-        merge.before = std::move (before);
+    // track's) named here, which would make Abort Merge empty the song (VersionStore.h: readSongInPart(), none for one).
+    // Written for the merge too, the side a choice reads of it (AreaClashes.h: MergeSides).
+    if (auto before = store.readSongInPart (state.before))
+    {
+        merge.beforeState = std::move (before->state);
+        merge.written.ours = writeElementTree (*merge.beforeState);
+    }
 
     // The parting's and the other line's, translated as they were, each a whole song holding each ID once.
     const auto merged = versions.find (state.version);
 
-    if (! merge.before.isValid() || merged == versions.end() || versions.count (state.head) == 0)
+    if (! merge.beforeState.has_value() || merged == versions.end() || versions.count (state.head) == 0)
         return merge;
 
+    // Each read as the store reads it whole (VersionStore::readSong(): its MERGING too, which is no part of a commit's song,
+    // taken out), written for the merge and translated there; the parting the empty song element (an empty PHAZITE) where the
+    // lines share no version, none where it can't be read.
     const auto parted = findMergeBase (versions, state.head, state.version);
     const auto partedFound = versions.find (parted);
-    merge.base = parted.isEmpty()                ? juce::ValueTree (schema::PHAZITE)
-                 : partedFound != versions.end() ? store.readSong (partedFound->second.song)
-                                                 : juce::ValueTree();
-    merge.theirs = store.readSong (merged->second.song, &merge.theirParameters);
+    const auto readWritten = [&store] (const juce::String& piece, PluginParameterValues* parameters)
+    {
+        auto read = store.readSongInPart (piece, parameters);
+
+        if (! read.has_value())
+            return ElementTree();
+
+        read->state.songOwn.merging.reset();
+        return writeElementTree (read->state);
+    };
+
+    auto base = parted.isEmpty()                ? ElementTree (schema::PHAZITE)
+                : partedFound != versions.end() ? readWritten (partedFound->second.song, nullptr)
+                                                : ElementTree();
+    auto theirs = readWritten (merged->second.song, &merge.theirParameters);
 
     // The other line's own merges of what this line holds too, taken into the parting's numbering first, then both songs into
     // this line's, as the merge was (crossRenumbering(), findTranslation()).
-    translateIDs (merge.theirs, state.crossed);
+    if (theirs.isValid())
+        translateIDs (theirs, state.crossed);
+
     merge.theirParameters = translateKnobs (std::move (merge.theirParameters), state.crossed);
 
-    for (auto* song : { &merge.base, &merge.theirs })
-    {
-        song->removeChild (song->getChildWithName (schema::MERGING), nullptr); // no part of a commit's song
-        translateIDs (*song, merge.translation);
-    }
+    for (const auto& song : { base, theirs })
+        if (song.isValid())
+            translateIDs (song, merge.translation);
 
-    if (! merge.base.hasType (schema::PHAZITE) || ! merge.theirs.hasType (schema::PHAZITE) || ! holdsEachIDOnce (merge.base)
-        || ! holdsEachIDOnce (merge.theirs))
-    {
-        merge.base = merge.theirs = {};
+    if (! base.hasType (schema::PHAZITE) || ! theirs.hasType (schema::PHAZITE) || ! holdsEachIDOnce (base) || ! holdsEachIDOnce (theirs))
         return merge;
-    }
 
     merge.theirParameters = translateKnobs (std::move (merge.theirParameters), merge.translation);
 
     // Its clashes and notes, as merging the same three songs gave them when it was taken; the IDs this merge gives anew are
     // of no account here, and none of them reaches the song, which isn't read (findMergeClashes()). The three read as
-    // states here and kept with it (Merge::baseState...), each a version's song as the store reads it, the song before it too;
-    // the parting none where the lines share no version.
-    auto next = juce::jmax (findNextID (merge.before), findNextID (merge.theirs));
-    const MergeTrees trees { merge.base, merge.before, merge.theirs };
-    merge.baseState = parted.isEmpty() ? std::nullopt : std::optional (readSongTree (merge.base));
-    merge.beforeState = readSongTree (merge.before);
-    merge.theirsState = readSongTree (merge.theirs);
+    // states here and kept with it (Merge::baseState...), the song before it too; the parting none where the lines share no
+    // version. Written anew from the states read back where a translation changed them, as the merge writes them.
+    const auto translated = ! state.crossed.empty() || ! merge.translation.empty();
+    merge.baseState = parted.isEmpty() ? std::nullopt : std::optional (readElementTree (base));
+    merge.theirsState = readElementTree (theirs);
+    merge.written.base =
+        translated ? (merge.baseState.has_value() ? writeElementTree (*merge.baseState) : ElementTree (schema::PHAZITE)) : base;
+    merge.written.theirs = translated ? writeElementTree (merge.theirsState) : theirs;
+    auto next = juce::jmax (findNextID (merge.written.ours), findNextID (merge.written.theirs));
     const auto result = findMergeClashes (
-        merge.baseState, merge.beforeState, merge.theirsState, findChanges (merge.base, merge.theirs), [&next] { return next++; }, &trees);
+        merge.baseState, *merge.beforeState, merge.theirsState,
+        findChanges (merge.baseState.has_value() ? *merge.baseState : *getNoSong(), merge.theirsState), [&next] { return next++; },
+        &merge.written);
     merge.clashes = result.clashes;
     merge.notes = result.notes;
     merge.readWhole = true;
@@ -608,19 +604,21 @@ struct VersionsAudio
             if (known == songs.end())
             {
                 std::vector<MissingPiece> missing;
-                const auto kept = store.readSong (named.piece, nullptr, &missing);
+                const auto kept = store.readSongInPart (named.piece, nullptr, &missing);
 
-                if (! kept.hasType (schema::PHAZITE) || ! missing.empty())
+                if (! kept.has_value() || ! missing.empty())
                 {
                     look.unreadable.add (named.what
                                          + " can't be read whole: its pieces haven't all reached this computer, or one is damaged");
                     continue;
                 }
 
-                Song song { findAudioFilePaths (kept), {} };
+                // Its paths as the song whole holds them, written in the file's form here (ElementTree.h), on the look's thread.
+                Song song { findAudioFilePaths (writeElementTree (kept->state)), {} };
 
-                if (const auto waiting = readMergeState (kept.getChildWithName (schema::MERGING)))
-                    song.before = waiting->before;
+                if (kept->state.songOwn.merging.has_value())
+                    if (const auto waiting = readMergeState (*kept->state.songOwn.merging))
+                        song.before = waiting->before;
 
                 known = songs.emplace (named.piece, song).first;
             }
@@ -672,7 +670,7 @@ juce::String getDisplayName (const VersionRecord& version)
     return version.name.isNotEmpty() ? version.name : version.summary;
 }
 
-void nameKnobs (std::vector<MergeClash>& clashes, const juce::ValueTree& ours, const juce::ValueTree& theirs,
+void nameKnobs (std::vector<MergeClash>& clashes, const ElementTree& ours, const ElementTree& theirs,
                 const PluginParameterValues& ourValues, const PluginParameterValues& theirValues)
 {
     for (auto& clash : clashes)
@@ -681,7 +679,7 @@ void nameKnobs (std::vector<MergeClash>& clashes, const juce::ValueTree& ours, c
             continue;
 
         const auto ourDevice = findByPath (ours, clash.path), theirDevice = findByPath (theirs, clash.path);
-        const auto id = readID ((ourDevice.isValid() ? ourDevice : theirDevice)[schema::deviceID]);
+        const auto id = readID ((ourDevice.isValid() ? ourDevice : theirDevice).getValue (schema::deviceID));
         juce::StringArray details;
 
         if (const auto mine = ourValues.find (id), other = theirValues.find (id); mine != ourValues.end() && other != theirValues.end())
@@ -704,8 +702,8 @@ void nameKnobs (std::vector<MergeClash>& clashes, const juce::ValueTree& ours, c
                 details.add (knobs.joinIntoString (", "));
         }
 
-        const auto ourVersion = ourDevice[schema::pluginVersion].toString();
-        const auto theirVersion = theirDevice[schema::pluginVersion].toString();
+        const auto ourVersion = ourDevice.getValue (schema::pluginVersion).toString();
+        const auto theirVersion = theirDevice.getValue (schema::pluginVersion).toString();
 
         if (ourVersion.isNotEmpty() && theirVersion.isNotEmpty() && ourVersion != theirVersion)
             details.add ("version " + ourVersion + " here, " + theirVersion + " there");
@@ -1153,8 +1151,7 @@ struct VersionHistory::Opened
     std::vector<BranchRecord> branches;
     juce::String current;
     std::map<juce::String, VersionRecord> versions, departed;
-    juce::ValueTree head;
-    std::shared_ptr<const SongState> headState; // the same song as a state, where it was read as one
+    std::shared_ptr<const SongState> headState;
     PluginParameterValues parameters;
     std::map<juce::String, MessageEdit> messages;
     std::vector<Snapshot> snapshots;
@@ -1200,7 +1197,7 @@ void VersionHistory::open()
     // Its branches, every version their last ones follow, and the current branch's last version's song; and the merge the
     // song holds, if any, found again here rather than on the message thread.
     run (
-        [shared = store, number = generation, weak = juce::WeakReference<VersionHistory> (this), mergingElement = copyMergeWaiting (song),
+        [shared = store, number = generation, weak = juce::WeakReference<VersionHistory> (this), mergingRecord = getSongOwn (song).merging,
          closingNow = closing, earlier = FinishingHistories::get().getKept (folder), sweepStop = sweepStopped,
          names = readNames (getSongStanding (song)),
          stateNow = readNames (getSongStanding (song)).base.isNotEmpty() ? std::optional<SongState> (getSongState (song)) : std::nullopt]
@@ -1225,7 +1222,7 @@ void VersionHistory::open()
             // Swept (StoreSweep.h): its packs joined into one once there are many, as each is read as the store opens, or
             // once a week while something may have aged out, leaving out what nothing names that is older than 30 days;
             // before anything else here reads or writes it. Given up, the packs as they were, if the history goes meanwhile.
-            const auto swept = sweepStore (*shared, mergingElement, maxPacks,
+            const auto swept = sweepStore (*shared, mergingRecord, maxPacks,
                                            [&closingNow, &sweepStop] { return closingNow->load() || sweepStop->load(); });
 
             // Every computer's record of each branch, and every version their last ones follow; then each branch as this
@@ -1341,22 +1338,14 @@ void VersionHistory::open()
                 held.add (namedBase); // the version the song grew from, on a branch or not
 
             keepReachable (versionsRead, branchesRead, held); // not what deleted branches alone held
-            juce::ValueTree head;
-            std::shared_ptr<const SongState> headState; // the same song as a state, the baseline's values
+            std::shared_ptr<const SongState> headState;       // the baseline's song
             PluginParameterValues parameters;
 
-            // A commit's song read as a state, and written as the tree the baseline holds (as readCommitSong() reads it).
-            const auto readHead = [&shared, &head, &headState] (const juce::String& piece, PluginParameterValues* into)
+            // A commit's song read as a state (as readCommitSong() reads it), which the baseline holds.
+            const auto readHead = [&shared, &headState] (const juce::String& piece, PluginParameterValues* into)
             {
                 auto state = readCommitState (*shared, piece, into);
-                head = {};
-                headState = nullptr;
-
-                if (state.has_value())
-                {
-                    head = writeSongTree (*state);
-                    headState = share (std::move (*state));
-                }
+                headState = state.has_value() ? share (std::move (*state)) : nullptr;
             };
 
             // A current branch that isn't there any more: the first one made.
@@ -1404,7 +1393,7 @@ void VersionHistory::open()
                     if (const auto found = versionsRead.find (namedBase); found != versionsRead.end())
                         readHead (found->second.song, &parameters);
 
-                    if (branchMissing && head.isValid())
+                    if (branchMissing && headState != nullptr)
                     {
                         base = namedBase;
                         baseSaid = missingSaid (true);
@@ -1416,20 +1405,19 @@ void VersionHistory::open()
                     // song read as a state and compared as values with the song's as the history opened.
                     const auto last = versionsRead.find (branch.head);
                     PluginParameterValues lastParameters;
-                    const auto lastState = head.isValid() && stateNow.has_value() && last != versionsRead.end()
+                    const auto lastState = headState != nullptr && stateNow.has_value() && last != versionsRead.end()
                                                    && follows (versionsRead, branch.head, namedBase)
                                                ? readCommitState (*shared, last->second.song, &lastParameters)
                                                : std::nullopt;
 
                     if (lastState.has_value() && findChanges (*lastState, *stateNow).empty())
                     {
-                        head = writeSongTree (*lastState);
                         headState = share (*lastState);
                         parameters = std::move (lastParameters);
                         continue;
                     }
 
-                    if (head.isValid())
+                    if (headState != nullptr)
                     {
                         base = namedBase;
                         continue;
@@ -1447,16 +1435,15 @@ void VersionHistory::open()
                     readHead (found->second.song, &parameters);
                 else if (const auto broken = unreadable.find (branch.id); broken != unreadable.end() && broken->second.readable.isEmpty())
                 {
-                    head = juce::ValueTree (schema::PHAZITE);
-                    headState = nullptr;
+                    headState = getSongOfNothing(); // no version offers a song: the song of nothing
                 }
             }
 
             auto read = std::make_shared<Opened>();
             read->sweepProblem = swept.sure ? juce::String() : swept.why;
 
-            if (const auto mergeState = readMergeState (mergingElement))
-                read->mergeRead.emplace (getMergeKey (mergingElement), findMergeAgain (*shared, versionsRead, *mergeState));
+            if (const auto mergeState = mergingRecord.has_value() ? readMergeState (*mergingRecord) : std::nullopt)
+                read->mergeRead.emplace (getMergeKey (*mergingRecord), findMergeAgain (*shared, versionsRead, *mergeState));
 
             // What left every branch within the last 30 days, by every computer's logs: the lines it left, read, which
             // Recover Lost Versions lists.
@@ -1490,7 +1477,6 @@ void VersionHistory::open()
             read->branches = std::move (branchesRead);
             read->current = current;
             read->versions = std::move (versionsRead);
-            read->head = head;
             read->headState = headState;
             read->parameters = std::move (parameters);
             read->messages = shared->readMessages();
@@ -1531,7 +1517,7 @@ void VersionHistory::opened (int number, Opened read)
     snapshots.assign (read.snapshots.rbegin(), read.snapshots.rend());
     lastSnapshotTime = getVersionsTime();
     currentBranch = read.current;
-    setBaseline (read.head, std::move (read.parameters), song.getDeviceChangesOutsideHistory(), false, read.headState);
+    setBaseline (read.headState, std::move (read.parameters), song.getDeviceChangesOutsideHistory(), false);
 
     // The merge the song holds, as found on the history's thread, its plug-ins' clashes named here.
     if (read.mergeRead.has_value())
@@ -1618,8 +1604,8 @@ const VersionRecord* VersionHistory::findLastVersion() const
     return branch != nullptr ? findVersion (branch->head) : nullptr;
 }
 
-juce::ValueTree VersionHistory::readSong (const juce::String& versionID, PluginParameterValues* parameters,
-                                          std::vector<MissingPiece>* missing) const
+JoinedSong VersionHistory::readSong (const juce::String& versionID, PluginParameterValues* parameters,
+                                     std::vector<MissingPiece>* missing) const
 {
     const auto* version = findVersion (versionID);
 
@@ -1660,19 +1646,28 @@ void VersionHistory::readCommitInBackground (const juce::String& versionID, std:
         Work::reads);
 }
 
-juce::ValueTree VersionHistory::readSongOwn (const juce::String& versionID) const
+std::optional<TempoMapValue> VersionHistory::readTempoMap (const juce::String& versionID) const
 {
     const auto* version = findVersion (versionID);
 
     if (version == nullptr || store == nullptr)
-        return {};
+        return std::nullopt;
 
+    // Its own piece joined alone, the others stand-ins (SongPieces.h: joinSong()), made consistent as a song read in part is.
     std::vector<MissingPiece> others; // what it doesn't read
-    auto read = joinSong (
+    const auto read = joinSong (
         version->song, [this, own = version->song] (const juce::String& name)
         { return name == own ? store->getPieces().read (name) : std::nullopt; }, nullptr, &others, folder.getParentDirectory());
     store->getPieces().closeFiles();
-    return read;
+
+    if (read.whole.has_value())
+        return read.whole->tempoMap;
+
+    if (! read.joined.has_value())
+        return std::nullopt;
+
+    const auto map = NodeView::root (*read.joined).getChildWithName (schema::TEMPOMAP);
+    return map.isValid() ? readHeldTempoMap (map) : makeDefaultTempoMap();
 }
 
 bool VersionHistory::checkHistory (std::function<void()> done)
@@ -2256,7 +2251,7 @@ juce::String VersionHistory::getReadableCommit() const
     return found != unreadableHeads.end() ? found->second.readable : juce::String();
 }
 
-bool VersionHistory::resetToReadable (juce::ValueTree then, PluginParameterValues parameters, std::shared_ptr<const SongState> thenState)
+bool VersionHistory::resetToReadable (std::shared_ptr<const SongState> then, PluginParameterValues parameters)
 {
     followFolder();
 
@@ -2269,7 +2264,7 @@ bool VersionHistory::resetToReadable (juce::ValueTree then, PluginParameterValue
         std::find_if (branches.begin(), branches.end(), [this] (const auto& branch) { return branch.id == currentBranch; });
     const auto entry = unreadableHeads.at (currentBranch);
 
-    if (! then.isValid())
+    if (then == nullptr)
         return false;
 
     auto moved = *current;
@@ -2284,8 +2279,7 @@ bool VersionHistory::resetToReadable (juce::ValueTree then, PluginParameterValue
     *current = moved;
     unreadableHeads.erase (currentBranch);
     forgetSplits(); // the song the splits kept clips of let go
-    moveBase (entry.readable, std::move (then), std::move (parameters), song.getDeviceChangesOutsideHistory(), false,
-              std::move (thenState));
+    moveBase (entry.readable, std::move (then), std::move (parameters), song.getDeviceChangesOutsideHistory(), false);
     writeNames();
     forgetUnreachable();
     adoptLater();
@@ -2436,22 +2430,20 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
 
     run (
         [shared = store, memory = splitMemory, number = generation, taken, parameters, committed, version, branch, mergesAnother,
-         projectFolder = song.getFile().getParentDirectory(), weak = juce::WeakReference<VersionHistory> (this), done, reference = baseline,
+         projectFolder = song.getFile().getParentDirectory(), weak = juce::WeakReference<VersionHistory> (this), done,
          referenceState = baselineState, referenceParameters = baselineParameters, changesAtCopy = countSongChanges(),
          reported = findReported (reportedAtBaseline, song.getDeviceChangesOutsideHistory())]() mutable
         {
             // What it changed, from the state, as its name while it has none of its own: the song as it is, never a list of its
             // changes that may be older than it (Save Version is there while the song may have changes: an edit undone, a
             // discard, the base restored all leave none). Nothing written for no change at all, but where a merge waits.
-            // Compared as values with the baseline's (read into a state here where it was given as a tree).
-            juce::ValueTree copy; // the song whole as a tree, for the baseline (VersionsModel.cpp: Discard Changes, a merge)
+            // Compared as values with the baseline's (no song, the empty state, before the first version: getNoSong()).
             juce::String problem;
             auto ok = true;
 
             if (version.summary.isEmpty())
             {
-                const auto then =
-                    referenceState != nullptr ? referenceState : share (reference.isValid() ? readSongTree (reference) : SongState {});
+                const auto then = referenceState != nullptr ? referenceState : getNoSong();
                 const auto changed = findChanges (*then, taken, { &referenceParameters, &parameters, &reported });
                 version.summary = summarise (changed);
 
@@ -2465,8 +2457,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
             if (ok)
             {
                 const auto pieces = splitSong (taken, parameters, memory.get()); // cut from its state, what didn't change kept
-                copy = writeSongTree (taken);
-                version.files = shared->hashFiles (findAudioFilePaths (copy), projectFolder);
+                version.files = shared->hashFiles (findAudioFilePaths (writeElementTree (taken)), projectFolder);
                 version.id = shared->writeVersion (version, pieces, &problem);
                 version.song = pieces.song;
                 ok = version.id.isNotEmpty();
@@ -2485,8 +2476,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
             shared->getPieces().closeFiles();
 
             juce::MessageManager::callAsync (
-                [weak, number, ok, version, branch, copy, copied = share (taken), parameters, committed, done, problem,
-                 changesAtCopy]() mutable
+                [weak, number, ok, version, branch, copied = share (taken), parameters, committed, done, problem, changesAtCopy]() mutable
                 {
                     if (auto* self = weak.get())
                     {
@@ -2495,8 +2485,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
                                             : problem.isNotEmpty()
                                                 ? problem
                                                 : juce::String ("Phazite couldn't write the version into the project's Versions folder.");
-                        self->saved (number, ok, version, branch, copy, copied, std::move (parameters), std::move (committed),
-                                     changesAtCopy);
+                        self->saved (number, ok, version, branch, copied, std::move (parameters), std::move (committed), changesAtCopy);
                     }
 
                     if (done != nullptr)
@@ -2526,7 +2515,7 @@ juce::String VersionHistory::summariseNextCommit()
     return summarise (getChanges());
 }
 
-void VersionHistory::saved (int number, bool ok, const VersionRecord& version, const BranchRecord& branch, const juce::ValueTree& copy,
+void VersionHistory::saved (int number, bool ok, const VersionRecord& version, const BranchRecord& branch,
                             std::shared_ptr<const SongState> copied, PluginParameterValues parameters, ReportCounts committed,
                             juce::int64 changesAtCopy)
 {
@@ -2552,7 +2541,6 @@ void VersionHistory::saved (int number, bool ok, const VersionRecord& version, c
 
     mergeDirty = true;
     comparedVersion.clear(); // the changes since the new version
-    comparedSong = {};
     comparedState = nullptr;
 
     // A/B hears the new commit as B from now on, unless another commit is being heard (getCompareVersion()).
@@ -2581,7 +2569,7 @@ void VersionHistory::saved (int number, bool ok, const VersionRecord& version, c
 
     // The song grows from the version saved now, on its branch, as it says from here on (into its file as well); its changes
     // since are none, known at once, where it didn't change since it was copied.
-    moveBase (version.id, copy, std::move (parameters), std::move (committed), countSongChanges() == changesAtCopy, std::move (copied));
+    moveBase (version.id, std::move (copied), std::move (parameters), std::move (committed), countSongChanges() == changesAtCopy);
     previousBaseline = {};
     snapshotOnFirstChanges = false; // the song as it opened is the version saved now, or changed since: no "As opened" of it
     writeNames();
@@ -2637,7 +2625,7 @@ void VersionHistory::keepFound (const juce::String& key, Merge merge) const
 {
     // Its plug-ins' clashes named here, on the message thread; and a few kept.
     if (merge.readWhole)
-        nameKnobs (merge.clashes, merge.before, merge.theirs, readPluginParameters(), merge.theirParameters);
+        nameKnobs (merge.clashes, merge.written.ours, merge.written.theirs, readPluginParameters(), merge.theirParameters);
 
     constexpr size_t mostKept = 4;
 
@@ -2731,7 +2719,7 @@ void VersionHistory::findMerging() const
     }
 
     // Found where the history has it; else read on the history's thread, waiting meanwhile, its conflicts not shown yet.
-    const auto key = getMergeKey (writeMergingElement (*record));
+    const auto key = getMergeKey (*record);
     Merge merge;
 
     if (const auto found = mergesFound.find (key); found != mergesFound.end())
@@ -2778,14 +2766,14 @@ void VersionHistory::findMerging() const
 
     if (problem.isEmpty() && merge.reading)
         problem = "Reading the merge of " + name + " from the Versions folder...";
-    else if (problem.isEmpty() && ! merge.before.isValid())
+    else if (problem.isEmpty() && ! merge.beforeState.has_value())
         problem = "Phazite can't read the song as it was before the merge of " + name
                   + " from the Versions folder: it is no longer kept, or it is damaged. Cancel Merge makes the song the branch's "
                     "last version instead.";
     else if (problem.isEmpty() && ! merge.readWhole)
         problem = "Phazite can't read all of the merge of " + name + " from the Versions folder: its conflicts aren't shown, and "
-                  + (merge.before.isValid() ? juce::String ("Cancel Merge makes the song what it was before it.")
-                                            : juce::String ("Cancel Merge makes the song the branch's last version."));
+                  + (merge.beforeState.has_value() ? juce::String ("Cancel Merge makes the song what it was before it.")
+                                                   : juce::String ("Cancel Merge makes the song the branch's last version."));
     else if (problem.isEmpty() && baseVersion != said->head)
         problem = "This song moved on since the merge of " + name
                   + " was taken (a version saved since, after the merge's Undo): its version will follow the song's last "
@@ -2795,7 +2783,7 @@ void VersionHistory::findMerging() const
     merging = std::move (merge);
 }
 
-juce::ValueTree VersionHistory::keepMerge (const Merge& merge, std::vector<int> chosen)
+std::optional<MergingRecord> VersionHistory::keepMerge (const Merge& merge, std::vector<int> chosen)
 {
     followFolder();
 
@@ -2804,27 +2792,30 @@ juce::ValueTree VersionHistory::keepMerge (const Merge& merge, std::vector<int> 
     jassert (! song.isShowingOther());
 
     if (store == nullptr || song.isShowingOther())
-        return {};
+        return std::nullopt;
 
     // The song before it, in the store now, so that the song (and every file it is saved into) names a piece the store has.
     auto kept = merge;
 
     if (kept.beforePiece.isEmpty())
     {
-        const auto pieces = splitSong (merge.before);
+        if (! merge.beforeState.has_value())
+            return std::nullopt;
+
+        const auto pieces = splitSong (*merge.beforeState);
 
         if (! store->writeSong (pieces))
-            return {};
+            return std::nullopt;
 
         kept.beforePiece = pieces.song;
     }
 
     kept.readWhole = true;
-    const auto element = writeMergeState (
+    const auto record = writeMergeState (
         { kept.version, kept.head, kept.beforePiece, std::move (chosen), kept.renumbered, kept.translation, kept.crossed });
-    mergesFound.insert_or_assign (getMergeKey (element), std::move (kept));
+    mergesFound.insert_or_assign (getMergeKey (record), std::move (kept));
     mergeDirty = true; // its copy made this computer's own once the merge is in the song (VersionsModel.cpp: takeMergeIn())
-    return element;
+    return record;
 }
 
 bool VersionHistory::holdsMergeElement() const
@@ -2873,8 +2864,9 @@ juce::String VersionHistory::findMergeLeftOn (const BranchRecord& branch) const
     juce::String version;
 
     if (const auto block = store->getPieces().read (branch.working))
-        if (const auto left = readMergeState (readElement (*block).getChildWithName (schema::MERGING)))
-            version = left->version;
+        if (const auto record = readPieceMerging (*block))
+            if (const auto left = readMergeState (*record))
+                version = left->version;
 
     store->getPieces().closeFiles();
     mergesLeft.emplace (branch.working, version);
@@ -2956,11 +2948,10 @@ PluginParameterValues VersionHistory::readBaseKnobs (const std::set<std::uint64_
 }
 
 //==============================================================================
-void VersionHistory::setBaseline (juce::ValueTree baselineSong, PluginParameterValues parameters, ReportCounts reported, bool songIsIt,
-                                  std::shared_ptr<const SongState> songState)
+void VersionHistory::setBaseline (std::shared_ptr<const SongState> baselineSong, PluginParameterValues parameters, ReportCounts reported,
+                                  bool songIsIt)
 {
-    baseline = std::move (baselineSong);
-    baselineState = baseline.isValid() ? std::move (songState) : nullptr;
+    baselineState = std::move (baselineSong);
     baselineParameters = std::move (parameters);
     reportedAtBaseline = std::move (reported);
     baselineChanged (songIsIt);
@@ -2991,12 +2982,9 @@ void VersionHistory::baselineChanged (bool songIsIt)
     // no changes since a version saved at once).
     markHeard();
 
-    // Compared again with the song from here on, in the background: at once known to be none, where the song is it. As a
-    // state where it is one; else its tree, read into one on the history's thread.
+    // Compared again with the song from here on, in the background: at once known to be none, where the song is it.
     if (baselineState != nullptr)
         sinceBase.setReference (baselineState, baselineParameters, true, songIsIt);
-    else if (baseline.isValid())
-        sinceBase.setReference (baseline, baselineParameters, true, songIsIt);
     else
         sinceBase.clear();
 
@@ -3021,7 +3009,7 @@ const std::vector<SongChange>& VersionHistory::getChanges()
     takeChangesOutsideHistory();
     takePluginsJoined();
 
-    if (! hasRead || ! baseline.isValid())
+    if (! hasRead || baselineState == nullptr)
         return none;
 
     // The last list worked out; a round asked for if the song changed since, which tells the listeners once it is in.
@@ -3045,7 +3033,7 @@ bool VersionHistory::mayHaveChanges()
     if (shown.has_value())
         return shown->mayHaveChanges;
 
-    return hasChanges() || (hasRead && baseline.isValid() && (isHeardWaiting() || ! sinceBase.isUpToDate()));
+    return hasChanges() || (hasRead && baselineState != nullptr && (isHeardWaiting() || ! sinceBase.isUpToDate()));
 }
 
 void VersionHistory::askForChanges()
@@ -3557,8 +3545,8 @@ void VersionHistory::readBounces()
     tellNow();
 }
 
-void VersionHistory::compareWith (const juce::String& versionID, juce::ValueTree read, PluginParameterValues readParameters,
-                                  std::shared_ptr<const SongState> readState)
+void VersionHistory::compareWith (const juce::String& versionID, std::shared_ptr<const SongState> read,
+                                  PluginParameterValues readParameters)
 {
     // The version the song grew from is the changes' own; another is read once, to list what differs from it while the song
     // changes.
@@ -3570,18 +3558,14 @@ void VersionHistory::compareWith (const juce::String& versionID, juce::ValueTree
 
     comparedVersion = other;
     comparedParameters = other.isNotEmpty() ? std::move (readParameters) : PluginParameterValues();
-    comparedSong = other.isNotEmpty() ? read : juce::ValueTree();
-    comparedState = other.isNotEmpty() && comparedSong.isValid() ? std::move (readState) : nullptr;
+    comparedState = other.isNotEmpty() ? std::move (read) : nullptr;
 
-    if (other.isNotEmpty() && ! comparedSong.isValid())
+    if (other.isNotEmpty() && comparedState == nullptr)
         comparedVersion.clear(); // it can't be read
 
-    // Worked out on the history's thread, every plug-in whose settings differ counting (its version knows no report): from its
-    // state where it was read as one, else from its tree, read into one there.
-    if (comparedVersion.isNotEmpty() && comparedState != nullptr)
+    // Worked out on the history's thread, every plug-in whose settings differ counting (its version knows no report).
+    if (comparedVersion.isNotEmpty())
         againstCompared.setReference (comparedState, comparedParameters, false);
-    else if (comparedVersion.isNotEmpty())
-        againstCompared.setReference (comparedSong, comparedParameters, false);
     else
         againstCompared.clear();
 
@@ -3591,21 +3575,12 @@ void VersionHistory::compareWith (const juce::String& versionID, juce::ValueTree
 
 std::shared_ptr<const SongState> VersionHistory::getComparedState() const
 {
-    const auto& state = comparedVersion.isEmpty() ? baselineState : comparedState;
-
-    if (state != nullptr)
-        return state;
-
-    const auto& tree = getComparedSong();
-    return tree.isValid() ? std::make_shared<const SongState> (readSongTree (tree)) : nullptr;
+    return comparedVersion.isEmpty() ? baselineState : comparedState;
 }
 
 std::shared_ptr<const SongState> VersionHistory::getLastVersionState() const
 {
-    if (baselineState != nullptr)
-        return baselineState;
-
-    return baseline.isValid() ? std::make_shared<const SongState> (readSongTree (baseline)) : nullptr;
+    return baselineState;
 }
 
 const std::vector<SongChange>& VersionHistory::getListedChanges()
@@ -3917,14 +3892,13 @@ juce::String VersionHistory::branchFromShown()
     preview.reset();
     previousBaseline = {};
     forgetSplits(); // the song the splits kept clips of let go
-    // Its song kept as a state as it opened; the baseline's tree written from it.
-    moveBase (version->id, writeSongTree (*then->song), then->parameters, song.getDeviceChangesOutsideHistory(), true, then->song);
+    // Its song kept as a state as it opened, the baseline.
+    moveBase (version->id, then->song, then->parameters, song.getDeviceChangesOutsideHistory(), true);
     previousBaseline = {};
     writeNames();
     mergeDirty = true;
     getMerging();
     comparedVersion.clear();
-    comparedSong = {};
     comparedState = nullptr;
     selectedChange.reset();
     adoptLater();
@@ -4113,18 +4087,11 @@ VersionHistory::SwitchRead VersionHistory::readSwitch (VersionStore& from, const
     SwitchRead read;
     keepLeftIn (from, plan, read);
 
-    // A commit's song read as a state, and written as the tree the baseline holds (as readCommitSong() reads it).
+    // A commit's song read as a state (as readCommitSong() reads it), which the baseline holds.
     const auto readLast = [&from, &read] (const juce::String& piece)
     {
         auto state = readCommitState (from, piece, &read.lastParameters);
-        read.last = {};
-        read.lastState = nullptr;
-
-        if (state.has_value())
-        {
-            read.last = writeSongTree (*state);
-            read.lastState = share (std::move (*state));
-        }
+        read.lastState = state.has_value() ? share (std::move (*state)) : nullptr;
     };
 
     // The song left there, and the version it grew from as its names say (Schema.h: versionsBranch, versionsBase), where
@@ -4145,7 +4112,7 @@ VersionHistory::SwitchRead VersionHistory::readSwitch (VersionStore& from, const
             {
                 readLast (record->song);
 
-                if (read.last.isValid())
+                if (read.lastState != nullptr)
                 {
                     read.base = names.base;
                     read.baseRecord = std::move (record);
@@ -4159,7 +4126,7 @@ VersionHistory::SwitchRead VersionHistory::readSwitch (VersionStore& from, const
     }
 
     // Else its last commit's song, read once where the two are the same.
-    if (! read.last.isValid() && plan.headPiece.isNotEmpty())
+    if (read.lastState == nullptr && plan.headPiece.isNotEmpty())
         readLast (plan.headPiece);
 
     if (plan.otherIsHead && read.lastState != nullptr)
@@ -4271,14 +4238,13 @@ VersionHistory::Taken VersionHistory::finishSwitch (const Switch& plan, SwitchRe
     // Its changes are none, known at once, where the song is the branch's last version as it was read.
     previousBaseline = {};
     forgetSplits(); // the song the splits kept clips of let go
-    moveBase (read.base.isNotEmpty() ? read.base : entered.head, std::move (read.last), std::move (read.lastParameters),
-              song.getDeviceChangesOutsideHistory(), plan.otherIsHead, std::move (read.lastState));
+    moveBase (read.base.isNotEmpty() ? read.base : entered.head, std::move (read.lastState), std::move (read.lastParameters),
+              song.getDeviceChangesOutsideHistory(), plan.otherIsHead);
     previousBaseline = {};
     writeNames();
     mergeDirty = true;
     getMerging();
     comparedVersion.clear();
-    comparedSong = {};
     comparedState = nullptr;
     selectedChange.reset();
 
@@ -4392,7 +4358,7 @@ std::optional<VersionHistory::LeftSong> VersionHistory::hasChangesLeftOn (const 
                 {
                     // Both read as states and compared as values (none for a branch without a commit: an empty song).
                     const auto leftSong = readStoredState (*shared, left);
-                    const auto lastSong = last.isNotEmpty() ? readCommitState (*shared, last) : std::optional<SongState> (SongState {});
+                    const auto lastSong = last.isNotEmpty() ? readCommitState (*shared, last) : std::optional<SongState> (*getNoSong());
                     shared->getPieces().closeFiles();
                     // One that can't be read is said so: what was left there may be anything (found in review).
                     const auto changed = ! leftSong.has_value() || ! lastSong.has_value() ? LeftSong::unreadable
@@ -4429,8 +4395,7 @@ bool VersionHistory::canUndoLastCommit() const
            && last != nullptr && last->id == baseVersion && last->parents.size() == 1 && findVersion (last->parents[0]) != nullptr;
 }
 
-bool VersionHistory::undoLastCommit (juce::ValueTree beforeSong, PluginParameterValues beforeParameters,
-                                     std::shared_ptr<const SongState> beforeState)
+bool VersionHistory::undoLastCommit (std::shared_ptr<const SongState> beforeSong, PluginParameterValues beforeParameters)
 {
     followFolder();
 
@@ -4440,7 +4405,7 @@ bool VersionHistory::undoLastCommit (juce::ValueTree beforeSong, PluginParameter
     const auto undone = *findLastVersion();
     const auto& before = undone.parents[0];
 
-    if (! beforeSong.isValid())
+    if (beforeSong == nullptr)
         return false;
 
     // The branch at the commit before, on this computer's record, and its log says why.
@@ -4464,7 +4429,8 @@ bool VersionHistory::undoLastCommit (juce::ValueTree beforeSong, PluginParameter
     // The song stays as it is, and the changes are from the version before, so that what the undone version recorded shows
     // in them again. A plug-in whose stored settings differ between the two versions counts as changed, as it did in the
     // version (its count of the changes it said it made is taken back one).
-    const auto statesThen = getPluginStates (beforeSong), statesUndone = getPluginStates (baseline);
+    const auto statesThen = getPluginStates (*beforeSong);
+    const auto statesUndone = baselineState != nullptr ? getPluginStates (*baselineState) : std::map<std::uint64_t, PluginBytes>();
     auto reported = reportedAtBaseline;
 
     for (const auto& [device, undoneState] : statesUndone)
@@ -4472,7 +4438,7 @@ bool VersionHistory::undoLastCommit (juce::ValueTree beforeSong, PluginParameter
             --reported[device];
 
     forgetSplits(); // the song the splits kept clips of let go
-    moveBase (before, std::move (beforeSong), std::move (beforeParameters), std::move (reported), false, std::move (beforeState));
+    moveBase (before, std::move (beforeSong), std::move (beforeParameters), std::move (reported), false);
     previousBaseline = {};
     writeNames();
 
@@ -4520,7 +4486,7 @@ const std::vector<SongChange>& VersionHistory::getVersionChanges (const juce::St
             {
                 // Both read as states and compared as values (the first from an empty song).
                 PluginParameterValues before, after;
-                const auto then = first                    ? std::optional<SongState> (SongState {})
+                const auto then = first                    ? std::optional<SongState> (*getNoSong())
                                   : thenPiece.isNotEmpty() ? readCommitState (*shared, thenPiece, &before)
                                                            : std::nullopt;
                 const auto now = readCommitState (*shared, nowPiece, &after);
@@ -4586,13 +4552,12 @@ void VersionHistory::takeSnapshot (const juce::String& reason)
 
     run (
         [shared = store, memory = splitMemory, number = generation, taken = getSongState (song), parameters = readPluginParameters(),
-         branch = currentBranch, time = stampNow(), reason, weak = juce::WeakReference<VersionHistory> (this), reference = baseline,
+         branch = currentBranch, time = stampNow(), reason, weak = juce::WeakReference<VersionHistory> (this),
          referenceState = baselineState]() mutable
         {
             // Only while the song differs from the version it grew from (its changes, worked out in the background, may not
             // have been in as it was asked for), and from the snapshot before it; thinned as it grows. Compared as values.
-            const auto differs = ! reference.isValid()
-                                 || ! findChanges (referenceState != nullptr ? *referenceState : readSongTree (reference), taken).empty();
+            const auto differs = referenceState == nullptr || ! findChanges (*referenceState, taken).empty();
             const auto pieces = splitSong (taken, parameters, memory.get()); // cut from its state, what didn't change kept
             // Thinned by the keeping time (VersionStore::getKeepingTime()), as the sweep keeps them: a clock set ahead
             // thins away no more than a week's worth.
@@ -4629,7 +4594,7 @@ void VersionHistory::snapshotTaken (int number, std::vector<Snapshot> oldestFirs
     tellNow();
 }
 
-juce::ValueTree VersionHistory::readSnapshot (juce::int64 time) const
+JoinedSong VersionHistory::readSnapshot (juce::int64 time) const
 {
     if (store == nullptr)
         return {};
@@ -4717,7 +4682,6 @@ void VersionHistory::forgetUnreachable()
     if (comparedVersion.isNotEmpty() && findVersion (comparedVersion) == nullptr)
     {
         comparedVersion.clear();
-        comparedSong = {};
         comparedState = nullptr;
     }
 }
@@ -4800,20 +4764,6 @@ std::vector<RenumberedID> findRenumbering (const std::map<juce::String, VersionR
 
 //==============================================================================
 // The song tied to its version (VersionHistory.h).
-VersionHistory::Names VersionHistory::readNames (const juce::ValueTree& songState)
-{
-    // As anyone may have written them: an id of its form, or none.
-    Names names;
-
-    if (const auto branch = songState[schema::versionsBranch].toString(); schema::isVersionsID (branch, schema::versionsBranchDigits))
-        names.branch = branch;
-
-    if (const auto base = songState[schema::versionsBase].toString(); schema::isVersionsID (base, schema::versionsBaseDigits))
-        names.base = base;
-
-    return names;
-}
-
 VersionHistory::Names VersionHistory::readNames (const SongStanding& standing)
 {
     // As the song holds them (SongOwnValue.h: readHeldSongStanding()): each an id of its form, or none, already.
@@ -4916,16 +4866,16 @@ juce::String VersionHistory::whyNotSaveOnBranch() const
              "(or Create Branch, which goes on from the version the song grew from).";
 }
 
-void VersionHistory::moveBase (const juce::String& version, juce::ValueTree songThen, PluginParameterValues parameters,
-                               ReportCounts reported, bool songIsIt, std::shared_ptr<const SongState> songState)
+void VersionHistory::moveBase (const juce::String& version, std::shared_ptr<const SongState> songThen, PluginParameterValues parameters,
+                               ReportCounts reported, bool songIsIt)
 {
     // The one it was kept, for an Undo that brings it back (followNamesOfSong()).
-    if (version != baseVersion && baseline.isValid())
-        previousBaseline = { baseVersion, baseline, baselineState, baselineParameters };
+    if (version != baseVersion && baselineState != nullptr)
+        previousBaseline = { baseVersion, baselineState, baselineParameters };
 
     baseVersion = version;
     baseProblem.clear();
-    setBaseline (std::move (songThen), std::move (parameters), std::move (reported), songIsIt, std::move (songState));
+    setBaseline (std::move (songThen), std::move (parameters), std::move (reported), songIsIt);
 }
 
 void VersionHistory::forgetSplits()
@@ -4957,10 +4907,10 @@ void VersionHistory::followNamesOfSong()
     const auto* last = findLastVersion();
     const auto mayBeLast = last != nullptr && last->id != names.base && follows (versions, last->id, names.base);
 
-    if (previousBaseline.version == names.base && previousBaseline.song.isValid() && ! mayBeLast)
+    if (previousBaseline.version == names.base && previousBaseline.state != nullptr && ! mayBeLast)
     {
         auto kept = std::exchange (previousBaseline, {});
-        moveBase (kept.version, kept.song, std::move (kept.parameters), song.getDeviceChangesOutsideHistory(), false, kept.state);
+        moveBase (kept.version, kept.state, std::move (kept.parameters), song.getDeviceChangesOutsideHistory(), false);
         tellNow();
         return;
     }
@@ -4998,11 +4948,10 @@ void VersionHistory::followNamesOfSong()
             }
 
             shared->getPieces().closeFiles();
-            const auto then = thenState.has_value() ? writeSongTree (*thenState) : juce::ValueTree();
             const auto kept = thenState.has_value() ? share (std::move (*thenState)) : nullptr;
 
             juce::MessageManager::callAsync (
-                [weak, number, read, base, took, then, kept, parameters, baseWhole]() mutable
+                [weak, number, read, base, took, kept, parameters, baseWhole]() mutable
                 {
                     auto* self = weak.get();
 
@@ -5011,9 +4960,9 @@ void VersionHistory::followNamesOfSong()
 
                     --self->pendingJobs;
 
-                    if (number == self->generation && read == self->baseReads && base == self->baseVersion && then.isValid())
+                    if (number == self->generation && read == self->baseReads && base == self->baseVersion && kept != nullptr)
                     {
-                        self->setBaseline (then, std::move (parameters), self->song.getDeviceChangesOutsideHistory(), false, kept);
+                        self->setBaseline (kept, std::move (parameters), self->song.getDeviceChangesOutsideHistory(), false);
 
                         if (took != base)
                         {
@@ -5066,11 +5015,10 @@ void VersionHistory::healToLast()
             const auto lastState = readCommitState (*shared, piece, &parameters);
             shared->getPieces().closeFiles();
             const auto same = lastState.has_value() && findChanges (*lastState, taken).empty();
-            const auto lastSong = same ? writeSongTree (*lastState) : juce::ValueTree();
             const auto kept = same ? share (*lastState) : nullptr;
 
             juce::MessageManager::callAsync (
-                [weak, number, id, changes, same, lastSong, kept, parameters]() mutable
+                [weak, number, id, changes, same, kept, parameters]() mutable
                 {
                     auto* self = weak.get();
 
@@ -5083,7 +5031,7 @@ void VersionHistory::healToLast()
                     if (number == self->generation && same && self->countSongChanges() == changes && self->isBehind() && lastNow != nullptr
                         && lastNow->id == id)
                     {
-                        self->moveBase (id, lastSong, std::move (parameters), self->song.getDeviceChangesOutsideHistory(), true, kept);
+                        self->moveBase (id, kept, std::move (parameters), self->song.getDeviceChangesOutsideHistory(), true);
                         self->writeNames();
                         self->tellNow();
                     }
@@ -5092,16 +5040,16 @@ void VersionHistory::healToLast()
         Work::reads);
 }
 
-bool VersionHistory::takeBaseFrom (const juce::String& versionID, const juce::ValueTree& versionSong, PluginParameterValues parameters,
-                                   std::shared_ptr<const SongState> versionState)
+bool VersionHistory::takeBaseFrom (const juce::String& versionID, std::shared_ptr<const SongState> versionSong,
+                                   PluginParameterValues parameters)
 {
     const auto* last = findLastVersion();
 
-    if (! hasRead || last == nullptr || last->id != versionID || ! isBehind() || ! versionSong.isValid())
+    if (! hasRead || last == nullptr || last->id != versionID || ! isBehind() || versionSong == nullptr)
         return false;
 
     forgetSplits(); // the song the splits kept clips of let go
-    moveBase (versionID, versionSong, std::move (parameters), song.getDeviceChangesOutsideHistory(), false, std::move (versionState));
+    moveBase (versionID, std::move (versionSong), std::move (parameters), song.getDeviceChangesOutsideHistory(), false);
     tellNow();
     return true;
 }
@@ -5266,13 +5214,14 @@ namespace
 {
     // The IDs a song holds as a merge's records key them (SongMerge.h: RenumberedID): an item's by no group, a note's by its
     // clip's group ("link 12", "clip 66"), as the song is numbered.
-    std::set<std::pair<juce::String, std::uint64_t>> collectRecordedIDs (const juce::ValueTree& song)
+    std::set<std::pair<juce::String, std::uint64_t>> collectRecordedIDs (const ElementTree& song)
     {
         std::set<std::pair<juce::String, std::uint64_t>> held;
-        const std::function<void (const juce::ValueTree&)> collect = [&held, &collect] (const juce::ValueTree& element)
+        const std::function<void (const ElementTree&)> collect = [&held, &collect] (const ElementTree& element)
         {
             for (int i = 0; i < element.getNumProperties(); ++i)
-                if (const auto name = element.getPropertyName (i); ! element.hasType (schema::NOTE) && schema::holdsID (element, name))
+                if (const auto name = element.getPropertyName (i);
+                    ! element.hasType (schema::NOTE) && schema::holdsID (element.getType(), name))
                     held.insert ({ {}, readID (element[name]) });
 
             if (element.hasType (schema::CLIP))
@@ -5306,8 +5255,8 @@ namespace
 
 std::vector<RenumberedID> crossRenumbering (const std::vector<RenumberedID>& theirMerges, const std::vector<RenumberedID>& ourMerges,
                                             const std::vector<RenumberedID>& theirMergesAtParting,
-                                            const std::vector<RenumberedID>& ourMergesAtParting, const juce::ValueTree& base,
-                                            const juce::ValueTree& theirSong, const std::function<std::uint64_t()>& makeID)
+                                            const std::vector<RenumberedID>& ourMergesAtParting, const ElementTree& base,
+                                            const ElementTree& theirSong, const std::function<std::uint64_t()>& makeID)
 {
     using IDKey = std::pair<juce::String, std::uint64_t>;
     const auto held = collectRecordedIDs (theirSong), inBase = collectRecordedIDs (base);

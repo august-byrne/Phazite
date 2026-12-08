@@ -58,7 +58,6 @@ namespace
 struct ChangesWorker::State
 {
     std::shared_ptr<const SongState> reference; // the version's song, never changed
-    juce::ValueTree referenceTree;              // as it was given, where it was a tree: read into reference as it is indexed
     PluginParameterValues referenceParameters;
     bool knownTheSame = false; // the song was the reference as it was given
     bool indexed = false;
@@ -80,11 +79,6 @@ struct ChangesWorker::State
     {
         if (std::exchange (indexed, true))
             return;
-
-        if (reference == nullptr)
-            reference = std::make_shared<const SongState> (referenceTree.isValid() ? readSongTree (referenceTree) : SongState {});
-
-        referenceTree = {};
 
         for (const auto& entry : reference->tracks.tracks)
             automatableBefore[entry.first] = getAutomatableIDs (*reference, TrackID::fromRaw (entry.first));
@@ -127,14 +121,7 @@ void ChangesWorker::setReference (std::shared_ptr<const SongState> song, PluginP
                                   bool knownTheSame)
 {
     auto next = std::make_shared<State>();
-    next->reference = song != nullptr ? std::move (song) : std::make_shared<const SongState>();
-    begin (std::move (next), std::move (parameters), withReported, knownTheSame);
-}
-
-void ChangesWorker::setReference (const juce::ValueTree& song, PluginParameterValues parameters, bool withReported, bool knownTheSame)
-{
-    auto next = std::make_shared<State>();
-    next->referenceTree = song;
+    next->reference = song != nullptr ? std::move (song) : getNoSong();
     begin (std::move (next), std::move (parameters), withReported, knownTheSame);
 }
 

@@ -17,12 +17,14 @@
 // on a track or the master chosen through the tracks' setters, and those refused.
 //   phazite_tests.exe --source-file=*TracksVersionsTests*
 #include "ApplyFromTree.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/drums/DrumSampler.h"
@@ -638,7 +640,7 @@ TEST_CASE ("A merge's clash on a track's or the master's own field is chosen thr
     elsewhere.insert (1, "TRACK:" + juce::String ((juce::int64) track.getRaw()));
     phazite::MergeClash noMaster;
     noMaster.path = masterPath;
-    noMaster.baseElement = whole.getChildWithName (schema::MASTER);
+    noMaster.baseElement = phazite::test::toElementTree (whole.getChildWithName (schema::MASTER));
     noMaster.oursElement = noMaster.baseElement;
 
     for (const auto& [what, clash] : std::vector<std::pair<juce::String, phazite::MergeClash>> {
@@ -667,9 +669,9 @@ TEST_CASE ("A merge's clash on a track's or the master's own field is chosen thr
 
     phazite::MergeClash wholeTrack;
     wholeTrack.path = trackPath;
-    wholeTrack.baseElement = phazite::test::findTrackIn (whole, track);
+    wholeTrack.baseElement = phazite::test::toElementTree (phazite::test::findTrackIn (whole, track));
     wholeTrack.oursElement = wholeTrack.baseElement;
-    wholeTrack.theirsElement = theirs;
+    wholeTrack.theirsElement = phazite::test::toElementTree (theirs);
     CHECK (choose ("Whole Track", wholeTrack, 2) == phazite::AreaChoice::chosen);
     CHECK (phazite::getTrackName (song, track) == "Whole");
     CHECK (phazite::getClips (song, track).empty());

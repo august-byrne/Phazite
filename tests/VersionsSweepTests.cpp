@@ -12,10 +12,12 @@
 #include "TestSong.h"
 #include "TestSongOwn.h"
 #include "TestSongTrees.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongText.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/project/internal/Project.h"
@@ -26,6 +28,7 @@
 #include "model/versions/internal/VersionStore.h"
 
 #include <algorithm>
+#include <optional>
 #include <thread>
 
 namespace
@@ -97,7 +100,9 @@ struct Store
 
     phazite::Sweep sweep (const juce::ValueTree& merging = {}, phazite::VersionStore* which = nullptr)
     {
-        return phazite::sweepStore (which != nullptr ? *which : *store, merging, 50, [] { return false; }, true);
+        return phazite::sweepStore (
+            which != nullptr ? *which : *store, merging.isValid() ? std::optional (phazite::readMergingRecord (merging)) : std::nullopt, 50,
+            [] { return false; }, true);
     }
 
     // Days passing, the store swept once a week of them and at their end: what the last sweep did.
@@ -128,10 +133,10 @@ struct Store
     static bool readsVersionIn (const phazite::VersionStore& from, const juce::String& id)
     {
         const auto version = from.readVersion (id);
-        return version.has_value() && from.readSong (version->song).isValid();
+        return version.has_value() && phazite::test::toTree (from.readSong (version->song)).isValid();
     }
 
-    bool readsSong (const juce::String& piece) const { return store->readSong (piece).isValid(); }
+    bool readsSong (const juce::String& piece) const { return phazite::test::toTree (store->readSong (piece)).isValid(); }
     bool holds (const juce::String& piece) const { return store->getPieces().has (piece); }
 };
 

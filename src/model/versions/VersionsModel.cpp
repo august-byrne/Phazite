@@ -105,13 +105,12 @@ namespace
         PluginParameterValues parameters;
         std::vector<MissingPiece> missing;
         bool idsGivenAnew = false; // it held an ID twice, which the checks gave anew as it was read
-        juce::ValueTree song;      // the same song as the tree the baseline holds, for Kept::asBaseline alone
     };
 
     enum class Kept
     {
         asCommit,
-        asBaseline, // a commit's, whole, which becomes the baseline: written as a tree too, its IDs never asked of
+        asBaseline, // a commit's, whole, which becomes the baseline: its IDs never asked of
         asItIs
     };
 
@@ -126,10 +125,7 @@ namespace
                                      if (kept == Kept::asBaseline)
                                      {
                                          if (auto state = readCommitState (*store, piece, &read->parameters))
-                                         {
-                                             read->song = writeSongTree (*state);
                                              read->state = std::make_shared<const SongState> (std::move (*state));
-                                         }
                                      }
                                      else
                                      {
@@ -414,7 +410,7 @@ namespace
             return VersionHistory::Taken::refused ("The song changed while the newer versions were read: nothing was taken. Merge "
                                                    "the Newer Versions keeps the song's changes with them.");
 
-        if (! history->takeBaseFrom (versionID, read.song, read.parameters, read.state))
+        if (! history->takeBaseFrom (versionID, read.state, read.parameters))
             return VersionHistory::Taken::refused ("The branch moved on while its newer versions were read: nothing was taken. "
                                                    "Try once more.");
 
@@ -548,7 +544,7 @@ bool discardAllChanges (ProjectContext& context)
     auto* history = findHistory (context);
     auto* song = findSong (context);
 
-    if (song == nullptr || history == nullptr || ! history->getLastVersionSong().isValid() || ! history->mayHaveChanges())
+    if (song == nullptr || history == nullptr || history->getLastVersionState() == nullptr || ! history->mayHaveChanges())
         return false;
 
     const auto last = history->getLastVersionState();
@@ -764,14 +760,14 @@ bool undoLastCommit (ProjectContext& context)
         {
             auto* reading = findHistory (context);
 
-            if (! read.song.isValid())
+            if (read.state == nullptr)
                 return VersionHistory::Taken::refused (
                     "The version before can't be read from the Versions folder: a piece of it is damaged or missing. Verify History says what is damaged.");
 
             const auto* lastNow = reading != nullptr ? reading->findLastVersion() : nullptr;
 
             if (lastNow == nullptr || lastNow->id != undone
-                || ! reading->undoLastCommit (std::move (read.song), std::move (read.parameters), std::move (read.state)))
+                || ! reading->undoLastCommit (std::move (read.state), std::move (read.parameters)))
                 return false;
 
             stopHearingWhatWent (context, *reading);
@@ -851,9 +847,9 @@ bool compareWithVersion (ProjectContext& context, const juce::String& versionID)
             if (reading == nullptr)
                 return false;
 
-            reading->compareWith (versionID, read.song, std::move (read.parameters), read.state);
+            reading->compareWith (versionID, read.state, std::move (read.parameters));
 
-            if (! read.song.isValid())
+            if (read.state == nullptr)
                 return VersionHistory::Taken::refused ("That version can't be read from the Versions folder: a piece of it is "
                                                        "damaged or missing. Verify History says what is damaged.");
 
@@ -881,7 +877,7 @@ bool takeBack (ProjectContext& context, const VersionChange& line)
     auto* history = findHistory (context);
     auto* song = findSong (context);
 
-    if (song == nullptr || history == nullptr || ! history->getComparedSong().isValid())
+    if (song == nullptr || history == nullptr || history->getComparedState() == nullptr)
         return false;
 
     const auto read = history->getComparedState();
@@ -1521,16 +1517,16 @@ namespace
         return line.where == SongChange::Where::song ? clash.trackID == 0 : clash.trackID == line.trackID;
     }
 
-    // The song's element of a merge waiting set anew (Schema.h: MERGING), in the caller's undo step, so that Undo and Redo
-    // take it out and back with what the step changed in the song, and every file the song is saved into holds it as the
-    // song is: none for none.
-    void setMergingElement (Song& song, const juce::ValueTree& element)
+    // The song's merge waiting set anew (Schema.h: MERGING), in the caller's undo step, so that Undo and Redo take it out and
+    // back with what the step changed in the song, and every file the song is saved into holds it as the song is: none for
+    // none.
+    void setMergingElement (Song& song, const std::optional<MergingRecord>& record)
     {
-        // The song's own value, its record read as the element holds it (SongOwnValue.h: setSongOwn()), in the step; whole
-        // state writes the MERGING in the root's order (SongOwnValue.h: writeSongOwnElement()).
+        // The song's own value (SongOwnValue.h: setSongOwn()), in the step; whole state writes the MERGING in the root's order
+        // (SongOwnValue.h: writeSongOwnElement()).
         jassert (! song.isWritingOutsideHistory());
         auto own = getSongOwn (song);
-        own.merging = element.isValid() ? std::optional (readMergingRecord (element)) : std::nullopt;
+        own.merging = record;
         setSongOwn (song, std::move (own));
     }
 } // namespace
@@ -1574,7 +1570,7 @@ namespace
         // This line's merges to translate by (those whose version the parting follows); every one of each line's; the other
         // line's whose version the parting follows.
         std::vector<RenumberedID> renumbering, ourMerges, theirMerges, theirMergesAtParting;
-        SongState ours {}; // the song as it was taken for the merge: its tree written where the merge is worked out
+        SongState ours {}; // the song as it was taken for the merge: written for it where the merge is worked out
         PluginParameterValues ourParameters;
         juce::int64 changesAtCopy = 0;
     };
@@ -1587,7 +1583,9 @@ namespace
     struct MergeWorked
     {
         VersionHistory::Merge preview;
-        juce::ValueTree baseRead, theirsRead; // as read, to work it out again against the song if it changed meanwhile
+        // As read (the parting's no song, unread, where the lines share no version), to work it out again against
+        // the song if it changed meanwhile: none where one couldn't be read whole.
+        std::optional<SongState> baseRead, theirsRead;
         PluginParameterValues theirParametersRead;
         std::uint64_t next = 0;
         bool idsGivenAnew = false;      // as either song was read: then it can't be merged
@@ -1595,27 +1593,31 @@ namespace
         bool heldTwice = false;         // an ID either song holds twice once translated, which would make two items one: refused
     };
 
-    void workOutMerge (MergeWorked& worked, const MergeStart& start, const juce::ValueTree& ours,
-                       const PluginParameterValues& ourParameters)
+    void workOutMerge (MergeWorked& worked, const MergeStart& start, const PluginParameterValues& ourParameters)
     {
+        // The three songs written for the merge (SongMerge.h: writeForMerge()), here, once each, for this list's merge and
+        // Merge's (Merge::written): the parting's the empty song element (an empty PHAZITE) where the lines share no version.
+        // The parting's and the other line's are translated there, as the merge numbers them.
         auto& preview = worked.preview;
-        preview.base = worked.baseRead.createCopy();
-        preview.theirs = worked.theirsRead.createCopy();
+        const auto parted = start.basePiece.isNotEmpty();
+        const auto ours = writeElementTree (start.ours);
+        auto base = parted ? writeElementTree (*worked.baseRead) : ElementTree (schema::PHAZITE);
+        auto theirs = writeElementTree (*worked.theirsRead);
         preview.theirParameters = worked.theirParametersRead;
-        const auto floor = juce::jmax (findNextID (preview.base), findNextID (preview.theirs));
+        const auto floor = juce::jmax (findNextID (base), findNextID (theirs));
         worked.next = juce::jmax (findNextID (ours), floor);
         const auto makeID = [&worked] { return worked.next++; };
 
         // The other line's own merges of what this line holds too, taken into the parting's numbering first (crossRenumbering()),
         // then both songs into this line's: one numbering a stage.
-        const auto crossed = crossRenumbering (start.theirMerges, start.ourMerges, start.theirMergesAtParting, start.renumbering,
-                                               preview.base, preview.theirs, makeID);
-        translateIDs (preview.theirs, crossed);
+        const auto crossed =
+            crossRenumbering (start.theirMerges, start.ourMerges, start.theirMergesAtParting, start.renumbering, base, theirs, makeID);
+        translateIDs (theirs, crossed);
         preview.theirParameters = translateKnobs (std::move (preview.theirParameters), crossed);
 
-        const auto translation = findTranslation (preview.base, preview.theirs, start.renumbering, makeID, crossed);
-        translateIDs (preview.base, translation.all);
-        translateIDs (preview.theirs, translation.all);
+        const auto translation = findTranslation (base, theirs, start.renumbering, makeID, crossed);
+        translateIDs (base, translation.all);
+        translateIDs (theirs, translation.all);
         preview.theirParameters = translateKnobs (std::move (preview.theirParameters), translation.all);
         preview.translation = translation.all;
         preview.crossed = crossed;
@@ -1624,54 +1626,65 @@ namespace
 
         // Never two items under one ID, which the merge would make one (records another history wrote, or a history these
         // translations don't cover): nothing merged.
-        worked.heldTwice = ! holdsEachIDOnce (preview.base) || ! holdsEachIDOnce (preview.theirs);
+        worked.heldTwice = ! holdsEachIDOnce (base) || ! holdsEachIDOnce (theirs);
 
         if (worked.heldTwice)
             return;
 
-        preview.lines = findChanges (preview.base, preview.theirs);
-
         // The three songs as states, which Merge merges (Merge::baseState...): the parting's none where the lines share no
-        // version, the song's as it was taken (whose tree ours is); and written for the merge, here, once, for this list's merge
-        // and Merge's (Merge::written).
-        preview.baseState = start.basePiece.isNotEmpty() ? std::optional (readSongTree (preview.base)) : std::nullopt;
+        // version, the song's as it was taken (whose written tree ours is). Where a translation changed the parting's or the
+        // other line's, read back from what it changed and written anew, as the merge writes a state.
+        const auto translated = ! crossed.empty() || ! translation.all.empty();
+        preview.baseState = ! parted ? std::nullopt : std::optional (translated ? readElementTree (base) : *worked.baseRead);
         preview.beforeState = start.ours;
-        preview.theirsState = readSongTree (preview.theirs);
-        preview.written = writeForMerge (preview.baseState, preview.beforeState, preview.theirsState);
+        preview.theirsState = translated ? readElementTree (theirs) : *worked.theirsRead;
+        preview.written = { ! translated                    ? base
+                            : preview.baseState.has_value() ? writeElementTree (*preview.baseState)
+                                                            : ElementTree (schema::PHAZITE),
+                            ours, translated ? writeElementTree (preview.theirsState) : theirs };
+        preview.lines = findChanges (preview.baseState.has_value() ? *preview.baseState : *getNoSong(), preview.theirsState);
 
         // Its clashes alone: the merged song is Merge's to read.
-        auto next = juce::jmax (worked.next, findNextID (ours), findNextID (preview.theirs));
-        const MergeTrees trees { preview.base, ours, preview.theirs };
-        preview.clashes = findMergeClashes (
-                              preview.baseState, preview.beforeState, preview.theirsState, preview.lines, [&next] { return next++; },
-                              &trees, &preview.written)
-                              .clashes;
-        nameKnobs (preview.clashes, ours, preview.theirs, ourParameters, preview.theirParameters);
+        auto next = juce::jmax (worked.next, findNextID (ours), findNextID (preview.written.theirs));
+        preview.clashes =
+            findMergeClashes (
+                preview.baseState, start.ours, preview.theirsState, preview.lines, [&next] { return next++; }, &preview.written)
+                .clashes;
+        nameKnobs (preview.clashes, preview.written.ours, preview.written.theirs, ourParameters, preview.theirParameters);
     }
 
     // The song as it was copied for the merge's list, kept in the store as Merge will need it for Cancel Merge (VersionHistory.h:
     // keepMerge()), here on the history's thread (known bug 126: Merge split and wrote the whole song on the message thread):
     // its piece, which Merge takes while the song is still as it was copied; none if it couldn't be written.
-    void keepSongBeforeMerge (VersionStore& store, MergeWorked& worked, const MergeStart& start, const juce::ValueTree& ours)
+    void keepSongBeforeMerge (VersionStore& store, MergeWorked& worked, const MergeStart& start)
     {
-        const auto pieces = splitSong (ours);
+        const auto pieces = splitSong (start.ours);
         const auto kept = store.writeSong (pieces);
         store.getPieces().closeFiles();
-        worked.preview.before = ours;
         worked.preview.beforePiece = kept ? pieces.song : juce::String();
         worked.preview.beforeChanges = start.changesAtCopy;
     }
 
     MergeWorked readMerge (VersionStore& store, const MergeStart& start)
     {
-        const auto ours = writeSongTree (start.ours); // the song whole, written here, on the history's thread, from its state
         MergeWorked worked;
         worked.preview.version = start.version;
         worked.preview.otherBranch = start.otherBranch;
         auto baseRenumbered = false, theirsRenumbered = false;
-        worked.baseRead = start.basePiece.isNotEmpty() ? readCommitSong (store, start.basePiece, nullptr, nullptr, &baseRenumbered)
-                                                       : juce::ValueTree (schema::PHAZITE);
-        worked.theirsRead = readCommitSong (store, start.theirsPiece, &worked.theirParametersRead, nullptr, &theirsRenumbered);
+
+        // Each a version's song as the store reads it whole (VersionHistory.h: readCommitSongInPart(), nothing given to list
+        // what is missing), as a state: none where it can't be.
+        const auto readState = [&store] (const juce::String& piece, PluginParameterValues* parameters, bool* renumbered)
+        {
+            auto read = readCommitSongInPart (store, piece, parameters, nullptr, renumbered);
+            return read.has_value() ? std::optional (std::move (read->state)) : std::nullopt;
+        };
+
+        // Where the two lines share no version there is no parting to read: a value stands in so that "read" holds, and
+        // nobody reads it (the merge then takes no parting: start.basePiece is empty).
+        worked.baseRead =
+            start.basePiece.isNotEmpty() ? readState (start.basePiece, nullptr, &baseRenumbered) : std::optional (*getNoSong());
+        worked.theirsRead = readState (start.theirsPiece, &worked.theirParametersRead, &theirsRenumbered);
         store.getPieces().closeFiles();
 
         // A song that held an ID twice (which no Phazite writes) was given IDs anew as it was read, each side on its own, so
@@ -1681,16 +1694,18 @@ namespace
         // The other line's song or the parting's (none for two of no common line) numbered otherwise than the song (Schema.h:
         // idNumbering), one of them from before the song's IDs were given anew as it opened: its items would be matched with
         // others of the song's.
-        worked.numberedOtherwise = worked.baseRead.isValid() && worked.theirsRead.isValid()
-                                   && (! areNumberedAlike (ours, worked.theirsRead)
-                                       || (start.basePiece.isNotEmpty() && ! areNumberedAlike (ours, worked.baseRead)));
+        const auto numberedAlike = [&start] (const SongState& other)
+        { return other.songOwn.idNumbering == start.ours.songOwn.idNumbering; };
+        worked.numberedOtherwise =
+            worked.baseRead.has_value() && worked.theirsRead.has_value()
+            && (! numberedAlike (*worked.theirsRead) || (start.basePiece.isNotEmpty() && ! numberedAlike (*worked.baseRead)));
 
-        if (worked.baseRead.isValid() && worked.theirsRead.isValid() && ! worked.idsGivenAnew && ! worked.numberedOtherwise)
+        if (worked.baseRead.has_value() && worked.theirsRead.has_value() && ! worked.idsGivenAnew && ! worked.numberedOtherwise)
         {
-            workOutMerge (worked, start, ours, start.ourParameters);
+            workOutMerge (worked, start, start.ourParameters);
 
             if (! worked.heldTwice)
-                keepSongBeforeMerge (store, worked, start, ours);
+                keepSongBeforeMerge (store, worked, start);
         }
 
         return worked;
@@ -1716,7 +1731,7 @@ namespace
             if (const auto why = whyNotChangeSongNow (context, "nothing was merged."); song->isShowingOther())
                 return VersionHistory::Taken::refused (why);
 
-            if (! worked->baseRead.isValid() || ! worked->theirsRead.isValid())
+            if (! worked->baseRead.has_value() || ! worked->theirsRead.has_value())
                 return VersionHistory::Taken::refused ("Nothing was merged: " + name
                                                        + " or the version both lines have can't be read from the Versions folder. "
                                                          "Verify History says what is damaged.");
@@ -1746,17 +1761,15 @@ namespace
                     return VersionHistory::Taken::readAgain (
                         [&context, start, worked, rounds, store = history->getStore()]() -> VersionHistory::TakeIn
                         {
-                            const auto ours = writeSongTree (start.ours); // on the history's thread, from its state
-                            workOutMerge (*worked, start, ours, start.ourParameters);
+                            workOutMerge (*worked, start, start.ourParameters); // on the history's thread
 
                             if (! worked->heldTwice)
-                                keepSongBeforeMerge (*store, *worked, start, ours);
+                                keepSongBeforeMerge (*store, *worked, start);
                             return takeInMerge (context, start, worked, rounds - 1);
                         });
 
-                // Here, on the message thread, its tree written here: the hold keeps the user's edits out after two rounds
-                // (rare).
-                workOutMerge (*worked, start, writeSongTree (start.ours), start.ourParameters);
+                // Here, on the message thread, its songs written here: the hold keeps the user's edits out after two rounds (rare).
+                workOutMerge (*worked, start, start.ourParameters);
                 worked->preview.beforePiece.clear(); // kept again as Merge is clicked
             }
 
@@ -1903,12 +1916,11 @@ bool resetToReadable (ProjectContext& context)
         context, *history, "Reading \"" + getDisplayName (*readable) + "\"", readable->song, false,
         [&context] (SongRead& read) -> VersionHistory::Taken
         {
-            if (! read.song.isValid())
+            if (read.state == nullptr)
                 return VersionHistory::Taken::refused ("That version can't be read from the Versions folder any more: nothing was reset.");
 
             auto* reading = findHistory (context);
-            return reading != nullptr
-                   && reading->resetToReadable (std::move (read.song), std::move (read.parameters), std::move (read.state));
+            return reading != nullptr && reading->resetToReadable (std::move (read.state), std::move (read.parameters));
         },
         Kept::asBaseline);
 }
@@ -1942,19 +1954,22 @@ void cancelMerge (ProjectContext& context)
     // kept in Local History first, as before Discard All Changes.
     if (const auto& merging = history->getMerging(); merging.has_value())
     {
-        const auto before = merging->before.isValid() ? merging->before : history->getLastVersionSong();
+        const auto before = merging->beforeState; // a copy, cheap: the history may change as the song is kept
         keepSongBefore (*history, "abort");
         const UndoStep step (*song, words::steps::cancelMerge);
         song->storeDeviceStates();
 
-        // The song before it held as a tree, read as a state here (SongPieces.h: readSongTreeInPart()).
-        if (before.isValid())
+        // The song before it as the history holds it, a state (Merge::beforeState); else the branch's last version's, read whole.
+        if (before.has_value())
         {
-            const auto then = readSongTreeInPart (before);
-            makeSongLike (*song, then.state, then.standIns); // its MERGING too, which the song before it hadn't
+            makeSongLike (*song, *before, {}); // its MERGING too, which the song before it hadn't
+        }
+        else if (const auto last = history->getLastVersionState(); last != nullptr)
+        {
+            makeSongLike (*song, *last, {});
         }
         else
-            setMergingElement (*song, {});
+            setMergingElement (*song, std::nullopt);
 
         removeBrokenReferences (*song);
         history->tellNow();
@@ -1964,7 +1979,7 @@ void cancelMerge (ProjectContext& context)
     // An element that waits for nothing (one that can't be read, of a history the project's Versions folder isn't, or held
     // by the branch already): taken out alone, one undo step, the rest of the song as it is.
     const UndoStep step (*song, words::steps::cancelMerge);
-    setMergingElement (*song, {});
+    setMergingElement (*song, std::nullopt);
     history->tellNow();
 }
 
@@ -2018,20 +2033,23 @@ namespace
         // The three songs as the list wrote them for its merge, on the history's thread (the song before it written again there
         // where it changed since: finishMerge()); none written here, but where they couldn't be.
         merge.head = last->id;
-        const MergeTrees trees { merge.base, merge.before, merge.theirs };
+        if (! merge.beforeState.has_value())
+            return false;
+
+        if (! merge.written.base.isValid() || ! merge.written.ours.isValid() || ! merge.written.theirs.isValid())
+            merge.written = writeForMerge (merge.baseState, *merge.beforeState, merge.theirsState);
+
         auto result = mergeSongs (
-            merge.baseState, merge.beforeState, merge.theirsState, merge.lines, [song] { return song->makeID(); }, &trees,
-            merge.written.base.isValid() && merge.written.ours.isValid() && merge.written.theirs.isValid() ? &merge.written : nullptr);
-        merge.written = {}; // what the merge waiting keeps holds its trees and states alone
+            merge.baseState, *merge.beforeState, merge.theirsState, merge.lines, [song] { return song->makeID(); }, &merge.written);
 
         merge.clashes = std::move (result.clashes);
         merge.renumbered.insert (merge.renumbered.end(), result.renumbered.begin(),
                                  result.renumbered.end()); // after those of findTranslation()
-        nameKnobs (merge.clashes, merge.before, merge.theirs, history->readPluginParameters(), merge.theirParameters);
+        nameKnobs (merge.clashes, merge.written.ours, merge.written.theirs, history->readPluginParameters(), merge.theirParameters);
         merge.notes = result.notes;
-        const auto element = history->keepMerge (merge, std::vector<int> (merge.clashes.size(), 1));
+        const auto record = history->keepMerge (merge, std::vector<int> (merge.clashes.size(), 1));
 
-        if (! element.isValid())
+        if (! record.has_value())
         {
             history->mergeFailure = "Nothing was merged: Phazite couldn't write the song as it is into the project's Versions folder, "
                                     "which Cancel Merge would need. Make room on the drive, or check that the folder can be written "
@@ -2052,7 +2070,7 @@ namespace
         makeSongLike (*song, result.song, {});
         removeBrokenReferences (*song); // what one side names that the other took away: a send to a return it deleted
         countIDs (*song);
-        setMergingElement (*song, element);
+        setMergingElement (*song, record);
         history->adoptLater(); // the line merged in, another computer's too, now that the song holds the merge
         history->tellNow();    // the view shows the merge's conflicts at once
         return true;
@@ -2096,16 +2114,15 @@ bool finishMerge (ProjectContext& context)
 
     // The song as it is, its state taken here and its tree written on the history's thread, which the merge then takes in (no
     // tree the message thread holds handed over).
-    merge.before = {};
+    merge.beforeState.reset();
     merge.beforePiece.clear();
     return startCommandRead (
         context, *history, "Keeping the song as it is, for Cancel Merge",
         [&context, merge, taken = getSongState (*song), store = history->getStore()]() mutable -> VersionHistory::TakeIn
         {
-            merge.before = writeSongTree (taken);
             merge.beforeState = taken;
             merge.written.ours = writeElementTree (taken); // for Merge's merge, written here rather than on the message thread
-            const auto pieces = splitSong (merge.before);
+            const auto pieces = splitSong (taken);
             const auto kept = store->writeSong (pieces);
             store->getPieces().closeFiles();
             merge.beforePiece = kept ? pieces.song : juce::String();
@@ -2251,7 +2268,7 @@ bool chooseClash (ProjectContext& context, int index, int value)
     // song's top could, which the song drops as it opens (SongOwnArea.h) and a merge leaves out, making no clash of it
     // (SongMerge.cpp: mergeSongs()). Should one come all the same, it is chosen with nothing of the song's to write but the
     // choice itself, below.
-    const auto choice = chooseInAreas (*song, clash, value, { merging.base, merging.before, merging.theirs });
+    const auto choice = chooseInAreas (*song, clash, value, { merging.written.base, merging.written.ours, merging.written.theirs });
     jassert (choice != AreaChoice::notTheArea); // a clash no area holds: the merge makes none (above)
 
     if (choice == AreaChoice::refused)
@@ -3153,13 +3170,9 @@ bool hearVersion (ProjectContext& context, const juce::String& versionID)
 
     if (versionID.isNotEmpty() && (history->bounceCompared != versionID || player.getComparisonState() == nullptr))
     {
-        // Its tempo map alone, from its song's own piece (known bug 126: the whole song was read for it).
-        const auto then = history->readSongOwn (versionID);
-        juce::ValueTree tempo (schema::PHAZITE);
-
-        if (const auto map = then.getChildWithName (schema::TEMPOMAP); map.isValid())
-            tempo.appendChild (map.createCopy(), nullptr);
-
+        // Its tempo map alone, from its song's own piece (known bug 126: the whole song was read for it); a song's default where
+        // that can't be read.
+        const auto tempo = history->readTempoMap (versionID).value_or (makeDefaultTempoMap());
         player.setComparison (SongPlayer::Comparison { history->getBounceFile (versionID), tempo });
         history->bounceCompared = versionID;
         session->update();

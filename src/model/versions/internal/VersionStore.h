@@ -147,14 +147,13 @@ public:
     std::optional<VersionRecord> readVersion (const juce::String& id) const;
 
     // A song's pieces kept without a version (a branch's song as it was left), and a song read from its piece, with its
-    // plug-ins' parameters' values if asked: invalid if one of its pieces is missing or damaged, or, given somewhere to list
-    // what is missing, as much of it as can be read (SongPieces.h: joinSong()).
+    // plug-ins' parameters' values if asked: nothing if one of its pieces is missing or damaged, or, given somewhere to list
+    // what is missing, as much of it as can be read (SongPieces.h: joinSong(), its state or its Document).
     bool writeSong (const SongPieces&);
-    juce::ValueTree readSong (const juce::String& songPiece, PluginParameterValues* parameters = nullptr,
-                              std::vector<MissingPiece>* missing = nullptr, bool* idsGivenAnew = nullptr,
-                              JoinedAs = JoinedAs::stored) const;
+    JoinedSong readSong (const juce::String& songPiece, PluginParameterValues* parameters = nullptr,
+                         std::vector<MissingPiece>* missing = nullptr, bool* idsGivenAnew = nullptr, JoinedAs = JoinedAs::stored) const;
 
-    // The same read as a state, with no tree between (SongPieces.h: joinSongInPart()): none where readSong() gives no song.
+    // The same read as a state, its stand-ins beside it (SongPieces.h: joinSongInPart()): none where readSong() gives no song.
     // Counted as readSong() is.
     std::optional<SongInPart> readSongInPart (const juce::String& songPiece, PluginParameterValues* parameters = nullptr,
                                               std::vector<MissingPiece>* missing = nullptr, bool* idsGivenAnew = nullptr,
@@ -283,7 +282,7 @@ private:
 };
 
 // A version's record as its piece holds it (Schema.h: VERSION), written from its values as a piece writes a plain element
-// (SongPieces.h: writeElement(): its properties in the order of their names, then its FILEs by their paths and its RENUMBEREDs
+// (its properties in the order of their names, its children in their order: its FILEs by their paths and its RENUMBEREDs
 // by their clips and the IDs they had), and read back by Phazite's reader of XML (XmlReader.h), its id given: nothing for
 // what isn't one. No tree between.
 juce::MemoryBlock writeVersionRecord (const VersionRecord&);
@@ -291,9 +290,8 @@ std::optional<VersionRecord> readVersionRecord (const juce::MemoryBlock&, const 
 
 // The paths of the audio files a song plays (its audio clips', and its devices' sound files: Schema.h, getPadSoundFile()
 // and getOscillatorWavetableFile()), each once, in order.
-juce::StringArray findAudioFilePaths (const juce::ValueTree& song);
 template <ElementView View>
 juce::StringArray findAudioFilePaths (const View& song);
 extern template juce::StringArray findAudioFilePaths (const NodeView&);
-extern template juce::StringArray findAudioFilePaths (const TreeView&);
+extern template juce::StringArray findAudioFilePaths (const ElementTree&);
 } // namespace phazite

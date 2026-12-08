@@ -97,6 +97,7 @@ template <ElementView View>
 TrackView readHeldViewOf (const View& trackOrMaster);
 extern template TrackView readHeldViewOf (const NodeView&);
 extern template TrackView readHeldViewOf (const TreeView&);
+extern template TrackView readHeldViewOf (const ElementTree&);
 
 inline TrackView readHeldViewOf (const juce::ValueTree& trackOrMaster)
 {
@@ -114,8 +115,10 @@ template <ElementView View>
 std::optional<LaneValue> readHeldLane (const View& lane);
 extern template LaneValue readLaneValue (const NodeView&);
 extern template LaneValue readLaneValue (const TreeView&);
+extern template LaneValue readLaneValue (const ElementTree&);
 extern template std::optional<LaneValue> readHeldLane (const NodeView&);
 extern template std::optional<LaneValue> readHeldLane (const TreeView&);
+extern template std::optional<LaneValue> readHeldLane (const ElementTree&);
 
 inline LaneValue readLaneValue (const juce::ValueTree& lane)
 {
@@ -171,12 +174,16 @@ template <ElementView View>
 std::optional<bool> readDrumMode (const View& trackOrMaster);
 extern template std::optional<int> readSavedHeight (const NodeView&);
 extern template std::optional<int> readSavedHeight (const TreeView&);
+extern template std::optional<int> readSavedHeight (const ElementTree&);
 extern template std::optional<bool> readCollapsed (const NodeView&);
 extern template std::optional<bool> readCollapsed (const TreeView&);
+extern template std::optional<bool> readCollapsed (const ElementTree&);
 extern template std::optional<bool> readPinned (const NodeView&);
 extern template std::optional<bool> readPinned (const TreeView&);
+extern template std::optional<bool> readPinned (const ElementTree&);
 extern template std::optional<bool> readDrumMode (const NodeView&);
 extern template std::optional<bool> readDrumMode (const TreeView&);
+extern template std::optional<bool> readDrumMode (const ElementTree&);
 
 inline std::optional<int> readSavedHeight (const juce::ValueTree& trackOrMaster)
 {

@@ -836,7 +836,7 @@ void eraseTrackClips (Song& song, const std::vector<TrackID>& tracks)
         values->eraseClips (song, gone);
 }
 
-void takeClipsOf (Song& song, const juce::ValueTree& track)
+void takeClipsOf (Song& song, const ElementTree& track)
 {
     auto* values = song.getValues();
     const auto id = readTrackElementID (track);

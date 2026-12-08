@@ -11,9 +11,11 @@
 // finds wrong it counts, and the test thread checks the counts once the threads have ended (doctest's checks are the test
 // thread's).
 #include "RandomEdits.h"
+#include "ReferenceDiff.h"
 #include "TestHelpers.h"
 #include "TestInstruments.h"
 #include "TestSong.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "devices/core/LevelTrail.h"
 #include "devices/core/Retiring.h"
@@ -1593,12 +1595,13 @@ TEST_CASE (
         {
             for (int i = 0; i < joins; ++i)
             {
-                const auto read = phazite::joinSong (pieces.song,
-                                                     [&pieces] (const juce::String& name) -> std::optional<juce::MemoryBlock>
-                                                     {
-                                                         const auto found = pieces.pieces.find (name);
-                                                         return found != pieces.pieces.end() ? std::optional (found->second) : std::nullopt;
-                                                     });
+                const auto read = phazite::test::toTree (
+                    phazite::joinSong (pieces.song,
+                                       [&pieces] (const juce::String& name) -> std::optional<juce::MemoryBlock>
+                                       {
+                                           const auto found = pieces.pieces.find (name);
+                                           return found != pieces.pieces.end() ? std::optional (found->second) : std::nullopt;
+                                       }));
                 const auto point = read.getChildWithName (phazite::schema::AUTOMATION).getChild (0).getChild (0);
 
                 if (juce::exactlyEqual ((double) point[phazite::schema::pointValue], 1.0))

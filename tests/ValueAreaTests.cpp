@@ -7,6 +7,7 @@
 // clips' notes are a value beside it, by their clips' IDs: as the song would be once the notes had moved and the clips not.
 //   phazite_tests.exe --test-case="Value area*"
 //   phazite_tests.exe --test-suite=benchmark --no-skip --test-case="*one history*"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestHelpers.h"

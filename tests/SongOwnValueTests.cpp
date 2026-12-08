@@ -9,11 +9,13 @@
 //   phazite_tests.exe --test-case="Song's own*"
 #include "GoldenFiles.h"
 #include "PerformanceCounts.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongOwn.h"
 #include "TestSongTrees.h"
+#include "TreeForm.h"
 #include "model/arrangement/GridSettings.h"
 #include "model/arrangement/internal/Grid.h"
 #include "model/arrangement/internal/Outlines.h"
@@ -256,7 +258,7 @@ TEST_CASE ("Song's own: a song with every field set through the model is written
     CHECK_FALSE (phazite::doPatternsFollowTempo (song));
     CHECK (phazite::getSongOwn (song).merging == std::optional (merge));
     CHECK (phazite::readMergeState (*phazite::getSongOwn (song).merging).has_value());
-    CHECK (phazite::writeMergeState (*phazite::readMergeState (merge)).isEquivalentTo (phazite::writeMergingElement (merge)));
+    CHECK (phazite::writeMergeState (*phazite::readMergeState (merge)) == merge);
 
     // And back: the loop following the song again, the metronome off, play from the start, the patterns on their beats
     // again, the notes emptied, and a merge waiting with none of its conflicts chosen yet.

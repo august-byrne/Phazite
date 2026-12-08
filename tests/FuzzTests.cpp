@@ -16,6 +16,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
@@ -25,6 +26,8 @@
 #include "model/arrangement/internal/Transients.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongOwnValue.h"
+#include "model/base/internal/SongState.h"
 #include "model/base/internal/XmlReader.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/SamplerInstruments.h"
@@ -487,7 +490,7 @@ TEST_CASE ("Fuzz: a version's pieces join into a song that holds together, or no
                      {
                          const auto& damagedName = names[(size_t) mutator.random.nextInt ((int) names.size())];
                          fed = mutator.mutate (pieces.pieces.at (damagedName), fuzz::Shape::xml);
-                         const auto joined =
+                         const auto joined = phazite::test::toTree (
                              phazite::joinSong (pieces.song,
                                                 [&] (const juce::String& name) -> std::optional<juce::MemoryBlock>
                                                 {
@@ -498,7 +501,7 @@ TEST_CASE ("Fuzz: a version's pieces join into a song that holds together, or no
                                                         return found->second;
 
                                                     return std::nullopt;
-                                                });
+                                                }));
 
                          if (! joined.isValid())
                              return {};
@@ -641,7 +644,8 @@ TEST_CASE ("Fuzz: a pack of a version's pieces is read whole or not at all")
 
                    for (const auto& piece : store.getNames())
                    {
-                       const auto joined = phazite::joinSong (piece, [&store] (const juce::String& wanted) { return store.read (wanted); });
+                       const auto joined = phazite::test::toTree (
+                           phazite::joinSong (piece, [&store] (const juce::String& wanted) { return store.read (wanted); }));
 
                        if (joined.hasType (phazite::schema::PHAZITE))
                            if (const auto song = phazite::makeSong (joined, file))
@@ -732,7 +736,8 @@ TEST_CASE ("Fuzz: a project's versions' records, branches, logs, messages and lo
 
                              for (const auto& piece : songs)
                              {
-                                 if (const auto read = store.readSong (piece); read.hasType (phazite::schema::PHAZITE))
+                                 if (const auto read = phazite::test::toTree (store.readSong (piece));
+                                     read.hasType (phazite::schema::PHAZITE))
                                  {
                                      if (const auto song = phazite::makeSong (read, songFile))
                                      {
@@ -831,45 +836,46 @@ TEST_CASE ("Fuzz: a sweep of a folder whose records anyone may have damaged neve
 
     REQUIRE (files.size() >= 6);
 
-    fuzz::runRounds ("version sweeps", 100,
-                     [&] (fuzz::Mutator& mutator, juce::MemoryBlock& fed) -> std::string
-                     {
-                         versions.deleteRecursively();
-                         REQUIRE (pristine.copyDirectoryTo (versions));
-                         const auto file = versions.getChildFile (files[mutator.random.nextInt (files.size())]);
-                         fed = mutator.mutate (readBytes (file), file.hasFileExtension ("xml") ? fuzz::Shape::xml : fuzz::Shape::bytes);
-                         file.replaceWithData (fed.getData(), fed.getSize());
+    fuzz::runRounds (
+        "version sweeps", 100,
+        [&] (fuzz::Mutator& mutator, juce::MemoryBlock& fed) -> std::string
+        {
+            versions.deleteRecursively();
+            REQUIRE (pristine.copyDirectoryTo (versions));
+            const auto file = versions.getChildFile (files[mutator.random.nextInt (files.size())]);
+            fed = mutator.mutate (readBytes (file), file.hasFileExtension ("xml") ? fuzz::Shape::xml : fuzz::Shape::bytes);
+            file.replaceWithData (fed.getData(), fed.getSize());
 
-                         phazite::VersionStore store (versions, "fuzz-computer");
-                         const auto whole = store.areRecordsWhole();
-                         phazite::sweepStore (store, {}, 50, [] { return false; }, true);
+            phazite::VersionStore store (versions, "fuzz-computer");
+            const auto whole = store.areRecordsWhole();
+            phazite::sweepStore (store, {}, 50, [] { return false; }, true);
 
-                         const auto readsVersion = [&store] (const juce::String& id)
-                         {
-                             const auto version = store.readVersion (id);
-                             return version.has_value() && store.readSong (version->song).isValid();
-                         };
+            const auto readsVersion = [&store] (const juce::String& id)
+            {
+                const auto version = store.readVersion (id);
+                return version.has_value() && phazite::test::toTree (store.readSong (version->song)).isValid();
+            };
 
-                         std::vector<std::string> problems;
+            std::vector<std::string> problems;
 
-                         if (! readsVersion (kept))
-                             problems.push_back ("main's last version can't be read after the sweep");
+            if (! readsVersion (kept))
+                problems.push_back ("main's last version can't be read after the sweep");
 
-                         if (! readsVersion (theirs))
-                             problems.push_back ("another computer's version can't be read after the sweep");
+            if (! readsVersion (theirs))
+                problems.push_back ("another computer's version can't be read after the sweep");
 
-                         if (! whole && ! readsVersion (nothing))
-                             problems.push_back ("a file that names something didn't read whole, yet the sweep left something out");
+            if (! whole && ! readsVersion (nothing))
+                problems.push_back ("a file that names something didn't read whole, yet the sweep left something out");
 
-                         if ((! whole || file.getFileName() != "working.xml") && ! store.readSong (leftSong).isValid())
-                             problems.push_back ("the song left on main can't be read after the sweep");
+            if ((! whole || file.getFileName() != "working.xml") && ! phazite::test::toTree (store.readSong (leftSong)).isValid())
+                problems.push_back ("the song left on main can't be read after the sweep");
 
-                         if ((! whole || file.getFileName() != "history") && ! store.readSong (snapshotSong).isValid())
-                             problems.push_back ("Local History's song can't be read after the sweep");
+            if ((! whole || file.getFileName() != "history") && ! phazite::test::toTree (store.readSong (snapshotSong)).isValid())
+                problems.push_back ("Local History's song can't be read after the sweep");
 
-                         store.getPieces().closeFiles();
-                         return fuzz::joinProblems (problems);
-                     });
+            store.getPieces().closeFiles();
+            return fuzz::joinProblems (problems);
+        });
 }
 TEST_CASE ("Fuzz: a song's merge waiting, damaged, waits whole or not at all, and the song holds together through Cancel Merge")
 {
@@ -954,6 +960,65 @@ TEST_CASE ("Fuzz: a song's merge waiting, damaged, waits whole or not at all, an
                        return "Cancel Merge emptied the song";
 
                    return fuzz::joinProblems (findSongProblems (opened));
+               });
+}
+
+TEST_CASE ("Fuzz: the merge waiting a version's piece holds is read as its record, or none")
+{
+    // A real merge waiting, and the song's own piece and its whole text that hold it as Phazite writes them, which the versions
+    // read a song's merge waiting from without reading the song (SongPieces.h: readPieceMerging()); each damaged. What it
+    // reads is a record it writes and reads again the same.
+    TestSong s;
+    const auto bass = s.addTrack ("Bass");
+    const auto commit = [&s]
+    {
+        REQUIRE (waitForVersionHistory (s.context));
+        std::optional<juce::Result> result;
+        REQUIRE (phazite::saveVersion (s.context, [&result] (juce::Result r) { result = r; }));
+        REQUIRE (dispatchMessagesUntil ([&result] { return result.has_value(); }, versionHistoryTimeout));
+        REQUIRE (result->wasOk());
+        REQUIRE (waitForVersionHistory (s.context));
+        return phazite::getLastVersion (s.context)->id;
+    };
+
+    commit();
+    const auto main = phazite::getCurrentBranch (s.context)->id;
+    REQUIRE (phazite::test::finished (s.context, [&] { return phazite::newBranch (s.context, {}, s.save); }));
+    s.setVolume (bass, -12.0f);
+    const auto theirs = commit();
+    REQUIRE (phazite::test::finished (s.context, [&] { return phazite::switchBranch (s.context, main, s.save); }));
+    s.setVolume (bass, -6.0f);
+    commit();
+    REQUIRE (phazite::test::finished (s.context, [&] { return phazite::startMerge (s.context, theirs); }));
+    phazite::finishMerge (s.context);
+    REQUIRE (phazite::isMerging (s.context));
+
+    const auto state = phazite::getSongState (*phazite::findSong (s.context));
+    REQUIRE (state.songOwn.merging.has_value());
+    const auto pieces = phazite::splitSong (state);
+    juce::MemoryOutputStream whole;
+    phazite::writeProjectText (whole, state);
+    const std::vector<juce::MemoryBlock> seeds { pieces.pieces.at (pieces.song), whole.getMemoryBlock() };
+
+    for (const auto& seed : seeds)
+        REQUIRE (phazite::readPieceMerging (seed) == state.songOwn.merging);
+
+    fuzz::run ("merges waiting in a piece", seeds, fuzz::Shape::xml, 40,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto record = phazite::readPieceMerging (input);
+
+                   if (! record.has_value())
+                       return {};
+
+                   juce::ValueTree song (schema::PHAZITE);
+                   song.appendChild (phazite::writeMergingElement (*record), nullptr);
+                   const auto text = song.toXmlString();
+
+                   if (phazite::readPieceMerging (juce::MemoryBlock (text.toRawUTF8(), text.getNumBytesAsUTF8())) != record)
+                       return "a record read isn't the same once written and read again";
+
+                   return {};
                });
 }
 

@@ -91,6 +91,7 @@ void takeClipNotes (NotesByClip& notes, const SongClips& clips, const ClipValue&
 
 template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const NodeView&);
 template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const TreeView&);
+template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const ElementTree&);
 
 //==============================================================================
 void SongValues::setAll (Song& song, NotesByClip next)

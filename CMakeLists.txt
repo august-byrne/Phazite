@@ -1713,6 +1713,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/EditorDragTests.cpp
         tests/EditorScreens.h
         tests/EditorToolTests.cpp
+        tests/ElementTreeTests.cpp
         tests/EnginePlayback.h
         tests/EnginePlaybackTests.cpp
         tests/EngineTests.cpp
@@ -1836,6 +1837,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/RealtimeAuditTests.cpp
         tests/ReferenceApply.cpp
         tests/ReferenceApply.h
+        tests/ReferenceDiff.cpp
+        tests/ReferenceDiff.h
         tests/ReferenceMerge.cpp
         tests/ReferenceMerge.h
         tests/ReferenceSplitter.cpp
@@ -1966,6 +1969,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/TracksValueTests.cpp
         tests/TracksVersionsTests.cpp
         tests/TransportModelTests.cpp
+        tests/TreeForm.cpp
+        tests/TreeForm.h
         tests/TruePeakTests.cpp
         tests/TunerTests.cpp
         tests/UiTestHelpers.cpp

@@ -7,6 +7,7 @@
 // container's chain, with its update, its program, its format ID, its values set by hand and a chain's switches.
 #include "ChangesAlike.h"
 #include "RandomEdits.h"
+#include "ReferenceDiff.h"
 #include "RepresentativeSong.h"
 #include "SandboxedPlugins.h"
 #include "TestHelpers.h"

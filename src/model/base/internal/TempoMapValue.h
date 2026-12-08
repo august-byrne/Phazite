@@ -88,6 +88,7 @@ template <ElementView View>
 TempoMapValue readHeldTempoMap (const View& tempoMapElement);
 extern template TempoMapValue readHeldTempoMap (const NodeView&);
 extern template TempoMapValue readHeldTempoMap (const TreeView&);
+extern template TempoMapValue readHeldTempoMap (const ElementTree&);
 
 inline TempoMapValue readHeldTempoMap (const juce::ValueTree& tempoMapElement)
 {
@@ -134,7 +135,7 @@ bool setTempoMapProperty (TempoMapValue&, const juce::String& step, const juce::
 // value holds none there). The element read as readHeldTempoMap() reads one, as everything that enters the song's tempo map
 // is (whether the map then holds what the song holds of one, a kind not left empty, is the caller's to ask:
 // isHeldAsTheSongHoldsIt()). None for a step that names neither kind, or an element of another type than the step's.
-std::optional<TempoMapValue> withEntryAt (const TempoMapValue&, const juce::String& step, const juce::ValueTree& element);
+std::optional<TempoMapValue> withEntryAt (const TempoMapValue&, const juce::String& step, const ElementTree& element);
 
 // The same with the entry another value holds at that step (taken out where it holds none there); and whether a value holds an
 // entry at a step.

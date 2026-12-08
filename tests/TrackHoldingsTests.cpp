@@ -12,6 +12,7 @@
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
@@ -411,10 +412,10 @@ TEST_CASE ("Track holdings: a merge's choice of a whole track whose side holds i
     clash.line = "Older";
     clash.trackID = a.older.getRaw();
     clash.path = pathOf (then);
-    clash.baseElement = then;
-    clash.oursElement = phazite::test::findTrackIn (now, a.older);
-    clash.theirsElement = then;
-    const phazite::MergeSides sides { version, now, version };
+    clash.baseElement = phazite::test::toElementTree (then);
+    clash.oursElement = phazite::test::toElementTree (phazite::test::findTrackIn (now, a.older));
+    clash.theirsElement = phazite::test::toElementTree (then);
+    const auto sides = phazite::test::sidesOf (version, now, version);
 
     a.checkLeftNoAlias (
         "Take the Other Branch's",
@@ -499,10 +500,10 @@ TEST_CASE ("Track holdings: a merge's choice of a whole track gives it the side'
     clash.line = "Track";
     clash.trackID = h.track.getRaw();
     clash.path = pathOf (then);
-    clash.baseElement = then;
-    clash.oursElement = phazite::test::findTrackIn (now, h.track);
-    clash.theirsElement = then;
-    const phazite::MergeSides sides { version, now, version };
+    clash.baseElement = phazite::test::toElementTree (then);
+    clash.oursElement = phazite::test::toElementTree (phazite::test::findTrackIn (now, h.track));
+    clash.theirsElement = phazite::test::toElementTree (then);
+    const auto sides = phazite::test::sidesOf (version, now, version);
     REQUIRE (phazite::findByPath (now, clash.path).isValid()); // the song's whole copy's: its tree holds no TRACK
 
     h.checkRemoval ("Take the Other Branch's", [&h, &clash, &sides]
@@ -584,12 +585,16 @@ TEST_CASE ("Track holdings: a merge's choice of the whole master gives it the si
     clash.line = "Master";
     clash.trackID = master.getRaw();
     clash.path = pathOf (then);
-    clash.baseElement = then;
-    clash.oursElement = now.getChildWithName (schema::MASTER);
-    clash.theirsElement = then;
+    clash.baseElement = phazite::test::toElementTree (then);
+    clash.oursElement = phazite::test::toElementTree (now.getChildWithName (schema::MASTER));
+    clash.theirsElement = phazite::test::toElementTree (then);
 
-    h.checkRemoval ("Take the Other Branch's", [&h, &clash, &version, &now]
-                    { REQUIRE (phazite::chooseTrackClash (h.song, clash, 2, { version, now, version }) == phazite::AreaChoice::chosen); },
+    h.checkRemoval ("Take the Other Branch's",
+                    [&h, &clash, &version, &now]
+                    {
+                        REQUIRE (phazite::chooseTrackClash (h.song, clash, 2, phazite::test::sidesOf (version, now, version))
+                                 == phazite::AreaChoice::chosen);
+                    },
                     {});
 
     phazite::redo (h.song);

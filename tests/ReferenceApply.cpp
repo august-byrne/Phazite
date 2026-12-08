@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The tree form of making a song like another, as the model had it before the passes read states (ReferenceApply.h).
 #include "ReferenceApply.h"
+#include "ReferenceDiff.h"
+#include "TreeForm.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"

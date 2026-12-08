@@ -24,6 +24,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
@@ -1623,7 +1624,7 @@ TEST_CASE ("Song values' sends: a merge's clash on a send is chosen through the 
     phazite::undo (song);
     setLevel (song, send, -3.0f);
     const auto ours = phazite::test::copyWholeSong (song);
-    const phazite::MergeSides sides { base, ours, theirs };
+    const auto sides = phazite::test::sidesOf (base, ours, theirs);
     const auto clashes = phazite::mergeSongs (base, ours, theirs, [&song] { return song.makeID(); }).clashes;
     const phazite::MergeClash* level = nullptr;
 
@@ -1663,8 +1664,8 @@ TEST_CASE ("Song values' sends: a merge's clash on a send is chosen through the 
     phazite::MergeClash whole;
     whole.line = "Track";
     whole.path = pathOf (findSendIn (base, send));
-    whole.baseElement = findSendIn (base, send);
-    whole.theirsElement = findSendIn (theirs, send);
+    whole.baseElement = phazite::test::toElementTree (findSendIn (base, send));
+    whole.theirsElement = phazite::test::toElementTree (findSendIn (theirs, send));
     REQUIRE (whole.baseElement.isValid());
     choose (whole, 0, [&] { CHECK (juce::exactlyEqual (phazite::getSendLevel (song, send), -6.0f)); });
     choose (whole, 1, [&] { CHECK_FALSE (phazite::getSendValue (song, send).has_value()); });
@@ -1689,7 +1690,7 @@ TEST_CASE ("Song values' sends: a merge's clash on a send is chosen through the 
     both.property = phazite::schema::sendLevel;
     both.ours = -6.0f;
     both.theirs = -18.0f;
-    const phazite::MergeSides madeSides { base, madeOurs, madeTheirs };
+    const auto madeSides = phazite::test::sidesOf (base, madeOurs, madeTheirs);
 
     for (const auto& [value, expected] : { std::pair { 0, 0.0f }, std::pair { 1, -6.0f }, std::pair { 2, -18.0f } })
     {
@@ -1741,14 +1742,14 @@ TEST_CASE ("Song values' sends: a merge's clash on a send is chosen through the 
     auto finer = *level;
     finer.theirs = "-6.123456";
     auto otherID = whole;
-    otherID.theirsElement = findSendIn (madeTheirs, made);
+    otherID.theirsElement = phazite::test::toElementTree (findSendIn (madeTheirs, made));
     auto otherTrack = *level;
     otherTrack.path.set (otherTrack.path.size() - 1, both.path[both.path.size() - 1]);
 
     for (const auto* refused : { &nowhere, &byID, &unknown, &finer, &otherID, &otherTrack })
     {
         const phazite::UndoStep step (song, "Refused");
-        CHECK (phazite::chooseSendClash (song, *refused, 2, { base, ours, theirs }) == phazite::AreaChoice::refused);
+        CHECK (phazite::chooseSendClash (song, *refused, 2, phazite::test::sidesOf (base, ours, theirs)) == phazite::AreaChoice::refused);
         CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 }

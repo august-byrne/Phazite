@@ -16,6 +16,7 @@
 #include "MergeAlike.h"
 #include "PerformanceCounts.h"
 #include "ProcessMemory.h"
+#include "ReferenceDiff.h"
 #include "ReferenceMerge.h"
 #include "SamplingProfile.h"
 #include "SandboxedPlugins.h"
@@ -26,6 +27,7 @@
 #include "TestInstruments.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
+#include "TreeForm.h"
 #include "devices/age/Age.h"
 #include "devices/core/Spectrum.h"
 #include "devices/delay/Delay.h"
@@ -1675,7 +1677,8 @@ TEST_CASE ("Benchmark: the versions' changes on a song of 100 tracks, the messag
         inAfter.push_back (millisecondsOf ([&] { phazite::test::withChangesIn (s.context); }));
     }
 
-    const auto& versionSong = phazite::getVersionHistory (s.context)->getLastVersionSong();
+    // The version's song as a tree, and read again as a state that shares nothing with the song's.
+    const auto versionSong = phazite::writeSongTree (*phazite::getVersionHistory (s.context)->getLastVersionState());
     const auto versionState = phazite::readSongTree (versionSong);
     const auto stateNow = phazite::getSongState (song);
 
@@ -3808,9 +3811,10 @@ MergeCost costOf (const std::function<void()>& work)
 // measured three ways: the tree form, as the versions merged before they merged states (ReferenceMerge.h: the list merged the
 // store's trees; Merge merged them again and read its song); the first form of the values' merge (the list read the parting's and
 // the other's states, wrote the three songs and merged them whole; Merge wrote them again, merged them and read its song); and
-// now (the list reads the states, writes the three once and finds the clashes alone; Merge merges the list's written songs
-// and reads its song). The songs' trees as the store reads a version's (MergeAlike.h: readAsVersion()), this side's as it
-// writes itself.
+// now (the list reads the states as the history reads a version's, its pieces joined as a Document and read into a state,
+// SongPieces.h: joinSongInPart(), with no tree; writes the three once and finds the clashes alone; Merge merges the list's
+// written songs and reads its song). The songs' trees, for the forms before, as the store reads a version's (MergeAlike.h:
+// readAsVersion()), this side's as it writes itself.
 juce::String measureMerge (const juce::String& name, const phazite::SongState& base, const phazite::SongState& ours,
                            const phazite::SongState& theirs)
 {
@@ -3822,6 +3826,36 @@ juce::String measureMerge (const juce::String& name, const phazite::SongState& b
     const std::function<std::uint64_t()> makeID = [&next] { return next++; };
     const auto baseState = std::optional (phazite::readSongTree (baseTree));
     const auto theirsState = phazite::readSongTree (theirsTree);
+    const auto baseParts = phazite::splitSong (base), theirsParts = phazite::splitSong (theirs);
+
+    // A version's song as the history reads it for a merge (VersionHistory.h: readCommitSongInPart()).
+    const auto readVersion = [] (const phazite::SongPieces& pieces)
+    {
+        const auto read = phazite::joinSongInPart (
+            pieces.song,
+            [&pieces] (const juce::String& name)
+            {
+                const auto found = pieces.pieces.find (name);
+                return found != pieces.pieces.end() ? std::optional<juce::MemoryBlock> (found->second) : std::nullopt;
+            },
+            nullptr, nullptr, {}, nullptr, phazite::JoinedAs::commit);
+        REQUIRE (read.has_value());
+        return read->state;
+    };
+
+    // The same as the list read it while the store gave trees: the version's song joined and written as a tree
+    // (VersionStore::readSong()), then read into a state.
+    const auto readVersionAsTree = [] (const phazite::SongPieces& pieces)
+    {
+        return phazite::readSongTree (phazite::test::toTree (phazite::joinSong (
+            pieces.song,
+            [&pieces] (const juce::String& name)
+            {
+                const auto found = pieces.pieces.find (name);
+                return found != pieces.pieces.end() ? std::optional<juce::MemoryBlock> (found->second) : std::nullopt;
+            },
+            nullptr, nullptr, {}, nullptr, phazite::JoinedAs::commit)));
+    };
 
     const auto treeList = costOf (
         [&]
@@ -3857,31 +3891,37 @@ juce::String measureMerge (const juce::String& name, const phazite::SongState& b
         [&]
         {
             next = floor;
-            const auto b = std::optional (phazite::readSongTree (baseTree));
-            const auto t = phazite::readSongTree (theirsTree);
+            const auto b = std::optional (readVersion (baseParts));
+            const auto t = readVersion (theirsParts);
             written = phazite::writeForMerge (b, ours, t);
-            phazite::findMergeClashes (b, ours, t, lines, makeID, nullptr, &written);
+            phazite::findMergeClashes (b, ours, t, lines, makeID, &written);
         });
     const auto nowMerge = costOf (
         [&]
         {
             next = floor;
-            phazite::mergeSongs (baseState, ours, theirsState, lines, makeID, nullptr, &written);
+            phazite::mergeSongs (baseState, ours, theirsState, lines, makeID, &written);
         });
 
-    // Now's list by its parts: the two states read of the store's trees, the three songs written, and the clashes found.
+    // Now's list by its parts: the two states read of the versions' pieces, the three songs written, and the clashes found.
     const auto reads = costOf (
         [&]
         {
-            phazite::readSongTree (baseTree);
-            phazite::readSongTree (theirsTree);
+            readVersion (baseParts);
+            readVersion (theirsParts);
+        });
+    const auto readsAsTrees = costOf (
+        [&]
+        {
+            readVersionAsTree (baseParts);
+            readVersionAsTree (theirsParts);
         });
     const auto writes = costOf ([&] { written = phazite::writeForMerge (baseState, ours, theirsState); });
     const auto clashes = costOf (
         [&]
         {
             next = floor;
-            phazite::findMergeClashes (baseState, ours, theirsState, lines, makeID, nullptr, &written);
+            phazite::findMergeClashes (baseState, ours, theirsState, lines, makeID, &written);
         });
 
     const auto row = [] (const juce::String& what, const MergeCost& list, const MergeCost& merge)
@@ -3894,8 +3934,9 @@ juce::String measureMerge (const juce::String& name, const phazite::SongState& b
     { return what + " " + juce::String (cost.allocations) + " allocations, " + juce::String (cost.milliseconds, 1) + " ms"; };
 
     return name + "\n" + row ("the tree form", treeList, treeMerge) + row ("the values' first form", firstList, firstMerge)
-           + row ("now", nowList, nowMerge) + "  now's list by its parts: " + part ("the states read", reads) + "; "
-           + part ("the three written", writes) + "; " + part ("the clashes found", clashes) + "\n";
+           + row ("now", nowList, nowMerge) + "  now's list by its parts: " + part ("the states read", reads)
+           + " (as trees, as the list read them before: " + part ("", readsAsTrees).trimStart() + "); " + part ("the three written", writes)
+           + "; " + part ("the clashes found", clashes) + "\n";
 }
 
 // Three songs of a merge from one: the song as the parting, and two lines of it, each changed by edit (its side, 0 or 1).

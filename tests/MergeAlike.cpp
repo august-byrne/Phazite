@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Every merge of three songs' states compared with the merge of their trees (MergeAlike.h).
 #include "MergeAlike.h"
+#include "ChangesAlike.h"
+#include "ReferenceDiff.h"
 #include "ReferenceMerge.h"
 #include "SongCheck.h"
 #include "TestHelpers.h"
+#include "TreeForm.h"
 #include "UndoCheck.h"
 #include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
@@ -58,9 +61,9 @@ namespace
         return value.isVoid() ? juce::String ("none") : "\"" + value.toString() + "\"";
     }
 
-    juce::String describeElement (const juce::ValueTree& element)
+    juce::String describeElement (const ElementTree& element)
     {
-        return element.isValid() ? element.toXmlString().replace ("\n", " ").trim() : juce::String ("none");
+        return element.isValid() ? toValueTree (element).toXmlString().replace ("\n", " ").trim() : juce::String ("none");
     }
 
     // What differs between two clashes, each field.
@@ -123,32 +126,6 @@ juce::ValueTree writeAsReference (const SongState& state)
     return writeSongTree (state);
 }
 
-ElementTree toElementTree (const juce::ValueTree& tree)
-{
-    ElementTree element (tree.getType());
-
-    for (int i = 0; i < tree.getNumProperties(); ++i)
-        element.setProperty (tree.getPropertyName (i), tree.getProperty (tree.getPropertyName (i)));
-
-    for (const auto& child : tree)
-        element.appendChild (toElementTree (child));
-
-    return element;
-}
-
-juce::ValueTree toValueTree (const ElementTree& element)
-{
-    juce::ValueTree tree (element.getType());
-
-    for (int i = 0; i < element.getNumProperties(); ++i)
-        tree.setProperty (element.getPropertyName (i), element.getValue (element.getPropertyName (i)), nullptr);
-
-    for (const auto child : element)
-        tree.appendChild (toValueTree (child), nullptr);
-
-    return tree;
-}
-
 std::vector<std::string> findMergedTreeProblems (const ElementTree& merged, const ElementTree& ours, const ElementTree& theirs,
                                                  const std::vector<std::uint64_t>& idsMade)
 {
@@ -193,14 +170,14 @@ std::vector<std::string> findMergedTreeProblems (const ElementTree& merged, cons
 juce::ValueTree readAsVersion (const SongState& state)
 {
     const auto pieces = splitSong (state);
-    return joinSong (
+    return phazite::test::toTree (joinSong (
         pieces.song,
         [&pieces] (const juce::String& name)
         {
             const auto found = pieces.pieces.find (name);
             return found != pieces.pieces.end() ? std::optional<juce::MemoryBlock> (found->second) : std::nullopt;
         },
-        nullptr, nullptr, {}, nullptr, JoinedAs::commit);
+        nullptr, nullptr, {}, nullptr, JoinedAs::commit));
 }
 
 bool areValuesAlike (const juce::var& a, const juce::var& b)
@@ -234,6 +211,11 @@ bool areElementsAlike (const juce::ValueTree& a, const juce::ValueTree& b)
     return true;
 }
 
+bool areElementsAlike (const ElementTree& a, const ElementTree& b)
+{
+    return areElementsAlike (toValueTree (a), toValueTree (b));
+}
+
 namespace
 {
     // The merge's own tree as the merge made it, before any reader reads it; and the trees a caller wrote for the merge, those
@@ -260,6 +242,22 @@ namespace
                 add ("the parting", *call.base, call.written->base);
             else if (call.written->base.getNumProperties() > 0 || call.written->base.getNumChildren() > 0)
                 found.add ("the trees written for it, the parting's: a song where there is none");
+
+            // And each as the tree form's own writer writes its state (writeAsReference()), the empty song for no parting: a
+            // second writer, as a tree that reads back alike can still differ in its form or its order from what the tree
+            // form merged before (the model's writer, its translation of IDs, a side written anew from a state read back).
+            const auto written = [&found] (const juce::String& which, const juce::ValueTree& expected, const ElementTree& actual)
+            {
+                if (! areElementsAlike (expected, toValueTree (actual)))
+                    found.add ("the trees written for it, " + which
+                               + "'s: not as the tree form writes its state: " + describeElement (actual).substring (0, 400)
+                               + " (the tree form's " + expected.toXmlString().replace ("\n", " ").substring (0, 400) + ")");
+            };
+
+            written ("this side", writeAsReference (*call.ours), call.written->ours);
+            written ("the other side", writeAsReference (*call.theirs), call.written->theirs);
+            written ("the parting", call.base != nullptr ? writeAsReference (*call.base) : juce::ValueTree (schema::PHAZITE),
+                     call.written->base);
         }
 
         if (! found.isEmpty())
@@ -280,13 +278,17 @@ void compareMergeWithReference (const MergeCall& call)
 
     juce::StringArray found;
 
-    // The trees the tree form merges: the caller's, else written of the states.
-    MergeTrees trees;
+    // The trees the tree form merges: those the caller wrote for the merge (checked above as those of its states), else
+    // written of the states here.
+    struct
+    {
+        juce::ValueTree base, ours, theirs;
+    } trees;
 
-    if (call.trees != nullptr)
+    if (call.writtenGiven)
     {
         ++mergesGivenTrees;
-        trees = *call.trees;
+        trees = { toValueTree (call.written->base), toValueTree (call.written->ours), toValueTree (call.written->theirs) };
     }
     else
     {
@@ -295,6 +297,14 @@ void compareMergeWithReference (const MergeCall& call)
         trees.ours = writeAsReference (*call.ours);
         trees.theirs = writeAsReference (*call.theirs);
     }
+
+    // The lines it was given, where given: the other side's changes from the parting, as the tree form lists them of the trees
+    // it merges (ReferenceDiff.h); for no parting, from the empty song, which the model's no song (SongDiff.h: getNoSong())
+    // must list alike.
+    if (call.lines != nullptr)
+        if (const auto expectedLines = findChanges (trees.base, trees.theirs); expectedLines != *call.lines)
+            found.add ("the lines it was given: [" + describeChanges (*call.lines).joinIntoString ("; ") + "] (the tree form's ["
+                       + describeChanges (expectedLines).joinIntoString ("; ") + "])");
 
     // The tree form, given the IDs the values form was given, in their order (more than those, each one past the last).
     const auto& made = *call.idsMade;

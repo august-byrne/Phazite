@@ -3,6 +3,8 @@
 // whole for the comparison (MergeAlike.h). Its code is the model's as it was, but for its namespace; goes when the versions
 // keep no trees.
 #include "ReferenceMerge.h"
+#include "ReferenceDiff.h"
+#include "TreeForm.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
@@ -632,9 +634,9 @@ namespace
             const auto& any = ours.isValid() ? ours : theirs.isValid() ? theirs : base;
             clash.path = getPath (parent);
             clash.path.add (keyOf (any));
-            clash.baseElement = base.createCopy();
-            clash.oursElement = ours.createCopy();
-            clash.theirsElement = theirs.createCopy();
+            clash.baseElement = test::toElementTree (base);
+            clash.oursElement = test::toElementTree (ours);
+            clash.theirsElement = test::toElementTree (theirs);
             clash.what = describeClash (any, {});
             result.clashes.push_back (std::move (clash));
         }

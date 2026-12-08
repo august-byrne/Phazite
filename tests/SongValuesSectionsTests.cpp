@@ -16,6 +16,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "model/arrangement/internal/Arrangement.h"
@@ -633,9 +634,10 @@ TEST_CASE ("Song values' sections: a merge's clash on a section's name, and on a
         phazite::renameSection (*theirs, s.verse, "Theirs");
     }
 
-    const phazite::MergeSides sides { phazite::test::copyWholeSong (base), phazite::test::copyWholeSong (*ours),
-                                      phazite::test::copyWholeSong (*theirs) };
-    const auto merged = phazite::mergeSongs (sides.base, sides.before, sides.theirs, [&ours] { return ours->makeID(); });
+    const auto sides = phazite::test::sidesOf (phazite::test::copyWholeSong (base), phazite::test::copyWholeSong (*ours),
+                                               phazite::test::copyWholeSong (*theirs));
+    const auto merged = phazite::mergeSongs (phazite::test::toValueTree (sides.base), phazite::test::toValueTree (sides.before),
+                                             phazite::test::toValueTree (sides.theirs), [&ours] { return ours->makeID(); });
     const phazite::MergeClash* clash = nullptr;
 
     for (const auto& each : merged.clashes)
@@ -694,9 +696,9 @@ TEST_CASE ("Song values' sections: a merge's clash on a section's name, and on a
     auto theirVerse = baseVerse.createCopy();
     theirVerse.setProperty (schema::sectionName, "Whole", nullptr);
     theirVerse.setProperty (schema::sectionLength, 4.0, nullptr);
-    whole.baseElement = baseVerse;
+    whole.baseElement = phazite::test::toElementTree (baseVerse);
     whole.oursElement = {};
-    whole.theirsElement = theirVerse;
+    whole.theirsElement = phazite::test::toElementTree (theirVerse);
 
     undo.check ("Choose Whole",
                 [&]
@@ -729,11 +731,11 @@ TEST_CASE ("Song values' sections: a merge's clash on a section's name, and on a
 
     // A section of another ID than the path's, or one that stands in, refused.
     auto otherID = whole;
-    otherID.theirsElement = phazite::writeSectionElement (*heldSections (base).find (s.chorus));
+    otherID.theirsElement = phazite::test::toElementTree (phazite::writeSectionElement (*heldSections (base).find (s.chorus)));
     CHECK (phazite::chooseSectionClash (*ours, otherID, 2, sides) == phazite::AreaChoice::refused);
     auto standIn = whole;
-    standIn.theirsElement = theirVerse.createCopy();
-    standIn.theirsElement.setProperty (schema::versions::missing, true, nullptr);
+    standIn.theirsElement = phazite::test::toElementTree (theirVerse.createCopy());
+    standIn.theirsElement.setProperty (schema::versions::missing, true);
     CHECK (phazite::chooseSectionClash (*ours, standIn, 2, sides) == phazite::AreaChoice::refused);
 
     phazite::test::checkSong (*ours);

@@ -110,6 +110,7 @@ template <ElementView View>
 void readHeldSwitchesOf (const View& trackOrMaster, TrackSwitches&);
 extern template void readHeldSwitchesOf (const NodeView&, TrackSwitches&);
 extern template void readHeldSwitchesOf (const TreeView&, TrackSwitches&);
+extern template void readHeldSwitchesOf (const ElementTree&, TrackSwitches&);
 
 inline void readHeldSwitchesOf (const juce::ValueTree& trackOrMaster, TrackSwitches& switches)
 {
@@ -121,6 +122,7 @@ inline void readHeldSwitchesOf (const juce::ValueTree& trackOrMaster, TrackSwitc
 // model/mixer/Freeze.cpp: freezeFromFile(); model/automation/Automation.cpp: setAutomationMode()): a TRACK's mute, solo and
 // frozen switch each only while on, as true, its mode as its word but for read; the MASTER's mode.
 void writeSwitchesInto (juce::ValueTree& trackOrMaster, const TrackSwitches&);
+void writeSwitchesInto (ElementTree& trackOrMaster, const TrackSwitches&);
 
 // The same into any sink (ElementSink.h), in the element begun last: a track's by its ID (track), the master's under 0.
 template <ElementSink Sink>
@@ -139,6 +141,7 @@ bool keepSwitchesAsHeld (juce::ValueTree trackOrMaster);
 // Whether a property of a TRACK or the MASTER is one of the switches' on its type (a merge's clash on one:
 // model/arrangement/Tracks.cpp, chooseTrackClash()).
 bool isSwitchProperty (const juce::ValueTree& trackOrMaster, const juce::Identifier& property);
+bool isSwitchProperty (const ElementTree& trackOrMaster, const juce::Identifier& property);
 
 // One switch of one element as readSwitchesOf() reads it, without reading the others: what the conversion reads each with. A
 // switch of an element that is no TRACK, and a mode of one that is no TRACK or MASTER, read as none.
@@ -152,12 +155,16 @@ template <ElementView View>
 std::optional<SavedAutomationMode> readSavedAutomationMode (const View& element);
 extern template bool readTrackMute (const NodeView&);
 extern template bool readTrackMute (const TreeView&);
+extern template bool readTrackMute (const ElementTree&);
 extern template bool readTrackSolo (const NodeView&);
 extern template bool readTrackSolo (const TreeView&);
+extern template bool readTrackSolo (const ElementTree&);
 extern template bool readTrackFrozen (const NodeView&);
 extern template bool readTrackFrozen (const TreeView&);
+extern template bool readTrackFrozen (const ElementTree&);
 extern template std::optional<SavedAutomationMode> readSavedAutomationMode (const NodeView&);
 extern template std::optional<SavedAutomationMode> readSavedAutomationMode (const TreeView&);
+extern template std::optional<SavedAutomationMode> readSavedAutomationMode (const ElementTree&);
 
 inline bool readTrackMute (const juce::ValueTree& element)
 {

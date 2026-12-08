@@ -47,6 +47,7 @@ template <ElementView View>
 void readHeldSectionsIn (const View& song, SongState&);
 extern template void readHeldSectionsIn (const NodeView&, SongState&);
 extern template void readHeldSectionsIn (const TreeView&, SongState&);
+extern template void readHeldSectionsIn (const ElementTree&, SongState&);
 
 // The largest ID the sections' area holds below schema::maxID (IDsHeld.h): each section's. 0 for none.
 std::uint64_t findLargestIDIn (const SectionsValue&);

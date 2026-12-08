@@ -1020,6 +1020,21 @@ three times the tree form's, because the versions still keep trees: each state i
 written again as trees for the merge. The last piece of the trees' cleanout, where the store gives states, takes that away.
 The gate (`tests/PerformanceGateTests.cpp`) counts what is written: the list each song once, Merge none.
 
+After the versions kept no tree (the same benchmark, `windows-debug`, 2026-12-07, loaded machine): the list reads the
+parting's and the other line's songs as the history does, each version's pieces joined as a Document and read into a state
+(`SongPieces.h`: `joinSongInPart()`), where it joined them, wrote a tree (`VersionStore::readSong()`) and read the state from
+that tree. The rows above measured the list from the joined trees, which left the join out; the benchmark now measures the
+reads both ways, from the pieces:
+
+| | The two songs read: as trees, then states (before) | As states (now) | The list now, whole | Merge now |
+|---|---|---|---|---|
+| The speed gate's song | 6,969, 27.0 ms | 5,073, 28.2 ms | 15,024, 38.1 ms | 7,115, 11.3 ms |
+| 2,000 MIDI clips with notes | 611,670, 2,945 ms | 402,334, 2,124 ms | 1,291,642, 3,666 ms | 486,456, 1,007 ms |
+
+On the large song the list's reads allocate a third less and take about 0.8 s less; with the reads counted, the list was
+about 1,500,978 allocations (611,670 + 469,280 + 420,028) and is 1,291,642. Merge is as it was (it reads nothing). What is
+left of the list's cost is the three songs written as the model's trees for the merge and the clashes found in them.
+
 ### Benchmark: rendering audio clips stretched and pitched
 
 | A clip of stereo sound | Rendered in | Times as fast as it plays | From |

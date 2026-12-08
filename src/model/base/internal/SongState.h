@@ -100,6 +100,7 @@ template <ElementView View>
 SongState readSongElements (const View& consistent);
 extern template SongState readSongElements (const NodeView&);
 extern template SongState readSongElements (const TreeView&);
+extern template SongState readSongElements (const ElementTree&);
 
 // The same of a tree (the tests'; a version's song given the changes' worker as a tree, read on the history's thread:
 // model/versions/internal/ChangesWorker.h).

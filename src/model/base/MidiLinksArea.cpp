@@ -39,6 +39,7 @@ void readHeldMidiLinksIn (const View& song, SongState& into)
 
 template void readHeldMidiLinksIn (const NodeView&, SongState&);
 template void readHeldMidiLinksIn (const TreeView&, SongState&);
+template void readHeldMidiLinksIn (const ElementTree&, SongState&);
 
 //==============================================================================
 void SongValues::setMidiLinks (Song& song, MidiLinksValue next)

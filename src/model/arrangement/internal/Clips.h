@@ -129,7 +129,7 @@ void eraseTrackClips (Song&, const std::vector<TrackID>&);
 // keepWithinClip()), in their order, after the track's others; a MIDI clip with the notes of the alias group it joins where
 // another clip of it holds some, else its own; an audio clip with the sound of its group's where it holds one alike; one of an ID
 // the song holds on another track moved here. Nothing for a track that holds no clips (a folder's, a return's).
-void takeClipsOf (Song&, const juce::ValueTree& track);
+void takeClipsOf (Song&, const ElementTree& track);
 
 // The value a clip of the song would hold were setClip() to give it this one, changing nothing: what a clip takes of it
 // (ClipsValue.h, keepWithinClip(): a start at 0 or later, a MIDI clip's length at least shortestClipBeats, a file's part

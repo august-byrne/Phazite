@@ -149,8 +149,10 @@ template <ElementView View>
 void readHeldTracksIn (const View& song, SongState&);
 extern template void readHeldTrackLeavesIn (const NodeView&, SongState&);
 extern template void readHeldTrackLeavesIn (const TreeView&, SongState&);
+extern template void readHeldTrackLeavesIn (const ElementTree&, SongState&);
 extern template void readHeldTracksIn (const NodeView&, SongState&);
 extern template void readHeldTracksIn (const TreeView&, SongState&);
+extern template void readHeldTracksIn (const ElementTree&, SongState&);
 
 // A song's tracks as its tree holds them (a file's, a whole copy's), read as the song holds
 // them (readHeldTrack()): each TRACK of the track list and, in a folder, the TRACKs in it (a folder's before them), each list

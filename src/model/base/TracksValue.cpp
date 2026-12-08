@@ -1012,18 +1012,25 @@ void addChannelsRouted (std::uint64_t count) noexcept
 
 template std::optional<TrackValue> readTrackValue (const NodeView&);
 template std::optional<TrackValue> readTrackValue (const TreeView&);
+template std::optional<TrackValue> readTrackValue (const ElementTree&);
 template std::optional<TrackValue> readHeldTrack (const NodeView&);
 template std::optional<TrackValue> readHeldTrack (const TreeView&);
+template std::optional<TrackValue> readHeldTrack (const ElementTree&);
 template SongTracks readTracksValue (const NodeView&);
 template SongTracks readTracksValue (const TreeView&);
+template SongTracks readTracksValue (const ElementTree&);
 template TrackID readTrackElementID (const NodeView&);
 template TrackID readTrackElementID (const TreeView&);
+template TrackID readTrackElementID (const ElementTree&);
 template std::optional<TrackValue::Kind> readTrackKind (const NodeView&);
 template std::optional<TrackValue::Kind> readTrackKind (const TreeView&);
+template std::optional<TrackValue::Kind> readTrackKind (const ElementTree&);
 template std::vector<NodeView> listTrackElements (const NodeView&);
 template std::vector<TreeView> listTrackElements (const TreeView&);
+template std::vector<ElementTree> listTrackElements (const ElementTree&);
 template TrackOrder readTrackOrder (const NodeView&);
 template TrackOrder readTrackOrder (const TreeView&);
+template TrackOrder readTrackOrder (const ElementTree&);
 
 //==============================================================================
 template <ElementView View>

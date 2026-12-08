@@ -6,6 +6,7 @@
 //   phazite_tests.exe --test-case="Song values' tracks' keeper*"
 #include "ApplyFromTree.h"
 #include "EnginePlayback.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestHelpers.h"

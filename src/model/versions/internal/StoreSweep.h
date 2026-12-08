@@ -27,10 +27,12 @@
 #pragma once
 
 #include "VersionStore.h"
+#include "model/base/internal/SongOwnValue.h"
 
 #include <atomic>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 
 namespace phazite
@@ -61,7 +63,7 @@ void setSweepFloorForTests (juce::int64 bytes);
 
 // The names of the store's pieces that something names, as of a time (above: the keeping time), walked from what names
 // them and from the pieces given too (those written within the 30 days before it); and whether every one of them, and
-// every file naming them, could be read. openMerging: the open song's merge waiting (Schema.h: MERGING), invalid for none.
+// every file naming them, could be read. openMerging: the open song's merge waiting (Schema.h: MERGING), none for none.
 struct Named
 {
     std::set<juce::String> pieces;
@@ -69,7 +71,7 @@ struct Named
     juce::String why; // not sure: what couldn't be read
 };
 
-Named findNamedPieces (VersionStore&, const juce::ValueTree& openMerging, const juce::StringArray& alsoFrom, juce::int64 asOf,
+Named findNamedPieces (VersionStore&, const std::optional<MergingRecord>& openMerging, const juce::StringArray& alsoFrom, juce::int64 asOf,
                        const std::function<bool()>& shouldStop);
 
 // A sweep, if one is due (or whatever it frees, if forced): this computer's packs joined, what nothing names left out, and
@@ -77,7 +79,7 @@ Named findNamedPieces (VersionStore&, const juce::ValueTree& openMerging, const 
 // after it, or at the next sweep if it is cut off (VersionStore::writeSwept()). Never in a folder a first save copies.
 // Gives up between pieces, changing nothing, once shouldStop says so (as a waiter for the history's thread makes it: a
 // stopped sweep runs at a later open).
-Sweep sweepStore (VersionStore&, const juce::ValueTree& openMerging, int maxPacks, const std::function<bool()>& shouldStop,
+Sweep sweepStore (VersionStore&, const std::optional<MergingRecord>& openMerging, int maxPacks, const std::function<bool()>& shouldStop,
                   bool force = false);
 
 // Versions and songs made this computer's own (for when the sweep lets go: doesSweepLetGo()): of each version given (every

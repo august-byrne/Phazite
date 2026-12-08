@@ -410,6 +410,13 @@ ElementTree writeElementTree (const SongState& state)
     return sink.take();
 }
 
+ElementTree writeElementTreeOf (const std::function<void (VirtualSink&)>& write)
+{
+    ElementTreeSink sink;
+    write (sink);
+    return sink.take();
+}
+
 SongState readElementTree (const ElementTree& consistent)
 {
     DocumentSink sink;

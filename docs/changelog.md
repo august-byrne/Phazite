@@ -21,6 +21,11 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   unwritten, and a version's own record written and read as values. The pieces are byte for byte what they were (the
   first writer is kept in the tests to compare with at every split). A song of 100 tracks is cut in 25 ms where a tree
   written and cut took 58 ms, and in 3.7 ms after one note added where it took 53 ms.
+- **The versions keep no `juce::ValueTree`** (2026-12-08): a version read is a state, or its Document where it is read
+  in part; the baselines and Compare are states; a merge's clashes, its choosers and the merge waiting work on the
+  model's own tree; the differences of two trees moved to the tests as a reference, and the tests' trees reach the
+  model through `tests/TreeForm.h`. A merge, its list and a merge waiting read again now refuse a version whose song
+  is no song, where they went on with whatever element it was.
 - **A merge takes three songs' values and gives the merged song's values** (2026-12-07): `mergeSongs()` writes the
   three songs through the song's own writers into the model's own tree (`ElementTree`, no `juce::ValueTree`), merges
   them as before and reads the result with the song's readers; the list of what clashes is worked out without

@@ -1617,20 +1617,28 @@ juce::String readDeviceElementName (const View& element)
 
 template DevicePlace readDevicePlace (const NodeView&);
 template DevicePlace readDevicePlace (const TreeView&);
+template DevicePlace readDevicePlace (const ElementTree&);
 template std::optional<DeviceValue::Form> readDeviceForm (const NodeView&);
 template std::optional<DeviceValue::Form> readDeviceForm (const TreeView&);
+template std::optional<DeviceValue::Form> readDeviceForm (const ElementTree&);
 template std::optional<DeviceValue> readHeldDevice (const NodeView&, const DevicePlace&);
 template std::optional<DeviceValue> readHeldDevice (const TreeView&, const DevicePlace&);
+template std::optional<DeviceValue> readHeldDevice (const ElementTree&, const DevicePlace&);
 template std::optional<DeviceValue> readHeldDeviceFields (const NodeView&, const DevicePlace&);
 template std::optional<DeviceValue> readHeldDeviceFields (const TreeView&, const DevicePlace&);
+template std::optional<DeviceValue> readHeldDeviceFields (const ElementTree&, const DevicePlace&);
 template SongDevices readDevicesFields (const NodeView&);
 template SongDevices readDevicesFields (const TreeView&);
+template SongDevices readDevicesFields (const ElementTree&);
 template DeviceID readDeviceElementID (const NodeView&);
 template DeviceID readDeviceElementID (const TreeView&);
+template DeviceID readDeviceElementID (const ElementTree&);
 template PluginIdentity readPluginIdentity (const NodeView&);
 template PluginIdentity readPluginIdentity (const TreeView&);
+template PluginIdentity readPluginIdentity (const ElementTree&);
 template juce::String readDeviceElementName (const NodeView&);
 template juce::String readDeviceElementName (const TreeView&);
+template juce::String readDeviceElementName (const ElementTree&);
 
 juce::String readSoundsProperty (const juce::ValueTree& sounds, const juce::Identifier& property)
 {

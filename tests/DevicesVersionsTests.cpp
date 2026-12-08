@@ -16,12 +16,14 @@
 #include "ApplyAlike.h"
 #include "ApplyFromTree.h"
 #include "MergeFromTree.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -677,8 +679,8 @@ struct Merge
     {
         const auto before = phazite::test::copyWholeSong (song);
         auto choice = phazite::AreaChoice::notTheArea;
-        undo.check ("Choose", inStep (song, "Choose",
-                                      [&] { choice = chooser (song, clash, value, { .base = base, .before = ours, .theirs = theirs }); }));
+        undo.check ("Choose",
+                    inStep (song, "Choose", [&] { choice = chooser (song, clash, value, phazite::test::sidesOf (base, ours, theirs)); }));
         CHECK_MESSAGE (choice == phazite::AreaChoice::chosen, "choice " << (int) choice << ", value " << value);
 
         if (choice != phazite::AreaChoice::chosen)
@@ -832,7 +834,7 @@ TEST_CASE ("A merge's clash on a device, a container or a chain is chosen throug
     for (const auto* refused : { &nowhere, &elsewhere, &byID, &unknown, &whole, &deeper })
     {
         const phazite::UndoStep step (song, "Refused");
-        CHECK (phazite::chooseDeviceClash (song, *refused, 2, { .base = merge.base, .before = merge.ours, .theirs = merge.theirs })
+        CHECK (phazite::chooseDeviceClash (song, *refused, 2, phazite::test::sidesOf (merge.base, merge.ours, merge.theirs))
                == phazite::AreaChoice::refused);
         CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
@@ -840,9 +842,9 @@ TEST_CASE ("A merge's clash on a device, a container or a chain is chosen throug
     // What isn't the devices': a path through none of them.
     auto notTheirs = *cutoff;
     notTheirs.path = juce::StringArray { "TRACKS:", "TRACK:" + juce::String ((juce::int64) track.getRaw()) };
-    CHECK (phazite::chooseDeviceClash (song, notTheirs, 2, { .base = merge.base, .before = merge.ours, .theirs = merge.theirs })
+    CHECK (phazite::chooseDeviceClash (song, notTheirs, 2, phazite::test::sidesOf (merge.base, merge.ours, merge.theirs))
            == phazite::AreaChoice::notTheArea);
-    CHECK (phazite::chooseDeviceStoreClash (song, *cutoff, 2, { .base = merge.base, .before = merge.ours, .theirs = merge.theirs })
+    CHECK (phazite::chooseDeviceStoreClash (song, *cutoff, 2, phazite::test::sidesOf (merge.base, merge.ours, merge.theirs))
            == phazite::AreaChoice::notTheArea);
 }
 
@@ -984,7 +986,7 @@ TEST_CASE ("A merge's clash on what the store holds of a plug-in or a chain is c
     for (const auto* refused : { &parameter, &outside, &notBytes, &nowhere })
     {
         const phazite::UndoStep step (song, "Refused");
-        CHECK (phazite::chooseDeviceStoreClash (song, *refused, 2, { .base = merge.base, .before = merge.ours, .theirs = merge.theirs })
+        CHECK (phazite::chooseDeviceStoreClash (song, *refused, 2, phazite::test::sidesOf (merge.base, merge.ours, merge.theirs))
                == phazite::AreaChoice::refused);
         CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
@@ -992,9 +994,9 @@ TEST_CASE ("A merge's clash on what the store holds of a plug-in or a chain is c
     // A plug-in's state on a chain isn't the store's: the devices' chooser refuses it.
     {
         const phazite::UndoStep step (song, "Refused");
-        CHECK (phazite::chooseDeviceStoreClash (song, onChain, 2, { .base = merge.base, .before = merge.ours, .theirs = merge.theirs })
+        CHECK (phazite::chooseDeviceStoreClash (song, onChain, 2, phazite::test::sidesOf (merge.base, merge.ours, merge.theirs))
                == phazite::AreaChoice::notTheArea);
-        CHECK (phazite::chooseDeviceClash (song, onChain, 2, { .base = merge.base, .before = merge.ours, .theirs = merge.theirs })
+        CHECK (phazite::chooseDeviceClash (song, onChain, 2, phazite::test::sidesOf (merge.base, merge.ours, merge.theirs))
                == phazite::AreaChoice::refused);
         CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }

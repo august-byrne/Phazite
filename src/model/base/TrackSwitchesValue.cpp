@@ -94,7 +94,8 @@ namespace
     }
 
     // The switches of a TRACK, or of the MASTER (its mode alone, as Schema.h describes it).
-    bool isSwitch (const juce::ValueTree& element, const juce::Identifier& property)
+    template <typename Element>
+    bool isSwitch (const Element& element, const juce::Identifier& property)
     {
         if (property == schema::trackAutomationMode.getName())
             return true;
@@ -225,6 +226,18 @@ void writeSwitchesInto (juce::ValueTree& element, const TrackSwitches& switches)
     }
 }
 
+void writeSwitchesInto (ElementTree& element, const TrackSwitches& switches)
+{
+    if (const auto key = findKey (element, true))
+    {
+        PropertySink into;
+        writeSwitches (into, switches, *key, element.hasType (schema::TRACK));
+
+        for (const auto& [name, value] : into.get())
+            element.setProperty (name, value);
+    }
+}
+
 template <ElementSink Sink>
 void writeSwitches (Sink& out, const TrackSwitches& switches, std::uint64_t key, bool track)
 {
@@ -300,6 +313,11 @@ bool isSwitchProperty (const juce::ValueTree& element, const juce::Identifier& p
     return (element.hasType (schema::TRACK) || element.hasType (schema::MASTER)) && isSwitch (element, property);
 }
 
+bool isSwitchProperty (const ElementTree& element, const juce::Identifier& property)
+{
+    return (element.hasType (schema::TRACK) || element.hasType (schema::MASTER)) && isSwitch (element, property);
+}
+
 template <ElementView View>
 bool readTrackMute (const View& element)
 {
@@ -329,12 +347,17 @@ std::optional<SavedAutomationMode> readSavedAutomationMode (const View& element)
 
 template void readHeldSwitchesOf (const NodeView&, TrackSwitches&);
 template void readHeldSwitchesOf (const TreeView&, TrackSwitches&);
+template void readHeldSwitchesOf (const ElementTree&, TrackSwitches&);
 template bool readTrackMute (const NodeView&);
 template bool readTrackMute (const TreeView&);
+template bool readTrackMute (const ElementTree&);
 template bool readTrackSolo (const NodeView&);
 template bool readTrackSolo (const TreeView&);
+template bool readTrackSolo (const ElementTree&);
 template bool readTrackFrozen (const NodeView&);
 template bool readTrackFrozen (const TreeView&);
+template bool readTrackFrozen (const ElementTree&);
 template std::optional<SavedAutomationMode> readSavedAutomationMode (const NodeView&);
 template std::optional<SavedAutomationMode> readSavedAutomationMode (const TreeView&);
+template std::optional<SavedAutomationMode> readSavedAutomationMode (const ElementTree&);
 } // namespace phazite

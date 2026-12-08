@@ -5,6 +5,7 @@
 #include "HeldFile.h"
 #include "TestClips.h"
 #include "TestSong.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/sampler/Sampler.h"
@@ -436,7 +437,7 @@ TEST_CASE ("Clean Up keeps the audio that Local History, and the versions Recove
     CHECK (undoneFile.existsAsFile());
 
     // And so they play: the snapshot restored, and the commit recovered, hold them.
-    const auto snapshot = history->readSnapshot (phazite::getSnapshots (s.context).front().time);
+    const auto snapshot = phazite::test::toTree (history->readSnapshot (phazite::getSnapshots (s.context).front().time));
     CHECK (phazite::findAudioFilePaths (snapshot).contains ("Audio/Snapshotted.wav"));
 }
 

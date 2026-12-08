@@ -4,6 +4,7 @@
 // with when and why it left, and comes back as a branch, a deleted branch with the song left on it. The days pass on the
 // versions' clock, which the tests set (VersionsTime).
 #include "TestSong.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "model/base/internal/Schema.h"
 #include "model/mixer/internal/Mixer.h"

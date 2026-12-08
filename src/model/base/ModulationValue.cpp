@@ -751,6 +751,7 @@ std::optional<ModulatorValue> readModulatorValueIn (const View& song, ModulatorI
 
 template std::optional<ModulatorValue> readModulatorValue (const NodeView&, const ModulatorPlace&);
 template std::optional<ModulatorValue> readModulatorValue (const TreeView&, const ModulatorPlace&);
+template std::optional<ModulatorValue> readModulatorValue (const ElementTree&, const ModulatorPlace&);
 template std::optional<ModulatorValue> readModulatorValueIn (const NodeView&, ModulatorID);
 
 template <ElementView View>
@@ -771,12 +772,16 @@ SongModulation readHeldModulation (const View& song)
 
 template std::optional<devices::ModulatorKind> readModulatorKind (const NodeView&);
 template std::optional<devices::ModulatorKind> readModulatorKind (const TreeView&);
+template std::optional<devices::ModulatorKind> readModulatorKind (const ElementTree&);
 template ModulatorPlace readModulatorPlace (const NodeView&);
 template ModulatorPlace readModulatorPlace (const TreeView&);
+template ModulatorPlace readModulatorPlace (const ElementTree&);
 template std::optional<ModulatorValue> readHeldModulator (const NodeView&, const ModulatorPlace&);
 template std::optional<ModulatorValue> readHeldModulator (const TreeView&, const ModulatorPlace&);
+template std::optional<ModulatorValue> readHeldModulator (const ElementTree&, const ModulatorPlace&);
 template SongModulation readHeldModulation (const NodeView&);
 template SongModulation readHeldModulation (const TreeView&);
+template SongModulation readHeldModulation (const ElementTree&);
 
 bool setModulatorProperty (ModulatorValue& value, const juce::Identifier& property, const juce::var& held)
 {

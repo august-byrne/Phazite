@@ -1504,7 +1504,7 @@ namespace
 {
     // The tracks of a TRACK element, itself first and then those in it, depth first: those of a side's track a merge's choice
     // brings in whole, whose holdings each area's code takes in (giveHoldingsOf(), below).
-    void collectTrackElements (const juce::ValueTree& element, std::vector<juce::ValueTree>& tracks)
+    void collectTrackElements (const ElementTree& element, std::vector<ElementTree>& tracks)
     {
         if (! element.hasType (schema::TRACK))
             return;
@@ -1518,7 +1518,7 @@ namespace
     // The owners of modulators and macros in a channel's element, in the order modulation's reader takes them
     // (model/base/ModulationValue.cpp: readHeldModulation()): the channel, then each of its containers and, a folder's,
     // each of its tracks with theirs, in its elements' order.
-    void collectModulationOwners (const juce::ValueTree& owner, std::vector<juce::ValueTree>& owners)
+    void collectModulationOwners (const ElementTree& owner, std::vector<ElementTree>& owners)
     {
         owners.push_back (owner);
 
@@ -1528,13 +1528,13 @@ namespace
         for (const auto& child : owner)
             if (child.hasType (schema::CONTAINER)
                 || (child.hasType (schema::TRACK) && owner.hasType (schema::TRACK)
-                    && owner[schema::trackKind].toString() == schema::trackIsFolder))
+                    && owner[schema::trackKind].text() == schema::trackIsFolder))
                 collectModulationOwners (child, owners);
     }
 
     // Each DEVICE and CHAIN in an element, through what can hold one (a track, a folder's tracks, the master, a container, a
     // chain), in the tree's order.
-    void collectDeviceItems (const juce::ValueTree& element, std::vector<juce::ValueTree>& items)
+    void collectDeviceItems (const ElementTree& element, std::vector<ElementTree>& items)
     {
         if (element.hasType (schema::DEVICE) || element.hasType (schema::CHAIN))
             items.push_back (element);
@@ -1644,8 +1644,8 @@ namespace
         if (! track.held.has_value())
             return AreaChoice::refused;
 
-        juce::ValueTree holder (track.master ? schema::MASTER : schema::TRACK);
-        holder.setProperty (schema::trackID, (juce::int64) track.id.getRaw(), nullptr);
+        ElementTree holder (track.master ? schema::MASTER : schema::TRACK);
+        holder.setProperty (schema::trackID, (juce::int64) track.id.getRaw());
 
         if (isSwitchProperty (holder, clash.property))
         {
@@ -1653,9 +1653,9 @@ namespace
             writeSwitchesInto (holder, switches);
 
             if (chosen.isVoid())
-                holder.removeProperty (clash.property, nullptr);
+                holder.removeProperty (clash.property);
             else
-                holder.setProperty (clash.property, chosen, nullptr);
+                holder.setProperty (clash.property, chosen);
 
             readHeldSwitchesOf (holder, switches);
             setTrackSwitches (song, std::move (switches), true);
@@ -1683,14 +1683,14 @@ namespace
     // the tracks replaced, heldBefore, nor of an ID the switches hold any entry of: holdsSwitchesOf()), which are written
     // outside the history, as a maker gives a new item's (copyTrackLeaves()); the view of each where the song keeps none of
     // its ID (a row it keeps, of a track it held, stays), the master's where its row holds nothing set.
-    void giveLeavesOf (Song& song, const juce::ValueTree& chosen, const std::set<std::uint64_t>& heldBefore)
+    void giveLeavesOf (Song& song, const ElementTree& chosen, const std::set<std::uint64_t>& heldBefore)
     {
         auto* values = song.getValues();
 
         const auto held = values->trackSwitches.get();
         auto newSwitches = held;
         auto outside = values->tracksOutside.get();
-        std::vector<juce::ValueTree> chosenTracks, inStep;
+        std::vector<ElementTree> chosenTracks, inStep;
         collectTrackElements (chosen, chosenTracks);
 
         if (chosen.hasType (schema::MASTER))
@@ -1708,7 +1708,7 @@ namespace
                 continue;
             }
 
-            const auto id = readID (element[schema::trackID]);
+            const auto id = element[schema::trackID].id();
 
             if (heldBefore.count (id) == 0 && ! holdsSwitchesOf (held, id))
                 readHeldSwitchesOf (element, newSwitches);
@@ -1737,9 +1737,9 @@ namespace
     // store made the side's, as the versions' devices pass makes a version's (ApplySong.cpp: makeDeviceStoreLike()): those the
     // store kept of an item of the same ID (the song's, taken out before) replaced (model/plugins/internal/DeviceStore.h:
     // setStoreEntries()), a device's window's place given where the side has one, as view state outside the history.
-    void giveHoldingsOf (Song& song, const juce::ValueTree& chosen)
+    void giveHoldingsOf (Song& song, const ElementTree& chosen)
     {
-        std::vector<juce::ValueTree> tracks, owners, items;
+        std::vector<ElementTree> tracks, owners, items;
         collectTrackElements (chosen, tracks);
         collectModulationOwners (chosen, owners);
         collectDeviceItems (chosen, items);
@@ -1778,17 +1778,17 @@ namespace
     // hold after (giveHoldingsOf()). Refused, nothing written, where the song couldn't
     // hold the side's in its place: an element the path doesn't name, a track that reads as none, or one of an ID the song
     // holds outside the track it replaces (another track, a fader, a VCA, a device), or a folder whose tracks it couldn't hold.
-    AreaChoice chooseWholeTrack (Song& song, const ClashTrack& track, const juce::ValueTree& chosen)
+    AreaChoice chooseWholeTrack (Song& song, const ClashTrack& track, const ElementTree& chosen)
     {
         if (! track.placeHeld || ! track.id.isValid())
             return AreaChoice::refused;
 
         std::vector<TrackValue> made;
-        std::vector<juce::ValueTree> elements;
+        std::vector<ElementTree> elements;
 
         if (chosen.isValid())
         {
-            if (! chosen.hasType (schema::TRACK) || readID (chosen[schema::trackID]) != track.id.getRaw())
+            if (! chosen.hasType (schema::TRACK) || chosen[schema::trackID].id() != track.id.getRaw())
                 return AreaChoice::refused;
 
             collectTrackElements (chosen, elements);
@@ -1873,7 +1873,7 @@ namespace
     // place of the song's (setMasterAnew()), what the song's held in the song's areas erased first (eraseTrackHoldings()),
     // its mode and row given before (giveLeavesOf()) and what it holds after (giveHoldingsOf()). Refused, nothing written,
     // where the side's reads as no master, or holds an ID (its own, its fader's, its VCA's) the song holds as something else.
-    AreaChoice chooseWholeMaster (Song& song, const ClashTrack& track, const juce::ValueTree& chosen)
+    AreaChoice chooseWholeMaster (Song& song, const ClashTrack& track, const ElementTree& chosen)
     {
         const auto value = chosen.hasType (schema::MASTER) ? readHeldTrack (chosen) : std::nullopt;
 
@@ -1911,7 +1911,7 @@ AreaChoice chooseTrackClash (Song& song, const MergeClash& clash, int value, con
         return chooseTrackProperty (song, *found, clash, *values[value]);
     }
 
-    const juce::ValueTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
+    const ElementTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
     return found->master ? chooseWholeMaster (song, *found, *elements[value]) : chooseWholeTrack (song, *found, *elements[value]);
 }
 

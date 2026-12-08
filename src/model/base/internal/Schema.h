@@ -663,6 +663,7 @@ template <ElementView View>
 juce::String getElementKey (const View&);
 extern template juce::String getElementKey (const NodeView&);
 extern template juce::String getElementKey (const TreeView&);
+extern template juce::String getElementKey (const ElementTree&);
 
 // Whether the order of an element among its parent's elements means something, and which order it is in: the same name
 // for the elements of one order ("chain" for a track's devices and containers, or a container's chain's devices, in the
@@ -1341,6 +1342,7 @@ template <ElementView View>
 std::uint64_t findLargestID (const View&, std::uint64_t below = schema::maxID);
 extern template std::uint64_t findLargestID (const NodeView&, std::uint64_t);
 extern template std::uint64_t findLargestID (const TreeView&, std::uint64_t);
+extern template std::uint64_t findLargestID (const ElementTree&, std::uint64_t);
 
 // Whether a song is given its IDs at or past schema::maxCountedID anew as it loads: the largest ID it counts
 // (findLargestID()), or its next ID, at or past schema::renumberMark. The loader (makeDocumentConsistent()) and the versions,

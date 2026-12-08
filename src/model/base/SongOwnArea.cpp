@@ -187,6 +187,7 @@ void readHeldSongOwnIn (const View& song, SongState& into)
 
 template void readHeldSongOwnIn (const NodeView&, SongState&);
 template void readHeldSongOwnIn (const TreeView&, SongState&);
+template void readHeldSongOwnIn (const ElementTree&, SongState&);
 
 //==============================================================================
 bool holdSameSongOwn (const SongState& kept, const SongState& otherKept)

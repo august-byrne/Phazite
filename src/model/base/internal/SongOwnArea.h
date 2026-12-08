@@ -95,5 +95,6 @@ template <ElementView View>
 void readHeldSongOwnIn (const View& song, SongState&);
 extern template void readHeldSongOwnIn (const NodeView&, SongState&);
 extern template void readHeldSongOwnIn (const TreeView&, SongState&);
+extern template void readHeldSongOwnIn (const ElementTree&, SongState&);
 bool holdSameSongOwn (const SongState&, const SongState&);
 } // namespace phazite

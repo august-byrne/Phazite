@@ -7,6 +7,7 @@
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
+#include "TreeForm.h"
 #include "devices/delay/Delay.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/automation/internal/Automation.h"

@@ -66,6 +66,7 @@ void readHeldSectionsIn (const View& song, SongState& into)
 
 template void readHeldSectionsIn (const NodeView&, SongState&);
 template void readHeldSectionsIn (const TreeView&, SongState&);
+template void readHeldSectionsIn (const ElementTree&, SongState&);
 
 //==============================================================================
 void SongValues::setSections (Song& song, SectionsValue next)

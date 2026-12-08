@@ -97,6 +97,7 @@ template <ElementView View>
 SendValue readSendValue (const View& sendElement, TrackID from);
 extern template SendValue readSendValue (const NodeView&, TrackID);
 extern template SendValue readSendValue (const TreeView&, TrackID);
+extern template SendValue readSendValue (const ElementTree&, TrackID);
 
 inline SendValue readSendValue (const juce::ValueTree& sendElement, TrackID from)
 {
@@ -128,6 +129,7 @@ template <ElementView View>
 std::optional<SendValue> readHeldSend (const View& sendElement, TrackID from);
 extern template std::optional<SendValue> readHeldSend (const NodeView&, TrackID);
 extern template std::optional<SendValue> readHeldSend (const TreeView&, TrackID);
+extern template std::optional<SendValue> readHeldSend (const ElementTree&, TrackID);
 
 inline std::optional<SendValue> readHeldSend (const juce::ValueTree& sendElement, TrackID from)
 {
@@ -193,6 +195,7 @@ template <ElementView View>
 DeviceID readHeldSendID (const View& sendElement);
 extern template DeviceID readHeldSendID (const NodeView&);
 extern template DeviceID readHeldSendID (const TreeView&);
+extern template DeviceID readHeldSendID (const ElementTree&);
 
 inline DeviceID readHeldSendID (const juce::ValueTree& sendElement)
 {
@@ -207,6 +210,7 @@ template <ElementView View>
 SongSends readSendsValue (const View& song);
 extern template SongSends readSendsValue (const NodeView&);
 extern template SongSends readSendsValue (const TreeView&);
+extern template SongSends readSendsValue (const ElementTree&);
 
 inline SongSends readSendsValue (const juce::ValueTree& song)
 {

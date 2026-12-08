@@ -13,17 +13,20 @@
 #include "BenchmarkSong.h"
 #include "GoldenFiles.h"
 #include "RandomEdits.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Grid.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongState.h"
@@ -43,6 +46,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/versions/internal/ApplySong.h"
+#include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/SongPieces.h"
 #include "model/versions/internal/VersionHistory.h"
 
@@ -481,7 +485,7 @@ TEST_CASE ("Song state: a version read in part with a lane that names no paramet
     // The other track's piece can't be read: the version is read in part, the track a stand-in.
     const auto pieces = phazite::splitSong (version);
     std::vector<phazite::MissingPiece> missing;
-    const auto joined = phazite::joinSong (
+    const auto joined = phazite::test::toTree (phazite::joinSong (
         pieces.song,
         [&pieces, gone] (const juce::String& name) -> std::optional<juce::MemoryBlock>
         {
@@ -494,7 +498,7 @@ TEST_CASE ("Song state: a version read in part with a lane that names no paramet
 
             return found->second;
         },
-        nullptr, &missing);
+        nullptr, &missing));
     REQUIRE (joined.isValid());
     REQUIRE_FALSE (missing.empty());
     CHECK_FALSE (findTrackIn (joined, kept).getChildWithName (schema::LANES).getChildWithName (schema::LANE).isValid());
@@ -506,4 +510,36 @@ TEST_CASE ("Song state: a version read in part with a lane that names no paramet
 
     CHECK (phazite::getTrackView (song, kept).lanes.empty());
     checkSong (song);
+}
+
+TEST_CASE ("Song state: the song of nothing (an empty PHAZITE element) reads alike from the model's tree, and a song's changes from "
+           "it are the empty state's")
+{
+    // What the versions hold for a song of no version: a branch whose last version is unreadable and offers none (its
+    // baseline, read from the model's own empty element, where they held the empty tree); and two lines that share none (the
+    // merge's parting, none: its lines from the empty state). The empty state itself is not it: an empty song reads a tempo
+    // map. Each made once (SongDiff.h: getSongOfNothing(), getNoSong()).
+    const juce::ValueTree nothing (phazite::schema::PHAZITE);
+    const auto read = phazite::readSongTree (nothing);
+    const auto readOwn = phazite::readElementTree (phazite::ElementTree (phazite::schema::PHAZITE));
+
+    for (const auto& difference : findStateDifferences (read, readOwn))
+        FAIL_CHECK ("read from the model's tree, the song of nothing holds other " << difference);
+
+    CHECK (read.nextID == readOwn.nextID);
+    CHECK (findStateDifferences (read, *phazite::getSongOfNothing()).empty());
+    CHECK (findStateDifferences (phazite::SongState {}, *phazite::getNoSong()).empty());
+    CHECK_FALSE (findStateDifferences (read, phazite::SongState {}).empty());
+    CHECK (phazite::getSongOfNothing() == phazite::getSongOfNothing()); // made once
+
+    auto song = phazite::createSong();
+    phazite::ensureTracks (*song, 2);
+    const auto state = phazite::getSongState (*song);
+    const auto fromTree = phazite::findChanges (nothing, phazite::writeSongTree (state));
+    REQUIRE_FALSE (fromTree.empty());
+    CHECK (fromTree == phazite::findChanges (*phazite::getNoSong(), state));
+    CHECK (phazite::findChanges (phazite::writeSongTree (state), nothing) == phazite::findChanges (state, *phazite::getNoSong()));
+
+    // From the song of nothing, the song's tempo map is no change: not as the tree form listed it from the empty element.
+    CHECK (fromTree != phazite::findChanges (*phazite::getSongOfNothing(), state));
 }

@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>
@@ -46,12 +47,27 @@ namespace
                && writeWholeFile (file, [&text] (juce::OutputStream& out) { return out.writeText (text, false, false, "\n"); }).wasOk();
     }
 
-    juce::String toText (const juce::ValueTree& element)
+    juce::String toText (const juce::XmlElement& element)
     {
-        if (const auto xml = element.createXml())
-            return xml->toString();
+        return element.toString();
+    }
 
-        return {};
+    // A record's value as its element holds it: its text (juce::var::toString()), in the order it is set.
+    void setValue (juce::XmlElement& element, const juce::Identifier& name, const juce::var& value)
+    {
+        element.setAttribute (name, value.toString());
+    }
+
+    // An element of a record with these values, in their order.
+    std::unique_ptr<juce::XmlElement> makeRecord (const juce::Identifier& type,
+                                                  std::initializer_list<std::pair<juce::Identifier, juce::var>> values)
+    {
+        auto element = std::make_unique<juce::XmlElement> (type);
+
+        for (const auto& [name, value] : values)
+            setValue (*element, name, value);
+
+        return element;
     }
 
     // What each record of the store holds at most, nested as Phazite writes it: a branch's record is one element of a few
@@ -154,7 +170,7 @@ namespace
 
 juce::MemoryBlock writeVersionRecord (const VersionRecord& record)
 {
-    // As a piece writes a plain record (SongPieces.h: writeElement()): each element's properties in the order of their
+    // As a piece writes a plain record: each element's properties in the order of their
     // names, its children in their order; its files by their paths, the IDs it gave anew by their clips and the IDs they had.
     PropertyTexts properties { { versions::versionSong.toString(), record.song },
                                { versions::versionSaved.toString(), juce::String (record.saved) } };
@@ -310,8 +326,8 @@ VersionStore::SongsRead VersionStore::countSongsRead()
     return { songsRead.load(), songsReadOnMessageThread.load() };
 }
 
-juce::ValueTree VersionStore::readSong (const juce::String& songPiece, PluginParameterValues* parameters,
-                                        std::vector<MissingPiece>* missing, bool* idsGivenAnew, JoinedAs as) const
+JoinedSong VersionStore::readSong (const juce::String& songPiece, PluginParameterValues* parameters, std::vector<MissingPiece>* missing,
+                                   bool* idsGivenAnew, JoinedAs as) const
 {
     ++songsRead;
 
@@ -398,21 +414,21 @@ std::vector<BranchRecord> VersionStore::readBranches() const
 
 bool VersionStore::writeBranch (const BranchRecord& branch)
 {
-    juce::ValueTree element (versions::BRANCH);
-    element.setProperty (versions::branchID, branch.id, nullptr);
-    element.setProperty (versions::branchName, branch.name, nullptr);
-    element.setProperty (versions::branchColour, branch.colour.toString(), nullptr);
-    element.setProperty (versions::branchChanged, branch.changed, nullptr);
+    juce::XmlElement element (versions::BRANCH);
+    setValue (element, versions::branchID, branch.id);
+    setValue (element, versions::branchName, branch.name);
+    setValue (element, versions::branchColour, branch.colour.toString());
+    setValue (element, versions::branchChanged, branch.changed);
 
     if (branch.head.isNotEmpty())
-        element.setProperty (versions::branchHead, branch.head, nullptr);
+        setValue (element, versions::branchHead, branch.head);
 
     if (branch.deleted)
-        element.setProperty (versions::branchDeleted, true, nullptr);
+        setValue (element, versions::branchDeleted, true);
 
     for (const auto& [name, value] : branch.others)
         if (! isBranchProperty (name))
-            element.setProperty (name, value, nullptr);
+            setValue (element, name, value);
 
     if (! replaceFile (getBranchFile (branch.id, computer), toText (element)))
         return false;
@@ -448,10 +464,10 @@ std::map<juce::String, juce::String> VersionStore::readWorkingIn (const juce::Fi
 
 bool VersionStore::writeWorking (const std::map<juce::String, juce::String>& working)
 {
-    juce::ValueTree element (versions::WORKING);
+    juce::XmlElement element (versions::WORKING);
 
     for (const auto& [branch, song] : working)
-        element.appendChild (juce::ValueTree (versions::LEFT, { { versions::leftBranch, branch }, { versions::leftSong, song } }), nullptr);
+        element.addChildElement (makeRecord (versions::LEFT, { { versions::leftBranch, branch }, { versions::leftSong, song } }).release());
 
     return replaceFile (getLocalFolder().getChildFile ("working.xml"), toText (element));
 }
@@ -889,14 +905,14 @@ bool VersionStore::writeMessage (const juce::String& versionID, const MessageEdi
 
     auto edits = read.value_or (std::map<juce::String, MessageEdit>());
     edits[versionID] = edit;
-    juce::ValueTree element (versions::MESSAGES);
+    juce::XmlElement element (versions::MESSAGES);
 
     for (const auto& [commit, message] : edits)
-        element.appendChild (juce::ValueTree (versions::MESSAGE, { { versions::messageCommit, commit },
-                                                                   { versions::messageName, message.name },
-                                                                   { versions::messageNote, message.note },
-                                                                   { versions::messageChanged, message.changed } }),
-                             nullptr);
+        element.addChildElement (makeRecord (versions::MESSAGE, { { versions::messageCommit, commit },
+                                                                  { versions::messageName, message.name },
+                                                                  { versions::messageNote, message.note },
+                                                                  { versions::messageChanged, message.changed } })
+                                     .release());
 
     return replaceFile (file, toText (element));
 }
@@ -910,15 +926,15 @@ bool VersionStore::forgetMessages (const juce::StringArray& versionIDs)
     if (std::none_of (versionIDs.begin(), versionIDs.end(), [&edits] (const juce::String& id) { return edits.count (id) > 0; }))
         return true;
 
-    juce::ValueTree element (versions::MESSAGES);
+    juce::XmlElement element (versions::MESSAGES);
 
     for (const auto& [commit, message] : edits)
         if (! versionIDs.contains (commit))
-            element.appendChild (juce::ValueTree (versions::MESSAGE, { { versions::messageCommit, commit },
-                                                                       { versions::messageName, message.name },
-                                                                       { versions::messageNote, message.note },
-                                                                       { versions::messageChanged, message.changed } }),
-                                 nullptr);
+            element.addChildElement (makeRecord (versions::MESSAGE, { { versions::messageCommit, commit },
+                                                                      { versions::messageName, message.name },
+                                                                      { versions::messageNote, message.note },
+                                                                      { versions::messageChanged, message.changed } })
+                                         .release());
 
     return replaceFile (file, toText (element));
 }
@@ -1057,25 +1073,20 @@ std::vector<VersionRecord::File> VersionStore::hashFiles (const juce::StringArra
 
     if (readAny)
     {
-        juce::ValueTree files (versions::FILES);
+        juce::XmlElement files (versions::FILES);
 
         for (const auto& [path, entry] : known)
             if (entry.sha256.isNotEmpty())
-                files.appendChild (juce::ValueTree (versions::FILE, { { versions::filePath, path },
-                                                                      { versions::fileSize, entry.size },
-                                                                      { versions::fileModified, entry.modified },
-                                                                      { versions::fileHash, entry.sha256 } }),
-                                   nullptr);
+                files.addChildElement (makeRecord (versions::FILE, { { versions::filePath, path },
+                                                                     { versions::fileSize, entry.size },
+                                                                     { versions::fileModified, entry.modified },
+                                                                     { versions::fileHash, entry.sha256 } })
+                                           .release());
 
         replaceFile (cacheFile, toText (files));
     }
 
     return hashed;
-}
-
-juce::StringArray findAudioFilePaths (const juce::ValueTree& song)
-{
-    return findAudioFilePaths (TreeView (song));
 }
 
 template <ElementView View>
@@ -1087,5 +1098,5 @@ juce::StringArray findAudioFilePaths (const View& song)
 }
 
 template juce::StringArray findAudioFilePaths (const NodeView&);
-template juce::StringArray findAudioFilePaths (const TreeView&);
+template juce::StringArray findAudioFilePaths (const ElementTree&);
 } // namespace phazite

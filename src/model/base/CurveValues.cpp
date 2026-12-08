@@ -236,10 +236,13 @@ SongCurves readHeldCurves (const View& automation, std::uint64_t& nextKey)
 
 template ParameterRef readCurveParameter (const NodeView&);
 template ParameterRef readCurveParameter (const TreeView&);
+template ParameterRef readCurveParameter (const ElementTree&);
 template CurveValue readHeldCurve (const NodeView&, std::uint64_t*);
 template CurveValue readHeldCurve (const TreeView&, std::uint64_t*);
+template CurveValue readHeldCurve (const ElementTree&, std::uint64_t*);
 template SongCurves readHeldCurves (const NodeView&, std::uint64_t&);
 template SongCurves readHeldCurves (const TreeView&, std::uint64_t&);
+template SongCurves readHeldCurves (const ElementTree&, std::uint64_t&);
 
 std::uint64_t countCurvePointsRead() noexcept
 {

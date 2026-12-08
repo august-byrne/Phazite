@@ -13,11 +13,13 @@
 //   phazite_tests.exe --source-file=*ModulationWritersTests*
 #include "ApplyFromTree.h"
 #include "MergeFromTree.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UndoCheck.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
@@ -1136,8 +1138,10 @@ struct Merge
         // What the song holds already (this line's, mostly) writes nothing, and makes no step to undo.
         const auto before = phazite::test::copyWholeSong (song);
         auto choice = phazite::AreaChoice::notTheArea;
-        undo.check ("Choose",
-                    inStep (song, "Choose", [&] { choice = phazite::chooseModulationClash (song, clash, value, { base, ours, theirs }); }));
+        undo.check (
+            "Choose",
+            inStep (song, "Choose",
+                    [&] { choice = phazite::chooseModulationClash (song, clash, value, phazite::test::sidesOf (base, ours, theirs)); }));
         CHECK_MESSAGE (choice == phazite::AreaChoice::chosen, "choice " << (int) choice << ", value " << value);
 
         if (choice != phazite::AreaChoice::chosen)
@@ -1241,7 +1245,8 @@ TEST_CASE ("A merge's clash in modulation is chosen through modulation's setters
     // Taken away, then the other line's chosen: put back as it holds it.
     {
         const phazite::UndoStep step (song, "Before");
-        REQUIRE (phazite::chooseModulationClash (song, *made, 0, { merge.base, merge.ours, merge.theirs }) == phazite::AreaChoice::chosen);
+        REQUIRE (phazite::chooseModulationClash (song, *made, 0, phazite::test::sidesOf (merge.base, merge.ours, merge.theirs))
+                 == phazite::AreaChoice::chosen);
     }
 
     merge.choose (undo, *made, 2,
@@ -1259,7 +1264,7 @@ TEST_CASE ("A merge's clash in modulation is chosen through modulation's setters
     for (const auto* refused : { &nowhere, &byID, &unknown })
     {
         const phazite::UndoStep step (song, "Refused");
-        CHECK (phazite::chooseModulationClash (song, *refused, 2, { merge.base, merge.ours, merge.theirs })
+        CHECK (phazite::chooseModulationClash (song, *refused, 2, phazite::test::sidesOf (merge.base, merge.ours, merge.theirs))
                == phazite::AreaChoice::refused);
         CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
@@ -1327,9 +1332,9 @@ TEST_CASE ("A merge's clash on a whole modulator, a whole modulation and a modul
         phazite::MergeClash clash;
         clash.line = "Track";
         clash.path = path;
-        clash.baseElement = phazite::findByPath (merge.base, path);
-        clash.oursElement = phazite::findByPath (merge.ours, path);
-        clash.theirsElement = phazite::findByPath (merge.theirs, path);
+        clash.baseElement = phazite::test::toElementTree (phazite::findByPath (merge.base, path));
+        clash.oursElement = phazite::test::toElementTree (phazite::findByPath (merge.ours, path));
+        clash.theirsElement = phazite::test::toElementTree (phazite::findByPath (merge.theirs, path));
         REQUIRE (clash.baseElement.isValid());
         REQUIRE (clash.theirsElement.isValid());
         CHECK_FALSE (clash.oursElement.isValid());
@@ -1358,11 +1363,12 @@ TEST_CASE ("A merge's clash on a whole modulator, a whole modulation and a modul
 
     // One of another ID than its path's: refused, nothing written.
     auto other = whole;
-    other.theirsElement = phazite::findByPath (merge.theirs, modulatesPath).getParent();
+    other.theirsElement = phazite::test::toElementTree (phazite::findByPath (merge.theirs, modulatesPath).getParent());
 
     {
         const phazite::UndoStep step (song, "Refused");
-        CHECK (phazite::chooseModulationClash (song, other, 2, { merge.base, merge.ours, merge.theirs }) == phazite::AreaChoice::refused);
+        CHECK (phazite::chooseModulationClash (song, other, 2, phazite::test::sidesOf (merge.base, merge.ours, merge.theirs))
+               == phazite::AreaChoice::refused);
         CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 }

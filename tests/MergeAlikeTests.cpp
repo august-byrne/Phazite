@@ -13,6 +13,7 @@
 // and the same song after. Each merge starts from songs of its own.
 #include "MergeAlike.h"
 #include "RandomEdits.h"
+#include "ReferenceDiff.h"
 #include "ReferenceMerge.h"
 #include "RepresentativeSong.h"
 #include "SandboxedPlugins.h"
@@ -21,10 +22,12 @@
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongState.h"
 #include "model/commands/internal/Undo.h"
@@ -323,12 +326,12 @@ phazite::Song::Ptr takeIn (const phazite::SongState& ours, const phazite::SongSt
 // alike. The songs merged are this line's as it is and the others as versions' files hold them; with their trees, where
 // given (a second merge's, translated), else made of them. What it merged, for a merge after it.
 phazite::MergeResult mergeAndChoose (Reached& reached, const phazite::SongState& base, const phazite::SongState& ours,
-                                     const phazite::SongState& theirs, const phazite::MergeTrees* given = nullptr)
+                                     const phazite::SongState& theirs, const phazite::MergeWritten* given = nullptr)
 {
     const auto comparedBefore = countMergesCompared();
     auto next = std::max ({ base.nextID, ours.nextID, theirs.nextID, (std::uint64_t) 1 });
     const auto makeID = [&next] { return next++; };
-    const auto lines = given != nullptr ? phazite::findChanges (given->base, given->theirs) : phazite::findChanges (base, theirs);
+    const auto lines = phazite::findChanges (base, theirs);
     auto merged = phazite::mergeSongs (std::optional (base), ours, theirs, lines, makeID, given);
     CHECK (countMergesCompared() == comparedBefore + 1);
     reached.count (merged);
@@ -348,8 +351,16 @@ phazite::MergeResult mergeAndChoose (Reached& reached, const phazite::SongState&
     }
 
     // The tree form's merge of the same trees, given the same IDs, for the songs its clashes are chosen in.
-    const auto trees =
-        given != nullptr ? *given : phazite::MergeTrees { writeAsReference (base), writeAsReference (ours), writeAsReference (theirs) };
+    struct
+    {
+        juce::ValueTree base, ours, theirs;
+    } trees;
+
+    if (given != nullptr)
+        trees = { toValueTree (given->base), toValueTree (given->ours), toValueTree (given->theirs) };
+    else
+        trees = { writeAsReference (base), writeAsReference (ours), writeAsReference (theirs) };
+
     reached.countShapes (trees.base, trees.ours, trees.theirs);
     auto replayed = std::max ({ base.nextID, ours.nextID, theirs.nextID, (std::uint64_t) 1 });
     const auto expected = phazite::reference::mergeSongs (trees.base, trees.ours, trees.theirs, lines, [&replayed] { return replayed++; });
@@ -359,7 +370,7 @@ phazite::MergeResult mergeAndChoose (Reached& reached, const phazite::SongState&
     const auto treeForm = takeIn (ours, phazite::readSongTreeInPart (expected.song).state);
     REQUIRE (writeText (phazite::getSongState (*values)) == writeText (phazite::getSongState (*treeForm)));
     const auto mergedState = phazite::getSongState (*values);
-    const phazite::MergeSides sides { trees.base, trees.ours, trees.theirs };
+    const auto sides = sidesOf (trees.base, trees.ours, trees.theirs);
 
     for (size_t i = 0; i < merged.clashes.size(); ++i)
     {
@@ -625,7 +636,7 @@ void mergeLines (Reached& reached, const phazite::SongState& parting, juce::int6
         const auto translation = phazite::findTranslation (base, theirs, first.renumbered, [&next] { return next++; });
         phazite::translateIDs (base, translation.all);
         phazite::translateIDs (theirs, translation.all);
-        const phazite::MergeTrees trees { base, phazite::writeSongTree (ours), theirs };
+        const phazite::MergeWritten trees { toElementTree (base), phazite::writeElementTree (ours), toElementTree (theirs) };
         const auto given = countMergesGivenTrees();
         mergeAndChoose (reached, phazite::readSongTree (base), ours, phazite::readSongTree (theirs), &trees);
         CHECK (countMergesGivenTrees() > given);

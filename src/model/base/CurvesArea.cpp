@@ -88,6 +88,7 @@ void readHeldCurvesIn (const View& song, SongState& into, std::uint64_t& nextPoi
 
 template void readHeldCurvesIn (const NodeView&, SongState&, std::uint64_t&);
 template void readHeldCurvesIn (const TreeView&, SongState&, std::uint64_t&);
+template void readHeldCurvesIn (const ElementTree&, SongState&, std::uint64_t&);
 
 //==============================================================================
 void SongValues::setCurves (Song& song, SongCurves next)

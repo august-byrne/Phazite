@@ -20,6 +20,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Clips.h"
@@ -920,13 +921,13 @@ TEST_CASE ("Song values' tracks: MIDI learn of the master's fader ends as a merg
     clash.line = "Master";
     clash.trackID = master.getRaw();
     clash.path = pathOf (then);
-    clash.baseElement = then;
-    clash.oursElement = phazite::test::copyWholeSong (song).getChildWithName (phazite::schema::MASTER);
-    clash.theirsElement = then;
+    clash.baseElement = phazite::test::toElementTree (then);
+    clash.oursElement = phazite::test::toElementTree (phazite::test::copyWholeSong (song).getChildWithName (phazite::schema::MASTER));
+    clash.theirsElement = phazite::test::toElementTree (then);
 
     {
         const phazite::UndoStep step (song, "Take the Other Branch's");
-        REQUIRE (phazite::chooseTrackClash (song, clash, 2, { version, now, version }) == phazite::AreaChoice::chosen);
+        REQUIRE (phazite::chooseTrackClash (song, clash, 2, phazite::test::sidesOf (version, now, version)) == phazite::AreaChoice::chosen);
     }
 
     CHECK_FALSE (phazite::isLearningMidi (s.context));

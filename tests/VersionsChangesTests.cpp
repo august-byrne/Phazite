@@ -4,10 +4,12 @@
 // is in, whose listeners are told then; never a list of another song's, nor an older one last.
 #include "ApplyFromTree.h"
 #include "ChangesAlike.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
@@ -15,6 +17,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/WholeState.h"
 #include "model/commands/internal/Undo.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/ContainerModel.h"
@@ -37,6 +40,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -136,7 +140,7 @@ void checkChangesAreWhole (phazite::ProjectContext& context, const juce::String&
         worked.add (describe (line));
 
     const auto& history = *phazite::getVersionHistory (context);
-    const auto version = history.readSong (phazite::getLastVersion (context)->id);
+    const auto version = phazite::test::toTree (history.readSong (phazite::getLastVersion (context)->id));
     REQUIRE (version.isValid());
 
     const auto songNow = phazite::test::copyWholeSong (*phazite::findSong (context));
@@ -676,11 +680,12 @@ TEST_CASE ("A round under way as the project closes is let go of, and one of ano
     auto& open = s.getProject().getSong();
     const auto none = [] (const std::set<std::uint64_t>&) { return phazite::PluginParameterValues(); };
 
-    worker.setReference (other, {}, true);
+    worker.setReference (std::make_shared<const phazite::SongState> (phazite::readSongTree (other)), {}, true);
     const auto request = worker.take (open, none, none, {});
     REQUIRE (request != nullptr);
     CHECK (worker.isWorking());
-    worker.setReference (song, {}, true); // another version's song meanwhile
+    worker.setReference (std::make_shared<const phazite::SongState> (phazite::readSongTree (song)), {},
+                         true); // another version's song meanwhile
     CHECK_FALSE (worker.takeResult (phazite::ChangesWorker::work (*request)));
     CHECK (worker.getChanges().empty());
     CHECK (worker.isDirty()); // everything again, against the new one
@@ -847,12 +852,14 @@ TEST_CASE ("A round of a reference let go of since it was taken works nothing ou
     {
         CAPTURE (letGo);
         phazite::ChangesWorker worker;
-        worker.setReference (juce::ValueTree (phazite::schema::PHAZITE), {}, true);
+        worker.setReference (
+            std::make_shared<const phazite::SongState> (phazite::readSongTree (juce::ValueTree (phazite::schema::PHAZITE))), {}, true);
         const auto request = worker.take (song, noKnobs, noKnobs, {});
         REQUIRE (request != nullptr);
 
         if (letGo)
-            worker.setReference (phazite::test::copyWholeSong (song), {}, true, true);
+            worker.setReference (std::make_shared<const phazite::SongState> (phazite::readSongTree (phazite::test::copyWholeSong (song))),
+                                 {}, true, true);
 
         const auto before = phazite::ChangesWorker::countTracksCompared();
         const auto result = phazite::ChangesWorker::work (*request);

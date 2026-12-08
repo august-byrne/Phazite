@@ -57,6 +57,7 @@ template <ElementView View>
 MidiLinksValue readMidiLinksValue (const View& midiLinksElement);
 extern template MidiLinksValue readMidiLinksValue (const NodeView&);
 extern template MidiLinksValue readMidiLinksValue (const TreeView&);
+extern template MidiLinksValue readMidiLinksValue (const ElementTree&);
 
 inline MidiLinksValue readMidiLinksValue (const juce::ValueTree& midiLinksElement)
 {
@@ -69,6 +70,7 @@ template <ElementView View>
 MidiLinkEntry readMidiLinkEntry (const View& midiLinkElement);
 extern template MidiLinkEntry readMidiLinkEntry (const NodeView&);
 extern template MidiLinkEntry readMidiLinkEntry (const TreeView&);
+extern template MidiLinkEntry readMidiLinkEntry (const ElementTree&);
 
 inline MidiLinkEntry readMidiLinkEntry (const juce::ValueTree& midiLinkElement)
 {
@@ -86,6 +88,7 @@ template <ElementView View>
 MidiLinksValue readHeldMidiLinks (const View& midiLinksElement);
 extern template MidiLinksValue readHeldMidiLinks (const NodeView&);
 extern template MidiLinksValue readHeldMidiLinks (const TreeView&);
+extern template MidiLinksValue readHeldMidiLinks (const ElementTree&);
 
 inline MidiLinksValue readHeldMidiLinks (const juce::ValueTree& midiLinksElement)
 {
@@ -97,6 +100,7 @@ template <ElementView View>
 std::optional<MidiLinkEntry> readHeldMidiLink (const View& midiLinkElement);
 extern template std::optional<MidiLinkEntry> readHeldMidiLink (const NodeView&);
 extern template std::optional<MidiLinkEntry> readHeldMidiLink (const TreeView&);
+extern template std::optional<MidiLinkEntry> readHeldMidiLink (const ElementTree&);
 
 inline std::optional<MidiLinkEntry> readHeldMidiLink (const juce::ValueTree& midiLinkElement)
 {

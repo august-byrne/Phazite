@@ -481,4 +481,5 @@ bool setClipProperty (ClipValue& value, const juce::Identifier& property, const 
 
 template ClipValue readClipValue (const NodeView&);
 template ClipValue readClipValue (const TreeView&);
+template ClipValue readClipValue (const ElementTree&);
 } // namespace phazite

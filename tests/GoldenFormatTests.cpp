@@ -14,6 +14,7 @@
 #include "TestDeviceValues.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
+#include "TreeForm.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/modulation/Modulators.h"
 #include "devices/motion/Chorus.h"

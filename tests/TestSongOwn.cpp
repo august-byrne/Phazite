@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TestSongOwn.h"
+#include "TreeForm.h"
 
 #include "model/arrangement/Outlines.h"
 #include "model/arrangement/internal/Outlines.h"

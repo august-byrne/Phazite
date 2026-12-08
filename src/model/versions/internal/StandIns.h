@@ -81,11 +81,11 @@ struct StandIns
     bool empty() const noexcept { return all.empty(); }
 };
 
-// The stand-ins of a song, a joined Document's (a NodeView of its root) or a tree's (a TreeView, for the tests), and the
+// The stand-ins of a song, a joined Document's (a NodeView of its root) or the model's tree's (ElementTree.h), and the
 // elements they are, in the same order, for the caller to take out before the song is read as a state. An element is a
 // stand-in where it holds schema::versions::missing.
 template <ElementView View>
 StandIns findStandIns (const View& song, std::vector<View>* elements = nullptr);
 extern template StandIns findStandIns (const NodeView&, std::vector<NodeView>*);
-extern template StandIns findStandIns (const TreeView&, std::vector<TreeView>*);
+extern template StandIns findStandIns (const ElementTree&, std::vector<ElementTree>*);
 } // namespace phazite

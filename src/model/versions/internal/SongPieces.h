@@ -5,14 +5,17 @@
 // runs, each a piece, and a property whose value is bytes (a plug-in's state) is a piece of its own, in its bytes
 // (schema::isPieceOfItsOwn(), goesInRuns(), isBytesProperty()). Each piece is the element's text as SongText.h writes it,
 // on one line. The same song always makes the same pieces, and joined again they make the song as it was, its children in
-// their order. Plain functions of states, trees and bytes, for any thread, of a tree no other thread uses meanwhile.
+// their order. Plain functions of states, the model's own trees (ElementTree.h) and bytes, for any thread, of a tree no other
+// thread uses meanwhile.
 #pragma once
 
+#include "model/base/internal/ElementView.h"
+#include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/XmlReader.h"
 #include "model/versions/internal/StandIns.h"
 
-#include <juce_data_structures/juce_data_structures.h>
+#include <juce_core/juce_core.h>
 
 #include <cstdint>
 #include <functional>
@@ -74,15 +77,15 @@ public:
 // keeps what this one cut, for the next).
 SongPieces splitSong (const SongState&, const PluginParameterValues& = {}, SplitMemory* = nullptr);
 
-// The pieces of an element as a tree holds it, cut the same: a song (Schema.h: PHAZITE), or any element of one (a track's,
-// say). What a merge cuts, as it works on trees (SongMerge.h).
-SongPieces splitSong (const juce::ValueTree& song, const PluginParameterValues& = {});
+// The pieces of an element as the model's own tree holds it (ElementTree.h), cut the same: a song (Schema.h: PHAZITE), or any
+// element of one (a track's, say), as it is, whatever it holds: the tests' songs as they hold them (tests/TreeForm.h).
+SongPieces splitSong (const ElementTree& element, const PluginParameterValues& = {});
 
 // For the tests: a second writer of the pieces (tests/ReferenceSplitter.h), with which every split of a song's state is
-// compared, the state written as a tree and cut by it, every piece's name and bytes (an assertion where any differs). None,
-// the default, compares nothing; tests/TestMain.cpp sets it for every test but the performance gates, the benchmarks and the
-// long run. Any thread.
-using SplitReference = SongPieces (*) (const juce::ValueTree&, const PluginParameterValues&);
+// compared, every piece's name and bytes (an assertion where any differs): given the state, it writes a tree of its own and
+// cuts that. None, the default, compares nothing; tests/TestMain.cpp sets it for every test but the performance gates, the
+// benchmarks and the long run. Any thread.
+using SplitReference = SongPieces (*) (const SongState&, const PluginParameterValues&);
 void setSplitReference (SplitReference);
 SplitReference getSplitReference();
 
@@ -107,7 +110,7 @@ struct MissingPiece
 };
 
 // The element a piece holds, made again of its pieces, with its plug-ins' parameters' values if asked. Whole or not at all
-// (an invalid tree if a piece can't be read); or, given somewhere to list what is missing, as much as can be read: an
+// (neither form below if a piece can't be read); or, given somewhere to list what is missing, as much as can be read: an
 // element whose piece is missing becomes a stand-in of its type and key (Schema.h: schema::versions::missing), and so does
 // one whose run of notes or whose bytes are, so that making the song like it leaves those as they are now. Invalid still if
 // the element's own piece can't be read.
@@ -125,15 +128,27 @@ enum class JoinedAs
     commit
 };
 
-juce::ValueTree joinSong (const juce::String& name, const ReadPiece&, PluginParameterValues* parameters = nullptr,
-                          std::vector<MissingPiece>* missing = nullptr, const juce::File& projectFolder = {}, bool* idsGivenAnew = nullptr,
-                          JoinedAs = JoinedAs::stored);
+// What it gives, in one of two forms: a whole song read whole, its state (as loadSong() or loadCommitDocument() reads it);
+// else (a song read in part, a piece that is no song) the Document joined, made consistent so, its stand-ins in their places
+// (xml::Node::keptOut), for what reads it otherwise (a song's own piece read alone for its tempo map: VersionHistory.h,
+// readTempoMap(); the tests' trees: tests/TreeForm.h).
+struct JoinedSong
+{
+    std::optional<SongState> whole;
+    std::optional<xml::Document> joined;
+
+    bool isValid() const noexcept { return whole.has_value() || joined.has_value(); }
+};
+
+JoinedSong joinSong (const juce::String& name, const ReadPiece&, PluginParameterValues* parameters = nullptr,
+                     std::vector<MissingPiece>* missing = nullptr, const juce::File& projectFolder = {}, bool* idsGivenAnew = nullptr,
+                     JoinedAs = JoinedAs::stored);
 
 // A whole song (PHAZITE) joined so, read as a state with no tree between (SongState.h): read whole, as joinSong() loads it;
 // read in part, with its stand-ins kept beside it (StandIns.h), taken out of the Document once the loader's checks have made
 // it consistent as joinSong() does, and the rest read as the song holds it (readSongElements()), each element as the passes
 // left it, what names an ID it hasn't kept. What makes the song a version's reads (ApplySong.h). None where joinSong() gives
-// no tree, and for a piece that is no song.
+// nothing, and for a piece that is no song.
 struct SongInPart
 {
     SongState state {};
@@ -143,10 +158,6 @@ struct SongInPart
 std::optional<SongInPart> joinSongInPart (const juce::String& name, const ReadPiece&, PluginParameterValues* parameters = nullptr,
                                           std::vector<MissingPiece>* missing = nullptr, const juce::File& projectFolder = {},
                                           bool* idsGivenAnew = nullptr, JoinedAs = JoinedAs::stored);
-
-// The same of a whole song's tree that is consistent already (joinSong()'s, or a merge's result made of such trees): its
-// stand-ins kept beside it and the rest read as the song holds it. An empty state with none for a tree that is no song's.
-SongInPart readSongTreeInPart (const juce::ValueTree& consistent);
 
 // A commit's song joined whole as a Document (joinSongDocument()) made a song, in one order, whatever asks it (VersionHistory.h:
 // readCommitState(), readCommitSong()): the loader's passes (SongLoader.h: makeDocumentConsistent()), then where a song stands
@@ -162,7 +173,7 @@ std::optional<xml::Document> joinSongDocument (const juce::String& name, const R
 
 // Whether an element joined so, or anything in it, is such a stand-in: what a merge's choice of a whole element refuses
 // (model/versions/internal/AreaClashes.h: the chord lane's and a curve's choosers).
-bool holdsStandIn (const juce::ValueTree& element);
+bool holdsStandIn (const ElementTree& element);
 
 // The pieces a piece names, in its order: its elements that are pieces of their own ("TRACK:12"), its runs ("_run"), its
 // bytes ("_bytes:state") and its plug-in's parameters ("_parameters"). Nothing for what isn't a piece. Its text is read as a
@@ -175,8 +186,8 @@ struct PieceReference
 
 std::vector<PieceReference> findReferences (const juce::MemoryBlock& piece, bool* unknown = nullptr);
 
-// An element as a piece writes it: its properties in the order of their names, its children in their order, with no
-// pieces of their own. For other plain records the versions keep (a version's own, Schema.h: VERSION).
-juce::MemoryBlock writeElement (const juce::ValueTree&);
-juce::ValueTree readElement (const juce::MemoryBlock&); // invalid for what isn't one
+// The merge waiting a piece holds (a song's whole or its own piece: Schema.h, MERGING), as its record (SongOwnValue.h:
+// readMergingRecord()), read by Phazite's reader of XML with no tree between: none for a piece that holds none, or bytes that
+// are no element.
+std::optional<MergingRecord> readPieceMerging (const juce::MemoryBlock&);
 } // namespace phazite

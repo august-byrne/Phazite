@@ -651,7 +651,7 @@ AreaChoice chooseSectionClash (Song& song, const MergeClash& clash, int value, c
         return AreaChoice::chosen;
     }
 
-    const juce::ValueTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
+    const ElementTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
     const auto& chosen = *elements[value];
     const auto section = chosen.isValid() ? readHeldSection (chosen) : std::nullopt;
 

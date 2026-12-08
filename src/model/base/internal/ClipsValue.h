@@ -165,6 +165,7 @@ template <ElementView View>
 ClipValue readClipValue (const View& clip);
 extern template ClipValue readClipValue (const NodeView&);
 extern template ClipValue readClipValue (const TreeView&);
+extern template ClipValue readClipValue (const ElementTree&);
 
 inline ClipValue readClipValue (const juce::ValueTree& clip)
 {

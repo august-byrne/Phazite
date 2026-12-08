@@ -6,10 +6,12 @@
 #include "BenchmarkSong.h"
 #include "GoldenFiles.h"
 #include "HeldFile.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
@@ -682,7 +684,7 @@ TEST_CASE ("Verify History forgets the damaged pieces it finds, so that the next
     REQUIRE (waitForVersionHistory (s.context));
     const auto last = phazite::getLastVersion (s.context)->id;
     CHECK (history->getLastCheck()->damaged.count (last) == 0);
-    CHECK (history->readSong (last).isValid());
+    CHECK (phazite::test::toTree (history->readSong (last)).isValid());
 }
 
 //==============================================================================
@@ -1322,14 +1324,14 @@ TEST_CASE ("The loader's checks change nothing in a song Phazite wrote, read bac
     REQUIRE (project != nullptr);
     const auto song = phazite::test::copyWholeSong (project->getSong()); // the song whole, as a version holds it
     const auto pieces = phazite::splitSong (song);
-    const auto joined = phazite::joinSong (
+    const auto joined = phazite::test::toTree (phazite::joinSong (
         pieces.song,
         [&pieces] (const juce::String& name) -> std::optional<juce::MemoryBlock>
         {
             const auto found = pieces.pieces.find (name);
             return found != pieces.pieces.end() ? std::optional (found->second) : std::nullopt;
         },
-        nullptr, nullptr, project->getFolder());
+        nullptr, nullptr, project->getFolder()));
 
     REQUIRE (joined.isValid());
     CHECK (phazite::writeElement (joined).toString() == phazite::writeElement (song).toString());

@@ -62,6 +62,7 @@ template <ElementView View>
 void readHeldDevicesIn (const View& song, SongState&);
 extern template void readHeldDevicesIn (const NodeView&, SongState&);
 extern template void readHeldDevicesIn (const TreeView&, SongState&);
+extern template void readHeldDevicesIn (const ElementTree&, SongState&);
 
 // The devices' part of the comparison of two states (WholeState.h: holdSameChannels()): a channel's devices and containers (a
 // track's, the master's: makeChannelPlace()), the same in the same order, each the same value with what it holds (a container's

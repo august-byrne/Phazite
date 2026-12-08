@@ -109,7 +109,7 @@ bool eraseModulatorsOf (Song&, const std::vector<ModulatorPlace>& owners);
 // children, not those of the containers or tracks in it) given to the song (a merge's choice of a whole track: Tracks.h,
 // chooseTrackClash()): each read as the song holds one (readHeldModulator()) at its element's place (readModulatorPlace()), in
 // their order, after the owner's others (setModulator()), one of an ID the song holds left out.
-void takeModulatorsOf (Song&, const juce::ValueTree& owner);
+void takeModulatorsOf (Song&, const ElementTree& owner);
 
 //==============================================================================
 // A channel's modulators, in their order, then its macros: a track's, a folder's or the master's (by its ID, or none). A

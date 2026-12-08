@@ -146,6 +146,7 @@ template <ElementView View>
 std::optional<devices::ModulatorKind> readModulatorKind (const View& modulator);
 extern template std::optional<devices::ModulatorKind> readModulatorKind (const NodeView&);
 extern template std::optional<devices::ModulatorKind> readModulatorKind (const TreeView&);
+extern template std::optional<devices::ModulatorKind> readModulatorKind (const ElementTree&);
 
 inline std::optional<devices::ModulatorKind> readModulatorKind (const juce::ValueTree& modulator)
 {
@@ -158,6 +159,7 @@ template <ElementView View>
 ModulatorPlace readModulatorPlace (const View& element);
 extern template ModulatorPlace readModulatorPlace (const NodeView&);
 extern template ModulatorPlace readModulatorPlace (const TreeView&);
+extern template ModulatorPlace readModulatorPlace (const ElementTree&);
 
 inline ModulatorPlace readModulatorPlace (const juce::ValueTree& element)
 {
@@ -176,6 +178,7 @@ template <ElementView View>
 std::optional<ModulatorValue> readModulatorValue (const View& element, const ModulatorPlace&);
 extern template std::optional<ModulatorValue> readModulatorValue (const NodeView&, const ModulatorPlace&);
 extern template std::optional<ModulatorValue> readModulatorValue (const TreeView&, const ModulatorPlace&);
+extern template std::optional<ModulatorValue> readModulatorValue (const ElementTree&, const ModulatorPlace&);
 
 inline std::optional<ModulatorValue> readModulatorValue (const juce::ValueTree& element, const ModulatorPlace& place)
 {
@@ -196,6 +199,7 @@ template <ElementView View>
 std::optional<ModulatorValue> readHeldModulator (const View& element, const ModulatorPlace&);
 extern template std::optional<ModulatorValue> readHeldModulator (const NodeView&, const ModulatorPlace&);
 extern template std::optional<ModulatorValue> readHeldModulator (const TreeView&, const ModulatorPlace&);
+extern template std::optional<ModulatorValue> readHeldModulator (const ElementTree&, const ModulatorPlace&);
 
 inline std::optional<ModulatorValue> readHeldModulator (const juce::ValueTree& element, const ModulatorPlace& place)
 {
@@ -253,6 +257,7 @@ template <ElementView View>
 SongModulation readHeldModulation (const View& song);
 extern template SongModulation readHeldModulation (const NodeView&);
 extern template SongModulation readHeldModulation (const TreeView&);
+extern template SongModulation readHeldModulation (const ElementTree&);
 
 inline SongModulation readHeldModulation (const juce::ValueTree& song)
 {

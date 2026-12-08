@@ -2,31 +2,38 @@
 // The versions' store (docs/design/versions.md): a song in pieces and back, the packs they go in, and the branches, the current
 // one and the audio files' hashes beside them.
 #include "ApplyFromTree.h"
+#include "ReferenceDiff.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongOwn.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongState.h"
 #include "model/base/internal/SongText.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
 #include "model/project/internal/Project.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/ApplySong.h"
+#include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/SongPieces.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "model/versions/internal/VersionStore.h"
 
 #include <algorithm>
 #include <cstring>
+#include <map>
 
+#include <juce_core/juce_core.h>
 #include <juce_cryptography/juce_cryptography.h>
+#include <juce_data_structures/juce_data_structures.h>
 
 namespace
 {
@@ -121,7 +128,8 @@ TEST_CASE ("A song in pieces joins again as it was, its children in their order"
     const auto state = phazite::test::copyWholeSong (*made.song);
     const auto pieces = phazite::splitSong (state);
 
-    const auto joined = phazite::joinSong (pieces.song, [&pieces] (const juce::String& name) { return readFrom (pieces, name); });
+    const auto joined =
+        phazite::test::toTree (phazite::joinSong (pieces.song, [&pieces] (const juce::String& name) { return readFrom (pieces, name); }));
     REQUIRE (joined.isValid());
     CHECK (asPiece (joined) == asPiece (state));
 
@@ -136,14 +144,14 @@ TEST_CASE ("A song in pieces joins again as it was, its children in their order"
     CHECK (runs <= 40);
 
     // A piece that can't be read: the song can't be.
-    const auto missing = phazite::joinSong (pieces.song,
-                                            [&pieces] (const juce::String& name) -> std::optional<juce::MemoryBlock>
-                                            {
-                                                if (pieces.pieces.at (name).toString().startsWith ("<_run>"))
-                                                    return std::nullopt;
+    const auto missing = phazite::test::toTree (phazite::joinSong (pieces.song,
+                                                                   [&pieces] (const juce::String& name) -> std::optional<juce::MemoryBlock>
+                                                                   {
+                                                                       if (pieces.pieces.at (name).toString().startsWith ("<_run>"))
+                                                                           return std::nullopt;
 
-                                                return readFrom (pieces, name);
-                                            });
+                                                                       return readFrom (pieces, name);
+                                                                   }));
     CHECK_FALSE (missing.isValid());
 }
 
@@ -194,7 +202,8 @@ TEST_CASE ("A plug-in's state is a piece of its own, in its bytes")
     CHECK (found->second == state);
 
     // And it comes back as the plug-in's state, as it was written.
-    const auto joined = phazite::joinSong (pieces.song, [&pieces] (const juce::String& name) { return readFrom (pieces, name); });
+    const auto joined =
+        phazite::test::toTree (phazite::joinSong (pieces.song, [&pieces] (const juce::String& name) { return readFrom (pieces, name); }));
     const std::function<juce::ValueTree (const juce::ValueTree&)> findPlugin = [&findPlugin] (const juce::ValueTree& tree)
     {
         for (const auto& child : tree)
@@ -219,7 +228,8 @@ TEST_CASE ("A plug-in's parameters' values go in a piece beside its state, and c
     const auto pieces = phazite::splitSong (phazite::test::copyWholeSong (*made.song), values);
 
     phazite::PluginParameterValues read;
-    const auto joined = phazite::joinSong (pieces.song, [&pieces] (const juce::String& name) { return readFrom (pieces, name); }, &read);
+    const auto joined = phazite::test::toTree (
+        phazite::joinSong (pieces.song, [&pieces] (const juce::String& name) { return readFrom (pieces, name); }, &read));
 
     REQUIRE (read.count (made.plugin.getRaw()) == 1);
     const auto& parameters = read.at (made.plugin.getRaw());
@@ -281,9 +291,9 @@ TEST_CASE ("A version stores only what changed, and a note changed in a long cli
     REQUIRE (readFirst.has_value());
     CHECK (readFirst->name == "First");
     CHECK (readFirst->song == firstPieces.song);
-    CHECK (asPiece (reopened.readSong (readFirst->song))
-           == asPiece (
-               phazite::joinSong (firstPieces.song, [&firstPieces] (const juce::String& name) { return readFrom (firstPieces, name); })));
+    CHECK (asPiece (phazite::test::toTree (reopened.readSong (readFirst->song)))
+           == asPiece (phazite::test::toTree (
+               phazite::joinSong (firstPieces.song, [&firstPieces] (const juce::String& name) { return readFrom (firstPieces, name); }))));
 
     const auto readSecond = reopened.readVersion (secondID);
     REQUIRE (readSecond.has_value());
@@ -339,10 +349,10 @@ TEST_CASE ("A pack cut off midway leaves the store readable, and a damaged piece
     phazite::VersionStore store (getVersionsFolder (temporary), thisComputer);
     const auto first = store.readVersion (firstID);
     REQUIRE (first.has_value());
-    CHECK (store.readSong (first->song).isValid());
+    CHECK (phazite::test::toTree (store.readSong (first->song)).isValid());
 
     const auto second = store.readVersion (secondID);
-    CHECK ((! second.has_value() || ! store.readSong (second->song).isValid()));
+    CHECK ((! second.has_value() || ! phazite::test::toTree (store.readSong (second->song)).isValid()));
 }
 
 TEST_CASE ("A version is written only if its pack reads back: a pack cut short under its own name is written again")
@@ -375,7 +385,7 @@ TEST_CASE ("A version is written only if its pack reads back: a pack cut short u
         CHECK (store.writeVersion ({}, pieces) == id);
         const auto version = store.readVersion (id);
         REQUIRE (version.has_value());
-        CHECK (store.readSong (version->song).isValid());
+        CHECK (phazite::test::toTree (store.readSong (version->song)).isValid());
     }
 
     CHECK (found[0].getSize() == (juce::int64) whole.getSize());
@@ -721,7 +731,7 @@ TEST_CASE ("A pack whose index doesn't hash to its name is left out, and a size 
         CHECK (store.getPieces().has (id));
         CHECK (! store.getPieces().read (id).has_value());
         CHECK (! store.readVersion (id).has_value());
-        CHECK (store.readSong (pieces.song).isValid());
+        CHECK (phazite::test::toTree (store.readSong (pieces.song)).isValid());
     }
 
     SUBCASE ("An index that says a piece is empty, or starts where no file reaches: that piece is left out, and the rest is read")
@@ -744,7 +754,7 @@ TEST_CASE ("A pack whose index doesn't hash to its name is left out, and a size 
         phazite::VersionStore store (getVersionsFolder (temporary), thisComputer);
         CHECK (! store.getPieces().has (id));
         CHECK (! store.readVersion (id).has_value());
-        CHECK (store.readSong (pieces.song).isValid());
+        CHECK (phazite::test::toTree (store.readSong (pieces.song)).isValid());
     }
 }
 
@@ -824,6 +834,7 @@ TEST_CASE ("A history whose current branch is gone opens on the branch made firs
     TemporaryFolder temporary;
     auto song = phazite::createSong (temporary.folder.getChildFile ("Song.phazite"));
     const auto firstPieces = phazite::splitSong (phazite::test::copyWholeSong (*song));
+    const auto firstState = phazite::getSongState (*song);
     phazite::test::changeSongInStep (*song);
     const auto laterPieces = phazite::splitSong (phazite::test::copyWholeSong (*song));
     phazite::VersionStore store (temporary.folder.getChildFile ("Versions"), thisComputer);
@@ -850,8 +861,9 @@ TEST_CASE ("A history whose current branch is gone opens on the branch made firs
     CHECK (history.findCurrentBranch()->id == "first");
 
     // And the changes are listed against that branch's last version.
-    REQUIRE (history.getLastVersionSong().isValid());
-    CHECK_FALSE (history.getLastVersionSong().hasProperty ("madeOnLater"));
+    REQUIRE (history.getLastVersionState() != nullptr);
+    CHECK (phazite::findChanges (firstState, *history.getLastVersionState()).empty());
+    CHECK_FALSE (phazite::findChanges (phazite::getSongState (*song), *history.getLastVersionState()).empty());
 }
 
 TEST_CASE ("A piece names what it holds, so a song with one that can't be read joins as far as it can, around a stand-in")
@@ -874,10 +886,10 @@ TEST_CASE ("A piece names what it holds, so a song with one that can't be read j
     { return name == shortClipPiece ? std::nullopt : readFrom (pieces, name); };
 
     // Whole or not at all; or, asked for as much as can be read, with a stand-in of its type and key in its place.
-    CHECK_FALSE (phazite::joinSong (pieces.song, withoutIt).isValid());
+    CHECK_FALSE (phazite::test::toTree (phazite::joinSong (pieces.song, withoutIt)).isValid());
 
     std::vector<phazite::MissingPiece> missing;
-    const auto joined = phazite::joinSong (pieces.song, withoutIt, nullptr, &missing);
+    const auto joined = phazite::test::toTree (phazite::joinSong (pieces.song, withoutIt, nullptr, &missing));
     REQUIRE (joined.isValid());
     REQUIRE (missing.size() == 1);
     CHECK (missing[0].piece == shortClipPiece);
@@ -926,7 +938,7 @@ TEST_CASE ("Many packs are joined into one, every piece still read")
         {
             const auto version = store.readVersion (id);
             REQUIRE (version.has_value());
-            CHECK (store.readSong (version->song).isValid());
+            CHECK (phazite::test::toTree (store.readSong (version->song)).isValid());
         }
     }
 
@@ -1136,4 +1148,210 @@ TEST_CASE ("A join copies every piece of the packs it rewrites from a copy it re
     CHECK (store.read (x).has_value());
     CHECK (store.read (z).has_value());
     store.closeFiles();
+}
+
+namespace
+{
+// What the store's writers of its small records must escape or carry as it is: both quotes, an ampersand, both angle brackets,
+// a line's end, a tab, and text past ASCII of two, three and four bytes.
+const juce::String awkwardText (juce::CharPointer_UTF8 ("Say \"hi\" & 'bye' <now> >\nthen\ttab \xc3\xa9 \xe9\x9f\xb3 \xf0\x9d\x84\x9e"));
+
+// A record's file as the store wrote it before its records were written without juce::ValueTree: the same record as a
+// juce::ValueTree, its XML text in XmlElement's default format (toXmlString(), as the store's toText() took it from
+// createXml()), written with "\n" for each line's end as the store writes a small file. Its bytes, kept here as the reference
+// that pins the store's writer, whatever writes them.
+void checkWrittenAsBefore (const juce::File& file, const juce::ValueTree& record)
+{
+    juce::MemoryOutputStream before;
+    REQUIRE (before.writeText (record.toXmlString(), false, false, "\n"));
+    juce::MemoryBlock written;
+    REQUIRE (file.loadFileAsData (written));
+    CHECK_MESSAGE (written == before.getMemoryBlock(), "written:\n"
+                                                           << written.toString() << "\nas it was written before:\n"
+                                                           << before.getMemoryBlock().toString());
+}
+} // namespace
+
+TEST_CASE ("The store's records are written byte for byte as they were, whatever their values hold, and read back the same")
+{
+    namespace versions = schema::versions;
+    TemporaryFolder temporary;
+    const auto folder = getVersionsFolder (temporary);
+    phazite::VersionStore store (folder, thisComputer);
+    constexpr juce::int64 past32Bits = 1765432109876; // milliseconds since 1970, more than 32 bits hold
+
+    SUBCASE ("A branch's record, and the song left on it (working.xml)")
+    {
+        phazite::BranchRecord branch;
+        branch.id = "idea-2";
+        branch.name = awkwardText;
+        branch.colour = juce::Colour (0xff12abef);
+        branch.head = "c0ffee";
+        branch.computer = thisComputer;
+        branch.changed = past32Bits;
+        branch.deleted = true;
+        branch.others.set ("laterField", awkwardText);
+        branch.others.set ("laterEmpty", juce::String());
+        branch.working = awkwardText;
+        REQUIRE (store.writeBranch (branch));
+
+        phazite::BranchRecord plain; // no head, not deleted, an empty name
+        plain.id = "main";
+        plain.colour = juce::Colours::blue;
+        plain.computer = thisComputer;
+        REQUIRE (store.writeBranch (plain));
+
+        juce::ValueTree expected (versions::BRANCH);
+        expected.setProperty (versions::branchID, branch.id, nullptr);
+        expected.setProperty (versions::branchName, branch.name, nullptr);
+        expected.setProperty (versions::branchColour, branch.colour.toString(), nullptr);
+        expected.setProperty (versions::branchChanged, branch.changed, nullptr);
+        expected.setProperty (versions::branchHead, branch.head, nullptr);
+        expected.setProperty (versions::branchDeleted, true, nullptr);
+        expected.setProperty ("laterField", awkwardText, nullptr);
+        expected.setProperty ("laterEmpty", juce::String(), nullptr);
+
+        const auto fileOf = [&folder] (const juce::String& id)
+        {
+            const auto files = folder.getChildFile ("branches").getChildFile (id).findChildFiles (juce::File::findFiles, false, "*.xml");
+            REQUIRE (files.size() == 1);
+            return files.getFirst();
+        };
+
+        checkWrittenAsBefore (fileOf ("idea-2"), expected);
+
+        juce::ValueTree expectedPlain (versions::BRANCH);
+        expectedPlain.setProperty (versions::branchID, plain.id, nullptr);
+        expectedPlain.setProperty (versions::branchName, plain.name, nullptr);
+        expectedPlain.setProperty (versions::branchColour, plain.colour.toString(), nullptr);
+        expectedPlain.setProperty (versions::branchChanged, plain.changed, nullptr);
+        checkWrittenAsBefore (fileOf ("main"), expectedPlain);
+
+        juce::ValueTree working (versions::WORKING);
+        working.appendChild (juce::ValueTree (versions::LEFT, { { versions::leftBranch, branch.id }, { versions::leftSong, awkwardText } }),
+                             nullptr);
+        checkWrittenAsBefore (store.getLocalFolder().getChildFile ("working.xml"), working);
+
+        const auto read = store.readBranches();
+        REQUIRE (read.size() == 2);
+        const auto& again = read[0].id == branch.id ? read[0] : read[1];
+        CHECK (again.id == branch.id);
+        CHECK (again.name == branch.name);
+        CHECK (again.colour == branch.colour);
+        CHECK (again.head == branch.head);
+        CHECK (again.changed == past32Bits);
+        CHECK (again.deleted);
+        CHECK (again.others == branch.others);
+        CHECK (again.working == awkwardText);
+        const auto& plainAgain = read[0].id == branch.id ? read[1] : read[0];
+        CHECK (plainAgain.name.isEmpty());
+        CHECK (plainAgain.head.isEmpty());
+        CHECK_FALSE (plainAgain.deleted);
+    }
+
+    SUBCASE ("This computer's edited messages, written, and written again without one")
+    {
+        const std::map<juce::String, phazite::MessageEdit> edits { { "c1", { awkwardText, awkwardText, past32Bits } },
+                                                                   { "c2", { {}, {}, 0 } } };
+
+        for (const auto& [commit, edit] : edits)
+            REQUIRE (store.writeMessage (commit, edit));
+
+        const auto file = folder.getChildFile ("messages").findChildFiles (juce::File::findFiles, false, "*.xml");
+        REQUIRE (file.size() == 1);
+
+        const auto expectedOf = [] (const std::map<juce::String, phazite::MessageEdit>& held)
+        {
+            juce::ValueTree expected (versions::MESSAGES);
+
+            for (const auto& [commit, edit] : held)
+                expected.appendChild (juce::ValueTree (versions::MESSAGE, { { versions::messageCommit, commit },
+                                                                            { versions::messageName, edit.name },
+                                                                            { versions::messageNote, edit.note },
+                                                                            { versions::messageChanged, edit.changed } }),
+                                      nullptr);
+
+            return expected;
+        };
+
+        checkWrittenAsBefore (file.getFirst(), expectedOf (edits));
+        CHECK (store.readMessages() == edits);
+
+        REQUIRE (store.forgetMessages ({ "c2" }));
+        const std::map<juce::String, phazite::MessageEdit> left { { "c1", edits.at ("c1") } };
+        checkWrittenAsBefore (file.getFirst(), expectedOf (left));
+        CHECK (store.readMessages() == left);
+    }
+
+    SUBCASE ("A message holding a control character, which XML 1.0 has no way to hold")
+    {
+        const phazite::MessageEdit edit { juce::String ("bell") + juce::String::charToString (7) + "rung", "a", 1 };
+        REQUIRE (store.writeMessage ("c1", edit));
+        const auto file = folder.getChildFile ("messages").findChildFiles (juce::File::findFiles, false, "*.xml");
+        REQUIRE (file.size() == 1);
+        checkWrittenAsBefore (file.getFirst(),
+                              juce::ValueTree (versions::MESSAGES, {},
+                                               { juce::ValueTree (versions::MESSAGE, { { versions::messageCommit, "c1" },
+                                                                                       { versions::messageName, edit.name },
+                                                                                       { versions::messageNote, edit.note },
+                                                                                       { versions::messageChanged, edit.changed } }) }));
+        const auto read = store.readMessages();
+        CHECK (read.count ("c1") == 1);
+        CHECK (read == std::map<juce::String, phazite::MessageEdit> { { "c1", edit } });
+    }
+
+    SUBCASE ("The audio files' hashes (files.xml): those it knew, read back and written again with the one it read")
+    {
+        // What it knew: entries another run wrote (paths a song could hold, past 32 bits in size and time), as it wrote them.
+        struct Known
+        {
+            juce::int64 size = 0, modified = 0;
+            juce::String sha256;
+        };
+
+        std::map<juce::String, Known> known { { awkwardText, { past32Bits, past32Bits + 1, juce::String::repeatedString ("ab", 32) } },
+                                              { "Sounds/" + awkwardText + ".wav", { 0, -1, juce::String::repeatedString ("0f", 32) } } };
+
+        const auto expectedOf = [&known]
+        {
+            juce::ValueTree files (versions::FILES);
+
+            for (const auto& [path, entry] : known)
+                files.appendChild (juce::ValueTree (versions::FILE, { { versions::filePath, path },
+                                                                      { versions::fileSize, entry.size },
+                                                                      { versions::fileModified, entry.modified },
+                                                                      { versions::fileHash, entry.sha256 } }),
+                                   nullptr);
+
+            return files;
+        };
+
+        const auto cache = store.getLocalFolder().getChildFile ("files.xml");
+        REQUIRE (cache.getParentDirectory().createDirectory().wasOk());
+        juce::MemoryOutputStream seeded;
+        REQUIRE (seeded.writeText (expectedOf().toXmlString(), false, false, "\n"));
+        REQUIRE (cache.replaceWithData (seeded.getData(), seeded.getDataSize()));
+
+        // One read now: its entry joins those it knew, each of those read back from the file and written again.
+        const juce::String path (juce::CharPointer_UTF8 ("Kick & 'Snare' \xc3\xa9.wav"));
+        const auto sound = temporary.folder.getChildFile (path);
+        const auto hashRead = [&known, &path, &sound, &store, &temporary]
+        {
+            const auto hashed = store.hashFiles ({ path }, temporary.folder);
+            REQUIRE (hashed.size() == 1);
+            juce::FileInputStream in (sound);
+            REQUIRE (in.openedOk());
+            known[path] = { sound.getSize(), sound.getLastModificationTime().toMilliseconds(), juce::SHA256 (in).toHexString() };
+            CHECK (hashed[0].sha256 == known[path].sha256);
+        };
+
+        REQUIRE (sound.replaceWithText ("one"));
+        hashRead();
+        checkWrittenAsBefore (cache, expectedOf());
+
+        // Changed: read again, and every entry written again from what the store read of its own file.
+        REQUIRE (sound.replaceWithText ("two, longer"));
+        hashRead();
+        checkWrittenAsBefore (cache, expectedOf());
+    }
 }

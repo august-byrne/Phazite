@@ -39,6 +39,7 @@ void readHeldChordLaneIn (const View& song, SongState& into)
 
 template void readHeldChordLaneIn (const NodeView&, SongState&);
 template void readHeldChordLaneIn (const TreeView&, SongState&);
+template void readHeldChordLaneIn (const ElementTree&, SongState&);
 
 //==============================================================================
 void SongValues::setChordLane (Song& song, ChordLaneValue next)

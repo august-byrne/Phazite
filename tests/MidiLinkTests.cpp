@@ -3,6 +3,7 @@
 // control does; what the MIDI inputs send reaching it through AudioIO::takeMidi(), as an input's thread calls it.
 #include "ChangesAlike.h"
 #include "EnginePlayback.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestHelpers.h"
 #include "TestSong.h"

@@ -15,6 +15,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UndoCheck.h"
 #include "devices/delay/Delay.h"
 #include "devices/eq/Equalizer.h"
@@ -468,10 +469,10 @@ TEST_CASE ("Automation of the gone: a merge's choice of a whole track without a 
     clash.line = "Lead";
     clash.trackID = a.lead.getRaw();
     clash.path = pathOf (then);
-    clash.baseElement = phazite::test::findTrackIn (now, a.lead);
+    clash.baseElement = phazite::test::toElementTree (phazite::test::findTrackIn (now, a.lead));
     clash.oursElement = clash.baseElement;
-    clash.theirsElement = then;
-    const phazite::MergeSides sides { now, now, version };
+    clash.theirsElement = phazite::test::toElementTree (then);
+    const auto sides = phazite::test::sidesOf (now, now, version);
     REQUIRE (phazite::findByPath (now, clash.path).isValid()); // the song's whole copy's: its tree holds no TRACK
 
     a.checkRemoval ("Take the Other Branch's",

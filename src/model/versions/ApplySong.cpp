@@ -10,6 +10,8 @@
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/DevicesOutside.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
@@ -3085,9 +3087,26 @@ ApplyReference getApplyReference() noexcept
 namespace
 {
     // An element of a merge's side whose piece, or part of it, couldn't be read (SongPieces.h: joinSong()).
-    bool isStandIn (const juce::ValueTree& element)
+    bool isStandIn (const ElementTree& element)
     {
         return element.hasProperty (schema::versions::missing);
+    }
+
+    // The song's own as a PHAZITE of the file's form (ElementTree.h): its properties, then its LASTKEY, PIANOROLL and MERGING,
+    // each where held, as whole state writes them (SongOwnValue.h).
+    ElementTree writeSongOwnTree (const SongOwnValue& own, const SongStanding& standing, const SongOutside& outside)
+    {
+        return writeElementTreeOf (
+            [&own, &standing, &outside] (VirtualSink& sink)
+            {
+                sink.begin (schema::PHAZITE);
+                writeSongOwnProperties (sink, own, standing, outside);
+
+                for (const auto* type : { &schema::LASTKEY, &schema::PIANOROLL, &schema::MERGING })
+                    writeSongOwnElement (sink, type->getName(), own, standing, outside);
+
+                sink.end();
+            });
     }
 } // namespace
 
@@ -3108,30 +3127,28 @@ AreaChoice chooseSongOwnClash (Song& song, const MergeClash& clash, int value, c
         return AreaChoice::refused;
 
     const juce::var* values[] = { &clash.base, &clash.ours, &clash.theirs };
-    const juce::ValueTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
+    const ElementTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
 
     // The song's own as it holds it, with what the side chosen holds there in place of its own, read as the song holds it:
     // the property's value, or none where that side had none; the key set last whole, or none.
-    juce::ValueTree chosen (schema::PHAZITE);
-    writeSongOwnInto (chosen, getSongOwn (song), getSongStanding (song), getSongOutside (song));
+    auto chosen = writeSongOwnTree (getSongOwn (song), getSongStanding (song), getSongOutside (song));
 
     if (isOwnProperty)
     {
         // Only what is counted is merged (a merge reports nothing of the versions' names nor of how the song plays and shows):
         // the song's own value's properties.
-        if (schema::isUncountedProperty (chosen, clash.property))
+        if (schema::isUncountedProperty (chosen.getType(), clash.property))
             return AreaChoice::refused;
 
         if (values[value]->isVoid())
-            chosen.removeProperty (clash.property, nullptr);
+            chosen.removeProperty (clash.property);
         else
-            chosen.setProperty (clash.property, *values[value], nullptr);
+            chosen.setProperty (clash.property, *values[value]);
 
         // Refused where the song can't hold the value as that side has it (a commit's song may come from anyone: a numbering
         // not of its digits), which the value read back would write otherwise.
         const auto own = readHeldSongOwn (chosen);
-        juce::ValueTree written (schema::PHAZITE);
-        writeSongOwnInto (written, own, {}, {});
+        const auto written = writeSongOwnTree (own, {}, {});
         const auto* held = written.getPropertyPointer (clash.property);
 
         if (values[value]->isVoid() ? held != nullptr : (held == nullptr || ! isSameValue (*held, *values[value])))
@@ -3150,11 +3167,11 @@ AreaChoice chooseSongOwnClash (Song& song, const MergeClash& clash, int value, c
         return AreaChoice::refused;
 
     // Set through the song's standing (whole state writes its LASTKEY after the root's other children: SongOwnArea.h).
-    if (auto held = chosen.getChildWithName (schema::LASTKEY); held.isValid())
-        chosen.removeChild (held, nullptr);
+    if (const auto held = chosen.getChildWithName (schema::LASTKEY); held.isValid())
+        chosen.removeChild (held);
 
     if (element.isValid())
-        chosen.appendChild (element.createCopy(), nullptr);
+        chosen.appendChild (element.createCopy());
 
     auto standing = getSongStanding (song);
     standing.lastKey = readHeldSongStanding (chosen).lastKey;

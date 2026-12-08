@@ -337,10 +337,13 @@ std::optional<LaneValue> readHeldLane (const View& lane)
 
 template TrackView readHeldViewOf (const NodeView&);
 template TrackView readHeldViewOf (const TreeView&);
+template TrackView readHeldViewOf (const ElementTree&);
 template LaneValue readLaneValue (const NodeView&);
 template LaneValue readLaneValue (const TreeView&);
+template LaneValue readLaneValue (const ElementTree&);
 template std::optional<LaneValue> readHeldLane (const NodeView&);
 template std::optional<LaneValue> readHeldLane (const TreeView&);
+template std::optional<LaneValue> readHeldLane (const ElementTree&);
 
 template <ElementSink Sink>
 void writeViewProperties (Sink& out, const TrackView& view)
@@ -472,10 +475,14 @@ std::optional<bool> readDrumMode (const View& element)
 
 template std::optional<int> readSavedHeight (const NodeView&);
 template std::optional<int> readSavedHeight (const TreeView&);
+template std::optional<int> readSavedHeight (const ElementTree&);
 template std::optional<bool> readCollapsed (const NodeView&);
 template std::optional<bool> readCollapsed (const TreeView&);
+template std::optional<bool> readCollapsed (const ElementTree&);
 template std::optional<bool> readPinned (const NodeView&);
 template std::optional<bool> readPinned (const TreeView&);
+template std::optional<bool> readPinned (const ElementTree&);
 template std::optional<bool> readDrumMode (const NodeView&);
 template std::optional<bool> readDrumMode (const TreeView&);
+template std::optional<bool> readDrumMode (const ElementTree&);
 } // namespace phazite

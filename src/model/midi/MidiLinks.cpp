@@ -193,7 +193,7 @@ AreaChoice chooseMidiLinkClash (Song& song, const MergeClash& clash, int value, 
     if (clash.path.isEmpty() || ! clash.path[0].startsWith (schema::MIDILINKS.toString() + ":"))
         return AreaChoice::notTheArea;
 
-    const juce::ValueTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
+    const ElementTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
 
     if (clash.property.isValid() || clash.path.size() != 2 || ! clash.path[1].startsWith (schema::MIDILINK.toString() + ":")
         || ! juce::isPositiveAndBelow (value, 3))

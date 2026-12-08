@@ -580,8 +580,10 @@ void readHeldTracksIn (const View& song, SongState& into)
 
 template void readHeldTrackLeavesIn (const NodeView&, SongState&);
 template void readHeldTrackLeavesIn (const TreeView&, SongState&);
+template void readHeldTrackLeavesIn (const ElementTree&, SongState&);
 template void readHeldTracksIn (const NodeView&, SongState&);
 template void readHeldTracksIn (const TreeView&, SongState&);
+template void readHeldTracksIn (const ElementTree&, SongState&);
 
 //==============================================================================
 bool SongValues::setSwitches (Song& song, TrackSwitches next)

@@ -7,8 +7,6 @@
 
 #include "model/versions/internal/SongMerge.h"
 
-#include <juce_data_structures/juce_data_structures.h>
-
 namespace phazite
 {
 class Song;
@@ -23,11 +21,12 @@ enum class AreaChoice
     refused
 };
 
-// The three songs whole that a clash's three values come from: the parting's, this line's before the merge, the other line's
-// (VersionHistory.h: Merge::base, before, theirs).
+// The three songs whole that a clash's three values come from, as written for the merge (SongMerge.h: MergeWritten): the
+// parting's (an empty PHAZITE where the lines share no version), this line's before the merge, the other line's, each none
+// where it couldn't be read (VersionHistory.h: Merge::written).
 struct MergeSides
 {
-    juce::ValueTree base, before, theirs;
+    ElementTree base, before, theirs;
 };
 
 // The areas' choosers, each with the clash and the value chosen (0 what was before both, 1 this line's, 2 the other line's):

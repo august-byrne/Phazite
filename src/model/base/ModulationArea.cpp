@@ -218,6 +218,7 @@ void readHeldModulationIn (const View& song, SongState& into)
 
 template void readHeldModulationIn (const NodeView&, SongState&);
 template void readHeldModulationIn (const TreeView&, SongState&);
+template void readHeldModulationIn (const ElementTree&, SongState&);
 
 //==============================================================================
 bool SongValues::setModulator (Song& song, ModulatorValue value, int index)

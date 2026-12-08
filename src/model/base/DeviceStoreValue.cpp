@@ -394,6 +394,7 @@ void readHeldStoreOf (const View& element, DeviceStore& store)
 
 template void readHeldStoreOf (const NodeView&, DeviceStore&);
 template void readHeldStoreOf (const TreeView&, DeviceStore&);
+template void readHeldStoreOf (const ElementTree&, DeviceStore&);
 
 bool isPluginParameterBefore (const juce::String& a, const juce::String& b)
 {
@@ -484,6 +485,7 @@ std::optional<WindowPlace> readWindowPlaceOf (const View& device)
 
 template std::optional<WindowPlace> readWindowPlaceOf (const NodeView&);
 template std::optional<WindowPlace> readWindowPlaceOf (const TreeView&);
+template std::optional<WindowPlace> readWindowPlaceOf (const ElementTree&);
 
 template <ElementSink Sink>
 void writeWindowPlace (Sink& out, WindowPlace place)

@@ -2,6 +2,7 @@
 #include "PiecesAlike.h"
 #include "ReferenceSplitter.h"
 #include "TestHelpers.h"
+#include "TreeForm.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"

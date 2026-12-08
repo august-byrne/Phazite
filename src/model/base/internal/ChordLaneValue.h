@@ -76,6 +76,7 @@ template <ElementView View>
 ChordLaneValue readHeldChordLane (const View& chordLaneElement);
 extern template ChordLaneValue readHeldChordLane (const NodeView&);
 extern template ChordLaneValue readHeldChordLane (const TreeView&);
+extern template ChordLaneValue readHeldChordLane (const ElementTree&);
 
 inline ChordLaneValue readHeldChordLane (const juce::ValueTree& chordLaneElement)
 {

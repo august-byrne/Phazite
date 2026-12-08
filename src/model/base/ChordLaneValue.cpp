@@ -100,6 +100,7 @@ ChordLaneValue readHeldChordLane (const View& lane)
 
 template ChordLaneValue readHeldChordLane (const NodeView&);
 template ChordLaneValue readHeldChordLane (const TreeView&);
+template ChordLaneValue readHeldChordLane (const ElementTree&);
 
 ChordLaneValue keepChordsApart (const ChordLaneValue& lane)
 {

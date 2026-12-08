@@ -177,6 +177,7 @@ void readHeldClipsIn (const View& song, SongState& into)
 
 template void readHeldClipsIn (const NodeView&, SongState&);
 template void readHeldClipsIn (const TreeView&, SongState&);
+template void readHeldClipsIn (const ElementTree&, SongState&);
 
 //==============================================================================
 void SongValues::setAll (Song& song, SongClips next)

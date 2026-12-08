@@ -299,6 +299,7 @@ template <ElementView View>
 std::optional<TrackValue> readTrackValue (const View& element);
 extern template std::optional<TrackValue> readTrackValue (const NodeView&);
 extern template std::optional<TrackValue> readTrackValue (const TreeView&);
+extern template std::optional<TrackValue> readTrackValue (const ElementTree&);
 
 inline std::optional<TrackValue> readTrackValue (const juce::ValueTree& element)
 {
@@ -316,6 +317,7 @@ template <ElementView View>
 std::optional<TrackValue> readHeldTrack (const View& element);
 extern template std::optional<TrackValue> readHeldTrack (const NodeView&);
 extern template std::optional<TrackValue> readHeldTrack (const TreeView&);
+extern template std::optional<TrackValue> readHeldTrack (const ElementTree&);
 
 inline std::optional<TrackValue> readHeldTrack (const juce::ValueTree& element)
 {
@@ -351,8 +353,10 @@ template <ElementView View>
 TrackOrder readTrackOrder (const View& song);
 extern template SongTracks readTracksValue (const NodeView&);
 extern template SongTracks readTracksValue (const TreeView&);
+extern template SongTracks readTracksValue (const ElementTree&);
 extern template TrackOrder readTrackOrder (const NodeView&);
 extern template TrackOrder readTrackOrder (const TreeView&);
+extern template TrackOrder readTrackOrder (const ElementTree&);
 
 inline SongTracks readTracksValue (const juce::ValueTree& song)
 {
@@ -408,8 +412,10 @@ template <ElementView View>
 std::optional<TrackValue::Kind> readTrackKind (const View& element); // none for no TRACK or MASTER
 extern template TrackID readTrackElementID (const NodeView&);
 extern template TrackID readTrackElementID (const TreeView&);
+extern template TrackID readTrackElementID (const ElementTree&);
 extern template std::optional<TrackValue::Kind> readTrackKind (const NodeView&);
 extern template std::optional<TrackValue::Kind> readTrackKind (const TreeView&);
+extern template std::optional<TrackValue::Kind> readTrackKind (const ElementTree&);
 
 inline TrackID readTrackElementID (const juce::ValueTree& element)
 {
@@ -429,6 +435,7 @@ template <ElementView View>
 std::vector<View> listTrackElements (const View& song);
 extern template std::vector<NodeView> listTrackElements (const NodeView&);
 extern template std::vector<TreeView> listTrackElements (const TreeView&);
+extern template std::vector<ElementTree> listTrackElements (const ElementTree&);
 
 inline std::vector<juce::ValueTree> listTrackElements (const juce::ValueTree& song)
 {

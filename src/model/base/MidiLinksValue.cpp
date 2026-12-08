@@ -83,8 +83,10 @@ MidiLinksValue readMidiLinksValue (const View& midiLinks)
 
 template MidiLinkEntry readMidiLinkEntry (const NodeView&);
 template MidiLinkEntry readMidiLinkEntry (const TreeView&);
+template MidiLinkEntry readMidiLinkEntry (const ElementTree&);
 template MidiLinksValue readMidiLinksValue (const NodeView&);
 template MidiLinksValue readMidiLinksValue (const TreeView&);
+template MidiLinksValue readMidiLinksValue (const ElementTree&);
 
 template <ElementView View>
 std::optional<MidiLinkEntry> readHeldMidiLink (const View& link)
@@ -117,8 +119,10 @@ MidiLinksValue readHeldMidiLinks (const View& midiLinks)
 
 template std::optional<MidiLinkEntry> readHeldMidiLink (const NodeView&);
 template std::optional<MidiLinkEntry> readHeldMidiLink (const TreeView&);
+template std::optional<MidiLinkEntry> readHeldMidiLink (const ElementTree&);
 template MidiLinksValue readHeldMidiLinks (const NodeView&);
 template MidiLinksValue readHeldMidiLinks (const TreeView&);
+template MidiLinksValue readHeldMidiLinks (const ElementTree&);
 
 MidiLinksValue keepOneLinkEach (const MidiLinksValue& value)
 {

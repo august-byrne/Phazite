@@ -3,6 +3,7 @@
 
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
+#include "model/base/internal/WholeState.h"
 
 #include <cstdint>
 #include <utility>
@@ -231,5 +232,13 @@ SongPieces splitAsReference (const juce::ValueTree& song, const PluginParameterV
     Splitter splitter { result, parameters };
     result.song = splitter.split (song);
     return result;
+}
+} // namespace phazite::test
+
+namespace phazite::test
+{
+SongPieces splitStateAsReference (const SongState& state, const PluginParameterValues& parameters)
+{
+    return splitAsReference (writeSongTree (state), parameters);
 }
 } // namespace phazite::test

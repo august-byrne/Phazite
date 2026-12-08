@@ -5,13 +5,16 @@
 // saved elsewhere since (another computer's, or newer than a project file put back) is offered to be taken in, never taken
 // out by the next version.
 #include "AppScreen.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "TestSong.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongOwnValue.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
@@ -56,7 +59,7 @@ phazite::VersionHistory& history (phazite::ProjectContext& context)
 // What the song says of where it stands, and what its project file says.
 phazite::VersionHistory::Names namesOf (phazite::ProjectContext& context)
 {
-    return phazite::VersionHistory::readNames (phazite::test::copyWholeSong (*phazite::findSong (context)));
+    return phazite::VersionHistory::readNames (phazite::getSongStanding (*phazite::findSong (context)));
 }
 
 phazite::VersionHistory::Names namesInFile (const juce::File& file)
@@ -99,7 +102,7 @@ float volume (phazite::ProjectContext& context, phazite::TrackID track)
 juce::String saveElsewhere (phazite::ProjectContext& context, const juce::String& branchID, const juce::String& parent,
                             const std::function<void (juce::ValueTree&)>& change)
 {
-    auto song = history (context).readSong (parent);
+    auto song = phazite::test::toTree (history (context).readSong (parent));
     REQUIRE (song.isValid());
     change (song);
 

@@ -430,16 +430,20 @@ SongSends readSendsValue (const View& song)
 
 template SendValue readSendValue (const NodeView&, TrackID);
 template SendValue readSendValue (const TreeView&, TrackID);
+template SendValue readSendValue (const ElementTree&, TrackID);
 template std::optional<SendValue> readHeldSend (const NodeView&, TrackID);
 template std::optional<SendValue> readHeldSend (const TreeView&, TrackID);
+template std::optional<SendValue> readHeldSend (const ElementTree&, TrackID);
 template DeviceID readHeldSendID (const NodeView&);
 template DeviceID readHeldSendID (const TreeView&);
+template DeviceID readHeldSendID (const ElementTree&);
 template void forEachTrackHeldSends (const NodeView&,
                                      const std::function<void (const NodeView&, TrackID, const std::vector<HeldSendElement<NodeView>>&)>&);
 template void forEachTrackHeldSends (const TreeView&,
                                      const std::function<void (const TreeView&, TrackID, const std::vector<HeldSendElement<TreeView>>&)>&);
 template SongSends readSendsValue (const NodeView&);
 template SongSends readSendsValue (const TreeView&);
+template SongSends readSendsValue (const ElementTree&);
 
 SongSends getSendsValue (const Song& song)
 {

@@ -140,10 +140,13 @@ template <ElementView View>
 SongOutside readHeldSongOutside (const View& phazite);
 extern template SongOwnValue readHeldSongOwn (const NodeView&);
 extern template SongOwnValue readHeldSongOwn (const TreeView&);
+extern template SongOwnValue readHeldSongOwn (const ElementTree&);
 extern template SongStanding readHeldSongStanding (const NodeView&);
 extern template SongStanding readHeldSongStanding (const TreeView&);
+extern template SongStanding readHeldSongStanding (const ElementTree&);
 extern template SongOutside readHeldSongOutside (const NodeView&);
 extern template SongOutside readHeldSongOutside (const TreeView&);
+extern template SongOutside readHeldSongOutside (const ElementTree&);
 
 inline SongOwnValue readHeldSongOwn (const juce::ValueTree& phazite)
 {
@@ -202,6 +205,7 @@ template <ElementView View>
 MergingRecord readMergingRecord (const View& merging);
 extern template MergingRecord readMergingRecord (const NodeView&);
 extern template MergingRecord readMergingRecord (const TreeView&);
+extern template MergingRecord readMergingRecord (const ElementTree&);
 
 inline MergingRecord readMergingRecord (const juce::ValueTree& merging)
 {

@@ -2,11 +2,13 @@
 // A project's versions (docs/design/versions.md): saving them, reading them back as the project opens, and the changes since the
 // last one, by track, in Phazite's own words.
 #include "ChangesAlike.h"
+#include "ReferenceDiff.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/eq/Equalizer.h"
@@ -572,7 +574,7 @@ TEST_CASE ("A project's versions are read again as it opens, with the song each 
     // The first version's song, as it was.
     auto* history = phazite::getVersionHistory (s.context);
     REQUIRE (history != nullptr);
-    const auto read = history->readSong (versions[1].id);
+    const auto read = phazite::test::toTree (history->readSong (versions[1].id));
     REQUIRE (read.isValid());
     CHECK (phazite::holdTheSame (read, firstSong));
     CHECK (phazite::findChanges (read, firstSong).empty());
@@ -663,7 +665,7 @@ TEST_CASE ("A version names a file under the user's home folder from there, ~/, 
     CHECK (file->sha256.isNotEmpty());
 
     // Its song: the same path, and nothing of the home folder's own.
-    const auto text = history->readSong (version->id).toXmlString();
+    const auto text = phazite::test::toTree (history->readSong (version->id)).toXmlString();
     CHECK (text.contains ("\"~/Music/Kick.wav\""));
     CHECK_FALSE (text.contains (home.getFullPathName()));
     CHECK_FALSE (text.contains (home.getFileName()));
@@ -743,9 +745,9 @@ TEST_CASE ("Saving a version records the whole song as it is, and Discard Change
     keepVersion (s.context, "Both down");
     CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
     CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
-    const auto saved = history->readSong (phazite::getLastVersion (s.context)->id);
-    const auto recorded = phazite::findChanges (history->readSong (start), saved);
-    phazite::test::checkChangesAlike (history->readSong (start), saved);
+    const auto saved = phazite::test::toTree (history->readSong (phazite::getLastVersion (s.context)->id));
+    const auto recorded = phazite::findChanges (phazite::test::toTree (history->readSong (start)), saved);
+    phazite::test::checkChangesAlike (phazite::test::toTree (history->readSong (start)), saved);
     REQUIRE (recorded.size() == 2);
     CHECK (recorded[0].name == "Bass");
     CHECK (recorded[1].name == "Drums");
@@ -1291,7 +1293,7 @@ TEST_CASE (
         versionHistoryTimeout));
     REQUIRE (reread.getSnapshots().size() == 4);
     CHECK (reread.getSnapshots().front().reason == "open");
-    CHECK (reread.readSnapshot (reread.getSnapshots().front().time).isValid());
+    CHECK (phazite::test::toTree (reread.readSnapshot (reread.getSnapshots().front().time)).isValid());
 }
 
 TEST_CASE ("Local History thins as it grows old: every snapshot of two hours, one an hour for a day, one a day for a month")

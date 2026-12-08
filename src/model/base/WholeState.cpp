@@ -383,6 +383,7 @@ SongState readSongElements (const View& consistent)
 
 template SongState readSongElements (const NodeView&);
 template SongState readSongElements (const TreeView&);
+template SongState readSongElements (const ElementTree&);
 
 juce::ValueTree copyWholeClip (const Song& song, ClipID clip)
 {

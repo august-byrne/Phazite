@@ -41,11 +41,10 @@ SongTempoMap getSongTempoMap (const Song&);
 // The song's tempo map as Phazite's engine plays it (engine/core/TempoMap.h), at a sample rate: at one sample a second, its
 // beats in seconds, which audio clips, fades, recordings and renders count in. The song keeps the map made of its value for
 // the last two sample rates asked, so that it is made once for each change of the tempo map (SongValues.h: PlayedTempoMap),
-// and the readers below read it there; this returns a copy. And the same of a tempo map's value, and of a song's state,
-// which needn't be open (a version's: model/versions/), read with readTempoMapValue().
+// and the readers below read it there; this returns a copy. And the same of a tempo map's value (a version's:
+// model/versions/).
 engine::TempoMap getTempoMap (const Song&, double sampleRate = 1.0);
 engine::TempoMap getTempoMap (const TempoMapValue&, double sampleRate);
-engine::TempoMap getTempoMap (const juce::ValueTree& songState, double sampleRate);
 
 // Where a beat is in seconds from the song's start, and the other way round; and its tempo at a beat, in beats per minute.
 double toSeconds (const Song&, BeatPosition);

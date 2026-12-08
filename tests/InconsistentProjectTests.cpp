@@ -11,6 +11,7 @@
 #include "TestSongOwn.h"
 #include "TestSongTrees.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UndoCheck.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/dynamics/Compressor.h"
@@ -2273,8 +2274,9 @@ TEST_CASE ("A version's piece with a number whose exponent JUCE's reader would o
                       R"(<DEVICE id="7" type="phaziteSampler"><SOUNDS sampleSlices="0.25 1e12345678901"/></DEVICE>)"
                       R"(<CLIP id="6" kind="midi" start="2" length="-3e-12345678901"/></TRACK></TRACKS>)"
                       R"(<MASTER id="8" volume="5e-12345678901"/></PHAZITE>)");
-    const auto song = phazite::joinSong ("song", [&piece] (const juce::String&) -> std::optional<juce::MemoryBlock>
-                                         { return juce::MemoryBlock (piece.toRawUTF8(), piece.getNumBytesAsUTF8()); });
+    const auto song =
+        phazite::test::toTree (phazite::joinSong ("song", [&piece] (const juce::String&) -> std::optional<juce::MemoryBlock>
+                                                  { return juce::MemoryBlock (piece.toRawUTF8(), piece.getNumBytesAsUTF8()); }));
     REQUIRE (song.isValid());
     const auto track = song.getChildWithName (schema::TRACKS).getChild (0);
     CHECK_FALSE (track.hasProperty (schema::channelVolume));        // no finite number: its default, as a file's
@@ -2291,8 +2293,9 @@ TEST_CASE ("A version's piece with a number whose exponent JUCE's reader would o
     // And a piece joined alone, a track's, which no checks of a whole song see (makeExponentsReadable(), known bug 170): its
     // numbers made readable all the same, as JUCE's reader takes them.
     const auto trackPiece = juce::String (R"(<TRACK id="5" kind="track" name="1e12345678901" volume="1e12345678901"/>)");
-    const auto alone = phazite::joinSong ("track", [&trackPiece] (const juce::String&) -> std::optional<juce::MemoryBlock>
-                                          { return juce::MemoryBlock (trackPiece.toRawUTF8(), trackPiece.getNumBytesAsUTF8()); });
+    const auto alone =
+        phazite::test::toTree (phazite::joinSong ("track", [&trackPiece] (const juce::String&) -> std::optional<juce::MemoryBlock>
+                                                  { return juce::MemoryBlock (trackPiece.toRawUTF8(), trackPiece.getNumBytesAsUTF8()); }));
     REQUIRE (alone.isValid());
     CHECK (alone[schema::channelVolume].toString() == "1e999");
     CHECK (alone[schema::trackName].toString() == "1e12345678901");
@@ -3929,7 +3932,8 @@ TEST_CASE ("A commit's song whose IDs are given anew, with a merge waiting and t
         CHECK (first->id.getRaw() < schema::renumberMark); // given anew where it was past the mark
 
         // The same song as the versions make one like it (VersionStore::readSong(): joinSong() as a commit's).
-        const auto asTree = phazite::joinSong (pieces.song, read, nullptr, nullptr, temporary.folder, nullptr, phazite::JoinedAs::commit);
+        const auto asTree = phazite::test::toTree (
+            phazite::joinSong (pieces.song, read, nullptr, nullptr, temporary.folder, nullptr, phazite::JoinedAs::commit));
         REQUIRE (asTree.isValid());
         juce::MemoryOutputStream a, b;
         phazite::writeProjectText (a, *state);

@@ -240,11 +240,6 @@ engine::TempoMap getTempoMap (const TempoMapValue& value, double sampleRate)
     return engine::TempoMap (std::move (tempos), std::move (signatures), sampleRate);
 }
 
-engine::TempoMap getTempoMap (const juce::ValueTree& songState, double sampleRate)
-{
-    return getTempoMap (readTempoMapValue (songState.getChildWithName (schema::TEMPOMAP)), sampleRate);
-}
-
 double toSeconds (const Song& song, BeatPosition beat)
 {
     return readPlayed (song, 1.0, [beat] (const engine::TempoMap& map) { return map.toSamples (beat.inBeats()); });
@@ -767,7 +762,7 @@ namespace
             // The side chosen's map (each side a whole song: the parting's, this line's before the merge, the other line's; one
             // without a TEMPOMAP reads as the map a song without one plays), where that song could be read, read as the song
             // holds a map, as everything that enters the tempo map's area is (TempoMapValue.h: readHeldTempoMap()).
-            const juce::ValueTree* sides[] = { &merging.base, &merging.before, &merging.theirs };
+            const ElementTree* sides[] = { &merging.base, &merging.before, &merging.theirs };
             const auto& side = *sides[value];
             const auto canRead = side.hasType (schema::PHAZITE);
             const auto sideMap = readHeldTempoMap (side.getChildWithName (schema::TEMPOMAP));
@@ -800,7 +795,7 @@ namespace
         }
         else
         {
-            const juce::ValueTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
+            const ElementTree* elements[] = { &clash.baseElement, &clash.oursElement, &clash.theirsElement };
             next = withEntryAt (held, step, *elements[value]);
         }
 

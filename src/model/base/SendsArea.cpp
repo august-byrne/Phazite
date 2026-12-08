@@ -184,6 +184,7 @@ void readHeldSendsIn (const View& song, SongState& into)
 
 template void readHeldSendsIn (const NodeView&, SongState&);
 template void readHeldSendsIn (const TreeView&, SongState&);
+template void readHeldSendsIn (const ElementTree&, SongState&);
 
 //==============================================================================
 bool SongValues::setSend (Song& song, SendValue value, int index)

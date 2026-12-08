@@ -2909,7 +2909,7 @@ void SongPlayer::addComparison (engine::Plan& plan, double sampleRate)
     bounce.file = file;
     bounce.state = comparisonRegion;
     bounce.length = toWhole<std::int64_t> (std::ceil ((double) file->getLength() * sampleRate / file->getSampleRate()));
-    plan.comparison = engine::Plan::Comparison { std::move (bounce), getTempoMap (comparison->song, sampleRate), comparisonState };
+    plan.comparison = engine::Plan::Comparison { std::move (bounce), getTempoMap (comparison->tempo, sampleRate), comparisonState };
 }
 
 engine::AudioRegion SongPlayer::makeRegion (std::int64_t id, std::shared_ptr<engine::AudioFile> file)

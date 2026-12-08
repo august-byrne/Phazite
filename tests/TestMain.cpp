@@ -588,7 +588,7 @@ struct AssertionNetListener final : public doctest::IReporter
 
         // And each song's state cut into a version's pieces, compared with a second writer's pieces of its tree
         // (SongPieces.h: setSplitReference(); ReferenceSplitter.h).
-        phazite::setSplitReference (check ? &phazite::test::splitAsReference : nullptr);
+        phazite::setSplitReference (check ? &phazite::test::splitStateAsReference : nullptr);
 
         // And each call that makes a song like another compared with the tree form (ApplySong.h: setApplyReference();
         // ApplyAlike.h).

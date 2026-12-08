@@ -4,6 +4,7 @@
 #include "ApplyFromTree.h"
 #include "ChangesAlike.h"
 #include "GoldenFiles.h"
+#include "ReferenceDiff.h"
 #include "RenderHarness.h"
 #include "SongCheck.h"
 #include "SongIDs.h"
@@ -13,6 +14,7 @@
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
@@ -583,7 +585,8 @@ TEST_CASE ("What is restored into a song opened again as it was saved before it 
         {
             reasons.add (snapshot.reason);
 
-            for (const auto& track : phazite::getTrackElements (phazite::getVersionHistory (s.context)->readSnapshot (snapshot.time)))
+            for (const auto& track :
+                 phazite::getTrackElements (phazite::test::toTree (phazite::getVersionHistory (s.context)->readSnapshot (snapshot.time))))
                 if (phazite::readID (track[schema::trackID]) == keys.getRaw())
                     time = snapshot.time;
         }
@@ -790,14 +793,14 @@ TEST_CASE ("A track brought back from a commit whose clip can't be read comes ba
     REQUIRE (lost.isNotEmpty());
     pieces.pieces.erase (lost);
     std::vector<phazite::MissingPiece> missing;
-    const auto then = phazite::joinSong (
+    const auto then = phazite::test::toTree (phazite::joinSong (
         pieces.song,
         [&pieces] (const juce::String& name)
         {
             const auto found = pieces.pieces.find (name);
             return found != pieces.pieces.end() ? std::optional<juce::MemoryBlock> (found->second) : std::nullopt;
         },
-        nullptr, &missing);
+        nullptr, &missing));
 
     REQUIRE (then.isValid());
     REQUIRE (missing.size() == 1);

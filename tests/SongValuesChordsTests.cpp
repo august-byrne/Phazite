@@ -13,6 +13,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
+#include "TreeForm.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"
 #include "model/arrangement/internal/Clips.h"
@@ -390,9 +391,10 @@ TEST_CASE ("Song values' chord lane: a merge's clash on the chord lane is chosen
         phazite::setLaneChordNumeral (*theirs, at (0.0), { 5, 0, phazite::ChordType::dominantSeventh, 0 });
     }
 
-    const phazite::MergeSides sides { phazite::test::copyWholeSong (*base), phazite::test::copyWholeSong (*ours),
-                                      phazite::test::copyWholeSong (*theirs) };
-    const auto merged = phazite::mergeSongs (sides.base, sides.before, sides.theirs, [&ours] { return ours->makeID(); });
+    const auto sides = phazite::test::sidesOf (phazite::test::copyWholeSong (*base), phazite::test::copyWholeSong (*ours),
+                                               phazite::test::copyWholeSong (*theirs));
+    const auto merged = phazite::mergeSongs (phazite::test::toValueTree (sides.base), phazite::test::toValueTree (sides.before),
+                                             phazite::test::toValueTree (sides.theirs), [&ours] { return ours->makeID(); });
     const phazite::MergeClash* clash = nullptr;
 
     for (const auto& each : merged.clashes)

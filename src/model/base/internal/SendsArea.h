@@ -42,4 +42,5 @@ template <ElementView View>
 void readHeldSendsIn (const View& song, SongState&);
 extern template void readHeldSendsIn (const NodeView&, SongState&);
 extern template void readHeldSendsIn (const TreeView&, SongState&);
+extern template void readHeldSendsIn (const ElementTree&, SongState&);
 } // namespace phazite

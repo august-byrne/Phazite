@@ -110,8 +110,10 @@ SectionsValue readHeldSections (const View& sectionsElement)
 
 template std::optional<SectionValue> readHeldSection (const NodeView&);
 template std::optional<SectionValue> readHeldSection (const TreeView&);
+template std::optional<SectionValue> readHeldSection (const ElementTree&);
 template SectionsValue readHeldSections (const NodeView&);
 template SectionsValue readHeldSections (const TreeView&);
+template SectionsValue readHeldSections (const ElementTree&);
 
 SectionsValue keepSectionsHeld (const SectionsValue& value)
 {

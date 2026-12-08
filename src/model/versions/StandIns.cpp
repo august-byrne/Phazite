@@ -151,5 +151,5 @@ StandIns findStandIns (const View& song, std::vector<View>* elements)
 }
 
 template StandIns findStandIns (const NodeView&, std::vector<NodeView>*);
-template StandIns findStandIns (const TreeView&, std::vector<TreeView>*);
+template StandIns findStandIns (const ElementTree&, std::vector<ElementTree>*);
 } // namespace phazite

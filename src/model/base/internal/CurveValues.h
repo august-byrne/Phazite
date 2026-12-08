@@ -112,6 +112,7 @@ template <ElementView View>
 ParameterRef readCurveParameter (const View& curve);
 extern template ParameterRef readCurveParameter (const NodeView&);
 extern template ParameterRef readCurveParameter (const TreeView&);
+extern template ParameterRef readCurveParameter (const ElementTree&);
 
 inline ParameterRef readCurveParameter (const juce::ValueTree& curve)
 {
@@ -130,6 +131,7 @@ template <ElementView View>
 CurveValue readHeldCurve (const View& curve, std::uint64_t* nextKey = nullptr);
 extern template CurveValue readHeldCurve (const NodeView&, std::uint64_t*);
 extern template CurveValue readHeldCurve (const TreeView&, std::uint64_t*);
+extern template CurveValue readHeldCurve (const ElementTree&, std::uint64_t*);
 
 inline CurveValue readHeldCurve (const juce::ValueTree& curve, std::uint64_t* nextKey = nullptr)
 {
@@ -143,6 +145,7 @@ template <ElementView View>
 SongCurves readHeldCurves (const View& automation, std::uint64_t& nextKey);
 extern template SongCurves readHeldCurves (const NodeView&, std::uint64_t&);
 extern template SongCurves readHeldCurves (const TreeView&, std::uint64_t&);
+extern template SongCurves readHeldCurves (const ElementTree&, std::uint64_t&);
 
 inline SongCurves readHeldCurves (const juce::ValueTree& automation, std::uint64_t& nextKey)
 {

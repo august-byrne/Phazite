@@ -162,6 +162,7 @@ void readHeldDeviceStoreIn (const View& song, SongState& into)
 
 template void readHeldDeviceStoreIn (const NodeView&, SongState&);
 template void readHeldDeviceStoreIn (const TreeView&, SongState&);
+template void readHeldDeviceStoreIn (const ElementTree&, SongState&);
 
 //==============================================================================
 bool SongValues::setDeviceStore (Song& song, DeviceStore next)

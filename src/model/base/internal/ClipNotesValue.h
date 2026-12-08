@@ -231,6 +231,7 @@ template <ElementView View>
 ClipNotes readClipNotes (const View& clipState);
 extern template ClipNotes readClipNotes (const NodeView&);
 extern template ClipNotes readClipNotes (const TreeView&);
+extern template ClipNotes readClipNotes (const ElementTree&);
 
 inline ClipNotes readClipNotes (const juce::ValueTree& clipState)
 {
@@ -245,6 +246,7 @@ template <ElementView View>
 NoteValues readNoteValues (const View& noteState);
 extern template NoteValues readNoteValues (const NodeView&);
 extern template NoteValues readNoteValues (const TreeView&);
+extern template NoteValues readNoteValues (const ElementTree&);
 
 inline NoteValues readNoteValues (const juce::ValueTree& noteState)
 {

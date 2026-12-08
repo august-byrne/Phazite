@@ -3,6 +3,7 @@
 // Versions view and its commands make them, each switch making the song the other branch's in place.
 #include "ChangesAlike.h"
 #include "EnginePlayback.h"
+#include "ReferenceDiff.h"
 #include "SongIDs.h"
 #include "TestPlugin.h"
 #include "TestSong.h"

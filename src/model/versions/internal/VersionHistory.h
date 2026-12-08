@@ -19,6 +19,7 @@
 #include "model/base/internal/Selection.h"
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/SongValues.h"
+#include "model/base/internal/TempoMapValue.h"
 #include "model/commands/internal/Undo.h"
 #include "model/project/internal/Project.h"
 
@@ -134,15 +135,15 @@ public:
     // merge it finishes ("Merge idea-2").
     juce::String summariseNextCommit();
 
-    // A version's song, read from its pieces, with its plug-ins' parameters' values if asked: invalid if one can't be read,
-    // or, given somewhere to list what is missing, as much as can be read (SongPieces.h: joinSong()). And the current
-    // branch's last version's song, which the changes are from (invalid before the first version).
-    juce::ValueTree readSong (const juce::String& versionID, PluginParameterValues* parameters = nullptr,
-                              std::vector<MissingPiece>* missing = nullptr) const;
+    // A version's song, read from its pieces, with its plug-ins' parameters' values if asked: nothing if one can't be read,
+    // or, given somewhere to list what is missing, as much as can be read (SongPieces.h: joinSong(), its state or its
+    // Document).
+    JoinedSong readSong (const juce::String& versionID, PluginParameterValues* parameters = nullptr,
+                         std::vector<MissingPiece>* missing = nullptr) const;
 
-    // A version's song's own piece alone, without its tracks, its master or its automation, which are pieces of their own
-    // (stand-ins in their places): its tempo map, its sections and its chord lane, cheaply. Invalid if it can't be read.
-    juce::ValueTree readSongOwn (const juce::String& versionID) const;
+    // A version's tempo map, read from its song's own piece alone, without its tracks, its master or its automation, which are
+    // pieces of their own, cheaply: none if that piece can't be read, the map a song without one has if it holds none.
+    std::optional<TempoMapValue> readTempoMap (const juce::String& versionID) const;
 
     // A version's song read on the history's thread for what goes on in the background meanwhile (an old commit's bounce, a
     // commit's export as DAWproject; known bug 126), loaded once (readCommitState()), told on the message thread: none for
@@ -239,7 +240,6 @@ public:
     // "recovered"), with the song left on it as the branch's (so that switching to it gives the song as it was left), its
     // versions in the history again: the branch's id, or none if it can't be.
     juce::String recoverLine (const juce::String& key);
-    const juce::ValueTree& getLastVersionSong() const noexcept { return baseline; }
 
     // A current branch whose last commit can't be read as the history opened (a piece of it damaged or missing): said, with
     // the newest commit of the branch's log on this computer that reads (VersionStore.h: readBranchLog()), offered; none
@@ -248,7 +248,7 @@ public:
     // song read on the history's thread: false if it can't be. The commit offered.
     juce::String getHeadProblem() const;
     bool canResetToReadable() const;
-    bool resetToReadable (juce::ValueTree then, PluginParameterValues parameters, std::shared_ptr<const SongState> thenState = {});
+    bool resetToReadable (std::shared_ptr<const SongState> then, PluginParameterValues parameters);
     juce::String getReadableCommit() const;
 
     // The Versions view's choices, which the commands act on: the version selected in its history, and the line of the
@@ -258,19 +258,14 @@ public:
     std::optional<SongChange> selectedChange;
     std::optional<SongChange> selectedVersionChange; // a line of what the selected version changed, under it in the graph
     // Another version's song, read on the history's thread, with its plug-ins' values (none for the last version: the
-    // changes' own), and the same song as a state where it was read as one; invalid for one that couldn't be read, which
-    // compares nothing.
-    void compareWith (const juce::String& versionID, juce::ValueTree read = {}, PluginParameterValues readParameters = {},
-                      std::shared_ptr<const SongState> readState = {});
+    // changes' own), as a state; none for one that couldn't be read, which compares nothing.
+    void compareWith (const juce::String& versionID, std::shared_ptr<const SongState> read = {}, PluginParameterValues readParameters = {});
     const juce::String& getComparedVersion() const noexcept { return comparedVersion; }
     const std::vector<SongChange>& getListedChanges();
 
     // What a line of the changes is taken back from: the last version's song (Discard Changes), or the version the changes
-    // are listed against.
-    const juce::ValueTree& getComparedSong() const noexcept { return comparedVersion.isEmpty() ? baseline : comparedSong; }
-
-    // The same songs as states, which a line taken back or the song made the last version's again is made like (ApplySong.h):
-    // the state each was given as, else its tree read into one here; none for none.
+    // are listed against; and the last version's alone, which the song is made like again (ApplySong.h). States; none for
+    // none (before the first version, or while the song the history grew from is read).
     std::shared_ptr<const SongState> getComparedState() const;
     std::shared_ptr<const SongState> getLastVersionState() const;
 
@@ -434,7 +429,7 @@ public:
     // version stays in the store, so Recover Lost Versions brings it back while no branch holds it. Given the song of the
     // version before, read on the history's thread (startReading(): VersionsModel.cpp), with its plug-ins' values.
     bool canUndoLastCommit() const;
-    bool undoLastCommit (juce::ValueTree before, PluginParameterValues beforeParameters, std::shared_ptr<const SongState> beforeState = {});
+    bool undoLastCommit (std::shared_ptr<const SongState> before, PluginParameterValues beforeParameters);
 
     // What a commit changed: from the commit it follows (its first parent; nothing, for the first) to it, by line, worked
     // out once each (a commit never changes), its two songs read and compared on the history's thread the first time it is
@@ -454,11 +449,11 @@ public:
     // project opens with changes since its last commit, every snapshotMinutes while the song changes, and, with a reason,
     // before what makes the song another (Restore from This Commit, Discard All Changes, a merge taken, a snapshot
     // restored); written on the history's thread, and only when the song differs from the snapshot before it. Thinned as it
-    // grows (thinSnapshots()). A snapshot's song, by its time: invalid for none.
+    // grows (thinSnapshots()). A snapshot's song, by its time (SongPieces.h: joinSong()): nothing for none.
     static constexpr int snapshotMinutes = 10;
     const std::vector<Snapshot>& getSnapshots() const noexcept { return snapshots; }
     void takeSnapshot (const juce::String& reason);
-    juce::ValueTree readSnapshot (juce::int64 time) const;
+    JoinedSong readSnapshot (juce::int64 time) const;
     juce::int64 selectedSnapshot = 0; // the one the Versions view selects, which version.restoreSnapshot restores
 
     // Where two versions' lines parted (findMergeBase()); none for two of no common line.
@@ -481,7 +476,6 @@ public:
     struct Merge
     {
         juce::String version, otherBranch;
-        juce::ValueTree base, theirs;
         PluginParameterValues theirParameters; // the other's plug-ins' knobs, which name a plug-in's clash
         std::vector<RenumberedID> translation; // what base and theirs were translated through (SongMerge.h: findTranslation())
         std::vector<RenumberedID> crossed;     // what theirs was translated through before that (crossRenumbering())
@@ -490,15 +484,14 @@ public:
         std::vector<MergeClash> clashes;
         std::vector<int> chosen;
         juce::StringArray notes;
-        juce::ValueTree before; // the song as it was before the merge was taken, which Abort Merge makes it again
-        // The three songs as states, read where their trees are (on the history's thread), which Merge merges: the parting's
-        // (none for two lines that share no version), the song's before it, the other line's. And the same three as written
-        // for the merge (SongMerge.h: writeForMerge()), on the history's thread too, for the merge's list and Merge, which
-        // merge them both; none once the merge is taken, or while the song before it is read again. So while the list shows,
-        // it holds each of the three songs three times: as trees (above), as states, and as written; the trees go when the
-        // versions keep no trees.
-        std::optional<SongState> baseState;
-        SongState beforeState, theirsState;
+        // The three songs as states, read on the history's thread, which Merge merges: the parting's (none for two lines that
+        // share no version), the song's before it (which Abort Merge makes it again; none where it can't be read), the other
+        // line's. And the same three as written for the merge (SongMerge.h: writeForMerge(): ours the song before it), on the
+        // history's thread too, as translated: what the merge's list and Merge merge, what names a plug-in's clash
+        // (nameKnobs()), and what a clash's choice reads of each side once the merge waits (AreaClashes.h: MergeSides); the
+        // parting's and the other line's none where they can't be read, while the song before it is read again none at all.
+        std::optional<SongState> baseState, beforeState;
+        SongState theirsState;
         MergeWritten written;
         juce::String beforePiece;
         juce::int64 beforeChanges = -1; // the song's count of changes (countSongChanges()) as before was copied, for its piece
@@ -544,7 +537,7 @@ public:
     // The merge's element for a song (Schema.h: MERGING), with the song before it kept as a piece in the store first, as
     // a merge is taken: the history keeps the merge, so that the element added in the merge's step finds it. Invalid if the
     // store couldn't keep that song.
-    juce::ValueTree keepMerge (const Merge&, std::vector<int> chosen);
+    std::optional<MergingRecord> keepMerge (const Merge&, std::vector<int> chosen);
 
     // Of another branch's song left on it (its working piece): the commit a merge it holds merged in; none for none.
     juce::String findMergeLeftOn (const BranchRecord&) const;
@@ -630,10 +623,9 @@ public:
     {
         juce::String leftPiece;
         bool leftKept = false;
-        juce::int64 leftChanges = 0;             // the song's count of changes (countSongChanges()) as the copy split was taken
-        std::shared_ptr<const SongInPart> other; // the other's song as a state, what of it couldn't be read beside it
-        juce::ValueTree last;
-        std::shared_ptr<const SongState> lastState; // last as a state, the baseline's values
+        juce::int64 leftChanges = 0;                // the song's count of changes (countSongChanges()) as the copy split was taken
+        std::shared_ptr<const SongInPart> other;    // the other's song as a state, what of it couldn't be read beside it
+        std::shared_ptr<const SongState> lastState; // the baseline's song
         PluginParameterValues lastParameters;
 
         // The version the other's song grew from, whose song last is (its names, where they say that branch and a version
@@ -664,7 +656,7 @@ public:
     // didn't grow from (another computer saved one; the project file came back from a backup), they are offered to be taken
     // or merged in, and no version is saved over them meanwhile.
     //
-    // The base: none before the first version. Its song is the one the changes are from (getLastVersionSong()).
+    // The base: none before the first version. Its song is the one the changes are from (getLastVersionState()).
     const VersionRecord* findBaseVersion() const;
     const juce::String& getBaseVersionID() const noexcept { return baseVersion; }
 
@@ -693,8 +685,7 @@ public:
     // command's undo step makes the song that version's and writes the names into it, so that the names it writes are the
     // history's already; its Undo puts the names back, and the history follows them (followNamesOfSong()). False if the branch
     // isn't ahead of the song any more, or that isn't its last version.
-    bool takeBaseFrom (const juce::String& versionID, const juce::ValueTree& versionSong, PluginParameterValues,
-                       std::shared_ptr<const SongState> versionState = {});
+    bool takeBaseFrom (const juce::String& versionID, std::shared_ptr<const SongState> versionSong, PluginParameterValues);
 
     // After a switch, once the project was saved: the song left on the branch entered is let go of (its record no longer
     // names it), as the project file holds the song now. Not if the save failed: both branches stay as they were.
@@ -706,7 +697,6 @@ public:
         juce::String branch, base;
     };
 
-    static Names readNames (const juce::ValueTree& song);
     static Names readNames (const SongStanding&);
 
     // For tests: how many clips the history's last split gave from what the split before it kept (SongPieces.h:
@@ -753,10 +743,8 @@ private:
     std::set<juce::String> bounces; // the versions that have one
     juce::int64 bouncesSize = 0;
 
-    // The song of the version the song grew from, which the changes are from, never changed (the history's thread reads it
-    // too), and its plug-ins' parameters' values; and the same song as a state, where it was one as it was given (a version
-    // saved of the song, read as a state), which the changes compare with the song (none: its tree is read into one there).
-    juce::ValueTree baseline;
+    // The song of the version the song grew from, which the changes are from, as a state never changed (the history's thread
+    // reads it too; none before the first version, or while it is read), and its plug-ins' parameters' values.
     std::shared_ptr<const SongState> baselineState;
     PluginParameterValues baselineParameters;
 
@@ -801,8 +789,7 @@ private:
 
     // While the changes are listed against another version: it, its song and its plug-ins' values.
     juce::String comparedVersion;
-    juce::ValueTree comparedSong;
-    std::shared_ptr<const SongState> comparedState; // the same song as a state, where it was read as one
+    std::shared_ptr<const SongState> comparedState;
     PluginParameterValues comparedParameters;
 
     // What each commit asked for changed (getVersionChanges()), by its id, and those being read.
@@ -878,8 +865,8 @@ private:
     // This branch's own commit of a merge, on the branch's line (VersionHistory.h: getMerging()): none while there is none.
     const VersionRecord* findOwnCommit (const MergeState&) const;
     mutable std::map<juce::String, juce::String> mergesLeft; // findMergeLeftOn()'s, by the song's piece
-    void saved (int generation, bool ok, const VersionRecord&, const BranchRecord&, const juce::ValueTree& song,
-                std::shared_ptr<const SongState> songState, PluginParameterValues, ReportCounts committed, juce::int64 changesAtCopy);
+    void saved (int generation, bool ok, const VersionRecord&, const BranchRecord&, std::shared_ptr<const SongState> song,
+                PluginParameterValues, ReportCounts committed, juce::int64 changesAtCopy);
     void followFolder(); // the song's project moved (its first save asked where): its versions are beside it there
     BranchRecord makeBranchRecord (const juce::String& head) const; // "idea-2", the next number free, in the next colour
 
@@ -963,21 +950,19 @@ private:
     struct KeptBaseline
     {
         juce::String version;
-        juce::ValueTree song;
         std::shared_ptr<const SongState> state;
         PluginParameterValues parameters;
     };
 
     KeptBaseline previousBaseline;
-    void moveBase (const juce::String& version, juce::ValueTree song, PluginParameterValues, ReportCounts, bool songIsIt = false,
-                   std::shared_ptr<const SongState> songState = {});
+    void moveBase (const juce::String& version, std::shared_ptr<const SongState> song, PluginParameterValues, ReportCounts,
+                   bool songIsIt = false);
 
     // The song as it is now, its plug-ins' settings stored, to be kept on the branch it leaves.
     void keepLeft (Switch&);
 
-    // The baseline (its song, as a state too where it is one: the same song), its plug-ins' values and the reports' counts.
-    void setBaseline (juce::ValueTree song, PluginParameterValues, ReportCounts, bool songIsIt = false,
-                      std::shared_ptr<const SongState> songState = {});
+    // The baseline (its song), its plug-ins' values and the reports' counts.
+    void setBaseline (std::shared_ptr<const SongState> song, PluginParameterValues, ReportCounts, bool songIsIt = false);
 
     // A track's line or the master's, by its ID (markLine(), the master's by its): the master's by one key whatever its ID,
     // which a version may give anew (ChangesWorker::masterKey; known bug 244).
@@ -1127,8 +1112,8 @@ std::vector<RenumberedID> findRenumbering (const std::map<juce::String, VersionR
 // never makes two items one). The merge's commit records them as recordCrossings() gives them. Any thread.
 std::vector<RenumberedID> crossRenumbering (const std::vector<RenumberedID>& theirMerges, const std::vector<RenumberedID>& ourMerges,
                                             const std::vector<RenumberedID>& theirMergesAtParting,
-                                            const std::vector<RenumberedID>& ourMergesAtParting, const juce::ValueTree& base,
-                                            const juce::ValueTree& theirSong, const std::function<std::uint64_t()>& makeID);
+                                            const std::vector<RenumberedID>& ourMergesAtParting, const ElementTree& base,
+                                            const ElementTree& theirSong, const std::function<std::uint64_t()>& makeID);
 
 // What crossRenumbering() gave (crossed) as the merge's commit records it (VersionRecord::renumbered), so that a later merge
 // translates by it at once: each made the ID the merged song holds after the translation that follows it (translation:
@@ -1138,7 +1123,7 @@ std::vector<RenumberedID> recordCrossings (const std::vector<RenumberedID>& cros
 // Whether a song holds each item's ID once, and each clip each note's: the other side's song and the parting's as a merge
 // translated them (two items under one ID would be made one: the merge is refused), or as a merge waiting says (which a
 // hand-made one could make hold one twice).
-bool holdsEachIDOnce (const juce::ValueTree& song);
+bool holdsEachIDOnce (const ElementTree& song);
 
 // A command that reads whole songs before it changes anything, on the history's thread (VersionHistory::startReading()),
 // the window held meanwhile (ProjectContext::holdForWork(): its title for the progress window, and its Cancel cancelling the
@@ -1151,9 +1136,9 @@ VersionHistory::TakeIn takeInSwitch (ProjectContext&, VersionHistory::Switch, st
 
 // A version's song read from a store, without a merge's element (Schema.h: MERGING) or the names of where a song stands
 // (versionsBranch, versionsBase), which no version's song holds, whoever wrote it: what the song is made like (a switch,
-// Restore This Version) never brings them. As VersionStore::readSong() reads it. Any thread.
-juce::ValueTree readCommitSong (const VersionStore&, const juce::String& songPiece, PluginParameterValues* parameters = nullptr,
-                                std::vector<MissingPiece>* missing = nullptr, bool* idsGivenAnew = nullptr);
+// Restore This Version) never brings them. As VersionStore::readSong() reads it (its state or its Document). Any thread.
+JoinedSong readCommitSong (const VersionStore&, const juce::String& songPiece, PluginParameterValues* parameters = nullptr,
+                           std::vector<MissingPiece>* missing = nullptr, bool* idsGivenAnew = nullptr);
 
 // The same as the song is made of it (a bounce's, an export's, an import's, a project's whose file can't be read): its pieces
 // joined as a Document, without MERGING and the names of where a song stands, loaded once (SongLoader.h: loadSong()), its
@@ -1192,7 +1177,7 @@ juce::String getDisplayName (const VersionRecord&);
 
 // A merge waiting, as the song's MERGING element holds it (Schema.h), read as what anyone may have written: none for an
 // element whose values don't hold together (a commit's or a piece's id that isn't one, a line or a choice that isn't one,
-// IDs given anew that are 0 or not one to one: SongMerge.h, areOneToOne()). And the element of one.
+// IDs given anew that are 0 or not one to one: SongMerge.h, areOneToOne()). And the record of one.
 struct MergeState
 {
     juce::String version, head, before;
@@ -1200,17 +1185,16 @@ struct MergeState
     std::vector<RenumberedID> renumbered, translation, crossed;
 };
 
-std::optional<MergeState> readMergeState (const juce::ValueTree& element);
 std::optional<MergeState> readMergeState (const MergingRecord&);
-juce::ValueTree writeMergeState (const MergeState&);
+MergingRecord writeMergeState (const MergeState&);
 
-// Sets the merge waiting in a song as its element says (a copy of it: writeMergeState()'s, or one a file holds, read as above),
-// in place of the one the song holds, none for an invalid element, outside the song's history: as a song opened from a file
+// Sets the merge waiting in a song as its record says (writeMergeState()'s, or one a file holds, read as above), in place of
+// the one the song holds, none for none, outside the song's history: as a song opened from a file
 // that holds one has it. The merge's own steps set theirs in the step (model/versions/VersionsModel.cpp). Only for a song
 // whose history holds no step to undo and none to redo (one just opened or made: asserted): the merge waiting is a field of a
 // plain area's value, whose Undo and Redo put back the whole value their step held, so that an Undo of an earlier step would
 // put back a song without it.
-void setWaitingMerge (Song&, const juce::ValueTree& merging);
+void setWaitingMerge (Song&, const std::optional<MergingRecord>& merging);
 
 // A merge waiting found again from what its element says, in a store with these commits: the song before it, read on its
 // own (Abort Merge needs nothing else), each read as a whole song (PHAZITE); and, where they can be, the parting's and the
@@ -1220,8 +1204,8 @@ VersionHistory::Merge findMergeAgain (const VersionStore&, const std::map<juce::
 
 // A merge's clashes on plug-ins named by the knobs whose values differ between this side and the other ("Serum settings:
 // Cutoff, Mix"), and by the versions of the plug-in that made each side's state, where they differ.
-void nameKnobs (std::vector<MergeClash>&, const juce::ValueTree& ours, const juce::ValueTree& theirs,
-                const PluginParameterValues& ourValues, const PluginParameterValues& theirValues);
+void nameKnobs (std::vector<MergeClash>&, const ElementTree& ours, const ElementTree& theirs, const PluginParameterValues& ourValues,
+                const PluginParameterValues& theirValues);
 
 // A local history thinned as it grows, as of a time (docs/design/versions.md: Local History): every snapshot of the last two hours,
 // then the newest of each hour for a day, then the newest of each day for 30 days, and none older; oldest first, as given.

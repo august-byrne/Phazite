@@ -5,6 +5,7 @@
 // merged commit already; never two at once; and restores from a damaged commit that can't tell where a line was.
 #include "ApplyFromTree.h"
 #include "ChangesAlike.h"
+#include "ReferenceDiff.h"
 #include "SongCheck.h"
 #include "SongIDs.h"
 #include "TestClips.h"
@@ -12,6 +13,7 @@
 #include "TestSong.h"
 #include "TestSongOwn.h"
 #include "TestTracks.h"
+#include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/dynamics/Compressor.h"
@@ -171,7 +173,7 @@ juce::String commitElsewhere (TestSong& s, const juce::String& branchID, juce::S
     record.renumbered = std::move (renumbered);
     record.branch = branchID;
     record.saved = juce::Time::currentTimeMillis();
-    const auto song = phazite::getVersionHistory (s.context)->readSong (parents[0]);
+    const auto song = phazite::test::toTree (phazite::getVersionHistory (s.context)->readSong (parents[0]));
     REQUIRE (song.isValid());
     const auto id = store.writeVersion (record, phazite::splitSong (song));
     REQUIRE (id.isNotEmpty());
@@ -234,18 +236,18 @@ TEST_CASE ("A merge taken after the last save goes with the song closed without 
         CHECK (m.named ("Pad") == padHere);
         CHECK (phazite::getClashes (m.s.context).size() == 1);
 
-        // The merge found again as the project opened (VersionHistory.cpp: findMergeAgain()) holds its three songs as states
-        // too, each its tree read: the parting's (they share a version), the song's before it (Bass at -6 dB, no Pad) and the
-        // other line's (Bass at -12 dB, with Pad).
+        // The merge found again as the project opened (VersionHistory.cpp: findMergeAgain()) holds its three songs as states,
+        // and the trees written of them for the merge (Merge::written) read as those states: the parting's (they share a
+        // version), the song's before it (Bass at -6 dB, no Pad) and the other line's (Bass at -12 dB, with Pad).
         {
             const auto& waiting = *phazite::getVersionHistory (m.s.context)->getMerging();
             REQUIRE (waiting.readWhole);
             REQUIRE (waiting.baseState.has_value());
-            CHECK (findStateDifferences (*waiting.baseState, phazite::readSongTree (waiting.base)).empty());
-            CHECK (findStateDifferences (waiting.beforeState, phazite::readSongTree (waiting.before)).empty());
-            CHECK (findStateDifferences (waiting.theirsState, phazite::readSongTree (waiting.theirs)).empty());
+            CHECK (findStateDifferences (*waiting.baseState, phazite::readElementTree (waiting.written.base)).empty());
+            CHECK (findStateDifferences (*waiting.beforeState, phazite::readElementTree (waiting.written.ours)).empty());
+            CHECK (findStateDifferences (waiting.theirsState, phazite::readElementTree (waiting.written.theirs)).empty());
 
-            const auto before = phazite::makeSong (waiting.beforeState), other = phazite::makeSong (waiting.theirsState);
+            const auto before = phazite::makeSong (*waiting.beforeState), other = phazite::makeSong (waiting.theirsState);
             CHECK (phazite::getChannelVolume (*before, m.bass) == doctest::Approx (-6.0f));
             CHECK (phazite::getChannelVolume (*other, m.bass) == doctest::Approx (-12.0f));
             CHECK (phazite::getTrackIDs (*other).size() == phazite::getTrackIDs (*before).size());
@@ -760,7 +762,7 @@ TEST_CASE ("A project file opened without its Versions folder holds a merge of a
     REQUIRE (phazite::getLastVersion (m.s.context).has_value());
     const auto* first = phazite::getVersionHistory (m.s.context)->findLastVersion();
     REQUIRE (first != nullptr);
-    CHECK_FALSE (store.readSong (first->song).getChildWithName (schema::MERGING).isValid());
+    CHECK_FALSE (phazite::test::toTree (store.readSong (first->song)).getChildWithName (schema::MERGING).isValid());
     store.getPieces().closeFiles();
     phazite::setSong (m.s.context, nullptr);
 }
@@ -781,7 +783,7 @@ TEST_CASE ("No version's song holds a merge's element: not one that waits for no
     for (const auto* version : phazite::getVersionHistory (m.s.context)->getVersions())
     {
         INFO (phazite::getDisplayName (*version).toStdString());
-        CHECK_FALSE (store.readSong (version->song).getChildWithName (schema::MERGING).isValid());
+        CHECK_FALSE (phazite::test::toTree (store.readSong (version->song)).getChildWithName (schema::MERGING).isValid());
     }
 
     store.getPieces().closeFiles();
@@ -1376,7 +1378,7 @@ void mergeTwoLinesThatMergedPad (bool other)
     CHECK (crossedTo (waiting->crossed, pad));
     CHECK (waiting->clashes.empty());
 
-    for (const auto& track : phazite::getTrackElements (waiting->theirs))
+    for (const auto& track : phazite::getTrackElements (phazite::test::toValueTree (waiting->written.theirs)))
         if (track[schema::trackName].toString() == "Pad")
             CHECK (phazite::readID (track[schema::trackID]) == padA[0].getRaw());
 
