@@ -20,11 +20,14 @@
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "services/Library.h"
+#include "text/Text.h"
 #include "ui/shell/NewProjectPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/app.h>
 #include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-components.h>
+#include <PhaziteText/ui-input.h>
 #include <algorithm>
 #include <atomic>
 #include <memory>
@@ -33,6 +36,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::app;
+namespace buttons = ::phazite::text::ui::components::buttons;
 namespace categories = ::phazite::text::model::commands::categories;
 
 namespace
@@ -846,22 +850,22 @@ void ProjectSession::withPluginStates (const Ticket& ticket, std::function<void 
     if (! waiting.isCurrent() || progressHost == nullptr)
         return;
 
-    juce::Timer::callAfterDelay (
-        waitShownMilliseconds,
-        [this, session, watched = SessionState::Watch (waiting), wait]
-        {
-            if (session.expired() || ! isStillFor (watched) || progressHost == nullptr)
-                return;
+    juce::Timer::callAfterDelay (waitShownMilliseconds,
+                                 [this, session, watched = SessionState::Watch (waiting), wait]
+                                 {
+                                     if (session.expired() || ! isStillFor (watched) || progressHost == nullptr)
+                                         return;
 
-            // One window at a time: another wait shown already waits for the same answers.
-            if (const auto other = std::static_pointer_cast<StatesWait> (shownWait.lock()); other != nullptr && other->shown != nullptr)
-                return;
+                                     // One window at a time: another wait shown already waits for the same answers.
+                                     if (const auto other = std::static_pointer_cast<StatesWait> (shownWait.lock());
+                                         other != nullptr && other->shown != nullptr)
+                                         return;
 
-            shownWait = wait;
-            auto& song = project->getSong();
-            wait->title = words::session::work::waitingForSettings (getPluginsAnswering (song).joinIntoString (", "));
-            progressHost->runProgress (std::make_unique<WaitForStates> (song, wait, watched));
-        });
+                                     shownWait = wait;
+                                     auto& song = project->getSong();
+                                     wait->title = words::session::work::waitingForSettings (text::joinList (getPluginsAnswering (song)));
+                                     progressHost->runProgress (std::make_unique<WaitForStates> (song, wait, watched));
+                                 });
 }
 
 void ProjectSession::tellOlderPluginStates (const juce::StringArray& plugins)
@@ -870,7 +874,7 @@ void ProjectSession::tellOlderPluginStates (const juce::StringArray& plugins)
         return;
 
     showError (words::session::titles::pluginSettingsNotSaved,
-               words::session::messages::olderStates (plugins.size(), plugins.joinIntoString (", ")));
+               words::session::messages::olderStates (plugins.size(), text::joinList (plugins)));
 }
 
 void ProjectSession::moveUntitledTo (const juce::File& chosen, const Ticket& saving, std::function<void (bool saved)> callback)
@@ -1044,7 +1048,7 @@ void ProjectSession::closeAndFinishThen (std::function<void()> callback)
 
     const auto quitting = SessionState::move (state.begin (Doing::quitting, context.getProjectNumber()), Waiting::versions);
     const auto wait = std::make_shared<StatesWait>();
-    wait->title = words::session::work::finishingVersions (getProjectsBeingFinished().joinIntoString (", "));
+    wait->title = words::session::work::finishingVersions (text::joinList (getProjectsBeingFinished()));
     progressHost->runProgress (std::make_unique<WaitForVersions> (wait));
 
     auto timer = std::make_unique<Finishing>();
@@ -1170,11 +1174,11 @@ void ProjectSession::askWhetherToSave (const Ticket& closing, const juce::String
     else
         options = options.withIconType (juce::MessageBoxIconType::WarningIcon)
                       .withTitle (words::session::titles::couldntSave)
-                      .withMessage (saveFailed + "\n\n" + juce::String (words::session::askToSave::afterFailure (name)))
+                      .withMessage (describeFailedSave (saveFailed, name))
                       .withButton (words::session::askToSave::saveAs, 3);
 
     // Escape, or closing the window, answers 0, as Cancel does.
-    juce::AlertWindow::showAsync (options.withButton (words::session::askToSave::dontSave, 2).withButton (words::buttons::cancel, 0),
+    juce::AlertWindow::showAsync (options.withButton (words::session::askToSave::dontSave, 2).withButton (buttons::cancel, 0),
                                   [answer] (int result)
                                   {
                                       answer (result == 1   ? UnsavedChanges::save
@@ -1378,11 +1382,13 @@ void ProjectSession::offerCopies (const juce::File& file, const juce::String& er
         return;
     }
 
-    const auto backupText =
-        backup.has_value()
-            ? juce::String (words::session::copies::backupOf (backupFile.getLastModificationTime().formatted ("%d %b %Y %H:%M")))
-            : juce::String();
-    const auto commitText = commit.has_value() ? juce::String (words::session::copies::lastVersion (commitName)) : juce::String();
+    Copies copies;
+
+    if (backup.has_value())
+        copies.backup = backupFile.getLastModificationTime();
+
+    if (commit.has_value())
+        copies.version = commitName;
 
     const auto choose =
         [this, file, backupSong = backup, commitSong = commit, asking = SessionState::move (opening, Waiting::answer)] (int choice)
@@ -1402,39 +1408,48 @@ void ProjectSession::offerCopies (const juce::File& file, const juce::String& er
         SessionState::end (asking);
     };
 
-    askWhichCopyToOpen (error, backupText, commitText, choose);
+    askWhichCopyToOpen (error, copies, choose);
 }
 
-void ProjectSession::askWhichCopyToOpen (const juce::String& error, const juce::String& backup, const juce::String& commit,
-                                         std::function<void (int)> callback)
+juce::String ProjectSession::describeFailedSave (const juce::String& error, const juce::String& project)
+{
+    return text::joinParagraphs ({ error, words::session::askToSave::afterFailure (project) });
+}
+
+juce::String ProjectSession::describeCopies (const juce::String& error, const Copies& copies)
+{
+    // A text for each of the three: the backup, the commit, or both.
+    namespace said = words::session::copies;
+    const auto time = copies.backup.has_value() ? copies.backup->formatted ("%d %b %Y %H:%M") : juce::String();
+    const auto offer = ! copies.version.has_value()  ? juce::String (said::backupStillReads (time))
+                       : ! copies.backup.has_value() ? juce::String (said::versionStillReads (*copies.version))
+                                                     : juce::String (said::bothStillRead (time, *copies.version));
+    return text::joinParagraphs ({ error, offer });
+}
+
+void ProjectSession::askWhichCopyToOpen (const juce::String& error, const Copies& copies, std::function<void (int)> callback)
 {
     if (askWhichCopy != nullptr)
     {
-        askWhichCopy (error, backup, commit, std::move (callback));
+        askWhichCopy (error, copies, std::move (callback));
         return;
     }
 
-    juce::StringArray copies;
+    const auto message = describeCopies (error, copies);
+    auto options = juce::MessageBoxOptions()
+                       .withIconType (juce::MessageBoxIconType::WarningIcon)
+                       .withTitle (words::session::titles::couldntRead)
+                       .withMessage (message)
+                       .withAssociatedComponent (dialogParent);
 
-    for (const auto& copy : { backup, commit })
-        if (copy.isNotEmpty())
-            copies.add (copy);
-
-    auto options =
-        juce::MessageBoxOptions()
-            .withIconType (juce::MessageBoxIconType::WarningIcon)
-            .withTitle (words::session::titles::couldntRead)
-            .withMessage (error + "\n\n" + juce::String (words::session::copies::stillRead (copies.size(), text::joinList (copies))))
-            .withAssociatedComponent (dialogParent);
-
-    if (backup.isNotEmpty())
+    if (copies.backup.has_value())
         options = options.withButton (words::session::copies::openBackup, 1);
 
-    if (commit.isNotEmpty())
+    if (copies.version.has_value())
         options = options.withButton (words::session::copies::openLastVersion, 2);
 
     // Escape, or closing the window, answers 0, as Cancel does.
-    juce::AlertWindow::showAsync (options.withButton (words::buttons::cancel, 0), [callback] (int result) { callback (result); });
+    juce::AlertWindow::showAsync (options.withButton (buttons::cancel, 0), [callback] (int result) { callback (result); });
 }
 
 void ProjectSession::setProject (std::unique_ptr<Project> newProject, std::unique_ptr<UnsavedFolder> newUnsavedFolder)
@@ -1467,8 +1482,11 @@ void ProjectSession::setProject (std::unique_ptr<Project> newProject, std::uniqu
     const auto pluginsWereOff = state.takeOpenWithoutPlugins();
 
     if (pluginsWereOff && project != nullptr)
-        showNotice (words::session::titles::pluginsOff,
-                    words::session::messages::pluginsOff (project->getFile().getFileNameWithoutExtension()));
+        showNotice (
+            words::session::titles::pluginsOff,
+            words::session::messages::pluginsOff (project->getFile().getFileNameWithoutExtension(),
+                                                  ::phazite::text::ui::input::menuPath (::phazite::text::ui::input::menus::file,
+                                                                                        ::phazite::text::ui::input::submenus::openRecent)));
 
     if (project != nullptr)
         setSong (context, &project->getSong());
@@ -1509,7 +1527,7 @@ void ProjectSession::showNotice (const juce::String& title, const juce::String& 
                                       .withIconType (juce::MessageBoxIconType::InfoIcon)
                                       .withTitle (title)
                                       .withMessage (message)
-                                      .withButton (words::buttons::ok, 0)
+                                      .withButton (buttons::ok, 0)
                                       .withAssociatedComponent (dialogParent),
                                   static_cast<juce::ModalComponentManager::Callback*> (nullptr));
 }
@@ -1528,7 +1546,7 @@ void ProjectSession::showError (const juce::String& title, const juce::String& m
                                       .withIconType (juce::MessageBoxIconType::WarningIcon)
                                       .withTitle (title)
                                       .withMessage (message)
-                                      .withButton (words::buttons::ok, 0)
+                                      .withButton (buttons::ok, 0)
                                       .withAssociatedComponent (dialogParent),
                                   static_cast<juce::ModalComponentManager::Callback*> (nullptr));
 }

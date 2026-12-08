@@ -12,6 +12,18 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **One word for one thing, in the shell, the browser, the project view and the app** (2026-12-08): the rest of
+  the strings table says a thing one way too. What a user reads changed: "Minimize", "Maximize", "license"
+  and "canceled" in American spelling; the question after a crash answers with **Restore Changes**, **Discard
+  Changes** and **Open Last Saved Version**; a command or a menu named in a sentence is the command's own name
+  ("Low Latency", "Scan for Plug-ins", "Add > Add Track"), so a renamed command renames it there; Bluetooth's
+  delay is "150 to 250 ms" in every place; a file Phazite couldn't write says the reason last, after
+  its own sentence; the Swap bar's title is no longer in capitals (a user's own names were put in capitals with
+  it); the settings' sizes read "125%". An error and the question after it are two paragraphs
+  (`text::joinParagraphs()`). The window no longer reads a shown text back in these folders: the settings'
+  groups are values of their own (a MIDI input named "MIDI Inputs" was hidden by the comparison), the lessons
+  take the form of a step's first words from the text, and the browser's model reports that no plug-ins were
+  found as a fact. The catalogue's reader's problems, which no window shows, are literals in one marked block.
 - **One word for one thing, in the devices, the mixer, the time line and the versions** (2026-12-08): the strings
   table says a thing one way there now, by rules written down (`resources/strings/README.md`, "Terms"). What a
   user reads changed: American spelling throughout ("Color", "Center", "gray"); **Delete** for what is

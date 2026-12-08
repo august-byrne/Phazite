@@ -44,9 +44,8 @@
       "currentWithChanges_one": "current, {{count}} change",
       "currentWithChanges_other": "current, {{count}} changes"
     },
-    "times_note": "When something left, as the lost versions' rows say it: {{when}} is how long ago (\"5 min\") or its day or date.",
+    "times_note": "When something left, as the lost versions' rows say it: {{when}} is how long ago (\"5 min\") or its day or date. The status bar says how long ago the changes were autosaved with ago too.",
     "times": {
-      "justNow": "just now",
       "ago": "{{when}} ago",
       "on": "on {{when}}"
     },

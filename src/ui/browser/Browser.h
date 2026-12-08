@@ -285,6 +285,8 @@ private:
     std::vector<std::pair<juce::File, juce::File>> movedPresets;
     void relistMovedPresets();
     void addRows (juce::TreeViewItem& parent, const BrowserContents&);
+    // The contents' lines, and where Scan for Plug-ins is while it has found none (said only once the command is registered).
+    juce::StringArray getMessages (const BrowserContents&) const;
     void updateRows (juce::TreeViewItem& parent, const BrowserContents&); // in place: only what differs added, moved or taken away
     bool wasFocused = false, wasInFront = false;                          // at the timer's last look
     static constexpr double lookAgainMilliseconds = 5000.0;               // a folder looked at again at most once in so long

@@ -20,6 +20,9 @@ juce::String formatKey (const juce::String& description);
 // The command's first key, as formatKey() writes it, or nothing if it has none.
 juce::String getKeyText (const CommandBridge&, const juce::String& commandID);
 
+// The command's name as menus show it now, for a sentence that names it; nothing for an id that isn't registered.
+juce::String getCommandName (const CommandBridge&, const juce::String& commandID);
+
 // Adds commands to a menu, by id, with their shortcuts; ids that aren't registered are left out.
 void addCommandItem (juce::PopupMenu&, CommandBridge&, const juce::String& id);
 void addCommandItems (juce::PopupMenu&, CommandBridge&, std::initializer_list<const char*> ids);

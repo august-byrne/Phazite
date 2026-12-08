@@ -4,12 +4,16 @@
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
+#include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-shell.h>
 #include <juce_audio_basics/juce_audio_basics.h> // MidiMessage
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace menuWords = ::phazite::text::ui::input;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 namespace
 {
@@ -35,7 +39,7 @@ namespace
 NewProjectPanel::NewProjectPanel (Create createProject)
     : create (std::move (createProject)),
       tempoField (words::newProjectPanel::texts::tempo, minTempo, maxTempo, 1.0, NewProjectSettings().tempo),
-      cancelButton (words::newProjectPanel::controls::cancel),
+      cancelButton (buttons::cancel),
       createButton (words::newProjectPanel::controls::create)
 {
     setTitle (words::newProjectPanel::titles::newProject);
@@ -73,7 +77,7 @@ NewProjectPanel::NewProjectPanel (Create createProject)
 
     keyBox.setTitle (words::newProjectPanel::titles::key);
     keyBox.setTooltip (words::newProjectPanel::tooltips::theKeyThePiano);
-    keyBox.addItem (words::newProjectPanel::menu::none, noneID);
+    keyBox.addItem (buttons::none, noneID);
 
     for (int root = 0; root < 12; ++root)
         keyBox.addItem (getRootName (root), root + 2);
@@ -89,7 +93,7 @@ NewProjectPanel::NewProjectPanel (Create createProject)
 
     outlineBox.setTitle (words::newProjectPanel::titles::songOutline);
     outlineBox.setTooltip (words::newProjectPanel::tooltips::laysOutTheSongs);
-    outlineBox.addItem (words::newProjectPanel::menu::none, noneID);
+    outlineBox.addItem (buttons::none, noneID);
     const auto& outlines = getBuiltInOutlines();
 
     for (size_t i = 0; i < outlines.size(); ++i)
@@ -151,7 +155,9 @@ void NewProjectPanel::updateOutlineText()
 
     if (outline == nullptr)
     {
-        outlineText.setText (words::newProjectPanel::labels::theSongStartsWithout, juce::dontSendNotification);
+        outlineText.setText (words::newProjectPanel::labels::theSongStartsWithout (
+                                 menuWords::menuPath (menuWords::menus::add, menuWords::submenus::songOutline)),
+                             juce::dontSendNotification);
         return;
     }
 

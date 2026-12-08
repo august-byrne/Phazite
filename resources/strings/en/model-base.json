@@ -3,7 +3,7 @@
   "copies": {
     "couldntBeRead": "it couldn't be read ({{why}})",
     "copyNotMade": "its copy couldn't be made ({{why}})",
-    "cancelled": "the copy was cancelled",
+    "cancelled": "the copy was canceled",
     "notReadToEnd": "it couldn't be read to its end ({{why}})",
     "copyNotWritten": "its copy couldn't be written ({{why}})",
     "copyHolds": "its copy holds {{held}} bytes of {{total}}",

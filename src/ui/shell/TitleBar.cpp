@@ -4,11 +4,13 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 //==============================================================================
 // The command search, shaped as a field: a click opens the palette, which hangs from it.
@@ -344,9 +346,9 @@ void TitleBar::setWindowActions (std::optional<WindowActions> actions)
 
     if (windowActions.has_value())
     {
-        minimiseButton = std::make_unique<WindowButton> (words::titleBar::window::minimise, Icon::minimiseWindow, false);
-        maximiseButton = std::make_unique<WindowButton> (words::titleBar::window::maximise, Icon::maximiseWindow, false);
-        closeButton = std::make_unique<WindowButton> (words::titleBar::window::close, Icon::close, true);
+        minimiseButton = std::make_unique<WindowButton> (words::titleBar::window::minimize, Icon::minimiseWindow, false);
+        maximiseButton = std::make_unique<WindowButton> (words::titleBar::window::maximize, Icon::maximiseWindow, false);
+        closeButton = std::make_unique<WindowButton> (buttons::close, Icon::close, true);
 
         // Windows sends clicks on them to the window (MainWindow); screen readers press them here.
         minimiseButton->onClick = [this] { windowActions->minimise(); };
@@ -447,8 +449,7 @@ void TitleBar::tick()
     if (maximiseButton != nullptr && windowActions.has_value() && windowActions->isMaximised != nullptr)
     {
         const auto maximised = windowActions->isMaximised();
-        static const juce::String restore (words::titleBar::window::restore), maximise (words::titleBar::window::maximise);
-        const auto& title = maximised ? restore : maximise;
+        const juce::String title (maximised ? words::titleBar::window::restore : words::titleBar::window::maximize);
 
         if (maximiseButton->getTitle() != title)
         {

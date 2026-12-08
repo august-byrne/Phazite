@@ -14,7 +14,10 @@ namespace phazite
 // not user text: JUCE's name, compared with the driver's
 inline constexpr const char* lowLatencyDeviceType = "Windows Audio (Low Latency Mode)";
 
-// Whether an output plays through Bluetooth, whose own delay (about 150 to 250 ms) no driver reports. On Windows, the
+// About how much a Bluetooth output adds, in milliseconds, which no driver reports: what the window says of it.
+inline constexpr int bluetoothDelayLeast = 150, bluetoothDelayMost = 250;
+
+// Whether an output plays through Bluetooth, whose own delay (above) no driver reports. On Windows, the
 // audio endpoint of that name is asked whether its device hangs off a Bluetooth link; elsewhere, or for a device Windows
 // doesn't list by that name, isBluetoothName() decides.
 bool isBluetoothOutput (const juce::String& deviceType, const juce::String& deviceName);

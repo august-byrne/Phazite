@@ -23,6 +23,8 @@
 #include <functional>
 #include <typeinfo>
 
+#include <PhaziteText/app.h>
+
 using phazite::test::AppScreen;
 using phazite::ui::CataloguePage;
 
@@ -38,6 +40,33 @@ CataloguePage& openPage (AppScreen& screen)
     auto* page = dynamic_cast<CataloguePage*> (&card->getContent());
     REQUIRE (page != nullptr);
     return *page;
+}
+
+// Waits until the library has looked through what changed (a pack installed: the shell has the browser's library look again
+// a message after the pack says it is installed).
+void waitForLibrary (AppScreen& screen)
+{
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (phazite::test::runTimersUntil ([&screen] { return ! screen.services.library.isIndexing(); }));
+}
+
+// Waits for a pack's row to offer Install again after its Remove was clicked. Something may still read a pack just installed
+// (the browser lists its folder on a thread of its own, a virus scanner reads new files): Remove then says that the pack is in
+// use and changes nothing, and the row's Remove is clicked again, as a user would.
+void waitForRemoved (juce::Button& button, phazite::SoundPack& pack)
+{
+    INFO ("the pack says: " << pack.getError());
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&button, &pack]
+        {
+            if (button.getButtonText() == "Install")
+                return true;
+
+            if (pack.getState() == phazite::SoundPack::State::failed && button.getButtonText() == "Remove")
+                phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
+
+            return false;
+        }));
 }
 
 bool waitForInstalls (const AppScreen& screen)
@@ -358,9 +387,10 @@ TEST_CASE ("A sound pack's row installs it, shows its download's share with Canc
     CHECK (pack->isInstalled());
     CHECK (pack->getFolder().getChildFile ("Bowed.sfz").existsAsFile());
 
-    // Removed: Install again.
+    // Removed: Install again. The library looks through the pack just installed first.
+    waitForLibrary (screen);
     phazite::test::Mouse (*button).click (button->getLocalBounds().getCentre());
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return button->getButtonText() == "Install"; }));
+    waitForRemoved (*button, *pack);
     CHECK_FALSE (pack->getFolder().exists());
 
     // A download that fails says why, with the maker's page and the way to install a zip downloaded elsewhere.
@@ -454,6 +484,7 @@ TEST_CASE ("A sound pack the open project plays isn't removed: its row says so a
         auto* button = page.findButton (id);
         REQUIRE (button != nullptr);
         REQUIRE (button->getButtonText() == "Remove");
+        waitForLibrary (screen);
         phazite::test::Mouse (*button).click (button->getLocalBounds().getCentre());
         return button;
     };
@@ -511,7 +542,7 @@ TEST_CASE ("A sound pack the open project plays isn't removed: its row says so a
     }
 
     auto* button = clickRemove();
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return button->getButtonText() == "Install"; }));
+    waitForRemoved (*button, *pack);
     CHECK_FALSE (pack->isInstalled());
     CHECK_FALSE (pack->getFolder().exists());
 }
@@ -538,4 +569,18 @@ TEST_CASE ("The browser's rows for more sound packs open the page with its sound
     auto* all = dynamic_cast<CataloguePage*> (&screen.shell.getModal()->getContent());
     REQUIRE (all != nullptr);
     CHECK (all->getShown() == CataloguePage::Show::all);
+}
+
+TEST_CASE ("Get More Plug-ins' foot says where the plug-ins and the packs go, naming the scan by its command's own name")
+{
+    AppScreen screen;
+    // As the window registers it, with its own name.
+    screen.registry.add (
+        { .id = "options.scanPlugins", .name = phazite::text::app::commands::options::scanPlugins::name, .perform = [] {} });
+    auto& page = openPage (screen);
+    REQUIRE (screen.services.pluginInstalls.getCatalogue().leftOut == 0);
+    CHECK (page.getFooterText()
+           == "Installed in " + screen.services.pluginInstalls.getFolder().getFullPathName()
+                  + ", which Scan for Plug-ins always looks in. Sound packs are installed in "
+                  + screen.services.soundPacks.getFolder().getFullPathName() + ", and each shows under Sounds in the browser.");
 }

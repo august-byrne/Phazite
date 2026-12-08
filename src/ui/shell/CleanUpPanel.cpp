@@ -2,11 +2,14 @@
 #include "CleanUpPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
+#include <PhaziteText/ui-project.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 namespace
 {
@@ -17,9 +20,10 @@ CleanUpPanel::CleanUpPanel (ProjectContext& c, Removal r)
     : context (c),
       removal (r),
       finder (c),
-      list (words::cleanUpPanel::texts::unusedAudioFiles, this),
-      deleteButton (words::cleanUpPanel::controls::deleteFiles),
-      cancelButton (words::cleanUpPanel::controls::cancel)
+      list (::phazite::text::ui::project::projectView::titles::unusedAudioFiles, this), // the Project view's
+
+      deleteButton (buttons::deleteIt),
+      cancelButton (buttons::cancel)
 {
     setTitle (words::cleanUpPanel::titles::cleanUpUnusedAudio);
     title.setText (words::cleanUpPanel::labels::audioFilesNoSong, juce::dontSendNotification);
@@ -140,7 +144,7 @@ void CleanUpPanel::showDeleted (const UnusedAudioFinder::Deleted& deleted)
     done = deleted.count == 0 && deleted.refused.isNotEmpty() ? deleted.refused
            : deleted.refused.isNotEmpty()                     ? juce::String (status::then (moved, deleted.refused))
                                                               : moved;
-    cancelButton.setButtonText (words::cleanUpPanel::buttons::close);
+    cancelButton.setButtonText (buttons::close);
     files.clear();
     ticked.clear();
     list.updateContent();

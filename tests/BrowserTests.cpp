@@ -34,6 +34,7 @@
 #include "ui/playlist/Playlist.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/app.h>
 #include <PhaziteText/ui-shell.h>
 
 #include <atomic>
@@ -3038,4 +3039,18 @@ TEST_CASE ("A folder in the packs' folder that Phazite's record says is a pack i
     // Its folder's listing, as the browser shows it: no folder of its recordings.
     for (const auto& item : library.listFolder (unlisted))
         CHECK_FALSE (item.file.getFileName() == juce::String ("Samples"));
+}
+
+TEST_CASE ("Instruments without plug-ins say where the scan is, by the scan command's own name, in one whole sentence")
+{
+    BrowserScreen screen;
+    // As the window registers it, with its own name.
+    screen.registry.add (
+        { .id = "options.scanPlugins", .name = phazite::text::app::commands::options::scanPlugins::name, .perform = [] {} });
+
+    phazite::test::Mouse mouse (screen.browser.getTree());
+    mouse.click (screen.getRow ("Instruments").getCentre());
+    phazite::test::dispatchPendingMessages(); // the tree shows the rows of a place it opens
+    CHECK (screen.getRows().contains (
+        "Your plug-ins show here once Scan for Plug-ins, in the gear's menu at the bottom left, has found them"));
 }

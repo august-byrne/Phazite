@@ -186,11 +186,6 @@
       }
     }
   },
-  "buttons_note": "The buttons of Phazite's own dialogs and notices.",
-  "buttons": {
-    "ok": "OK",
-    "cancel": "Cancel"
-  },
   "session_note": "What the open project's session says: the titles of its notices and of the problems it shows, which say what it couldn't do, and their messages. {{project}} is a project's name, {{file}} a file's name, {{folder}} a folder's path, {{what}} what an import left out, a list joined by semicolons.",
   "session": {
     "titles": {
@@ -215,10 +210,10 @@
       "recovered_one": "{{count}} recording that wasn't in the song yet is on new tracks at the start of the song.",
       "recovered_other": "{{count}} recordings that weren't in the song yet are on new tracks at the start of the song.",
       "noNewProjectFolder": "Phazite couldn't make a folder for a new project in {{folder}}.",
-      "olderStates_note": "Plug-ins that didn't give their settings as the project was saved: {{plugins}} lists them, with a comma between each.",
+      "olderStates_note": "Plug-ins that didn't give their settings as the project was saved: {{plugins}} lists their names, as a list is written (\"A, B and C\").",
       "olderStates_one": "Phazite saved the project, but {{plugins}} didn't give its settings in time, or crashed: the project keeps the settings it gave before. Save again to try once more.",
       "olderStates_other": "Phazite saved the project, but {{plugins}} didn't give their settings in time, or crashed: the project keeps the settings they gave before. Save again to try once more.",
-      "pluginsOff": "\"{{project}}\" is open with its plug-ins off: they stay as they were, silent. Open it again (File > Open Recent) to turn them on.",
+      "pluginsOff": "\"{{project}}\" is open with its plug-ins off: they stay as they were, silent. Open it again ({{where}}) to turn them on.",
       "autosaveFailed_note": "{{count}} is how many automatic saves in a row failed before this is said (3).",
       "autosaveFailed_one": "Phazite couldn't save your changes automatically. Save the project to keep them, and check that its folder can be written to.",
       "autosaveFailed_other": "Phazite couldn't save your changes automatically, {{count}} times in a row. Save the project to keep them, and check that its folder can be written to.",
@@ -228,7 +223,7 @@
       "leftOut": "Left out: {{what}}.",
       "noImportFolder": "It couldn't make a folder in {{folder}}."
     },
-    "work_note": "The titles of the work the window waits for, in its progress window: {{plugins}} and {{projects}} list names with a comma between each.",
+    "work_note": "The titles of the work the window waits for, in its progress window: {{plugins}} and {{projects}} list names, as a list is written (\"A, B and C\").",
     "work": {
       "saving": "Saving {{project}}",
       "readingCopies": "Reading the copies of \"{{project}}\"",
@@ -255,7 +250,7 @@
       "openWithPluginsOff": "Open with Plug-ins Off",
       "startNew": "Start a New Project"
     },
-    "askToSave_note": "What Phazite asks before a project with unsaved changes closes; and again, after a save that failed, with why it failed above it.",
+    "askToSave_note": "What Phazite asks before a project with unsaved changes closes; and again, after a save that failed (afterFailure, a paragraph of its own under why the save failed).",
     "askToSave": {
       "title": "Save changes?",
       "message": "Save the changes to \"{{project}}\" first?",
@@ -264,21 +259,20 @@
       "saveAs": "Save As...",
       "dontSave": "Don't Save"
     },
-    "askToRestore_note": "What Phazite asks as it opens a project whose automatic save is newer than its file: after a crash.",
+    "askToRestore_note": "What Phazite asks as it opens a project whose automatic save is newer than its file: after a crash. Its buttons answer the question: Restore Changes, or, for a project never saved, Discard Changes, else Open Last Saved Version.",
     "askToRestore": {
       "title": "Restore unsaved changes?",
       "message": "Phazite didn't close properly the last time \"{{project}}\" was open, but it had saved your changes automatically. Restore them?",
       "messageUntitled": "Phazite didn't close properly the last time \"{{project}}\" was open, before it was saved, but it had saved your changes automatically. Restore them?",
-      "restore": "Restore",
-      "discard": "Discard them",
-      "openLastSaved": "Open the last saved version"
+      "restore": "Restore Changes",
+      "discard": "Discard Changes",
+      "openLastSaved": "Open Last Saved Version"
     },
-    "copies_note": "What Phazite offers in place of a project's file that it can't read, below why it can't: its newest backup, or the last version saved of it. {{time}} is the backup's date and time (\"12 Oct 2026 14:05\"), {{version}} the version's name; {{which}} is one or both of the two, joined by \"and\".",
+    "copies_note": "What Phazite offers in place of a project's file that it can't read, shown as a paragraph of its own under why it can't: its newest backup, the last version saved of it, or both. {{time}} is the backup's date and time (\"12 Oct 2026 14:05\"), {{version}} the version's name.",
     "copies": {
-      "backupOf": "the backup of {{time}}",
-      "lastVersion": "the last version, \"{{version}}\"",
-      "stillRead_one": "{{which}} still reads. Open it in the project's place? Saving then writes it into the project's file.",
-      "stillRead_other": "{{which}} still read. Open it in the project's place? Saving then writes it into the project's file.",
+      "backupStillReads": "The backup of {{time}} still reads. Open it in the project's place? Saving then writes it into the project's file.",
+      "versionStillReads": "The last version, \"{{version}}\", still reads. Open it in the project's place? Saving then writes it into the project's file.",
+      "bothStillRead": "The backup of {{time}} and the last version, \"{{version}}\", still read. Open one of them in the project's place? Saving then writes it into the project's file.",
       "openBackup": "Open the Backup",
       "openLastVersion": "Open the Last Version"
     }
@@ -294,36 +288,14 @@
     "title": "{{device}} - {{channel}}",
     "headerTitle": "Plug-in window's header"
   },
-  "mainWindow_note": "The main window (src/app/MainWindow.cpp): its title, its menus' and submenus' names (their items are the commands' names), the titles of the windows it opens and what its notices say.",
+  "mainWindow_note": "The main window (src/app/MainWindow.cpp): its title, the titles of the windows it opens and what its notices say. Its menus' and submenus' names are ui-shell's (menus, submenus), as sentences there name them too; their items are the commands' names.",
   "mainWindow": {
     "title_note": "The window's title, in the taskbar: {{project}} is the open project's name; the star says it has unsaved changes.",
     "title": {
       "saved": "{{project}} - Phazite",
       "unsaved": "{{project}}* - Phazite"
     },
-    "menus": {
-      "file": "File",
-      "edit": "Edit",
-      "add": "Add",
-      "view": "View",
-      "help": "Help"
-    },
-    "submenus": {
-      "openRecent": "Open Recent",
-      "notes": "Notes",
-      "tracks": "Tracks",
-      "songOutline": "Song Outline",
-      "panels": "Panels",
-      "zoom": "Zoom",
-      "playback": "Playback",
-      "grid": "Grid",
-      "interfaceSize": "Interface Size",
-      "lessons": "Lessons",
-      "exampleSongs": "Example Songs"
-    },
     "windows": {
-      "welcome": "Welcome to Phazite",
-      "exportSong": "Export",
       "plugins": "Plug-ins"
     },
     "scan_note": "Said once a scan for plug-ins has ended, over the files whose plug-ins it left out, which follow, each and why on a line of its own.",
@@ -334,7 +306,7 @@
     "notices_note": "{{file}} is a file's name, {{folder}} the full path of the folder it is in.",
     "notices": {
       "couldntInstallUpdate": "Phazite couldn't install the update",
-      "exportCancelled": "Export cancelled",
+      "exportCancelled": "Export canceled",
       "exportCancelledWhy": "The export stopped as its window closed, before it finished: nothing was written, and a file that was there is as it was.",
       "wrote": "Phazite wrote {{file}} into {{folder}}.",
       "showInFolder": "Show in Folder"

@@ -9,7 +9,7 @@
     "couldntWrite": "Phazite couldn't write {{file}}.",
     "pluginCrashed": "{{plugin}} has crashed. Reload the plug-in, then render again.",
     "pluginCrashedRendering": "{{plugin}} crashed while Phazite rendered. Reload the plug-in, then render again.",
-    "cancelled": "Cancelled."
+    "cancelled": "Canceled."
   },
   "deviceStarted_note": "Why recording stopped when the audio device started again: {{now}} and {{recordedAt}} are sample rates with their unit (\"48 kHz\").",
   "deviceStarted": {

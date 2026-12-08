@@ -58,7 +58,7 @@
     "browser": {
       "getMore": {
         "name": "Get More Plug-ins and Sound Packs...",
-        "description": "Lists free plug-ins and sound packs under open licences to install from their makers' releases on GitHub, each checked byte for byte, and removes or updates those installed.",
+        "description": "Lists free plug-ins and sound packs under open licenses to install from their makers' releases on GitHub, each checked byte for byte, and removes or updates those installed.",
         "synonyms": "download plug-ins, install plug-ins, free plugins, vst, vst3, catalogue, catalog, more instruments, more effects, synths, sound packs, samples, sfz, sample library, download sounds"
       }
     },
@@ -204,6 +204,13 @@
       }
     }
   },
+  "shared_note": "What the shell's views say alike. press: how to run a command with its key inside a sentence ({{key}}: \"Space\"), in a tip (where, without a key, the tip says the other way: guide.otherwise) and in a lesson's step; pressFirst the same at a sentence's start. lateDevice: a device that looks ahead, with how late it makes the song ({{time}}: \"12 ms\"), as the audio settings and the status bar list it. tryAgain: the button that tries what failed again.",
+  "shared": {
+    "press": "press {{key}}",
+    "pressFirst": "Press {{key}}",
+    "lateDevice": "{{device}} ({{time}})",
+    "tryAgain": "Try Again"
+  },
   "packs_note": "The sound packs as the window offers them (src/ui/shell/PackRow.cpp, PackCard.cpp, Welcome.cpp): a pack's row with its buttons and what became of its download, the page that lists the packs, and the card that offers the pack a preset needs. {{size}} is a size as the system writes it (73.3 MB); {{folder}} a folder's whole path.",
   "packs": {
     "pageTitle": "Phazite Sounds",
@@ -213,14 +220,12 @@
     "openPage": "Open the Download Page",
     "openReleasePage": "Open the Release's Page",
     "openReleasePageTip": "Opens the page it downloads from in a browser, to download it there and install it from the file",
-    "cancel": "Cancel",
     "cancelTip": "Puts nothing, and stops the download or installation if it started it",
     "cancelLeavesTip": "Puts nothing; the download or installation started elsewhere goes on",
     "downloadTip": "Downloads it ({{size}}) and installs it",
     "stopTip": "Stops the download",
     "stopInstallTip": "Stops the installation, and leaves nothing of it behind",
     "openPageTip": "Opens its download page in a browser, to download it there and install it from the file",
-    "tryAgain": "Try Again",
     "fromFile": "Install from a File...",
     "fromFileTip": "Installs it from {{file}}, downloaded in a browser",
     "chooseTitle": "Install {{pack}} from a file",
@@ -228,7 +233,6 @@
     "progressTitle": "Download progress",
     "installed": "Installed in {{folder}}.",
     "downloading": "Downloading... {{percent}}% of {{size}}",
-    "installing": "Installing...",
     "from": "From {{domain}}, into {{folder}}.",
     "cantDownload": "This build of Phazite can't download it itself. Download {{file}} from its page in a browser, then install it from the file.",
     "failedDownload_note": "A download failed: {{why}} is the reason, a sentence or two.",
@@ -277,9 +281,9 @@
     },
     "versionReport_note": "What Copy Version copies, for a report of what went wrong: {{app}} is Phazite's name, {{number}} its version (\"0.4.0\"), {{system}} the operating system's name (\"Windows 11\"), {{bits}} 64 or 32.",
     "versionReport": "{{app}} {{number}} ({{system}}, {{bits}}-bit)",
-    "row_note": "A row of the licences' list: {{name}} is what it covers, with its version, {{licence}} its licence's identifier (\"MIT\").",
+    "row_note": "A row of the licenses' list: {{name}} is what it covers, with its version, {{licence}} its license's identifier (\"MIT\").",
     "row": "{{name}}, {{licence}}",
-    "missingLicence_note": "Shown in place of a licence's text that isn't where the build put it: {{file}} is the whole path it should be at.",
+    "missingLicence_note": "Shown in place of a license's text that isn't where the build put it: {{file}} is the whole path it should be at.",
     "missingLicence": "The license's text should be in {{file}}, but that file isn't there.",
     "version_note": "The version under Phazite's name: {{number}} is the version (\"0.4.0\").",
     "version": "Version {{number}}",
@@ -328,9 +332,6 @@
     }
   },
   "cleanUpPanel": {
-    "texts": {
-      "unusedAudioFiles": "Unused audio files"
-    },
     "titles": {
       "cleanUpUnusedAudio": "Clean Up Unused Audio"
     },
@@ -340,14 +341,6 @@
     "tooltips": {
       "filesInTheProjects": "Files in the project's Audio and Generated folders that neither the song, nor its file as saved, nor a backup, nor a version, nor a branch plays. Click one to keep it",
       "movesTheTickedFiles": "Moves the ticked files to the recycle bin"
-    },
-    "buttons": {
-      "close": "Close"
-    },
-    "controls_note": "The window's controls, as their buttons say or screen readers name them.",
-    "controls": {
-      "deleteFiles": "Delete",
-      "cancel": "Cancel"
     },
     "rows_note": "A file's row as screen readers say it: {{file}} is its name, {{size}} how big it is (\"2.4 MB\").",
     "rows": {
@@ -419,13 +412,11 @@
       "target": "Target",
       "ceiling": "Ceiling",
       "replace": "Replace",
-      "cancel": "Cancel",
       "stopTheExport": "Stop the export?",
       "whatItHasWritten": "What it has written so far is thrown away; a file that was there stays as it was.",
       "stopExporting": "Stop Exporting",
       "keepExporting": "Keep Exporting",
       "noChannelPlaysAnything": "No channel plays anything yet, so there are no stems to export.",
-      "close": "Close",
       "stopsTheExport": "Stops the export",
       "exportTheStemsInto": "Export the stems into",
       "exportTheSongAs": "Export the song as"
@@ -460,10 +451,7 @@
       "exportTheSong": "Export the Song",
       "spotifyPlaysSongsAt": "Spotify plays songs at -14 LUFS, and broadcasters use -23 (EBU R 128). Normalizing turns the whole song up or down without limiting it, so the ceiling may keep it quieter than the target.",
       "saveAs": "Save as",
-      "exportCancelled": "Export cancelled."
-    },
-    "buttons": {
-      "cancel": "Cancel"
+      "exportCancelled": "Export canceled."
     },
     "bitDepths_note": "The bit depths to export at: {{bits}} is the number of bits.",
     "bitDepths": {
@@ -501,26 +489,23 @@
     "controls_note": "The window's controls, as their buttons say or screen readers name them.",
     "controls": {
       "change": "Change...",
-      "cancel": "Cancel",
       "exportFile": "Export"
     }
   },
   "guide": {
-    "press_note": "How to run a command with its key, inside a tip ({{key}}: \"Space\"); without one, the tip says the other way to do it (otherwise).",
-    "press": "press {{key}}",
-    "otherwise_note": "The other way to do what a tip says, where its command has no key.",
+    "otherwise_note": "The other way to do what a tip says, where its command has no key: {{where}} is where it is in the menus (menuPath: File > Export Song).",
     "otherwise": {
       "keyboard": "click the keyboard button at the top",
       "record": "click the red record button",
-      "exportSong": "choose File > Export Song"
+      "exportSong": "choose {{where}}"
     },
-    "tries_note": "The hint bar's tips for newcomers: {{key}} is a key (\"Space\"), {{action}} how to run the command (press, or otherwise), {{white}} and {{black}} the keys that play the white and the black keys (\"A S D F\"), {{capture}} Capture's key.",
+    "tries_note": "The hint bar's tips for newcomers: {{key}} is a key (\"Space\"), {{action}} how to run the command (press, or otherwise), {{white}} and {{black}} the keys that play the white and the black keys (\"A S D F\"), {{capture}} Capture's key, {{where}} where an item is in the menus (menuPath: Help > Example Songs).",
     "tries": {
       "play": "Try this: press {{key}} to play the song, and {{key}} again to stop it.",
       "playWithoutKey": "Try this: click the play button at the top left to play the song.",
       "turnOnKeyboard": "Try this: {{action}} to play notes on your computer keyboard, then {{white}} on a track with an instrument.",
       "playNotes": "Try this: select a track with an instrument and play it on your computer keyboard: {{white}} are the white keys, {{black}} the black ones.",
-      "addSound": "Try this: drag an instrument or a sound from the browser on the left into the playlist, or open an example song from Help > Example Songs to hear what Phazite does.",
+      "addSound": "Try this: drag an instrument or a sound from the browser on the left into the playlist, or open an example song from {{where}} to hear what Phazite does.",
       "record": "Try this: {{action}} to record what you play onto the selected track, and again to stop.",
       "recordOrCapture": "Try this: {{action}} to record what you play onto the selected track, and again to stop. Played something good without recording? {{capture}} captures it.",
       "exportSong": "Try this: {{action}} to export the song as a WAV file that plays anywhere."
@@ -542,13 +527,12 @@
     },
     "tooltips": {
       "goesBackToThe": "Goes back to the step before",
-      "stopsTheLessonHelp": "Stops the lesson. Help > Lessons starts it again",
+      "stopsTheLessonHelp": "Stops the lesson. {{where}} starts it again",
       "endsTheLesson": "Ends the lesson",
       "goesOnToThe": "Goes on to the next step",
       "goesOnToThe2": "Goes on to the next step, leaving this one as it is"
     },
     "buttons": {
-      "done": "Done",
       "next": "Next",
       "skip": "Skip"
     },
@@ -557,33 +541,34 @@
       "back": "Back",
       "stop": "Stop the Lesson"
     },
+    "done_note": "What the card says in place of a step's number once the lesson is finished: a state, the same word as the Done button (ui-components' buttons.done) for another thing.",
     "done": "Done",
     "step_note": "How far the lesson has come: step {{number}} of {{steps}}.",
     "step": "Step {{number}} of {{steps}}"
   },
-  "lessons_note": "In a step, a mark {run:command.id} stands for how to run that command (\"press F7\", or \"search for Mixer with Ctrl+K\"): keep each mark exactly as it is in a translation, its command's ID included. Phazite gives a capital letter to a step's first letter and to the letter after each \". \" and \"? \", so that a sentence that starts with a mark starts with a capital.",
+  "lessons_note": "In a step, a mark {run:command.id} stands for how to run that command inside a sentence (\"press F7\", or \"search for Mixer with Ctrl+K\"), and {Run:command.id} for the same at a sentence's start (\"Press F7\"): keep each mark exactly as it is in a translation, its command's ID included, and write {Run: where the sentence starts with it. Where a step names a place in the menus, {{outlines}} is Add > Song Outline, {{lessonsMenu}} Help > Lessons, {{examples}} Help > Example Songs (menuPath); {{progressions}} is the Chord Progressions command's name, {{punch}} Punch In's.",
   "lessons": {
-    "beat_note": "The lessons Help > Lessons lists, by their IDs (this one and those after it): each one's name, the sentence that describes it, its steps in order and what shows after the last. In a step, {run:command.id} stands for how to run that command (run), keeping the command's ID as it is; a sentence starting with it gets a capital letter.",
+    "beat_note": "The lessons Help > Lessons lists, by their IDs (this one and those after it): each one's name, the sentence that describes it, its steps in order and what shows after the last. In a step, {run:command.id} stands for how to run that command (run), keeping the command's ID as it is; {Run:command.id} the same at a sentence's start (lessons_note).",
     "beat": {
       "name": "Make a Beat",
       "description": "From an empty song to a beat: a drum sampler, drum hits clicked into the piano roll, played and repeated.",
       "steps": {
-        "first": "{run:device.add}, type Drum Sampler and press Enter: it plays on a new track.",
-        "second": "{run:view.pianoRoll} to show the track's notes in the piano roll.",
+        "first": "{Run:device.add}, type Drum Sampler and press Enter: it plays on a new track.",
+        "second": "{Run:view.pianoRoll} to show the track's notes in the piano roll.",
         "third": "Click in the piano roll to add drum hits, a row for each drum; a right-click takes one away. Click Next when you have a few.",
-        "fourth": "{run:transport.playStop} to hear them, and again to stop.",
+        "fourth": "{Run:transport.playStop} to hear them, and again to stop.",
         "fifth": "Click the beat's clip in the playlist, then {run:edit.duplicate} to repeat it after itself."
       },
-      "finished": "That is a beat. Help > Lessons has more."
+      "finished": "That is a beat. {{lessonsMenu}} has more."
     },
     "recording": {
       "name": "Record Audio",
       "description": "Records a voice or an instrument through the audio interface: its input, the metronome, a take, and punching in to do a part again.",
       "steps": {
-        "first": "{run:track.add} to add a track for it: without an instrument, a track records audio.",
+        "first": "{Run:track.add} to add a track for it: without an instrument, a track records audio.",
         "second": "Right-click the track's arm button, the hollow circle in its header, and choose the input your microphone or instrument is on: the track is armed.",
-        "third": "{run:transport.metronome} to hear the beat, then {run:transport.record} to record, and again to stop.",
-        "fourth": "To do a part again, click its section's name above the tracks and {run:section.loop}, then right-click the record button, turn on Punch In and record again: only the looped part changes."
+        "third": "{Run:transport.metronome} to hear the beat, then {run:transport.record} to record, and again to stop.",
+        "fourth": "To do a part again, click its section's name above the tracks and {run:section.loop}, then right-click the record button, turn on {{punch}} and record again: only the looped part changes."
       },
       "finished": "Recorded. Each time round a looped part is a take: right-click the clip to choose one."
     },
@@ -591,10 +576,10 @@
       "name": "Arrange a Song",
       "description": "Lays out a song in sections, repeats one with everything in it, and exports the song.",
       "steps": {
-        "first": "Choose an outline in Add > Song Outline: it lays out sections, such as Intro, Verse and Chorus, above the tracks.",
+        "first": "Choose an outline in {{outlines}}: it lays out sections, such as Intro, Verse and Chorus, above the tracks.",
         "second": "Click a section's name to select it, then {run:edit.duplicate} to repeat it, with everything in it, right after it.",
-        "third": "{run:transport.goToStart} to go back to the start, and {run:transport.playStop} to play the song.",
-        "fourth": "{run:project.export} to export the song as a WAV file that plays anywhere."
+        "third": "{Run:transport.goToStart} to go back to the start, and {run:transport.playStop} to play the song.",
+        "fourth": "{Run:project.export} to export the song as a WAV file that plays anywhere."
       },
       "finished": "That is the song's shape: fill its sections in the playlist."
     },
@@ -602,10 +587,10 @@
       "name": "Add Effects",
       "description": "Adds an effect to a track in the mixer, and draws how one of its knobs changes over the song.",
       "steps": {
-        "first": "{run:view.mixer} to see the mixer: a strip for each track. No tracks yet? Help > Example Songs has songs to try this on.",
+        "first": "{Run:view.mixer} to see the mixer: a strip for each track. No tracks yet? {{examples}} has songs to try this on.",
         "second": "Click a strip to select its track, then {run:device.add}, type an effect such as Reverb, and press Enter.",
         "third": "Turn one of the effect's knobs, then {run:automation.automateLastTouched} and draw how it changes in the lane that opens under the track.",
-        "fourth": "{run:transport.playStop} to hear it."
+        "fourth": "{Run:transport.playStop} to hear it."
       },
       "finished": "Any knob can change over the song this way."
     },
@@ -613,18 +598,19 @@
       "name": "Write Chords",
       "description": "Puts a chord progression on the song's chord lane, and writes a part that plays it.",
       "steps": {
-        "first": "{run:chords.progressions} to open Chord Progressions: listen to a few, and put one on the song. Its chords show in the chord lane, under the bar numbers.",
+        "first": "{Run:chords.progressions} to open {{progressions}}: listen to a few, and put one on the song. Its chords show in the chord lane, under the bar numbers.",
         "second": "Click a chord in the lane under the bar numbers to change it. Click Next when you like it.",
         "third": "Double-click a row of a track with an instrument, under the chords, to add a clip. In the piano roll, the rows of the chord's notes are tinted: draw notes there. Click Next when you have some.",
-        "fourth": "{run:transport.playStop} to hear them."
+        "fourth": "{Run:transport.playStop} to hear them."
       },
       "finished": "The chord lane is a guide: change a chord, and the piano roll tints its notes."
     },
-    "run_note": "How to run a command, in a lesson's step: {{key}} is its key (\"F7\"); without one, {{command}} is its name and {{palette}} the key of the command search (\"Ctrl+K\").",
+    "run_note": "How to run a command, in a lesson's step: {{key}} is its key (\"F7\"); without one, {{command}} is its name and {{palette}} the key of the command search (\"Ctrl+K\"). Inside a sentence (a step's {run:}); the ...First forms at its start ({Run:}), where press is shared.pressFirst.",
     "run": {
-      "press": "press {{key}}",
       "search": "search for {{command}} with {{palette}}",
-      "searchWithoutKey": "search for {{command}} in the command search"
+      "searchFirst": "Search for {{command}} with {{palette}}",
+      "searchWithoutKey": "search for {{command}} in the command search",
+      "searchWithoutKeyFirst": "Search for {{command}} in the command search"
     },
     "hint_note": "A lesson as the hint bar shows it: {{lesson}} is its name, {{number}} the step's number of {{steps}}, {{said}} the step's text, or what shows after the last.",
     "hint": {
@@ -648,7 +634,7 @@
     },
     "labels": {
       "itsFirstSaveAsks": "Its first save asks what to call it and where its folder goes. Everything here can change later.",
-      "theSongStartsWithout": "The song starts without sections. Add > Song Outline lays them out later."
+      "theSongStartsWithout": "The song starts without sections. {{where}} lays them out later."
     },
     "tooltips": {
       "theSongsTempoIn": "The song's tempo, in beats per minute: drag it up or down, scroll, or click it and type",
@@ -656,13 +642,11 @@
       "laysOutTheSongs": "Lays out the song's sections with their usual lengths, each with a tip; you can change them later"
     },
     "menu": {
-      "none": "None",
       "majorText": "Major",
       "minorText": "Minor"
     },
     "controls_note": "The window's controls, as their buttons say or screen readers name them.",
     "controls": {
-      "cancel": "Cancel",
       "create": "Create"
     },
     "outline_note": "The song outline chosen: each section with its length in bars ({{name}} {{bars}}: \"Verse 16\"), listed ({{list}}), then the song's length ({{count}} bars).",
@@ -679,7 +663,6 @@
     "texts": {
       "closeTheNotice": "Close the Notice",
       "midiLearn": "MIDI Learn",
-      "cancel": "Cancel",
       "midiLink": "MIDI Link"
     },
     "titles": {
@@ -716,10 +699,6 @@
       "goesOnWithThe": "Goes on with the settings each plug-in gave last",
       "dropsWhatWaitsChanging": "Drops what waits, changing nothing"
     },
-    "controls_note": "The window's controls, as their buttons say or screen readers name them.",
-    "controls": {
-      "cancel": "Cancel"
-    },
     "working_note": "The window's heading while a render runs: {{work}} is what it does (\"Bouncing Bass\"), or rendering.",
     "working": "{{work}}...",
     "rendering": "Rendering",
@@ -727,6 +706,8 @@
     "waiting": "Waiting for {{plugin}} ({{time}})"
   },
   "progressionsPanel": {
+    "rowName_note": "A progression's row as a screen reader names it: {{name}} is the progression's name, {{chords}} its chords in order in the song's key (\"C, G, Am and F\"), {{feel}} the sentence that describes it (from resources/progressions/).",
+    "rowName": "{{name}}: {{chords}}. {{feel}}",
     "texts": {
       "theSelectedSections": "The selected sections",
       "theSelectedTimeRange": "The selected time range",
@@ -784,15 +765,13 @@
       "howManySamplesThe": "How many samples the device takes at a time: fewer let what you play sound sooner, more keep a busy song from crackling.",
       "testSound": "Test Sound",
       "controlPanel": "Control Panel",
-      "none": "None",
       "playsIntoTheTrack": "Plays into the track live MIDI plays, as the computer keyboard does.",
       "recordingCorrection": "Recording Correction",
       "undoSteps": "Undo Steps",
       "modified": "Modified"
     },
     "tooltips": {
-      "resetSetting": "Reset Setting",
-      "whichAppsShortcutsTo": "Which app's shortcuts to start from. Your own changes are kept for each keymap."
+      "resetSetting": "Reset Setting"
     },
     "titles": {
       "tableOfContents": "Table of contents",
@@ -826,11 +805,13 @@
       "liveMidi": "Live MIDI",
       "computerKeyboard": "Computer Keyboard",
       "recordingCorrection": "Recording Correction",
-      "movesWhatTheAudio": "Moves what the audio inputs record earlier by this much, after the delays the driver reports. Leave it at 0 ms unless recordings come out late with this audio interface.",
+      "movesWhatTheAudio_note": "{{zero}} is no time at all (\"0 ms\").",
+      "movesWhatTheAudio": "Moves what the audio inputs record earlier by this much, after the delays the driver reports. Leave it at {{zero}} unless recordings come out late with this audio interface.",
       "theme": "Theme",
       "darkOrLightHigh": "Dark or light, high contrast, or as the operating system is set, changing when it does.",
       "interfaceSize": "Interface Size",
-      "makesEverythingInPhazites": "Makes everything in Phazite's windows bigger or smaller. View > Larger Interface and Smaller Interface step through these sizes.",
+      "makesEverythingInPhazites_note": "{{larger}} and {{smaller}} are the names of the commands that step through the sizes, {{where}} where they are in the menus (\"View > Interface Size\").",
+      "makesEverythingInPhazites": "Makes everything in Phazite's windows bigger or smaller. {{larger}} and {{smaller}}, in {{where}}, step through these sizes.",
       "undoSteps": "Undo Steps"
     },
     "groups_note": "The groups of settings, as their headings and the table of contents name them, in its order; Shortcuts is a page of its own, last.",
@@ -854,7 +835,7 @@
       "timed_one": "{{count}} sample ({{time}})",
       "timed_other": "{{count}} samples ({{time}})"
     },
-    "delay_note": "The Delay row's lines, what the audio choices mean for how late sound comes: {{least}} and {{most}} are times (\"5.3 ms\"), {{time}} one, {{count}} the buffer's samples, {{devices}} the list of up to three devices that look ahead, each a lateDevice.",
+    "delay_note": "The Delay row's lines, what the audio choices mean for how late sound comes: {{least}} and {{most}} are times (\"5.3 ms\"), {{time}} one, {{count}} the buffer's samples, {{devices}} the list of up to three devices that look ahead, each a shared.lateDevice, {{lowLatency}} the Low Latency command's name, {{extra}} how much Bluetooth adds (\"150 to 250 ms\").",
     "delay": {
       "noOutput": "No audio output is open, so nothing can be heard: choose one above.",
       "noteLater": "A note you play sounds {{least}} to {{most}} later.",
@@ -862,18 +843,23 @@
       "buffer_one": "The buffer: {{count}} sample, {{time}}, which a note waits for at most.",
       "buffer_other": "The buffer: {{count}} samples, {{time}}, which a note waits for at most.",
       "output": "The output: {{time}}, as its driver reports it.",
-      "compensationOff": "Delay compensation: off, as Low Latency is on; Phazite's devices that look ahead are bypassed.",
-      "compensation": "Delay compensation: {{time}}, for {{devices}}. Low Latency, in the status bar, turns it off while you play.",
-      "lateDevice": "{{device}} ({{time}})",
-      "lateDevicesCut_note": "Where more than three devices look ahead: the first three ({{first}}, {{second}}, {{third}}, each as lateDevice says it) and how many more there are ({{count}}).",
+      "compensationOff": "Delay compensation: off, as {{lowLatency}} is on; Phazite's devices that look ahead are bypassed.",
+      "compensation": "Delay compensation: {{time}}, for {{devices}}. {{lowLatency}}, in the status bar, turns it off while you play.",
+      "lateDevicesCut_note": "Where more than three devices look ahead: the first three ({{first}}, {{second}}, {{third}}, each as shared.lateDevice says it) and how many more there are ({{count}}).",
       "lateDevicesCut_one": "{{first}}, {{second}}, {{third}} and {{count}} more",
       "lateDevicesCut_other": "{{first}}, {{second}}, {{third}} and {{count}} more",
       "compensationNone": "Delay compensation: none, as no device in this song looks ahead.",
       "asio": "With an audio interface, choose ASIO above, then its driver: sound comes with less delay.",
-      "bluetooth": "This output is Bluetooth, which adds about 150 to 250 ms that no driver reports: fine for listening, too slow for playing and recording. For those, plug in wired headphones or speakers and choose them above."
+      "bluetooth": "This output is Bluetooth, which adds about {{extra}} that no driver reports: fine for listening, too slow for playing and recording. For those, plug in wired headphones or speakers and choose them above."
     },
     "gear_note": "The gear at a setting's left, as screen readers name it: {{setting}} is the setting's name.",
     "gear": "More Actions for {{setting}}",
+    "rowGroup_note": "Before a setting's name in its row, fainter, a space after it (\"Audio: Driver\"): {{group}} is its group's name.",
+    "rowGroup": "{{group}}:",
+    "contentsMenu_note": "An item of the narrow layout's Contents menu while the settings are searched: {{name}} is the group's name, {{count}} how many of its settings the search found.",
+    "contentsMenu": {
+      "counted": "{{name}} ({{count}})"
+    },
     "contents_note": "What an entry of the table of contents does, as screen readers say it: {{name}} is the group's name.",
     "contents": {
       "shortcuts": "Shows every command's keys",
@@ -910,6 +896,8 @@
     "windowTitle": "{{panel}} - Phazite"
   },
   "shortcutsEditor": {
+    "help_note": "Under the list, the selected command's name ({{command}}) and its sentence ({{description}}).",
+    "help": "{{command}}: {{description}}",
     "texts": {
       "shortcuts": "Shortcuts",
       "noOtherCommandHas": "No other command has this key."
@@ -981,8 +969,7 @@
       "remove": "Remove Key",
       "reset": "Reset",
       "resetAll": "Reset All",
-      "assign": "Assign",
-      "cancel": "Cancel"
+      "assign": "Assign"
     }
   },
   "statusBar": {
@@ -1016,14 +1003,8 @@
     },
     "counted_note": "What is selected, counted, as the status bar says it: {{count}} of them.",
     "counted": {
-      "notes_one": "{{count}} note",
-      "notes_other": "{{count}} notes",
-      "points_one": "{{count}} point",
-      "points_other": "{{count}} points",
       "devices_one": "{{count}} device",
       "devices_other": "{{count}} devices",
-      "clips_one": "{{count}} clip",
-      "clips_other": "{{count}} clips",
       "sections_one": "{{count}} section",
       "sections_other": "{{count}} sections",
       "tracks_one": "{{count}} track",
@@ -1050,28 +1031,25 @@
       "neverSavedTip": "The project has never been saved: click to choose its name and where it goes",
       "neverSavedTipAutosaved": "The project has never been saved: click to choose its name and where it goes. Autosaved: if Phazite closes without saving, it offers the changes back when it starts again"
     },
-    "autosavedWhen_note": "How long ago the changes were autosaved, in whole minutes ({{count}}).",
+    "autosavedWhen_note": "How long ago the changes were autosaved, past the hour (within it, the versions' \"just now\" and the lost versions' rows' \"5 min ago\").",
     "autosavedWhen": {
-      "justNow": "just now",
-      "minutes_one": "{{count}} min ago",
-      "minutes_other": "{{count}} min ago",
       "overAnHour": "over an hour ago"
     },
-    "output_note": "The audio output's item: {{rate}} is its sample rate (\"48 kHz\"), {{delay}} how late it plays (\"10 ms\"); its hover help names the {{device}} and its {{driver}} (\"ASIO\"), with its buffer's {{count}} samples.",
+    "output_note": "The audio output's item: {{rate}} is its sample rate (\"48 kHz\"), {{delay}} how late it plays (\"10 ms\"); its hover help names the {{device}} and its {{driver}} (\"ASIO\"), with its buffer's {{count}} samples; {{extra}} is how much Bluetooth adds (\"150 to 250 ms\").",
     "output": {
       "shown": "{{rate}} · {{delay}}",
       "shownBluetooth": "{{rate}} · {{delay}} · Bluetooth",
       "tip_one": "{{device}} ({{driver}}), {{count}} sample a block: what is played comes out {{delay}} later. Click for the audio settings",
       "tip_other": "{{device}} ({{driver}}), {{count}} samples a block: what is played comes out {{delay}} later. Click for the audio settings",
-      "tipBluetooth_one": "{{device}} ({{driver}}), {{count}} sample a block: what is played comes out {{delay}} later, and Bluetooth adds about 200 ms more. Wired headphones or speakers play in time. Click for the audio settings",
-      "tipBluetooth_other": "{{device}} ({{driver}}), {{count}} samples a block: what is played comes out {{delay}} later, and Bluetooth adds about 200 ms more. Wired headphones or speakers play in time. Click for the audio settings"
+      "tipBluetooth_one": "{{device}} ({{driver}}), {{count}} sample a block: what is played comes out {{delay}} later, and Bluetooth adds about {{extra}} more. Wired headphones or speakers play in time. Click for the audio settings",
+      "tipBluetooth_other": "{{device}} ({{driver}}), {{count}} samples a block: what is played comes out {{delay}} later, and Bluetooth adds about {{extra}} more. Wired headphones or speakers play in time. Click for the audio settings"
     },
-    "branch_note": "The branch the song is on ({{branch}}), with a star while the song has changes since its last version, and the version open in the song's place ({{version}}: Looking at \"Verse 2\" (3 days ago)).",
+    "branch_note": "The branch the song is on ({{branch}}), with a star while the song has changes since its last version, and the version open in the song's place ({{version}}: Looking at \"Verse 2\" (3 days ago)); {{backToNow}} is the Back to Now command's name.",
     "branch": {
       "changed": "{{branch}}*",
       "looking": "{{branch}} - {{version}}",
       "changedLooking": "{{branch}}* - {{version}}",
-      "lookingTip": "{{version}} in place of the song: A/B, or Back to Now in the Versions view, brings the song back",
+      "lookingTip": "{{version}} in place of the song: A/B, or {{backToNow}} in the Versions view, brings the song back",
       "tip": "The branch the song is on: click to switch to another, or to create one",
       "changedTip": "The branch the song is on, with changes since its last version (*): click to switch to another, or to create one"
     },
@@ -1091,12 +1069,11 @@
     "pluginsLoading_note": "The project's plug-ins still loading ({{count}}).",
     "pluginsLoading_one": "Loading {{count}} plug-in",
     "pluginsLoading_other": "Loading {{count}} plug-ins",
-    "delay_note": "Delay compensation: {{delay}} is how late the song plays (\"12 ms\"), {{devices}} the list of the devices that look ahead, each a lateDevice.",
+    "delay_note": "Delay compensation: {{delay}} is how late the song plays (\"12 ms\"), {{devices}} the list of the devices that look ahead, each a shared.lateDevice, {{lowLatency}} the Low Latency command's name.",
     "delay": {
       "shown": "Delay comp. {{delay}}",
-      "tip": "The song plays {{delay}} late, so that every track lines up with the devices that look ahead. What you play live comes out as late: turn on Low Latency, beside the CPU, while you play. Click for the audio settings",
-      "tipWithDevices": "The song plays {{delay}} late, so that every track lines up with the devices that look ahead: {{devices}}. What you play live comes out as late: turn on Low Latency, beside the CPU, while you play. Click for the audio settings",
-      "lateDevice": "{{device}} ({{time}})"
+      "tip": "The song plays {{delay}} late, so that every track lines up with the devices that look ahead. What you play live comes out as late: turn on {{lowLatency}}, beside the CPU, while you play. Click for the audio settings",
+      "tipWithDevices": "The song plays {{delay}} late, so that every track lines up with the devices that look ahead: {{devices}}. What you play live comes out as late: turn on {{lowLatency}}, beside the CPU, while you play. Click for the audio settings"
     },
     "cpu_note": "The CPU's item: {{percent}} is the share of each block's time the engine uses (\"42%\").",
     "cpu": "CPU {{percent}}"
@@ -1160,10 +1137,9 @@
     },
     "window_note": "The window's buttons at the right of the title bar, as screen readers name them.",
     "window": {
-      "minimise": "Minimise",
-      "maximise": "Maximise",
-      "restore": "Restore",
-      "close": "Close"
+      "minimize": "Minimize",
+      "maximize": "Maximize",
+      "restore": "Restore"
     }
   },
   "topBar": {
@@ -1190,7 +1166,8 @@
       "whereThePlayheadIs": "Where the playhead is, in bars, beats and sixteenths: drag it, scroll, or click it and type a bar and a beat (17.3) to go there",
       "whereThePlayheadIs2": "Where the playhead is, in minutes and seconds from the song's start: drag it, scroll, or click it and type a time (1:23.5) to go there",
       "theVolumeOfEverything": "The volume of everything Phazite plays. Click it and type a level, or double-click to put it back where it starts",
-      "aVersionIsOpen": "A version is open in place of the song, or its bounce is heard. A/B, or Back to Now in the Versions view, brings the song back as it was"
+      "aVersionIsOpen_note": "{{backToNow}} is the name of the command that brings the song back (Back to Now).",
+      "aVersionIsOpen": "A version is open in place of the song, or its bounce is heard. A/B, or {{backToNow}} in the Versions view, brings the song back as it was"
     },
     "menu": {
       "nothingRecordsYetArm": "Nothing records yet: arm a track, or record an input on a new track",
@@ -1250,22 +1227,20 @@
       "checking": "Asking Phazite's releases on GitHub for the latest version...",
       "newer": "This Phazite is newer than its latest release, {{release}}.",
       "latest": "{{app}} {{version}} is the latest version.",
-      "available_note": "It names the button under it by its words (steps.download): the same words here.",
-      "available": "{{app}} {{version}} is out. Download and Install downloads its installer and checks that its SHA-256 is the release's; Phazite then closes, asking to save first, installs it and opens again.",
+      "available_note": "{{button}} is the button under it, steps.download.",
+      "available": "{{app}} {{version}} is out. {{button}} downloads its installer and checks that its SHA-256 is the release's; Phazite then closes, asking to save first, installs it and opens again.",
       "availableOnPage": "{{app}} {{version}} is out: its release's page has the download.",
       "downloading": "Downloading {{app}} {{version}}: {{done}} of {{size}}.",
-      "ready_note": "It names the button under it by its words (steps.install): the same words here.",
-      "ready": "{{app}} {{version}} is downloaded, and its SHA-256 is the release's. Install and Restart closes Phazite, asking to save first, installs it and opens it again.",
+      "ready_note": "{{button}} is the button under it, steps.install.",
+      "ready": "{{app}} {{version}} is downloaded, and its SHA-256 is the release's. {{button}} closes Phazite, asking to save first, installs it and opens it again.",
       "notYet": "Phazite hasn't looked for a newer version yet.",
       "cantCheck": "This build of Phazite can't check for updates: its releases page lists them."
     },
     "steps_note": "The window's button: the next step.",
     "steps": {
-      "cancel": "Cancel",
       "checkAgain": "Check Again",
       "download": "Download and Install",
       "install": "Install and Restart",
-      "tryAgain": "Try Again",
       "checkNow": "Check Now"
     },
     "installTip": "Closes Phazite, asking to save first, and installs the update"
@@ -1313,8 +1288,7 @@
       "comingFromAnotherApp": "Coming from another app?",
       "sound": "Sound",
       "audioOutput": "Audio output",
-      "whereToStart": "Where to start",
-      "welcomeToPhazite": "Welcome to Phazite"
+      "whereToStart": "Where to start"
     },
     "texts": {
       "comingFromAnotherMusic": "Coming from another music app?",
@@ -1326,18 +1300,18 @@
       "turnYourVolumeDown": "Turn your volume down a little, then click Play a Test Sound: you should hear a beep for a second. If you don't, choose another output below.",
       "withAnAudioInterface": "With an audio interface, choose ASIO as the device type, then its driver: sound comes with less delay. Some ASIO drivers play one app at a time, so others may go quiet while Phazite is open.",
       "withAnAudioInterface2": "With an audio interface, choose it as the output: sound comes with less delay.",
-      "thisOutputIsBluetooth": "This output is Bluetooth, which adds about 150 to 250 ms between a key and its sound: fine for listening, too slow for playing. For playing and recording, plug in wired headphones or speakers and choose them below.",
-      "aNewProjectStarts": "A new project starts empty. Open an example song to hear what Phazite does and take it apart, or take a short lesson. Help > Example Songs and Help > Lessons have them too.",
-      "exampleSongs": "Example songs",
-      "lessons": "Lessons",
+      "thisOutputIsBluetooth_note": "{{extra}} is how much Bluetooth adds (\"150 to 250 ms\").",
+      "thisOutputIsBluetooth": "This output is Bluetooth, which adds about {{extra}} between a key and its sound: fine for listening, too slow for playing. For playing and recording, plug in wired headphones or speakers and choose them below.",
+      "aNewProjectStarts": "A new project starts empty. Open an example song to hear what Phazite does and take it apart, or take a short lesson. {{examples}} and {{lessonsMenu}} have them too.",
       "welcomeToPhazite": "Welcome to Phazite",
-      "threeThingsToSet": "Three things to set up, all of them optional, and where to start. Help > Welcome brings this window back."
+      "threeThingsToSet_note": "The first page's line: {{where}} is where the Welcome command is in the menus (\"Help > Welcome\"); without its name (no registry), threeThingsToSetAlone.",
+      "threeThingsToSet": "Three things to set up, all of them optional, and where to start. {{where}} brings this window back.",
+      "threeThingsToSetAlone": "Three things to set up, all of them optional, and where to start."
     },
     "tooltips": {
       "playsABeepThrough": "Plays a beep through the output chosen below"
     },
     "buttons": {
-      "done": "Done",
       "notNow": "Not Now"
     },
     "comingFrom_note": "The choices of Coming from another app?: each one's name and what choosing it does.",

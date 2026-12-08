@@ -83,6 +83,7 @@
     },
     "fileLine_note": "The line at the audio's foot: {{clip}} is the clip's name, {{file}} its file's, {{rate}} the file's sample rate (\"44.1 kHz\"), {{layout}} its channels (channels below), {{length}} its length (\"1:23\").",
     "fileLine": "{{clip}}: {{file}}, {{rate}} {{layout}}, {{length}}",
+    "channels_note": "A sound file's channels (one, two, or more: {{count}}), as the audio's foot and the browser's sound view say them.",
     "channels": {
       "mono": "mono",
       "stereo": "stereo",

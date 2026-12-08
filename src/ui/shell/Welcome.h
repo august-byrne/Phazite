@@ -134,12 +134,15 @@ public:
     static constexpr int numPages = 4;
 
     // keymapName: the keymap in use. chooseKeymap: switches to another (the main window's). runCommand: runs the command of
-    // an example song or a lesson, chosen on the last page (the app's registry), and then the window closes.
+    // an example song or a lesson, chosen on the last page (the app's registry), and then the window closes. nameCommand: a
+    // command's name, as the registry has it, for the sentence that says where this window is in the menus; without it, or
+    // where it names nothing, that sentence says no place.
     // isOutputBluetooth: whether the output is Bluetooth (EngineContext::getAudioOutput()); none, for an output never
     // Bluetooth.
     WelcomePanel (SoundPacks&, juce::AudioDeviceManager&, const juce::String& keymapName,
                   std::function<void (const juce::String& keymapName)> chooseKeymap,
-                  std::function<void (const juce::String& commandID)> runCommand, std::function<bool()> isOutputBluetooth = {});
+                  std::function<void (const juce::String& commandID)> runCommand,
+                  std::function<juce::String (const juce::String& commandID)> nameCommand, std::function<bool()> isOutputBluetooth = {});
     ~WelcomePanel() override;
 
     void showPage (Page);
@@ -153,6 +156,7 @@ public:
     void lookAndFeelChanged() override;
 
     // For tests.
+    juce::String getIntroText() const { return intro.getText(); }
     juce::TextButton& getCloseButton() noexcept { return closeButton; }
     juce::TextButton& getNextButton() noexcept { return nextButton; }
     juce::TextButton& getBackButton() noexcept { return backButton; }

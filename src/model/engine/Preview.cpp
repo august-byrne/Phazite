@@ -211,7 +211,7 @@ struct Previewer::Impl : private juce::Timer
     bool starting = false;   // a loop waiting for its start to be stretched
     bool synced = false;     // to the project, while it plays
     bool songPlayed = false; // whether the project played as it started: it stops once that changes
-    float volume = decibelsToFaderPosition (-6.0f);
+    float volume = decibelsToFaderPosition (Previewer::defaultDecibels);
 };
 
 std::unique_ptr<Previewer> createPreviewer (EngineContext& context)

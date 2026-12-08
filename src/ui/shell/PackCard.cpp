@@ -3,11 +3,13 @@
 #include "ui/components/Controls.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 namespace
 {
@@ -31,7 +33,7 @@ PackCard::PackCard (SoundPack& pack, const juce::String& preset, int own)
         juce::dontSendNotification);
     message.setJustificationType (juce::Justification::topLeft);
     setThemeColour (message, juce::Label::textColourId, &Palette::text);
-    cancelButton.setButtonText (words::packs::cancel);
+    cancelButton.setButtonText (buttons::cancel);
     cancelButton.onClick = [this]
     {
         if (onCancel != nullptr)

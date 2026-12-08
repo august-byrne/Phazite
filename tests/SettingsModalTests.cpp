@@ -81,7 +81,7 @@ struct ModalScreen
 
     ~ModalScreen() { screen.shell.closeModal(); }
 
-    SettingsPanel& open (const juce::String& group = SettingsPanel::audio)
+    SettingsPanel& open (SettingsPanel::Group group = SettingsPanel::audio)
     {
         auto panel = std::make_unique<SettingsPanel> (
             screen.services.engineContext, screen.commands, screen.keyboard, screen.session.getContext(), screen.services.settings,
@@ -591,20 +591,24 @@ TEST_CASE ("At the window's smallest size the settings' card is narrow: no table
             items.add (it.getItem().text);
     }
 
-    auto expected = panel.getListedGroups();
-    expected.add (SettingsPanel::shortcuts);
+    juce::StringArray expected;
+
+    for (const auto group : panel.getListedGroups())
+        expected.add (phazite::ui::getGroupName (group));
+
+    expected.add ("Shortcuts");
     CHECK (items == expected);
     CHECK (separators == 1);
-    CHECK (phazite::test::findMenuItem (menu, { SettingsPanel::audio })->isTicked);
-    CHECK_FALSE (phazite::test::findMenuItem (menu, { SettingsPanel::editing })->isTicked);
+    CHECK (phazite::test::findMenuItem (menu, { "Audio" })->isTicked);
+    CHECK_FALSE (phazite::test::findMenuItem (menu, { "Editing" })->isTicked);
 
-    CHECK (phazite::test::runMenuItem (panel.getContentsMenu(), { SettingsPanel::editing }));
+    CHECK (phazite::test::runMenuItem (panel.getContentsMenu(), { "Editing" }));
     CHECK (panel.getMarkedGroup() == SettingsPanel::editing);
-    CHECK (phazite::test::findMenuItem (panel.getContentsMenu(), { SettingsPanel::editing })->isTicked);
-    CHECK (phazite::test::runMenuItem (panel.getContentsMenu(), { SettingsPanel::shortcuts }));
+    CHECK (phazite::test::findMenuItem (panel.getContentsMenu(), { "Editing" })->isTicked);
+    CHECK (phazite::test::runMenuItem (panel.getContentsMenu(), { "Shortcuts" }));
     CHECK (panel.showsShortcuts());
-    CHECK (phazite::test::findMenuItem (panel.getContentsMenu(), { SettingsPanel::shortcuts })->isTicked);
-    CHECK (phazite::test::runMenuItem (panel.getContentsMenu(), { SettingsPanel::audio })); // and back from Shortcuts
+    CHECK (phazite::test::findMenuItem (panel.getContentsMenu(), { "Shortcuts" })->isTicked);
+    CHECK (phazite::test::runMenuItem (panel.getContentsMenu(), { "Audio" })); // and back from Shortcuts
     CHECK_FALSE (panel.showsShortcuts());
 
     // While searching, each group with its count, as the table of contents counts.
@@ -612,7 +616,7 @@ TEST_CASE ("At the window's smallest size the settings' card is narrow: no table
     const auto searched = panel.getContentsMenu();
     const auto count = panel.getCount (SettingsPanel::audio);
     REQUIRE (count > 0);
-    CHECK (phazite::test::findMenuItem (searched, { juce::String (SettingsPanel::audio) + " (" + juce::String (count) + ")" }) != nullptr);
+    CHECK (phazite::test::findMenuItem (searched, { "Audio (" + juce::String (count) + ")" }) != nullptr);
     panel.search ({});
 
     // Wide enough again: the table of contents comes back, the rows where they were, and Contents goes.

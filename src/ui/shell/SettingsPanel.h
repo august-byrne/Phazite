@@ -28,6 +28,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace phazite::ui
@@ -35,14 +36,16 @@ namespace phazite::ui
 //==============================================================================
 // What the audio settings say about delay, a sentence a line (docs/design.md, section 20): how long a note played takes to
 // sound, from the output's buffer and latency and the song's delay compensation; whether low latency is on; and that an
-// audio interface's ASIO driver gives less. And, apart, the warning that the output is Bluetooth, if it is.
+// audio interface's ASIO driver gives less. And, apart, the warning that the output is Bluetooth, if it is. lowLatencyName is
+// the name of the command that turns low latency on (transport.lowLatency), which the lines name.
 struct DelayDescription
 {
     juce::StringArray lines;
     juce::String warning;
 };
 
-DelayDescription describeDelay (const EngineContext::AudioOutput&, const DelayCompensation&, bool lowLatency, bool hasAsioDrivers);
+DelayDescription describeDelay (const EngineContext::AudioOutput&, const DelayCompensation&, bool lowLatency, bool hasAsioDrivers,
+                                const juce::String& lowLatencyName);
 
 // The sizes the interface takes (MainWindow: View > Larger Interface and Smaller Interface step through them, and the
 // Settings window's Interface Size picks one).
@@ -50,6 +53,27 @@ inline constexpr std::array<float, 8> interfaceScales { 0.75f, 0.9f, 1.0f, 1.1f,
 static_assert (juce::exactlyEqual ((double) interfaceScales.front(), Settings::interfaceScale.range.least)
                    && juce::exactlyEqual ((double) interfaceScales.back(), Settings::interfaceScale.range.greatest),
                "the setting's range is the least and greatest of these");
+
+//==============================================================================
+// The settings' groups, in the order the table of contents lists them; Shortcuts is a page of its own, last. The panel tells
+// them by these, never by the titles they show.
+enum class SettingsGroup
+{
+    audio,
+    midi,
+    recording,
+    appearance,
+    help,
+    editing,
+    files,
+    versions,
+    startup,
+    updates,
+    shortcuts
+};
+
+// A group's title, as the list and the table of contents show it.
+juce::String getGroupName (SettingsGroup);
 
 //==============================================================================
 // One setting's row (SettingsPanel). Its group, name and description; its control, which it owns: a tick box (made with
@@ -61,10 +85,11 @@ static_assert (juce::exactlyEqual ((double) interfaceScales.front(), Settings::i
 class SettingRow : public juce::Component
 {
 public:
-    SettingRow (const juce::String& group, const juce::String& title, const juce::String& description);
+    SettingRow (SettingsGroup group, const juce::String& title, const juce::String& description);
     ~SettingRow() override;
 
-    const juce::String group, title;
+    const SettingsGroup group;
+    const juce::String title;
 
     juce::String getDescriptionText() const { return description; }
     void setDescriptionText (const juce::String&);
@@ -175,9 +200,10 @@ class SettingsPanel : public juce::Component,
                       private juce::AsyncUpdater
 {
 public:
-    // The groups, by the names their titles show, in the order the table of contents lists them; Shortcuts is a page of its
-    // own, last.
-    static const juce::String audio, midi, recording, appearance, help, editing, files, versions, startup, updates, shortcuts;
+    using Group = SettingsGroup;
+    static constexpr Group audio = Group::audio, midi = Group::midi, recording = Group::recording, appearance = Group::appearance,
+                           help = Group::help, editing = Group::editing, files = Group::files, versions = Group::versions,
+                           startup = Group::startup, updates = Group::updates, shortcuts = Group::shortcuts;
 
     // What the window's owner does for it: another keymap (MainWindow::setKeymap()), and another interface size (its
     // setInterfaceScale()); without the second, there is no Interface Size row. The preferences that have a command (a
@@ -193,7 +219,7 @@ public:
     ~SettingsPanel() override;
 
     // The list scrolled to a group's title, or the Shortcuts page.
-    void showGroup (const juce::String& group);
+    void showGroup (Group);
     bool showsShortcuts() const noexcept { return onShortcuts; }
 
     // Filters the list to the settings whose name, description or group have each word, the table of contents counting those
@@ -230,13 +256,13 @@ public:
 
     // The groups the table of contents lists now (not Shortcuts), with the count of each while searching; the one marked
     // as the list scrolls (or Shortcuts); where a group's entry is, in the panel's coordinates.
-    juce::StringArray getListedGroups() const;
-    int getCount (const juce::String& group) const;
-    juce::String getMarkedGroup() const;
-    juce::Rectangle<int> getContentsEntry (const juce::String& group) const;
+    std::vector<Group> getListedGroups() const;
+    int getCount (Group) const;
+    std::optional<Group> getMarkedGroup() const;
+    juce::Rectangle<int> getContentsEntry (Group) const;
 
     // A group's title's place in the list; a row by its name; the rows the list shows; whether "No Settings Found" shows.
-    int getGroupTop (const juce::String& group) const;
+    int getGroupTop (std::optional<Group>) const;
     SettingRow* findRow (const juce::String& title) const;
     juce::Array<SettingRow*> getShownRows() const;
     bool showsNoResults() const;
@@ -300,7 +326,7 @@ private:
     std::unique_ptr<juce::Component> list; // the rows, under their groups' titles, which the list view scrolls
     std::unique_ptr<ShortcutSettings> shortcutPage;
 
-    juce::StringArray groups;
+    std::vector<Group> groups;
     juce::OwnedArray<GroupTitle> titles;
     std::vector<std::unique_ptr<SettingRow>> rows;
     std::unique_ptr<AudioRows> audioRows;
@@ -308,16 +334,16 @@ private:
     juce::StringArray shownMidiInputs;
     juce::StringArray searchWords; // without "@modified"
     bool searching = false, modifiedOnly = false;
-    juce::String clickedGroup; // the last entry clicked, marked while the list can't scroll its title to the top
+    std::optional<Group> clickedGroup; // the last entry clicked, marked while the list can't scroll its title to the top
     juce::Component::SafePointer<SettingRow> focusedRow;
     bool onShortcuts = false;
 
-    SettingRow& addRow (const juce::String& group, const juce::String& title, const juce::String& description);
+    SettingRow& addRow (Group, const juce::String& title, const juce::String& description);
 
     // A preference that a command switches (and the menus tick): its row takes the command's name and description, as the
     // command palette and the shortcuts show them, runs the command, and puts the setting's default back. None where the
     // command isn't registered.
-    void addSwitch (const juce::String& group, const juce::String& commandID, const BoolSetting&);
+    void addSwitch (Group, const juce::String& commandID, const BoolSetting&);
     bool isCommandEnabled (const juce::String& commandID) const; // a switch's row is greyed while it isn't
 
     // The computer keyboard's switch, which runs its command ("input.computerKeyboard") as the others do, but with words of
@@ -343,6 +369,7 @@ private:
     static constexpr int looksBetweenDeviceDelays = 3;
     int looksSinceDeviceDelays = 0;
     SettingRow *keysRow = nullptr, *liveMidiRow = nullptr; // the computer keyboard's, and live MIDI's
+    SettingRow* noMidiRow = nullptr;                       // "No MIDI devices found", while there are none
     double polledDelay = 0.0;
     bool polledLowLatency = false;
     DelayCompensation shownCompensation;

@@ -4,6 +4,7 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-mixer.h>
 
 #include <algorithm>
@@ -13,6 +14,7 @@
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::mixer;
+namespace menuWords = ::phazite::text::ui::input;
 
 namespace
 {
@@ -267,7 +269,8 @@ void MixerView::paint (juce::Graphics& g)
     {
         g.setColour (p.textMuted);
         g.setFont (juce::FontOptions (TextSize::body));
-        g.drawText (words::mixerView::noTracksYet, verticalView.getBounds().withTrimmedRight (MasterStrip::width),
+        const auto where = menuWords::menuPath (menuWords::menus::add, getCommandName (commands, "track.add"));
+        g.drawText (words::mixerView::noTracksYet (where), verticalView.getBounds().withTrimmedRight (MasterStrip::width),
                     juce::Justification::centred);
     }
 }

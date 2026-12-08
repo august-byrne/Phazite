@@ -127,8 +127,8 @@ TEST_CASE ("The title bar's menus fold into one button in a narrow window, and i
 
     // The window's buttons and the bar's own controls, and between them, the window's caption.
     auto* close = findButton (bar, "Close");
-    auto* maximise = findButton (bar, "Maximise");
-    auto* minimise = findButton (bar, "Minimise");
+    auto* maximise = findButton (bar, "Maximize");
+    auto* minimise = findButton (bar, "Minimize");
     REQUIRE (close != nullptr);
     REQUIRE (maximise != nullptr);
     REQUIRE (minimise != nullptr);

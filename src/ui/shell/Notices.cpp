@@ -6,12 +6,14 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-shell.h>
 #include <algorithm>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 namespace
 {
@@ -397,7 +399,7 @@ void ProjectNotices::midiLearnChanged()
         const auto cancel = [this] { cancelMidiLearn (context); };
         notices.show ({ .title = words::notices::texts::midiLearn,
                         .text = words::notices::learnTo (*name),
-                        .actionName = words::notices::texts::cancel,
+                        .actionName = buttons::cancel,
                         .action = cancel,
                         .lasts = [this, learning = *name] { return getMidiLearnName (context) == learning; },
                         .closed = cancel });

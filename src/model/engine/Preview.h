@@ -46,7 +46,9 @@ public:
     // transport plays the song). Call it regularly, from a timer.
     void keepInTime (const ProjectContext&);
 
-    // How loud previews play, as a fader position from 0 to 1.
+    // How loud previews play, as a fader position from 0 to 1; as they start, at defaultDecibels, which the browser's fader
+    // puts back on a double-click.
+    static constexpr float defaultDecibels = -6.0f;
     void setVolume (float faderPosition);
     float getVolume() const noexcept;
 

@@ -26,8 +26,9 @@ class CataloguePage : public juce::Component,
                       private juce::ChangeListener
 {
 public:
-    // The installs and the packs outlive it; without packs, it lists the plug-ins alone.
-    explicit CataloguePage (PluginInstalls&, SoundPacks* = nullptr);
+    // The installs and the packs outlive it; without packs, it lists the plug-ins alone. scanName: the name of the command
+    // that scans for plug-ins (options.scanPlugins), which its foot names.
+    CataloguePage (PluginInstalls&, SoundPacks*, const juce::String& scanName);
     ~CataloguePage() override;
 
     // What the list shows, as the buttons over it choose.
@@ -47,8 +48,8 @@ public:
     static juce::String getSourcesSentence();
 
     // For tests: the filter, the buttons that choose what shows, the entries shown (a pack by its release's id), an entry's
-    // button and what its row says went wrong, a pack's Install from a File..., the sentence, and the list's view (whose
-    // position a button that takes the keys scrolls into sight).
+    // button and what its row says went wrong, a pack's Install from a File..., the sentence, the foot's words, and the
+    // list's view (whose position a button that takes the keys scrolls into sight).
     SearchField& getFilter() noexcept { return filter; }
     juce::TextButton* getShowButton (Show) const;
     juce::StringArray getShownIds() const;
@@ -56,6 +57,7 @@ public:
     juce::TextButton* findFileButton (const juce::String& id) const;
     juce::String getErrorShown (const juce::String& id) const;
     bool showsSourcesSentence() const { return sources.isVisible(); }
+    juce::String getFooterText() const { return footer.getText(); }
     juce::Viewport& getListView() noexcept { return listView; }
 
     void paint (juce::Graphics&) override;
@@ -68,6 +70,7 @@ private:
     class PackRow;
 
     PluginInstalls& installs;
+    const juce::String scanName;
     SoundPacks* const packs;
     Show shown = Show::all;
     SearchField filter;

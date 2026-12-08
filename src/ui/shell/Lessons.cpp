@@ -6,54 +6,77 @@
 #include "ui/input/CommandUI.h"
 
 #include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-shell.h>
 #include <algorithm>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace menuWords = ::phazite::text::ui::input;
 namespace categories = ::phazite::text::model::commands::categories;
 
 namespace
 {
-    // "press F7", or how to find a command that has no key.
-    juce::String describeRun (const CommandBridge& commands, const juce::String& id)
+    // A command's name, or its ID where the registry has no such command (a test's own).
+    juce::String nameCommand (const CommandBridge& commands, const juce::String& id)
+    {
+        const auto name = getCommandName (commands, id);
+        return name.isNotEmpty() ? name : id;
+    }
+
+    // "press F7", or how to find a command that has no key: inside a sentence, or at its start, each its own text.
+    juce::String describeRun (const CommandBridge& commands, const juce::String& id, bool startsSentence)
     {
         namespace said = words::lessons::run;
 
         if (const auto key = getKeyText (commands, id); key.isNotEmpty())
-            return said::press (key);
+            return startsSentence ? juce::String (words::shared::pressFirst (key)) : juce::String (words::shared::press (key));
 
-        const auto* command = commands.getRegistry().find (id);
-        const auto name = command != nullptr ? command->name : id;
+        const auto name = nameCommand (commands, id);
         const auto palette = getKeyText (commands, "view.commandPalette");
-        return palette.isNotEmpty() ? said::search (name, palette) : said::searchWithoutKey (name);
+
+        if (palette.isNotEmpty())
+            return startsSentence ? juce::String (said::searchFirst (name, palette)) : juce::String (said::search (name, palette));
+
+        return startsSentence ? juce::String (said::searchWithoutKeyFirst (name)) : juce::String (said::searchWithoutKey (name));
     }
 
-    // A step's text with its commands' keys, each sentence starting with a capital letter.
-    juce::String fill (const CommandBridge& commands, juce::String text)
+    // A step's text with its commands' keys and the places in the menus it names. The marks keep a command's ID, which no
+    // part of a sentence can say: {run:id} inside a sentence, {Run:id} at its start.
+    juce::String fill (const CommandBridge& commands, ::phazite::text::Text step)
     {
+        const auto outlines = menuWords::menuPath (menuWords::menus::add, menuWords::submenus::songOutline);
+        const auto lessonsMenu = menuWords::menuPath (menuWords::menus::help, menuWords::submenus::lessons);
+        const auto examples = menuWords::menuPath (menuWords::menus::help, menuWords::submenus::exampleSongs);
+        const auto progressions = nameCommand (commands, "chords.progressions");
+        const auto punch = nameCommand (commands, "transport.punch");
+        juce::String text (::phazite::text::fill (step, { { "outlines", outlines },
+                                                          { "lessonsMenu", lessonsMenu },
+                                                          { "examples", examples },
+                                                          { "progressions", progressions },
+                                                          { "punch", punch } }));
         juce::String filled;
-        static const juce::String run ("{run:"); // not user text: the mark of a command in a lesson's step, which keeps its ID
 
-        while (text.contains (run))
+        for (;;)
         {
-            filled << text.upToFirstOccurrenceOf (run, false, false);
-            text = text.fromFirstOccurrenceOf (run, false, false);
-            filled << describeRun (commands, text.upToFirstOccurrenceOf ("}", false, false));
-            text = text.fromFirstOccurrenceOf ("}", false, false);
+            const auto inside = text.indexOf ("{run:"); // not user text: the marks of a command in a lesson's step
+            const auto first = text.indexOf ("{Run:");  // not user text: the same at a sentence's start
+            const auto at = inside < 0 ? first : (first < 0 ? inside : std::min (inside, first));
+
+            if (at < 0)
+                break;
+
+            const auto end = text.indexOfChar (at, '}');
+
+            if (end < 0)
+                break;
+
+            filled << text.substring (0, at) << describeRun (commands, text.substring (at + 5, end), at == first);
+            text = text.substring (end + 1);
         }
 
-        filled << text;
-        juce::String capitalized;
-
-        for (int i = 0; i < filled.length(); ++i)
-        {
-            const auto startsSentence = i == 0 || (i >= 2 && filled[i - 1] == ' ' && (filled[i - 2] == '.' || filled[i - 2] == '?'));
-            capitalized << juce::String::charToString (startsSentence ? juce::CharacterFunctions::toUpperCase (filled[i]) : filled[i]);
-        }
-
-        return capitalized;
+        return filled + text;
     }
 
     bool matches (const juce::String& pattern, const juce::String& id)
@@ -83,7 +106,7 @@ const std::vector<Lessons::Lesson>& Lessons::getAll()
             { .text = words::lessons::beat::steps::third, .target = "pianoRoll" },
             { .text = words::lessons::beat::steps::fourth, .doneBy = { "transport.playStop", "transport.playPause" } },
             { .text = words::lessons::beat::steps::fifth, .doneBy = { "edit.duplicate", "edit.duplicateAsAlias" }, .target = "playlist" } },
-          words::lessons::beat::finished },
+          words::lessons::beat::finished_text },
 
         { "recording", // not user text: the lesson's ID, the end of its command's ID
           words::lessons::recording::name,
@@ -94,13 +117,15 @@ const std::vector<Lessons::Lesson>& Lessons::getAll()
               .isDone = [] (const ProjectContext& project) { return ! getArmedTracks (project).empty(); },
               .target = "track.arm" },
             { .text = words::lessons::recording::steps::third, .doneBy = { "transport.record" } },
-            { .text = words::lessons::recording::steps::fourth, .doneBy = { "transport.punch" }, .target = "transport.record" } },
+            { .text = words::lessons::recording::steps::fourth_text, .doneBy = { "transport.punch" }, .target = "transport.record" } },
           words::lessons::recording::finished },
 
         { "arranging", // not user text: the lesson's ID, the end of its command's ID
           words::lessons::arranging::name,
           words::lessons::arranging::description,
-          { { .text = words::lessons::arranging::steps::first, .doneBy = { "section.outline.*", "section.add" }, .target = "view.menus" },
+          { { .text = words::lessons::arranging::steps::first_text,
+              .doneBy = { "section.outline.*", "section.add" },
+              .target = "view.menus" },
             { .text = words::lessons::arranging::steps::second,
               .doneBy = { "edit.duplicate", "edit.duplicateAsAlias" },
               .target = "sections" },
@@ -111,7 +136,7 @@ const std::vector<Lessons::Lesson>& Lessons::getAll()
         { "effects", // not user text: the lesson's ID, the end of its command's ID
           words::lessons::effects::name,
           words::lessons::effects::description,
-          { { .text = words::lessons::effects::steps::first, .doneBy = { "view.mixer" } },
+          { { .text = words::lessons::effects::steps::first_text, .doneBy = { "view.mixer" } },
             { .text = words::lessons::effects::steps::second, .doneBy = { "device.add" }, .target = "mixer" },
             { .text = words::lessons::effects::steps::third, .doneBy = { "automation.automateLastTouched" }, .target = "view.devices" },
             { .text = words::lessons::effects::steps::fourth, .doneBy = { "transport.playStop", "transport.playPause" } } },
@@ -120,7 +145,7 @@ const std::vector<Lessons::Lesson>& Lessons::getAll()
         { "chords", // not user text: the lesson's ID, the end of its command's ID
           words::lessons::chords::name,
           words::lessons::chords::description,
-          { { .text = words::lessons::chords::steps::first,
+          { { .text = words::lessons::chords::steps::first_text,
               .isDone = [] (const ProjectContext& project) { return hasLaneChords (project); } },
             { .text = words::lessons::chords::steps::second, .target = "chordLane" },
             { .text = words::lessons::chords::steps::third, .target = "pianoRoll" },
@@ -187,7 +212,7 @@ juce::String Lessons::getText() const
         return {};
 
     if (isFinished())
-        return lesson->finished;
+        return fill (commands, lesson->finished);
 
     return fill (commands, lesson->steps[(size_t) step].text);
 }
@@ -198,7 +223,7 @@ juce::String Lessons::getHint() const
         return {};
 
     if (isFinished())
-        return words::lessons::hint::done (lesson->name, lesson->finished);
+        return words::lessons::hint::done (lesson->name, getText());
 
     return words::lessons::hint::step (lesson->name, step + 1, (int) lesson->steps.size(), getText());
 }

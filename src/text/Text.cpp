@@ -4,6 +4,7 @@
 #include <PhaziteText/lists.h>
 
 #include <charconv>
+#include <string>
 #include <system_error>
 
 namespace phazite::text
@@ -79,5 +80,23 @@ Built joinList (std::span<const Part> items)
         joined = lists::middle (items[i], joined);
 
     return lists::start (items[0], joined);
+}
+
+Built joinParagraphs (std::span<const Part> paragraphs)
+{
+    std::string joined;
+
+    for (const auto& paragraph : paragraphs)
+    {
+        if (paragraph.view().empty())
+            continue;
+
+        if (! joined.empty())
+            joined += "\n\n"; // not user text: the blank line between two paragraphs
+
+        joined += paragraph.view();
+    }
+
+    return Built (std::move (joined));
 }
 } // namespace phazite::text

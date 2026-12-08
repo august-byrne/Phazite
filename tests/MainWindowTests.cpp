@@ -794,7 +794,7 @@ TEST_CASE ("Escape while the song exports asks before it stops; the window close
     pressEscape (*dialog);
     CHECK (asked == 2);
     CHECK_FALSE (panel->isExporting());
-    CHECK (panel->getStatus() == "Export cancelled.");
+    CHECK (panel->getStatus() == "Export canceled.");
     CHECK (dialog->isVisible());
 
     // With nothing exporting, Escape closes the window, as any dialog's.
@@ -816,7 +816,7 @@ TEST_CASE ("Escape while the song exports asks before it stops; the window close
     REQUIRE (panel->isExporting());
     delete dialog;
     REQUIRE (notices.getNumNotices() == before + 1);
-    CHECK (notices.getTitle (before) == "Export cancelled");
+    CHECK (notices.getTitle (before) == "Export canceled");
     CHECK_FALSE (notices.isProblem (before));
 }
 
@@ -1755,13 +1755,13 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     // The interface's size, picked here and set back from the View menu.
     auto* size = dynamic_cast<juce::ComboBox*> (panel->findRow ("Interface Size")->getControl());
     REQUIRE (size != nullptr);
-    size->setText ("125 %", juce::sendNotificationSync);
+    size->setText ("125%", juce::sendNotificationSync);
     dispatchPendingMessages();
     CHECK (juce::Desktop::getInstance().getGlobalScaleFactor() == doctest::Approx (1.25f));
     REQUIRE (screen.registry.invoke ("view.interfaceNormal"));
     dispatchPendingMessages();
     CHECK (juce::Desktop::getInstance().getGlobalScaleFactor() == doctest::Approx (1.0f));
-    CHECK (size->getText() == "100 %");
+    CHECK (size->getText() == "100%");
 
 #if ! JUCE_MAC
     // Alt+F4 quits as closing the window does: with unsaved changes, the question first, over the card (Cancel keeps both).

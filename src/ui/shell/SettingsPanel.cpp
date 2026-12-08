@@ -2,8 +2,10 @@
 #include "SettingsPanel.h"
 #include "model/base/Numbers.h"
 #include "model/commands/CommandRegistry.h"
+#include "model/engine/AudioDevices.h"
 #include "model/mixer/MixerModel.h"
 #include "model/transport/TransportModel.h"
+#include "ui/input/CommandUI.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
@@ -14,25 +16,50 @@
 #include <iterator>
 #include <utility>
 
+#include <PhaziteText/ui-components.h>
+#include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-shell.h>
 #include <PhaziteText/units.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace menuWords = ::phazite::text::ui::input;
+namespace buttons = ::phazite::text::ui::components::buttons;
 namespace units = ::phazite::text::units;
 
-const juce::String SettingsPanel::audio { words::settingsPanel::groups::audio };
-const juce::String SettingsPanel::midi { words::settingsPanel::groups::midi };
-const juce::String SettingsPanel::recording { words::settingsPanel::groups::recording };
-const juce::String SettingsPanel::appearance { words::settingsPanel::groups::appearance };
-const juce::String SettingsPanel::help { words::settingsPanel::groups::help };
-const juce::String SettingsPanel::editing { words::settingsPanel::groups::editing };
-const juce::String SettingsPanel::files { words::settingsPanel::groups::files };
-const juce::String SettingsPanel::versions { words::settingsPanel::groups::versions };
-const juce::String SettingsPanel::startup { words::settingsPanel::groups::startup };
-const juce::String SettingsPanel::updates { words::settingsPanel::groups::updates };
-const juce::String SettingsPanel::shortcuts { words::settingsPanel::groups::shortcuts };
+juce::String getGroupName (SettingsGroup group)
+{
+    namespace said = words::settingsPanel::groups;
+
+    switch (group)
+    {
+        case SettingsGroup::audio:
+            return said::audio;
+        case SettingsGroup::midi:
+            return said::midi;
+        case SettingsGroup::recording:
+            return said::recording;
+        case SettingsGroup::appearance:
+            return said::appearance;
+        case SettingsGroup::help:
+            return said::help;
+        case SettingsGroup::editing:
+            return said::editing;
+        case SettingsGroup::files:
+            return said::files;
+        case SettingsGroup::versions:
+            return said::versions;
+        case SettingsGroup::startup:
+            return said::startup;
+        case SettingsGroup::updates:
+            return said::updates;
+        case SettingsGroup::shortcuts:
+            return said::shortcuts;
+    }
+
+    return {};
+}
 
 namespace
 {
@@ -157,7 +184,7 @@ namespace
 
 //==============================================================================
 DelayDescription describeDelay (const EngineContext::AudioOutput& output, const DelayCompensation& compensation, bool lowLatency,
-                                bool hasAsioDrivers)
+                                bool hasAsioDrivers, const juce::String& lowLatencyName)
 {
     DelayDescription description;
 
@@ -183,7 +210,7 @@ DelayDescription describeDelay (const EngineContext::AudioOutput& output, const 
 
     if (lowLatency)
     {
-        lines.add (said::compensationOff);
+        lines.add (said::compensationOff (lowLatencyName));
     }
     else if (compensation.seconds > 0.0)
     {
@@ -191,13 +218,14 @@ DelayDescription describeDelay (const EngineContext::AudioOutput& output, const 
 
         for (const auto& [name, seconds] : compensation.devices)
             if (late.size() < 3)
-                late.add (said::lateDevice (name, ms (seconds)));
+                late.add (words::shared::lateDevice (name, ms (seconds)));
 
         // The first three, and how many more there are.
         const auto more = (int) compensation.devices.size() - late.size();
-        lines.add (
-            said::compensation (ms (compensation.seconds), more > 0 ? juce::String (said::lateDevicesCut (more, late[0], late[1], late[2]))
-                                                                    : juce::String (text::joinList (late))));
+        lines.add (said::compensation (ms (compensation.seconds),
+                                       more > 0 ? juce::String (said::lateDevicesCut (more, late[0], late[1], late[2]))
+                                                : juce::String (text::joinList (late)),
+                                       lowLatencyName));
     }
     else
     {
@@ -208,7 +236,7 @@ DelayDescription describeDelay (const EngineContext::AudioOutput& output, const 
         lines.add (said::asio);
 
     if (output.isBluetooth)
-        description.warning = said::bluetooth;
+        description.warning = said::bluetooth (units::milliseconds (units::range (bluetoothDelayLeast, bluetoothDelayMost)));
 
     return description;
 }
@@ -227,8 +255,8 @@ struct SettingRow::HoverWatch : public juce::MouseListener
 };
 
 //==============================================================================
-SettingRow::SettingRow (const juce::String& groupName, const juce::String& name, const juce::String& text)
-    : group (groupName),
+SettingRow::SettingRow (SettingsGroup groupOf, const juce::String& name, const juce::String& text)
+    : group (groupOf),
       title (name),
       description (text)
 {
@@ -328,7 +356,7 @@ void SettingRow::setAvailable (bool isAvailable)
 
 bool SettingRow::matches (const juce::StringArray& words) const
 {
-    const auto text = (title + " " + description + " " + group).toLowerCase();
+    const auto text = (title + " " + description + " " + getGroupName (group)).toLowerCase();
 
     for (const auto& word : words)
         if (! text.contains (word))
@@ -457,7 +485,8 @@ void SettingRow::paint (juce::Graphics& g)
     juce::AttributedString name;
     name.setJustification (juce::Justification::centredLeft);
     name.setWordWrap (juce::AttributedString::none);
-    name.append (group + ": ", getNameFont(), p.heading.withMultipliedAlpha (SettingsTint::groupAlpha * enabledAlpha));
+    name.append (juce::String (words::settingsPanel::rowGroup (getGroupName (group))) + " ", getNameFont(),
+                 p.heading.withMultipliedAlpha (SettingsTint::groupAlpha * enabledAlpha));
     name.append (title, getNameFont(), p.heading.withMultipliedAlpha (enabledAlpha));
     name.draw (g, inner.withY (SettingsTint::padTop).withHeight (SettingsTint::lineHeight).toFloat());
 
@@ -594,9 +623,9 @@ std::unique_ptr<juce::AccessibilityHandler> SettingRow::createAccessibilityHandl
 class SettingsPanel::GroupTitle : public juce::Component
 {
 public:
-    explicit GroupTitle (const juce::String& name)
+    explicit GroupTitle (SettingsGroup group)
     {
-        setTitle (name);
+        setTitle (getGroupName (group));
         setInterceptsMouseClicks (false, false);
     }
 
@@ -643,18 +672,18 @@ public:
         setFocusContainerType (FocusContainerType::none);
     }
 
-    void setEntries (const juce::StringArray& groups)
+    void setEntries (const std::vector<SettingsGroup>& groups)
     {
         entries.clear();
 
-        for (const auto& name : groups)
-            add (name);
+        for (const auto group : groups)
+            add (group);
 
         add (shortcuts);
         resized();
     }
 
-    void show (const juce::String& group, bool listed, int count)
+    void show (SettingsGroup group, bool listed, int count)
     {
         if (auto* entry = find (group))
         {
@@ -664,7 +693,7 @@ public:
         }
     }
 
-    void mark (const juce::String& group)
+    void mark (std::optional<SettingsGroup> group)
     {
         if (group == marked)
             return;
@@ -673,26 +702,26 @@ public:
 
         for (auto* entry : entries)
         {
-            entry->setToggleState (entry->getName() == marked, juce::dontSendNotification);
+            entry->setToggleState (entry->group == marked, juce::dontSendNotification);
             entry->repaint();
         }
     }
 
-    juce::String getMarked() const { return marked; }
+    std::optional<SettingsGroup> getMarked() const { return marked; }
 
-    Entry* find (const juce::String& group) const
+    Entry* find (SettingsGroup group) const
     {
         for (auto* entry : entries)
-            if (entry->getName() == group)
+            if (entry->group == group)
                 return entry;
 
         return nullptr;
     }
 
-    int getCount (const juce::String& group) const
+    int getCount (SettingsGroup group) const
     {
         for (auto* entry : entries)
-            if (entry->getName() == group)
+            if (entry->group == group)
                 return entry->count;
 
         return 0;
@@ -704,10 +733,10 @@ public:
 
         for (auto* entry : entries)
         {
-            if (entry->getName() == juce::String (shortcuts))
+            if (entry->group == shortcuts)
                 y += 2 * SettingsTint::tocSeparator + 1; // the line above it
 
-            if (entry->isVisible() || entry->getName() == juce::String (shortcuts))
+            if (entry->isVisible() || entry->group == shortcuts)
             {
                 entry->setBounds (0, y, getWidth(), SettingsTint::tocRowHeight);
                 y += SettingsTint::tocRowHeight;
@@ -727,14 +756,15 @@ public:
 private:
     struct Entry : public juce::Button
     {
-        Entry (const juce::String& name, SettingsPanel& p)
-            : juce::Button (name),
+        Entry (SettingsGroup groupOf, SettingsPanel& p)
+            : juce::Button (getGroupName (groupOf)),
+              group (groupOf),
               panel (p)
         {
-            setTitle (name);
-            setDescription (name == SettingsPanel::shortcuts ? juce::String (words::settingsPanel::contents::shortcuts)
-                                                             : juce::String (words::settingsPanel::contents::group (name)));
-            onClick = [this] { panel.showGroup (getName()); };
+            setTitle (getName());
+            setDescription (group == SettingsPanel::shortcuts ? juce::String (words::settingsPanel::contents::shortcuts)
+                                                              : juce::String (words::settingsPanel::contents::group (getName())));
+            onClick = [this] { panel.showGroup (group); };
         }
 
         void paintButton (juce::Graphics& g, bool isHighlighted, bool) override
@@ -784,17 +814,18 @@ private:
         void focusGained (FocusChangeType) override { repaint(); }
         void focusLost (FocusChangeType) override { repaint(); }
 
+        const SettingsGroup group;
         SettingsPanel& panel;
         int count = 0;
     };
 
     SettingsPanel& panel;
     juce::OwnedArray<Entry> entries;
-    juce::String marked;
+    std::optional<SettingsGroup> marked;
 
-    void add (const juce::String& name)
+    void add (SettingsGroup group)
     {
-        auto* entry = entries.add (std::make_unique<Entry> (name, panel));
+        auto* entry = entries.add (std::make_unique<Entry> (group, panel));
         entry->setClickingTogglesState (false);
         addAndMakeVisible (entry);
     }
@@ -1055,7 +1086,7 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
     {
         if (std::any_of (rows.begin(), rows.end(), [group] (const auto& row) { return row->group == *group; }))
         {
-            groups.add (*group);
+            groups.push_back (*group);
             list->addAndMakeVisible (titles.add (std::make_unique<GroupTitle> (*group)));
         }
     }
@@ -1096,13 +1127,13 @@ juce::Component& SettingsPanel::getContents() noexcept
     return *contents;
 }
 
-SettingRow& SettingsPanel::addRow (const juce::String& group, const juce::String& title, const juce::String& description)
+SettingRow& SettingsPanel::addRow (Group group, const juce::String& title, const juce::String& description)
 {
     rows.push_back (std::make_unique<SettingRow> (group, title, description));
     return *rows.back();
 }
 
-void SettingsPanel::addSwitch (const juce::String& group, const juce::String& commandID, const BoolSetting& setting)
+void SettingsPanel::addSwitch (Group group, const juce::String& commandID, const BoolSetting& setting)
 {
     // The command runs, so that the row and the menus show the same.
     const auto* command = commands.getRegistry().find (commandID);
@@ -1264,7 +1295,7 @@ void SettingsPanel::updateAudio()
     a.output->setAvailable (! choices.drivers.isEmpty());
     a.driver->setAvailable (! choices.drivers.isEmpty());
 
-    juce::StringArray inputs { juce::String (words::settingsPanel::texts::none) };
+    juce::StringArray inputs { juce::String (buttons::none) };
     inputs.addArray (choices.inputs);
     showItems (*a.inputBox, inputs, choices.input.isEmpty() ? 0 : inputs.indexOf (choices.input));
     a.input->setAvailable (choices.inputsApart && ! choices.inputs.isEmpty());
@@ -1299,7 +1330,8 @@ bool SettingsPanel::updateDelay()
     shownCompensation = getDelayCompensation (projectContext);
 
     auto& a = *audioRows;
-    const auto description = describeDelay (engine.getAudioOutput(), shownCompensation, polledLowLatency, engine.hasAsioDrivers());
+    const auto description = describeDelay (engine.getAudioOutput(), shownCompensation, polledLowLatency, engine.hasAsioDrivers(),
+                                            getCommandName (commands, "transport.lowLatency"));
     const auto lines = description.lines.joinIntoString ("\n");
     const auto changed = lines != a.delay->getDescriptionText() || description.warning != a.bluetooth->getDescriptionText();
     a.delay->setDescriptionText (lines);
@@ -1324,6 +1356,7 @@ void SettingsPanel::addMidiRows()
     // The MIDI inputs' rows come and go with them (updateMidi()), before these.
     auto& none = addRow (midi, words::settingsPanel::rows::midiInputs, words::settingsPanel::rows::noMidiDevicesFound);
     none.setAvailable (false);
+    noMidiRow = &none;
 
     addKeyboardSwitch();
 
@@ -1401,7 +1434,7 @@ void SettingsPanel::updateMidi()
     {
         shownMidiInputs = ids;
         const auto isInputRow = [] (const std::unique_ptr<SettingRow>& row)
-        { return row->group == juce::String (midi) && row->getProperties().contains ("midiInput"); };
+        { return row->group == midi && row->getProperties().contains ("midiInput"); };
 
         // A switch of theirs that has the keyboard focus gives it away first, while the rows are all in place: given away as
         // its row is deleted in the middle of the erase, the focus's change reaches the panel while the rows are being moved.
@@ -1412,7 +1445,7 @@ void SettingsPanel::updateMidi()
         std::erase_if (rows, isInputRow);
 
         // Before the computer keyboard's row, in the inputs' order.
-        auto at = std::find_if (rows.begin(), rows.end(), [] (const auto& row) { return row->group == juce::String (midi); });
+        auto at = std::find_if (rows.begin(), rows.end(), [] (const auto& row) { return row->group == midi; });
 
         for (const auto& input : inputs)
         {
@@ -1440,9 +1473,8 @@ void SettingsPanel::updateMidi()
         }
     }
 
-    for (auto& row : rows)
-        if (row->group == juce::String (midi) && row->title == "MIDI Inputs")
-            row->setAvailable (inputs.empty());
+    if (noMidiRow != nullptr)
+        noMidiRow->setAvailable (inputs.empty());
 }
 
 //==============================================================================
@@ -1454,7 +1486,8 @@ void SettingsPanel::addPreferenceRows()
     addSwitch (recording, "transport.countIn", Settings::recordCountIn);
 
     {
-        auto& row = addRow (recording, words::settingsPanel::rows::recordingCorrection, words::settingsPanel::rows::movesWhatTheAudio);
+        auto& row = addRow (recording, words::settingsPanel::rows::recordingCorrection,
+                            words::settingsPanel::rows::movesWhatTheAudio (units::milliseconds (0)));
         constexpr auto range = Settings::recordingCorrection.range;
         auto field = std::make_unique<NumberField> (words::settingsPanel::texts::recordingCorrection, range.least, range.greatest, 0.1,
                                                     Settings::recordingCorrection.defaultValue);
@@ -1506,12 +1539,16 @@ void SettingsPanel::addPreferenceRows()
 
     if (actions.setInterfaceScale != nullptr)
     {
-        auto& row = addRow (appearance, words::settingsPanel::rows::interfaceSize, words::settingsPanel::rows::makesEverythingInPhazites);
+        const auto sizes = menuWords::menuPath (menuWords::menus::view, menuWords::submenus::interfaceSize);
+        auto& row =
+            addRow (appearance, words::settingsPanel::rows::interfaceSize,
+                    words::settingsPanel::rows::makesEverythingInPhazites (getCommandName (commands, "view.interfaceLarger"),
+                                                                           getCommandName (commands, "view.interfaceSmaller"), sizes));
         auto box = std::make_unique<juce::ComboBox>();
         auto& made = *box;
 
         for (size_t i = 0; i < interfaceScales.size(); ++i)
-            made.addItem (juce::String (juce::roundToInt (interfaceScales[i] * 100.0f)) + " %", (int) i + 1);
+            made.addItem (units::percent (juce::roundToInt (interfaceScales[i] * 100.0f)), (int) i + 1);
 
         const auto nearest = [] (double scale)
         {
@@ -1728,9 +1765,9 @@ void SettingsPanel::search (const juce::String& text)
     markGroupInView();
 }
 
-void SettingsPanel::showGroup (const juce::String& group)
+void SettingsPanel::showGroup (Group group)
 {
-    onShortcuts = group == juce::String (shortcuts);
+    onShortcuts = group == shortcuts;
     shortcutPage->setVisible (onShortcuts);
     listView->setVisible (! onShortcuts);
 
@@ -1751,28 +1788,28 @@ void SettingsPanel::showGroup (const juce::String& group)
     markGroupInView();
 }
 
-juce::StringArray SettingsPanel::getListedGroups() const
+std::vector<SettingsGroup> SettingsPanel::getListedGroups() const
 {
-    juce::StringArray listed;
+    std::vector<Group> listed;
 
-    for (int i = 0; i < groups.size(); ++i)
-        if (titles[i]->isVisible())
-            listed.add (groups[i]);
+    for (size_t i = 0; i < groups.size(); ++i)
+        if (titles[(int) i]->isVisible())
+            listed.push_back (groups[i]);
 
     return listed;
 }
 
-int SettingsPanel::getCount (const juce::String& group) const
+int SettingsPanel::getCount (Group group) const
 {
     return contents->getCount (group);
 }
 
-juce::String SettingsPanel::getMarkedGroup() const
+std::optional<SettingsGroup> SettingsPanel::getMarkedGroup() const
 {
     return contents->getMarked();
 }
 
-juce::Rectangle<int> SettingsPanel::getContentsEntry (const juce::String& group) const
+juce::Rectangle<int> SettingsPanel::getContentsEntry (Group group) const
 {
     if (auto* entry = contents->find (group); entry != nullptr && entry->isVisible())
         return getLocalArea (entry, entry->getLocalBounds());
@@ -1780,10 +1817,11 @@ juce::Rectangle<int> SettingsPanel::getContentsEntry (const juce::String& group)
     return {};
 }
 
-int SettingsPanel::getGroupTop (const juce::String& group) const
+int SettingsPanel::getGroupTop (std::optional<Group> group) const
 {
-    const auto index = groups.indexOf (group);
-    return index >= 0 && titles[index]->isVisible() ? titles[index]->getY() : -1;
+    const auto at = std::find (groups.begin(), groups.end(), group.value_or (shortcuts));
+    const auto index = (int) std::distance (groups.begin(), at);
+    return group.has_value() && at != groups.end() && titles[index]->isVisible() ? titles[index]->getY() : -1;
 }
 
 SettingRow* SettingsPanel::findRow (const juce::String& title) const
@@ -1818,7 +1856,7 @@ void SettingsPanel::layOutList()
     auto y = 0;
     auto found = 0;
 
-    for (int i = 0; i < groups.size(); ++i)
+    for (int i = 0; i < (int) groups.size(); ++i)
     {
         auto count = 0;
         auto top = y + GroupTitle::getTitleHeight();
@@ -1826,7 +1864,7 @@ void SettingsPanel::layOutList()
 
         for (auto& row : rows)
         {
-            if (row->group != groups[i])
+            if (row->group != groups[(size_t) i])
                 continue;
 
             const auto shown = row->isAvailable() && row->matches (searchWords) && (! modifiedOnly || row->isModifiedNow());
@@ -1843,7 +1881,7 @@ void SettingsPanel::layOutList()
         }
 
         titles[i]->setVisible (count > 0);
-        contents->show (groups[i], count > 0, searching ? count : 0);
+        contents->show (groups[(size_t) i], count > 0, searching ? count : 0);
 
         if (count > 0)
         {
@@ -1907,7 +1945,7 @@ juce::PopupMenu SettingsPanel::getContentsMenu()
     // What the table of contents lists, the one shown ticked; Phazite's own, as VS Code hides its table of contents when narrow.
     juce::PopupMenu menu;
     const auto marked = getMarkedGroup();
-    const auto addEntry = [this, &menu, &marked] (const juce::String& group, const juce::String& text)
+    const auto addEntry = [this, &menu, &marked] (Group group, const juce::String& text)
     {
         juce::PopupMenu::Item item (text);
         item.isTicked = group == marked;
@@ -1922,11 +1960,12 @@ juce::PopupMenu SettingsPanel::getContentsMenu()
     for (const auto& group : getListedGroups())
     {
         const auto count = getCount (group);
-        addEntry (group, count > 0 ? group + " (" + juce::String (count) + ")" : group);
+        const auto name = getGroupName (group);
+        addEntry (group, count > 0 ? juce::String (words::settingsPanel::contentsMenu::counted (name, count)) : name);
     }
 
     menu.addSeparator();
-    addEntry (shortcuts, shortcuts);
+    addEntry (shortcuts, getGroupName (shortcuts));
     return menu;
 }
 
@@ -2005,17 +2044,17 @@ void SettingsPanel::markGroupInView()
 
     const auto top = listView->getViewPositionY();
     const auto atEnd = top >= list->getHeight() - listView->getViewHeight() - 1;
-    juce::String inView;
+    std::optional<Group> inView;
 
-    for (int i = 0; i < groups.size(); ++i)
-        if (titles[i]->isVisible() && (inView.isEmpty() || titles[i]->getY() <= top + 1))
-            inView = groups[i];
+    for (int i = 0; i < (int) groups.size(); ++i)
+        if (titles[i]->isVisible() && (! inView.has_value() || titles[i]->getY() <= top + 1))
+            inView = groups[(size_t) i];
 
     // The last group clicked, while the list, at its end, can't bring its title to the top.
     if (! atEnd || getGroupTop (clickedGroup) < 0)
         clickedGroup = {};
 
-    contents->mark (clickedGroup.isNotEmpty() ? clickedGroup : inView);
+    contents->mark (clickedGroup.has_value() ? clickedGroup : inView);
 }
 
 void SettingsPanel::scrollRowIntoView (SettingRow& row)
@@ -2101,7 +2140,7 @@ ShortcutSettings::ShortcutSettings (CommandBridge& commands, const ComputerKeybo
     keymapBox.setTitle (words::settingsPanel::titles::keymap);
     keymapBox.setDescription (words::settingsPanel::descriptions::whichAppsShortcutsTo);
     keymapBox.setText (commands.getKeymap().name, juce::dontSendNotification);
-    keymapBox.setTooltip (words::settingsPanel::tooltips::whichAppsShortcutsTo);
+    keymapBox.setTooltip (words::settingsPanel::descriptions::whichAppsShortcutsTo);
     keymapBox.onChange = [this, choose = std::move (chooseKeymap)]
     {
         if (choose != nullptr)

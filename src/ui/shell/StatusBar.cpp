@@ -2,6 +2,7 @@
 #include "StatusBar.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/TimelineModel.h"
+#include "model/engine/AudioDevices.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContents.h"
 #include "model/transport/TransportModel.h"
@@ -16,7 +17,10 @@
 #include <utility>
 #include <vector>
 
+#include <PhaziteText/model-versions.h>
+#include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/ui-shell.h>
+#include <PhaziteText/ui-versions.h>
 #include <PhaziteText/units.h>
 
 namespace phazite::ui
@@ -50,20 +54,21 @@ namespace
         }
 
         namespace counted = words::statusBar::counted;
+        namespace inspector = ::phazite::text::ui::mixer::inspector; // the counts it shares with the inspector
 
         const auto& selection = context.getSongSelection();
 
         if (const auto notes = selection.getNotes(); ! notes.empty())
-            return counted::notes (notes.size());
+            return inspector::notes::noteCount (notes.size());
 
         if (const auto points = selection.getSelectedAutomationPoints(); ! points.indices.empty())
-            return counted::points (points.indices.size());
+            return inspector::automation::points (points.indices.size());
 
         if (const auto devices = selection.getDevices(); ! devices.empty())
             return counted::devices (devices.size());
 
         if (const auto clips = selection.getClips(); ! clips.empty())
-            return counted::clips (clips.size());
+            return inspector::clips::clipCount (clips.size());
 
         if (const auto sections = selection.getSections(); ! sections.empty())
             return counted::sections (sections.size());
@@ -359,10 +364,11 @@ void StatusBar::showSaveState (SaveState state, std::optional<juce::Time> lastAu
 
     if (lastAutosave.has_value())
     {
+        // "just now" as the versions say it, "5 min ago" as the lost versions' rows say it.
         namespace when = words::statusBar::autosavedWhen;
         const auto minutes = (int) (juce::Time::getCurrentTime() - *lastAutosave).inMinutes();
-        autosaved = minutes < 1    ? juce::String (when::justNow)
-                    : minutes < 60 ? juce::String (when::minutes (minutes))
+        autosaved = minutes < 1    ? juce::String (::phazite::text::model::versions::ago::justNow)
+                    : minutes < 60 ? juce::String (::phazite::text::ui::versions::branchPicker::times::ago (units::minutes (minutes)))
                                    : juce::String (when::overAnHour);
     }
 
@@ -416,7 +422,8 @@ void StatusBar::showAudioOutput (const EngineContext::AudioOutput& output)
         if (output.isBluetooth)
         {
             audioItem->show (said::shownBluetooth (rate, delay), Emphasis::warning);
-            audioItem->setTooltip (said::tipBluetooth (output.bufferSamples, output.name, output.type, delay));
+            audioItem->setTooltip (said::tipBluetooth (output.bufferSamples, output.name, output.type, delay,
+                                                       units::milliseconds (units::range (bluetoothDelayLeast, bluetoothDelayMost))));
         }
         else
         {
@@ -451,7 +458,7 @@ void StatusBar::showBranch()
         branchItem->show (shown, looking.isNotEmpty() ? Item::Emphasis::normal : Item::Emphasis::quiet);
         branchItem->setTooltip (
             looking.isNotEmpty()
-                ? withShortcut (commands, said::lookingTip (looking), "version.compare")
+                ? withShortcut (commands, said::lookingTip (looking, getCommandName (commands, "version.backToNow")), "version.compare")
                 : withShortcut (commands, changed ? juce::String (said::changedTip) : juce::String (said::tip), "version.pickBranch"));
     }
 
@@ -550,15 +557,16 @@ void StatusBar::showDelay()
     if (shown)
     {
         const auto delay = formatMilliseconds (compensation.seconds);
+        const auto lowLatency = getCommandName (commands, "transport.lowLatency");
         juce::StringArray devices;
 
         for (const auto& [name, seconds] : compensation.devices)
-            devices.add (words::statusBar::delay::lateDevice (name, formatMilliseconds (seconds)));
+            devices.add (words::shared::lateDevice (name, formatMilliseconds (seconds)));
 
         delayItem->show (words::statusBar::delay::shown (delay), Item::Emphasis::quiet);
         delayItem->setTooltip (devices.isEmpty()
-                                   ? juce::String (words::statusBar::delay::tip (delay))
-                                   : juce::String (words::statusBar::delay::tipWithDevices (delay, text::joinList (devices))));
+                                   ? juce::String (words::statusBar::delay::tip (delay, lowLatency))
+                                   : juce::String (words::statusBar::delay::tipWithDevices (delay, text::joinList (devices), lowLatency)));
     }
 
     if (wasVisible != delayItem->isVisible() || oldWidth != delayItem->getPreferredWidth())

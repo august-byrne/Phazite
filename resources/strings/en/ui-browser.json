@@ -24,15 +24,14 @@
     "texts": {
       "readingThisFolder": "Reading this folder...",
       "thisDriveIsntAnswering": "This drive isn't answering...",
-      "freePlugInsTo": "Free plug-ins to download and install, each under its own licence",
+      "noPlugins_note": "Under Instruments and Effects while no plug-in is found: {{scan}} is the Scan for Plug-ins command's name.",
+      "noPlugins": "Your plug-ins show here once {{scan}}, in the gear's menu at the bottom left, has found them",
+      "freePlugInsTo": "Free plug-ins to download and install, each under its own license",
       "keep": "Keep",
       "putBack": "Put Back",
       "itMovesToThe": "It moves to the recycle bin, with its sounds.",
-      "deleteText": "Delete",
-      "cancel": "Cancel",
       "phaziteCouldntRename": "Phazite couldn't rename the preset",
       "phaziteCouldntDelete": "Phazite couldn't delete the preset",
-      "ok": "OK",
       "itsSoundsPresetsAnd": "Its sounds, presets and devices stay where they are.",
       "newCollection": "New Collection",
       "addAFolderOf": "Add a folder of sounds to the browser",
@@ -50,7 +49,8 @@
       "putsBackWhatWas": "Puts back what was there before (Esc)",
       "typeToFindSounds": "Type to find sounds, presets, instruments and effects, the best matches first; Down or Enter goes to them",
       "playsEachSoundAs": "Plays each sound as you click it or move to it with the arrow keys; Esc stops it",
-      "howLoudSoundsPlay": "How loud sounds play while you browse. Click it and type a level, or double-click for -6 dB"
+      "howLoudSoundsPlay_note": "{{level}} is the level a double-click puts back (\"-6.0 dB\").",
+      "howLoudSoundsPlay": "How loud sounds play while you browse. Click it and type a level, or double-click for {{level}}"
     },
     "menu": {
       "addToTheSong": "Add to the Song",
@@ -81,7 +81,9 @@
       "moveToSoundInPlaceOf": "Move to a sound to try it in place of {{old}}",
       "moveToPresetInPlaceOf": "Move to a preset to try it in place of {{old}}",
       "triedInPlaceOf": "{{tried}} in place of {{old}}",
-      "status": "Swapping: Enter keeps it, Esc puts the old one back"
+      "status": "Swapping: Enter keeps it, Esc puts the old one back",
+      "described_note": "The bar as a screen reader describes it: {{heading}} is its title (title), {{state}} what is in place (triedInPlaceOf, or a moveTo... text).",
+      "described": "{{heading}}: {{state}}"
     },
     "asks_note": "Questions before deleting: {{name}} is the preset's or the collection's name; and a device's presets menu without any ({{device}} its name).",
     "asks": {
@@ -99,20 +101,18 @@
   },
   "cataloguePage": {
     "title": "Get More Plug-ins and Sound Packs",
-    "sources": "Phazite downloads each from its maker's release on GitHub and checks that it is exactly the file listed here; these are other people's programs and recordings under their own licences.",
+    "sources": "Phazite downloads each from its maker's release on GitHub and checks that it is exactly the file listed here; these are other people's programs and recordings under their own licenses.",
     "filter": "Filter by name, maker or what it does",
     "filterDescription": "Shows only the plug-ins and sound packs whose name, maker or description has each word typed",
     "noMatch": "Nothing here matches the filter.",
     "install": "Install",
     "update": "Update",
     "remove": "Remove",
-    "cancel": "Cancel",
-    "installing": "Installing...",
     "removing": "Removing...",
     "openPage": "Open Its Page",
     "fromItsPage": "Installed by its maker's own installer",
     "notHere": "No download for this computer",
-    "licenceTip": "Opens the text of its licence in the browser",
+    "licenceTip": "Opens the text of its license in the browser",
     "headings_note": "The page's lists, by the kind of plug-in, and the sound packs'; the buttons over them that choose which show say them too.",
     "headings": {
       "instruments": "Instruments",
@@ -123,26 +123,26 @@
     "showAll_note": "The button over the lists that shows them all.",
     "showAll": "All",
     "showTip": "Shows only these in the list",
-    "entries_note": "A plug-in's entry, and a sound pack's for the texts they share (the byline, the licence, Cancel, the button's title): {{maker}} is its maker, {{version}} its version, {{plugin}} its name (a plug-in's or a pack's), {{size}} its download's size as the system writes it (12.4 MB), {{installed}} the version installed, {{licence}} its licence's name (GPL-3.0), {{percent}} how much of it has come, with its unit (45%), {{action}} its button's word (Install).",
+    "entries_note": "A plug-in's entry, and a sound pack's for the texts they share (the byline, the license, Cancel, the button's title): {{maker}} is its maker, {{version}} its version, {{name}} its name (a plug-in's or a sound pack's), {{size}} its download's size as the system writes it (12.4 MB), {{installed}} the version installed, {{license}} its license's name (GPL-3.0), {{percent}} how much of it has come, with its unit (45%), {{action}} its button's word (Install).",
     "entries": {
       "byline": "by {{maker}}",
       "bylineWithVersion": "by {{maker}}, version {{version}}",
-      "installTip": "Downloads {{plugin}} ({{size}}) from its maker's release and installs it for Phazite",
-      "updateTip": "Installs {{plugin}} {{version}} in place of {{installed}}",
-      "removeTip": "Sends {{plugin}} to the recycle bin",
-      "cancelTip": "Stops downloading {{plugin}}",
-      "licenceTitle": "Licence of {{plugin}}: {{licence}}",
-      "pageTip": "Opens {{plugin}}'s page in the browser",
+      "installTip": "Downloads {{name}} ({{size}}) from its maker's release and installs it for Phazite",
+      "updateTip": "Installs {{name}} {{version}} in place of {{installed}}",
+      "removeTip": "Sends {{name}} to the recycle bin",
+      "cancelTip": "Stops downloading {{name}}",
+      "licenceTitle": "License of {{name}}: {{license}}",
+      "pageTip": "Opens {{name}}'s page in the browser",
       "cancelShare": "Cancel ({{percent}})",
-      "actionTitle": "{{action}} {{plugin}}"
+      "actionTitle": "{{action}} {{name}}"
     },
-    "footer_note": "Under the lists: {{folder}} is the folder the plug-ins go in; and how many entries ({{count}}) the catalogue holds that couldn't be read.",
-    "footer": "Installed in {{folder}}, which Scan for Plug-ins always looks in.",
-    "footerWithLeftOut_one": "Installed in {{folder}}, which Scan for Plug-ins always looks in. {{count}} entry of the catalogue couldn't be read and isn't listed.",
-    "footerWithLeftOut_other": "Installed in {{folder}}, which Scan for Plug-ins always looks in. {{count}} entries of the catalogue couldn't be read and aren't listed.",
-    "packs_note": "A sound pack's row (its byline, licence and Cancel are a plug-in's entry's): {{pack}} is a pack's name (Upright Piano KW), {{version}} its version as its maker writes it (2022-02-21), {{size}} its download's size as the system writes it (31 MB), {{file}} its zip's name.",
+    "footer_note": "Under the lists: {{folder}} is the folder the plug-ins go in, {{scan}} the Scan for Plug-ins command's name; and how many entries ({{count}}) the catalog holds that couldn't be read.",
+    "footer": "Installed in {{folder}}, which {{scan}} always looks in.",
+    "footerWithLeftOut_one": "Installed in {{folder}}, which {{scan}} always looks in. {{count}} entry of the catalog couldn't be read and isn't listed.",
+    "footerWithLeftOut_other": "Installed in {{folder}}, which {{scan}} always looks in. {{count}} entries of the catalog couldn't be read and aren't listed.",
+    "packs_note": "A sound pack's row (its byline, license and Cancel are a plug-in's entry's): {{pack}} is a pack's name (Upright Piano KW), {{version}} its version as its maker writes it (2022-02-21), {{size}} its download's size as the system writes it (31 MB), {{file}} its zip's name.",
     "packs": {
-      "cc0_note": "How the list writes the CC0 1.0 Universal public domain dedication, a sound pack's licence.",
+      "cc0_note": "How the list writes the CC0 1.0 Universal public domain dedication, a sound pack's license.",
       "cc0": "CC0 1.0",
       "installTip": "Downloads {{pack}} ({{size}}) from its maker's release and installs it for the browser and the Sampler",
       "cancelTip": "Stops installing {{pack}}",
@@ -222,19 +222,12 @@
       "withBits": "{{rate}}, {{bits}}-bit {{layout}}",
       "plain": "{{rate}}, {{layout}}"
     },
-    "layouts_note": "A sound file's channels: one, two, or more ({{count}}).",
-    "layouts": {
-      "mono": "mono",
-      "stereo": "stereo",
-      "many_one": "{{count}} channels",
-      "many_other": "{{count}} channels"
-    },
     "separator_note": "Between the facts the details give of a sound (Loop, 120 BPM, 2 bars...).",
     "separator": " · "
   },
   "getMoreSoundPacks_note": "The browser's row last under Sounds and in each sound pack's folder, which opens the page of packs to install, and its hover help.",
   "getMoreSoundPacks": {
     "row": "Get More Sound Packs...",
-    "tip": "Free sound packs by other makers to download and install, each under its own licence"
+    "tip": "Free sound packs by other makers to download and install, each under its own license"
   }
 }

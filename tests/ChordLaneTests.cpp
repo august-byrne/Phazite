@@ -24,6 +24,8 @@
 #include "ui/playlist/Playlist.h"
 #include "ui/shell/ProgressionsPanel.h"
 
+#include <algorithm>
+
 namespace
 {
 phazite::BeatPosition beat (double beats)
@@ -210,6 +212,13 @@ TEST_CASE ("The Chord Progressions window: browse by mood and genre, play one, a
 
         CHECK (panel.getSelected() == panel.getShown().front());
         panel.setFilter ({}, {});
+
+        // A row names its chords in the song's key as a list, for a screen reader.
+        const auto& rows = panel.getShown();
+        const auto popAnthemRow = std::ranges::find (rows, &getProgression ("popAnthem")) - rows.begin();
+        REQUIRE (popAnthemRow < (std::ptrdiff_t) rows.size());
+        CHECK (panel.getList().getListBoxModel()->getNameForRow ((int) popAnthemRow)
+               == juce::String ("Pop anthem: C, G, Am and F. Bright and hopeful: the four chords of countless hits."));
 
         // With nothing selected in an empty song: once from its start.
         panel.select (&getProgression ("popAnthem"));

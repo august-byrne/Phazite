@@ -15,7 +15,10 @@ namespace phazite
 namespace words = ::phazite::text::services::browser;
 namespace units = ::phazite::text::units;
 
-const juce::String stillLookingText { words::lines::stillLooking };
+juce::String getStillLookingText()
+{
+    return words::lines::stillLooking;
+}
 
 namespace
 {
@@ -260,7 +263,7 @@ BrowserContents BrowserModel::describeFiltered (const BrowserPlace&, const Brows
 
     // A filter that loop data set, while the library still reads them: more may come.
     if ((filters.loops.has_value() || filters.tempo.has_value() || filters.key.has_value()) && library.isReadingHeaders())
-        contents.messages.add (stillLookingText);
+        contents.messages.add (getStillLookingText());
 
     return contents;
 }
@@ -894,7 +897,7 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
             if (place.kind == Kind::instruments)
                 addInstrumentFiles (contents);
 
-            hint = words::lines::noPlugins;
+            contents.findsNoPlugins = true; // until a scan finds some: the browser says where the scan is
             break;
         case Kind::trackPresets: // lists of presets: describeShelf()
         case Kind::containers:
@@ -914,6 +917,8 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
 
     if (showHint && hint.isNotEmpty())
         contents.messages.add (hint);
+
+    contents.findsNoPlugins = contents.findsNoPlugins && showHint;
 
     return contents;
 }
@@ -1039,7 +1044,7 @@ BrowserContents BrowserModel::describeSearch (const juce::String& query, const B
     const auto typed = query.trim();
 
     if (contents.items.empty())
-        contents.messages.add (library.isIndexing() ? stillLookingText
+        contents.messages.add (library.isIndexing() ? getStillLookingText()
                                : filters.isEmpty()  ? juce::String (words::lines::nothingMatches (typed))
                                                     : juce::String (words::lines::nothingMatchesFiltered (typed)));
 

@@ -254,7 +254,7 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
     hearing.setTitle (words::topBar::titles::hearing);
     hearing.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
     hearing.setJustificationType (juce::Justification::centredLeft);
-    hearing.setTooltip (words::topBar::tooltips::aVersionIsOpen);
+    hearing.setTooltip (words::topBar::tooltips::aVersionIsOpen (getCommandName (commands, "version.backToNow")));
     addChildComponent (hearing);
 
     lookAndFeelChanged();

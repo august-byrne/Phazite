@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include <PhaziteText/model-versions.h>
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-versions.h>
 
@@ -231,7 +232,7 @@ juce::String BranchPicker::describeOn (juce::Time when, juce::Time now)
     const auto elapsed = now - when;
 
     if (elapsed.inMinutes() < 1.0)
-        return words::times::justNow;
+        return ::phazite::text::model::versions::ago::justNow; // as the versions say it
 
     return elapsed.inHours() < 24.0 ? words::times::ago (said) : words::times::on (said);
 }

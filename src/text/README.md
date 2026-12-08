@@ -6,7 +6,7 @@ of the table (`docs/architecture.md`).
 
 | File | What it holds |
 |---|---|
-| `Text.h`, `Text.cpp` | `Text`, a text of the table; `Built`, a text with its parts put in; `Part` and `Count`, what is put in; `fill()`, which the generated functions call; `getPluralForm()`, English's rule; `joinList()`, a list as a sentence says it. |
+| `Text.h`, `Text.cpp` | `Text`, a text of the table; `Built`, a text with its parts put in; `Part` and `Count`, what is put in; `fill()`, which the generated functions call; `getPluralForm()`, English's rule; `joinList()`, a list as a sentence says it; `joinParagraphs()`, whole texts as paragraphs. |
 
 ## How the code reads the table
 
@@ -78,6 +78,9 @@ reads the same UTF-8 whatever its code page).
   literal did (`tests/PerformanceGateTests.cpp` counts a track's move).
 - **A list** is `text::joinList (items)`, with the words of `lists.json`: `"A"`, `"A and B"`, `"A, B and C"`. It takes
   an initializer list of parts or any range of what a part takes, such as a `juce::StringArray`.
+- **Paragraphs** are `text::joinParagraphs ({ why, question })`: whole texts, a blank line between, an empty one left
+  out. A dialog's reason and its question are two texts joined so, never one text with the reason as a part, since the
+  system's reason may end without a full stop.
 - **A unit** comes from the `units` area (`units::decibels (value)`, `units::beats::whole (count)`), and typed text is
   read back with the same texts: `dropUnit()` and `isTypedWord()` (`src/model/base/UnitText.h`).
 - **A `std::string_view` of UTF-8 that isn't a `Text`** (a description's name read through a `ParameterInfo`, a factory

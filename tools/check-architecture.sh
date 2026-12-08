@@ -112,7 +112,10 @@
 #                             by, written beside it ({ "Kick", words::kick }), and a literal pasted onto a macro's
 #                             argument (band "Mode", "point" #n "X") aren't either; one pasted onto another literal
 #                             ("a" "b") counts with it, once. A literal that is none of those and still no user text
-#                             says so: "// not user text: <why>" on its line, or alone on the line above. Raw string
+#                             says so: "// not user text: <why>" on its line, or alone on the line above; a block of
+#                             them (a namespace or a function of such words) by "// not user text in the block below:
+#                             <why>" alone on the line above it, to the line where its braces close; a marker whose
+#                             block doesn't open on the next line or the one after it marks nothing. Raw string
 #                             literals aren't counted (src/ has none). What it can't tell from a name in code, a single
 #                             word in small letters ("mono", "off") and such words joined by hyphens, isn't counted:
 #                             those are moved by reading the file, not by the count.
@@ -462,6 +465,7 @@ function treeLine(line,    path, lineno, text, s, n) {
         rawend = ""
         idList = 0
         markAbove = 0
+        markBlock = 0
         logged = 0
         logDepth = 0
         curLayer = layerOf(path)
@@ -495,9 +499,11 @@ function treeLine(line,    path, lineno, text, s, n) {
 # not what is plainly no sentence (an ID, a name in code, a path, a file type, a URL, a command line's switch, a
 # number in hex), nor what code names, saves or logs (an ID's or key's value, the name of a property, an attribute, a
 # file or a thread, a comparison's other side, what an assertion or a log says). A literal that is none of those and
-# still no user text says so where it is: "// not user text: <why>" on its line, or alone on the line above.
+# still no user text says so where it is: "// not user text: <why>" on its line, or alone on the line above; a block of
+# such literals, "// not user text in the block below: <why>" alone on the line above the block, to where its braces close
+# (a block that doesn't open on the next line or the one after it: nothing marked).
 function userTexts(path, lineno, text, s,    i, n, c, b, marked) {
-    marked = markAbove || index(text, "// not user text:") > 0
+    marked = markAbove || (markBlock && (blockOpen || index(s, "{") > 0)) || index(text, "// not user text:") > 0
     markAbove = (text ~ /^[[:blank:]]*\/\/ not user text:/)
     n = 0
     for (i = 1; i <= nlits; i++) {
@@ -519,6 +525,15 @@ function userTexts(path, lineno, text, s,    i, n, c, b, marked) {
         idDepth += gsub("[{]", "{", s) - gsub("[}]", "}", s)
         if (idDepth <= 0) idList = 0
     }
+    # A block marked above its first line ("// not user text in the block below: <why>") goes on to where its braces close;
+    # one that hasn't opened by the second line under the marker ends there, having marked nothing.
+    if (markBlock) {
+        blockDepth += gsub("[{]", "{", s) - gsub("[}]", "}", s)
+        if (index(s, "{")) blockOpen = 1
+        if (blockOpen && blockDepth <= 0) markBlock = 0
+        else if (!blockOpen && ++blockWait >= 2) markBlock = 0
+    }
+    if (text ~ /^[[:blank:]]*\/\/ not user text in the block below:/) { markBlock = 1; blockDepth = 0; blockOpen = 0; blockWait = 0 }
     if (!logged && s ~ reLogged) { logged = 1; logDepth = 0 }
     if (logged) {
         logDepth += gsub("[(]", "(", s) - gsub("[)]", ")", s)
@@ -1211,9 +1226,11 @@ AWK
 # 1 in src/devices/x/Dsp.cpp (in a comment) and 1 in src/sandbox/x/Shm.h, but none in src/services or tests/. ui-undo-steps counts 3 (src/ui/Fixture.cpp, src/app/Fixture.cpp and src/gallery/Fixture.cpp), and none in
 # getSongHistory() or the UI's own beginStep; model-undo-steps counts 3, in src/model/a/Fixture.h, but none in the undo
 # code or in a longer name (renameSteps). upward-includes counts three more in src/text (a layer's header, also in angle brackets, and JUCE's,
-# but not a standard header nor PhaziteText/). user-text counts 21: 3 in src/ui/x/Words.cpp ("Add Track", "Drive", and "Two
+# but not a standard header nor PhaziteText/). user-text counts 26: 3 in src/ui/x/Words.cpp ("Add Track", "Drive", and "Two
 # words" "joined" as one), 5 more on its line 14 ("Fade", "A/B", "Pre/Post", "dB", "Drive", but no hex number, colour or
-# path), 1 in src/ui/x/Log2.cpp (a log left open at the end of Log1.cpp ends with its file), and the words of undo steps and strings elsewhere
+# path), 1 in src/ui/x/Log2.cpp (a log left open at the end of Log1.cpp ends with its file), 1 in src/ui/x/Block.cpp (below
+# a block marked "not user text", none inside it), 1 in src/ui/x/Block3.cpp (a marked block left open ends with its
+# file) and 3 in src/ui/x/Block4.cpp (a marker with no block under it marks nothing), and the words of undo steps and strings elsewhere
 # (4 in src/model/a/Fixture.h, "Add" among them, 1 in src/model/Flat.h, 3 in src/ui/Fixture.cpp, 2 in src/app/Fixture.cpp, 1 in src/devices/x/Dsp.cpp, 1 in
 # src/host/x/Host.cpp), but none in IDs, a
 # list of IDs, a name a call takes, a comparison, a log, an assertion (also on the line below), a URL, file types, a
@@ -1323,6 +1340,20 @@ src/ui/x/Words.cpp:15:{ .presetFolder = "Drum Sampler" }; auto dg = "ab12"; Back
 src/ui/x/Words.cpp:16:    "Second Column" };
 src/ui/x/Log1.cpp:1:DBG ("Opened " << name
 src/ui/x/Log2.cpp:1:auto after = "Some Words";
+src/ui/x/Block.cpp:1:// not user text in the block below: a maker's words
+src/ui/x/Block.cpp:2:namespace said
+src/ui/x/Block.cpp:3:{
+src/ui/x/Block.cpp:4:    auto a = "First words"; auto b = "Second words";
+src/ui/x/Block.cpp:5:    auto f() { return "Inner words"; }
+src/ui/x/Block.cpp:6:}
+src/ui/x/Block.cpp:7:auto after = "Counted words";
+src/ui/x/Block2.cpp:1:// not user text in the block below: a block left open ends with its file
+src/ui/x/Block2.cpp:2:namespace open {
+src/ui/x/Block3.cpp:1:auto later = "Counted too";
+src/ui/x/Block4.cpp:1:// not user text in the block below: no block follows
+src/ui/x/Block4.cpp:2:auto first = "Counted first";
+src/ui/x/Block4.cpp:3:auto second = "Counted second";
+src/ui/x/Block4.cpp:4:auto third = "Counted third";
 src/text/Words.cpp:1:#include <model/a/Fixture.h>
 src/text/Words.cpp:2:#include <PhaziteText/lists.h>
 src/text/Words.cpp:3:#include <vector>
@@ -1379,7 +1410,8 @@ target_sources(fixture PRIVATE
     src/app/Fixture.cpp src/app/MainWindow.h src/gallery/Fixture.cpp src/Fixture.cpp src/ui/theme/Look.cpp
     src/devices/x/Dsp.h src/devices/x/Dsp.cpp src/devices/Flat.h
     src/engine/x/Eng.h src/engine/x/Eng.cpp src/engine/Flat.cpp src/sandbox/x/Shm.h src/host/x/Host.cpp
-    src/text/Words.h src/ui/x/Words.cpp src/text/Words.cpp src/ui/x/Log1.cpp src/ui/x/Log2.cpp src/ui/x/Views.cpp
+    src/text/Words.h src/ui/x/Words.cpp src/text/Words.cpp src/ui/x/Log1.cpp src/ui/x/Log2.cpp src/ui/x/Block.cpp src/ui/x/Block2.cpp src/ui/x/Block3.cpp src/ui/x/Block4.cpp
+    src/ui/x/Views.cpp
     src/ui/fixture.cpp # src/ui/Commented.cpp
     "a # inside quotes" src/ui/Gone.cpp)
 target_sources(fixture_tests PRIVATE tests/Fixture.cpp tests/TestHelpers.h) # tools/ needs no listing
@@ -1404,7 +1436,7 @@ fixture_expectations() {
 @expect immer-outside-model 3
 @expect juce-undo 1
 @expect model-juce-trees 6
-@expect user-text 21
+@expect user-text 26
 @expect utf8-views 6
 @expect no-layer 1
 EXPECT

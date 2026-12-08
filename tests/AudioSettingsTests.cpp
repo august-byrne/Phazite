@@ -10,6 +10,7 @@
 #include "ui/components/DisplayTicker.h"
 #include "ui/shell/SettingsPanel.h"
 
+#include <PhaziteText/model-transport.h>
 #include <tuple>
 
 namespace
@@ -27,10 +28,13 @@ phazite::EngineContext::AudioOutput getWiredOutput()
     return output;
 }
 
+// The Low Latency command's name, as the registry has it.
+const juce::String lowLatencyName { ::phazite::text::model::transport::commands::transport::lowLatency::name };
+
 juce::String describe (const phazite::EngineContext::AudioOutput& output, const phazite::DelayCompensation& compensation = {},
                        bool lowLatency = false, bool hasAsioDrivers = false)
 {
-    return phazite::ui::describeDelay (output, compensation, lowLatency, hasAsioDrivers).lines.joinIntoString ("\n");
+    return phazite::ui::describeDelay (output, compensation, lowLatency, hasAsioDrivers, lowLatencyName).lines.joinIntoString ("\n");
 }
 } // namespace
 
@@ -42,7 +46,7 @@ TEST_CASE ("The audio settings say how long a note takes to sound, and why")
     CHECK (text.contains ("The buffer: 480 samples, 10.0 ms"));
     CHECK (text.contains ("The output: 21.3 ms"));
     CHECK (text.contains ("Delay compensation: none"));
-    CHECK (phazite::ui::describeDelay (output, {}, false, false).warning.isEmpty());
+    CHECK (phazite::ui::describeDelay (output, {}, false, false, lowLatencyName).warning.isEmpty());
 
     // A limiter on the master holds everything back, what is played too...
     const phazite::DelayCompensation compensation { 0.0021, { { "Limiter on Master", 0.0021 } } };
@@ -88,7 +92,7 @@ TEST_CASE ("The audio settings suggest ASIO drivers, warn of Bluetooth, and say 
     CHECK_FALSE (describe (output, {}, false, true).contains ("choose ASIO above")); // chosen already
 
     output.isBluetooth = true;
-    const auto bluetooth = phazite::ui::describeDelay (output, {}, false, false);
+    const auto bluetooth = phazite::ui::describeDelay (output, {}, false, false, lowLatencyName);
     CHECK (bluetooth.lines[0].endsWith ("later, and Bluetooth adds more."));
     CHECK (bluetooth.warning.contains ("150 to 250 ms"));
 

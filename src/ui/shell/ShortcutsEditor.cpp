@@ -7,11 +7,13 @@
 
 #include <algorithm>
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 namespace
 {
@@ -284,7 +286,7 @@ void ShortcutsEditor::showSelected()
         return;
     }
 
-    auto text = row->command->name + ": " + row->command->description;
+    juce::String text (words::shortcutsEditor::help (row->command->name, row->command->description));
 
     if (row->key.has_value())
         if (const auto shares = describeKeyShare (commands, keys, keyboard, row->command->id, *row->key); ! shares.isEmpty())
@@ -564,7 +566,7 @@ ShortcutsEditor::KeyCapture::KeyCapture (ShortcutsEditor& owner, const Command& 
       replacing (keyReplaced),
       keymapName (owner.commands.getKeymap().name),
       assignButton (words::shortcutsEditor::controls::assign),
-      cancelButton (words::shortcutsEditor::controls::cancel)
+      cancelButton (buttons::cancel)
 {
     namespace said = words::shortcutsEditor::capture;
     setTitle (said::title (command.name));

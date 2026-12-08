@@ -353,7 +353,7 @@
       "lanes_other": "{{count}} lanes: show or collapse",
       "sendTo": "To {{target}}"
     },
-    "clips_note": "The clips' page. {{name}} is a track's name, {{fade}} a fade's length as a percentage (\"25%\").",
+    "clips_note": "The clips' page. {{name}} is a track's name, {{fade}} a fade's length as a percentage (\"25%\"). The status bar counts what is selected with these counts too (and the notes' and the automation points').",
     "clips": {
       "clip": "Clip",
       "clipCount_one": "{{count}} clip",
@@ -418,7 +418,8 @@
     "noChannels": "No channels",
     "channelsShown_note": "What a screen reader hears of the channels' view: the first and the last channel that show, of all of them.",
     "channelsShown": "Channels {{first}} to {{last}} of {{total}} show; scroll sideways, or press Tab from the last, for the others",
-    "noTracksYet": "No tracks yet: add one with Add > Track."
+    "noTracksYet_note": "What the mixer shows without tracks: {{where}} is where the Add Track command is in the menus (\"Add > Add Track\", ui-input's menuPath).",
+    "noTracksYet": "No tracks yet: add one with {{where}}."
   },
   "modulatorSlots": {
     "output": "Output",

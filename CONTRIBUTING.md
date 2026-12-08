@@ -123,7 +123,9 @@ names, logs and assertions, and the tests' own strings (a test that finds a cont
 that a changed text shows). A word that is shown and saved is two things: a text where it shows, and a literal beside it
 where it is saved (`.choices` and `.choiceIDs`), which `tests/SavedNamesTests.cpp` pins. `sh tools/check-architecture.sh
 --list user-text` lists the literals the rule takes for user text; one that isn't and that no form of the rule covers
-says so: `// not user text: <why>`.
+says so: `// not user text: <why>` on its line or alone above it, or, for a block of such words (the catalogue's
+problems, which no window shows: `src/services/Catalogue.cpp`), `// not user text in the block below: <why>` alone
+above the block, whose brace opens on the next line or the one after it (otherwise the marker marks nothing).
 
 ### Code style
 

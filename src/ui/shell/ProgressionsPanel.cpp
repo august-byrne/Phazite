@@ -3,6 +3,7 @@
 #include "model/chords/ChordModel.h"
 #include "model/engine/Preview.h"
 #include "model/project/ProjectContext.h"
+#include "text/Text.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-shell.h>
@@ -347,7 +348,7 @@ juce::String ProgressionsPanel::getNameForRow (int row)
         return {};
 
     const auto& progression = *shown[(size_t) row];
-    return progression.name + ": " + getChordNamesIn (progression, getKey()).joinIntoString (", ") + ". " + progression.feel;
+    return words::progressionsPanel::rowName (progression.name, text::joinList (getChordNamesIn (progression, getKey())), progression.feel);
 }
 
 //==============================================================================

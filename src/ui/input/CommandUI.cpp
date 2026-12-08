@@ -56,6 +56,12 @@ juce::String getKeyText (const CommandBridge& commands, const juce::String& comm
     return keys.isEmpty() ? juce::String() : formatKey (keys[0]);
 }
 
+juce::String getCommandName (const CommandBridge& commands, const juce::String& commandID)
+{
+    const auto* command = commands.getRegistry().find (commandID);
+    return command != nullptr ? getCurrentName (*command) : juce::String();
+}
+
 void addCommandItem (juce::PopupMenu& menu, CommandBridge& commands, const juce::String& id)
 {
     if (const auto commandID = commands.getCommandID (id); commandID != 0)

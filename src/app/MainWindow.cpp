@@ -13,6 +13,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
 #include "ui/components/ParameterText.h"
+#include "ui/input/CommandUI.h"
 #include "ui/input/KeymapStore.h"
 #include "ui/shell/AboutPanel.h"
 #include "ui/shell/CleanUpPanel.h"
@@ -24,6 +25,9 @@
 
 #include <PhaziteText/app.h>
 #include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-components.h>
+#include <PhaziteText/ui-input.h>
+#include <PhaziteText/ui-shell.h>
 #include <juce_audio_utils/juce_audio_utils.h> // PluginListComponent
 
 #include <array>
@@ -32,7 +36,9 @@
 namespace phazite
 {
 namespace words = ::phazite::text::app;
+namespace buttons = ::phazite::text::ui::components::buttons;
 namespace categories = ::phazite::text::model::commands::categories;
+namespace submenus = ::phazite::text::ui::input::submenus;
 
 namespace
 {
@@ -120,7 +126,7 @@ namespace
                                               .withTitle (words::mainWindow::scan::title)
                                               .withMessage (juce::String (words::mainWindow::scan::leftOut) + "\n\n"
                                                             + std::exchange (problems, {}).joinIntoString ("\n"))
-                                              .withButton (words::buttons::ok, 0)
+                                              .withButton (buttons::ok, 0)
                                               .withAssociatedComponent (this),
                                           nullptr);
         }
@@ -599,14 +605,14 @@ void MainWindow::addCommands()
                     .category = categories::options,
                     .description = words::commands::options::audioSettings::description,
                     .synonyms = phazite::splitSynonyms (words::commands::options::audioSettings::synonyms),
-                    .perform = [this] { showSettings (juce::String (ui::SettingsPanel::audio)); } });
+                    .perform = [this] { showSettings (ui::SettingsPanel::audio); } });
 
     registry.add ({ .id = "options.midiSettings",
                     .name = words::commands::options::midiSettings::name,
                     .category = categories::options,
                     .description = words::commands::options::midiSettings::description,
                     .synonyms = phazite::splitSynonyms (words::commands::options::midiSettings::synonyms),
-                    .perform = [this] { showSettings (juce::String (ui::SettingsPanel::midi)); } });
+                    .perform = [this] { showSettings (ui::SettingsPanel::midi); } });
 
     registry.add ({ .id = "chords.progressions",
                     .name = words::commands::chords::progressions::name,
@@ -636,7 +642,7 @@ void MainWindow::addCommands()
                     .category = categories::options,
                     .description = words::commands::options::keyboardShortcuts::description,
                     .synonyms = phazite::splitSynonyms (words::commands::options::keyboardShortcuts::synonyms),
-                    .perform = [this] { showSettings (juce::String (ui::SettingsPanel::shortcuts)); } });
+                    .perform = [this] { showSettings (ui::SettingsPanel::shortcuts); } });
 
     for (const auto& keymap : ui::Keymap::getBuiltIn())
     {
@@ -771,7 +777,7 @@ void MainWindow::addCommands()
 }
 
 //==============================================================================
-void MainWindow::showSettings (std::optional<juce::String> group)
+void MainWindow::showSettings (std::optional<ui::SettingsGroup> group)
 {
     // In a card over the window, as VS Code's Settings in its modal editor (ui/components/ModalCard.h); asked again while it
     // shows, it goes to the group.
@@ -813,6 +819,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
             if (safeThis != nullptr)
                 safeThis->commands.invoke (commandID);
         },
+        [this] (const juce::String& commandID) { return ui::getCommandName (commands, commandID); },
         [this] { return services.engineContext.getAudioOutput().isBluetooth; });
     // More sound packs...: the window goes, and the catalogue's page shows the sound packs in this one.
     panel->getSoundPackPage().onMoreSoundPacks = [safeThis = juce::Component::SafePointer<MainWindow> (this)]
@@ -828,7 +835,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
     panel->setSize (600, 560);
     panel->showPage (page);
     welcomePanel = panel;
-    welcomeWindow = launch (panel, words::mainWindow::windows::welcome);
+    welcomeWindow = launch (panel, ::phazite::text::ui::shell::welcome::labels::welcomeToPhazite);
 }
 
 void MainWindow::showAbout()
@@ -927,7 +934,7 @@ void MainWindow::showExport()
     panel->onClosedWhileExporting = [this]
     { tell (words::mainWindow::notices::exportCancelled, words::mainWindow::notices::exportCancelledWhy, false); };
 
-    exportWindow = launch (panel, words::mainWindow::windows::exportSong);
+    exportWindow = launch (panel, ::phazite::text::ui::shell::exportPanel::titles::exportText);
 }
 
 void MainWindow::showCleanUp()
@@ -1040,7 +1047,7 @@ void MainWindow::tell (const juce::String& title, const juce::String& message, b
     if (actionName.isNotEmpty())
         options = options.withButton (actionName, 1);
 
-    juce::AlertWindow::showAsync (options.withButton (words::buttons::ok, 0),
+    juce::AlertWindow::showAsync (options.withButton (buttons::ok, 0),
                                   [then = std::move (action)] (int button)
                                   {
                                       if (button == 1 && then != nullptr)
@@ -1282,7 +1289,7 @@ juce::StringArray getMainMenuNames()
     // As in FL Studio, Live and Bitwig: no Track, Song or Transport menu. Their commands are in Add, Edit and
     // View, as well as on the top bar, the keys, the right-click menus and the command palette. And, as in VS Code, no
     // Options menu: the settings are in the menu of the gear at the activity bar's foot (ui/shell/ActivityBar.h).
-    namespace menus = words::mainWindow::menus;
+    namespace menus = ::phazite::text::ui::input::menus;
     return juce::StringArray { juce::String (menus::file), juce::String (menus::edit), juce::String (menus::add),
                                juce::String (menus::view), juce::String (menus::help) };
 }
@@ -1324,7 +1331,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             for (int i = 0; i < recent.size(); ++i)
                 recentMenu.addItem (firstRecentItemID + i, recent[i].getFileNameWithoutExtension());
 
-            menu.addSubMenu (words::mainWindow::submenus::openRecent, recentMenu, ! recent.isEmpty());
+            menu.addSubMenu (submenus::openRecent, recentMenu, ! recent.isEmpty());
             menu.addSeparator();
             add (menu, { "project.save", "project.saveAs", "project.autoSave", "version.save" });
             menu.addSeparator();
@@ -1355,7 +1362,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             add (notes, { "note.lengthen", "note.shorten", "note.legato", "note.chop" });
             notes.addSeparator();
             add (notes, { "note.quantizeSettings", "note.legatoSettings", "note.chopSettings", "note.transposeSettings" });
-            menu.addSubMenu (words::mainWindow::submenus::notes, notes);
+            menu.addSubMenu (submenus::notes, notes);
 
             // The selected tracks' edits, which their right-click menu has too.
             juce::PopupMenu tracks;
@@ -1364,7 +1371,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             add (tracks, { "track.groupIntoFolder", "track.ungroup" });
             tracks.addSeparator();
             add (tracks, { "track.moveUp", "track.moveDown", "track.selectPrevious", "track.selectNext" });
-            menu.addSubMenu (words::mainWindow::submenus::tracks, tracks);
+            menu.addSubMenu (submenus::tracks, tracks);
 
             menu.addSeparator();
             add (menu, { "edit.insertTime", "edit.removeTime" });
@@ -1382,7 +1389,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             for (const auto& outline : getBuiltInOutlines())
                 addOne (outlines, getOutlineCommandID (outline.id));
 
-            menu.addSubMenu (words::mainWindow::submenus::songOutline, outlines);
+            menu.addSubMenu (submenus::songOutline, outlines);
 
             // The chord lane's progressions, which put chords on it: the playlist shows it once the song has some. And a tempo
             // change where the playhead is, which shows the tempo lane.
@@ -1408,7 +1415,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             add (panelsMenu, { "view.detachLeftPanel", "view.detachInspector", "view.detachEditor" });
             panelsMenu.addSeparator();
             add (panelsMenu, { "view.layoutBeat", "view.layoutMix", "view.layoutFull", "view.focusMode" });
-            menu.addSubMenu (words::mainWindow::submenus::panels, panelsMenu);
+            menu.addSubMenu (submenus::panels, panelsMenu);
             add (menu, { "view.fullScreen" });
             menu.addSeparator();
             add (menu, { "view.pianoRoll", "view.mixer" });
@@ -1416,7 +1423,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
 
             juce::PopupMenu zoomMenu;
             add (zoomMenu, { "view.zoomIn", "view.zoomOut", "view.zoomToFit", "view.zoomToSelection", "view.zoomBack" });
-            menu.addSubMenu (words::mainWindow::submenus::zoom, zoomMenu);
+            menu.addSubMenu (submenus::zoom, zoomMenu);
 
             // The playhead, how the view follows it and where playback loops: the song, unless something else is looped
             // on purpose.
@@ -1426,24 +1433,24 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             add (playbackMenu, { "view.followPlayback", "view.scrollContinuously" });
             playbackMenu.addSeparator();
             add (playbackMenu, { "transport.loop", "transport.loopSong", "transport.loopSelection", "section.loop" });
-            menu.addSubMenu (words::mainWindow::submenus::playback, playbackMenu);
+            menu.addSubMenu (submenus::playback, playbackMenu);
 
             juce::PopupMenu gridMenu;
             add (gridMenu, { "grid.snap" });
             gridMenu.addSeparator();
             add (gridMenu, { "grid.adaptive", "grid.finer", "grid.coarser", "grid.triplets" });
-            menu.addSubMenu (words::mainWindow::submenus::grid, gridMenu);
+            menu.addSubMenu (submenus::grid, gridMenu);
 
             // The selected tracks' rows in the playlist.
             juce::PopupMenu tracksMenu;
             add (tracksMenu, { "track.taller", "track.shorter" });
             tracksMenu.addSeparator();
             add (tracksMenu, { "track.collapse", "track.collapseAll", "track.pin" });
-            menu.addSubMenu (words::mainWindow::submenus::tracks, tracksMenu);
+            menu.addSubMenu (submenus::tracks, tracksMenu);
 
             juce::PopupMenu sizeMenu;
             add (sizeMenu, { "view.interfaceLarger", "view.interfaceSmaller", "view.interfaceNormal" });
-            menu.addSubMenu (words::mainWindow::submenus::interfaceSize, sizeMenu);
+            menu.addSubMenu (submenus::interfaceSize, sizeMenu);
             break;
         }
 
@@ -1459,7 +1466,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
 
                 lessonsMenu.addSeparator();
                 addOne (lessonsMenu, "help.stopLesson");
-                menu.addSubMenu (words::mainWindow::submenus::lessons, lessonsMenu);
+                menu.addSubMenu (submenus::lessons, lessonsMenu);
 
                 // Songs that show what Phazite does, each opening as a new project (model/project/ExampleSongs.h).
                 juce::PopupMenu examplesMenu;
@@ -1467,7 +1474,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
                 for (const auto& song : getExampleSongs())
                     addOne (examplesMenu, "help.example." + juce::String (song.id)); // not user text: a command's ID
 
-                menu.addSubMenu (words::mainWindow::submenus::exampleSongs, examplesMenu);
+                menu.addSubMenu (submenus::exampleSongs, examplesMenu);
             }
 
             menu.addSeparator();

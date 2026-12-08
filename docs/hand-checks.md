@@ -386,7 +386,7 @@ Each icon is drawn by its design frame, its lines one weight at every size ([des
 |---|---|---|---|
 | IC1 | Look over the window at 100 % and at 150 %: the activity bar, the tools' rows, the browser's chevrons, the lower panel's corner buttons | Every icon's lines look as heavy as the next one's; the chevrons, the plus and the crosses are smaller than the folders and tools beside them, and none is too small to see | |
 | IC2 | The arrow on the grid's button in an editor's tools; a clip's tags (the link on an alias, the metronome on a clip that follows the tempo) | The arrow is easy to see, and the tags' marks read, their lines not run together | |
-| IC3 | The window's own buttons (Minimise, Maximise or Restore, Close) and the cross on a set filter chip in the browser | Each glyph is as big as it was, and as heavy as the others | |
+| IC3 | The window's own buttons (Minimize, Maximize or Restore, Close) and the cross on a set filter chip in the browser | Each glyph is as big as it was, and as heavy as the others | |
 
 ## What the layer audit's pieces changed (2026-12-01)
 
@@ -546,7 +546,7 @@ These need an internet connection.
 
 | # | Check | Proves | Checked on |
 |---|---|---|---|
-| GP1 | Open **Get More Plug-ins and Sound Packs...** from the end of Effects in the browser, then from the gear's menu and from the command search; type "reverb" in its filter, click a licence, and click **Open Its Page** on a linked row | The page lists the plug-ins by category with maker, licence, size and notes; the filter narrows them; the licence's text and the maker's page open in the web browser | |
+| GP1 | Open **Get More Plug-ins and Sound Packs...** from the end of Effects in the browser, then from the gear's menu and from the command search; type "reverb" in its filter, click a license, and click **Open Its Page** on a linked row | The page lists the plug-ins by category with maker, license, size and notes; the filter narrows them; the license's text and the maker's page open in the web browser | |
 | GP2 | Click **Install** on a small effect (gate12, say), then on another and **Cancel** halfway | The first shows "Cancel (n%)", then **Remove**, and is under Effects at once with no scan, and plays on a track. The cancelled one shows **Install** again with no error, and `Documents/Phazite/Plug-ins (work)` is empty | |
 | GP3 | Put the installed effect on a track, click **Remove**; close the project and click **Remove** again | The first is refused ("Phazite or another program has one of its files open...") and the plug-in still plays; the second sends the folder to the recycle bin, the effect leaves Effects, and `Plug-ins (work)` is empty | |
 | GP4 | Open the installed plug-in's folder in File Explorer, click **Remove**; close the Explorer window and click **Remove** again | The same refusal while the window is open (on some PCs Explorer holds nothing and Remove goes through: note which); then it is removed | |
@@ -574,7 +574,7 @@ These need an internet connection.
 | SP9 | Ask for the Grand Piano preset, start its download, press Ctrl+comma, then close the settings | The pack's card shows again with its download still going; once installed, the preset is put | |
 | SP10 | With a library folder added that holds `Documents\Phazite`, start an update of a pack and search for one of its files while it unpacks | Nothing from `Packs (work)` shows, and that folder isn't listed | |
 
-### One word for one thing (the devices, the mixer, the time line, the versions), 2026-12-08
+### One word for one thing in the window's texts, 2026-12-08
 
 | # | Check | Proves | Checked on |
 |---|---|---|---|
@@ -583,6 +583,12 @@ These need an internet connection.
 | TM3 | Open a modulator's rate list and the Time device's, and a drum pad's mode | Both lists read "4 bars", "1 bar", "1/2T", "1/4D" alike; the pad's mode is "One-Shot" | |
 | TM4 | Rest the mouse on a knob whose value has a range, and tab to it with a screen reader on | One sentence that reads right from its first word ("From 20 Hz to 20 kHz, 1 kHz at first. Drag up or down...") | |
 | TM5 | Change a track's volume, add a device named with a comma ("Drums, Left and Right") and two notes; open Source Control; select the line, then Restore it | The line reads as a list ("volume, + Drums, Left and Right and 2 notes"), selects whole, and Restore puts all of it back | |
+| TM6 | Open the settings and search for "audio"; make the window narrow and open **Contents**; plug a MIDI device in and out with the settings open | Each row's heading names its group ("Audio: ..."); the Contents menu counts the rows found ("Audio (3)"); the MIDI inputs' rows come and go with the device, and the line for no inputs shows only with none | |
+| TM7 | Start Swap on a drum pad and on a device (right-click, Swap) | The bar's title reads "Swap" and the pad's or the device's name as you wrote it, bold, not in capitals | |
+| TM8 | Go through the lessons Make a Beat, Write Chords and Arrange a Song | Every step starts with a capital ("Press ...", "Search for ..."), names its command as the menus do, and a menu's path reads "Add > Song Outline" | |
+| TM9 | With a Bluetooth output chosen, rest the mouse on the output and on the delay in the status bar; open the update window with an update waiting | Bluetooth's delay is "150 to 250 ms" in each place; the delay's tip names **Low Latency**; the update's sentence names the button under it | |
+| TM10 | Change a project, end Phazite from the Task Manager, start it again; then save a project to a folder that refuses the write and close it | The question's buttons read **Restore Changes**, **Discard Changes** and **Open Last Saved Version**, and each does that; the failed save's message is two paragraphs, what went wrong first ("... The reason: ..."), then the question | |
+| TM11 | A new project with no tracks: read the mixer's and the playlist's empty texts | They name the menus as they are ("Add > Add Track", "Help > Example Songs"): say if "Add > Add Track" reads badly | |
 
 ## Performance on other machines
 

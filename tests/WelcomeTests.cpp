@@ -4,9 +4,13 @@
 #include "TestCataloguePacks.h"
 #include "TestPacks.h"
 #include "UiTestHelpers.h"
+#include "model/commands/CommandRegistry.h"
+#include "ui/input/CommandUI.h"
 #include "ui/shell/Welcome.h"
 
 #include <atomic>
+
+#include <PhaziteText/app.h>
 
 namespace
 {
@@ -19,7 +23,8 @@ struct Welcome
           soundPack (soundPacks.getPhaziteSounds()),
           panel (
               soundPacks, deviceManager, keymapName, [this] (const juce::String& name) { chosenKeymaps.add (name); },
-              [this] (const juce::String& commandID) { commandsRun.add (commandID); }, [this] { return bluetooth; })
+              [this] (const juce::String& commandID) { commandsRun.add (commandID); },
+              [] (const juce::String& commandID) { return commandID; }, [this] { return bluetooth; })
     {
     }
 
@@ -254,7 +259,8 @@ TEST_CASE ("The welcome window's piano row shows its own download's progress whi
     phazite::SoundPacks soundPacks (packs.folder, { source.release, piano.served }, server.getOpener());
     juce::AudioDeviceManager deviceManager; // never opened
     phazite::ui::WelcomePanel panel (
-        soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {}, [] { return false; });
+        soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {},
+        [] (const juce::String& id) { return id; }, [] { return false; });
     phazite::test::TestWindow window { panel, 600, 560 };
     panel.showPage (phazite::ui::WelcomePanel::sounds);
     auto& page = panel.getSoundPackPage();
@@ -375,7 +381,8 @@ TEST_CASE ("The welcome window's piano row offers Cancel while the pack installs
     phazite::SoundPacks soundPacks (packs.folder, { source.release, piano.served }, server.getOpener());
     juce::AudioDeviceManager deviceManager; // never opened
     phazite::ui::WelcomePanel panel (
-        soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {}, [] { return false; });
+        soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {},
+        [] (const juce::String& id) { return id; }, [] { return false; });
     phazite::test::TestWindow window { panel, 600, 560 };
     panel.showPage (phazite::ui::WelcomePanel::sounds);
     auto& grand = panel.getSoundPackPage().getRow (1);
@@ -402,4 +409,27 @@ TEST_CASE ("The welcome window's piano row offers Cancel while the pack installs
     CHECK_FALSE (pack.getFolder().exists());
     CHECK_FALSE (phazite::SoundPack::getWorkFolderOf (packs.folder).exists());
     CHECK (phazite::test::dispatchMessagesUntil ([&] { return button.getButtonText().startsWith ("Download ("); }));
+}
+
+TEST_CASE ("The welcome window says where it is in the menus by its command's own name; without a name, it names no place")
+{
+    phazite::test::PackRelease source;
+    phazite::test::TemporaryFolder packs;
+    phazite::SoundPacks soundPacks (packs.folder, { source.release });
+    juce::AudioDeviceManager deviceManager; // never opened
+
+    // As the window registers it, with its own name, and names it through the registry.
+    phazite::CommandRegistry registry;
+    registry.add ({ .id = "help.welcome", .name = phazite::text::app::commands::help::welcome::name, .perform = [] {} });
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::WelcomePanel named (
+        soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {},
+        [&commands] (const juce::String& id) { return phazite::ui::getCommandName (commands, id); });
+    CHECK (named.getIntroText()
+           == "Three things to set up, all of them optional, and where to start. Help > Welcome brings this window back.");
+
+    // No way to name it: the sentence without a place, whole.
+    phazite::ui::WelcomePanel unnamed (
+        soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {}, nullptr);
+    CHECK (unnamed.getIntroText() == "Three things to set up, all of them optional, and where to start.");
 }

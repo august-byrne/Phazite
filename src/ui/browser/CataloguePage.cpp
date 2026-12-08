@@ -5,6 +5,7 @@
 
 #include <cmath>
 
+#include <PhaziteText/services.h>
 #include <PhaziteText/ui-browser.h>
 #include <PhaziteText/units.h>
 
@@ -29,7 +30,7 @@ namespace
         constexpr text::Text install = said::install;
         constexpr text::Text update = said::update;
         constexpr text::Text remove = said::remove;
-        constexpr text::Text installing = said::installing;
+        constexpr text::Text installing = ::phazite::text::services::browser::soundPack::installing; // the services'
         constexpr text::Text removing = said::removing;
         constexpr text::Text openPage = said::openPage;
         constexpr text::Text fromItsPage = said::fromItsPage;
@@ -92,10 +93,10 @@ namespace
             return said::entries::cancelShare (::phazite::text::units::percent (juce::roundToInt (progress * 100.0)));
         }
 
-        juce::String footer (const juce::File& folder, int leftOut)
+        juce::String footer (const juce::File& folder, const juce::String& scan, int leftOut)
         {
-            return leftOut > 0 ? juce::String (said::footerWithLeftOut (leftOut, folder.getFullPathName()))
-                               : juce::String (said::footer (folder.getFullPathName()));
+            return leftOut > 0 ? juce::String (said::footerWithLeftOut (leftOut, folder.getFullPathName(), scan))
+                               : juce::String (said::footer (folder.getFullPathName(), scan));
         }
     } // namespace words
 
@@ -666,8 +667,9 @@ juce::String CataloguePage::getSourcesSentence()
     return words::sources;
 }
 
-CataloguePage::CataloguePage (PluginInstalls& i, SoundPacks* sp)
+CataloguePage::CataloguePage (PluginInstalls& i, SoundPacks* sp, const juce::String& scan)
     : installs (i),
+      scanName (scan),
       packs (sp)
 {
     setTitle (said::title);
@@ -712,7 +714,7 @@ CataloguePage::CataloguePage (PluginInstalls& i, SoundPacks* sp)
     list.addChildComponent (empty);
 
     setUpLabel (footer, getSmallFont());
-    auto footerText = words::footer (installs.getFolder(), installs.getCatalogue().leftOut);
+    auto footerText = words::footer (installs.getFolder(), scanName, installs.getCatalogue().leftOut);
 
     if (packs != nullptr)
         footerText << " " << said::packs::footer (packs->getFolder().getFullPathName());

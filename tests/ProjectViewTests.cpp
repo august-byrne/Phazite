@@ -30,6 +30,8 @@
 #include "ui/project/ProjectView.h"
 #include "ui/shell/ActivityBar.h"
 
+#include <PhaziteText/app.h>
+
 namespace
 {
 using phazite::ui::LeftView;
@@ -624,4 +626,27 @@ TEST_CASE ("MIDI learn the whole way: a control's MIDI Learn, a knob moved, the 
     phazite::ui::ParameterAttachment cutoffAttachment (cutoffKnob);
     cutoffAttachment.setParameter (phazite::getDeviceHandle (context, synth).getParameter ("cutoff"));
     CHECK (phazite::test::findMenuItem (cutoffAttachment.getMenu(), { "MIDI Learn" }) != nullptr);
+}
+
+TEST_CASE ("A plug-in not installed here says so in its hover help, naming the scan by its command's own name")
+{
+    Screen screen;
+    // As the window registers it, with its own name.
+    screen.registry.add (
+        { .id = "options.scanPlugins", .name = phazite::text::app::commands::options::scanPlugins::name, .perform = [] {} });
+    auto& song = screen.getSong();
+    const auto track = screen.addTrack();
+
+    {
+        const phazite::UndoStep step (song, "Add Device");
+        phazite::test::TestPlugin::add (song, track); // no stand-in alive: the host doesn't know it
+    }
+
+    auto& view = screen.showView();
+    REQUIRE (view.getNumPlugins() == 1);
+    auto* rows = view.getPluginList().getListBoxModel();
+    REQUIRE (rows != nullptr);
+    CHECK (rows->getTooltipForRow (0)
+           == "Test Effect by Phazite Tests (Test), on " + phazite::getTrackName (song, track)
+                  + ": not installed here, or not found yet. Scan for Plug-ins, in the gear's menu, looks again");
 }

@@ -206,6 +206,16 @@ inline Built joinList (std::initializer_list<Part> items)
     return joinList (std::span<const Part> (items.begin(), items.size()));
 }
 
+// Whole texts shown as paragraphs, a blank line between each and the next: what went wrong, then what is asked. The one
+// join of whole texts that layout makes, so that no text has to end in a full stop for the next to read right, and none
+// holds a line break (the table refuses one). Empty texts are left out.
+Built joinParagraphs (std::span<const Part>);
+
+inline Built joinParagraphs (std::initializer_list<Part> paragraphs)
+{
+    return joinParagraphs (std::span<const Part> (paragraphs.begin(), paragraphs.size()));
+}
+
 // Any range of what a Part takes, such as a juce::StringArray.
 template <typename Range>
     requires (! std::convertible_to<const Range&, std::span<const Part>>)

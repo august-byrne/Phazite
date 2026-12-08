@@ -547,6 +547,17 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   network share may show the same. To fix: reproduce with one audio clip on such a path (`tests/ApplyAlikeTests.cpp`'s
   first song with an audio clip does it), find which reader refuses the path, and add the case to the tests.
 
+- **279. A JUCE assertion in the library's walk when a folder it starts from can't be opened at that moment** (2026-12-08;
+  Debug builds only; seen in 2 of 168 runs of `tests/CataloguePageTests.cpp` with twelve copies running at once, never
+  in ctest or CI). The walk asks JUCE where a root folder leads (`describeWalkedFolder()`, `src/services/Library.cpp`:
+  `juce::File::getLinkedTarget()`, JUCE workaround W67). Where Windows won't open the folder just then (a pack's folder
+  as its install or its Remove moves it), JUCE falls back to reading it as a shortcut file through COM, which the walk's
+  thread hasn't started, and asserts (`juce_ComSmartPtr_windows.h:142`); it then answers with the folder itself, which
+  is right, so a Release build shows nothing. In a test the assertion net fails the test. To fix: resolve a root's path
+  without JUCE's fallback (`std::filesystem::canonical` with an error code, as the sampler's instruments do for their
+  files, and the folder itself where that fails), keeping the walk's loop tests as they are; not a wider allowance of
+  the assertion in `tests/TestMain.cpp`, which would hide a call that really needs COM.
+
 ## The build
 
 - **214. The compiler of CI's Windows jobs (MSVC 19.52) gets some sums of beats wrong in optimized builds**

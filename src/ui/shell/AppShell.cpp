@@ -492,7 +492,7 @@ void AppShell::showCatalogue (CataloguePage::Show shown)
             return;
         }
 
-    auto page = std::make_unique<CataloguePage> (pluginInstalls, &soundPacks);
+    auto page = std::make_unique<CataloguePage> (pluginInstalls, &soundPacks, getCommandName (commands, "options.scanPlugins"));
     page->setShown (shown);
     const auto title = page->getTitle();
     showModal (std::move (page), title, Icon::download);

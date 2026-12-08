@@ -123,10 +123,10 @@
       "title": "Track headers' edge",
       "help": "Drag to make the track headers wider or narrower; double-click to put them back as they were"
     },
-    "empty_note": "What an empty song shows over the lanes.",
+    "empty_note": "What an empty song shows over the lanes: {{where}} is where the example songs are in the menus (\"Help > Example Songs\", ui-input's menuPath).",
     "empty": {
       "title": "This song is empty",
-      "text": "Drag an instrument or a sound here from the browser to make a track with it, or double-click here for an empty one. Help > Example Songs opens finished songs to take apart."
+      "text": "Drag an instrument or a sound here from the browser to make a track with it, or double-click here for an empty one. {{where}} opens finished songs to take apart."
     }
   },
   "playlistAutomation": {

@@ -340,7 +340,7 @@ juce::PopupMenu FilterBar::getMenu (Filter filter, const FilterOptions& options)
 
     // What loop data give, while the library still reads them: more may come.
     if (options.stillReading && filter != Filter::type)
-        menu.addItem (juce::PopupMenu::Item (stillLookingText).setEnabled (false));
+        menu.addItem (juce::PopupMenu::Item (getStillLookingText()).setEnabled (false));
 
     if (menu.getNumItems() == 0)
         menu.addItem (juce::PopupMenu::Item (words::filterBar::texts::noneAmongWhatShows).setEnabled (false));

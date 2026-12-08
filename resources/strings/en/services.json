@@ -1,19 +1,4 @@
 {
-  "catalogue_note": "Why the catalogue's reader left an entry out (src/services/Catalogue.cpp), one line of the problems a test or a maker of the list reads; it names the file's fields as they are written. {{where}} is the archive's place in the entry (its archive for any).",
-  "catalogue": {
-    "topFolder": "{{where}}: its topFolder isn't a path inside it",
-    "packLicence": "{{where}}: a sound pack's archive names no licenceFile inside its topFolder",
-    "programs_note": "{{most}} is the most a pack lists (12).",
-    "programs": "{{where}}: its programs aren't a list of 1 to {{most}} paths of .sfz files inside its topFolder, each named once",
-    "instrumentFolders_note": "{{most}} is the most a pack lists (64).",
-    "instrumentFolders": "{{where}}: its instrumentFolders aren't a list of up to {{most}} paths inside its topFolder, each named once",
-    "programHidden": "{{where}}: one of its programs is inside one of its instrumentFolders, where the browser never shows it",
-    "packSize": "{{where}}: its size isn't a whole number of bytes from 1 to 700 MiB",
-    "notAPack": "{{where}}: it names a topFolder, programs or instrumentFolders, which only a sound pack's archive has",
-    "packName": "its name isn't one a folder can have, as a sound pack's must be",
-    "packNameTaken": "its name is a sound pack's before it, or one of Phazite's own packs', in any case",
-    "packPlatforms": "a sound pack has one archive, for every platform, named \"any\""
-  },
   "soundPacks_note": "The sound packs Phazite offers to download (src/services/SoundPack.cpp): what each is, as the window that offers them says it, and why a download, an install or a removal failed.",
   "soundPacks": {
     "phaziteSoundsAbout": "85 free sounds to start with: acoustic and electronic drums, 808s, loops from 90 to 174 BPM, risers, impacts and foley. They are public domain (CC0), so you can use them in any song without credit.",
@@ -28,11 +13,11 @@
     "notRemoved": "Phazite couldn't move {{pack}} to the recycle bin, so it is still installed. Close any window on its folder, and try again.",
     "notWritten_note": "The record Phazite keeps of an installed pack couldn't be written: {{file}} is its full path.",
     "notWritten": "Phazite couldn't write {{file}}, so it didn't install the pack. Check that the disk has room, and try again.",
-    "oldKept_note": "An update put the new version in place, but the recycle bin didn't take the version before, which stays whole in the packs' work folder: {{pack}} is the pack's name, {{folder}} the full path where the old files are.",
+    "oldKept_note": "An update put the new version in place, but the recycle bin didn't take the version before, which stays whole beside it: {{pack}} is the sound pack's name, or a plug-in's that the catalogue installed (src/services/CatalogueInstalls.cpp says it too), {{folder}} the full path where the old files are.",
     "oldKept": "{{pack}} is installed, but the files of the version before couldn't go to the recycle bin: they are in {{folder}}.",
     "usedByProject_note": "Remove refused, as the open project's samplers play an instrument of the pack: {{pack}} is its name.",
     "usedByProject": "Phazite didn't remove {{pack}}: the open project plays it. Close the project, or take the pack's instruments out of it, and try again.",
-    "linked_note": "The pack's folder in Packs is a link to another place, which Phazite never changes: {{pack}} is its name, {{folder}} the folder's full path.",
+    "linked_note": "The folder of a sound pack in Packs, or of a plug-in the catalogue installed (src/services/CatalogueInstalls.cpp says it too), is a link to another place, which Phazite never changes: {{pack}} is the pack's or the plug-in's name, {{folder}} the folder's full path.",
     "linked": "Phazite didn't change {{pack}}: its folder {{folder}} is a link to another place, which Phazite never follows. Remove the link by hand."
   },
   "downloads_note": "Why a download (an update's, a sound pack's, a catalogue's) didn't arrive or couldn't be kept: {{file}} and {{folder}} are full paths, {{domain}} a server's name (github.com).",
@@ -96,8 +81,8 @@
     "unreadableFile": "\"{{file}}\" in the archive can't be read.",
     "couldntWrite_note": "{{file}} is a full path on the disk.",
     "couldntWrite": "Phazite couldn't write {{file}}.",
-    "couldntWriteWhy_note": "{{file}} is a full path on the disk, {{why}} what the system said of it.",
-    "couldntWriteWhy": "Phazite couldn't write {{file}}: {{why}}",
+    "couldntWriteWhy_note": "{{file}} is a full path on the disk, {{why}} what the system said of it, in the system's words, which may or may not end in a full stop: so it comes last, after a colon.",
+    "couldntWriteWhy": "Phazite couldn't write {{file}}. The system's reason: {{why}}",
     "didntInstall_note": "A plug-in of the catalogue wasn't installed: {{plugin}} is its name, {{why}} one of the sentences above.",
     "didntInstall": "Phazite didn't install {{plugin}}. {{why}}",
     "couldntUnpack_note": "A sound pack wasn't installed: {{pack}} is its name, {{why}} one of the sentences above.",
@@ -184,7 +169,6 @@
       "noSounds": "No sounds here",
       "folderGone": "This folder isn't there any more",
       "noOtherPresets": "None: each of your presets shows under its device",
-      "noPlugins": "Your plug-ins show here once Scan for Plug-ins, in the gear's menu at the bottom left, has found them",
       "nothingMatches": "Nothing matches \"{{typed}}\"",
       "nothingMatchesFiltered": "Nothing matches \"{{typed}}\" with the filters set",
       "searchCovers": "Search covers the first {{most}} sounds"

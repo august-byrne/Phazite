@@ -342,7 +342,7 @@
     "noneOpen": "No version is open.",
     "lookingAt": "Looking at \"{{version}}\" ({{when}})"
   },
-  "ago_note": "When a version was saved, as the bar says it; {{date}} is a day, \"12 Nov 2026\".",
+  "ago_note": "When a version was saved, as the bar says it; {{date}} is a day, \"12 Nov 2026\". The window says justNow for any time within the minute too (the status bar's autosave, the lost versions' rows).",
   "ago": {
     "justNow": "just now",
     "minutes_one": "{{count}} minute ago",

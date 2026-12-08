@@ -58,6 +58,8 @@ struct BrowserContents
     std::vector<BrowserPlace> places; // the collections, under Collections; a container's presets, under Instruments or Effects
     std::vector<LibraryItem> items;
     juce::StringArray messages;    // lines of text, such as what a place is for while it holds nothing
+    bool findsNoPlugins = false;   // under Instruments and Effects while a scan has found no plug-in: a line, after messages,
+                                   // says where Scan for Plug-ins is (a command's name, which the window has)
     bool offersPlugins = false;    // last, under Instruments and Effects: the row that opens the catalogue's free plug-ins
     bool offersSoundPacks = false; // last, under Sounds and in each pack's folder: the row that opens the catalogue's packs
 
@@ -121,8 +123,8 @@ struct FilterOptions
 
 // What the browser says while what it shows can still grow as the library reads its sounds: a search that finds nothing
 // yet, and the filters that loop data set (Loop, Tempo and Key) while those are still being read.
-// From the strings table, once (its text is in BrowserModel.cpp, which includes the table's header).
-extern const juce::String stillLookingText;
+// From the strings table, as it says it now.
+juce::String getStillLookingText();
 
 // A sound's tempo, from its tags ("120 BPM"); none for one whose tags give none. And whether it is a loop, by its tags
 // (Library::loopTag). What the browser and the sound's view ask, never reading a tag's words themselves.

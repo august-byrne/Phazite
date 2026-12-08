@@ -3,12 +3,16 @@
 #include "ui/components/Controls.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
+#include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-shell.h>
 #include <cmath>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace menuWords = ::phazite::text::ui::input;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 namespace
 {
@@ -88,7 +92,8 @@ LessonCard::LessonCard (Lessons& l, std::function<juce::Component*(const juce::S
     backButton.setTooltip (words::lessonCard::tooltips::goesBackToThe);
     backButton.onClick = [this] { lessons.back(); };
     nextButton.onClick = [this] { lessons.next(); };
-    closeButton.setTooltip (words::lessonCard::tooltips::stopsTheLessonHelp);
+    closeButton.setTooltip (
+        words::lessonCard::tooltips::stopsTheLessonHelp (menuWords::menuPath (menuWords::menus::help, menuWords::submenus::lessons)));
     closeButton.onClick = [this] { lessons.stop(); };
 
     for (auto* label : { &kind, &name, &progress, &text })
@@ -127,9 +132,7 @@ void LessonCard::update()
     text.setText (lessons.getText(), juce::dontSendNotification);
     setDescription (lessons.getHint()); // what screen readers say of the card
     backButton.setVisible (! finished && lessons.getStep() > 0);
-    nextButton.setButtonText (finished ? words::lessonCard::buttons::done
-                              : waits  ? words::lessonCard::buttons::next
-                                       : words::lessonCard::buttons::skip);
+    nextButton.setButtonText (finished ? buttons::done : waits ? words::lessonCard::buttons::next : words::lessonCard::buttons::skip);
     nextButton.setTooltip (finished ? words::lessonCard::tooltips::endsTheLesson
                            : waits  ? words::lessonCard::tooltips::goesOnToThe
                                     : words::lessonCard::tooltips::goesOnToThe2);

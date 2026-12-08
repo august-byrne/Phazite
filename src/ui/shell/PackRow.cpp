@@ -6,11 +6,14 @@
 
 #include <cmath>
 
+#include <PhaziteText/services.h>
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 namespace
 {
@@ -91,7 +94,7 @@ void PackRow::update()
     {
         if (! compact)
         {
-            mainText = said::cancel;
+            mainText = buttons::cancel;
             mainTip = said::stopTip;
         }
 
@@ -101,17 +104,17 @@ void PackRow::update()
     {
         if (! compact)
         {
-            mainText = said::cancel;
+            mainText = buttons::cancel;
             mainTip = said::stopInstallTip;
         }
 
-        statusText = said::installing;
+        statusText = ::phazite::text::services::browser::soundPack::installing; // the services'
     }
     else
     {
         if (pack.canDownload())
         {
-            mainText = state == State::failed ? juce::String (said::tryAgain)
+            mainText = state == State::failed ? juce::String (words::shared::tryAgain)
                        : compact              ? juce::String (said::download)
                                               : juce::String (said::downloadSized (size));
             mainTip = said::downloadTip (size);

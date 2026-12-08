@@ -2,11 +2,13 @@
 #include "UpdatePanel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 namespace
 {
@@ -89,7 +91,7 @@ void UpdatePanel::refresh()
     {
         case State::checking:
             said = juce::String (says::checking);
-            step = juce::String (steps::cancel);
+            step = juce::String (buttons::cancel);
             break;
 
         case State::upToDate:
@@ -103,7 +105,8 @@ void UpdatePanel::refresh()
         }
 
         case State::available:
-            said = canInstall ? juce::String (says::available (app, version)) : juce::String (says::availableOnPage (app, version));
+            said = canInstall ? juce::String (says::available (app, version, steps::download))
+                              : juce::String (says::availableOnPage (app, version));
             step = canInstall ? juce::String (steps::download) : juce::String();
             break;
 
@@ -112,18 +115,18 @@ void UpdatePanel::refresh()
             const auto size = found.has_value() ? found->size : (juce::int64) 0;
             said = juce::String (says::downloading (app, version, describeSize ((juce::int64) (updates.getProgress() * (double) size)),
                                                     describeSize (size)));
-            step = juce::String (steps::cancel);
+            step = juce::String (buttons::cancel);
             break;
         }
 
         case State::ready:
-            said = juce::String (says::ready (app, version));
+            said = juce::String (says::ready (app, version, steps::install));
             step = juce::String (steps::install);
             break;
 
         case State::failed:
             said = updates.getError();
-            step = updates.canCheckSource() ? juce::String (steps::tryAgain) : juce::String();
+            step = updates.canCheckSource() ? juce::String (words::shared::tryAgain) : juce::String();
             break;
 
         case State::idle:

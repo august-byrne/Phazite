@@ -5169,16 +5169,15 @@ TEST_CASE (
     phazite::RecentProjects recent (settings);
     phazite::ProjectSession session (phazite::test::getEngineContext(), recent, elsewhere.folder,
                                      elsewhere.folder.getChildFile ("Unsaved"));
-    juce::String offered;
-    session.askWhichCopy =
-        [&offered] (const juce::String&, const juce::String&, const juce::String& commitOffered, std::function<void (int)> answer)
+    std::optional<juce::String> offered;
+    session.askWhichCopy = [&offered] (const juce::String&, const phazite::ProjectSession::Copies& copies, std::function<void (int)> answer)
     {
-        offered = commitOffered;
+        offered = copies.version;
         answer (0);
     };
     const auto openBefore = phazite::VersionStore::countSongsRead();
     session.openProject (damaged);
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&offered] { return offered.isNotEmpty(); }));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&offered] { return offered.has_value(); }));
     CHECK (phazite::VersionStore::countSongsRead().onMessageThread == openBefore.onMessageThread);
     CHECK (phazite::VersionStore::countSongsRead().all > openBefore.all);
 }

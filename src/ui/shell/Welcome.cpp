@@ -1,19 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Welcome.h"
 #include "Lessons.h"
+#include "model/engine/AudioDevices.h"
 #include "model/project/ExampleSongs.h"
 #include "ui/components/Controls.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/Keymap.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
+#include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-shell.h>
+#include <PhaziteText/units.h>
 
 #include <juce_audio_utils/juce_audio_utils.h> // AudioDeviceSelectorComponent
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace menuWords = ::phazite::text::ui::input;
+namespace units = ::phazite::text::units;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 namespace
 {
@@ -137,7 +144,9 @@ SoundPage::SoundPage (juce::AudioDeviceManager& manager, std::function<bool()> i
     help.setText (words::welcome::labels::withAnAudioInterface2, juce::dontSendNotification);
 #endif
 
-    warning.setText (words::welcome::labels::thisOutputIsBluetooth, juce::dontSendNotification);
+    warning.setText (
+        words::welcome::labels::thisOutputIsBluetooth (units::milliseconds (units::range (bluetoothDelayLeast, bluetoothDelayMost))),
+        juce::dontSendNotification);
 
     for (auto* label : { &about, &help, &warning })
         label->setJustificationType (juce::Justification::topLeft);
@@ -278,10 +287,13 @@ StartPage::StartPage (std::function<void (const juce::String&)> runCommand)
 {
     setTitle (words::welcome::titles::whereToStart);
     makeTitle (title, words::welcome::texts::whereToStart);
-    about.setText (words::welcome::labels::aNewProjectStarts, juce::dontSendNotification);
+    about.setText (
+        words::welcome::labels::aNewProjectStarts (menuWords::menuPath (menuWords::menus::help, menuWords::submenus::exampleSongs),
+                                                   menuWords::menuPath (menuWords::menus::help, menuWords::submenus::lessons)),
+        juce::dontSendNotification);
     about.setJustificationType (juce::Justification::topLeft);
-    examplesHeading.setText (words::welcome::labels::exampleSongs, juce::dontSendNotification);
-    lessonsHeading.setText (words::welcome::labels::lessons, juce::dontSendNotification);
+    examplesHeading.setText (menuWords::submenus::exampleSongs, juce::dontSendNotification); // what Help's submenu has
+    lessonsHeading.setText (menuWords::submenus::lessons, juce::dontSendNotification);
 
     for (auto* heading : { &examplesHeading, &lessonsHeading })
         heading->setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
@@ -373,7 +385,7 @@ void StartPage::resized()
 //==============================================================================
 WelcomePanel::WelcomePanel (SoundPacks& packs, juce::AudioDeviceManager& deviceManager, const juce::String& keymapName,
                             std::function<void (const juce::String&)> chooseKeymap, std::function<void (const juce::String&)> runCommand,
-                            std::function<bool()> isOutputBluetooth)
+                            std::function<juce::String (const juce::String&)> nameCommand, std::function<bool()> isOutputBluetooth)
     : soundPack (packs.getPhaziteSounds()),
       comingFromPage (keymapName, std::move (chooseKeymap)),
       soundPage (deviceManager, std::move (isOutputBluetooth)),
@@ -390,11 +402,16 @@ WelcomePanel::WelcomePanel (SoundPacks& packs, juce::AudioDeviceManager& deviceM
       backButton (words::welcome::controls::back),
       nextButton (words::welcome::controls::next)
 {
-    setTitle (words::welcome::titles::welcomeToPhazite);
+    setTitle (words::welcome::labels::welcomeToPhazite);
 
     heading.setText (words::welcome::labels::welcomeToPhazite, juce::dontSendNotification);
     heading.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
-    intro.setText (words::welcome::labels::threeThingsToSet, juce::dontSendNotification);
+    // Where this window is in the menus, by its command's name; without one, the sentence that names no place.
+    const auto welcomeName = nameCommand != nullptr ? nameCommand ("help.welcome") : juce::String();
+    intro.setText (welcomeName.isNotEmpty()
+                       ? juce::String (words::welcome::labels::threeThingsToSet (menuWords::menuPath (menuWords::menus::help, welcomeName)))
+                       : juce::String (words::welcome::labels::threeThingsToSetAlone),
+                   juce::dontSendNotification);
 
     closeButton.onClick = [this] { close(); };
     backButton.onClick = [this] { showPage ((Page) juce::jmax (0, (int) page - 1)); };
@@ -434,7 +451,7 @@ void WelcomePanel::updateButtons()
     const auto state = soundPack.getState();
     const auto untouched = (state == SoundPack::State::notInstalled || state == SoundPack::State::failed) && ! soundPack.isInstalled();
     const auto last = page == numPages - 1;
-    closeButton.setButtonText (last || (page == sounds && ! untouched) ? words::welcome::buttons::done : words::welcome::buttons::notNow);
+    closeButton.setButtonText (last || (page == sounds && ! untouched) ? buttons::done : words::welcome::buttons::notNow);
     backButton.setVisible (page > 0);
     nextButton.setVisible (! last);
     resized();

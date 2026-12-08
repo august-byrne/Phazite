@@ -9,11 +9,13 @@
 #include <iterator>
 #include <utility>
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace buttons = ::phazite::text::ui::components::buttons;
 
 namespace
 {
@@ -100,7 +102,7 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
       ceilingField (words::exportPanel::texts::truePeakCeiling, minTruePeakCeiling, maxTruePeakCeiling, 0.1,
                     Settings::exportTruePeakCeiling.defaultValue),
       changeFileButton (words::exportPanel::controls::change),
-      closeButton (words::exportPanel::controls::cancel),
+      closeButton (buttons::cancel),
       exportButton (words::exportPanel::controls::exportFile)
 {
     setTitle (words::exportPanel::titles::exportText);
@@ -190,7 +192,7 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
                 .withTitle (said::title (existing.getFileName()))
                 .withMessage (existing.isDirectory() ? juce::String (said::folder (where)) : juce::String (said::file (where)))
                 .withButton (words::exportPanel::texts::replace, 1)
-                .withButton (words::exportPanel::texts::cancel, 0)
+                .withButton (buttons::cancel, 0)
                 .withAssociatedComponent (this),
             [answer = std::move (callback)] (int result) { answer (result == 1); });
     };
@@ -386,8 +388,7 @@ void ExportPanel::updateControls()
 
     exportButton.setVisible (! busy);
     exportButton.setEnabled (! stems || ! stemNames.isEmpty());
-    closeButton.setButtonText (busy ? words::exportPanel::buttons::cancel
-                                    : (exported ? words::exportPanel::texts::close : words::exportPanel::texts::cancel));
+    closeButton.setButtonText (busy ? buttons::cancel : (exported ? buttons::close : buttons::cancel));
     closeButton.setTooltip (busy ? juce::String (words::exportPanel::texts::stopsTheExport) : juce::String());
     progressBar.setVisible (busy);
     resized();

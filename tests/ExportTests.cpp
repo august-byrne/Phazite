@@ -881,7 +881,7 @@ TEST_CASE ("The export window exports with the choices it shows, and keeps them"
     CHECK (w.panel.isExporting());
     w.click (w.panel.getCloseButton());
     CHECK_FALSE (w.panel.isExporting());
-    CHECK (w.panel.getStatus() == "Export cancelled.");
+    CHECK (w.panel.getStatus() == "Export canceled.");
     CHECK (openFile (w.file) != nullptr); // the first export, whole
 }
 

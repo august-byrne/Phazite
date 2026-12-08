@@ -200,7 +200,7 @@ public:
             session->askToSave = [] (const juce::File&, const juce::String&, std::function<void (ProjectSession::UnsavedChanges)> answer)
             { answer (ProjectSession::UnsavedChanges::discard); };
             session->askToRestore = [] (const juce::File&, bool, std::function<void (bool)> answer) { answer (false); };
-            session->askWhichCopy = [] (const juce::String&, const juce::String&, const juce::String&, std::function<void (int)> answer)
+            session->askWhichCopy = [] (const juce::String&, const ProjectSession::Copies&, std::function<void (int)> answer)
             { answer (0); };
             session->askAfterCrash = [] (const juce::File&, std::function<void (ProjectSession::AfterCrash)> answer)
             { answer (ProjectSession::AfterCrash::open); };

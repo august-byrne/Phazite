@@ -1,4 +1,28 @@
 {
+  "menus_note": "The main window's menus, as its menu bar names them (src/app/MainWindow.cpp builds them) and as a sentence names one in menuPath.",
+  "menus": {
+    "file": "File",
+    "edit": "Edit",
+    "add": "Add",
+    "view": "View",
+    "help": "Help"
+  },
+  "submenus_note": "The submenus of the main window's menus, as they and a sentence (menuPath) name them.",
+  "submenus": {
+    "openRecent": "Open Recent",
+    "notes": "Notes",
+    "tracks": "Tracks",
+    "songOutline": "Song Outline",
+    "panels": "Panels",
+    "zoom": "Zoom",
+    "playback": "Playback",
+    "grid": "Grid",
+    "interfaceSize": "Interface Size",
+    "lessons": "Lessons",
+    "exampleSongs": "Example Songs"
+  },
+  "menuPath_note": "Where an item of the main window's menus is, inside a sentence: {{menu}} is the menu's name (Help), {{item}} the item's, a submenu's or a command's (Example Songs).",
+  "menuPath": "{{menu}} > {{item}}",
   "commandUI": {
     "withOneKey_note": "A menu item's or a button's name with the key that runs it: \"Undo (Ctrl+Z)\".",
     "withOneKey": "{{name}} ({{key}})",

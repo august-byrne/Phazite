@@ -3,11 +3,13 @@
 #include "ui/input/CommandUI.h"
 
 #include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace menuWords = ::phazite::text::ui::input;
 namespace categories = ::phazite::text::model::commands::categories;
 
 namespace
@@ -36,7 +38,7 @@ namespace
     juce::String pressOr (const CommandBridge& commands, const juce::String& commandID, const juce::String& otherwise)
     {
         const auto key = getKeyText (commands, commandID);
-        return key.isNotEmpty() ? juce::String (words::guide::press (key)) : otherwise;
+        return key.isNotEmpty() ? juce::String (words::shared::press (key)) : otherwise;
     }
 
     bool isComputerKeyboardOff (const CommandBridge& commands)
@@ -134,7 +136,7 @@ juce::String Guide::getHint() const
         }
 
         case Step::addSound:
-            return words::guide::tries::addSound;
+            return words::guide::tries::addSound (menuWords::menuPath (menuWords::menus::help, menuWords::submenus::exampleSongs));
 
         case Step::record:
         {
@@ -147,7 +149,11 @@ juce::String Guide::getHint() const
         }
 
         case Step::exportSong:
-            return words::guide::tries::exportSong (pressOr (commands, "project.export", words::guide::otherwise::exportSong));
+        {
+            const auto where = menuWords::menuPath (menuWords::menus::file, getCommandName (commands, "project.export"));
+            return words::guide::tries::exportSong (
+                pressOr (commands, "project.export", juce::String (words::guide::otherwise::exportSong (where))));
+        }
     }
 
     return {};

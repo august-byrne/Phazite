@@ -22,6 +22,7 @@
 #include <PhaziteText/app.h>
 #include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/ui-browser.h>
+#include <PhaziteText/ui-components.h>
 #include <map>
 #include <memory>
 #include <optional>
@@ -31,6 +32,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::app;
+namespace buttons = ::phazite::text::ui::components::buttons;
 namespace browserWords = ::phazite::text::ui::browser::browser;
 namespace arrangementWords = ::phazite::text::model::arrangement;
 
@@ -332,7 +334,7 @@ namespace
                                               .withIconType (juce::MessageBoxIconType::WarningIcon)
                                               .withTitle (title)
                                               .withMessage (message)
-                                              .withButton (words::buttons::ok, 0),
+                                              .withButton (buttons::ok, 0),
                                           nullptr);
         }
 
@@ -342,7 +344,7 @@ namespace
                                               .withIconType (juce::MessageBoxIconType::WarningIcon)
                                               .withTitle (name)
                                               .withMessage (message)
-                                              .withButton (words::buttons::ok, 0)
+                                              .withButton (buttons::ok, 0)
                                               .withAssociatedComponent (&window),
                                           nullptr);
         }

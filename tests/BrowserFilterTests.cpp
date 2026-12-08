@@ -322,7 +322,7 @@ TEST_CASE ("While the index still reads the sounds' loop data, the Loop, Tempo a
     const auto stillLooking = [] (const juce::PopupMenu& menu)
     {
         for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
-            if (item.getItem().text == phazite::stillLookingText)
+            if (item.getItem().text == phazite::getStillLookingText())
                 return ! item.getItem().isEnabled;
 
         return false;
@@ -340,13 +340,13 @@ TEST_CASE ("While the index still reads the sounds' loop data, the Loop, Tempo a
     loops.loops = true;
     auto places = model.getPlaces (loops);
     REQUIRE (getTitles (places) == juce::StringArray { "Big Folder" });
-    CHECK (model.getContents (places[0], loops).messages.contains (phazite::stillLookingText));
+    CHECK (model.getContents (places[0], loops).messages.contains (phazite::getStillLookingText()));
 
     phazite::BrowserFilters kicks;
     kicks.type = "Kick";
     places = model.getPlaces (kicks);
     REQUIRE (! places.empty());
-    CHECK_FALSE (model.getContents (places[0], kicks).messages.contains (phazite::stillLookingText));
+    CHECK_FALSE (model.getContents (places[0], kicks).messages.contains (phazite::getStillLookingText()));
 
     // Once they are in: nothing more to say.
     *going = true;
@@ -356,7 +356,7 @@ TEST_CASE ("While the index still reads the sounds' loop data, the Loop, Tempo a
     CHECK_FALSE (stillLooking (bar.getMenu (Filter::loops, options)));
     places = model.getPlaces (loops);
     REQUIRE (! places.empty());
-    CHECK_FALSE (model.getContents (places[0], loops).messages.contains (phazite::stillLookingText));
+    CHECK_FALSE (model.getContents (places[0], loops).messages.contains (phazite::getStillLookingText()));
     library.setBeforeHeader (nullptr);
 }
 

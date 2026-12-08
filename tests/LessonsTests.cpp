@@ -121,6 +121,7 @@ TEST_CASE ("A lesson's step that the song shows done goes on by itself, and a co
     CHECK (s.lessons.getText() == "Press O to hear the beat, then press R to record, and again to stop.");
     REQUIRE (s.registry.invoke ("transport.record"));
     CHECK (s.lessons.getText().contains ("search for section.loop with Ctrl+K"));
+    CHECK (s.lessons.getText().contains ("turn on transport.punch and record again")); // the command's own name (here its ID)
     CHECK (s.lessons.getTarget() == juce::String ("transport.record"));
 
     // Started again while a track is armed, its arming step is passed as soon as it is reached; Stop Lesson ends it.

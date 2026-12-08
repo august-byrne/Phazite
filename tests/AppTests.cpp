@@ -1115,17 +1115,16 @@ TEST_CASE ("A project file that won't open offers its newest backup that reads i
     REQUIRE (file.replaceWithText ("<PHAZITE damaged"));
 
     phazite::ProjectSession session (engine, recent, temp.folder, temp.folder.getChildFile ("Unsaved"));
-    juce::String offered;
-    session.askWhichCopy =
-        [&offered] (const juce::String&, const juce::String& backup, const juce::String&, std::function<void (int)> answer)
+    std::optional<phazite::ProjectSession::Copies> offered;
+    session.askWhichCopy = [&offered] (const juce::String&, const phazite::ProjectSession::Copies& copies, std::function<void (int)> answer)
     {
-        offered = backup;
+        offered = copies;
         answer (1);
     };
 
     session.openProject (file);
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&offered] { return offered.isNotEmpty(); })); // read in the background
-    CHECK (offered.startsWith ("the backup of"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&offered] { return offered.has_value(); })); // read in the background
+    CHECK (offered->backup.has_value());
     REQUIRE (session.getProject() != nullptr);
     CHECK (session.getProject()->getFile() == file);
     CHECK (session.getProject()->hasUnsavedChanges());
@@ -1195,10 +1194,7 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
     phazite::Settings settings;
     phazite::RecentProjects recent (settings);
 
-    struct Offer
-    {
-        juce::String backup, commit;
-    };
+    using Offer = phazite::ProjectSession::Copies;
 
     std::vector<Offer> offers;
     juce::StringArray errors;
@@ -1206,10 +1202,9 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
     const auto makeSession = [&]
     {
         auto session = std::make_unique<phazite::ProjectSession> (engine, recent, temp.folder, temp.folder.getChildFile ("Unsaved"));
-        session->askWhichCopy =
-            [&] (const juce::String&, const juce::String& backup, const juce::String& commit, std::function<void (int)> then)
+        session->askWhichCopy = [&] (const juce::String&, const Offer& offer, std::function<void (int)> then)
         {
-            offers.push_back ({ backup, commit });
+            offers.push_back (offer);
             then (answer);
         };
         session->onError = [&errors] (const juce::String& title, const juce::String& message) { errors.add (title + ": " + message); };
@@ -1226,8 +1221,8 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
         CHECK (session->getContext().isHoldingForWork()); // the window held while it reads
         REQUIRE (phazite::test::dispatchMessagesUntil ([&offers] { return ! offers.empty(); }));
         CHECK_FALSE (session->getContext().isHoldingForWork()); // let go of before the question
-        CHECK (offers[0].backup.isEmpty());
-        CHECK (offers[0].commit == "the last version, \"Kept\"");
+        CHECK_FALSE (offers[0].backup.has_value());
+        CHECK (offers[0].version == juce::String ("Kept"));
         CHECK (phazite::VersionStore::countSongsRead().onMessageThread == before.onMessageThread);
         CHECK (phazite::VersionStore::countSongsRead().all > before.all);
 
@@ -1246,8 +1241,8 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
         answer = 0;
         session->openProject (damaged.file);
         REQUIRE (phazite::test::dispatchMessagesUntil ([&offers] { return ! offers.empty(); }));
-        CHECK (offers[0].backup.startsWith ("the backup of"));
-        CHECK (offers[0].commit.isNotEmpty());
+        CHECK (offers[0].backup.has_value());
+        CHECK (offers[0].version.has_value());
         REQUIRE (session->getProject() != nullptr);
         CHECK (session->getProject()->getFile() != damaged.file);
         CHECK_FALSE (recent.getProjects().contains (damaged.file));
@@ -1261,8 +1256,8 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
         answer = 0;
         session->openProject (damaged.file);
         REQUIRE (phazite::test::dispatchMessagesUntil ([&offers] { return ! offers.empty(); }));
-        CHECK (offers[0].backup.isNotEmpty());
-        CHECK (offers[0].commit.isEmpty());
+        CHECK (offers[0].backup.has_value());
+        CHECK_FALSE (offers[0].version.has_value());
 
         const auto bare = makeDamagedProject (temp.folder.getChildFile ("Bare"), false, true);
         session->openProject (bare.file);
@@ -1288,7 +1283,7 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
 
         // The backup, if it was in by then; never the commit, whose read the cancel stopped.
         if (! offers.empty())
-            CHECK (offers[0].commit.isEmpty());
+            CHECK_FALSE (offers[0].version.has_value());
 
         phazite::test::checkSessionIdle (*session);
     }
@@ -1339,7 +1334,7 @@ TEST_CASE ("An autosave that can't be read gives way to the project's own file, 
     phazite::ProjectSession session (engine, recent, temp.folder, temp.folder.getChildFile ("Unsaved"));
     session.askToRestore = [] (const juce::File&, bool, std::function<void (bool)> answer) { answer (true); };
     auto offered = 0;
-    session.askWhichCopy = [&offered] (const juce::String&, const juce::String&, const juce::String&, std::function<void (int)> answer)
+    session.askWhichCopy = [&offered] (const juce::String&, const phazite::ProjectSession::Copies&, std::function<void (int)> answer)
     {
         ++offered;
         answer (0);
@@ -2380,4 +2375,33 @@ TEST_CASE ("The window's hold while a branch's song is read lets play and stop t
     phazite::test::checkSessionIdle (session);
     context.setInputHolder (nullptr);
     session.getInputHold().setWindow (nullptr, nullptr, nullptr);
+}
+
+TEST_CASE ("A dialog after a failure says why in a paragraph of its own, whole, and asks in the next, whatever the reason ends in")
+{
+    // The reason may end without a full stop ("Permission denied", as strerror() writes it): it stays apart from
+    // the question, a blank line between.
+    const juce::String error ("Phazite couldn't save the project to /home/u/Song/Song.phz. The reason: Permission denied");
+    CHECK (phazite::ProjectSession::describeFailedSave (error, "Song")
+           == error + "\n\nSave the changes to \"Song\" somewhere else, or close it without them?");
+
+    using Copies = phazite::ProjectSession::Copies;
+    const juce::String unreadable ("Phazite couldn't read Song.phz: the file ends too soon");
+    const auto backup = juce::Time (2026, 9, 12, 14, 5);
+    CHECK (
+        phazite::ProjectSession::describeCopies (unreadable, Copies { .backup = backup })
+        == unreadable
+               + "\n\nThe backup of 12 Oct 2026 14:05 still reads. Open it in the project's place? Saving then writes it into the project's file.");
+    CHECK (
+        phazite::ProjectSession::describeCopies (unreadable, Copies { .version = juce::String ("Kept") })
+        == unreadable
+               + "\n\nThe last version, \"Kept\", still reads. Open it in the project's place? Saving then writes it into the project's file.");
+    CHECK (phazite::ProjectSession::describeCopies (unreadable, Copies { .backup = backup, .version = juce::String ("Kept") })
+           == unreadable
+                  + "\n\nThe backup of 12 Oct 2026 14:05 and the last version, \"Kept\", still read. Open one of them in the project's "
+                    "place? Saving then writes it into the project's file.");
+
+    // Without a reason, the question alone.
+    CHECK (phazite::ProjectSession::describeFailedSave ({}, "Song")
+           == "Save the changes to \"Song\" somewhere else, or close it without them?");
 }

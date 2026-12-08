@@ -16,7 +16,9 @@
 #include "ui/shell/SettingsPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -85,8 +87,8 @@ TEST_CASE ("The settings are one page: the contents list the groups, a click scr
     for (const auto& group : { SettingsPanel::audio, SettingsPanel::midi, SettingsPanel::recording, SettingsPanel::appearance,
                                SettingsPanel::editing, SettingsPanel::files, SettingsPanel::versions })
     {
-        INFO (group);
-        CHECK (groups.contains (group));
+        INFO (phazite::ui::getGroupName (group));
+        CHECK (std::find (groups.begin(), groups.end(), group) != groups.end());
     }
 
     CHECK (groups[0] == SettingsPanel::audio);
@@ -145,7 +147,7 @@ TEST_CASE ("A search filters the settings by their names, descriptions and group
     // Both settings that words beginning so name: the project's Auto Save, and the history's automatic saves.
     s.panel.search ("auto save");
     CHECK (s.getShownTitles() == juce::StringArray { "Auto Save", "Show Automatic Saves" });
-    CHECK (s.panel.getListedGroups() == juce::StringArray { SettingsPanel::files, SettingsPanel::versions });
+    CHECK (s.panel.getListedGroups() == std::vector { SettingsPanel::files, SettingsPanel::versions });
     CHECK (s.panel.getCount (SettingsPanel::files) == 1);
     CHECK (s.panel.getCount (SettingsPanel::versions) == 1);
     CHECK_FALSE (s.panel.showsNoResults());
@@ -162,7 +164,7 @@ TEST_CASE ("A search filters the settings by their names, descriptions and group
 
     s.panel.search ("zebra harmonica");
     CHECK (s.getShownTitles().isEmpty());
-    CHECK (s.panel.getListedGroups().isEmpty());
+    CHECK (s.panel.getListedGroups().empty());
     CHECK (s.panel.showsNoResults());
     CHECK (s.panel.getCountText() == "No Settings Found");
     CHECK (s.panel.getClearButton().isEnabled());
@@ -430,13 +432,13 @@ TEST_CASE ("A setting changed from its default shows the modified line, and Rese
     auto& size = s.row ("Interface Size");
     auto* box = dynamic_cast<juce::ComboBox*> (size.getControl());
     REQUIRE (box != nullptr);
-    CHECK (box->getText() == "100 %");
-    box->setText ("125 %", juce::sendNotificationSync);
+    CHECK (box->getText() == "100%");
+    box->setText ("125%", juce::sendNotificationSync);
     CHECK (s.scale == doctest::Approx (1.25f));
     CHECK (size.isModified());
     CHECK (phazite::test::runMenuItem (size.getMenu(), { "Reset Setting" }));
     CHECK (s.scale == doctest::Approx (1.0f));
-    CHECK (box->getText() == "100 %");
+    CHECK (box->getText() == "100%");
 }
 
 TEST_CASE ("A preference switched in a menu shows in its row at once, as the menus show the row's")
@@ -533,6 +535,22 @@ TEST_CASE ("A MIDI input's switch, clicked, switches the input off and on again,
     REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return s.panel.findRow ("Test Keys") == nullptr; }));
     CHECK (s.panel.findRow ("Test Pads") == nullptr);
     CHECK (none.isAvailable());
+
+    // A device named as the row that says none was found: the panel tells that row by itself, not by its words, so the
+    // device's row shows and that one hides.
+    audio.setMidiDevicesForTests (juce::Array<juce::MidiDeviceInfo> { juce::MidiDeviceInfo ("MIDI Inputs", "test-named") });
+    const auto findNamed = [&s, &none]() -> SettingRow*
+    {
+        for (auto* each : s.panel.getShownRows())
+            if (each != &none && each->title == "MIDI Inputs")
+                return each;
+
+        return nullptr;
+    };
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&none] { return ! none.isAvailable(); }));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (findNamed() != nullptr);
+    CHECK (findNamed()->isAvailable());
 }
 
 TEST_CASE ("Settings written in one turn of the message loop are read once, at the next; what a row's own click changes shows "
@@ -656,13 +674,13 @@ TEST_CASE ("Tab goes through the search, its buttons as one stop, the contents a
     s.window.pressKey (juce::KeyPress (juce::KeyPress::tabKey));
     REQUIRE (focused() != nullptr);
     CHECK (focused()->getParentComponent() == &s.panel.getContents());
-    CHECK (focused()->getTitle() == SettingsPanel::audio);
+    CHECK (focused()->getTitle() == "Audio");
 
     // Down and Up go through the contents too.
     s.window.pressKey (juce::KeyPress (juce::KeyPress::downKey));
-    CHECK (focused()->getTitle() == SettingsPanel::midi);
+    CHECK (focused()->getTitle() == "MIDI");
     s.window.pressKey (juce::KeyPress (juce::KeyPress::upKey));
-    CHECK (focused()->getTitle() == SettingsPanel::audio);
+    CHECK (focused()->getTitle() == "Audio");
 
     // On past the contents' entries, to the first row's control.
     for (int i = 0; i < 20 && focused() != nullptr && focused()->findParentComponentOfClass<SettingRow>() == nullptr; ++i)

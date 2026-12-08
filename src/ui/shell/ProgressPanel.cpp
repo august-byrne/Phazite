@@ -2,12 +2,14 @@
 #include "ProgressPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-shell.h>
 #include <PhaziteText/units.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace buttons = ::phazite::text::ui::components::buttons;
 namespace units = ::phazite::text::units;
 
 namespace
@@ -18,7 +20,7 @@ namespace
 ProgressPanel::ProgressPanel (std::unique_ptr<ProgressItem> toShow)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 10.0),
       item (std::move (toShow)),
-      cancelButton (words::progressPanel::controls::cancel)
+      cancelButton (buttons::cancel)
 {
     setTitle (item != nullptr ? item->getTitle() : juce::String());
     title.setText (words::progressPanel::working (item != nullptr ? item->getTitle() : juce::String (words::progressPanel::rendering)),

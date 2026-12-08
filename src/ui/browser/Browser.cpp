@@ -12,12 +12,14 @@
 
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/ui-browser.h>
+#include <PhaziteText/ui-components.h>
 #include <algorithm>
 #include <utility>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::browser;
+namespace buttons = ::phazite::text::ui::components::buttons;
 namespace categories = ::phazite::text::model::commands::categories;
 
 namespace
@@ -973,7 +975,7 @@ struct Browser::SwapStrip : public juce::Component
 
     void update()
     {
-        setDescription (getTitleText() + ": " + getStatusText());
+        setDescription (words::browser::swap::described (getTitleText(), getStatusText()));
         repaint();
     }
 
@@ -986,13 +988,14 @@ struct Browser::SwapStrip : public juce::Component
         g.setColour (p.accent);
         g.drawRoundedRectangle (area.reduced (0.5f), cornerRadius, 1.0f);
 
-        // Its title, bold, then what is in place, muted.
+        // Its title, bold, as the table writes it (never put in capitals: a name in it stays as it was
+        // written), then what is in place, muted.
         auto line = getLocalBounds()
                         .reduced (SwapTint::inset, 0)
                         .withTrimmedTop (SwapTint::inset)
                         .withHeight (juce::roundToInt (TextSize::body) + Space::xs);
         const juce::Font bold { juce::FontOptions (TextSize::small, juce::Font::bold) };
-        const auto titleText = getTitleText().toUpperCase();
+        const auto titleText = getTitleText();
         const auto titleWidth = juce::roundToInt (juce::GlyphArrangement::getStringWidth (bold, titleText)) + Space::s;
         g.setFont (bold);
         g.setColour (p.text);
@@ -1035,7 +1038,7 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
       tree (std::make_unique<Tree> (*this)),
       searchRoot (std::make_unique<RootNode> (*this)),
       previewButton (words::browser::preview::button, Icon::preview),
-      volumeFader (Fader::Direction::horizontal, words::browser::preview::volume, decibelsToFaderPosition (-6.0f))
+      volumeFader (Fader::Direction::horizontal, words::browser::preview::volume, decibelsToFaderPosition (Previewer::defaultDecibels))
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (words::browser::titles::browser);
@@ -1085,7 +1088,7 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
 
     showAsDecibels (volumeFader);
     volumeFader.setValue (settings.get (Settings::browserPreviewVolume, previewer.getVolume()), juce::dontSendNotification);
-    volumeFader.setTooltip (words::browser::tooltips::howLoudSoundsPlay);
+    volumeFader.setTooltip (words::browser::tooltips::howLoudSoundsPlay (formatDecibels (Previewer::defaultDecibels)));
     volumeFader.onValueChange = [this]
     {
         previewer.setVolume ((float) volumeFader.getValue());
@@ -1200,7 +1203,7 @@ void Browser::addRows (juce::TreeViewItem& parent, const BrowserContents& conten
     for (const auto& item : contents.items)
         parent.addSubItem (new ItemNode (*this, item, contents.getPresets (item)));
 
-    for (const auto& message : contents.messages)
+    for (const auto& message : getMessages (contents))
         parent.addSubItem (new MessageNode (*this, message));
 
     if (contents.offersPlugins)
@@ -1208,6 +1211,17 @@ void Browser::addRows (juce::TreeViewItem& parent, const BrowserContents& conten
 
     if (contents.offersSoundPacks)
         parent.addSubItem (new GetMoreSoundPacksNode (*this));
+}
+
+juce::StringArray Browser::getMessages (const BrowserContents& contents) const
+{
+    auto messages = contents.messages;
+
+    if (const auto* scan = commandRegistry != nullptr ? commandRegistry->find ("options.scanPlugins") : nullptr;
+        scan != nullptr && contents.findsNoPlugins)
+        messages.add (words::browser::texts::noPlugins (getCurrentName (*scan)));
+
+    return messages;
 }
 
 void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& contents)
@@ -1232,8 +1246,9 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
         size_t index;
     };
 
+    const auto messages = getMessages (contents);
     std::vector<Wanted> wanted;
-    wanted.reserve (contents.places.size() + contents.items.size() + (size_t) contents.messages.size() + 2);
+    wanted.reserve (contents.places.size() + contents.items.size() + (size_t) messages.size() + 2);
 
     if (contents.offersSoundPack)
         wanted.push_back ({ "soundPack", Kind::pack, 0 });
@@ -1244,8 +1259,8 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
     for (size_t i = 0; i < contents.items.size(); ++i)
         wanted.push_back ({ contents.items[i].getKey(), Kind::item, i });
 
-    for (int i = 0; i < contents.messages.size(); ++i)
-        wanted.push_back ({ "message:" + contents.messages[i], Kind::message, (size_t) i }); // not user text: a row's key
+    for (int i = 0; i < messages.size(); ++i)
+        wanted.push_back ({ "message:" + messages[i], Kind::message, (size_t) i }); // not user text: a row's key
 
     if (contents.offersPlugins)
         wanted.push_back ({ "getMorePlugins", Kind::getMore, 0 });
@@ -1334,7 +1349,7 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
                 made = new ItemNode (*this, contents.items[each.index], contents.getPresets (contents.items[each.index]));
                 break;
             case Kind::message:
-                made = new MessageNode (*this, contents.messages[(int) each.index]);
+                made = new MessageNode (*this, messages[(int) each.index]);
                 break;
             case Kind::getMore:
                 made = new GetMoreNode (*this);
@@ -2273,8 +2288,8 @@ juce::PopupMenu Browser::getItemMenu (const LibraryItem& item, bool canRemoveFol
                                                             .withIconType (juce::MessageBoxIconType::QuestionIcon)
                                                             .withTitle (words::browser::asks::deletePreset (name))
                                                             .withMessage (words::browser::texts::itMovesToThe)
-                                                            .withButton (words::browser::texts::deleteText, 1)
-                                                            .withButton (words::browser::texts::cancel, 0)
+                                                            .withButton (buttons::deleteIt, 1)
+                                                            .withButton (buttons::cancel, 0)
                                                             .withAssociatedComponent (safeThis.getComponent()),
                                                         [safeThis, file] (int chosen)
                                                         {
@@ -2411,7 +2426,7 @@ void Browser::showPresetProblem (const juce::String& heading, const juce::String
                                       .withIconType (juce::MessageBoxIconType::WarningIcon)
                                       .withTitle (heading)
                                       .withMessage (reason)
-                                      .withButton (words::browser::texts::ok, 0)
+                                      .withButton (buttons::ok, 0)
                                       .withAssociatedComponent (this),
                                   nullptr);
 }
@@ -2455,8 +2470,8 @@ juce::PopupMenu Browser::getPlaceMenu (const BrowserPlace& place)
                                                             .withIconType (juce::MessageBoxIconType::QuestionIcon)
                                                             .withTitle (words::browser::asks::deleteCollection (name))
                                                             .withMessage (words::browser::texts::itsSoundsPresetsAnd)
-                                                            .withButton (words::browser::texts::deleteText, 1)
-                                                            .withButton (words::browser::texts::cancel, 0)
+                                                            .withButton (buttons::deleteIt, 1)
+                                                            .withButton (buttons::cancel, 0)
                                                             .withAssociatedComponent (safeThis.getComponent()),
                                                         [safeThis, name] (int chosen)
                                                         {

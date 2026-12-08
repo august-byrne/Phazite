@@ -9,11 +9,13 @@
 #include <algorithm>
 #include <utility>
 
+#include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-playlist.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::playlist::playlist;
+namespace menuWords = ::phazite::text::ui::input;
 namespace trackWords = ::phazite::text::ui::playlist::playlistTracks;
 
 // The headers' widths are the setting's, which keeps the width dragged.
@@ -376,7 +378,8 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
     // An empty song's hint over the lanes.
     emptyTitle.setText (words::empty::title, juce::dontSendNotification);
     emptyTitle.setFont (juce::FontOptions (TextSize::title, juce::Font::bold));
-    emptyText.setText (words::empty::text, juce::dontSendNotification);
+    emptyText.setText (words::empty::text (menuWords::menuPath (menuWords::menus::help, menuWords::submenus::exampleSongs)),
+                       juce::dontSendNotification);
     emptyText.setFont (juce::FontOptions (TextSize::body));
     setThemeColour (emptyText, juce::Label::textColourId, &Palette::textMuted);
 

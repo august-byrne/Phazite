@@ -110,11 +110,11 @@ namespace
         }
     }
 
-    // What a header says is wrong, or still to come, after its name: "2 missing"; "1 crashed, 1 not installed"; "3 loading".
+    // What a header says is wrong, or still to come, after its name: "2 missing"; "1 crashed and 1 not installed"; "3 loading".
     juce::String describeProblems (const std::vector<ProjectPlugin>& plugins)
     {
         namespace states = words::projectView::states;
-        juce::String problems;
+        juce::StringArray problems;
 
         for (const auto state : { PluginState::crashed, PluginState::missing, PluginState::off, PluginState::loading })
             if (const auto count = std::count_if (plugins.begin(), plugins.end(), [state] (const auto& p) { return p.state == state; });
@@ -125,10 +125,10 @@ namespace
                                          : state == PluginState::missing ? juce::String (states::missingCount (n))
                                          : state == PluginState::off     ? juce::String (states::offCount (n))
                                                                          : juce::String (states::loadingCount (n)));
-                problems = problems.isEmpty() ? said : juce::String (words::projectView::clause (problems, said));
+                problems.add (said);
             }
 
-        return problems;
+        return text::joinList (problems);
     }
 } // namespace
 
@@ -208,7 +208,7 @@ public:
                 (findMissingPack (file).isNotEmpty() ? view.downloadIcon : view.locateIcon)
                     .draw (g, action.toFloat().withSizeKeepingCentre (History::rowIconSize, History::rowIconSize), p.text);
 
-            drawWord (g, area, "missing", p.warning);
+            drawWord (g, area, words::projectView::audioRows::missingWord, p.warning);
         }
         else
         {
@@ -216,7 +216,7 @@ public:
         }
 
         drawText (g, area, file.missing ? p.warning : textColour, p.textMuted, showable (file, file.file.getFileName()),
-                  file.channels.joinIntoString (", "));
+                  text::joinList (file.channels));
     }
 
     void listBoxItemClicked (int row, const juce::MouseEvent& e) override
@@ -249,7 +249,7 @@ public:
 
         if (file.missing)
             return says::missingFileTip (where);
-        const auto tracks = file.channels.joinIntoString (", ");
+        const juce::String tracks (text::joinList (file.channels));
         return file.instrument ? juce::String (says::instrumentTip (where, tracks)) : juce::String (says::fileTip (where, tracks));
     }
 
@@ -336,7 +336,7 @@ public:
             case PluginState::crashed:
                 return says::crashedTip (who);
             case PluginState::missing:
-                return says::missingTip (who);
+                return says::missingTip (who, getCommandName (view.commands, "options.scanPlugins"));
             case PluginState::off:
                 return says::offTip (who);
             case PluginState::loading:
@@ -773,7 +773,7 @@ juce::String ProjectView::describeAudioFile (int row) const
     namespace says = words::projectView::audioRows;
     const auto& file = audioFiles[(size_t) row];
     const auto name = showable (file, file.file.getFileName());
-    const auto tracks = file.channels.joinIntoString (", ");
+    const juce::String tracks (text::joinList (file.channels));
 
     if (file.instrument)
         return file.missing ? juce::String (says::instrumentMissing (name, tracks)) : juce::String (says::instrument (name, tracks));

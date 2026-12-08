@@ -3,14 +3,10 @@
 #include "model/base/Json.h"
 #include "model/base/WholeFile.h"
 
-#include <PhaziteText/services.h>
-
 #include <set>
 
 namespace phazite
 {
-namespace said = ::phazite::text::services::catalogue;
-
 namespace
 {
     // The hosts an archive may come from: GitHub's releases alone for now. Another is added here, with what its addresses
@@ -18,8 +14,177 @@ namespace
     constexpr const char* archiveHosts[] = { "github.com" };
 
     constexpr int maxIdLength = 64;
-    // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-    constexpr const char* tooLargeProblem = "The catalogue is larger than 1 MiB, so Phazite read none of it.";
+
+    // What is wrong with a catalogue or an entry of it, said in English for the catalogue's makers and its tests, which
+    // read Catalogue::problems: no window shows them, so none is a text of the table. An entry's problem names where
+    // in the entry it is (`where`: "its archive for windows-x64") and becomes a sentence in entry().
+    // not user text in the block below: the catalogue's problems, which no window shows (its tests and its makers read them)
+    namespace problem
+    {
+        juce::String tooLarge()
+        {
+            return "The catalogue is larger than 1 MiB, so Phazite read none of it.";
+        }
+        juce::String notJson()
+        {
+            return "The catalogue isn't JSON with a list of entries.";
+        }
+        juce::String notText()
+        {
+            return "The catalogue isn't text.";
+        }
+        juce::String noFile (const juce::File& file)
+        {
+            return "There is no " + file.getFullPathName() + ".";
+        }
+        juce::String unreadable (const juce::File& file)
+        {
+            return "Phazite couldn't read " + file.getFullPathName() + ".";
+        }
+
+        juce::String tooMany()
+        {
+            return "The catalogue has more than " + juce::String (maxCatalogueEntries) + " entries: Phazite read the first of them.";
+        }
+
+        juce::String entry (int place, const juce::String& id, const juce::String& why)
+        {
+            return "Entry " + juce::String (place) + (id.isNotEmpty() ? " (" + id + ")" : juce::String()) + ": " + why + ".";
+        }
+
+        // An entry's own fields.
+        juce::String notAnObject (const juce::String& where)
+        {
+            return where + " isn't an object";
+        }
+        juce::String unknownField (const juce::String& where, const juce::String& field)
+        {
+            return where + " has a field Phazite doesn't know, " + field;
+        }
+        juce::String badId()
+        {
+            return "its id isn't 1 to 64 of lower case letters, digits and '-'";
+        }
+        juce::String idTaken()
+        {
+            return "an entry before it has its id";
+        }
+        juce::String badText (const char* name)
+        {
+            return "its " + juce::String (name) + " isn't a text of 1 to " + juce::String (maxCatalogueText) + " bytes";
+        }
+        juce::String badPage (const char* name)
+        {
+            return "its " + juce::String (name) + " isn't an HTTPS address";
+        }
+        juce::String unknownWord (const char* name)
+        {
+            return "its " + juce::String (name) + " isn't one of the words Phazite knows";
+        }
+        juce::String badLicence()
+        {
+            return "its licence isn't an SPDX identifier";
+        }
+        juce::String linkWithArchive()
+        {
+            return "it is a link, which has no archive";
+        }
+        juce::String noArchive()
+        {
+            return "it has no archive";
+        }
+        juce::String unknownPlatform (const juce::String& name)
+        {
+            return "it has an archive for a platform Phazite doesn't know, " + name;
+        }
+
+        // An archive's.
+        juce::String archive (const juce::String& platform)
+        {
+            return "its archive for " + platform;
+        }
+        juce::String badUrl (const juce::String& where)
+        {
+            return where + ": its url isn't the address of a release's file on GitHub";
+        }
+        juce::String badSize (const juce::String& where)
+        {
+            return where + ": its size isn't a whole number of bytes from 1 to 256 MiB";
+        }
+        juce::String badSha (const juce::String& where)
+        {
+            return where + ": its sha256 isn't 64 lowercase hexadecimal digits";
+        }
+
+        juce::String badPlugins (const juce::String& where)
+        {
+            return where + ": its plugins aren't a list of 1 to " + juce::String (maxCatalogueArchivePlugins) + " paths";
+        }
+
+        juce::String badPluginPath (const juce::String& where)
+        {
+            return where + ": a plug-in's path isn't a path inside it to a .vst3 of a name of its own";
+        }
+        juce::String badLicenceFile (const juce::String& where)
+        {
+            return where + ": its licenceFile isn't a path inside it of a name of its own";
+        }
+        juce::String noPlugin (const juce::String& where)
+        {
+            return where + ": it names no plug-in";
+        }
+        juce::String pluginsInPack (const juce::String& where)
+        {
+            return where + ": it names plug-ins";
+        }
+        juce::String notAPack (const juce::String& where)
+        {
+            return where + ": it names a topFolder, programs or instrumentFolders, which only a sound pack's archive has";
+        }
+
+        // A sound pack's.
+        juce::String packName()
+        {
+            return "its name isn't one a folder can have, as a sound pack's must be";
+        }
+        juce::String packNameTaken()
+        {
+            return "its name is a sound pack's before it, or one of Phazite's own packs', in any case";
+        }
+        juce::String packPlatforms()
+        {
+            return "a sound pack has one archive, for every platform, named \"any\"";
+        }
+        juce::String packSize (const juce::String& where)
+        {
+            return where + ": its size isn't a whole number of bytes from 1 to 700 MiB";
+        }
+        juce::String topFolder (const juce::String& where)
+        {
+            return where + ": its topFolder isn't a path inside it";
+        }
+        juce::String packLicence (const juce::String& where)
+        {
+            return where + ": a sound pack's archive names no licenceFile inside its topFolder";
+        }
+
+        juce::String programs (const juce::String& where)
+        {
+            return where + ": its programs aren't a list of 1 to " + juce::String (maxCataloguePrograms)
+                   + " paths of .sfz files inside its topFolder, each named once";
+        }
+
+        juce::String instrumentFolders (const juce::String& where)
+        {
+            return where + ": its instrumentFolders aren't a list of up to " + juce::String (maxCatalogueInstrumentFolders)
+                   + " paths inside its topFolder, each named once";
+        }
+
+        juce::String programHidden (const juce::String& where)
+        {
+            return where + ": one of its programs is inside one of its instrumentFolders, where the browser never shows it";
+        }
+    } // namespace problem
 
     bool isControl (juce::juce_wchar c)
     {
@@ -69,8 +234,7 @@ namespace
                 known = known || property.name.toString() == name;
 
             if (! known)
-                // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-                return reading.fail (where + " has a field Phazite doesn't know, " + property.name.toString().substring (0, 40));
+                return reading.fail (problem::unknownField (where, property.name.toString().substring (0, 40)));
         }
 
         return true;
@@ -84,8 +248,7 @@ namespace
             return true;
 
         if (! value.isString() || ! isCatalogueText (value.toString(), required))
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail (juce::String ("its ") + name + " isn't a text of 1 to " + juce::String (maxCatalogueText) + " bytes");
+            return reading.fail (problem::badText (name));
 
         into = value.toString();
         return true;
@@ -96,8 +259,7 @@ namespace
         const auto& value = object.getProperty (name);
 
         if (! value.isString() || ! isPageAddress (value.toString()))
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail (juce::String ("its ") + name + " isn't an HTTPS address");
+            return reading.fail (problem::badPage (name));
 
         into = juce::URL (value.toString());
         return true;
@@ -118,8 +280,7 @@ namespace
             }
         }
 
-        // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-        return reading.fail (juce::String ("its ") + name + " isn't one of the words Phazite knows");
+        return reading.fail (problem::unknownWord (name));
     }
 
     // The last part of a path inside an archive: what it is called once installed.
@@ -172,38 +333,36 @@ namespace
             const auto path = top.isString() ? readArchivePath (top.toString()) : std::nullopt;
 
             if (! path.has_value())
-                return reading.fail (said::topFolder (where));
+                return reading.fail (problem::topFolder (where));
 
             archive.topFolder = *path;
         }
 
         if (archive.licenceFile.isEmpty() || ! isWithin (archive.licenceFile, archive.topFolder))
-            return reading.fail (said::packLicence (where));
+            return reading.fail (problem::packLicence (where));
 
         if (! readPaths (object, "programs", 1, maxCataloguePrograms, archive.topFolder, true, archive.programs))
-            return reading.fail (said::programs (where, maxCataloguePrograms));
+            return reading.fail (problem::programs (where));
 
         if (! readPaths (object, "instrumentFolders", 0, maxCatalogueInstrumentFolders, archive.topFolder, false,
                          archive.instrumentFolders))
-            return reading.fail (said::instrumentFolders (where, maxCatalogueInstrumentFolders));
+            return reading.fail (problem::instrumentFolders (where));
 
         for (const auto& program : archive.programs)
             for (const auto& folder : archive.instrumentFolders)
                 if (program.startsWith (folder + "/"))
-                    return reading.fail (said::programHidden (where));
+                    return reading.fail (problem::programHidden (where));
 
         return true;
     }
 
     bool readArchive (const juce::String& platform, const juce::var& value, CatalogueEntry::Kind kind, Reading& reading)
     {
-        // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-        const auto where = "its archive for " + platform;
+        const auto where = problem::archive (platform);
         const auto* object = value.getDynamicObject();
 
         if (object == nullptr)
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail (where + " isn't an object");
+            return reading.fail (problem::notAnObject (where));
 
         if (! hasOnly (*object, { "url", "size", "sha256", "plugins", "licenceFile", "topFolder", "programs", "instrumentFolders" },
                        reading, where))
@@ -215,24 +374,21 @@ namespace
         if (const auto& url = object->getProperty ("url"); url.isString() && isArchiveAddress (url.toString()))
             archive.url = juce::URL (url.toString());
         else
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail (where + ": its url isn't the address of a release's file on GitHub");
+            return reading.fail (problem::badUrl (where));
 
         const auto mostBytes = kind == CatalogueEntry::Kind::sounds ? maxCataloguePackArchive : maxCatalogueArchive;
 
         if (const auto size = readWhole (object->getProperty ("size")); size.has_value() && *size >= 1 && *size <= mostBytes)
             archive.size = *size;
         else if (kind == CatalogueEntry::Kind::sounds)
-            return reading.fail (said::packSize (where));
+            return reading.fail (problem::packSize (where));
         else
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail (where + ": its size isn't a whole number of bytes from 1 to 256 MiB");
+            return reading.fail (problem::badSize (where));
 
         if (const auto& sha = object->getProperty ("sha256"); sha.isString() && isSha256 (sha.toString()))
             archive.sha256 = sha.toString();
         else
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail (where + ": its sha256 isn't 64 lowercase hexadecimal digits");
+            return reading.fail (problem::badSha (where));
 
         juce::StringArray names; // what each path is called once installed, which no two may share (any case)
 
@@ -241,16 +397,14 @@ namespace
             const auto* list = plugins.getArray();
 
             if (list == nullptr || list->isEmpty() || list->size() > maxCatalogueArchivePlugins)
-                // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-                return reading.fail (where + ": its plugins aren't a list of 1 to " + juce::String (maxCatalogueArchivePlugins) + " paths");
+                return reading.fail (problem::badPlugins (where));
 
             for (const auto& each : *list)
             {
                 const auto path = each.isString() ? readArchivePath (each.toString()) : std::nullopt;
 
                 if (! path.has_value() || ! path->endsWithIgnoreCase (".vst3") || names.contains (lastPart (*path), true))
-                    // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-                    return reading.fail (where + ": a plug-in's path isn't a path inside it to a .vst3 of a name of its own");
+                    return reading.fail (problem::badPluginPath (where));
 
                 archive.plugins.add (*path);
                 names.add (lastPart (*path));
@@ -266,23 +420,21 @@ namespace
                 withinPlugin = withinPlugin || (path.has_value() && (*path == plugin || path->startsWith (plugin + "/")));
 
             if (! path.has_value() || withinPlugin || names.contains (lastPart (*path), true))
-                // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-                return reading.fail (where + ": its licenceFile isn't a path inside it of a name of its own");
+                return reading.fail (problem::badLicenceFile (where));
 
             archive.licenceFile = *path;
         }
 
         // A plug-in's archive names what to take; a sound pack's takes the pack, never plug-ins, and says what is in it.
         if ((kind == CatalogueEntry::Kind::plugin) != ! archive.plugins.isEmpty())
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail (where + (kind == CatalogueEntry::Kind::plugin ? ": it names no plug-in" : ": it names plug-ins"));
+            return reading.fail (kind == CatalogueEntry::Kind::plugin ? problem::noPlugin (where) : problem::pluginsInPack (where));
 
         if (kind == CatalogueEntry::Kind::sounds && ! readPack (*object, archive, where, reading))
             return false;
 
         if (kind != CatalogueEntry::Kind::sounds
             && (object->hasProperty ("topFolder") || object->hasProperty ("programs") || object->hasProperty ("instrumentFolders")))
-            return reading.fail (said::notAPack (where));
+            return reading.fail (problem::notAPack (where));
 
         reading.entry.archives.push_back (std::move (archive));
         return true;
@@ -293,16 +445,14 @@ namespace
         const auto* object = value.getDynamicObject();
 
         if (object == nullptr)
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail ("it isn't an object");
+            return reading.fail (problem::notAnObject ("it"));
 
         auto& entry = reading.entry;
 
         if (const auto& id = object->getProperty ("id"); id.isString() && isCatalogueId (id.toString()))
             entry.id = id.toString();
         else
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail ("its id isn't 1 to 64 of lower case letters, digits and '-'");
+            return reading.fail (problem::badId());
 
         if (! hasOnly (
                 *object,
@@ -330,38 +480,34 @@ namespace
         // A sound pack's name is its folder's in Packs: one name, as a part of a path inside an archive is one.
         if (const auto asPath = readArchivePath (entry.name);
             entry.kind == CatalogueEntry::Kind::sounds && (! asPath.has_value() || asPath->containsChar ('/')))
-            return reading.fail (said::packName);
+            return reading.fail (problem::packName());
 
         // An SPDX identifier: letters, digits, '.', '-' and '+'.
         // not user text: the characters it may have
         if (! entry.licence.containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-+"))
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail ("its licence isn't an SPDX identifier");
+            return reading.fail (problem::badLicence());
 
         const auto& archives = object->getProperty ("archives");
 
         if (entry.kind == CatalogueEntry::Kind::link)
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return archives.isVoid() || reading.fail ("it is a link, which has no archive");
+            return archives.isVoid() || reading.fail (problem::linkWithArchive());
 
         const auto* platforms = archives.getDynamicObject();
 
         if (platforms == nullptr || platforms->getProperties().isEmpty())
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            return reading.fail ("it has no archive");
+            return reading.fail (problem::noArchive());
 
         // A sound pack's one archive is for every platform; a plug-in's each for one.
         if (entry.kind == CatalogueEntry::Kind::sounds
             && (platforms->getProperties().size() != 1 || ! platforms->hasProperty (anyPlatform)))
-            return reading.fail (said::packPlatforms);
+            return reading.fail (problem::packPlatforms());
 
         for (const auto& platform : platforms->getProperties())
         {
             const auto name = platform.name.toString();
 
             if (name != windowsPlatform && name != linuxPlatform && entry.kind != CatalogueEntry::Kind::sounds)
-                // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-                return reading.fail ("it has an archive for a platform Phazite doesn't know, " + name.substring (0, 40));
+                return reading.fail (problem::unknownPlatform (name.substring (0, 40)));
 
             if (! readArchive (name, platform.value, entry.kind, reading))
                 return false;
@@ -490,7 +636,7 @@ Catalogue readCatalogue (const juce::String& text)
 
     if (text.getNumBytesAsUTF8() > (size_t) maxCatalogueBytes)
     {
-        catalogue.problems.add (tooLargeProblem);
+        catalogue.problems.add (problem::tooLarge());
         return catalogue;
     }
 
@@ -500,8 +646,7 @@ Catalogue readCatalogue (const juce::String& text)
 
     if (list == nullptr)
     {
-        // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-        catalogue.problems.add ("The catalogue isn't JSON with a list of entries.");
+        catalogue.problems.add (problem::notJson());
         return catalogue;
     }
 
@@ -526,19 +671,15 @@ Catalogue readCatalogue (const juce::String& text)
         Reading reading;
 
         if (readEntry (value, reading) && ! ids.insert (reading.entry.id).second)
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            reading.fail ("an entry before it has its id");
+            reading.fail (problem::idTaken());
         else if (reading.problem.isEmpty() && reading.entry.kind == CatalogueEntry::Kind::sounds
                  && ! packNames.insert (reading.entry.name.toLowerCase()).second)
-            reading.fail (said::packNameTaken);
+            reading.fail (problem::packNameTaken());
 
         if (reading.problem.isNotEmpty())
         {
             ++catalogue.leftOut;
-            // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-            catalogue.problems.add ("Entry " + juce::String (place)
-                                    + (reading.entry.id.isNotEmpty() ? " (" + reading.entry.id + ")" : juce::String()) + ": "
-                                    + reading.problem + ".");
+            catalogue.problems.add (problem::entry (place, reading.entry.id, reading.problem));
             continue;
         }
 
@@ -546,11 +687,7 @@ Catalogue readCatalogue (const juce::String& text)
     }
 
     if (place > maxCatalogueEntries)
-        // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-        catalogue.problems.add ("The catalogue has more than "
-                                + juce::String (maxCatalogueEntries)
-                                // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-                                + " entries: Phazite read the first of them.");
+        catalogue.problems.add (problem::tooMany());
 
     return catalogue;
 }
@@ -558,21 +695,18 @@ Catalogue readCatalogue (const juce::String& text)
 Catalogue readCatalogueFile (const juce::File& file)
 {
     if (! file.existsAsFile())
-        // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-        return { .entries = {}, .leftOut = 0, .problems = { "There is no " + file.getFullPathName() + "." } };
+        return { .entries = {}, .leftOut = 0, .problems = { problem::noFile (file) } };
 
     if (file.getSize() > maxCatalogueBytes)
-        return { .entries = {}, .leftOut = 0, .problems = { juce::String (tooLargeProblem) } };
+        return { .entries = {}, .leftOut = 0, .problems = { problem::tooLarge() } };
 
     juce::MemoryBlock bytes;
 
     if (! file.loadFileAsData (bytes))
-        // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-        return { .entries = {}, .leftOut = 0, .problems = { "Phazite couldn't read " + file.getFullPathName() + "." } };
+        return { .entries = {}, .leftOut = 0, .problems = { problem::unreadable (file) } };
 
     if (! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (bytes.getData()), (int) bytes.getSize()))
-        // not user text: the catalogue's problems, which no window shows (its tests and its makers read them)
-        return { .entries = {}, .leftOut = 0, .problems = { "The catalogue isn't text." } };
+        return { .entries = {}, .leftOut = 0, .problems = { problem::notText() } };
 
     return readCatalogue (bytes.toString());
 }

@@ -8,6 +8,7 @@
 
 #include <cmath>
 
+#include <PhaziteText/ui-audioclip.h>
 #include <PhaziteText/ui-browser.h>
 #include <PhaziteText/units.h>
 
@@ -31,9 +32,10 @@ namespace
     juce::String describeFormat (double sampleRate, int bits, int channels)
     {
         namespace said = words::soundView;
-        const auto layout = channels == 1   ? juce::String (said::layouts::mono)
-                            : channels == 2 ? juce::String (said::layouts::stereo)
-                                            : juce::String (said::layouts::many (channels));
+        namespace layouts = ::phazite::text::ui::audioclip::audioClipEditor::channels; // the audio clip editor's
+        const auto layout = channels == 1   ? juce::String (layouts::mono)
+                            : channels == 2 ? juce::String (layouts::stereo)
+                                            : juce::String (layouts::many (channels));
         return bits > 0 ? juce::String (said::format::withBits (formatSampleRate (sampleRate), bits, layout))
                         : juce::String (said::format::plain (formatSampleRate (sampleRate), layout));
     }

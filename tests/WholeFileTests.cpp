@@ -136,7 +136,7 @@ TEST_CASE ("A file is copied whole, a piece at a time, with its time of change; 
     const juce::ScopeGuard noHook { [] { phazite::setFileCopyPieceHook (nullptr); } };
     const auto result = phazite::copyWholeFile (from, stopped, [&asked] { return ++asked > 1; });
     CHECK (result.failed());
-    CHECK (result.getErrorMessage().contains ("cancelled"));
+    CHECK (result.getErrorMessage().contains ("canceled"));
     CHECK (asked == 2);
     CHECK (writtenWhenStopped > 0);
     CHECK (writtenWhenStopped < (juce::int64) bytes.getSize());

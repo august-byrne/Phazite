@@ -158,6 +158,17 @@ TEST_CASE ("A table text beyond ASCII in a device's description reads whole wher
     CHECK (phazite::toString (words::accented.view()) == shown);
 }
 
+TEST_CASE ("Whole texts are shown as paragraphs, a blank line between, whatever each ends in; an empty one is left out")
+{
+    using phazite::text::joinParagraphs;
+    CHECK (asString (joinParagraphs ({ juce::String ("Permission denied"), juce::String ("Save it elsewhere?") }))
+           == "Permission denied\n\nSave it elsewhere?");
+    CHECK (asString (joinParagraphs ({ juce::String ("It failed."), juce::String(), juce::String ("Try again?") }))
+           == "It failed.\n\nTry again?");
+    CHECK (asString (joinParagraphs ({ juce::String(), words::plain })) == "Plain");
+    CHECK (asString (joinParagraphs (std::initializer_list<phazite::text::Part> {})) == "");
+}
+
 TEST_CASE ("A list is joined with the table's words, whatever holds its items")
 {
     CHECK (asString (joinList (std::initializer_list<phazite::text::Part> {})) == "");

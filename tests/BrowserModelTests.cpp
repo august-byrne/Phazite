@@ -199,9 +199,8 @@ TEST_CASE ("Each place holds its items, or says what it is for while it holds no
     // The instruments are Phazite's own until a scan finds plug-ins, and say so.
     const auto instruments = model.getContents (libraries.find (Kind::instruments));
     CHECK (getNames (instruments.items).contains ("Synth"));
-    CHECK (
-        instruments.messages
-        == juce::StringArray { "Your plug-ins show here once Scan for Plug-ins, in the gear's menu at the bottom left, has found them" });
+    CHECK (instruments.messages.isEmpty());
+    CHECK (instruments.findsNoPlugins);
 
     // Instruments and effects end with the row that opens the catalogue's free plug-ins; other places don't.
     CHECK (instruments.offersPlugins);

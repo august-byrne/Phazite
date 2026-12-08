@@ -19,6 +19,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
+#include <optional>
 
 namespace phazite
 {
@@ -87,11 +88,18 @@ public:
     // calls back with the answer; untitled if the project was never saved. Unset, a dialog asks; tests answer themselves.
     std::function<void (const juce::File& projectFile, bool untitled, std::function<void (bool restore)>)> askToRestore;
 
+    // The copies of a project file that won't open that still read: its newest backup, by when it was saved, and its
+    // branch's last commit, by its name; either or both.
+    struct Copies
+    {
+        std::optional<juce::Time> backup {};
+        std::optional<juce::String> version {};
+    };
+
     // For a project file that won't open: asks whether to open its newest backup that reads, or its branch's last commit,
-    // each described ("the backup of 9 Nov 2026 14:02", empty where there is none), and calls back with the answer: 1 for the
-    // backup, 2 for the commit, 0 for neither. Unset, a dialog asks; tests answer themselves.
-    std::function<void (const juce::String& error, const juce::String& backup, const juce::String& commit, std::function<void (int)>)>
-        askWhichCopy;
+    // and calls back with the answer: 1 for the backup, 2 for the commit, 0 for neither. Unset, a dialog asks; tests answer
+    // themselves.
+    std::function<void (const juce::String& error, const Copies&, std::function<void (int)>)> askWhichCopy;
 
     // After Phazite didn't close properly (a crash, perhaps in a plug-in of the project that was open), asks how to open that
     // project (docs/archive/performance-audit.md, R2): as usual, with its plug-ins off, or not, starting a new one. Unset, a dialog
@@ -144,6 +152,11 @@ public:
 
     // The name the save dialog suggests: the project's own, or with " 2" and so on if a project has it in the folder.
     static juce::String suggestName (const juce::File& folder, const juce::String& name);
+
+    // What the dialogs after a failure say: why it failed, then a paragraph of its own with what is asked (a save that
+    // failed: save elsewhere, or close without the changes; a file that won't open: the copies that still read).
+    static juce::String describeFailedSave (const juce::String& error, const juce::String& project);
+    static juce::String describeCopies (const juce::String& error, const Copies&);
 
     // Where Export Song puts the song unless another file is chosen: the project's Renders folder, or, while it is
     // untitled, Exports next to the projects folder (the untitled project's own folder goes when it closes).
@@ -253,7 +266,8 @@ private:
     void offerCopies (const juce::File&, const juce::String& error, const juce::File& backupFile, const std::optional<SongState>& backup,
                       const std::optional<SongState>& commit, const juce::String& commitName, const Ticket&);
     void couldNotOpen (const juce::File&, const juce::String& error);
-    void askWhichCopyToOpen (const juce::String& error, const juce::String& backup, const juce::String& commit, std::function<void (int)>);
+    void askWhichCopyToOpen (const juce::String& error, const Copies&, std::function<void (int)>);
+
     void askHowToOpenAfterCrash (const juce::File&, std::function<void (AfterCrash)>);
     // Asks how to open the project that was open in the crash, then does it: open opens it (with the plug-ins off, if so
     // chosen: SessionState::openNextWithoutPlugins()), or a new project starts.
