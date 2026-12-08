@@ -329,6 +329,31 @@ TEST_CASE ("An item's row says what it is and what it does, and the line under t
     CHECK (phazite::BrowserModel::getPreviewStatus (true, previewer) == juce::String ("Click a sound to hear it, drag it into the song"));
 }
 
+TEST_CASE ("A sound's tags are asked, never read as the words a row shows")
+{
+    // A loop and its tempo, by what the library tagged; its key and tempo in one line.
+    phazite::LibraryItem loop { .kind = phazite::LibraryItem::Kind::sound, .name = "Break", .tags = { "Loop", "120 BPM" } };
+    loop.key = phazite::SoundKey { 9, phazite::SoundKey::Mode::minor };
+    CHECK (phazite::isLoop (loop));
+    CHECK (phazite::getTempo (loop) == 120);
+    CHECK (phazite::BrowserModel::getDetail (loop) == juce::String::fromUTF8 ("Am \xc2\xb7 120 BPM"));
+
+    const phazite::LibraryItem oneShot { .kind = phazite::LibraryItem::Kind::sound, .name = "Kick", .tags = { "Kick", "One-shot" } };
+    CHECK_FALSE (phazite::isLoop (oneShot));
+    CHECK_FALSE (phazite::getTempo (oneShot).has_value());
+
+    // The Type filter's tags, each with the name it shows; a tag that names no type, as it is.
+    CHECK (phazite::Library::getSoundTypes().contains (phazite::Library::loopTag));
+    CHECK (phazite::Library::describeSoundType ("Kick") == juce::String ("Kick"));
+    CHECK (phazite::Library::describeSoundType (phazite::Library::loopTag) == juce::String ("Loop"));
+    CHECK (phazite::Library::describeSoundType ("Lead Vocal") == juce::String ("Lead Vocal"));
+
+    // A place's key holds an ID of its kind, never the name its row shows (the tree's saved openness keeps it).
+    const auto containers = phazite::BrowserPlace::make (Kind::containers);
+    CHECK (containers.name == juce::String ("Container"));
+    CHECK (containers.getKey() == juce::String ((int) Kind::containers) + ":Container:");
+}
+
 TEST_CASE ("An SFZ file in a folder of the user's lists as an instrument, which search and Instruments find, filters and Effects "
            "don't, and nothing previews")
 {

@@ -60,7 +60,7 @@ namespace
         switch (filter)
         {
             case Filter::type:
-                return filters.type;
+                return Library::describeSoundType (filters.type); // the type is a tag: its name from the table
             case Filter::loops:
                 return filters.loops.has_value()
                            ? juce::String (*filters.loops ? words::filterBar::loopValues::loops : words::filterBar::loopValues::oneShots)
@@ -297,7 +297,7 @@ juce::PopupMenu FilterBar::getMenu (Filter filter, const FilterOptions& options)
             {
                 auto chosen = filters;
                 chosen.type = type;
-                add (type, count, type == filters.type, chosen);
+                add (Library::describeSoundType (type), count, type == filters.type, chosen);
             }
 
             break;

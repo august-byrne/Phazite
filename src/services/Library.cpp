@@ -11,6 +11,8 @@
 
 #include <juce_cryptography/juce_cryptography.h>
 
+#include <PhaziteText/services.h>
+
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -26,9 +28,35 @@
 
 namespace phazite
 {
+namespace soundTypes = ::phazite::text::services::soundTypes;
+
 namespace
 {
-    constexpr const char* devicePrefix = "device:";
+    constexpr const char* devicePrefix = "device:"; // not user text: the start of a device's key in favorites and collections
+
+    // Tags (LibraryItem::tags) besides a sound's type and Library::loopTag: what search matches, the filters compare and the
+    // kept index saves, never shown as they are.
+    constexpr const char* oneShotTag = "One-shot";      // not user text: a tag
+    constexpr const char* presetTag = "Preset";         // not user text: a tag
+    constexpr const char* instrumentTag = "Instrument"; // not user text: a tag
+    constexpr const char* effectTag = "Effect";         // not user text: a tag
+
+    // A preset's tag after presetTag: what it holds, a track or a container, or else its device's name.
+    juce::String getPresetTag (const PresetInfo& preset)
+    {
+        switch (preset.kind)
+        {
+            case PresetKind::track:
+                return "Track"; // not user text: a tag
+            case PresetKind::container:
+                return "Container"; // not user text: a tag
+            case PresetKind::device:
+                break;
+        }
+
+        return preset.device;
+    }
+
     constexpr int startBytes = 64 * 1024; // what a set knows a file by, besides its size
     constexpr int mostCandidates = 32;    // files of a member's size looked into in its folder, and in the index, to find it again
 
@@ -81,9 +109,12 @@ namespace
         return tokens;
     }
 
+    // A type's tag, which search matches, the filters compare and the kept index saves; beside it, its name as the browser
+    // shows it; and the words that make a sound one.
     struct TagWords
     {
         const char* tag;
+        text::Text shown;
         juce::StringArray words;
     };
 
@@ -92,20 +123,28 @@ namespace
     const std::vector<TagWords>& getTagWords()
     {
         static const std::vector<TagWords> tagWords {
-            { "Kick", { "kick", "kik", "bd", "bassdrum" } },
-            { "Snare", { "snare", "snr", "sd" } },
-            { "Clap", { "clap", "handclap" } },
-            { "Hat", { "hat", "hihat", "hh", "hho", "hhc" } },
-            { "Cymbal", { "cymbal", "crash", "ride", "china", "splash" } },
-            { "Tom", { "tom", "floortom" } },
+            { "Kick", text::services::soundTypes::kick, { "kick", "kik", "bd", "bassdrum" } },
+            { "Snare", text::services::soundTypes::snare, { "snare", "snr", "sd" } },
+            { "Clap", text::services::soundTypes::clap, { "clap", "handclap" } },
+            { "Hat", text::services::soundTypes::hat, { "hat", "hihat", "hh", "hho", "hhc" } },
+            { "Cymbal", text::services::soundTypes::cymbal, { "cymbal", "crash", "ride", "china", "splash" } },
+            { "Tom", text::services::soundTypes::tom, { "tom", "floortom" } },
+            // not user text: a tag, beside its shown name
             { "Percussion",
+              text::services::soundTypes::percussion,
               { "perc",    "percussion", "shaker", "shake",     "tamb",     "tambourine", "conga",  "bongo",   "cowbell", "rim",
                 "rimshot", "snap",       "clave",  "woodblock", "triangle", "guiro",      "cabasa", "timbale", "agogo",   "tabla" } },
-            { "Bass", { "bass", "sub", "reese" } }, // and "808" alone (getSoundTags())
-            { "FX", { "fx", "sfx", "riser", "uplifter", "downlifter", "impact", "sweep", "whoosh", "swoosh", "noise", "transition" } },
-            { "Foley", { "foley", "footstep", "paper", "cloth", "glass", "metal", "wood", "door" } },
-            { "Vocal", { "vocal", "vox", "voice", "choir", "acapella", "adlib", "chant" } },
-            { "Synth", { "synth", "lead", "pad", "chord", "keys", "piano", "pluck", "arp", "bell", "organ", "stab" } },
+            { "Bass", text::services::soundTypes::bass, { "bass", "sub", "reese" } }, // and "808" alone (getSoundTags())
+            // not user text: a tag, beside its shown name
+            { "FX",
+              text::services::soundTypes::fx,
+              { "fx", "sfx", "riser", "uplifter", "downlifter", "impact", "sweep", "whoosh", "swoosh", "noise", "transition" } },
+            { "Foley", text::services::soundTypes::foley, { "foley", "footstep", "paper", "cloth", "glass", "metal", "wood", "door" } },
+            { "Vocal", text::services::soundTypes::vocal, { "vocal", "vox", "voice", "choir", "acapella", "adlib", "chant" } },
+            // not user text: a tag, beside its shown name
+            { "Synth",
+              text::services::soundTypes::synth,
+              { "synth", "lead", "pad", "chord", "keys", "piano", "pluck", "arp", "bell", "organ", "stab" } },
         };
 
         return tagWords;
@@ -770,10 +809,10 @@ namespace
             isLoop = false;
         }
 
-        tags.add (isLoop ? "Loop" : "One-shot");
+        tags.add (isLoop ? Library::loopTag : oneShotTag);
 
         if (tempo.has_value())
-            tags.add (juce::String (juce::roundToInt (*tempo)) + " BPM");
+            tags.add (juce::String (juce::roundToInt (*tempo)) + " BPM"); // not user text: a tag (getTempo() reads it back)
 
         // Its key: its name's, a folder's with minor or major, or its loop data's.
         description.key = getKeyFromName (name);
@@ -1045,10 +1084,8 @@ namespace
         item.file = file;
         item.name = file.getFileNameWithoutExtension();
         item.preset = std::move (info);
-        item.tags.add ("Preset");
-        item.tags.add (item.preset->kind == PresetKind::track       ? juce::String ("Track")
-                       : item.preset->kind == PresetKind::container ? juce::String ("Container")
-                                                                    : item.preset->device);
+        item.tags.add (presetTag);
+        item.tags.add (getPresetTag (*item.preset));
         return item;
     }
 
@@ -2318,12 +2355,10 @@ LibraryItem Library::makeItemOf (const juce::File& file, const juce::File& root,
         item.name = file.getFileNameWithoutExtension();
         noteFileQuery();
         item.preset = readPresetInfo (file);
-        item.tags.add ("Preset");
+        item.tags.add (presetTag);
 
         if (item.preset.has_value())
-            item.tags.add (item.preset->kind == PresetKind::track       ? juce::String ("Track")
-                           : item.preset->kind == PresetKind::container ? juce::String ("Container")
-                                                                        : item.preset->device);
+            item.tags.add (getPresetTag (*item.preset));
 
         return item;
     }
@@ -2333,7 +2368,7 @@ LibraryItem Library::makeItemOf (const juce::File& file, const juce::File& root,
     {
         item.kind = LibraryItem::Kind::instrumentFile;
         item.name = file.getFileNameWithoutExtension();
-        item.tags.add ("Instrument");
+        item.tags.add (instrumentTag);
         return item;
     }
 
@@ -4154,7 +4189,7 @@ std::vector<LibraryItem> Library::listDevices (LibraryItem::Kind kind) const
         item.kind = kind;
         item.name = type.name;
         item.device = type;
-        item.tags = { type.isInstrument ? "Instrument" : "Effect" };
+        item.tags = { type.isInstrument ? instrumentTag : effectTag };
 
         if (type.description.manufacturerName.isNotEmpty())
             item.tags.add (type.description.manufacturerName);
@@ -4467,8 +4502,20 @@ juce::StringArray Library::getSoundTypes()
     for (const auto& family : getTagWords())
         types.add (family.tag);
 
-    types.add ("Loop");
+    types.add (loopTag);
     return types;
+}
+
+juce::String Library::describeSoundType (const juce::String& type)
+{
+    if (type == loopTag)
+        return soundTypes::loop;
+
+    for (const auto& family : getTagWords())
+        if (type == family.tag)
+            return family.shown;
+
+    return type;
 }
 
 std::shared_ptr<Library::WalkState> Library::findLiveWalk() const
@@ -4614,6 +4661,7 @@ void Library::startWalk()
     {
         ++walksUnderWay;
 
+        // not user text: a thread's name
         if (! runLeftBehind ("Phazite library kept index",
                              [walk]
                              {
@@ -4625,6 +4673,7 @@ void Library::startWalk()
 
     ++walksUnderWay;
 
+    // not user text: a thread's name
     const auto started = runLeftBehind ("Phazite library index",
                                         [walk]
                                         {

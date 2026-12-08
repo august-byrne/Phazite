@@ -45,6 +45,6 @@ model-juce-trees               0
 
 # The text a user reads is in the strings table (resources/strings/en, src/text/README.md): the string literals in src/
 # (but the gallery) that the rule takes for user text, the text left to move. Each piece of roadmap A4 lowers it, to 0.
-user-text                       254
+user-text                         0
 # A juce::String made from a std::string_view's data() reads its bytes as ASCII: phazite::toString (src/model/base/Utf8.h) reads UTF-8.
 utf8-views                     0

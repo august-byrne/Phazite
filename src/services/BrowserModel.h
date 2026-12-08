@@ -38,13 +38,16 @@ struct BrowserPlace
     };
 
     Kind kind = Kind::favorites;
-    juce::String name; // as its row shows it; for a collection, its name
+    juce::String name; // as its row shows it, from the strings table (make()); a folder's or a collection's own name
     juce::File folder; // Phazite Sounds', the user's folder, or the user's presets' folder that holds its presets (Other
                        // Presets': the user's presets' folder itself)
     int count = -1;    // how many of its sounds have the filters' values; else -1
 
     juce::String getTooltip() const;
-    juce::String getKey() const; // the same for the same place each time the browser lists it
+    juce::String getKey() const; // the same for the same place each time the browser lists it, whatever its shown name
+
+    // A place that isn't a folder or a collection, by its kind alone, with its name from the strings table.
+    static BrowserPlace make (Kind, juce::File = {});
     bool holdsItems() const { return kind != Kind::addFolder && kind != Kind::newCollection; }
 };
 
@@ -118,10 +121,13 @@ struct FilterOptions
 
 // What the browser says while what it shows can still grow as the library reads its sounds: a search that finds nothing
 // yet, and the filters that loop data set (Loop, Tempo and Key) while those are still being read.
-inline constexpr const char* stillLookingText = "Still looking through your sounds...";
+// From the strings table, once (its text is in BrowserModel.cpp, which includes the table's header).
+extern const juce::String stillLookingText;
 
-// A sound's tempo, from its tags ("120 BPM"); none for one whose tags give none.
+// A sound's tempo, from its tags ("120 BPM"); none for one whose tags give none. And whether it is a loop, by its tags
+// (Library::loopTag). What the browser and the sound's view ask, never reading a tag's words themselves.
 std::optional<int> getTempo (const LibraryItem&);
+bool isLoop (const LibraryItem&);
 
 //==============================================================================
 class BrowserModel

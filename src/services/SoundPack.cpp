@@ -248,8 +248,7 @@ struct SoundPack::Job : public juce::Thread
         if (file != juce::File())
             return owner.isRelease (file, shouldStop)
                        ? owner.install (file, shouldStop)
-                       : juce::Result::fail (file.getFileName() + " isn't " + owner.getTitle() + ". Download " + pinned.zip.getFileName()
-                                             + " from its page, and install that file.");
+                       : juce::Result::fail (words::packFiles::notThePack (file.getFileName(), owner.getTitle(), pinned.zip.getFileName()));
 
         // Never more than the release, whatever the server sends; byte for byte the release, or nothing.
         auto got = download.fetch (pinned.zip, work.getChildFile (pinned.name + ".zip"),
@@ -268,7 +267,7 @@ struct SoundPack::Job : public juce::Thread
         else if (got.size != pinned.size)
             result = juce::Result::fail (words::downloads::stoppedEarly);
         else if (got.sha256 != pinned.sha256)
-            result = juce::Result::fail ("The download was damaged. Try again.");
+            result = juce::Result::fail (words::downloads::damaged);
         else
             result = owner.install (got.file->getFile(), shouldStop);
 
@@ -286,7 +285,7 @@ struct SoundPack::Job : public juce::Thread
             case Download::Problem::noFile:
                 return words::downloads::noFile (got.address.getLocalFile().getFullPathName());
             case Download::Problem::notHttps:
-                return "Phazite downloads over HTTPS only, and " + got.address.toString (false) + " isn't.";
+                return words::downloads::httpsOnly (got.address.toString (false));
             case Download::Problem::noConnection:
                 return words::downloads::noConnection (domain);
             case Download::Problem::refusedRedirect:
@@ -294,7 +293,7 @@ struct SoundPack::Job : public juce::Thread
             case Download::Problem::badStatus:
                 return words::soundPacks::answered (domain, got.status, owner.release.name);
             case Download::Problem::tooLarge:
-                return "The download was larger than " + owner.getTitle() + ", so Phazite stopped it.";
+                return words::downloads::largerThan (owner.getTitle());
             case Download::Problem::cannotWrite:
                 return words::downloads::cannotWrite (owner.packs.getFullPathName());
             case Download::Problem::none:
@@ -809,7 +808,7 @@ juce::Result SoundPack::install (const juce::File& zip, const std::function<bool
     if (unpacked.failed())
     {
         staging.deleteRecursively();
-        return juce::Result::fail ("Phazite couldn't unpack " + release.name + ": " + unpacked.getErrorMessage());
+        return juce::Result::fail (words::unpack::couldntUnpack (release.name, unpacked.getErrorMessage()));
     }
 
     if (! writeRecord (staging, makeRecord (release)))
@@ -843,7 +842,7 @@ juce::Result SoundPack::install (const juce::File& zip, const std::function<bool
             old.moveFileTo (target);
 
         staging.deleteRecursively();
-        return juce::Result::fail ("Phazite couldn't put " + release.name + " in " + packs.getFullPathName() + ".");
+        return juce::Result::fail (words::downloads::couldntPut (release.name, packs.getFullPathName()));
     }
 
     // What was there is sent to the recycle bin (Phazite deletes none of it itself); where the bin refuses, it stays whole in

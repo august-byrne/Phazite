@@ -531,6 +531,13 @@ public:
 
     static juce::StringArray getSoundTypes(); // the types getSoundTags() gives, then "Loop"
 
+    // A type's name as the browser shows it ("Kick"), from the strings table: a type is a tag, which search matches, the
+    // filters compare and the kept index saves, so it is never a shown text itself. A tag that names no type, as it is.
+    static juce::String describeSoundType (const juce::String& type);
+
+    // The tag of a loop, which the browser finds loops by (BrowserModel.h: isLoop()).
+    static constexpr const char* loopTag = "Loop"; // not user text: a tag, which the kept index saves (describeSoundType())
+
     //==============================================================================
     // Favorites and collections (docs/design.md, section 11): sets of sounds, presets, folders and devices, kept by file: a
     // file renamed or moved stays in them, found again by its size and what its start holds, on the index's thread as the

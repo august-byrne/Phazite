@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SoundView.h"
-#include "model/base/Json.h"
 #include "model/base/Numbers.h"
 #include "model/engine/AudioFiles.h"
+#include "services/BrowserModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -36,16 +36,6 @@ namespace
                                             : juce::String (said::layouts::many (channels));
         return bits > 0 ? juce::String (said::format::withBits (formatSampleRate (sampleRate), bits, layout))
                         : juce::String (said::format::plain (formatSampleRate (sampleRate), layout));
-    }
-
-    // A loop's tempo from its tags ("120 BPM"), as the library found it in its name.
-    std::optional<double> getTaggedTempo (const LibraryItem& item)
-    {
-        for (const auto& tag : item.tags)
-            if (tag.endsWith (" BPM"))
-                return readDouble (tag.upToFirstOccurrenceOf (" ", false, false));
-
-        return {};
     }
 
     // How long a loop lasts at its tempo: whole bars of four beats, or else beats.
@@ -97,13 +87,14 @@ void SoundView::show (const std::optional<LibraryItem>& item)
         const auto seconds = (double) reader->lengthInSamples / reader->sampleRate;
         juce::StringArray parts;
 
-        if (item->tags.contains ("Loop"))
+        // A loop, and its tempo, as the library found them (its tags, which the browser's model reads).
+        if (isLoop (*item))
         {
             parts.add (words::soundView::texts::loop);
 
-            if (const auto tempo = getTaggedTempo (*item); tempo.has_value() && *tempo > 0.0)
+            if (const auto tempo = getTempo (*item); tempo.has_value() && *tempo > 0)
             {
-                parts.add (units::tempo (juce::roundToInt (*tempo)));
+                parts.add (units::tempo (*tempo));
                 parts.add (describeBeats (seconds * *tempo / 60.0));
             }
         }

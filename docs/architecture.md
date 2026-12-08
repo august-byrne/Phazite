@@ -151,7 +151,7 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   the build makes into a header an area (`cmake/Strings.cmake`), so that a writer changes a text in one place, a sentence
   is whole for a translator, and a second language could be laid over the English later without a call site changing.
   Names saved in files, IDs, keys and logs stay literals: a word both shown and saved is two things, a text where it
-  shows and a literal where it is saved. `tools/check-architecture.sh`'s `user-text` rule counts the literals left.
+  shows and a literal where it is saved. `tools/check-architecture.sh`'s `user-text` rule counts a text left as a literal: none.
 - **Settings go through `phazite::Settings`**, which lists every key once, with its default.
 - **Colours, sizes, corner radii and fonts come from the design tokens**, so that a theme, or a designer, can change
   them in one place. The tokens are data (`resources/design/*.tokens.json`, in the Design Tokens Community Group's

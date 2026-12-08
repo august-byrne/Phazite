@@ -94,8 +94,8 @@ Threads share data only through lock-free FIFOs and `std::atomic` values. Phazit
 
 Every text a user reads (a label, a title, a tooltip, a menu item, a message, a command's name, description and
 synonyms, an undo step's name, a device's, a parameter's or a choice's name, a unit's word) is in the strings table,
-`resources/strings/en/<area>.json`, never a literal in C++ (the text not moved there yet, roadmap A4, is what
-`sh tools/check-architecture.sh --list user-text` lists). [resources/strings/README.md](resources/strings/README.md)
+`resources/strings/en/<area>.json`, never a literal in C++ (`sh tools/check-architecture.sh --list user-text` lists
+one that is, and its budget is 0). [resources/strings/README.md](resources/strings/README.md)
 gives the format (i18next's JSON: nested keys in camelCase, `{{name}}` for a part, `_one` and `_other` for a plural,
 `_note` for a note to the writer) and what the build refuses; [src/text/README.md](src/text/README.md) how the code reads
 it. To add one:

@@ -3,6 +3,8 @@
 #include "model/base/Numbers.h"
 #include "model/presets/PresetModel.h"
 
+#include <PhaziteText/services.h>
+#include <PhaziteText/units.h>
 #include <algorithm>
 #include <iterator>
 #include <map>
@@ -10,8 +12,49 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::services::browser;
+namespace units = ::phazite::text::units;
+
+const juce::String stillLookingText { words::lines::stillLooking };
+
 namespace
 {
+    // Where the containers' presets are kept, as model/presets/Presets.cpp names it.
+    constexpr const char* containersFolder = "Containers"; // not user text: a folder's name on the disk
+
+    // The places that aren't the user's own (a folder, a collection): the ID their key holds, which the tree's openness
+    // saves (Settings::browserOpenness), beside the name their row shows.
+    struct PlaceName
+    {
+        BrowserPlace::Kind kind;
+        const char* id;
+        text::Text shown;
+    };
+
+    constexpr PlaceName placeNames[] {
+        { BrowserPlace::Kind::favorites, "Favorites", words::places::favorites },
+        { BrowserPlace::Kind::recent, "Recent", words::places::recent },
+        { BrowserPlace::Kind::collections, "Collections", words::places::collections },
+        { BrowserPlace::Kind::sounds, "Sounds", words::places::sounds },
+        { BrowserPlace::Kind::instruments, "Instruments", words::places::instruments },
+        { BrowserPlace::Kind::effects, "Effects", words::places::effects },
+        { BrowserPlace::Kind::trackPresets, "Track Presets", words::places::trackPresets },
+        { BrowserPlace::Kind::otherPresets, "Other Presets", words::places::otherPresets },
+        { BrowserPlace::Kind::addFolder, "Add Folder...", words::places::addFolder },
+        { BrowserPlace::Kind::newCollection, "New Collection...", words::places::newCollection },
+        { BrowserPlace::Kind::containers, "Container", words::places::containers },
+        { BrowserPlace::Kind::instrumentContainers, "Instrument Container", words::places::instrumentContainers },
+    };
+
+    const PlaceName* findPlaceName (BrowserPlace::Kind kind)
+    {
+        for (const auto& each : placeNames)
+            if (each.kind == kind)
+                return &each;
+
+        return nullptr;
+    }
+
     bool isSoundOrMidi (const LibraryItem& item)
     {
         return item.kind == LibraryItem::Kind::sound || item.kind == LibraryItem::Kind::midi;
@@ -23,7 +66,7 @@ namespace
         static const auto types = []
         {
             auto all = Library::getSoundTypes();
-            all.removeString ("Loop");
+            all.removeString (Library::loopTag);
             return all;
         }();
 
@@ -34,11 +77,6 @@ namespace
                 found.add (tag);
 
         return found;
-    }
-
-    bool isLoop (const LibraryItem& item)
-    {
-        return item.tags.contains ("Loop");
     }
 
     const auto byName = isListedBefore; // by name, then by path: ties always in the same order
@@ -62,6 +100,11 @@ std::optional<int> getTempo (const LibraryItem& item)
     return std::nullopt;
 }
 
+bool isLoop (const LibraryItem& item)
+{
+    return item.tags.contains (Library::loopTag);
+}
+
 bool BrowserFilters::accepts (const LibraryItem& item) const
 {
     if (isEmpty())
@@ -77,36 +120,33 @@ juce::String BrowserPlace::getTooltip() const
     switch (kind)
     {
         case Kind::favorites:
-            return "What you starred: click the star next to a sound or device, or right-click it";
+            return words::placeTips::favorites;
         case Kind::recent:
-            return "What you put into the song lately, newest first";
+            return words::placeTips::recent;
         case Kind::sounds:
-            return "Free sounds to start with: drums, loops, effects and foley, all public domain (CC0)";
+            return words::placeTips::sounds;
         case Kind::instruments:
-            return "Instruments turn a track's notes into sound. Open one to see its presets";
+            return words::placeTips::instruments;
         case Kind::effects:
-            return "Effects change the sound of a track. Open one to see its presets";
+            return words::placeTips::effects;
         case Kind::trackPresets:
-            return "Your track presets: a track's devices, mix and modulators, saved to make a new track with them. Drag a track "
-                   "into the browser to save one";
+            return words::placeTips::trackPresets;
         case Kind::containers:
-            return "Your presets of containers of effects, each with its devices and macros";
+            return words::placeTips::containers;
         case Kind::instrumentContainers:
-            return "Your presets of instrument containers, each with its devices and macros";
+            return words::placeTips::instrumentContainers;
         case Kind::otherPresets:
-            return "Your presets of no device listed here: those at the top of " + folder.getFullPathName()
-                   + ", and the folders of plug-ins not scanned or no longer installed (once scanned, a plug-in's show under it)";
+            return words::placeTips::otherPresets (folder.getFullPathName());
         case Kind::folder:
             return folder.getFullPathName();
         case Kind::addFolder:
-            return "Adds a folder of your own sounds to the browser";
+            return words::placeTips::addFolder;
         case Kind::collections:
-            return "Your own sets of sounds, presets and devices: right-click one to add it to a collection. A sound you rename "
-                   "or move stays in its collections";
+            return words::placeTips::collections;
         case Kind::collection:
-            return "Your collection " + name + ": right-click it to rename or delete it";
+            return words::placeTips::collection (name);
         case Kind::newCollection:
-            return "Makes a collection, to keep sounds, presets and devices in";
+            return words::placeTips::newCollection;
     }
 
     return {};
@@ -114,7 +154,16 @@ juce::String BrowserPlace::getTooltip() const
 
 juce::String BrowserPlace::getKey() const
 {
-    return juce::String ((int) kind) + ":" + name + ":" + folder.getFullPathName();
+    // A folder's and a collection's own name; the others' ID, never the name their row shows.
+    const auto* named = findPlaceName (kind);
+    return juce::String ((int) kind) + ":" + (named != nullptr ? juce::String (named->id) : name) + ":" + folder.getFullPathName();
+}
+
+BrowserPlace BrowserPlace::make (Kind kind, juce::File folder)
+{
+    const auto* named = findPlaceName (kind);
+    jassert (named != nullptr); // a folder and a collection have names of their own
+    return { kind, named != nullptr ? juce::String (named->shown) : juce::String(), std::move (folder) };
 }
 
 //==============================================================================
@@ -128,22 +177,23 @@ std::vector<BrowserPlace> BrowserModel::getPlaces (const BrowserFilters& filters
 {
     using Kind = BrowserPlace::Kind;
     const auto presets = library.getPresetsFolder();
-    std::vector<BrowserPlace> places { { Kind::favorites, "Favorites", {} },
-                                       { Kind::recent, "Recent", {} },
-                                       { Kind::collections, "Collections", {} },
-                                       { Kind::sounds, "Sounds", library.getFactorySounds() },
-                                       { Kind::instruments, "Instruments", {} },
-                                       { Kind::effects, "Effects", {} },
-                                       { Kind::trackPresets, "Track Presets",
-                                         presets != juce::File() ? presets.getChildFile (trackPresetsFolder) : juce::File() } };
+    std::vector<BrowserPlace> places {
+        BrowserPlace::make (Kind::favorites),
+        BrowserPlace::make (Kind::recent),
+        BrowserPlace::make (Kind::collections),
+        BrowserPlace::make (Kind::sounds, library.getFactorySounds()),
+        BrowserPlace::make (Kind::instruments),
+        BrowserPlace::make (Kind::effects),
+        BrowserPlace::make (Kind::trackPresets, presets != juce::File() ? presets.getChildFile (trackPresetsFolder) : juce::File())
+    };
 
     if (hasOtherPresets())
-        places.push_back ({ Kind::otherPresets, "Other Presets", presets });
+        places.push_back (BrowserPlace::make (Kind::otherPresets, presets));
 
     for (const auto& folder : library.getUserFolders())
         places.push_back ({ Kind::folder, folder.getFileName(), folder });
 
-    places.push_back ({ Kind::addFolder, "Add Folder...", {} });
+    places.push_back (BrowserPlace::make (Kind::addFolder));
 
     if (filters.isEmpty())
         return places;
@@ -204,9 +254,9 @@ BrowserContents BrowserModel::describeFiltered (const BrowserPlace&, const Brows
     contents.items = std::move (listed.items);
 
     if (listed.total > maxListed)
-        contents.messages.add ("The first " + juce::String (maxListed) + " of " + juce::String (listed.total) + ": filter them further");
+        contents.messages.add (words::lines::firstFiltered (maxListed, listed.total));
     else if (contents.items.empty())
-        contents.messages.add ("None of these with the filters set");
+        contents.messages.add (words::lines::noneFiltered);
 
     // A filter that loop data set, while the library still reads them: more may come.
     if ((filters.loops.has_value() || filters.tempo.has_value() || filters.key.has_value()) && library.isReadingHeaders())
@@ -425,7 +475,7 @@ bool PresetShelf::accepts (const LibraryItem& item) const
 
 PresetShelf PresetShelf::ofDevice (const juce::String& folderName, const juce::String& deviceName)
 {
-    return { folderName, "No presets for " + deviceName + " yet" };
+    return { folderName, words::lines::noPresetsFor (deviceName) };
 }
 
 std::optional<PresetShelf> BrowserModel::getShelf (const LibraryItem& item)
@@ -445,11 +495,11 @@ std::optional<PresetShelf> BrowserModel::getShelf (const BrowserPlace& place) co
     switch (place.kind)
     {
         case Kind::trackPresets:
-            return PresetShelf { trackPresetsFolder, "None yet: drag a track here, or right-click one and save its preset" };
+            return PresetShelf { trackPresetsFolder, words::lines::noTrackPresets };
         case Kind::containers:
-            return PresetShelf { "Containers", "No presets of containers yet", false };
+            return PresetShelf { containersFolder, words::lines::noContainerPresets, false };
         case Kind::instrumentContainers:
-            return PresetShelf { "Containers", "No presets of instrument containers yet", true };
+            return PresetShelf { containersFolder, words::lines::noInstrumentContainerPresets, true };
         case Kind::otherPresets: // a folder of the user's: listed as one (describePlace())
         case Kind::favorites:
         case Kind::recent:
@@ -557,7 +607,7 @@ bool BrowserModel::isOtherPreset (const LibraryItem& item, const juce::StringArr
     if (inPluginsFolder)
         return ! deviceFolders.contains (getPluginPresetFolderName (name), true);
 
-    return ! name.equalsIgnoreCase ("Containers") && ! name.equalsIgnoreCase (trackPresetsFolder)
+    return ! name.equalsIgnoreCase (containersFolder) && ! name.equalsIgnoreCase (trackPresetsFolder)
            && ! name.equalsIgnoreCase (pluginPresetsFolder) && ! deviceFolders.contains (name, true);
 }
 
@@ -618,10 +668,9 @@ void BrowserModel::describeDevices (BrowserContents& contents, bool instruments)
             contents.presets[item.getKey()] = count;
 
     // The containers' presets first, as a rack's are first in Ableton Live's devices: while there are some.
-    const BrowserPlace containers { instruments ? BrowserPlace::Kind::instrumentContainers : BrowserPlace::Kind::containers,
-                                    instruments ? "Instrument Container" : "Container",
-                                    library.getPresetsFolder() != juce::File() ? library.getPresetsFolder().getChildFile ("Containers")
-                                                                               : juce::File() };
+    const auto containers = BrowserPlace::make (
+        instruments ? BrowserPlace::Kind::instrumentContainers : BrowserPlace::Kind::containers,
+        library.getPresetsFolder() != juce::File() ? library.getPresetsFolder().getChildFile (containersFolder) : juce::File());
 
     if (countForRow (*getShelf (containers)) != 0)
         contents.places.push_back (containers);
@@ -648,8 +697,7 @@ void BrowserModel::addInstrumentFiles (BrowserContents& contents) const
     if (const auto total = instruments.size(); total > (size_t) maxListed)
     {
         instruments.resize ((size_t) maxListed);
-        contents.messages.add ("The first " + withThousands (maxListed) + " of " + withThousands ((juce::int64) total)
-                               + ": type more to find fewer");
+        contents.messages.add (words::lines::firstTyped (withThousands (maxListed), withThousands ((juce::int64) total)));
     }
 
     contents.items.insert (contents.items.end(), std::make_move_iterator (instruments.begin()),
@@ -723,7 +771,7 @@ std::optional<BrowserModel::PresetHome> BrowserModel::findHome (const juce::File
 
     // At the containers' top, under Instrument Container or Container as PresetShelf::accepts() shows it; within a folder of
     // theirs, under both (Container's taken).
-    if (folderName.equalsIgnoreCase ("Containers"))
+    if (folderName.equalsIgnoreCase (containersFolder))
     {
         const auto atTop = within == preset.getFileName();
         const auto& info = *item->preset;
@@ -777,25 +825,25 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
     {
         case Kind::favorites:
             contents.items = library.getFavorites();
-            hint = "Nothing yet: click the star next to a sound or device";
+            hint = words::lines::noFavorites;
             break;
         case Kind::recent:
             contents.items = library.getRecent();
-            hint = "What you put into the song shows here";
+            hint = words::lines::noRecent;
             break;
         case Kind::collections:
             for (const auto& name : library.getCollections())
                 contents.places.push_back ({ Kind::collection, name, {} });
 
-            contents.places.push_back ({ Kind::newCollection, "New Collection...", {} });
+            contents.places.push_back (BrowserPlace::make (Kind::newCollection));
 
             if (library.getCollections().isEmpty())
-                contents.messages.add ("Right-click a sound or a device to add it to a collection");
+                contents.messages.add (words::lines::noCollections);
 
             return contents;
         case Kind::collection:
             contents.items = library.getCollection (place.name);
-            hint = "Empty: right-click a sound or a device, then Add to Collection";
+            hint = words::lines::emptyCollection;
             break;
         case Kind::sounds:
         {
@@ -813,17 +861,17 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
             if (! isSoundPackInstalled())
             {
                 contents.offersSoundPack = true;
-                contents.messages.add ("Free drums, loops and effects to start with");
+                contents.messages.add (words::lines::soundsOffered);
                 return contents;
             }
 
-            hint = "No sounds here";
+            hint = words::lines::noSounds;
             break;
         }
         case Kind::folder:
             contents.items = listed.value_or (std::vector<LibraryItem>());
             contents.offersSoundPacks = library.getPacks().contains (place.folder); // a pack's own folder
-            hint = listed.has_value() ? "No sounds here" : "This folder isn't there any more";
+            hint = listed.has_value() ? words::lines::noSounds : words::lines::folderGone;
             break;
         case Kind::otherPresets:
         {
@@ -835,7 +883,7 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
                 if (isOtherPreset (item, deviceFolders, item.file.getParentDirectory() != place.folder))
                     contents.items.push_back (std::move (item));
 
-            hint = "None: each of your presets shows under its device";
+            hint = words::lines::noOtherPresets;
             break;
         }
         case Kind::instruments:
@@ -846,7 +894,7 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
             if (place.kind == Kind::instruments)
                 addInstrumentFiles (contents);
 
-            hint = "Your plug-ins show here once Scan for Plug-ins, in the gear's menu at the bottom left, has found them";
+            hint = words::lines::noPlugins;
             break;
         case Kind::trackPresets: // lists of presets: describeShelf()
         case Kind::containers:
@@ -879,7 +927,7 @@ BrowserContents BrowserModel::getContents (const LibraryItem& item) const
     contents.items = library.listFolders (library.getPresetFoldersWith (item.file)).value_or (std::vector<LibraryItem>());
 
     if (contents.items.empty())
-        contents.messages.add ("No sounds here");
+        contents.messages.add (words::lines::noSounds);
 
     return contents;
 }
@@ -920,7 +968,7 @@ Library::Listed BrowserModel::describeFolder (std::function<void (BrowserContent
         contents.items = listed.value_or (std::vector<LibraryItem>());
 
         if (contents.items.empty())
-            contents.messages.add ("No sounds here");
+            contents.messages.add (words::lines::noSounds);
 
         opened (std::move (contents));
     };
@@ -991,17 +1039,17 @@ BrowserContents BrowserModel::describeSearch (const juce::String& query, const B
     const auto typed = query.trim();
 
     if (contents.items.empty())
-        contents.messages.add (library.isIndexing() ? juce::String (stillLookingText)
-                               : filters.isEmpty()  ? "Nothing matches \"" + typed + "\""
-                                                    : "Nothing matches \"" + typed + "\" with the filters set");
+        contents.messages.add (library.isIndexing() ? stillLookingText
+                               : filters.isEmpty()  ? juce::String (words::lines::nothingMatches (typed))
+                                                    : juce::String (words::lines::nothingMatchesFiltered (typed)));
 
     // Where the list is cut, how many more there are (known bug 128).
     if (results.total > (int) contents.items.size())
-        contents.messages.add ("The first " + withThousands ((juce::int64) contents.items.size()) + " of " + withThousands (results.total)
-                               + ": type more to find fewer");
+        contents.messages.add (
+            words::lines::firstTyped (withThousands ((juce::int64) contents.items.size()), withThousands (results.total)));
 
     if (library.isIndexFull())
-        contents.messages.add ("Search covers the first " + withThousands (Library::maxIndexed) + " sounds");
+        contents.messages.add (words::lines::searchCovers (withThousands (Library::maxIndexed)));
 
     return contents;
 }
@@ -1099,11 +1147,11 @@ juce::String BrowserModel::getSoundPackText() const
     switch (soundPack.getState())
     {
         case SoundPack::State::downloading:
-            return "Downloading... " + juce::String (juce::roundToInt (soundPack.getProgress() * 100.0)) + "%";
+            return words::soundPack::downloading (juce::roundToInt (soundPack.getProgress() * 100.0));
         case SoundPack::State::installing:
-            return "Installing...";
+            return words::soundPack::installing;
         case SoundPack::State::failed:
-            return "The download didn't finish";
+            return words::soundPack::didntFinish;
         case SoundPack::State::notInstalled:
         case SoundPack::State::removing:
         case SoundPack::State::installed: // but its folder has gone
@@ -1111,7 +1159,7 @@ juce::String BrowserModel::getSoundPackText() const
     }
 
     const auto size = juce::File::descriptionOfSizeInBytes (soundPack.getRelease().size);
-    return soundPack.canDownload() ? "Download (" + size + ")" : "Get Them (" + size + ")...";
+    return soundPack.canDownload() ? juce::String (words::soundPack::download (size)) : juce::String (words::soundPack::getThem (size));
 }
 
 juce::String BrowserModel::getSoundPackTooltip() const
@@ -1120,9 +1168,9 @@ juce::String BrowserModel::getSoundPackTooltip() const
     {
         case SoundPack::State::downloading:
         case SoundPack::State::installing:
-            return "Click to see the download, or to cancel it";
+            return words::soundPack::busyTip;
         case SoundPack::State::failed:
-            return soundPack.getError() + " Click for more.";
+            return words::soundPack::failedTip (soundPack.getError());
         case SoundPack::State::notInstalled:
         case SoundPack::State::removing:
         case SoundPack::State::installed:
@@ -1130,10 +1178,9 @@ juce::String BrowserModel::getSoundPackTooltip() const
     }
 
     if (! soundPack.canDownload())
-        return "Opens a page that tells how to download them in a browser, and install them from the file";
+        return words::soundPack::noDownloadTip;
 
-    return "Downloads free drums, loops and effects, all public domain (CC0), into "
-           + soundPack.getFolder().getParentDirectory().getFullPathName();
+    return words::soundPack::downloadTip (soundPack.getFolder().getParentDirectory().getFullPathName());
 }
 
 bool BrowserModel::canStartSoundPackDownload() const
@@ -1160,9 +1207,9 @@ juce::String BrowserModel::getDetail (const LibraryItem& item)
         switch (item.preset->kind)
         {
             case PresetKind::track:
-                return "Track";
+                return words::details::track;
             case PresetKind::container:
-                return "Container";
+                return words::details::container;
             case PresetKind::device:
                 break;
         }
@@ -1171,19 +1218,21 @@ juce::String BrowserModel::getDetail (const LibraryItem& item)
     }
 
     if (item.kind == LibraryItem::Kind::instrumentFile)
-        return "SFZ";
+        return words::details::sfz;
 
     // A sound's key and tempo: "Am · 120 BPM".
-    juce::StringArray detail;
+    const auto tempo = getTempo (item);
+
+    if (item.key.has_value() && tempo.has_value())
+        return words::details::keyAndTempo (item.key->getShortName(), units::tempo (*tempo));
 
     if (item.key.has_value())
-        detail.add (item.key->getShortName());
+        return item.key->getShortName();
 
-    for (const auto& tag : item.tags)
-        if (tag.endsWith (" BPM"))
-            detail.add (tag);
+    if (tempo.has_value())
+        return units::tempo (*tempo);
 
-    return detail.joinIntoString (juce::String::fromUTF8 (" \xc2\xb7 "));
+    return {};
 }
 
 juce::String BrowserModel::getTooltip (const LibraryItem& item)
@@ -1191,21 +1240,20 @@ juce::String BrowserModel::getTooltip (const LibraryItem& item)
     switch (item.kind)
     {
         case LibraryItem::Kind::sound:
-            return "Click to hear it. Drag it onto a track, or below the tracks for a new one; Enter puts it on the selected track";
+            return words::itemTips::sound;
         case LibraryItem::Kind::midi:
-            return "Notes: click to hear them on a simple synth. Drag them onto a track, or press Enter for the selected track";
+            return words::itemTips::midi;
         case LibraryItem::Kind::instrument:
-            return "Drag it onto a track or a mixer channel, or press Enter to give it to the selected track";
+            return words::itemTips::instrument;
         case LibraryItem::Kind::effect:
-            return "Drag it onto a track or a mixer channel, or press Enter to add it to the selected track";
+            return words::itemTips::effect;
         case LibraryItem::Kind::preset:
             if (item.preset.has_value() && item.preset->kind == PresetKind::track)
-                return "A track's devices and mix: drag it into the playlist, or press Enter, for a new track with them";
+                return words::itemTips::trackPreset;
 
-            return "A preset: drag it onto a track or a mixer channel, or press Enter to add it to the selected track";
+            return words::itemTips::preset;
         case LibraryItem::Kind::instrumentFile:
-            return "An instrument of many recordings: double-click it or press Enter for a new track that plays it, or drag it "
-                   "onto a track or a sampler. It isn't previewed";
+            return words::itemTips::instrumentFile;
         case LibraryItem::Kind::folder:
             break;
     }
@@ -1220,7 +1268,7 @@ bool BrowserModel::canPreview (const LibraryItem& item)
 
 bool BrowserModel::previewsInTime (const LibraryItem& item)
 {
-    return item.kind == LibraryItem::Kind::midi || item.tags.contains ("Loop");
+    return item.kind == LibraryItem::Kind::midi || isLoop (item);
 }
 
 bool BrowserModel::canPlace (const LibraryItem& item)
@@ -1231,12 +1279,12 @@ bool BrowserModel::canPlace (const LibraryItem& item)
 juce::String BrowserModel::getPreviewStatus (bool previewsOn, const Previewer& previewer)
 {
     if (! previewsOn)
-        return "Previews are off";
+        return words::preview::off;
 
     if (! previewer.isPlaying())
-        return "Click a sound to hear it, drag it into the song";
+        return words::preview::idle;
 
     const auto name = previewer.getFile().getFileNameWithoutExtension();
-    return previewer.isInTime() ? name + ", in time with the song" : name;
+    return previewer.isInTime() ? juce::String (words::preview::inTime (name)) : name;
 }
 } // namespace phazite

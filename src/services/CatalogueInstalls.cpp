@@ -23,22 +23,16 @@
 
 namespace phazite
 {
-namespace said = ::phazite::text::services; // the strings table's (the words below are still this file's own)
+namespace said = ::phazite::text::services;
 
 namespace
 {
     constexpr const char* installedFileName = "installed.json";
-    constexpr const char* installingSuffix = " (installing)"; // in the work folder: an unpacking
-    constexpr const char* removingSuffix = " (removing)";     // in the work folder: a copy set aside, to be thrown away
+    // In the work folder: an unpacking, and a copy set aside, to be thrown away.
+    constexpr const char* installingSuffix = " (installing)"; // not user text: a folder's name
+    constexpr const char* removingSuffix = " (removing)";     // not user text: a folder's name
     constexpr juce::int64 maxInstalledBytes = 64 * 1024;
     constexpr int copyBlock = 64 * 1024;
-
-    // The words the row shows that say more than what failed.
-    namespace words
-    {
-        constexpr const char* inUse = "Phazite or another program has one of its files open: close the projects that use it and "
-                                      "any window on its folder, and try again.";
-    } // namespace words
 
     juce::String lastPart (const juce::String& path)
     {
@@ -66,22 +60,22 @@ namespace
     juce::Result walkEntryName (const juce::String& raw, juce::String& walked, bool& isFolder)
     {
         const auto name = raw.replaceCharacter ('\\', '/');
-        const auto quoted = "\"" + raw.substring (0, 200) + "\"";
+        const auto shown = raw.substring (0, 200);
 
         if (name.isEmpty() || hasControl (name))
-            return juce::Result::fail ("a file in it has no name, or one with a control character");
+            return juce::Result::fail (said::unpack::noName);
 
         if (name.startsWithChar ('/') || name.containsChar (':'))
-            return juce::Result::fail (quoted + " in it is a full path, or names a drive or a stream");
+            return juce::Result::fail (said::unpack::fullPath (shown));
 
         const auto path = walkPathWithin (name);
 
         if (! path.has_value())
-            return juce::Result::fail (quoted + " in it leads outside the folder it is unpacked into");
+            return juce::Result::fail (said::unpack::leadsOutside (shown));
 
         for (const auto& part : juce::StringArray::fromTokens (*path, "/", {}))
             if (isReservedFileName (part) || part.endsWithChar ('.') || part.endsWithChar (' '))
-                return juce::Result::fail (quoted + " in it has a name Windows keeps for a device, or ends in a dot or a space");
+                return juce::Result::fail (said::unpack::deviceName (shown));
 
         walked = *path;
         isFolder = name.endsWithChar ('/');
@@ -92,7 +86,7 @@ namespace
     juce::Result planUnpack (juce::ZipFile& zip, const CatalogueArchive& archive, const UnpackLimits& limits, std::vector<Taken>& taken)
     {
         if (zip.getNumEntries() > limits.maxEntries)
-            return juce::Result::fail ("it holds more than " + juce::String (limits.maxEntries) + " files");
+            return juce::Result::fail (said::unpack::tooManyFiles (limits.maxEntries));
 
         // What it must hold: a plug-in archive's plug-ins (each a file or a folder of files); a sound pack's top folder (a
         // folder with a file in it) and its programs.
@@ -118,10 +112,10 @@ namespace
             const auto* entry = zip.getEntry (i);
 
             if (entry == nullptr)
-                return juce::Result::fail ("it can't be read");
+                return juce::Result::fail (said::unpack::unreadable);
 
             if (entry->isSymbolicLink)
-                return juce::Result::fail ("\"" + entry->filename.substring (0, 200) + "\" in it is a link, which Phazite never unpacks");
+                return juce::Result::fail (said::unpack::link (entry->filename.substring (0, 200)));
 
             juce::String walked;
             auto isFolder = false;
@@ -133,7 +127,7 @@ namespace
                 continue; // folders are made as their files are written
 
             if (! names.insert (walked.toLowerCase()).second)
-                return juce::Result::fail ("it holds two files named \"" + walked.substring (0, 200) + "\"");
+                return juce::Result::fail (said::unpack::twoNamed (walked.substring (0, 200)));
 
             juce::String to;
 
@@ -166,7 +160,7 @@ namespace
                 continue; // never written: what else the archive holds (a program, an installer, other formats)
 
             if (to.equalsIgnoreCase (installedFileName))
-                return juce::Result::fail ("it would write over what says what is installed");
+                return juce::Result::fail (said::unpack::overRecord);
 
             taken.push_back ({ .index = i, .to = to });
             declared += juce::jmax (juce::int64 { 0 }, entry->uncompressedSize);
@@ -174,14 +168,13 @@ namespace
 
         for (int p = 0; p < wanted.size(); ++p)
             if (! found[(size_t) p])
-                return juce::Result::fail ("it doesn't hold " + wanted[p]);
+                return juce::Result::fail (said::unpack::missing (wanted[p]));
 
         if (! licenceFound)
-            return juce::Result::fail ("it doesn't hold " + archive.licenceFile);
+            return juce::Result::fail (said::unpack::missing (archive.licenceFile));
 
         if (declared > limits.maxBytes)
-            return juce::Result::fail ("what Phazite would take from it is larger than "
-                                       + juce::File::descriptionOfSizeInBytes (limits.maxBytes));
+            return juce::Result::fail (said::unpack::tooMuchTaken (juce::File::descriptionOfSizeInBytes (limits.maxBytes)));
 
         return juce::Result::ok();
     }
@@ -196,25 +189,25 @@ namespace
         while (left > 0)
         {
             if (shouldStop != nullptr && shouldStop())
-                return juce::Result::fail ("it was stopped");
+                return juce::Result::fail (said::unpack::stopped);
 
             const auto read = in.read (block, (int) juce::jmin ((juce::int64) copyBlock, left));
 
             if (read <= 0)
-                return juce::Result::fail ("\"" + name + "\" in it is cut short");
+                return juce::Result::fail (said::unpack::cutShort (name));
 
             if (written + read > limits.maxBytes)
-                return juce::Result::fail ("it holds more than " + juce::File::descriptionOfSizeInBytes (limits.maxBytes));
+                return juce::Result::fail (said::unpack::tooLarge (juce::File::descriptionOfSizeInBytes (limits.maxBytes)));
 
             if (! out.write (block, (size_t) read))
-                return juce::Result::fail ("Phazite couldn't write \"" + name + "\"");
+                return juce::Result::fail (said::unpack::couldntWriteNamed (name));
 
             written += read;
             left -= read;
         }
 
         if (char extra = 0; in.read (&extra, 1) > 0)
-            return juce::Result::fail ("\"" + name + "\" in it holds more than the archive says");
+            return juce::Result::fail (said::unpack::moreThanSaid (name));
 
         return juce::Result::ok();
     }
@@ -244,16 +237,15 @@ namespace
             case Download::Problem::noFile:
                 return said::downloads::noFile (got.address.getLocalFile().getFullPathName());
             case Download::Problem::notHttps:
-                return "Phazite downloads over HTTPS only, and " + got.address.toString (false) + " isn't.";
+                return said::downloads::httpsOnly (got.address.toString (false));
             case Download::Problem::noConnection:
                 return said::downloads::noConnection (domain);
             case Download::Problem::refusedRedirect:
                 return said::downloads::refusedRedirect (domain);
             case Download::Problem::badStatus:
-                return domain + " answered " + juce::String (got.status) + " instead of sending " + entry.name
-                       + ". Try again later, or open its page.";
+                return said::pluginInstalls::answered (domain, got.status, entry.name);
             case Download::Problem::tooLarge:
-                return "The download was larger than " + entry.name + ", so Phazite stopped it.";
+                return said::downloads::largerThan (entry.name);
             case Download::Problem::cannotWrite:
                 return said::downloads::cannotWrite (folder.getFullPathName());
             case Download::Problem::none:
@@ -318,18 +310,11 @@ namespace
         return Held::none;
     }
 
-    // Why nothing of an entry moved: one of its files is held open.
-    juce::String describeHeld (const juce::String& verb, const juce::String& name)
-    {
-        return "Phazite couldn't " + verb + " " + name + ". " + words::inUse;
-    }
-
     // An entry's folder that is a link to another place (a junction or a symbolic link another program made), which Remove
-    // and Update never follow.
+    // and Update never follow: said as a sound pack's is.
     juce::String describeLink (const juce::String& name, const juce::File& target)
     {
-        return "Phazite didn't change " + name + ": its folder " + target.getFullPathName()
-               + " is a link to another place, which Phazite never follows. Remove the link by hand.";
+        return said::soundPacks::linked (name, target.getFullPathName());
     }
 } // namespace
 
@@ -357,20 +342,20 @@ juce::Result unpackArchive (juce::ZipFile& zip, const CatalogueArchive& archive,
 
         // Within the folder, and new there: a file of one name as another's folder can't be both.
         if (entry == nullptr || ! target.isAChildOf (into) || target.exists())
-            return juce::Result::fail ("\"" + each.to + "\" can't be unpacked where it goes");
+            return juce::Result::fail (said::unpack::noPlace (each.to));
 
         if (! target.getParentDirectory().createDirectory())
-            return juce::Result::fail ("Phazite couldn't make the folder " + target.getParentDirectory().getFullPathName());
+            return juce::Result::fail (said::downloads::couldntMakeFolder (target.getParentDirectory().getFullPathName()));
 
         const std::unique_ptr<juce::InputStream> in (zip.createStreamForEntry (each.index));
 
         if (in == nullptr)
-            return juce::Result::fail ("\"" + each.to + "\" in it can't be read");
+            return juce::Result::fail (said::unpack::unreadableFile (each.to));
 
         juce::FileOutputStream out (target);
 
         if (out.failedToOpen())
-            return juce::Result::fail ("Phazite couldn't write " + target.getFullPathName());
+            return juce::Result::fail (said::unpack::couldntWrite (target.getFullPathName()));
 
         if (const auto copied = copyEntry (*in, out, entry->uncompressedSize, each.to, written, limits, shouldStop); copied.failed())
             return copied;
@@ -378,7 +363,7 @@ juce::Result unpackArchive (juce::ZipFile& zip, const CatalogueArchive& archive,
         out.flush();
 
         if (out.getStatus().failed())
-            return juce::Result::fail ("Phazite couldn't write " + target.getFullPathName() + ": " + out.getStatus().getErrorMessage());
+            return juce::Result::fail (said::unpack::couldntWriteWhy (target.getFullPathName(), out.getStatus().getErrorMessage()));
     }
 
     return juce::Result::ok();
@@ -477,7 +462,7 @@ struct PluginInstalls::Job : public juce::Thread
 
         if (archive == nullptr)
         {
-            owner.finish (juce::Result::fail (entry.name + " has no download for this computer."));
+            owner.finish (juce::Result::fail (said::pluginInstalls::noDownloadHere (entry.name)));
             return;
         }
 
@@ -512,7 +497,7 @@ struct PluginInstalls::Job : public juce::Thread
         else if (got.size != archive->size)
             result = juce::Result::fail (said::downloads::stoppedEarly);
         else if (got.sha256 != archive->sha256)
-            result = juce::Result::fail ("The download was damaged. Try again.");
+            result = juce::Result::fail (said::downloads::damaged);
         else
         {
             if (owner.hooks.downloaded != nullptr)
@@ -715,7 +700,7 @@ void PluginInstalls::install (const CatalogueEntry& entry)
     {
         {
             const juce::ScopedLock sl (lock);
-            error = "This build of Phazite can't download. Open " + entry.name + "'s page to download it.";
+            error = said::pluginInstalls::cantDownload (entry.name);
             errorId = entry.id;
         }
 
@@ -817,18 +802,18 @@ juce::Result PluginInstalls::place (const CatalogueEntry& entry, const Catalogue
     if (unpacked.wasOk())
         if (const auto json = juce::JSON::toString (describeInstalled (installedNow));
             writeWholeFile (staging.getChildFile (installedFileName), json.toRawUTF8(), json.getNumBytesAsUTF8()).failed())
-            unpacked = juce::Result::fail ("Phazite couldn't write " + staging.getChildFile (installedFileName).getFullPathName());
+            unpacked = juce::Result::fail (said::unpack::couldntWrite (staging.getChildFile (installedFileName).getFullPathName()));
 
     if (unpacked.wasOk() && hooks.unpacked != nullptr)
         hooks.unpacked();
 
     if (unpacked.wasOk() && shouldStop())
-        unpacked = juce::Result::fail ("it was stopped");
+        unpacked = juce::Result::fail (said::unpack::stopped);
 
     if (unpacked.failed())
     {
         staging.deleteRecursively();
-        return juce::Result::fail ("Phazite didn't install " + entry.name + ": " + unpacked.getErrorMessage() + ".");
+        return juce::Result::fail (said::unpack::didntInstall (entry.name, unpacked.getErrorMessage()));
     }
 
     // What was installed before goes aside first, whole, into the work folder: nothing of a plug-in a helper has loaded
@@ -842,8 +827,8 @@ juce::Result PluginInstalls::place (const CatalogueEntry& entry, const Catalogue
         if (held != Held::none || ! target.moveFileTo (old))
         {
             staging.deleteRecursively();
-            return juce::Result::fail (held == Held::stopped ? juce::String ("Phazite stopped before it replaced " + entry.name + ".")
-                                                             : describeHeld ("replace", entry.name));
+            return juce::Result::fail (held == Held::stopped ? juce::String (said::pluginInstalls::stoppedReplacing (entry.name))
+                                                             : juce::String (said::pluginInstalls::inUseReplacing (entry.name)));
         }
     }
 
@@ -853,12 +838,11 @@ juce::Result PluginInstalls::place (const CatalogueEntry& entry, const Catalogue
             old.moveFileTo (target);
 
         staging.deleteRecursively();
-        return juce::Result::fail ("Phazite couldn't put " + entry.name + " in " + folder.getFullPathName() + ".");
+        return juce::Result::fail (said::downloads::couldntPut (entry.name, folder.getFullPathName()));
     }
 
     if (! throwAway (old))
-        note = entry.name + " is installed, but the files of the version before couldn't go to the recycle bin: they are in "
-               + old.getFullPathName() + ".";
+        note = said::soundPacks::oldKept (entry.name, old.getFullPathName());
 
     return juce::Result::ok();
 }
@@ -896,15 +880,14 @@ juce::Result PluginInstalls::removeFolder (const juce::String& id, const juce::S
     const auto old = workFolder.getNonexistentChildFile (id + removingSuffix, {}, true);
 
     if (const auto held = findHeld (target, shouldStop); held != Held::none || ! target.moveFileTo (old))
-        return juce::Result::fail (held == Held::stopped ? juce::String ("Phazite stopped before it removed " + name + ".")
-                                                         : describeHeld ("remove", name));
+        return juce::Result::fail (held == Held::stopped ? juce::String (said::pluginInstalls::stoppedRemoving (name))
+                                                         : juce::String (said::pluginInstalls::inUseRemoving (name)));
 
     if (engine != nullptr)
         forgetPluginsIn (*engine, target);
 
     if (! throwAway (old))
-        return juce::Result::fail (name + " is removed, but its files couldn't go to the recycle bin: they are in " + old.getFullPathName()
-                                   + ".");
+        return juce::Result::fail (said::pluginInstalls::removedKept (name, old.getFullPathName()));
 
     return juce::Result::ok();
 }

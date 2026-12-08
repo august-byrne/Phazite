@@ -34,7 +34,7 @@ namespace
 
         bool connect() override { return stream.connect (nullptr); }
         int getStatusCode() override { return stream.getStatusCode(); }
-        juce::String getLocation() override { return stream.getResponseHeaders()["Location"]; }
+        juce::String getLocation() override { return stream.getResponseHeaders()["Location"]; } // not user text: an HTTP header's name
         juce::InputStream& getBody() override { return stream; }
         void cancel() override { stream.cancel(); }
 

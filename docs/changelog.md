@@ -12,6 +12,14 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **A4: no text a user reads is left in C++ outside the strings table** (2026-12-08): the last of it, the services'
+  (the browser's places, messages and details, the library's sound types, the plug-ins' and the packs' installs)
+  and the main window's (its menus' titles, its title, its notices), is in `services.json` and `app.json`, and the
+  rule that counts such literals (`user-text`) is at 0 with every other budget. What a user reads changed in one
+  family: what the unpacker says of an archive it refuses was a fragment after "Phazite didn't install X:", and is
+  a sentence of its own now ("Phazite didn't install X. The archive can't be read."). The window
+  asks the library whether a sound is a loop and for its tempo, where it read the words "Loop" and "BPM" off the
+  sound's tags; a place's key in the browser is an ID of its own, the same as was saved, and its name a text.
 - **Sound packs from the catalogue** (2026-12-08): seven free packs in the public domain (an upright piano, a
   classical guitar, an electric guitar, two basses, a double bass, bowed strings as a synth, a guitar banjo) on
   **Get More Plug-ins and Sound Packs...**, each installed, updated and removed from its row as Phazite's own packs
