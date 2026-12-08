@@ -287,9 +287,9 @@ struct PianoRoll::TransformBar : public juce::Component
 
     PianoRoll& roll;
     juce::Label title, info;
-    ValueSlider first { juce::Slider::LinearHorizontal, "Amount", 0.0 }, second { juce::Slider::LinearHorizontal, "Amount", 0.0 };
+    ValueSlider first, second;
     juce::ToggleButton option;
-    juce::TextButton applyButton { "Apply" }, cancelButton { "Cancel" };
+    juce::TextButton applyButton, cancelButton;
 
     void controlsChanged(); // puts the controls' values into the transform
 };

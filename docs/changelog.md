@@ -99,6 +99,12 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   and why a load failed; a sound dropped there goes back to the mode before. The Project view lists the instruments
   the song plays, with Locate for a missing one. A drop's readout now reaches the hint bar during any drag from the
   browser, which it never did.
+- **A4 (part): the time line's editors' and the versions' views' text in the table** (2026-12-08): every text a user
+  reads in `src/ui/playlist`, `src/ui/pianoroll`, `src/ui/audioclip`, `src/ui/timeline` and `src/ui/versions` is in
+  the strings table (`ui-playlist.json`, `ui-pianoroll.json`, `ui-audioclip.json`, `ui-timeline.json`,
+  `ui-versions.json`), and the rule counts none left there (`user-text` 3446 to 2784). Nothing a user reads changed.
+  A typed automation value's field is named after its parameter by asking the model, not by cutting the lane's
+  title; the tempo lane's numbers come from the number's own format.
 - **A4 (part): the device editors', the mixer's and the controls' text in the table** (2026-12-08): every text a user
   reads in `src/ui/devices`, `src/ui/mixer`, `src/ui/components`, `src/ui/theme` and `src/ui/input` is in the strings
   table (`ui-devices.json`, `ui-mixer.json`, `ui-components.json`, `ui-theme.json`, `ui-input.json`), and the rule

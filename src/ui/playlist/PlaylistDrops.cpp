@@ -7,8 +7,12 @@
 #include "model/presets/PresetModel.h"
 #include "ui/input/LibraryDrag.h"
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::playlistDrops;
+
 BeatPosition Playlist::getFileDropBeat (int x) const
 {
     const auto beat = BeatPosition::fromBeats (std::max (0.0, getView().xToBeat (x).inBeats()));
@@ -144,11 +148,11 @@ void Playlist::showFileDrop (const juce::File& first, juce::Point<int> position)
     {
         const auto midi = first.hasFileExtension ("mid;midi");
         const auto row = rows[(size_t) fileDropRow].track;
-        const auto why = row.kind == TrackType::returnTrack ? juce::String ("a return holds no clips")
-                         : row.kind == TrackType::folder    ? juce::String ("a folder holds no clips")
-                         : midi                             ? juce::String ("notes can't go on a track of audio")
-                                                            : juce::String ("audio can't go on a track of notes or with an instrument");
-        setDragReadout ("Goes on a new track below " + row.name + ": " + why);
+        const auto why = row.kind == TrackType::returnTrack ? words::whyNot::returnTrack
+                         : row.kind == TrackType::folder    ? words::whyNot::folder
+                         : midi                             ? words::whyNot::notes
+                                                            : words::whyNot::audio;
+        setDragReadout (words::newTrack (row.name, why));
     }
     else
     {

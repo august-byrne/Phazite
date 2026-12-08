@@ -30,16 +30,16 @@ void Playlist::showAddTrackMenu()
 {
     const juce::Component::SafePointer<Playlist> safeThis (this);
     juce::PopupMenu menu;
-    menu.addSectionHeader ("Add at the end");
+    menu.addSectionHeader (words::playlistTracks::addMenu::header);
 
-    menu.addItem ("Track",
+    menu.addItem (words::playlistTracks::addMenu::track,
                   [safeThis]
                   {
                       if (safeThis != nullptr)
                           safeThis->addTrackAtEnd (false);
                   });
 
-    menu.addItem ("Folder",
+    menu.addItem (words::playlistTracks::addMenu::folder,
                   [safeThis]
                   {
                       if (safeThis != nullptr)
@@ -120,7 +120,7 @@ void Playlist::showTrackMenu (TrackID track)
     addCommandItems (menu, bridge, { "automation.showLanes" });
     juce::PopupMenu modes;
     addCommandItems (modes, bridge, { "automation.read", "automation.touch", "automation.latch", "automation.write" });
-    menu.addSubMenu ("Automation Mode", modes);
+    menu.addSubMenu (words::playlistTracks::trackMenu::automationMode, modes);
     menu.addSeparator();
     addCommandItems (menu, bridge, { "edit.paste", "edit.duplicate", "edit.delete" });
     menu.addSeparator();
@@ -130,7 +130,7 @@ void Playlist::showTrackMenu (TrackID track)
     if (row >= 0 && rows[(size_t) row].track.kind == TrackType::track)
     {
         const auto duck = makeDuckUnderMenu (context, track);
-        menu.addSubMenu ("Duck Under", duck, duck.getNumItems() > 0);
+        menu.addSubMenu (words::playlistTracks::trackMenu::duckUnder, duck, duck.getNumItems() > 0);
     }
 
     menu.addSeparator();
@@ -313,11 +313,10 @@ void Playlist::updateCollapseAllButton()
 {
     const auto expanded = isAnyRowExpanded (context);
     collapseAllButton.setIcon (expanded ? Icon::collapseAll : Icon::expandAll);
-    collapseAllButton.setTitle (expanded ? "Collapse all" : "Expand all");
-    collapseAllButton.setTooltip (withShortcut (getCommands(),
-                                                expanded ? "Makes every track, folder and automation lane a thin row"
-                                                         : "Shows every track, folder and automation lane at its full height",
-                                                "track.collapseAll"));
+    namespace collapseWords = words::playlistTracks::collapseAll;
+    collapseAllButton.setTitle (expanded ? collapseWords::collapse : collapseWords::expand);
+    collapseAllButton.setTooltip (
+        withShortcut (getCommands(), expanded ? collapseWords::collapseTip : collapseWords::expandTip, "track.collapseAll"));
 }
 
 //==============================================================================
@@ -375,9 +374,9 @@ void Playlist::addCommands (CommandRegistry& registry)
                         [hasSelectedTracks, hasSelectedSections]
                     {
                         if (hasSelectedSections())
-                            return juce::String ("Rename Section");
+                            return juce::String (words::playlistTracks::renameNames::section);
 
-                        return hasSelectedTracks() ? juce::String ("Rename Track") : juce::String();
+                        return hasSelectedTracks() ? juce::String (words::playlistTracks::renameNames::track) : juce::String();
                     } });
 
     registry.add ({ .id = "track.color",
@@ -418,7 +417,7 @@ void Playlist::addCommands (CommandRegistry& registry)
 void Playlist::refreshShortcutTexts()
 {
     TimelineEditor::refreshShortcutTexts();
-    addTrackButton.setTooltip (withShortcut (getCommands(), "Adds an empty track below the selected one", "track.add"));
+    addTrackButton.setTooltip (withShortcut (getCommands(), words::playlistTracks::addTrackTip, "track.add"));
     updateCollapseAllButton();
 }
 } // namespace phazite::ui

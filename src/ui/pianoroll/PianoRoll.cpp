@@ -8,11 +8,13 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-pianoroll.h>
+#include <PhaziteText/units.h>
 #include <algorithm>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::pianoroll;
+namespace units = ::phazite::text::units;
 
 namespace
 {
@@ -44,8 +46,8 @@ struct PianoRoll::VelocityEdge : public juce::Component
         : roll (r)
     {
         setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
-        setTitle ("Velocity lane's edge");
-        setHelpText ("Drag up or down to make the velocity lane taller or shorter; double-click for its first height");
+        setTitle (words::pianoRoll::velocityEdge::title);
+        setHelpText (words::pianoRoll::velocityEdge::help);
     }
 
     void mouseDown (const juce::MouseEvent&) override { heightAtPress = roll.velocityHeight; }
@@ -74,6 +76,11 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
     : TimelineEditor (bridge, projectContext, GridOwner::pianoRoll),
       context (projectContext),
       selection (projectContext.getSongSelection()),
+      instrumentButton (words::pianoRoll::instrument::title),
+      keyButton (words::pianoRoll::row::keyName),
+      chordButton (words::pianoRoll::row::chordStamp),
+      ghostButton (words::pianoRoll::row::ghostNotes, Icon::ghost),
+      velocityFoldButton (words::pianoRoll::velocityFold::title, Icon::expanded),
       velocityEdge (std::make_unique<VelocityEdge> (*this)),
       keys (std::make_unique<Keys> (*this)),
       grid (std::make_unique<NoteGrid> (*this)),
@@ -83,9 +90,9 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
       transformBar (std::make_unique<TransformBar> (*this))
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Piano roll");
+    setTitle (words::pianoRoll::title);
     setComponentID ("pianoRoll"); // what lessons point at (Lessons::Step::target)
-    toolRow.setTitle ("Piano roll tools");
+    toolRow.setTitle (words::pianoRoll::toolsTitle);
 
     // The notes being edited stay in view while the song plays (the owner's choice, 2026-10-16); View > Follow
     // Playback turns following on, as the playlist has it.
@@ -95,18 +102,16 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
     toolRow.setMoreItems (
         [this] (juce::PopupMenu& menu)
         {
-            menu.addSubMenu ("Next Note: " + describeNextNote(), makeNextNoteMenu(), getTrack().isValid());
+            menu.addSubMenu (words::pianoRoll::more::nextNoteMenu (describeNextNote()), makeNextNoteMenu(), getTrack().isValid());
             menu.addSeparator();
             grid->addMenuItems (menu);
         },
-        "More: what a click adds (the next note's length and velocity), and the notes' menu, with the transforms (quantize, legato, "
-        "chop, transpose, strum, humanize, arpeggiate), slide and portamento notes, cut, copy and more. Shift+right-click on the "
-        "notes shows the notes' menu too");
+        words::pianoRoll::more::tooltip);
 
     // The row's settings, after the tools. First, only while the track shown has no instrument, a button that chooses one, in
     // the warning colour: its notes make no sound. (With one, the Devices tab beside this one shows it.)
-    instrumentButton.setTitle ("Choose instrument");
-    instrumentButton.setTooltip ("This track has no instrument, so its notes make no sound. Click to choose one: a synth or a sampler");
+    instrumentButton.setTitle (words::pianoRoll::instrument::title);
+    instrumentButton.setTooltip (words::pianoRoll::instrument::tooltip);
     instrumentButton.onClick = [this]
     {
         if (const auto track = getTrack(); track.isValid())
@@ -129,13 +134,14 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
     for (auto* button : std::initializer_list<juce::Button*> { &instrumentButton, &keyButton, &chordButton, &ghostButton })
         button->setMouseClickGrabsKeyboardFocus (false); // Space still plays after a click, as after one on the tools
 
-    toolRow.add ({ .control = &instrumentButton,
-                   .getWidth = [this] { return instrumentButton.getBestWidthForHeight (ToolRowTint::button); },
-                   .addToMenu = [this] (juce::PopupMenu& menu)
-                   { menu.addSubMenu ("Choose Instrument", makeInstrumentMenu (context, getTrack(), toolRow.getMoreButton())); },
-                   .priority = instrumentPriority,
-                   .gapBefore = ToolRowTint::groupGap,
-                   .isWanted = [this] { return lacksInstrument(); } });
+    toolRow.add (
+        { .control = &instrumentButton,
+          .getWidth = [this] { return instrumentButton.getBestWidthForHeight (ToolRowTint::button); },
+          .addToMenu = [this] (juce::PopupMenu& menu)
+          { menu.addSubMenu (words::pianoRoll::instrument::menu, makeInstrumentMenu (context, getTrack(), toolRow.getMoreButton())); },
+          .priority = instrumentPriority,
+          .gapBefore = ToolRowTint::groupGap,
+          .isWanted = [this] { return lacksInstrument(); } });
     toolRow.add (
         { .control = &keyButton,
           .getWidth = [this] { return keyButton.getIdealWidth(); },
@@ -158,9 +164,9 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
     clipLabel.setJustificationType (juce::Justification::centredLeft);
     clipLabel.setFont (juce::FontOptions (TextSize::small));
     clipLabel.setMinimumHorizontalScale (1.0f); // a long name ends in "...", whole in its tooltip
-    clipLabel.setTitle ("Clips shown");
+    clipLabel.setTitle (words::pianoRoll::clipsTitle);
     setThemeColour (clipLabel, juce::Label::textColourId, &Palette::textMuted);
-    selectHint.setText ("Select a MIDI clip or a track in the playlist to edit its notes here.", juce::dontSendNotification);
+    selectHint.setText (words::pianoRoll::selectHint, juce::dontSendNotification);
     selectHint.setFont (juce::FontOptions (TextSize::body));
     selectHint.setJustificationType (juce::Justification::centredTop);
     selectHint.setInterceptsMouseClicks (false, false);
@@ -765,10 +771,10 @@ juce::String PianoRoll::getQuantizeName() const
     juce::StringArray parts;
 
     if (settings.strength < 0.995f)
-        parts.add (words::commands::edit::quantize::strength (juce::roundToInt (settings.strength * 100.0f)));
+        parts.add (words::commands::edit::quantize::strength (units::percent (juce::roundToInt (settings.strength * 100.0f))));
 
     if (settings.swing > 0.005f)
-        parts.add (words::commands::edit::quantize::swing (juce::roundToInt (settings.swing * 100.0f)));
+        parts.add (words::commands::edit::quantize::swing (units::percent (juce::roundToInt (settings.swing * 100.0f))));
 
     if (settings.ends)
         parts.add (words::commands::edit::quantize::ends);
@@ -883,7 +889,7 @@ void PianoRoll::resized()
     // The lane's chevron at its top left, its chooser after it, and its edge over the line above it, which a folded lane hasn't.
     const auto chevron = chevronSize;
     velocityFoldButton.setIcon (velocityFolded ? Icon::folded : Icon::expanded);
-    velocityFoldButton.setTooltip (velocityFolded ? "Show the lane" : "Fold the lane to a thin row");
+    velocityFoldButton.setTooltip (velocityFolded ? words::pianoRoll::velocityFold::show : words::pianoRoll::velocityFold::fold);
     velocityFoldButton.setBounds (velocityRow.getX() + Space::xs / 2, velocityRow.getY() + (foldedVelocityHeight - chevron) / 2, chevron,
                                   chevron);
     const auto chooserLeft = velocityFoldButton.getRight() + Space::xs / 2;

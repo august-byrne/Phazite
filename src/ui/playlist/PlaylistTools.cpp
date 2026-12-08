@@ -9,13 +9,17 @@
 
 #include <algorithm>
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::playlistTools;
+
 namespace
 {
-    const juce::String emptySpaceHint ("Click to select the track, drag to select a time range, and double-click on a track with an "
-                                       "instrument to add a MIDI clip, or under the last track to add a track. Ctrl+wheel zooms; "
-                                       "Alt+wheel resizes the tracks.");
+    // Made once, not at each move of the mouse.
+    const juce::String emptySpaceHint (words::hints::emptySpace);
+    const juce::String crossfadeHint (words::hints::crossfade);
 
     juce::MouseCursor::StandardCursorType getCursorFor (ClipZone zone)
     {
@@ -85,7 +89,7 @@ void Playlist::showClipMenu()
 
     juce::PopupMenu fadeShapes;
     addCommandItems (fadeShapes, bridge, { "clip.fadeLinear", "clip.fadeConvex", "clip.fadeConcave", "clip.fadeSCurve" });
-    menu.addSubMenu ("Fade Shape", fadeShapes);
+    menu.addSubMenu (words::clipMenu::fadeShape, fadeShapes);
     addCommandItems (menu, bridge, { "clip.reverse", "clip.followTempo", "clip.quantizeAudio", "clip.normalize" });
 
     // A clip recorded round a looped range: its takes, the one it plays ticked, each one undo step (RecordingModel.h).
@@ -96,12 +100,12 @@ void Playlist::showClipMenu()
             juce::PopupMenu takeMenu;
 
             for (int take = 1; take <= takes.count; ++take)
-                takeMenu.addItem ("Take " + juce::String (take), true, take == takes.playing,
+                takeMenu.addItem (words::clipMenu::takeNumber (take), true, take == takes.playing,
                                   [&projectContext = context, id, take] { setClipTake (projectContext, id, take); });
 
             takeMenu.addSeparator();
             addCommandItems (takeMenu, bridge, { "clip.previousTake", "clip.nextTake" });
-            menu.addSubMenu ("Take", takeMenu);
+            menu.addSubMenu (words::clipMenu::takes, takeMenu);
             break;
         }
     }
@@ -254,7 +258,7 @@ void Playlist::lanesMouseMove (const juce::MouseEvent& e)
     if (currentTool == Tool::smart && findCrossfadeAt (e.getPosition()).has_value())
     {
         lanes->setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
-        lanes->setDescription ("Drag to crossfade the two clips: each plays over the other while one fades out and the other in.");
+        lanes->setDescription (crossfadeHint);
         return;
     }
 
@@ -322,7 +326,7 @@ void Playlist::pressLanes (const juce::MouseEvent& e)
         // Shift+right-click opens the menu, as in the piano roll.
         if (getCommands().getKeymap().rightClickDeletes && ! e.mods.isShiftDown())
         {
-            gesture->beginStep (context, "Delete Clips");
+            gesture->beginStep (context, words::steps::deleteClips);
             gesture->begin (std::make_unique<Gesture::MuteOrDeleteClips> (*this, true));
             gesture->move (e);
         }
@@ -365,7 +369,7 @@ void Playlist::pressLanes (const juce::MouseEvent& e)
 
             range.clear();
             readRange(); // shown at once
-            gesture->beginStep (context, currentTool == Tool::draw ? "Place Clip" : "Paint Clips");
+            gesture->beginStep (context, currentTool == Tool::draw ? words::steps::placeClip : words::steps::paintClips);
             const auto placed = placeClip (gesture->startRow, gesture->startBeat, getGrid().snap && ! e.mods.isAltDown());
             const auto placedClip = getClip (context, placed);
 
@@ -398,7 +402,7 @@ void Playlist::pressLanes (const juce::MouseEvent& e)
         case Tool::slice:
             if (clip.isValid())
             {
-                gesture->beginStep (context, "Split Clip");
+                gesture->beginStep (context, words::steps::splitClip);
                 splitClips (context, { clip }, snap (gesture->startBeat, e.mods));
             }
 
@@ -413,13 +417,13 @@ void Playlist::pressLanes (const juce::MouseEvent& e)
             }
 
             clipClicked (clip, {});
-            gesture->beginStep (context, "Slip Clip");
+            gesture->beginStep (context, words::steps::slipClip);
             gesture->begin (std::make_unique<Gesture::SlipClip> (*this, clip));
             return;
 
         case Tool::mute:
         case Tool::erase:
-            gesture->beginStep (context, currentTool == Tool::mute ? "Mute Clips" : "Delete Clips");
+            gesture->beginStep (context, currentTool == Tool::mute ? words::steps::muteClips : words::steps::deleteClips);
             gesture->begin (std::make_unique<Gesture::MuteOrDeleteClips> (*this, currentTool == Tool::erase));
             gesture->move (e);
             return;

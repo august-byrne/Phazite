@@ -7,8 +7,12 @@
 #include <map>
 #include <memory>
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::playlistDrags;
+
 std::unique_ptr<TimelineDrag> Playlist::Gesture::makeCandidate (Playlist& playlist) const
 {
     if (playlist.getTool() == Tool::select)
@@ -89,9 +93,9 @@ bool Playlist::Gesture::MoveClips::start (const juce::MouseEvent& e)
     copies = e.mods.isCommandDown();
     const auto many = clips.size() > 1;
     stepIsTheDrags = ! gesture.hasStep();
-    gesture.beginStep (playlist.context, aliases  ? (many ? "Make Aliases" : "Make Alias")
-                                         : copies ? (many ? "Copy Clips" : "Copy Clip")
-                                                  : (many ? "Move Clips" : "Move Clip"));
+    gesture.beginStep (playlist.context, aliases  ? (many ? words::steps::makeAliases : words::steps::makeAlias)
+                                         : copies ? (many ? words::steps::copyClips : words::steps::copyClip)
+                                                  : (many ? words::steps::moveClips : words::steps::moveClip));
     setMovingClips (clips);
     return true;
 }
@@ -214,8 +218,14 @@ juce::String Playlist::Gesture::MoveClips::describe() const
         return {};
 
     const auto track = getTrackRow (playlist.context, shown->track);
-    return "Starts at " + playlist.describePlace (shown->range.getStart())
-           + (track.has_value() && rowOffset != 0 ? " on " + track->name : "") + (refusal.isNotEmpty() ? " (" + refusal + ")" : "");
+    const auto place = playlist.describePlace (shown->range.getStart());
+
+    if (track.has_value() && rowOffset != 0)
+        return refusal.isEmpty() ? juce::String (words::readouts::startsAtOn (place, track->name))
+                                 : juce::String (words::readouts::startsAtOnRefused (place, track->name, refusal));
+
+    return refusal.isEmpty() ? juce::String (words::readouts::startsAt (place))
+                             : juce::String (words::readouts::startsAtRefused (place, refusal));
 }
 
 void Playlist::Gesture::MoveClips::setMovingClips (const std::vector<ClipID>& clips)
@@ -330,7 +340,7 @@ Playlist::Gesture::TrimClip::TrimClip (Playlist& p, bool trimsStart)
 
 bool Playlist::Gesture::TrimClip::start (const juce::MouseEvent&)
 {
-    gesture.beginStep (playlist.context, atStart ? "Trim Clip Start" : "Trim Clip End");
+    gesture.beginStep (playlist.context, atStart ? words::steps::trimStart : words::steps::trimEnd);
     return true;
 }
 
@@ -353,8 +363,8 @@ juce::String Playlist::Gesture::TrimClip::describe() const
         return {};
 
     const auto start = shown->range.getStart(), end = shown->range.getEnd();
-    return atStart ? "Starts at " + playlist.describeSpan (start, end)
-                   : "Ends at " + playlist.describePlace (end) + ", " + playlist.describeLength (start, end);
+    return atStart ? juce::String (words::readouts::trimmedStart (playlist.describeSpan (start, end)))
+                   : juce::String (words::readouts::trimmedEnd (playlist.describePlace (end), playlist.describeLength (start, end)));
 }
 
 //==============================================================================
@@ -367,7 +377,7 @@ Playlist::Gesture::FadeClip::FadeClip (Playlist& p, bool fadesIn)
 
 bool Playlist::Gesture::FadeClip::start (const juce::MouseEvent&)
 {
-    gesture.beginStep (playlist.context, fadeIn ? "Fade In" : "Fade Out");
+    gesture.beginStep (playlist.context, fadeIn ? words::steps::fadeIn : words::steps::fadeOut);
     return true;
 }
 
@@ -407,7 +417,7 @@ Playlist::Gesture::DrawCrossfade::DrawCrossfade (Playlist& p, const CrossfadeSpo
 
 bool Playlist::Gesture::DrawCrossfade::start (const juce::MouseEvent&)
 {
-    gesture.beginStep (playlist.context, "Crossfade");
+    gesture.beginStep (playlist.context, words::steps::crossfade);
     return true;
 }
 

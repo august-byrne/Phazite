@@ -10,6 +10,8 @@
 
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/ui-pianoroll.h>
+#include <PhaziteText/units.h>
+#include <string_view>
 #include <utility>
 
 namespace phazite::ui
@@ -64,20 +66,20 @@ juce::String PianoRoll::describeTransform() const
     switch (transform.kind)
     {
         case Transform::Kind::quantize:
-            return "Quantize Notes";
+            return words::pianoRoll::transforms::quantize;
         case Transform::Kind::legato:
-            return "Legato";
+            return words::pianoRoll::transforms::legato;
         case Transform::Kind::chop:
-            return "Chop Notes";
+            return words::pianoRoll::transforms::chop;
         case Transform::Kind::strum:
-            return "Strum Notes";
+            return words::pianoRoll::transforms::strum;
         case Transform::Kind::humanize:
-            return "Humanize Notes";
+            return words::pianoRoll::transforms::humanize;
         case Transform::Kind::arpeggiate:
-            return "Arpeggiate Notes";
+            return words::pianoRoll::transforms::arpeggiate;
         case Transform::Kind::transpose:
         default:
-            return "Transpose Notes";
+            return words::pianoRoll::transforms::transpose;
     }
 }
 
@@ -137,7 +139,7 @@ juce::String PianoRoll::describeNextNote() const
 {
     // In drum mode a hit is a step of the grid long, whatever the length.
     const auto length = drumMode && hasProject() ? BeatDuration::fromBeats (getGridStepInBeats()) : lastLength;
-    return describeNoteLength (length) + ", velocity " + juce::String (lastVelocity);
+    return words::pianoRoll::nextNote::described (describeNoteLength (length), lastVelocity);
 }
 
 juce::PopupMenu PianoRoll::makeNextNoteMenu()
@@ -145,8 +147,8 @@ juce::PopupMenu PianoRoll::makeNextNoteMenu()
     // The length and velocity a click gives a new note: those of the note touched last, until others are chosen here.
     const auto step = BeatDuration::fromBeats (getGridStepInBeats());
     juce::PopupMenu menu;
-    menu.addSectionHeader ("Length");
-    menu.addItem ("A step of the grid (" + describeNoteLength (step) + ")", [this, step] { setNextNote (step, lastVelocity); });
+    menu.addSectionHeader (words::pianoRoll::nextNote::lengthHeader);
+    menu.addItem (words::pianoRoll::nextNote::gridStep (describeNoteLength (step)), [this, step] { setNextNote (step, lastVelocity); });
 
     for (const auto beats : { 0.125, 0.25, 0.5, 1.0, 2.0, 4.0 })
     {
@@ -155,7 +157,7 @@ juce::PopupMenu PianoRoll::makeNextNoteMenu()
                       [this, length] { setNextNote (length, lastVelocity); });
     }
 
-    menu.addSectionHeader ("Velocity");
+    menu.addSectionHeader (words::pianoRoll::nextNote::velocityHeader);
 
     for (const auto velocity : { 127, 100, 80, 64, 40 })
         menu.addItem (juce::String (velocity), true, lastVelocity == velocity, [this, velocity] { setNextNote (lastLength, velocity); });
@@ -190,11 +192,16 @@ void PianoRoll::updateSettings()
         if (chordStamp == shape.type)
             chordName = shape.name;
 
-    keyButton.setText (key.has_value() ? describeKey (*key) : juce::String ("Key"), key.has_value() && snapToKey ? "snap" : "",
-                       "Key: " + (key.has_value() ? describeKey (*key) + (snapToKey ? ", notes snap to it" : "") : juce::String ("Off")));
+    namespace row = words::pianoRoll::row;
+    const auto keyName = key.has_value() ? describeKey (*key) : juce::String();
+    keyButton.setText (key.has_value() ? keyName : juce::String (row::keyName),
+                       key.has_value() && snapToKey ? juce::String (row::snapWord) : juce::String(),
+                       ! key.has_value() ? juce::String (row::keyOff)
+                       : snapToKey       ? juce::String (row::keySnaps (keyName))
+                                         : juce::String (row::keySpoken (keyName)));
     keyButton.setChosen (key.has_value());
-    chordButton.setText (chordName.isNotEmpty() ? chordName : juce::String ("Chord"), {},
-                         "Chord stamp: " + (chordName.isNotEmpty() ? chordName : juce::String ("Off")));
+    chordButton.setText (chordName.isNotEmpty() ? chordName : juce::String (row::chordName), {},
+                         chordName.isNotEmpty() ? juce::String (row::chordSpoken (chordName)) : juce::String (row::chordOff));
     chordButton.setChosen (chordName.isNotEmpty());
     ghostButton.setToggleState (showGhostNotes, juce::dontSendNotification);
 
@@ -215,38 +222,42 @@ void PianoRoll::updateSettings()
     const auto songBar = [this] (BeatPosition beat) { return juce::String (getBarAt (context, beat) + 1); };
     juce::String corner, about;
 
+    namespace says = words::pianoRoll::clipsAbout;
+    constexpr std::string_view newLine { "\n" };
+
     if (const auto shown = getShownClips(); shown.size() == 1)
     {
         const auto bar = songBar (shown.front().range.getStart());
-        corner = shown.front().name + "\nBar " + bar;
-        about = shown.front().name + (trackRow.has_value() ? " on " + trackRow->name : juce::String()) + ", at bar " + bar + " of the song";
+        corner = words::pianoRoll::corner::oneClip (shown.front().name, newLine, bar);
+        about = trackRow.has_value() ? juce::String (says::clipOnTrack (shown.front().name, trackRow->name, bar))
+                                     : juce::String (says::clipAlone (shown.front().name, bar));
     }
     else if (shown.size() > 1)
     {
-        corner = juce::String ((int) shown.size()) + " clips\nBar " + songBar (getTimeOrigin());
-        about = juce::String ((int) shown.size()) + " clips, from bar " + songBar (getTimeOrigin()) + " of the song";
+        corner = words::pianoRoll::corner::clips (shown.size(), newLine, songBar (getTimeOrigin()));
+        about = says::clips (shown.size(), songBar (getTimeOrigin()));
     }
     else if (trackRow.has_value())
     {
-        corner = trackRow->name + "\nBar " + songBar (getTimeOrigin());
-        about = trackRow->name + ": draw a note to start a clip at bar " + songBar (getTimeOrigin()) + " of the song";
+        corner = words::pianoRoll::corner::trackOnly (trackRow->name, newLine, songBar (getTimeOrigin()));
+        about = says::trackOnly (trackRow->name, songBar (getTimeOrigin()));
     }
 
     clipLabel.setText (corner, juce::dontSendNotification);
-    clipLabel.setTooltip (about.isEmpty() ? about : about + ". The ruler counts from there");
+    clipLabel.setTooltip (about.isEmpty() ? about : juce::String (says::rulerCounts (about)));
     selectHint.setVisible (! track.isValid());
 }
 
 juce::PopupMenu PianoRoll::makeChordMenu()
 {
     juce::PopupMenu menu;
-    menu.addItem ("Off: one note per click", true, ! chordStamp.has_value(),
+    menu.addItem (words::pianoRoll::chordMenu::off, true, ! chordStamp.has_value(),
                   [this]
                   {
                       chordStamp.reset();
                       updateSettings();
                   });
-    menu.addSectionHeader ("A click places the chord, from the note clicked");
+    menu.addSectionHeader (words::pianoRoll::chordMenu::header);
 
     for (const auto& shape : getChordShapes())
     {
@@ -272,8 +283,8 @@ juce::PopupMenu PianoRoll::makeKeyMenu()
     // Off, or a root and a scale. Rows outside the key are shaded, and notes can snap to it.
     const auto key = getKey();
     juce::PopupMenu menu;
-    menu.addSectionHeader ("The key of " + track->name);
-    menu.addItem ("Off: no shading or snapping", true, ! key.has_value(), [this] { setKey (std::nullopt); });
+    menu.addSectionHeader (words::pianoRoll::keyMenu::header (track->name));
+    menu.addItem (words::pianoRoll::keyMenu::off, true, ! key.has_value(), [this] { setKey (std::nullopt); });
 
     for (int root = 0; root < 12; ++root)
     {
@@ -444,8 +455,8 @@ void PianoRoll::addCommands (CommandRegistry& registry)
 void PianoRoll::refreshShortcutTexts()
 {
     TimelineEditor::refreshShortcutTexts();
-    chordButton.setTooltip ("Chord stamp: a click places a whole chord of this kind instead of one note");
-    keyButton.setTooltip ("The track's key, if you choose one: rows outside it are shaded, and notes can snap to it");
-    ghostButton.setTooltip (withShortcut (getCommands(), "Ghost notes: other tracks' notes, shown faintly", "pianoRoll.ghostNotes"));
+    chordButton.setTooltip (words::pianoRoll::tooltips::chordStamp);
+    keyButton.setTooltip (words::pianoRoll::tooltips::key);
+    ghostButton.setTooltip (withShortcut (getCommands(), words::pianoRoll::tooltips::ghostNotes, "pianoRoll.ghostNotes"));
 }
 } // namespace phazite::ui

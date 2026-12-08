@@ -6,8 +6,12 @@
 
 #include <algorithm>
 
+#include <PhaziteText/ui-pianoroll.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::pianoroll;
+
 PianoRoll::NoteGrid::~NoteGrid() = default;
 
 void PianoRoll::NoteGrid::mouseMove (const juce::MouseEvent& e)
@@ -88,7 +92,7 @@ void PianoRoll::NoteGrid::press (const juce::MouseEvent& e)
             return;
         }
 
-        gesture->beginStep (roll.context, "Delete Notes");
+        gesture->beginStep (roll.context, words::noteGrid::steps::deleteNotes);
         gesture->begin (std::make_unique<Gesture::EraseOrMuteNotes> (*this, true, ! hit.has_value()));
         gesture->move (e);
         return;
@@ -147,7 +151,7 @@ void PianoRoll::NoteGrid::press (const juce::MouseEvent& e)
                     first.length = at - hit->start;
                     second.start = at;
                     second.length = hit->getEnd() - at;
-                    gesture->beginStep (roll.context, "Split Note");
+                    gesture->beginStep (roll.context, words::noteGrid::steps::splitNote);
                     replaceNotes (roll.context, { hit->getRef() }, { first, second });
                 }
             }
@@ -159,7 +163,7 @@ void PianoRoll::NoteGrid::press (const juce::MouseEvent& e)
         case Tool::erase:
         {
             const auto erase = roll.getTool() == Tool::erase;
-            gesture->beginStep (roll.context, erase ? "Delete Notes" : "Mute Notes");
+            gesture->beginStep (roll.context, erase ? words::noteGrid::steps::deleteNotes : words::noteGrid::steps::muteNotes);
             gesture->begin (std::make_unique<Gesture::EraseOrMuteNotes> (*this, erase, false));
             gesture->move (e);
             return;
@@ -210,7 +214,7 @@ void PianoRoll::NoteGrid::addNoteAt (const juce::MouseEvent& e)
     if (roll.chordStamp.has_value() && ! roll.drumMode)
         pitches = getChordPitches (pitch, *roll.chordStamp);
 
-    gesture->beginStep (roll.context, pitches.size() > 1 ? "Stamp Chord" : "Add Note");
+    gesture->beginStep (roll.context, pitches.size() > 1 ? words::noteGrid::steps::stampChord : words::noteGrid::steps::addNote);
 
     if (! clip.isValid())
         clip = roll.makeClipForNewNotes();
@@ -256,7 +260,7 @@ void PianoRoll::NoteGrid::beginPaint (const juce::MouseEvent& e)
     if (const auto key = roll.getKey(); roll.snapToKey && key.has_value() && ! roll.drumMode)
         pitch = phazite::snapToKey (pitch, *key);
 
-    gesture->beginStep (roll.context, "Paint Notes");
+    gesture->beginStep (roll.context, words::noteGrid::steps::paintNotes);
     gesture->begin (std::make_unique<Gesture::PaintNotes> (
         *this, roll.chordStamp.has_value() && ! roll.drumMode ? getChordPitches (pitch, *roll.chordStamp) : std::vector<int> { pitch },
         roll.snapDown (gesture->startBeat, e.mods)));
@@ -411,11 +415,11 @@ void PianoRoll::NoteGrid::addMenuItems (juce::PopupMenu& menu)
     addCommandItems (menu, registry, { "note.slide", "note.portamento" });
 
     // The transforms, as the toolbar's Transform button offered them until 2026-11-13.
-    menu.addSectionHeader ("Show what it does first");
+    menu.addSectionHeader (words::noteGrid::menu::showFirst);
     addCommandItems (menu, registry,
                      { "note.quantizeSettings", "note.legatoSettings", "note.chopSettings", "note.transposeSettings", "note.strumSettings",
                        "note.humanizeSettings", "note.arpeggiateSettings" });
-    menu.addSectionHeader ("Right away");
+    menu.addSectionHeader (words::noteGrid::menu::rightAway);
     addCommandItems (menu, registry, { "edit.quantize", "note.legato", "note.chop" });
     menu.addSeparator();
     addCommandItems (menu, registry, { "note.selectAll", "note.deselectAll" });

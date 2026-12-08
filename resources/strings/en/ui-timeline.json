@@ -142,5 +142,64 @@
         "name": "Smart Tool"
       }
     }
+  },
+  "smartTool": {
+    "zones_note": "What the hint bar says of the part of a clip under the pointer with the Smart Tool.",
+    "zones": {
+      "trimStart": "Drag to trim the start of the clip. Hold Alt to place it freely.",
+      "trimEnd": "Drag to trim the end of the clip. Hold Alt to place it freely.",
+      "fadeIn": "Drag to fade the clip in.",
+      "fadeOut": "Drag to fade the clip out.",
+      "selectRange": "Click to select the clip; drag to select a time range. Ctrl+click adds to the selection.",
+      "move": "Drag to move the clip; with Ctrl held, to copy it, and with Ctrl and Shift, to make an alias. Hold Alt to place it freely."
+    }
+  },
+  "songPlaceText": {
+    "barsAndBeats_note": "A length of whole bars and the beats after them: {{bars}} is the bars (\"2 bars\"), {{beats}} the beats (\"1.5 beats\"), each with its unit.",
+    "barsAndBeats": "{{bars}} {{beats}}"
+  },
+  "timelineEditor": {
+    "ruler": {
+      "title": "Timeline",
+      "description": "Drag along the top to loop part of the song, or the loop's edges or middle to change it; click there to turn looping on or off, double-click for the whole song. Lower down, click or drag to move the playhead. Ctrl+drag makes a loop anywhere. It all snaps to the grid; hold Alt to place things freely. Roll the mouse wheel to zoom."
+    },
+    "titles": {
+      "playhead": "Playhead",
+      "tools": "Tools",
+      "snap": "Snap to grid",
+      "grid": "Grid",
+      "followPlayback": "Follow playback"
+    },
+    "toolTitle_note": "A tool's button, as screen readers name it: {{tool}} is the tool's name (\"Draw\"); the Smart Tool's is its name alone.",
+    "toolTitle": "{{tool}} tool",
+    "grid_note": "The grid's button and its menu. {{step}} and {{size}} are the grid's size as shown (\"1/4 beat\", \"2 bars\"); adaptiveWord is the quieter word after the size while the grid adapts to the zoom, which the tooltip quotes as {{word}}.",
+    "grid": {
+      "withStep": "Grid: {{step}}",
+      "fixedSize": "Fixed size",
+      "adaptiveWord": "auto",
+      "adapting": "{{size}}, adapting to the zoom"
+    },
+    "follow_note": "The Follow playback button's tooltip: off, on (the view following page by page or continuously) and paused by a scroll.",
+    "follow": {
+      "off": "Follow playback is off: the view stays where it is while the song plays. Click to follow the playhead",
+      "continuous": "Follow playback: while the song plays, the view keeps the playhead in the middle, the song moving under it. Click to stop following",
+      "pages": "Follow playback: while the song plays, the view turns the page as the playhead reaches its edge. Click to stop following",
+      "paused": "Following is paused, as you scrolled while the song played. Click to follow the playhead again; starting playback again follows it too"
+    },
+    "tooltips_note": "The row's buttons' tooltips. {{word}} is the grid's adaptive word (grid.adaptiveWord); {{button}} a tool's button's title, {{does}} what the tool does in this editor.",
+    "tooltips": {
+      "snap": "Snap to grid: what you move or place lines up with the grid. Hold Alt to place freely",
+      "grid": "The grid's size, and its menu. \"{{word}}\" after it: the grid adapts, getting finer as you zoom in",
+      "tool": "{{button}}: {{does}}"
+    },
+    "lengths_note": "A length and a span on the time line: {{length}} is a length in bars and beats (\"2 bars 1.5 beats\"), {{place}} a place as bar.beat.sixteenth (\"17.3.1\").",
+    "lengths": {
+      "howLong": "{{length}} long",
+      "span": "{{place}}, {{length}}"
+    }
+  },
+  "timelineOverview": {
+    "title": "Overview",
+    "description": "All of it in miniature, with the part in view over it: drag that part to scroll, either of its ends to zoom, or press elsewhere to go there"
   }
 }

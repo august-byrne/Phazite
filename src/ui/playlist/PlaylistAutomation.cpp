@@ -17,8 +17,12 @@
 #include <optional>
 #include <vector>
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::playlistAutomation;
+
 namespace
 {
     constexpr int resizeEdgeHeight = 4;       // a lane header's bottom edge, which resizes the lane when dragged
@@ -35,14 +39,14 @@ namespace
         switch (mode)
         {
             case AutomationMode::touch:
-                return "Touch";
+                return words::modes::touch;
             case AutomationMode::latch:
-                return "Latch";
+                return words::modes::latch;
             case AutomationMode::write:
-                return "Write";
+                return words::modes::write;
             case AutomationMode::read:
             default:
-                return "Read";
+                return words::modes::read;
         }
     }
 
@@ -51,25 +55,46 @@ namespace
         switch (shape)
         {
             case AutomationShape::line:
-                return "Line";
+                return words::shapes::line;
             case AutomationShape::triangle:
-                return "Triangle";
+                return words::shapes::triangle;
             case AutomationShape::square:
-                return "Square";
+                return words::shapes::square;
             case AutomationShape::sawUp:
-                return "Saw Up";
+                return words::shapes::sawUp;
             case AutomationShape::sawDown:
-                return "Saw Down";
+                return words::shapes::sawDown;
             case AutomationShape::sine:
             default:
-                return "Sine";
+                return words::shapes::sine;
+        }
+    }
+
+    // The same, as a sentence says it: "a saw up".
+    juce::String getShapeInSentence (AutomationShape shape)
+    {
+        switch (shape)
+        {
+            case AutomationShape::line:
+                return words::shapesInSentence::line;
+            case AutomationShape::triangle:
+                return words::shapesInSentence::triangle;
+            case AutomationShape::square:
+                return words::shapesInSentence::square;
+            case AutomationShape::sawUp:
+                return words::shapesInSentence::sawUp;
+            case AutomationShape::sawDown:
+                return words::shapesInSentence::sawDown;
+            case AutomationShape::sine:
+            default:
+                return words::shapesInSentence::sine;
         }
     }
 
     // The lanes' names in menus and headers: "Volume", or "Synth: Cutoff" for a device's.
     juce::String describeTarget (const AutomationTarget& target)
     {
-        return target.deviceName == "Mixer" ? target.name : target.deviceName + ": " + target.name;
+        return target.deviceName == "Mixer" ? target.name : juce::String (words::target (target.deviceName, target.name));
     }
 
     // Where a position along the parameter's control's travel is in a lane's curve area, from the bottom up: evenly, so that
@@ -148,7 +173,7 @@ struct Playlist::AutomationLaneView::MovePoints : public PointsDrag
             moving = { pressed };
 
         lane.clickSelectsAlone = false;
-        gesture.beginStep (lane.playlist.context, "Move Automation Points"); // or, for a point pulled from the line, its step
+        gesture.beginStep (lane.playlist.context, words::steps::movePoints); // or, for a point pulled from the line, its step
         return true;
     }
 
@@ -185,7 +210,7 @@ struct Playlist::AutomationLaneView::MovePoints : public PointsDrag
             return {};
 
         const auto& point = lane.points[(size_t) pressed];
-        return lane.getValueText (point.position) + " at " + lane.playlist.describePlace (point.beat);
+        return words::view::valueAt (lane.getValueText (point.position), lane.playlist.describePlace (point.beat));
     }
 
     const int pressed;
@@ -207,7 +232,7 @@ struct Playlist::AutomationLaneView::BendLine : public PointsDrag
 
     bool start (const juce::MouseEvent&) override
     {
-        gesture.beginStep (lane.playlist.context, "Bend Automation");
+        gesture.beginStep (lane.playlist.context, words::steps::bend);
         return true;
     }
 
@@ -402,7 +427,7 @@ Playlist::AutomationLaneView::AutomationLaneView (Playlist& p, TrackID t, const 
       track (t),
       parameter (shown)
 {
-    setTitle ("Automation lane");
+    setTitle (words::view::title);
     setOpaque (false); // the playlist's grid shows through
     refreshPoints();
 }
@@ -430,7 +455,7 @@ void Playlist::AutomationLaneView::update (juce::Colour newColour, bool isCollap
     if (const auto target = getAutomationTarget (playlist.context, parameter))
     {
         kind = target->kind;
-        setTitle ("Automation of " + describeTarget (*target));
+        setTitle (words::view::of (describeTarget (*target)));
     }
 
     refreshPoints();
@@ -618,7 +643,8 @@ void Playlist::AutomationLaneView::typeValue (int index)
     // Over the point, as wide as the parameter's texts, following the lane as it scrolls. One that has finished, hidden, goes
     // now.
     valueField = std::make_unique<TypedField> (*this);
-    valueField->setTitle ("Value of " + getTitle().fromFirstOccurrenceOf ("Automation of ", false, false));
+    const auto target = getAutomationTarget (playlist.context, parameter);
+    valueField->setTitle (words::view::valueOf (target.has_value() ? describeTarget (*target) : juce::String()));
     valueField->getTarget = [this, centre] (const juce::Component& in)
     { return in.getLocalArea (this, juce::Rectangle<int> (TypedField::getMinimumWidth(), controlHeight).withCentre (centre)); };
     valueField->getTexts = [this] { return juce::StringArray { getValueText (0.0f), getValueText (1.0f) }; };
@@ -653,39 +679,36 @@ void Playlist::AutomationLaneView::typeValue (int index)
 juce::String Playlist::AutomationLaneView::describeHere (juce::Point<float> position) const
 {
     if (collapsed)
-        return "A collapsed lane: its automation still plays. Double-click it, or click its chevron, to expand it.";
+        return words::hints::collapsed;
 
     if (const auto point = getPointAt (position))
-        return getValueText (points[(size_t) *point].position)
-               + ". Drag the point to move it, right-click it to type its value, and double-click it to delete it. Hold Alt to place it "
-                 "freely, and Shift for fine steps.";
+        return words::hints::point (getValueText (points[(size_t) *point].position));
 
     switch (playlist.getTool())
     {
         case Tool::smart:
             if (getHandleAt (position).has_value())
-                return "Drag the handle up or down to bend the line, and double-click it to straighten the line.";
+                return words::hints::handle;
 
             if (isOnLine (position))
-                return "Click to add a point on the line, or drag to pull one from it.";
+                return words::hints::line;
 
-            return "Click to add a point, or drag to select the points in a rectangle. Right-click for the lane's menu.";
+            return words::hints::smart;
         case Tool::draw:
-            return "Drag to draw steps on the grid, or a free line with Alt. Drag a point to move it.";
+            return words::hints::draw;
         case Tool::paint:
-            return "Drag to draw a " + getShapeName (playlist.paintShape).toLowerCase()
-                   + " from where you start to where you let go, as high and low as you drag. A lane's menu chooses the shape.";
+            return words::hints::paint (getShapeInSentence (playlist.paintShape));
         case Tool::erase:
-            return "Click or drag over points to delete them.";
+            return words::hints::erase;
         case Tool::select:
-            return "Drag to select the points in a rectangle; Ctrl adds them to those selected.";
+            return words::hints::select;
         case Tool::zoom:
             return describeTool (Tool::zoom);
         case Tool::slice:
         case Tool::slip:
         case Tool::mute:
         default:
-            return describeTool (playlist.getTool()) + " It doesn't work on automation lanes: use the Smart Tool, Draw or Paint.";
+            return words::hints::toolNotHere (describeTool (playlist.getTool()));
     }
 }
 
@@ -899,7 +922,7 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
         // Shift+right-click shows the menu).
         if (playlist.getCommands().getKeymap().rightClickDeletes && ! e.mods.isShiftDown() && point.has_value())
         {
-            gesture->beginStep (playlist.context, "Delete Automation Points");
+            gesture->beginStep (playlist.context, words::steps::deletePoints);
             gesture->begin (std::make_unique<ErasePoints> (*this, e.position));
             gesture->move (e);
             return;
@@ -928,7 +951,7 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
     switch (playlist.getTool())
     {
         case Tool::erase:
-            gesture->beginStep (playlist.context, "Delete Automation Points");
+            gesture->beginStep (playlist.context, words::steps::deletePoints);
             gesture->begin (std::make_unique<ErasePoints> (*this, e.position));
             gesture->move (e);
             return;
@@ -936,7 +959,7 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
             gesture->begin (std::make_unique<SelectPoints> (*this, e.position, std::move (selectedBefore)));
             return;
         case Tool::paint:
-            gesture->beginStep (playlist.context, "Draw Automation");
+            gesture->beginStep (playlist.context, words::steps::draw);
             gesture->begin (std::make_unique<PaintShape> (*this, e.position));
             gesture->move (e);
             return;
@@ -984,7 +1007,7 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
     }
 
     // Draw: steps on the grid, or a free line with Alt, from here.
-    gesture->beginStep (playlist.context, "Draw Automation");
+    gesture->beginStep (playlist.context, words::steps::draw);
     gesture->begin (std::make_unique<DrawPoints> (*this, e.position));
     gesture->move (e);
 }
@@ -1050,7 +1073,7 @@ void Playlist::AutomationLaneView::pullPointFrom (const juce::MouseEvent& e)
         }
     }
 
-    gesture->beginStep (playlist.context, "Add Automation Point");
+    gesture->beginStep (playlist.context, words::steps::addPoint);
     const auto index =
         addAutomationPoint (playlist.context, parameter, { beat, getPositionAt (beat).value_or (yToPosition (e.position.y)) });
     refreshPoints();
@@ -1157,7 +1180,7 @@ void Playlist::AutomationLaneView::addPointAt (juce::Point<float> position, cons
         return;
 
     {
-        const SongGesture step (playlist.context, "Add Automation Point");
+        const SongGesture step (playlist.context, words::steps::addPoint);
         const auto beat = limitBeat (playlist.snap (xToBeat (position.x), mods));
         const auto index = addAutomationPoint (playlist.context, parameter, { beat, yToPosition (position.y) });
 
@@ -1206,7 +1229,7 @@ void Playlist::AutomationLaneView::mouseDoubleClick (const juce::MouseEvent& e)
     }
     else if (const auto line = getHandleAt (e.position))
     {
-        const SongGesture step (playlist.context, "Straighten Automation");
+        const SongGesture step (playlist.context, words::steps::straighten);
         setAutomationCurve (playlist.context, parameter, *line, 0.0f);
     }
 
@@ -1219,19 +1242,14 @@ Playlist::AutomationLaneHeader::AutomationLaneHeader (Playlist& p, TrackID t, co
       track (t),
       parameter (shown)
 {
-    setDescription ("An automation lane. Double-click to collapse it to a thin row, or to expand it; in a lane without "
-                    "automation, click the parameter's name to show another of the track's; the mode chooses how moving the "
-                    "track's controls while the song plays writes their automation. Drag the bottom edge to resize the lane, "
-                    "and right-click for its menu.");
+    setDescription (words::header::description);
 
     // The header handles clicks on the name.
     nameLabel.setFont (juce::FontOptions (TextSize::body));
     nameLabel.setInterceptsMouseClicks (false, false);
-    parameterButton.setTooltip ("Shows another of the track's parameters in this lane, which has no automation yet");
+    parameterButton.setTooltip (words::header::parameterTip);
     parameterButton.onClick = [this] { showParameterMenu(); };
-    modeButton.setTooltip ("How moving the track's controls while the song plays writes their automation: Read plays it, "
-                           "Touch writes while a control is held, Latch from the first move until playback stops, and Write "
-                           "overwrites from when playback starts");
+    modeButton.setTooltip (words::header::modeTip);
     modeButton.onClick = [this] { showModeMenu(); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &parameterButton, &modeButton })
@@ -1249,17 +1267,17 @@ void Playlist::AutomationLaneHeader::update (const TrackRow& shown, const LaneRo
     collapsed = lane.collapsed;
     const auto target = getAutomationTarget (playlist.context, parameter);
     automated = target.has_value() && target->automated;
-    const auto name = target.has_value() ? describeTarget (*target) : juce::String ("Automation");
+    const auto name = target.has_value() ? describeTarget (*target) : juce::String (words::header::noTarget);
     nameLabel.setText (name, juce::dontSendNotification);
     nameLabel.setVisible (automated);
     parameterButton.setButtonText (name);
-    parameterButton.setTitle ("Lane's parameter: " + name);
+    parameterButton.setTitle (words::header::parameterTitle (name));
     parameterButton.setVisible (! automated);
-    setTitle ("Automation lane: " + name);
+    setTitle (words::header::laneTitle (name));
 
     const auto mode = getAutomationMode (playlist.context, track);
     modeButton.setButtonText (getModeName (mode));
-    modeButton.setTitle ("Automation mode: " + getModeName (mode));
+    modeButton.setTitle (words::header::modeTitle (getModeName (mode)));
     updateColours();
     resized();
     repaint();
@@ -1490,13 +1508,13 @@ juce::PopupMenu Playlist::makeLaneMenu (TrackID track, const ParameterRef& param
             if (lane.lane.parameter == parameter)
                 collapsed = lane.collapsed;
 
-    menu.addItem (collapsed ? "Expand Lane" : "Collapse Lane",
+    menu.addItem (collapsed ? words::menu::expandLane : words::menu::collapseLane,
                   [safeThis, track, parameter, collapsed]
                   {
                       if (safeThis != nullptr)
                           safeThis->setLaneCollapsed (track, parameter, ! collapsed);
                   });
-    menu.addItem (getAutomationPoints (projectContext, parameter).empty() ? "Remove Lane" : "Delete Automation",
+    menu.addItem (getAutomationPoints (projectContext, parameter).empty() ? words::menu::removeLane : words::menu::deleteAutomation,
                   [&projectContext, parameter] { removeAutomationLane (projectContext, parameter); });
     menu.addSeparator();
 
@@ -1514,7 +1532,7 @@ juce::PopupMenu Playlist::makeLaneMenu (TrackID track, const ParameterRef& param
                                         safeThis->paintShape = shape;
                                 }));
 
-    menu.addSubMenu ("Shape for Paint", shapes);
+    menu.addSubMenu (words::menu::shapeForPaint, shapes);
 
     juce::PopupMenu modes;
     const auto current = getAutomationMode (projectContext, track);
@@ -1524,7 +1542,7 @@ juce::PopupMenu Playlist::makeLaneMenu (TrackID track, const ParameterRef& param
                            .setTicked (mode == current)
                            .setAction ([&projectContext, track, mode] { setAutomationMode (projectContext, track, mode); }));
 
-    menu.addSubMenu ("Mode", modes);
+    menu.addSubMenu (words::menu::mode, modes);
     menu.addSeparator();
     addCommandItems (menu, getCommands(), { "edit.delete", "edit.duplicate" });
     return menu;

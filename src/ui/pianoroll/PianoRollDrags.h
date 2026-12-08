@@ -115,7 +115,7 @@ struct PianoRoll::NoteGrid::Gesture::ResizeNotes : public NoteDrag
 
     bool move (const juce::MouseEvent&) override;
     std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override;
-    juce::String getStepName() const override { return "Resize Notes"; }
+    juce::String getStepName() const override;
 };
 
 //==============================================================================

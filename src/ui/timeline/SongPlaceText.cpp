@@ -5,8 +5,14 @@
 #include <algorithm>
 #include <cmath>
 
+#include <PhaziteText/ui-timeline.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::timeline;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     constexpr double edge = 1.0e-9; // what rounding leaves short of a whole beat or sixteenth still counts as it
@@ -58,14 +64,15 @@ juce::String formatSongLength (const ProjectContext& context, BeatPosition start
     const auto rest = beatLength > 0.0 ? std::max (0.0, beats - bars * barLength) / beatLength : 0.0;
     const auto restText = formatBeats (rest);
 
-    juce::StringArray parts;
+    // The beats after the bars: "1 beat" for exactly one, "1.5 beats" and "0.5 beats" otherwise.
+    const auto beatsText = restText == "1" ? juce::String (units::beats::whole (1)) : juce::String (units::beats::decimal (restText));
 
-    if (bars > 0)
-        parts.add (juce::String (bars) + (bars == 1 ? " bar" : " bars"));
+    if (bars == 0)
+        return beatsText;
 
-    if (restText != "0" || bars == 0)
-        parts.add (restText + (restText == "1" ? " beat" : " beats"));
+    if (restText == "0")
+        return units::beats::bars (bars);
 
-    return parts.joinIntoString (" ");
+    return words::songPlaceText::barsAndBeats (units::beats::bars (bars), beatsText);
 }
 } // namespace phazite::ui

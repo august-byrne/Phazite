@@ -81,15 +81,244 @@
       }
     },
     "edit": {
-      "quantize_note": "Quantize's name in the piano roll, with what Quantize... was given last: the strength, the swing and whether the ends move, joined by the separator.",
+      "quantize_note": "Quantize's name in the piano roll, with what Quantize... was given last: the strength, the swing and whether the ends move, joined by the separator: {{percent}} is a percentage with its unit (\"50%\").",
       "quantize": {
         "name": "Quantize",
         "withSettings": "Quantize ({{settings}})",
-        "strength": "{{percent}}%",
-        "swing": "swing {{percent}}%",
+        "strength": "{{percent}}",
+        "swing": "swing {{percent}}",
         "ends": "ends too",
         "separator": ", "
       }
     }
+  },
+  "controlLane": {
+    "title": "Controller lane",
+    "description": "A controller's values, each holding until the next. Drag to draw them, right-drag to draw a straight ramp, and drag across them with the Delete tool to delete them. The chooser beside the lane's chevron picks what it shows.",
+    "chooser_note": "The chooser of what the lane under the notes shows: {{lane}} is what it shows (\"Velocity\", \"Sustain Pedal (CC 64)\"), {{others}} what else the clips hold, as a list (\"Mod Wheel (CC 1) and Pitch Bend\"), {{newLine}} where the line breaks.",
+    "chooser": {
+      "velocity": "Velocity",
+      "title": "Lane: {{lane}}",
+      "description": "What the lane under the notes shows: the notes' velocities, or a controller's values",
+      "alsoHeld": "{{lane}}{{newLine}}These clips also hold {{others}}"
+    },
+    "menu_note": "The chooser's menu: {{number}} is a MIDI channel, 1 to 16, {{lane}} the lane's short name (\"Sustain\").",
+    "menu": {
+      "inTheseClips": "In these clips",
+      "otherController": "Other Controller",
+      "channel": "Channel {{number}}",
+      "channels": "Channel",
+      "deleteAll": "Delete All {{lane}} Values"
+    },
+    "hints_note": "What the hint bar says over the lane, and while a drag goes on: {{lane}} is the lane's short name, {{value}} a value as the lane says it, {{place}}, {{from}} and {{to}} places in the song (\"3.2.1\").",
+    "hints": {
+      "erase": "Drag across the {{lane}} values to delete them",
+      "pressure": "A note's pressure can't be drawn yet: drag across it with the Delete tool to delete it",
+      "noClip": "No clip plays here: values are drawn only where a clip plays",
+      "draw": "{{value}} at {{place}}: drag to draw, right-drag for a straight ramp",
+      "valueAt": "{{value}} at {{place}}",
+      "pressureNow": "A note's pressure can't be drawn yet",
+      "deleting": "Delete {{lane}} from {{from}} to {{to}}"
+    },
+    "steps_note": "The names of the undo steps: {{lane}} is the lane's short name.",
+    "steps": {
+      "deleteValues": "Delete {{lane}}",
+      "drawValues": "Draw {{lane}}"
+    }
+  },
+  "keyboard": {
+    "title": "Keys",
+    "description": "Click a key to hear its note and select its notes; Ctrl+click adds them to the selection, and a drag along the keys selects the notes of every key it passes. In drum mode, click a drum to select its hits, drag it up or down to reorder the rows, and right-click to hide it.",
+    "drumMenu_note": "A drum's menu, in drum mode: {{drum}} is its row's name.",
+    "drumMenu": {
+      "hide": "Hide {{drum}}",
+      "showAll": "Show All Rows"
+    }
+  },
+  "noteGrid": {
+    "title": "Notes",
+    "hints_note": "What the hint bar says over the notes: on empty grid, on a note's body, its end or its start, without clips, on a track without clips, and on a ghost note.",
+    "hints": {
+      "empty": "Click to add a note with the length and velocity of the note touched last, and drag to move it; Ctrl+drag selects notes in a rectangle. Right-click deletes notes, or on empty grid clears the selection; Shift+right-click opens the menu. Ctrl+wheel zooms, Alt+wheel makes the rows taller, and a middle drag moves the view.",
+      "body": "Drag to move the note, and the selected notes with it; Ctrl+drag copies them, Alt places them off the grid, and Escape puts them back. Ctrl+click or Shift+click adds it to the selection or takes it out; right-click deletes it.",
+      "end": "Drag to make the note longer or shorter, and the selected notes with it. Hold Alt to leave the grid.",
+      "start": "Drag to move the note's start, and the selected notes' with it, keeping their ends. Hold Alt to leave the grid.",
+      "noClips": "Select a MIDI clip or a track in the playlist, or double-click a clip, to edit its notes here.",
+      "emptyTrack": "This track has no MIDI clip yet. Draw a note to start one here.",
+      "ghost": "A ghost note, from another track's clip: double-right-click it to edit that clip. A click adds a note here."
+    },
+    "tools_note": "What a tool does to notes, in its button's tooltip and the hint bar.",
+    "tools": {
+      "paint": "Drag along a row, either way, to lay notes one after another, a step of the grid each: in the key with Snap to Key, and as chords with a chord stamp.",
+      "slice": "Click a note to split it there. Hold Alt to split off the grid.",
+      "mute": "Click a note to mute or unmute it; drag to do it to several.",
+      "erase": "Click a note to delete it; drag over notes to delete them all.",
+      "select": "Drag to select the notes in a rectangle; with Ctrl, add them to the selection.",
+      "zoom": "Click to zoom in, Alt-click to zoom out, or drag across the time to zoom to."
+    },
+    "menu_note": "The notes' menu's headers: the transforms that show what they do first, and those that act at once.",
+    "menu": {
+      "showFirst": "Show what it does first",
+      "rightAway": "Right away"
+    },
+    "dragged_note": "What the hint bar says while a note is dragged: {{pitch}} is its pitch (\"C4\"), {{place}} where it starts, or where and how long.",
+    "dragged": "{{pitch}} at {{place}}",
+    "steps_note": "The names of the undo steps the notes' tools and drags make.",
+    "steps": {
+      "deleteNotes": "Delete Notes",
+      "splitNote": "Split Note",
+      "muteNotes": "Mute Notes",
+      "stampChord": "Stamp Chord",
+      "addNote": "Add Note",
+      "paintNotes": "Paint Notes",
+      "copyNotes": "Copy Notes",
+      "moveNotes": "Move Notes",
+      "resizeNotes": "Resize Notes",
+      "changeVelocity": "Change Velocity"
+    }
+  },
+  "pianoRoll": {
+    "title": "Piano roll",
+    "toolsTitle": "Piano roll tools",
+    "velocityEdge_note": "The line between the notes and the velocity lane, which a drag sizes.",
+    "velocityEdge": {
+      "title": "Velocity lane's edge",
+      "help": "Drag up or down to make the velocity lane taller or shorter; double-click for its first height"
+    },
+    "more_note": "The row's More menu: {{nextNote}} is what a click adds (\"1/4 beat, velocity 100\").",
+    "more": {
+      "nextNoteMenu": "Next Note: {{nextNote}}",
+      "tooltip": "More: what a click adds (the next note's length and velocity), and the notes' menu, with the transforms (quantize, legato, chop, transpose, strum, humanize, arpeggiate), slide and portamento notes, cut, copy and more. Shift+right-click on the notes shows the notes' menu too"
+    },
+    "instrument_note": "The button that asks for an instrument while the track shown has none.",
+    "instrument": {
+      "title": "Choose instrument",
+      "tooltip": "This track has no instrument, so its notes make no sound. Click to choose one: a synth or a sampler",
+      "menu": "Choose Instrument"
+    },
+    "clipsTitle": "Clips shown",
+    "selectHint": "Select a MIDI clip or a track in the playlist to edit its notes here.",
+    "velocityFold_note": "The chevron that folds the lane under the notes, and its tooltip, folded and open.",
+    "velocityFold": {
+      "title": "Fold the lane",
+      "show": "Show the lane",
+      "fold": "Fold the lane to a thin row"
+    },
+    "row_note": "The row's key, chord stamp and ghost notes: their names, muted while nothing is chosen; the quieter word after the key while notes snap to it; and what screen readers say of them: {{key}} is the key (\"C major\"), {{chord}} the chord stamp's chord.",
+    "row": {
+      "keyName": "Key",
+      "chordStamp": "Chord stamp",
+      "chordName": "Chord",
+      "ghostNotes": "Ghost notes",
+      "snapWord": "snap",
+      "keySpoken": "Key: {{key}}",
+      "keySnaps": "Key: {{key}}, notes snap to it",
+      "keyOff": "Key: Off",
+      "chordSpoken": "Chord stamp: {{chord}}",
+      "chordOff": "Chord stamp: Off"
+    },
+    "tooltips": {
+      "chordStamp": "Chord stamp: a click places a whole chord of this kind instead of one note",
+      "key": "The track's key, if you choose one: rows outside it are shaded, and notes can snap to it",
+      "ghostNotes": "Ghost notes: other tracks' notes, shown faintly"
+    },
+    "transforms_note": "A transform's name: the undo step it makes.",
+    "transforms": {
+      "quantize": "Quantize Notes",
+      "legato": "Legato",
+      "chop": "Chop Notes",
+      "strum": "Strum Notes",
+      "humanize": "Humanize Notes",
+      "arpeggiate": "Arpeggiate Notes",
+      "transpose": "Transpose Notes"
+    },
+    "nextNote_note": "What a click adds, and its menu: {{length}} is a length (\"1/4 beat\"), {{velocity}} a velocity, 1 to 127.",
+    "nextNote": {
+      "described": "{{length}}, velocity {{velocity}}",
+      "lengthHeader": "Length",
+      "gridStep": "A step of the grid ({{length}})",
+      "velocityHeader": "Velocity"
+    },
+    "corner_note": "Which clips show, and where in the song, in the corner over the keys: {{clip}} is a clip's name, {{track}} a track's, {{bar}} the bar of the song the ruler counts from, {{newLine}} where the line breaks.",
+    "corner": {
+      "oneClip": "{{clip}}{{newLine}}Bar {{bar}}",
+      "clips_one": "{{count}} clip{{newLine}}Bar {{bar}}",
+      "clips_other": "{{count}} clips{{newLine}}Bar {{bar}}",
+      "trackOnly": "{{track}}{{newLine}}Bar {{bar}}"
+    },
+    "clipsAbout_note": "The corner's tooltip, which says it whole: {{clip}}, {{track}} and {{bar}} as in the corner; rulerCounts ends it, {{about}} being what it said before.",
+    "clipsAbout": {
+      "clipOnTrack": "{{clip}} on {{track}}, at bar {{bar}} of the song",
+      "clipAlone": "{{clip}}, at bar {{bar}} of the song",
+      "clips_one": "{{count}} clip, from bar {{bar}} of the song",
+      "clips_other": "{{count}} clips, from bar {{bar}} of the song",
+      "trackOnly": "{{track}}: draw a note to start a clip at bar {{bar}} of the song",
+      "rulerCounts": "{{about}}. The ruler counts from there"
+    },
+    "chordMenu": {
+      "off": "Off: one note per click",
+      "header": "A click places the chord, from the note clicked"
+    },
+    "keyMenu_note": "The key's menu: {{track}} is the track's name.",
+    "keyMenu": {
+      "header": "The key of {{track}}",
+      "off": "Off: no shading or snapping"
+    }
+  },
+  "transformBar": {
+    "title": "Transform",
+    "amountTitle": "Amount",
+    "apply": "Apply",
+    "cancel": "Cancel",
+    "applyTooltip": "Applies the change shown (Enter)",
+    "cancelTooltip": "Closes this without changing the notes (Esc)",
+    "names_note": "The bar's title, by the transform it previews.",
+    "names": {
+      "quantize": "Quantize",
+      "legato": "Legato",
+      "chop": "Chop",
+      "strum": "Strum",
+      "humanize": "Humanize",
+      "arpeggiate": "Arpeggiate",
+      "transpose": "Transpose"
+    },
+    "infos_note": "What the bar says beside its title: {{grid}} is the grid's step (\"1/4 beat\").",
+    "infos": {
+      "quantize": "to the grid: {{grid}}",
+      "legato": "each note lasts until the next one starts",
+      "chop": "into pieces as long as the grid's step: {{grid}}",
+      "strum": "each chord's notes start one after another, and end where they did",
+      "humanize": "each note a little early or late, softer or louder",
+      "arpeggiate": "each chord a note at a time, a step of the grid apart: {{grid}}"
+    },
+    "settings_note": "The bar's controls: {{amount}} is how far a humanize goes (\"1/32 beat\", \"10\"), {{key}} the track's key (\"C major\").",
+    "units_note": "A transpose's amount as the bar shows it, upward: {{value}} is the whole number of steps or semitones (\"+3\"); downward and none are the number alone.",
+    "units": {
+      "up": "+{{value}}"
+    },
+    "settings": {
+      "strength": "Strength",
+      "swing": "Swing",
+      "endsToo": "Ends too",
+      "gap": "Gap",
+      "step": "Step",
+      "fromTop": "From the top note down",
+      "timing": "Timing",
+      "velocity": "Velocity",
+      "gate": "Gate",
+      "order": "Order",
+      "up": "Up",
+      "down": "Down",
+      "upAndDown": "Up and down",
+      "steps": "Steps",
+      "semitones": "Semitones",
+      "inKey": "In key ({{key}})",
+      "noKey": "In key (the track has none)",
+      "upTo": "up to {{amount}}"
+    }
+  },
+  "velocityLane": {
+    "title": "Velocity",
+    "description": "How hard each note is played, which the notes show too. Drag across the notes to set their velocity; drag a selected note's bar to move every selected note's by as much; right-drag to draw a straight ramp; and turn the wheel to raise or lower them. New notes get the velocity set last."
   }
 }

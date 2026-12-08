@@ -298,6 +298,7 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
+| No performance gate or frame test covers the audio clip editor (the playlist and the piano roll have both): a gate for what a paint, a mouse move and an edit there build, and its view in `tests/ScrollingFrameTests.cpp`'s song | `tests/PerformanceGateTests.cpp`, `tests/ScrollingFrameTests.cpp` | M | — | A4's strings table, 2026-12-08 |
 | The `user-text` rule doesn't count prefixed literals (`L"..."`, `u8"..."`), single lower-case words or lower-case hyphenated words: those are moved by reading, and a new one isn't caught | `tools/check-architecture.sh` | S | — | A4's strings table, 2026-12-08 |
 | The eight analyzer checks turned off in `.clang-tidy`, and Clang's own warnings, triaged and then made errors; after them macOS and a measure of coverage (`windows-asan` runs every night in CI) | `.clang-tidy` | M | — | build-ci-tools 3, tests-infrastructure 13 |
 | Each layer a library of its own, so that the build proves the layers and the architecture check doesn't only count them | `CMakeLists.txt` | L | 5 | build-ci-tools 7 |

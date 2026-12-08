@@ -80,7 +80,7 @@ public:
     void nudgeSelection (int) override {}
     bool canQuantizeSelection() const override;
     void quantizeSelection() override;
-    juce::String getQuantizeName() const override { return "Quantize Audio"; }
+    juce::String getQuantizeName() const override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -97,8 +97,8 @@ private:
 
     // The row's settings (TimelineEditor::getToolRow()), each field's unit its name ("-3.0 dB", "+2 st", "+10 ct", "120 BPM").
     NumberField gainField, pitchField, fineField, tempoField;
-    IconButton normalizeButton { "Normalize", Icon::normalize }; // at the gain's right
-    IconButton reverseButton { "Reverse", Icon::reverse }, followButton { "Follow tempo", Icon::metronome };
+    IconButton normalizeButton; // at the gain's right
+    IconButton reverseButton, followButton;
     std::unique_ptr<SongGesture> fieldDrag; // while a field is dragged: the drag's one undo step
     std::unique_ptr<TypedField> typedField; // a field that isn't in the row, typed in over the row's More button (typeValueOf())
     void addFieldToRow (NumberField&, int width, int priority, int gapBefore);

@@ -295,6 +295,23 @@ TEST_CASE ("A point's menu types its value in a field over it, in the parameter'
     CHECK (screen.getPoints()[0].position == doctest::Approx (0.5f));
 }
 
+TEST_CASE ("A typed value's field is named after the lane's parameter, not read back from the lane's shown title")
+{
+    // The field's name is made from what the lane shows, the parameter's name, never cut out of the lane's own title, whose
+    // words are the strings table's and may be said otherwise.
+    const phazite::test::ScopedDisplay display;
+    LaneScreen screen;
+    phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (4.0), 0.6f });
+    phazite::test::dispatchPendingMessages();
+    auto& lane = screen.lane();
+    lane.setTitle ("Volume's lane"); // the lane's title said in other words
+    screen.context.getSongSelection().selectAutomationPoints (screen.volume, { 0 });
+    REQUIRE (screen.registry.invoke ("automation.typeValue"));
+    const auto* field = screen.playlist.getAutomationValueField();
+    REQUIRE (field != nullptr);
+    CHECK (field->getTitle() == "Value of Volume");
+}
+
 TEST_CASE ("A cutoff's lane runs evenly along its knob: the line drawn is the line played, its middle the knob's, typed in hertz")
 {
     // Roadmap S4.7: a lane's height is the control's travel, as its knob turns, so a straight line drawn is the even sweep the

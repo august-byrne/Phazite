@@ -10,8 +10,12 @@
 #include <memory>
 #include <utility>
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::trackHeader;
+
 namespace
 {
     constexpr int resizeEdgeHeight = 5; // the bottom edge, which resizes the track when dragged
@@ -110,19 +114,17 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
       context (projectContext),
       row (shown),
       muteSolo (projectContext),
-      arm (projectContext)
+      arm (projectContext),
+      frozenButton (words::unfreeze, Icon::frozen)
 {
     // It fills itself (paint()), so that what is behind it needn't repaint with it, as its level bar does many times a second
     // while the song plays.
     setOpaque (true);
 
-    setDescription ("Click to select the track, Ctrl+click to add it to the selection, Shift+click to select up to it. "
-                    "Drag it to move the selected tracks, onto a folder to put them in it. Double-click to collapse it "
-                    "or expand it, drag the bottom edge to resize it, click its colour strip at the left for another colour, and "
-                    "right-click for more, such as Rename.");
+    setDescription (words::description);
 
     // The header handles clicks on the name; the text field gets them while renaming.
-    nameLabel.setTitle ("Track name");
+    nameLabel.setTitle (words::nameTitle);
     nameLabel.setFont (juce::FontOptions (TextSize::body));
     nameLabel.setInterceptsMouseClicks (false, true);
     nameLabel.setText (row.name, juce::dontSendNotification);
@@ -159,7 +161,7 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
     setTitle (getAccessibleName()); // what screen readers call the header
 
     if (isMaster())
-        setDescription ("The master's automation lanes are under it. Double-click to collapse them to thin rows, or to expand them.");
+        setDescription (words::masterDescription);
 
     updateColours();
 }
@@ -214,14 +216,15 @@ void TrackHeader::updateKindIcon()
 
 void TrackHeader::updateFrozenButton()
 {
-    frozenButton.setTooltip (row.name
-                             + " is frozen: it plays a file of its sound, so its instrument and effects take no CPU. "
-                               "Click to play it live again. Changing its clips or notes unfreezes it too.");
+    frozenButton.setTooltip (words::frozen (row.name));
 }
 
 juce::String TrackHeader::getAccessibleName() const
 {
-    return isFolder() ? row.name + " (folder)" : row.kind == TrackType::returnTrack ? row.name + " (return)" : row.name;
+    if (isFolder())
+        return words::names::folder (row.name);
+
+    return row.kind == TrackType::returnTrack ? juce::String (words::names::returnTrack (row.name)) : row.name;
 }
 
 juce::Colour TrackHeader::getBackground() const
@@ -263,7 +266,8 @@ juce::Rectangle<int> TrackHeader::getColourHitArea() const
 
 juce::String TrackHeader::getTooltip()
 {
-    return overColour ? juce::String ("The track's colour: click to choose another") : juce::String();
+    static const juce::String colourTip (words::colourTip); // made once: tooltips are asked for many times a second
+    return overColour ? colourTip : juce::String();
 }
 
 bool TrackHeader::isOnResizeEdge (juce::Point<int> position) const

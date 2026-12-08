@@ -92,15 +92,28 @@ juce::String FrameLog::takeSummary (const juce::String& editor, const juce::Stri
     const auto s = getSummary();
     *this = FrameLog();
 
+    // The summary goes into Phazite's log alone (TimelineEditor::writeFrameLog()), which no window shows: its words are for
+    // whoever reads the log, in English, and none of them is user text.
+    // not user text: the log's unit
     const auto ms = [] (double value) { return juce::String (value, 1) + " ms"; };
+    // not user text: the log's unit
     const auto pixels = [] (double value) { return juce::String (value, 2) + " pixels"; };
 
-    return "Frames, " + editor + " (" + following + "): " + juce::String (s.frames) + " in " + juce::String (s.seconds, 1)
-           + " s of playing, one every " + ms (s.frameMilliseconds) + "; taken " + ms (s.meanLate)
-           + " after their vertical blank on average and " + ms (s.mostLate) + " at most, " + juce::String (s.missed)
-           + " missed; a move waited " + ms (s.longestPaintWait) + " at most for its paint, and " + juce::String (s.paintedLate)
-           + " waited for a later frame; the playhead stood still in " + juce::String (s.stoodStill)
-           + " frames while the song played on, and its step changed by " + pixels (s.meanStepChange) + " a frame on average and "
-           + pixels (s.largestStepChange) + " at most.";
+    juce::String summary;
+    // not user text: the log's
+    summary << "Frames, " << editor << " (" << following << "): " << juce::String (s.frames) << " in " << juce::String (s.seconds, 1);
+    // not user text: the log's
+    summary << " s of playing, one every " << ms (s.frameMilliseconds) << "; taken " << ms (s.meanLate);
+    // not user text: the log's
+    summary << " after their vertical blank on average and " << ms (s.mostLate) << " at most, " << juce::String (s.missed);
+    // not user text: the log's
+    summary << " missed; a move waited " << ms (s.longestPaintWait) << " at most for its paint, and " << juce::String (s.paintedLate);
+    // not user text: the log's
+    summary << " waited for a later frame; the playhead stood still in " << juce::String (s.stoodStill);
+    // not user text: the log's
+    summary << " frames while the song played on, and its step changed by " << pixels (s.meanStepChange) << " a frame on average and ";
+    // not user text: the log's
+    summary << pixels (s.largestStepChange) << " at most.";
+    return summary;
 }
 } // namespace phazite::ui

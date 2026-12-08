@@ -9,8 +9,12 @@
 
 #include <algorithm>
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist;
+
 namespace
 {
     // An input's waveform while it records, as the playlist's clips draw theirs (ClipWaveform.h): the loudest sample of what
@@ -101,7 +105,7 @@ void Playlist::showRecordings()
         ClipInfo info;
         info.track = shown.recording.track;
         info.kind = shown.recording.source == RecordSource::input ? ClipType::audio : ClipType::midi;
-        info.name = "Recording";
+        info.name = words::clipComponent::labels::recording;
         info.range = shown.recording.range;
 
         auto& clip = *shown.clip;

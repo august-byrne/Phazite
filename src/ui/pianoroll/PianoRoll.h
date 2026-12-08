@@ -189,9 +189,9 @@ private:
     // velocity) is first in the row's More menu, over the notes' menu with the transforms. Until 2026-12-04 they were a
     // column down the left, a quarter of the notes' width in the default window (the owner: "taking up more space than they
     // would if we just added them to the top bar"); before 2026-11-13, a toolbar of their own along the top.
-    juce::TextButton instrumentButton { "Choose instrument" };
-    RowMenuButton keyButton { "Key" }, chordButton { "Chord stamp" };
-    IconButton ghostButton { "Ghost notes", Icon::ghost };
+    juce::TextButton instrumentButton;
+    RowMenuButton keyButton, chordButton;
+    IconButton ghostButton;
 
     // In the corner over the keys, which clips show and the bar of the song where their bar 1 is (the ruler counts from the
     // clip), whole in its tooltip; and, while it shows no track, what to select, over the empty rows.
@@ -202,7 +202,7 @@ private:
     int velocityHeight = defaultVelocityHeight;
     bool velocityFolded = false;
     juce::Rectangle<int> velocityRow;
-    IconButton velocityFoldButton { "Fold the lane", Icon::expanded };
+    IconButton velocityFoldButton;
     struct VelocityEdge; // the line between the notes and the velocities, dragged to size the lane
     std::unique_ptr<VelocityEdge> velocityEdge;
     void setVelocityFolded (bool);

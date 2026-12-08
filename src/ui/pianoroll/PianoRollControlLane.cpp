@@ -15,8 +15,12 @@
 #include <span>
 #include <vector>
 
+#include <PhaziteText/ui-pianoroll.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::pianoroll;
+
 namespace
 {
     // A cell's end, where the next cell starts, is left out of the range a draw replaces, which takes its ends in.
@@ -24,16 +28,6 @@ namespace
 
     constexpr int mostCellsAnEvent = 100000; // however far the pointer jumps between two of the mouse's reports
 
-    // "Sustain Pedal (CC 64)", "Sustain Pedal (CC 64) and Pitch Bend", "Mod Wheel (CC 1), Sustain Pedal (CC 64) and Pitch Bend".
-    juce::String joinNames (const std::vector<juce::String>& names)
-    {
-        juce::String joined;
-
-        for (size_t i = 0; i < names.size(); ++i)
-            joined << (i == 0 ? "" : (i + 1 == names.size() ? " and " : ", ")) << names[i];
-
-        return joined;
-    }
 } // namespace
 
 //==============================================================================
@@ -126,7 +120,7 @@ struct PianoRoll::ControlLaneView::RampValues : public ValuesDrag
 
     void showWhere() // its end, in the hint bar, and the line
     {
-        roll.setDragReadout (dragged.describeValue (rampToValue) + " at " + roll.describePlace (rampTo));
+        roll.setDragReadout (words::controlLane::hints::valueAt (dragged.describeValue (rampToValue), roll.describePlace (rampTo)));
         view.repaint();
     }
 
@@ -154,11 +148,12 @@ struct PianoRoll::ControlLaneView::DrawNothing : public TimelineDrag
 
 //==============================================================================
 PianoRoll::LaneButton::LaneButton()
-    : juce::TextButton ("Velocity")
+    : juce::TextButton (words::controlLane::chooser::velocity)
 {
-    setTitle ("Lane: Velocity"); // the lane shown, for a screen reader (PianoRoll::updateLaneButton())
-    setDescription ("What the lane under the notes shows: the notes' velocities, or a controller's values");
-    setTooltip ("Velocity");
+    // The lane shown, for a screen reader (PianoRoll::updateLaneButton()).
+    setTitle (words::controlLane::chooser::title (words::controlLane::chooser::velocity));
+    setDescription (words::controlLane::chooser::description);
+    setTooltip (words::controlLane::chooser::velocity);
     setMouseClickGrabsKeyboardFocus (false); // as the fold chevron beside it: the keys stay with the piano roll
 }
 
@@ -207,9 +202,9 @@ bool PianoRoll::isDraggingInNotesOrLane() const
 void PianoRoll::updateLaneButton()
 {
     // Its name, for the eye and a screen reader.
-    const auto name = laneShown.has_value() ? laneShown->getName() : juce::String ("Velocity");
+    const auto name = laneShown.has_value() ? laneShown->getName() : juce::String (words::controlLane::chooser::velocity);
     laneButton->setButtonText (name);
-    laneButton->setTitle ("Lane: " + name);
+    laneButton->setTitle (words::controlLane::chooser::title (name));
 
     // What the clips hold that the lane shown doesn't show, which plays: the chooser marks it, and its tooltip names it. Not
     // at each step of a drag, which changes the song at each, but once it is over (the drags' ends ask again).
@@ -222,7 +217,9 @@ void PianoRoll::updateLaneButton()
         if (laneShown != lane)
             unseen.push_back (lane.getName());
 
-    laneButton->setTooltip (unseen.empty() ? name : name + "\nThese clips also hold " + joinNames (unseen));
+    constexpr std::string_view newLine { "\n" };
+    laneButton->setTooltip (unseen.empty() ? name
+                                           : juce::String (words::controlLane::chooser::alsoHeld (name, newLine, text::joinList (unseen))));
 
     if (const auto marked = ! unseen.empty(); marked != laneButton->marked)
     {
@@ -254,12 +251,12 @@ juce::PopupMenu PianoRoll::getLaneMenu()
     { menu.addItem (lane.getName(), true, laneShown == lane, choose (lane)); };
 
     // The velocities; what the clips shown hold, first; then the usual ones they don't.
-    menu.addItem ("Velocity", true, ! laneShown.has_value(), choose (std::nullopt));
+    menu.addItem (words::controlLane::chooser::velocity, true, ! laneShown.has_value(), choose (std::nullopt));
     const auto held = getLanesHeld();
 
     if (! held.empty())
     {
-        menu.addSectionHeader ("In these clips");
+        menu.addSectionHeader (words::controlLane::menu::inTheseClips);
 
         for (const auto& lane : held)
             addLane (lane);
@@ -282,7 +279,7 @@ juce::PopupMenu PianoRoll::getLaneMenu()
     }
 
     menu.addSeparator();
-    menu.addSubMenu ("Other Controller", others);
+    menu.addSubMenu (words::controlLane::menu::otherController, others);
     juce::PopupMenu channels;
 
     for (int each = 1; each <= 16; ++each)
@@ -292,17 +289,19 @@ juce::PopupMenu PianoRoll::getLaneMenu()
         if (lane.has_value())
             lane->channel = each;
 
-        channels.addItem ("Channel " + juce::String (each), laneShown.has_value(), channel == each && laneShown.has_value(), choose (lane));
+        channels.addItem (words::controlLane::menu::channel (each), laneShown.has_value(), channel == each && laneShown.has_value(),
+                          choose (lane));
     }
 
-    menu.addSubMenu ("Channel", channels, laneShown.has_value());
+    menu.addSubMenu (words::controlLane::menu::channels, channels, laneShown.has_value());
 
     // All the lane's values that the clips shown play, as one step.
     if (laneShown.has_value())
     {
         const auto lane = *laneShown;
         menu.addSeparator();
-        menu.addItem ("Delete All " + lane.getShortName() + " Values", std::find (held.begin(), held.end(), lane) != held.end(), false,
+        menu.addItem (words::controlLane::menu::deleteAll (lane.getShortName()), std::find (held.begin(), held.end(), lane) != held.end(),
+                      false,
                       [safeThis, lane]
                       {
                           if (safeThis != nullptr)
@@ -318,9 +317,8 @@ PianoRoll::ControlLaneView::ControlLaneView (PianoRoll& r)
     : roll (r)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Controller lane");
-    setDescription ("A controller's values, each holding until the next. Drag to draw them, right-drag to draw a straight ramp, and "
-                    "drag across them with the Delete tool to delete them. The chooser beside the lane's chevron picks what it shows.");
+    setTitle (words::controlLane::title);
+    setDescription (words::controlLane::description);
     setWantsKeyboardFocus (true); // a press here gives the piano roll the keys: Escape takes the drag back
     setMouseCursor (juce::MouseCursor::CrosshairCursor);
 }
@@ -476,16 +474,16 @@ juce::String PianoRoll::ControlLaneView::describeAt (const juce::MouseEvent& e)
     const auto beat = roll.getView().xToBeat (e.position.x);
 
     if (roll.getTool() == Tool::erase)
-        return "Drag across the " + lane.getShortName() + " values to delete them";
+        return words::controlLane::hints::erase (lane.getShortName());
 
     if (! lane.canDraw())
-        return "A note's pressure can't be drawn yet: drag across it with the Delete tool to delete it";
+        return words::controlLane::hints::pressure;
 
     if (! getClipAt (beat).isValid())
-        return "No clip plays here: values are drawn only where a clip plays";
+        return words::controlLane::hints::noClip;
 
-    return lane.describeValue (valueAt (e.position.y)) + " at " + roll.describePlace (getCell (beat, e.mods).getStart())
-           + ": drag to draw, right-drag for a straight ramp";
+    return words::controlLane::hints::draw (lane.describeValue (valueAt (e.position.y)),
+                                            roll.describePlace (getCell (beat, e.mods).getStart()));
 }
 
 void PianoRoll::ControlLaneView::mouseDown (const juce::MouseEvent& e)
@@ -500,7 +498,7 @@ void PianoRoll::ControlLaneView::mouseDown (const juce::MouseEvent& e)
     if (roll.getTool() == Tool::erase)
     {
         auto erase = std::make_unique<EraseValues> (*this, e.position);
-        gesture->beginStep (roll.context, "Delete " + lane.getShortName());
+        gesture->beginStep (roll.context, words::controlLane::steps::deleteValues (lane.getShortName()));
         gesture->begin (std::move (erase));
         gesture->move (e);
         return;
@@ -509,7 +507,7 @@ void PianoRoll::ControlLaneView::mouseDown (const juce::MouseEvent& e)
     if (! lane.canDraw())
     {
         gesture->begin (std::make_unique<DrawNothing>());
-        roll.setDragReadout ("A note's pressure can't be drawn yet");
+        roll.setDragReadout (words::controlLane::hints::pressureNow);
         return;
     }
 
@@ -517,14 +515,14 @@ void PianoRoll::ControlLaneView::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
     {
         auto ramp = std::make_unique<RampValues> (*this, e);
-        gesture->beginStep (roll.context, "Draw " + lane.getShortName());
+        gesture->beginStep (roll.context, words::controlLane::steps::drawValues (lane.getShortName()));
         ramp->showWhere();
         gesture->begin (std::move (ramp));
         return;
     }
 
     auto draw = std::make_unique<DrawValues> (*this, e);
-    gesture->beginStep (roll.context, "Draw " + lane.getShortName());
+    gesture->beginStep (roll.context, words::controlLane::steps::drawValues (lane.getShortName()));
     gesture->begin (std::move (draw));
     gesture->move (e);
 }
@@ -600,8 +598,8 @@ bool PianoRoll::ControlLaneView::DrawValues::move (const juce::MouseEvent& e)
         lastChanged = number;
     }
 
-    roll.setDragReadout (dragged.describeValue (view.valueAt (to.y)) + " at "
-                         + roll.describePlace (getCellStart (getCellNumber (timeline.xToBeat (to.x)))));
+    roll.setDragReadout (words::controlLane::hints::valueAt (dragged.describeValue (view.valueAt (to.y)),
+                                                             roll.describePlace (getCellStart (getCellNumber (timeline.xToBeat (to.x))))));
 
     // The pointer still, or moved within a cell at the same value: nothing changes.
     if (! firstChanged.has_value() || ! lastChanged.has_value())
@@ -682,8 +680,8 @@ bool PianoRoll::ControlLaneView::EraseValues::move (const juce::MouseEvent& e)
                             view.getCell (timeline.xToBeat (std::max (from.x, to.x)), e.mods).getEnd() };
     passed = passed.has_value() ? passed->getUnionWith (range) : range;
     deleteControlValues (roll.context, roll.getClips(), dragged, { range.getStart(), range.getEnd() - tinyBeats });
-    roll.setDragReadout ("Delete " + dragged.getShortName() + " from " + roll.describePlace (passed->getStart()) + " to "
-                         + roll.describePlace (passed->getEnd()));
+    roll.setDragReadout (words::controlLane::hints::deleting (dragged.getShortName(), roll.describePlace (passed->getStart()),
+                                                              roll.describePlace (passed->getEnd())));
     view.repaint();
     return true;
 }

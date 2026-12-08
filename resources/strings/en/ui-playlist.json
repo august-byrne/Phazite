@@ -46,5 +46,319 @@
         "synonyms": "solo view, collapse others, zoom tracks, concentrate"
       }
     }
+  },
+  "chordLane": {
+    "title": "Chords",
+    "laneHint": "The song's chords, a guide to what plays over them: click a chord to change it, or the space between chords to add one. Right-click for the key and the progressions.",
+    "onChord_note": "What the hint bar says of a chord under the pointer, and of its right edge: {{chord}} is its name (\"Am\"), {{numeral}} its numeral (\"vi\"), {{key}} the key it is in (\"C major\"). onChord ends in a space, as it always has.",
+    "onChord": "{{chord}}: {{numeral}} in {{key}}. Click to change the chord, or right-click for more. ",
+    "onEdge": "{{chord}}: {{numeral}} in {{key}}. Drag to make the chord longer or shorter.",
+    "menu_note": "The chord lane's menu: a chord to choose, by its name and its numeral ({{chord}}, {{numeral}}); the chords outside the key; a chord added in a bar ({{bar}}) in a key ({{key}}); a chord's own items, headed by its name, its numeral and its key; and its inversions, each with the chord it makes ({{inversion}}, {{chord}}).",
+    "menu": {
+      "choice": "{{chord}}    {{numeral}}",
+      "outsideKey": "Outside the Key",
+      "addInBar": "Add a chord in bar {{bar}}, in {{key}}",
+      "changeKey": "Change Key from Here",
+      "removeKeyChange": "Remove Key Change Here",
+      "chordHeader": "{{chord}}, {{numeral}} in {{key}}",
+      "kind": "Kind",
+      "inversionMenu": "Inversion",
+      "inversionItem": "{{inversion}}: {{chord}}",
+      "deleteChord": "Delete Chord"
+    },
+    "inversions": {
+      "root": "Root Position",
+      "first": "First Inversion",
+      "second": "Second Inversion",
+      "third": "Third Inversion"
+    },
+    "header_note": "The chord lane's header: its name, its menu button's name and tooltip, and the menu's item that takes the lane away.",
+    "header": {
+      "title": "Chord lane",
+      "menuTitle": "Chord lane menu",
+      "menuTip": "Chord progressions to try, and Delete All Chords, which takes the lane away.",
+      "deleteAll": "Delete All Chords"
+    }
+  },
+  "clipComponent": {
+    "recording": "Being recorded: it is kept as you see it when recording stops",
+    "about_note": "What a clip says of itself to screen readers, each said as a sentence after the one before (sentence).",
+    "about": {
+      "renderFailed": "Couldn't be stretched, pitched or reversed: silent until its file changes",
+      "rendering": "Being stretched again: silent until it is ready",
+      "followsTempo": "Stretches with the song's tempo",
+      "alias": "An alias: it plays what its copies play",
+      "muted": "Muted: it doesn't play",
+      "trackSilent": "Its track isn't heard now: it doesn't play"
+    },
+    "sentence_note": "One thing said after another: {{said}} is what was said, {{more}} the next.",
+    "sentence": "{{said}}. {{more}}",
+    "labels_note": "The clip's label: while it is recorded ({{take}} is the take's number past the first), and a clip of several takes, {{take}} the one it plays of {{takes}}, after its name ({{name}}) where it shows one.",
+    "labels": {
+      "recording": "Recording",
+      "recordingTake": "Recording take {{take}}",
+      "takeOf": "Take {{take}}/{{takes}}",
+      "nameAndTake": "{{name}}  {{take}}"
+    }
+  },
+  "playlist": {
+    "title": "Playlist",
+    "tracksTitle": "Tracks",
+    "toolsTitle": "Playlist tools",
+    "headersTitle": "Track headers",
+    "pinnedTitle": "Pinned tracks",
+    "addTrack_note": "The button over the track headers that adds a track (its name, and the word beside its icon).",
+    "addTrack": {
+      "title": "Add track",
+      "label": "Track"
+    },
+    "addTrackRow_note": "The row under the last track that adds one: its name, what it says to screen readers, and what it shows.",
+    "addTrackRow": {
+      "title": "Add track at the end",
+      "description": "Click to add a track at the end, or right-click for a folder (return tracks are the mixer's). Double-clicking under the last track adds one too, and so does dropping an audio or MIDI file there.",
+      "label": "+ Add track"
+    },
+    "headerEdge_note": "The track headers' column's right edge, which drags their width.",
+    "headerEdge": {
+      "title": "Track headers' edge",
+      "help": "Drag to make the track headers wider or narrower; double-click to put them back as they were"
+    },
+    "empty_note": "What an empty song shows over the lanes.",
+    "empty": {
+      "title": "This song is empty",
+      "text": "Drag an instrument or a sound here from the browser to make a track with it, or double-click here for an empty one. Help > Example Songs opens finished songs to take apart."
+    }
+  },
+  "playlistAutomation": {
+    "modes_note": "A track's automation mode: how moving its controls while the song plays writes their automation.",
+    "modes": {
+      "read": "Read",
+      "touch": "Touch",
+      "latch": "Latch",
+      "write": "Write"
+    },
+    "shapes_note": "The shapes the Paint tool draws in an automation lane, as its menu names them, and as a sentence says them (shapesInSentence).",
+    "shapes": {
+      "line": "Line",
+      "triangle": "Triangle",
+      "square": "Square",
+      "sawUp": "Saw Up",
+      "sawDown": "Saw Down",
+      "sine": "Sine"
+    },
+    "shapesInSentence": {
+      "line": "line",
+      "triangle": "triangle",
+      "square": "square",
+      "sawUp": "saw up",
+      "sawDown": "saw down",
+      "sine": "sine"
+    },
+    "target_note": "A lane's name, in menus and headers, for a device's parameter: {{device}} is the device's name (\"Synth\"), {{parameter}} the parameter's (\"Cutoff\"). The mixer's own parameters are named alone (\"Volume\").",
+    "target": "{{device}}: {{parameter}}",
+    "steps_note": "The undo steps of the automation lanes' drags and clicks, as Undo names them.",
+    "steps": {
+      "movePoints": "Move Automation Points",
+      "bend": "Bend Automation",
+      "deletePoints": "Delete Automation Points",
+      "draw": "Draw Automation",
+      "addPoint": "Add Automation Point",
+      "straighten": "Straighten Automation"
+    },
+    "view_note": "An automation lane as screen readers name it, before and once its parameter is known ({{name}}, as target says it); the field that types a point's value; and what a dragged point shows beside the pointer: {{value}} is its value (\"-6 dB\"), {{place}} where it is (\"17.3.1\").",
+    "view": {
+      "title": "Automation lane",
+      "of": "Automation of {{name}}",
+      "valueOf": "Value of {{name}}",
+      "valueAt": "{{value}} at {{place}}"
+    },
+    "hints_note": "What the hint bar says of an automation lane under the pointer: collapsed; over a point ({{value}} is its value); over a line's bend handle and the line, with the Smart Tool; and with each tool: {{shape}} is the shape Paint draws (shapesInSentence), {{tool}} what a tool that doesn't work on lanes does.",
+    "hints": {
+      "collapsed": "A collapsed lane: its automation still plays. Double-click it, or click its chevron, to expand it.",
+      "point": "{{value}}. Drag the point to move it, right-click it to type its value, and double-click it to delete it. Hold Alt to place it freely, and Shift for fine steps.",
+      "handle": "Drag the handle up or down to bend the line, and double-click it to straighten the line.",
+      "line": "Click to add a point on the line, or drag to pull one from it.",
+      "smart": "Click to add a point, or drag to select the points in a rectangle. Right-click for the lane's menu.",
+      "draw": "Drag to draw steps on the grid, or a free line with Alt. Drag a point to move it.",
+      "paint": "Drag to draw a {{shape}} from where you start to where you let go, as high and low as you drag. A lane's menu chooses the shape.",
+      "erase": "Click or drag over points to delete them.",
+      "select": "Drag to select the points in a rectangle; Ctrl adds them to those selected.",
+      "toolNotHere": "{{tool}} It doesn't work on automation lanes: use the Smart Tool, Draw or Paint."
+    },
+    "menu_note": "An automation lane's menu.",
+    "menu": {
+      "expandLane": "Expand Lane",
+      "collapseLane": "Collapse Lane",
+      "removeLane": "Remove Lane",
+      "deleteAutomation": "Delete Automation",
+      "shapeForPaint": "Shape for Paint",
+      "mode": "Mode"
+    },
+    "header_note": "An automation lane's header: what it says to screen readers, its buttons' tooltips, the name it shows before its parameter is known, and its parts' names: {{name}} is the lane's (as target says it), {{mode}} the track's automation mode (modes).",
+    "header": {
+      "description": "An automation lane. Double-click to collapse it to a thin row, or to expand it; in a lane without automation, click the parameter's name to show another of the track's; the mode chooses how moving the track's controls while the song plays writes their automation. Drag the bottom edge to resize the lane, and right-click for its menu.",
+      "parameterTip": "Shows another of the track's parameters in this lane, which has no automation yet",
+      "modeTip": "How moving the track's controls while the song plays writes their automation: Read plays it, Touch writes while a control is held, Latch from the first move until playback stops, and Write overwrites from when playback starts",
+      "noTarget": "Automation",
+      "parameterTitle": "Lane's parameter: {{name}}",
+      "laneTitle": "Automation lane: {{name}}",
+      "modeTitle": "Automation mode: {{mode}}"
+    }
+  },
+  "playlistDrags": {
+    "steps_note": "The undo steps of the playlist's drags, as Undo names them.",
+    "steps": {
+      "makeAlias": "Make Alias",
+      "makeAliases": "Make Aliases",
+      "copyClip": "Copy Clip",
+      "copyClips": "Copy Clips",
+      "moveClip": "Move Clip",
+      "moveClips": "Move Clips",
+      "trimStart": "Trim Clip Start",
+      "trimEnd": "Trim Clip End",
+      "fadeIn": "Fade In",
+      "fadeOut": "Fade Out",
+      "crossfade": "Crossfade"
+    },
+    "readouts_note": "What a drag shows beside the pointer: {{place}} is where the clip starts or ends (\"17.3.1\"), {{span}} where it starts with how long it is (\"17.3.1, 2 bars long\"), {{length}} how long it is (\"2 bars long\"), {{track}} the track it is moving onto, {{refusal}} why it can't go there.",
+    "readouts": {
+      "startsAt": "Starts at {{place}}",
+      "startsAtOn": "Starts at {{place}} on {{track}}",
+      "startsAtRefused": "Starts at {{place}} ({{refusal}})",
+      "startsAtOnRefused": "Starts at {{place}} on {{track}} ({{refusal}})",
+      "trimmedStart": "Starts at {{span}}",
+      "trimmedEnd": "Ends at {{place}}, {{length}}"
+    }
+  },
+  "playlistDrops": {
+    "newTrack_note": "What dropping a file on a track that can't hold it does, beside the pointer: {{track}} is the track's name, {{why}} why it can't (whyNot).",
+    "newTrack": "Goes on a new track below {{track}}: {{why}}",
+    "whyNot": {
+      "returnTrack": "a return holds no clips",
+      "folder": "a folder holds no clips",
+      "notes": "notes can't go on a track of audio",
+      "audio": "audio can't go on a track of notes or with an instrument"
+    }
+  },
+  "playlistRows": {
+    "noTracks": "No tracks",
+    "headers_note": "What screen readers hear of the track headers' column: {{count}} is how many tracks there are, {{shown}} how many have headers there. The one track's form says \"tracks\" as the other's does, as it always has.",
+    "headers_one": "{{count}} tracks; the headers of the {{shown}} in view are here, and the arrow keys select the others, which then scroll into view",
+    "headers_other": "{{count}} tracks; the headers of the {{shown}} in view are here, and the arrow keys select the others, which then scroll into view"
+  },
+  "playlistTools": {
+    "hints_note": "What the hint bar says of the lanes under the pointer: their empty space with the Smart Tool, and the spot between two clips that crossfades them.",
+    "hints": {
+      "emptySpace": "Click to select the track, drag to select a time range, and double-click on a track with an instrument to add a MIDI clip, or under the last track to add a track. Ctrl+wheel zooms; Alt+wheel resizes the tracks.",
+      "crossfade": "Drag to crossfade the two clips: each plays over the other while one fades out and the other in."
+    },
+    "clipMenu_note": "Submenus of a clip's menu: its fades' shape, and the takes of a clip recorded round a looped range, {{take}} each take's number.",
+    "clipMenu": {
+      "fadeShape": "Fade Shape",
+      "takes": "Take",
+      "takeNumber": "Take {{take}}"
+    },
+    "steps_note": "The undo steps of the playlist's tools, as Undo names them.",
+    "steps": {
+      "deleteClips": "Delete Clips",
+      "placeClip": "Place Clip",
+      "paintClips": "Paint Clips",
+      "splitClip": "Split Clip",
+      "slipClip": "Slip Clip",
+      "muteClips": "Mute Clips"
+    }
+  },
+  "playlistTracks": {
+    "addMenu_note": "The menu of the row under the last track, which adds at the end a track or a folder.",
+    "addMenu": {
+      "header": "Add at the end",
+      "track": "Track",
+      "folder": "Folder"
+    },
+    "trackMenu_note": "Submenus of a track's menu.",
+    "trackMenu": {
+      "automationMode": "Automation Mode",
+      "duckUnder": "Duck Under"
+    },
+    "collapseAll_note": "The button over the track headers that makes every row thin, or every one expanded: its name and its tooltip, by which it does.",
+    "collapseAll": {
+      "collapse": "Collapse all",
+      "expand": "Expand all",
+      "collapseTip": "Makes every track, folder and automation lane a thin row",
+      "expandTip": "Shows every track, folder and automation lane at its full height"
+    },
+    "renameNames_note": "Rename's name, in menus and as its undo step's name, by what it renames.",
+    "renameNames": {
+      "section": "Rename Section",
+      "track": "Rename Track"
+    },
+    "addTrackTip": "Adds an empty track below the selected one"
+  },
+  "sectionsStrip": {
+    "title": "Sections",
+    "nameTitle": "Section name",
+    "tipAndHint_note": "What the hint bar says of a section with a tip, under the pointer: {{section}} is its name, {{tip}} its tip, {{hint}} what the mouse does there (hints). Without a tip, the hint alone.",
+    "tipAndHint": "{{section}}: {{tip}} {{hint}}",
+    "hints_note": "What the hint bar says of the sections' strip under the pointer: its empty space, a section's right edge, and a section.",
+    "hints": {
+      "empty": "The song's sections. Double-click to add one here, or right-click to lay out the song from an outline.",
+      "edge": "Drag to make the section longer or shorter; what comes after it moves along. Hold Shift to resize the section alone, and Alt to place its end freely.",
+      "move": "Drag to move it with everything in it; Ctrl+drag copies it, and Ctrl+Shift+drag copies it as aliases. Double-click to rename it."
+    },
+    "menu_note": "The sections' strip's menu: a section's items, then what can be added where it was opened, and the outlines that lay out the song.",
+    "menu": {
+      "rename": "Rename",
+      "color": "Color...",
+      "addSection": "Add Section Here",
+      "addChord": "Add Chord Here",
+      "addTempoChange": "Add Tempo Change Here",
+      "outline": "Song Outline"
+    }
+  },
+  "tempoLane": {
+    "title": "Tempo",
+    "hints_note": "What the hint bar says of the tempo lane under the pointer: the lane, the song's first tempo and a later tempo change ({{tempo}} is its tempo, \"120 BPM\"), a ramp's bend handle, and the line between tempo changes.",
+    "hints": {
+      "lane": "The song's tempo along it: click to add a tempo change, drag a point to move it, and right-click a line to make it ramp or hold. Remove Tempo Changes takes the lane away.",
+      "firstTempo": "{{tempo}}, the song's first tempo. Drag it up or down to change it, or right-click it to type it.",
+      "tempoChange": "{{tempo}}. Drag the point to move it, right-click it to type its tempo, and double-click it to delete it. Hold Alt to place it freely, and Shift for fine steps.",
+      "handle": "Drag the handle up or down to bend the ramp, and double-click it to straighten the ramp.",
+      "line": "Click to add a tempo change on the line, or drag to pull one from it. Right-click to make the line ramp or hold."
+    },
+    "steps_note": "The undo steps of the tempo lane's drags and clicks, as Undo names them.",
+    "steps": {
+      "moveTempoChange": "Move Tempo Change",
+      "bendRamp": "Bend Tempo Ramp",
+      "addTempoChange": "Add Tempo Change"
+    },
+    "menu_note": "The tempo lane's menu: a tempo change's, headed by its tempo ({{tempo}}) and its bar ({{bar}}), and a line's, headed by the tempos it goes from and to ({{from}}, {{to}}).",
+    "menu": {
+      "tempoFromBar": "{{tempo}} from bar {{bar}}",
+      "tempoToTempo": "{{from}} to {{to}}",
+      "deleteTempoChange": "Delete Tempo Change",
+      "addTempoChange": "Add Tempo Change Here",
+      "rampToNext": "Ramp to the Next Tempo",
+      "holdUntilNext": "Hold Until the Next Tempo"
+    },
+    "header_note": "The tempo lane's header: its name, and its menu button's name and tooltip.",
+    "header": {
+      "title": "Tempo lane",
+      "menuTitle": "Tempo lane menu",
+      "menuTip": "Add Tempo Change, where the playhead is, and Remove Tempo Changes, which takes the lane away."
+    }
+  },
+  "trackHeader": {
+    "description": "Click to select the track, Ctrl+click to add it to the selection, Shift+click to select up to it. Drag it to move the selected tracks, onto a folder to put them in it. Double-click to collapse it or expand it, drag the bottom edge to resize it, click its colour strip at the left for another colour, and right-click for more, such as Rename.",
+    "masterDescription": "The master's automation lanes are under it. Double-click to collapse them to thin rows, or to expand them.",
+    "nameTitle": "Track name",
+    "unfreeze": "Unfreeze track",
+    "frozen_note": "The tooltip of a frozen track's button: {{track}} is the track's name.",
+    "frozen": "{{track}} is frozen: it plays a file of its sound, so its instrument and effects take no CPU. Click to play it live again. Changing its clips or notes unfreezes it too.",
+    "names_note": "A folder's and a return's header as screen readers name it: {{track}} is its name.",
+    "names": {
+      "folder": "{{track}} (folder)",
+      "returnTrack": "{{track}} (return)"
+    },
+    "colourTip": "The track's colour: click to choose another"
   }
 }

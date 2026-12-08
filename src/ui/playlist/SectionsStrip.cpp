@@ -8,17 +8,20 @@
 
 #include <algorithm>
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::sectionsStrip;
+
 namespace
 {
     constexpr int edgeWidth = 6; // dragging this close to a section's right edge resizes it
 
-    const juce::String emptyHint ("The song's sections. Double-click to add one here, or right-click to lay out the song from an outline.");
-    const juce::String edgeHint ("Drag to make the section longer or shorter; what comes after it moves along. "
-                                 "Hold Shift to resize the section alone, and Alt to place its end freely.");
-    const juce::String moveHint ("Drag to move it with everything in it; Ctrl+drag copies it, and Ctrl+Shift+drag copies it as aliases. "
-                                 "Double-click to rename it.");
+    // Made once, not at each move of the mouse.
+    const juce::String emptyHint (words::hints::empty);
+    const juce::String edgeHint (words::hints::edge);
+    const juce::String moveHint (words::hints::move);
 
     bool isNear (BeatPosition a, BeatPosition b)
     {
@@ -126,13 +129,13 @@ SectionsStrip::SectionsStrip (TimelineEditor& e)
       range (context.getSongRange())
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Sections");
+    setTitle (words::title);
     setDescription (emptyHint);
     selection.addChangeListener (this);
 
     // Enter or clicking elsewhere keeps the new name; Esc keeps the old one. JUCE calls onEditorHide before it
     // takes the typed name, and onTextChange after, so the name is kept there.
-    nameLabel.setTitle ("Section name");
+    nameLabel.setTitle (words::nameTitle);
     nameLabel.setFont (juce::FontOptions (TextSize::small, juce::Font::bold));
     nameLabel.onTextChange = [this] { renamed(); };
     nameLabel.onEditorHide = [this]
@@ -335,8 +338,8 @@ void SectionsStrip::mouseMove (const juce::MouseEvent& e)
     {
         const auto onEdge = isOnRightEdge (*section, e.getPosition());
         setMouseCursor (onEdge ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::DraggingHandCursor);
-        setDescription ((section->tip.isNotEmpty() ? section->name + ": " + section->tip + " " : juce::String())
-                        + (onEdge ? edgeHint : moveHint));
+        const auto& hint = onEdge ? edgeHint : moveHint;
+        setDescription (section->tip.isNotEmpty() ? juce::String (words::tipAndHint (section->name, section->tip, hint)) : hint);
         return;
     }
 
@@ -556,14 +559,14 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
     {
         const auto id = section->id;
 
-        menu.addItem ("Rename",
+        menu.addItem (words::menu::rename,
                       [safeThis, id]
                       {
                           if (safeThis != nullptr)
                               safeThis->startRenaming (id);
                       });
 
-        menu.addItem ("Color...",
+        menu.addItem (words::menu::color,
                       [safeThis, id]
                       {
                           if (safeThis == nullptr)
@@ -588,7 +591,7 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
         menu.addSeparator();
     }
 
-    menu.addItem ("Add Section Here",
+    menu.addItem (words::menu::addSection,
                   [safeThis, where]
                   {
                       if (safeThis != nullptr)
@@ -597,10 +600,10 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
 
     // A chord there: a song's first shows the chord lane. And a tempo change there, on the grid, at the tempo there, which
     // shows the tempo lane.
-    menu.addSubMenu ("Add Chord Here", getAddChordMenu (context, where));
+    menu.addSubMenu (words::menu::addChord, getAddChordMenu (context, where));
     auto& ctx = context;
     const auto tempoBeat = std::max (BeatPosition(), editor.snap (where, {}));
-    menu.addItem ("Add Tempo Change Here", context.hasProject(), false, [&ctx, tempoBeat] { addTempoChange (ctx, tempoBeat); });
+    menu.addItem (words::menu::addTempoChange, context.hasProject(), false, [&ctx, tempoBeat] { addTempoChange (ctx, tempoBeat); });
 
     // Each outline lays out the whole song; it replaces the sections there are.
     juce::PopupMenu outlines;
@@ -608,7 +611,7 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
     for (const auto& outline : getBuiltInOutlines())
         addCommandItem (outlines, bridge, getOutlineCommandID (outline.id));
 
-    menu.addSubMenu ("Song Outline", outlines);
+    menu.addSubMenu (words::menu::outline, outlines);
 
     // Where playback loops: the whole song, unless something else is looped on purpose.
     menu.addSeparator();

@@ -8,8 +8,14 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include <PhaziteText/ui-pianoroll.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::pianoroll;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     constexpr int velocityHitDistance = 4; // pixels from a note's start that the velocity lane counts as on it
@@ -136,10 +142,8 @@ PianoRoll::Keys::Keys (PianoRoll& r)
     : roll (r)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Keys");
-    setDescription ("Click a key to hear its note and select its notes; Ctrl+click adds them to the selection, and a drag along the "
-                    "keys selects the notes of every key it passes. In drum mode, click a drum to select its hits, drag it up or down to "
-                    "reorder the rows, and right-click to hide it.");
+    setTitle (words::keyboard::title);
+    setDescription (words::keyboard::description);
 }
 
 void PianoRoll::Keys::selectPitches (int from, int to)
@@ -255,7 +259,7 @@ void PianoRoll::Keys::mouseDown (const juce::MouseEvent& e)
             juce::PopupMenu menu;
             const juce::Component::SafePointer<Keys> safeThis (this);
 
-            menu.addItem ("Hide " + roll.drumRows[(size_t) row].name,
+            menu.addItem (words::keyboard::drumMenu::hide (roll.drumRows[(size_t) row].name),
                           [safeThis, track, pitch]
                           {
                               if (safeThis != nullptr)
@@ -265,7 +269,7 @@ void PianoRoll::Keys::mouseDown (const juce::MouseEvent& e)
                               }
                           });
 
-            menu.addItem ("Show All Rows",
+            menu.addItem (words::keyboard::drumMenu::showAll,
                           [safeThis, track]
                           {
                               if (safeThis != nullptr)
@@ -359,10 +363,8 @@ PianoRoll::VelocityLane::VelocityLane (PianoRoll& r)
     : roll (r)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Velocity");
-    setDescription ("How hard each note is played, which the notes show too. Drag across the notes to set their velocity; drag a "
-                    "selected note's bar to move every selected note's by as much; right-drag to draw a straight ramp; and turn the "
-                    "wheel to raise or lower them. New notes get the velocity set last.");
+    setTitle (words::velocityLane::title);
+    setDescription (words::velocityLane::description);
     setWantsKeyboardFocus (true); // a press here gives the piano roll the keys: Escape takes the drag back
 }
 
@@ -450,7 +452,7 @@ void PianoRoll::VelocityLane::mouseDown (const juce::MouseEvent& e)
     const auto selected = roll.getSelectedNoteRefs();
     const auto atMouse = getNotesAt (e.position.x);
     gesture = std::make_unique<TimelineGesture>();
-    gesture->beginStep (roll.context, "Change Velocity");
+    gesture->beginStep (roll.context, words::noteGrid::steps::changeVelocity);
 
     // The right button draws a straight ramp across the notes, as in FL Studio.
     if (e.mods.isPopupMenu())
@@ -550,10 +552,14 @@ void PianoRoll::VelocityLane::endDrag()
 
 //==============================================================================
 PianoRoll::TransformBar::TransformBar (PianoRoll& r)
-    : roll (r)
+    : roll (r),
+      first (juce::Slider::LinearHorizontal, words::transformBar::amountTitle, 0.0),
+      second (juce::Slider::LinearHorizontal, words::transformBar::amountTitle, 0.0),
+      applyButton (words::transformBar::apply),
+      cancelButton (words::transformBar::cancel)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Transform");
+    setTitle (words::transformBar::title);
     title.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
     info.setFont (juce::FontOptions (TextSize::small));
 
@@ -574,6 +580,10 @@ PianoRoll::TransformBar::TransformBar (PianoRoll& r)
 
 void PianoRoll::TransformBar::show (const Transform& shown)
 {
+    namespace names = words::transformBar::names;
+    namespace infos = words::transformBar::infos;
+    namespace settings = words::transformBar::settings;
+
     const auto gridName = roll.hasProject() ? describeGridStep (roll.getGridStep()) : juce::String();
 
     // Each kind uses the controls it needs; the values come from the settings used last.
@@ -588,7 +598,7 @@ void PianoRoll::TransformBar::show (const Transform& shown)
         slider.setVisible (true);
     };
 
-    const auto percent = [] (double value) { return juce::String (juce::roundToInt (value)) + "%"; };
+    const auto percent = [] (double value) { return juce::String (units::percent (juce::roundToInt (value))); };
     const auto length = [] (double beats) { return describeNoteLength (BeatDuration::fromBeats (beats)); };
     first.setVisible (false);
     second.setVisible (false);
@@ -598,68 +608,74 @@ void PianoRoll::TransformBar::show (const Transform& shown)
     switch (shown.kind)
     {
         case Transform::Kind::quantize:
-            title.setText ("Quantize", juce::dontSendNotification);
-            info.setText ("to the grid: " + gridName, juce::dontSendNotification);
-            setUp (first, "Strength", 0.0, 100.0, 1.0, shown.quantize.strength * 100.0, percent);
-            setUp (second, "Swing", 0.0, 100.0, 1.0, shown.quantize.swing * 100.0, percent);
-            option.setButtonText ("Ends too");
+            title.setText (names::quantize, juce::dontSendNotification);
+            info.setText (infos::quantize (gridName), juce::dontSendNotification);
+            setUp (first, settings::strength, 0.0, 100.0, 1.0, shown.quantize.strength * 100.0, percent);
+            setUp (second, settings::swing, 0.0, 100.0, 1.0, shown.quantize.swing * 100.0, percent);
+            option.setButtonText (settings::endsToo);
             option.setToggleState (shown.quantize.ends, juce::dontSendNotification);
             option.setVisible (true);
             break;
 
         case Transform::Kind::legato:
-            title.setText ("Legato", juce::dontSendNotification);
-            info.setText ("each note lasts until the next one starts", juce::dontSendNotification);
-            setUp (first, "Gap", 0.0, 0.5, 1.0 / 64.0, shown.legatoGapBeats,
-                   [] (double beats) { return juce::String (beats, 3) + " beat"; });
+            title.setText (names::legato, juce::dontSendNotification);
+            info.setText (infos::legato, juce::dontSendNotification);
+            setUp (first, settings::gap, 0.0, 0.5, 1.0 / 64.0, shown.legatoGapBeats,
+                   [] (double beats) { return juce::String (units::beats::partOfOne (juce::String (beats, 3))); });
             break;
 
         case Transform::Kind::chop:
-            title.setText ("Chop", juce::dontSendNotification);
-            info.setText ("into pieces as long as the grid's step: " + gridName, juce::dontSendNotification);
+            title.setText (names::chop, juce::dontSendNotification);
+            info.setText (infos::chop (gridName), juce::dontSendNotification);
             break;
 
         case Transform::Kind::strum:
-            title.setText ("Strum", juce::dontSendNotification);
-            info.setText ("each chord's notes start one after another, and end where they did", juce::dontSendNotification);
-            setUp (first, "Step", 0.0, 0.25, 1.0 / 128.0, shown.strum.stepBeats, length);
-            option.setButtonText ("From the top note down");
+            title.setText (names::strum, juce::dontSendNotification);
+            info.setText (infos::strum, juce::dontSendNotification);
+            setUp (first, settings::step, 0.0, 0.25, 1.0 / 128.0, shown.strum.stepBeats, length);
+            option.setButtonText (settings::fromTop);
             option.setToggleState (shown.strum.down, juce::dontSendNotification);
             option.setVisible (true);
             break;
 
         case Transform::Kind::humanize:
-            title.setText ("Humanize", juce::dontSendNotification);
-            info.setText ("each note a little early or late, softer or louder", juce::dontSendNotification);
-            setUp (first, "Timing", 0.0, 0.125, 1.0 / 256.0, shown.humanize.timingBeats,
-                   [length] (double beats) { return "up to " + length (beats); });
-            setUp (second, "Velocity", 0.0, 40.0, 1.0, shown.humanize.velocity,
-                   [] (double velocity) { return "up to " + juce::String (juce::roundToInt (velocity)); });
+            title.setText (names::humanize, juce::dontSendNotification);
+            info.setText (infos::humanize, juce::dontSendNotification);
+            setUp (first, settings::timing, 0.0, 0.125, 1.0 / 256.0, shown.humanize.timingBeats,
+                   [length] (double beats) { return juce::String (settings::upTo (length (beats))); });
+            setUp (second, settings::velocity, 0.0, 40.0, 1.0, shown.humanize.velocity,
+                   [] (double velocity) { return juce::String (settings::upTo (juce::roundToInt (velocity))); });
             break;
 
         case Transform::Kind::arpeggiate:
-            title.setText ("Arpeggiate", juce::dontSendNotification);
-            info.setText ("each chord a note at a time, a step of the grid apart: " + gridName, juce::dontSendNotification);
-            setUp (first, "Gate", 10.0, 100.0, 1.0, shown.arpeggio.gate * 100.0, percent);
-            setUp (second, "Order", 0.0, 2.0, 1.0, (double) static_cast<int> (shown.arpeggio.order),
+            title.setText (names::arpeggiate, juce::dontSendNotification);
+            info.setText (infos::arpeggiate (gridName), juce::dontSendNotification);
+            setUp (first, settings::gate, 10.0, 100.0, 1.0, shown.arpeggio.gate * 100.0, percent);
+            setUp (second, settings::order, 0.0, 2.0, 1.0, (double) static_cast<int> (shown.arpeggio.order),
                    [] (double order)
                    {
                        const auto index = juce::roundToInt (order);
-                       return index == 0 ? juce::String ("Up") : (index == 1 ? juce::String ("Down") : juce::String ("Up and down"));
+                       return index == 0   ? juce::String (settings::up)
+                              : index == 1 ? juce::String (settings::down)
+                                           : juce::String (settings::upAndDown);
                    });
             break;
 
         case Transform::Kind::transpose:
         default:
-            title.setText ("Transpose", juce::dontSendNotification);
+            title.setText (names::transpose, juce::dontSendNotification);
             info.setText ({}, juce::dontSendNotification);
-            setUp (first, shown.transposeInKey ? "Steps" : "Semitones", -24.0, 24.0, 1.0, shown.transposeSteps,
-                   [] (double steps) { return (steps > 0.0 ? "+" : "") + juce::String (juce::roundToInt (steps)); });
+            setUp (first, shown.transposeInKey ? settings::steps : settings::semitones, -24.0, 24.0, 1.0, shown.transposeSteps,
+                   [] (double steps)
+                   {
+                       const auto whole = juce::roundToInt (steps);
+                       return steps > 0.0 ? juce::String (words::transformBar::units::up (whole)) : juce::String (whole);
+                   });
             // In steps of the track's key, if it has one.
             {
                 const auto key = roll.getKey();
-                option.setButtonText (key.has_value() ? "In key (" + describeKey (*key) + ")"
-                                                      : juce::String ("In key (the track has none)"));
+                option.setButtonText (key.has_value() ? juce::String (settings::inKey (describeKey (*key)))
+                                                      : juce::String (settings::noKey));
                 option.setEnabled (key.has_value());
                 option.setToggleState (shown.transposeInKey && key.has_value(), juce::dontSendNotification);
             }
@@ -668,8 +684,8 @@ void PianoRoll::TransformBar::show (const Transform& shown)
             break;
     }
 
-    applyButton.setTooltip ("Applies the change shown (Enter)");
-    cancelButton.setTooltip ("Closes this without changing the notes (Esc)");
+    applyButton.setTooltip (words::transformBar::applyTooltip);
+    cancelButton.setTooltip (words::transformBar::cancelTooltip);
     resized();
 }
 
@@ -699,7 +715,7 @@ void PianoRoll::TransformBar::controlsChanged()
             if (settings.transposeInKey != option.getToggleState())
             {
                 settings.transposeInKey = option.getToggleState();
-                first.setTitle (settings.transposeInKey ? "Steps" : "Semitones");
+                first.setTitle (settings.transposeInKey ? words::transformBar::settings::steps : words::transformBar::settings::semitones);
             }
 
             break;

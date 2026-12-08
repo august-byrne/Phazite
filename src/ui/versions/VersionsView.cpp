@@ -6,8 +6,15 @@
 #include <algorithm>
 #include <utility>
 
+#include <PhaziteText/ui-versions.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::versions::versionsView;
+namespace shared = ::phazite::text::ui::versions::shared;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     ChangeKind getKind (const VersionChange& change)
@@ -20,23 +27,37 @@ namespace
     // A line's letter: A added, M modified, D deleted (C, a merge's conflict, is drawn on its own).
     juce::String getLetter (const VersionChange& change)
     {
-        return change.kind == VersionChange::Kind::added ? "A" : change.kind == VersionChange::Kind::removed ? "D" : "M";
+        return change.kind == VersionChange::Kind::added     ? juce::String (words::letters::added)
+               : change.kind == VersionChange::Kind::removed ? juce::String (words::letters::deleted)
+                                                             : juce::String (words::letters::modified);
     }
 
     // A line as screen readers say it: "Bass, Modified: volume", "Keys, Added", "Lead, Deleted".
     juce::String describeChangeLine (const VersionChange& change)
     {
-        const juce::String status = change.kind == VersionChange::Kind::added     ? "Added"
-                                    : change.kind == VersionChange::Kind::removed ? "Deleted"
-                                                                                  : "Modified";
-        return change.name + ", " + status + (change.what.isEmpty() ? juce::String() : ": " + change.what);
+        const juce::String status = change.kind == VersionChange::Kind::added     ? words::statuses::added
+                                    : change.kind == VersionChange::Kind::removed ? words::statuses::deleted
+                                                                                  : words::statuses::modified;
+        return change.what.isEmpty() ? juce::String (words::lines::named (change.name, status))
+                                     : juce::String (words::lines::namedWhat (change.name, status, change.what));
+    }
+
+    // What a line says, with one more thing said of it after a comma, or a sentence after it.
+    juce::String withClause (const juce::String& said, const juce::String& more)
+    {
+        return shared::clause (said, more);
+    }
+
+    juce::String withSentence (const juce::String& said, const juce::String& more)
+    {
+        return shared::sentence (said, more);
     }
 
     // A conflict's value, by whose it is: as before either branch changed it, this branch's, or the other's.
     juce::String describeValue (const ClashInfo& clash, int value)
     {
-        const juce::String whose[] = { "Before", "This branch", clash.otherBranch };
-        return whose[value] + ": " + clash.values[value];
+        const juce::String whose[] = { words::lines::before, words::lines::thisBranch, clash.otherBranch };
+        return words::lines::valueOf (whose[value], clash.values[value]);
     }
 
     ThemeName getThemeOf (const juce::Component& component)
@@ -84,7 +105,7 @@ namespace
     // A group of automatic saves, as its row says it: "6 automatic saves".
     juce::String describeAutomaticSaves (int count)
     {
-        return juce::String (count) + " automatic saves";
+        return words::automaticSaves (count);
     }
 
     // The column of a row's icon, where a chevron would be, and the gap after it.
@@ -102,19 +123,19 @@ juce::String VersionsView::describeWhen (juce::Time saved, juce::Time now)
     const auto elapsed = now - saved;
 
     if (elapsed.inMinutes() < 1.0)
-        return "now";
+        return words::saved::now;
 
     if (elapsed.inMinutes() < 60.0)
-        return juce::String ((int) elapsed.inMinutes()) + " min";
+        return shared::units::minutes ((int) elapsed.inMinutes());
 
     if (elapsed.inHours() < 24.0)
-        return juce::String ((int) elapsed.inHours()) + " h";
+        return shared::units::hours ((int) elapsed.inHours());
 
     if (elapsed.inDays() < 7.0)
         return saved.getWeekdayName (true);
 
-    return juce::String (saved.getDayOfMonth()) + " " + saved.getMonthName (true)
-           + (saved.getYear() != now.getYear() ? " " + juce::String (saved.getYear()) : juce::String());
+    return saved.getYear() != now.getYear() ? words::saved::otherYear (saved.getDayOfMonth(), saved.getMonthName (true), saved.getYear())
+                                            : words::saved::thisYear (saved.getDayOfMonth(), saved.getMonthName (true));
 }
 
 //==============================================================================
@@ -143,9 +164,9 @@ class VersionsView::BranchButton : public juce::Button
 {
 public:
     BranchButton()
-        : juce::Button ("Branch")
+        : juce::Button (words::branchTitle)
     {
-        setTitle ("Branch");
+        setTitle (words::branchTitle);
     }
 
     void setBranch (const juce::String& name, juce::Colour newColour)
@@ -227,7 +248,7 @@ public:
             {
                 g.setColour (p.warning);
                 g.setFont (juce::FontOptions (TextSize::small));
-                const juce::String word ("conflict");
+                static const juce::String word (words::lines::conflictWord); // made once, not at each paint
                 const auto wordWidth = juce::roundToInt (juce::TextLayout::getStringWidth (g.getCurrentFont(), word)) + Space::s;
                 g.drawText (word, area.removeFromRight (wordWidth), juce::Justification::centredRight, false);
             }
@@ -241,8 +262,9 @@ public:
             // A conflict, its letter C.
             const auto& clash = view.shown.clashes[(size_t) row];
             takeIconColumn (area, History::rowIconSize);
-            drawLetter (g, area, "C", p.warning);
-            drawLine (g, area, p.text, p.textMuted, clash.line + ": " + clash.what, describeValue (clash, clash.chosen));
+            static const juce::String letter (words::letters::conflict); // made once, not at each paint
+            drawLetter (g, area, letter, p.warning);
+            drawLine (g, area, p.text, p.textMuted, words::lines::clashLine (clash.line, clash.what), describeValue (clash, clash.chosen));
             return;
         }
 
@@ -317,12 +339,12 @@ public:
             return {};
 
         if (view.shown.lines == Lines::merge)
-            return view.describeChange (row) + ". Merge takes it into the song, with every other line listed.";
+            return words::changeTooltips::merge (view.describeChange (row));
 
         if (view.shown.lines == Lines::clashes)
-            return view.describeChange (row) + ". Both branches changed it: click to choose whose value the song has.";
+            return words::changeTooltips::clash (view.describeChange (row));
 
-        return view.describeChange (row) + ". Click to select it in the song; its arrow discards it.";
+        return words::changeTooltips::plain (view.describeChange (row));
     }
 
 private:
@@ -437,8 +459,9 @@ public:
                                        p.text);
 
             drawLine (g, area, p.textMuted, p.textMuted, snapshot->reason,
-                      snapshot->branchID != view.shown.getBranchID() && snapshot->branch.isNotEmpty() ? "on " + snapshot->branch
-                                                                                                      : juce::String());
+                      snapshot->branchID != view.shown.getBranchID() && snapshot->branch.isNotEmpty()
+                          ? juce::String (words::history::onBranch (snapshot->branch))
+                          : juce::String());
             return;
         }
 
@@ -488,7 +511,7 @@ public:
             g.setColour (p.text);
             g.drawEllipse (dotAt (view.shown.getBranchID()).reduced (0.5f), History::lineWidth / 2.0f);
             g.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
-            g.drawText ("Changes Since the Last Version", area, juce::Justification::centredLeft, true);
+            g.drawText (words::history::changesSince, area, juce::Justification::centredLeft, true);
             return;
         }
 
@@ -509,14 +532,15 @@ public:
 
         g.setColour (p.textMuted);
         g.setFont (juce::FontOptions (TextSize::small));
-        const auto when = version.id == view.shown.bouncingVersion ? "bouncing " + juce::String (view.shown.bouncePercent) + "%"
-                                                                   : describeWhen (version.saved, juce::Time::getCurrentTime());
+        const auto when = version.id == view.shown.bouncingVersion
+                              ? juce::String (words::history::bouncing (units::percent (view.shown.bouncePercent)))
+                              : describeWhen (version.saved, juce::Time::getCurrentTime());
         g.drawText (when, area.removeFromRight (juce::roundToInt (juce::TextLayout::getStringWidth (g.getCurrentFont(), when)) + Space::xs),
                     juce::Justification::centredRight, false);
 
         // The version open in the song's place, in plain words, in the accent's colour.
         if (version.id == view.shown.openBar.version)
-            area.removeFromRight (drawBadge (g, area, "Open", p.accent, p.background) + Space::xs);
+            area.removeFromRight (drawBadge (g, area, words::history::openBadge, p.accent, p.background) + Space::xs);
 
         // The names of the branches whose last version it is: the current one's filled.
         for (const auto& branch : view.shown.branches)
@@ -550,27 +574,23 @@ public:
 
     juce::String getTooltipForRow (int row) override
     {
-        const auto play = view.hasPlayMark (row) ? " Its play mark hears it." : "";
+        namespace tips = words::historyTooltips;
+        const auto heard = view.hasPlayMark (row); // its play mark hears it, which the tooltip says after it
 
         if (row == 0)
-            return "Changes Since the Last Version: the song as it is. Right-click to create a branch from it." + juce::String (play);
+            return heard ? juce::String (tips::withPlayMark (tips::changes)) : juce::String (tips::changes);
 
         if (const auto* version = view.shown.getLineVersion (row))
-            return view.describeHistoryRow (row) + ". Its arrow restores it from \"" + version->name + "\"; right-click for more.";
+            return tips::line (view.describeHistoryRow (row), version->name);
 
         if (view.shown.getRowGroup (row) != nullptr)
-            return view.describeHistoryRow (row)
-                   + ": the song as it was at times between these versions, kept without asking. Click to show or fold them.";
+            return tips::group (view.describeHistoryRow (row));
 
         if (view.shown.getRowSnapshot (row) != nullptr)
-            return view.describeHistoryRow (row)
-                   + ": the song as it was then, kept without asking. Its arrow restores the song to it, as one undo step; "
-                     "right-click for more.";
+            return tips::snapshot (view.describeHistoryRow (row));
 
-        return view.describeHistoryRow (row)
-               + ". Click to show what it changed, double-click to open it in place of the song, live; right-click for what can be "
-                 "done with it."
-               + play;
+        const juce::String tooltip = tips::versionRow (view.describeHistoryRow (row));
+        return heard ? juce::String (tips::withPlayMark (tooltip)) : tooltip;
     }
 
     void listBoxItemClicked (int row, const juce::MouseEvent& e) override
@@ -720,7 +740,7 @@ public:
         {
             g.setColour (p.textMuted);
             g.setFont (juce::FontOptions (TextSize::small));
-            const juce::String nowText ("now");
+            static const juce::String nowText (words::undo::nowMark); // made once, not at each paint
             g.drawText (
                 nowText,
                 area.removeFromRight (juce::roundToInt (juce::TextLayout::getStringWidth (g.getCurrentFont(), nowText)) + Space::xs),
@@ -742,10 +762,10 @@ public:
     juce::String getTooltipForRow (int row) override
     {
         const auto now = view.getUndoNowRow();
-        return row == now                ? juce::String ("The song is here now")
-               : row < now               ? juce::String ("Click to redo the steps up to this one")
-               : row == getNumRows() - 1 ? juce::String ("Click to undo every step listed")
-                                         : juce::String ("Click to undo the steps after this one");
+        return row == now                ? juce::String (words::undo::here)
+               : row < now               ? juce::String (words::undo::redoTo)
+               : row == getNumRows() - 1 ? juce::String (words::undo::undoAll)
+                                         : juce::String (words::undo::undoAfter);
     }
 
     void listBoxItemClicked (int row, const juce::MouseEvent& e) override
@@ -762,10 +782,10 @@ public:
         const auto& steps = view.undoHistory.steps;
 
         if (row >= (int) steps.size())
-            return "Before these steps";
+            return words::undo::beforeSteps;
 
         const auto& name = steps[steps.size() - 1 - (size_t) row];
-        return name.isNotEmpty() ? name : juce::String ("A change");
+        return name.isNotEmpty() ? name : juce::String (words::undo::aChange);
     }
 
 private:
@@ -778,19 +798,23 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
       commands (bridge),
       context (projectContext),
       settings (s),
+      title (words::title),
       branchButton (std::make_unique<BranchButton>()),
+      moreButton (words::buttons::more, Icon::moreActions),
       messageField (std::make_unique<MessageField>()),
-      changesSection (std::make_unique<SectionHeader> ("Changes", SectionHeader::Style::group)),
-      historySection (std::make_unique<SectionHeader> ("History", SectionHeader::Style::pane)),
-      undoSection (std::make_unique<SectionHeader> ("Undo History", SectionHeader::Style::pane)),
+      saveButton (words::buttons::save, Icon::check),
+      saveMenuButton (words::buttons::saveChoices, Icon::expanded),
+      changesSection (std::make_unique<SectionHeader> (words::sections::changes, SectionHeader::Style::group)),
+      historySection (std::make_unique<SectionHeader> (words::sections::history, SectionHeader::Style::pane)),
+      undoSection (std::make_unique<SectionHeader> (words::sections::undoHistory, SectionHeader::Style::pane)),
       changesModel (std::make_unique<ChangesModel> (*this)),
       historyModel (std::make_unique<HistoryModel> (*this)),
       undoModel (std::make_unique<UndoHistoryModel> (*this)),
-      changesList ("Changes", changesModel.get()),
-      historyList ("History", historyModel.get()),
-      undoList ("Undo History", undoModel.get())
+      changesList (words::sections::changes, changesModel.get()),
+      historyList (words::sections::history, historyModel.get()),
+      undoList (words::sections::undoHistory, undoModel.get())
 {
-    setTitle ("Versions");
+    setTitle (words::title);
 
     // Its icon gives it the keys (and a screen reader its name), not the version's name field, so that Space plays on; Tab
     // goes on into its parts.
@@ -803,14 +827,14 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
         setThemeColour (*label, juce::Label::textColourId, &Palette::textMuted);
     }
 
-    roomText.setTitle ("Room the history takes");
+    roomText.setTitle (words::titles::room);
     branchButton->onClick = [this] { commands.invoke ("version.pickBranch"); };
     moreButton.setQuiet (true);
     moreButton.onClick = [this] { makeMoreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton)); };
     title.addAction (moreButton);
 
     // One field, as VS Code's message: its first line names the version, the lines after it are its note.
-    messageField->setTitle ("Version name");
+    messageField->setTitle (words::titles::message);
     messageField->setMultiLine (true, true);
     messageField->setReturnKeyStartsNewLine (true);
     messageField->setScrollbarsShown (true);
@@ -836,7 +860,7 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
     saveMenuButton.onClick = [this] { makeSaveMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&saveMenuButton)); };
 
     // The group's action under the pointer, as VS Code's.
-    changesSection->addAction (Icon::undo, "Discard All Changes", [this] { commands.invoke ("version.discardAll"); });
+    changesSection->addAction (Icon::undo, words::discardAll, [this] { commands.invoke ("version.discardAll"); });
 
     for (auto* section : { changesSection.get(), historySection.get(), undoSection.get() })
         section->onClick = [this] { resized(); };
@@ -850,29 +874,29 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
             undoList.scrollToEnsureRowIsOnscreen (now); // opened, the row the song is at in view
     };
 
-    doneButton.setButtonText ("Done");
+    doneButton.setButtonText (words::buttons::done);
     doneButton.onClick = [this] { commands.invoke ("version.showChanges"); };
-    mergeButton.setButtonText ("Merge");
+    mergeButton.setButtonText (words::buttons::merge);
     mergeButton.onClick = [this] { commands.invoke ("version.finishMerge"); };
-    cancelButton.setButtonText ("Cancel");
+    cancelButton.setButtonText (words::buttons::cancel);
     cancelButton.onClick = [this] { commands.invoke ("version.cancelMerge"); };
-    newerText.setTitle ("Newer versions");
+    newerText.setTitle (words::titles::newer);
     newerButton.onClick = [this] { commands.invoke ("version.takeNewer"); };
 
     // The bar of the version open in the song's place: what it is, and the ways on from it.
-    openText.setTitle ("Version open");
+    openText.setTitle (words::titles::open);
     openText.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
     openText.setJustificationType (juce::Justification::topLeft);
     setThemeColour (openText, juce::Label::textColourId, &Palette::focus); // reads as text (4.5:1), as the transport bar's
-    backButton.setButtonText ("Back to Now");
+    backButton.setButtonText (words::buttons::backToNow);
     backButton.onClick = [this] { commands.invoke ("version.backToNow"); };
-    branchHereButton.setButtonText ("Create Branch Here");
+    branchHereButton.setButtonText (words::buttons::branchHere);
     branchHereButton.onClick = [this]
     {
         selectVersion (context, getVersionOpen());
         commands.invoke ("version.newBranch");
     };
-    openBounceButton.setButtonText ("Hear Its Bounce");
+    openBounceButton.setButtonText (words::buttons::hearBounce);
     openBounceButton.onClick = [this]
     {
         selectVersion (context, getVersionOpen());
@@ -947,7 +971,8 @@ juce::String VersionsView::describeUndoRow (int row) const
         return {};
 
     const auto now = getUndoNowRow();
-    return undoModel->getStepName (row) + (row == now ? ", now" : row < now ? ", undone" : "");
+    const auto name = undoModel->getStepName (row);
+    return row == now ? juce::String (words::undo::now (name)) : row < now ? juce::String (words::undo::undone (name)) : name;
 }
 
 void VersionsView::goToUndoRow (int row)
@@ -972,7 +997,7 @@ void VersionsView::showUndoHistory (UndoHistoryInfo history, bool hasProject)
         return;
 
     undoHistory = std::move (history);
-    undoSection->set ("Undo History", {}, (int) undoHistory.steps.size());
+    undoSection->set (words::sections::undoHistory, {}, (int) undoHistory.steps.size());
     undoSection->setVisible (hasProject);
     undoList.updateContent();
     resized();
@@ -993,9 +1018,14 @@ juce::String VersionsView::describeSnapshot (int index) const
 
     // "Automatic save, 5 min, on main"; with why it was taken where that says more: "Automatic save, Before Restore, now".
     const auto& snapshot = shown.snapshots[(size_t) index];
-    return "Automatic save, " + (snapshot.reason != "Auto-saved" ? snapshot.reason + ", " : juce::String())
-           + describeWhen (juce::Time (snapshot.time), juce::Time::getCurrentTime())
-           + (snapshot.branch.isNotEmpty() ? ", on " + snapshot.branch : juce::String());
+    namespace said = words::snapshots;
+    const auto when = describeWhen (juce::Time (snapshot.time), juce::Time::getCurrentTime());
+    const auto saysWhy = snapshot.reason != "Auto-saved"; // what the model names an automatic save taken for no other reason
+
+    if (snapshot.branch.isEmpty())
+        return saysWhy ? said::withReason (snapshot.reason, when) : said::plain (when);
+
+    return saysWhy ? said::withReasonOnBranch (snapshot.reason, when, snapshot.branch) : said::onBranch (when, snapshot.branch);
 }
 
 int VersionsView::getSnapshotRow (int index) const
@@ -1071,34 +1101,22 @@ juce::String VersionsView::getChangesHeading() const
 
 void VersionsView::refreshTooltips()
 {
-    saveButton.setTooltip (withShortcut (commands,
-                                         "Saves the project and a version of the song as it is, named by the field's first line, or "
-                                         "by what changed",
-                                         "version.save"));
-    saveMenuButton.setTooltip ("Save Version's choices: whether each version is bounced as it is saved");
-    messageField->setTooltip ("The version's name: its first line is the name, the lines after it a note. Left empty, the version is "
-                              "named by what changed. Ctrl+Enter saves it");
-    changesList.setTooltip ("What changed in the song since the last version, by track. A added, M modified, D deleted");
-    doneButton.setTooltip (withShortcut (commands, "Lists the changes since the last version again", "version.showChanges"));
-    newerButton.setTooltip (
-        withShortcut (commands, "Brings the branch's newer versions into the song, as one undo step", "version.takeNewer"));
-    mergeButton.setTooltip (withShortcut (commands, "Takes every line listed into the song, as one undo step", "version.finishMerge"));
-    cancelButton.setTooltip (withShortcut (commands,
-                                           "Cancels the merge: closes its list, taking nothing, or, once taken, makes the song what it "
-                                           "was before it, as one undo step",
-                                           "version.cancelMerge"));
-    branchButton->setTooltip (
-        withShortcut (commands, "The branch the song is on: click to switch to another, or to create one", "version.pickBranch"));
-    moreButton.setTooltip ("More Actions: versions, changes, branches, DAWproject, clean up");
-    historySection->setTooltip ("The song's versions: each on its branch's line, where branches part and where they merge");
-    historyList.setTooltip (
-        "Every version, newest first, each on its branch's line: click one to show what it changed, double-click to open it in the song's "
-        "place. In grey between them, the automatic saves: the song as it was at times while it had changes");
-    undoSection->setTooltip (
-        "The changes made to the song since it opened, as Undo and Redo go through them: click one to go back or forth to it");
-    undoList.setTooltip ("Undo History, newest first: the dimmed steps are undone, and Redo would do them again. Click a step to go "
-                         "back or forth to it");
-    roomText.setTooltip ("What the history takes on disk: nearly all of it is bounces, each deleted on its own (Delete Bounce)");
+    namespace tips = words::tooltips;
+    saveButton.setTooltip (withShortcut (commands, tips::save, "version.save"));
+    saveMenuButton.setTooltip (tips::saveChoices);
+    messageField->setTooltip (tips::message);
+    changesList.setTooltip (tips::changes);
+    doneButton.setTooltip (withShortcut (commands, tips::done, "version.showChanges"));
+    newerButton.setTooltip (withShortcut (commands, tips::newer, "version.takeNewer"));
+    mergeButton.setTooltip (withShortcut (commands, tips::merge, "version.finishMerge"));
+    cancelButton.setTooltip (withShortcut (commands, tips::cancel, "version.cancelMerge"));
+    branchButton->setTooltip (withShortcut (commands, tips::branch, "version.pickBranch"));
+    moreButton.setTooltip (tips::more);
+    historySection->setTooltip (tips::historySection);
+    historyList.setTooltip (tips::history);
+    undoSection->setTooltip (tips::undoSection);
+    undoList.setTooltip (tips::undo);
+    roomText.setTooltip (tips::room);
 }
 
 juce::PopupMenu VersionsView::makeSaveMenu()
@@ -1120,9 +1138,9 @@ juce::PopupMenu VersionsView::makeMoreMenu()
     addCommandItems (changesMenu, commands, { "version.discardAll" });
     addCommandItems (branchMenu, commands,
                      { "version.takeNewer", "version.pickBranch", "version.mergeBranch", "version.renameBranch", "version.deleteBranch" });
-    menu.addSubMenu ("Version", versionMenu);
-    menu.addSubMenu ("Changes", changesMenu);
-    menu.addSubMenu ("Branch", branchMenu);
+    menu.addSubMenu (words::menus::version, versionMenu);
+    menu.addSubMenu (words::menus::changes, changesMenu);
+    menu.addSubMenu (words::menus::branch, branchMenu);
     menu.addSeparator();
     addCommandItems (menu, commands, { "version.showAutomatic" });
     menu.addSeparator();
@@ -1326,13 +1344,13 @@ juce::String VersionsView::describeChange (int row) const
     if (shown.lines == Lines::merge)
     {
         const auto& line = shown.mergeLines[(size_t) row];
-        return describeChangeLine (line.change) + (line.clashes ? ", conflict" : "");
+        return line.clashes ? juce::String (words::lines::inMerge (describeChangeLine (line.change))) : describeChangeLine (line.change);
     }
 
     if (shown.lines == Lines::clashes)
     {
         const auto& clash = shown.clashes[(size_t) row];
-        return clash.line + ": " + clash.what + ", Conflict, " + describeValue (clash, clash.chosen);
+        return words::lines::conflict (clash.line, clash.what, describeValue (clash, clash.chosen));
     }
 
     return describeChangeLine (shown.changes[(size_t) row]);
@@ -1346,29 +1364,29 @@ juce::String VersionsView::getChangeLetter (int row) const
     if (shown.lines == Lines::changes && juce::isPositiveAndBelow (row, (int) shown.changes.size()))
         return getLetter (shown.changes[(size_t) row]);
 
-    return shown.lines == Lines::clashes && juce::isPositiveAndBelow (row, (int) shown.clashes.size()) ? juce::String ("C")
-                                                                                                       : juce::String();
+    return shown.lines == Lines::clashes && juce::isPositiveAndBelow (row, (int) shown.clashes.size())
+               ? juce::String (words::letters::conflict)
+               : juce::String();
 }
 
 juce::String VersionsView::describeHistoryRow (int row) const
 {
     if (row == 0)
-        return shown.heardVersion.isEmpty() && shown.anyBounce ? "Changes Since the Last Version, heard" : "Changes Since the Last Version";
+        return shown.heardVersion.isEmpty() && shown.anyBounce ? juce::String (words::history::changesSinceHeard)
+                                                               : juce::String (words::history::changesSince);
 
     // A line under its version: "Bass, Modified: volume".
     if (const auto* change = shown.getRowChange (row))
-    {
-        const juce::String status = change->kind == VersionChange::Kind::added     ? "Added"
-                                    : change->kind == VersionChange::Kind::removed ? "Deleted"
-                                                                                   : "Modified";
-        return change->name + ", " + status + (change->what.isEmpty() ? juce::String() : ": " + change->what);
-    }
+        return describeChangeLine (*change);
 
     // The automatic saves: "6 automatic saves, 5 min, open", "Automatic save, 5 min, on main".
     if (const auto* group = shown.getRowGroup (row))
-        return describeAutomaticSaves (group->count) + ", "
-               + describeWhen (juce::Time (shown.snapshots[(size_t) group->first].time), juce::Time::getCurrentTime())
-               + (state.unfoldedGroups.count (group->since) > 0 ? ", open" : "");
+    {
+        const auto saves =
+            withClause (describeAutomaticSaves (group->count),
+                        describeWhen (juce::Time (shown.snapshots[(size_t) group->first].time), juce::Time::getCurrentTime()));
+        return state.unfoldedGroups.count (group->since) > 0 ? withClause (saves, words::history::open) : saves;
+    }
 
     if (shown.getRowSnapshot (row) != nullptr)
         return describeSnapshot (shown.historyRows[(size_t) row].snapshot);
@@ -1379,25 +1397,25 @@ juce::String VersionsView::describeHistoryRow (int row) const
         return {};
 
     const auto& version = *found;
-    juce::String text = version.name + ", " + describeWhen (version.saved, juce::Time::getCurrentTime());
+    auto text = withClause (version.name, describeWhen (version.saved, juce::Time::getCurrentTime()));
 
     if (const auto branch = shown.getBranchName (version.branch); branch.isNotEmpty())
-        text << ", on " << branch;
+        text = withClause (text, words::history::onBranch (branch));
 
     if (version.hasBounce)
-        text << (version.id == shown.heardVersion ? ", heard" : ", with a bounce");
+        text = withClause (text, version.id == shown.heardVersion ? words::history::heard : words::history::withBounce);
     else if (version.id == shown.bouncingVersion)
-        text << ", bouncing";
+        text = withClause (text, words::history::bouncingNow);
 
     if (version.note.isNotEmpty())
-        text << ". " << version.note;
+        text = withSentence (text, version.note);
 
     // What it changed, where its name doesn't say it; and whether what it changed shows under it.
     if (version.hasOwnName && version.summary.isNotEmpty() && version.summary != version.name)
-        text << ". " << version.summary;
+        text = withSentence (text, version.summary);
 
     if (version.id == shown.unfoldedVersion)
-        text << ", open";
+        text = withClause (text, words::history::open);
 
     return text;
 }
@@ -1419,7 +1437,7 @@ void VersionsView::showClashMenu (int index)
     const auto& clash = shown.clashes[(size_t) index];
 
     for (int value : { 1, 2, 0 })
-        menu.addItem (getClashChoiceName (value) + " (" + clash.values[value] + ")", true, clash.chosen == value,
+        menu.addItem (words::clashChoice (getClashChoiceName (value), clash.values[value]), true, clash.chosen == value,
                       [this, index, value] { chooseClash (context, index, value); });
 
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
@@ -1464,7 +1482,8 @@ void VersionsView::refresh()
     stale = false;
     state.showsAutomaticSaves = settings.get (Settings::versionShowAutomatic);
     state.saveKey = formatKey (juce::KeyPress (juce::KeyPress::returnKey, juce::ModifierKeys::commandModifier, 0).getTextDescription())
-                        .replace ("Return", "Enter");
+                        // not user text: the key's name in JUCE's description, which the table's takes the place of
+                        .replace ("Return", juce::String (shared::enterKey));
     auto next = describeVersionsView (context, state);
     state.unfoldedVersion = next.unfoldedVersion; // a version unfolded that went is folded
 
@@ -1490,7 +1509,7 @@ void VersionsView::refresh()
 
     const auto& heading = shown.changesHeading;
     changesSection->set (heading.title, heading.detail, heading.count);
-    historySection->set ("History", {}, 0);
+    historySection->set (words::sections::history, {}, 0);
     changesSection->setActionsAllowed (shown.changesActions);
     doneButton.setVisible (shown.showsDone);
     mergeButton.setVisible (shown.showsMerge);
@@ -1670,6 +1689,7 @@ void VersionsView::resized()
     // The name field, as tall as its lines as they wrap, up to a few: one line as tall as VS Code's, in its row.
     const auto lineHeight = juce::roundToInt (messageField->getFont().getHeight() * 1.2f);
     const auto fieldWidth = area.getWidth() - SideBar::fieldLeft - SideBar::fieldRight;
+    // not user text: a letter measured, never drawn, for an empty field's line height
     juce::AttributedString text (messageField->getText().isEmpty() ? juce::String ("M") : messageField->getText());
     text.setFont (messageField->getFont());
     juce::TextLayout layout;

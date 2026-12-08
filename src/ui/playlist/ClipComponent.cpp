@@ -7,8 +7,12 @@
 #include <cmath>
 #include <utility>
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::clipComponent;
+
 namespace
 {
     constexpr int minNoteRange = 12; // semitones: a note preview spans at least an octave
@@ -120,28 +124,29 @@ void ClipComponent::describe()
 {
     if (isRecording())
     {
-        setDescription ("Being recorded: it is kept as you see it when recording stops");
+        setDescription (words::recording);
         return;
     }
 
-    juce::StringArray about;
+    juce::String about;
+    const auto say = [&about] (const juce::String& more) { about = about.isEmpty() ? more : juce::String (words::sentence (about, more)); };
 
     if (renderFailed)
-        about.add ("Couldn't be stretched, pitched or reversed: silent until its file changes");
+        say (words::about::renderFailed);
     else if (rendering.has_value())
-        about.add ("Being stretched again: silent until it is ready");
+        say (words::about::rendering);
     else if (info.followsTempo)
-        about.add ("Stretches with the song's tempo");
+        say (words::about::followsTempo);
 
     if (info.linked)
-        about.add ("An alias: it plays what its copies play");
+        say (words::about::alias);
 
     if (info.muted)
-        about.add ("Muted: it doesn't play");
+        say (words::about::muted);
     else if (trackSilent)
-        about.add ("Its track isn't heard now: it doesn't play");
+        say (words::about::trackSilent);
 
-    setDescription (about.joinIntoString (". "));
+    setDescription (about);
 }
 
 void ClipComponent::showRendering (std::optional<double> progress)
@@ -301,14 +306,15 @@ void ClipComponent::paint (juce::Graphics& g)
 juce::String ClipComponent::getLabel() const
 {
     if (isRecording())
-        return recordingTake > 1 ? "Recording take " + juce::String (recordingTake) : juce::String ("Recording");
+        return recordingTake > 1 ? juce::String (words::labels::recordingTake (recordingTake)) : juce::String (words::labels::recording);
 
-    auto label = info.namedLikeTrack ? juce::String() : info.name;
+    const auto label = info.namedLikeTrack ? juce::String() : info.name;
 
-    if (info.takes > 1)
-        label << (label.isEmpty() ? "" : "  ") << "Take " << info.take << "/" << info.takes;
+    if (info.takes <= 1)
+        return label;
 
-    return label;
+    const juce::String take (words::labels::takeOf (info.take, info.takes));
+    return label.isEmpty() ? take : juce::String (words::labels::nameAndTake (label, take));
 }
 
 void ClipComponent::paintTags (juce::Graphics& g, juce::Rectangle<int> shape)

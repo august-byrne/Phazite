@@ -124,9 +124,6 @@ namespace
 
     // The row's other controls: Snap and the grid are needed most after the Smart Tool, and Follow after them.
     constexpr int snapPriority = 90, gridPriority = 90, followPriority = 80;
-
-    // What the grid's button says after its size while the grid adapts to the zoom.
-    constexpr const char* adaptiveGridWord = "auto";
 } // namespace
 
 //==============================================================================
@@ -275,11 +272,8 @@ TimelineRuler::TimelineRuler (TimelineEditor& e)
     : editor (e)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Timeline");
-    setDescription ("Drag along the top to loop part of the song, or the loop's edges or middle to change it; click there to "
-                    "turn looping on or off, double-click for the whole song. Lower down, click or drag to move the playhead. "
-                    "Ctrl+drag makes a loop anywhere. It all snaps to the grid; hold Alt to place things freely. Roll the mouse "
-                    "wheel to zoom.");
+    setTitle (words::timelineEditor::ruler::title);
+    setDescription (words::timelineEditor::ruler::description);
 }
 
 TimelineRuler::~TimelineRuler() = default;
@@ -566,7 +560,7 @@ struct TimelineEditor::Playhead : public juce::Component
 {
     Playhead()
     {
-        setTitle ("Playhead");
+        setTitle (words::timelineEditor::titles::playhead);
         setInterceptsMouseClicks (false, false);
         setAlwaysOnTop (true);
     }
@@ -655,7 +649,10 @@ struct TimelineEditor::UseListener : public juce::MouseListener
 
 //==============================================================================
 TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, GridOwner owner)
-    : commands (bridge),
+    : snapButton (words::timelineEditor::titles::snap, Icon::magnet),
+      gridButton (words::timelineEditor::titles::grid),
+      followPlaybackButton (words::timelineEditor::titles::followPlayback, Icon::follow),
+      commands (bridge),
       gridOwner (owner),
       timelineContext (context),
       playhead (std::make_unique<Playhead>()),
@@ -667,7 +664,7 @@ TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, 
     // The row's controls (getToolRow()), which its area shows in its tab row. Their commands act on the editor in use, which a
     // press in the row makes this one first (UseListener). A click leaves the keys where they were, so that Space still plays
     // rather than pressing the button again; Tab still reaches them.
-    toolRow.setTitle ("Tools");
+    toolRow.setTitle (words::timelineEditor::titles::tools);
     snapButton.onClick = [this] { commands.invoke ("grid.snap"); };
     gridButton.onClick = [this] { showGridMenu(); };
     followPlaybackButton.onClick = [this]
@@ -685,18 +682,21 @@ TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, 
                    .getWidth = [] { return ToolRowTint::button; },
                    .addToMenu = [this] (juce::PopupMenu& menu) { addCommandItems (menu, commands, { "grid.snap" }); },
                    .priority = snapPriority });
-    toolRow.add ({ .control = &gridButton,
-                   .getWidth = [this] { return gridButton.getIdealWidth(); },
-                   .addToMenu = [this] (juce::PopupMenu& menu)
-                   { menu.addSubMenu ("Grid: " + describeGridStep (getGridStep()), makeGridMenu(), hasProject()); },
-                   .priority = gridPriority,
-                   .gapBefore = ToolRowTint::gap });
+    toolRow.add (
+        { .control = &gridButton,
+          .getWidth = [this] { return gridButton.getIdealWidth(); },
+          .addToMenu = [this] (juce::PopupMenu& menu)
+          { menu.addSubMenu (words::timelineEditor::grid::withStep (describeGridStep (getGridStep())), makeGridMenu(), hasProject()); },
+          .priority = gridPriority,
+          .gapBefore = ToolRowTint::gap });
 
     // The tools, one button each, those the editor uses; the commands set them, so the keys and the buttons agree.
     for (const auto toolToShow : allTools)
     {
-        auto* button = toolButtons.add (
-            new IconButton (getToolName (toolToShow) + (toolToShow == Tool::smart ? "" : " tool"), getToolIcon (toolToShow)));
+        auto* button = toolButtons.add (new IconButton (toolToShow == Tool::smart
+                                                            ? getToolName (toolToShow)
+                                                            : juce::String (words::timelineEditor::toolTitle (getToolName (toolToShow))),
+                                                        getToolIcon (toolToShow)));
         button->setRadioGroupId (1);
         button->setClickingTogglesState (true);
         button->setToggleState (toolToShow == toolChoice.get(), juce::dontSendNotification);
@@ -1129,14 +1129,11 @@ void TimelineEditor::updateFollowButton()
     followPlaybackButton.setToggleState (state == 1, juce::dontSendNotification);
     followPlaybackButton.setAttention (state == 2);
 
-    const auto continuous = playheadFollow.isContinuous() ? "keeps the playhead in the middle, the song moving under it"
-                                                          : "turns the page as the playhead reaches its edge";
-    const auto text = state == 0 ? juce::String ("Follow playback is off: the view stays where it is while the song plays. Click to "
-                                                 "follow the playhead")
-                      : state == 1
-                          ? "Follow playback: while the song plays, the view " + juce::String (continuous) + ". Click to stop following"
-                          : juce::String ("Following is paused, as you scrolled while the song played. Click to follow the playhead "
-                                          "again; starting playback again follows it too");
+    namespace followWords = words::timelineEditor::follow;
+    const juce::String text = state == 0                      ? followWords::off
+                              : state != 1                    ? followWords::paused
+                              : playheadFollow.isContinuous() ? followWords::continuous
+                                                              : followWords::pages;
     followPlaybackButton.setTooltip (withShortcut (commands, text, "view.followPlayback"));
 }
 
@@ -1404,9 +1401,11 @@ void TimelineEditor::updateGridControls()
 {
     snapButton.setToggleState (getGrid().snap, juce::dontSendNotification);
     const auto before = gridButton.getIdealWidth();
-    const auto size = timelineContext.hasProject() ? describeGridStep (getGridStep()) : juce::String ("Grid");
+    namespace gridWords = words::timelineEditor::grid;
+    const auto size = timelineContext.hasProject() ? describeGridStep (getGridStep()) : juce::String (words::timelineEditor::titles::grid);
     const auto adaptive = getGrid().adaptive;
-    gridButton.setText (size, adaptive ? adaptiveGridWord : "", adaptive ? size + ", adapting to the zoom" : size);
+    gridButton.setText (size, adaptive ? juce::String (gridWords::adaptiveWord) : juce::String(),
+                        adaptive ? juce::String (gridWords::adapting (size)) : size);
 
     // The row lays out again when the button's text needs another width ("Beat" to "1/4 beat").
     if (gridButton.getIdealWidth() != before)
@@ -1419,7 +1418,7 @@ juce::PopupMenu TimelineEditor::makeGridMenu()
     addCommandItems (menu, commands, { "grid.snap" });
     menu.addSeparator();
     addCommandItems (menu, commands, { "grid.adaptive", "grid.finer", "grid.coarser", "grid.triplets" });
-    menu.addSectionHeader ("Fixed size");
+    menu.addSectionHeader (words::timelineEditor::grid::fixedSize);
     const auto& settings = getGrid();
 
     for (auto level = GridSettings::minFixedLevel; level <= GridSettings::maxFixedLevel; ++level)
@@ -1489,15 +1488,16 @@ void TimelineEditor::paintEditorBackground (juce::Graphics& g)
 
 void TimelineEditor::refreshShortcutTexts()
 {
-    snapButton.setTooltip (
-        withShortcut (commands, "Snap to grid: what you move or place lines up with the grid. Hold Alt to place freely", "grid.snap"));
-    gridButton.setTooltip ("The grid's size, and its menu. \"auto\" after it: the grid adapts, getting finer as you zoom in");
+    namespace tooltipWords = words::timelineEditor::tooltips;
+    snapButton.setTooltip (withShortcut (commands, tooltipWords::snap, "grid.snap"));
+    gridButton.setTooltip (tooltipWords::grid (words::timelineEditor::grid::adaptiveWord));
     shownFollow = -1; // its tooltip names its key
     updateFollowButton();
 
     for (size_t i = 0; i < std::size (allTools); ++i)
-        toolButtons[(int) i]->setTooltip (withShortcut (commands, toolButtons[(int) i]->getTitle() + ": " + describeToolHere (allTools[i]),
-                                                        getToolCommandID (allTools[i])));
+        toolButtons[(int) i]->setTooltip (
+            withShortcut (commands, tooltipWords::tool (toolButtons[(int) i]->getTitle(), describeToolHere (allTools[i])),
+                          getToolCommandID (allTools[i])));
 }
 
 void TimelineEditor::showRulerMenu (BeatPosition)
@@ -1515,12 +1515,13 @@ juce::String TimelineEditor::describePlace (BeatPosition place) const
 
 juce::String TimelineEditor::describeLength (BeatPosition start, BeatPosition end) const
 {
-    return formatSongLength (timelineContext, BeatPosition() + (start - getTimeOrigin()), end - start) + " long";
+    return words::timelineEditor::lengths::howLong (
+        formatSongLength (timelineContext, BeatPosition() + (start - getTimeOrigin()), end - start));
 }
 
 juce::String TimelineEditor::describeSpan (BeatPosition start, BeatPosition end) const
 {
-    return describePlace (start) + ", " + describeLength (start, end);
+    return words::timelineEditor::lengths::span (describePlace (start), describeLength (start, end));
 }
 
 //==============================================================================

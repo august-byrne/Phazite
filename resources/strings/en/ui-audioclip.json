@@ -1,1 +1,99 @@
-{}
+{
+  "audioClipEditor": {
+    "title": "Audio clip editor",
+    "description": "The selected audio clip's whole audio. Drag the clip's edges to trim it, the round handles at its top to fade it, the handle in a fade's middle to bend it, and the clip along its audio to play another part of it. Along the top, warp markers pin the audio to beats: double-click to add one, and drag it or a hit to stretch the audio",
+    "toolsTitle": "Audio clip tools",
+    "audioTitle": "Audio clip",
+    "fileTitle": "Audio file",
+    "fields_note": "The fields in the editor's row, as screen readers name them; gain, pitch and fine are also the names their values are read and shown by.",
+    "fields": {
+      "gain": "Gain",
+      "pitch": "Pitch",
+      "fine": "Fine",
+      "fineTuning": "Fine tuning",
+      "clipTempo": "Clip tempo"
+    },
+    "buttons_note": "The row's buttons, as screen readers name them.",
+    "buttons": {
+      "normalize": "Normalize",
+      "reverse": "Reverse",
+      "followTempo": "Follow tempo"
+    },
+    "tooltips_note": "The row's tooltips. {{level}} is the level Normalize sets the clip's loudest peak to, with its unit (\"-1 dB\").",
+    "tooltips": {
+      "gain": "How loud the clip plays, in decibels: drag it up or down, scroll, or click it and type",
+      "normalize": "Normalize: sets the gain so that the clip's loudest peak plays at {{level}}. Its audio file doesn't change",
+      "pitch": "Moves the clip's pitch up or down in semitones, keeping its length",
+      "fine": "Tunes the clip's pitch in cents, hundredths of a semitone",
+      "tempo": "The tempo the clip's audio was played at. It plays at the song's tempo, so setting this right puts it in time",
+      "reverse": "Reverse: plays the clip's audio backwards",
+      "followTempo": "Follow tempo: stretches the clip to follow the song's tempo, keeping its pitch. Set the tempo its audio was played at in the field beside this"
+    },
+    "menus_note": "The row's More menu, where a field or a button that doesn't fit is an item: {{field}} is a field's title, {{value}} its value as it shows it; and the menus of a right-click on the audio.",
+    "menus": {
+      "fieldItem": "{{field}}: {{value}}...",
+      "normalize": "Normalize",
+      "reverse": "Reverse",
+      "followTempo": "Follow Tempo",
+      "fadeShape": "Fade Shape",
+      "fadeIn": "Fade In",
+      "fadeOut": "Fade Out",
+      "curve": "Curve",
+      "sCurve": "S-Curve",
+      "warp": "Warp",
+      "removeWarpMarker": "Remove Warp Marker",
+      "removeWarpMarkers": "Remove Warp Markers"
+    },
+    "quantizeAudio_note": "What Quantize does in this editor, and its item in the warp strip's menu: it moves the hits in the clip's audio to the grid.",
+    "quantizeAudio": "Quantize Audio",
+    "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+    "steps": {
+      "trimStart": "Trim Clip Start",
+      "trimEnd": "Trim Clip End",
+      "fadeIn": "Fade In",
+      "fadeOut": "Fade Out",
+      "bendFadeIn": "Bend Fade In",
+      "bendFadeOut": "Bend Fade Out",
+      "slip": "Slip Clip",
+      "moveWarpMarker": "Move Warp Marker",
+      "removeFadeIn": "Remove Fade In",
+      "removeFadeOut": "Remove Fade Out",
+      "changeGain": "Change Clip Gain",
+      "changePitch": "Change Clip Pitch",
+      "changeTempo": "Change Clip Tempo"
+    },
+    "hints_note": "What the hint bar says of the part of the audio under the pointer.",
+    "hints": {
+      "trimStart": "Drag to trim the start of the clip. Hold Alt to place it freely.",
+      "trimEnd": "Drag to trim the end of the clip. Hold Alt to place it freely.",
+      "fadeIn": "Drag to fade the clip in, and double-click to take the fade away.",
+      "fadeOut": "Drag to fade the clip out, and double-click to take the fade away.",
+      "bendIn": "Drag up or down to bend the fade in, double-click to straighten it, and right-click to switch between a curve and an S-curve.",
+      "bendOut": "Drag up or down to bend the fade out, double-click to straighten it, and right-click to switch between a curve and an S-curve.",
+      "audio": "Drag the clip along its audio to play another part of it: the clip stays where it is in the song. Hold Alt to move it freely. Right-click for the fades' shape.",
+      "warpMarker": "A warp marker: drag it to move this point of the audio to another beat, the audio either side stretching to fit; double-click it to take it away. Hold Alt to place it off the grid.",
+      "hit": "A hit in the audio: drag it to another beat, which makes a warp marker of it, or double-click to pin it where it is with one. Hold Alt to place it off the grid.",
+      "warpStrip": "Warp markers: double-click to pin the audio here to its beat with a marker, then drag the marker to stretch the audio to fit. Right-click to quantize the hits to the grid."
+    },
+    "trim_note": "What the hint bar says while a clip's edge is dragged: {{span}} is where the clip starts and how long it is (\"5.1.1, 2 bars long\"); {{place}} where it ends, {{length}} how long it is.",
+    "trim": {
+      "startsAt": "Starts at {{span}}",
+      "endsAt": "Ends at {{place}}, {{length}}"
+    },
+    "states_note": "What the audio says where its waveform would be: with no clip to show, while its audio is prepared, if it couldn't be, and without its file ({{file}} is the file's name).",
+    "states": {
+      "nothing": "Select an audio clip in the playlist, or a track that holds audio, to edit it here",
+      "preparing": "Preparing the audio. The clip is silent until it is ready.",
+      "failed": "The audio couldn't be prepared: the clip is silent. Phazite tries again when its file changes.",
+      "missing": "The clip's audio file can't be found: {{file}}"
+    },
+    "fileLine_note": "The line at the audio's foot: {{clip}} is the clip's name, {{file}} its file's, {{rate}} the file's sample rate (\"44.1 kHz\"), {{layout}} its channels (channels below), {{length}} its length (\"1:23\").",
+    "fileLine": "{{clip}}: {{file}}, {{rate}} {{layout}}, {{length}}",
+    "channels": {
+      "mono": "mono",
+      "stereo": "stereo",
+      "many_one": "{{count}} channel",
+      "many_other": "{{count}} channels"
+    }
+  }
+}

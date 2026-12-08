@@ -12,8 +12,14 @@
 #include <functional>
 #include <utility>
 
+#include <PhaziteText/ui-audioclip.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::audioclip::audioClipEditor;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     // The fields in the tab row, each as wide as its longest value reads ("-60.0 dB", "+48 st", "+50 ct", "240.00 BPM"), and
@@ -25,9 +31,24 @@ namespace
     constexpr double viewMargin = 0.02; // how much of the audio's length shows on either side of it, for its edges' grips
 
     // How the fields show their values.
-    constexpr devices::ParameterInfo gainInfo { "gain", "Gain", minClipGain, maxClipGain, 0.0f, devices::Unit::decibels };
-    constexpr devices::ParameterInfo pitchInfo { "pitch", "Pitch", -maxClipPitch, maxClipPitch, 0.0f, devices::Unit::semitones };
-    constexpr devices::ParameterInfo fineInfo { "fine", "Fine", -50.0f, 50.0f, 0.0f, devices::Unit::cents };
+    constexpr devices::ParameterInfo gainInfo { .id = "gain",
+                                                .name = words::fields::gain,
+                                                .minimum = minClipGain,
+                                                .maximum = maxClipGain,
+                                                .defaultValue = 0.0f,
+                                                .unit = devices::Unit::decibels };
+    constexpr devices::ParameterInfo pitchInfo { .id = "pitch",
+                                                 .name = words::fields::pitch,
+                                                 .minimum = -maxClipPitch,
+                                                 .maximum = maxClipPitch,
+                                                 .defaultValue = 0.0f,
+                                                 .unit = devices::Unit::semitones };
+    constexpr devices::ParameterInfo fineInfo { .id = "fine",
+                                                .name = words::fields::fine,
+                                                .minimum = -50.0f,
+                                                .maximum = 50.0f,
+                                                .defaultValue = 0.0f,
+                                                .unit = devices::Unit::cents };
 
     // A pitch as whole semitones and the cents above or below them: within half a semitone, +50 cents rather than -50.
     std::pair<double, double> splitPitch (float pitch)
@@ -38,7 +59,9 @@ namespace
 
     juce::String describeChannels (int channels)
     {
-        return channels == 1 ? juce::String ("mono") : channels == 2 ? juce::String ("stereo") : juce::String (channels) + " channels";
+        return channels == 1   ? juce::String (words::channels::mono)
+               : channels == 2 ? juce::String (words::channels::stereo)
+                               : juce::String (words::channels::many (channels));
     }
 } // namespace
 
@@ -50,7 +73,7 @@ struct AudioClipEditor::Waveform : public juce::Component
         : editor (e)
     {
         setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-        setTitle ("Audio clip");
+        setTitle (words::audioTitle);
     }
 
     enum class Zone
@@ -226,31 +249,25 @@ struct AudioClipEditor::Waveform : public juce::Component
         switch (zone)
         {
             case Zone::trimStart:
-                return "Drag to trim the start of the clip. Hold Alt to place it freely.";
+                return words::hints::trimStart;
             case Zone::trimEnd:
-                return "Drag to trim the end of the clip. Hold Alt to place it freely.";
+                return words::hints::trimEnd;
             case Zone::fadeIn:
-                return "Drag to fade the clip in, and double-click to take the fade away.";
+                return words::hints::fadeIn;
             case Zone::fadeOut:
-                return "Drag to fade the clip out, and double-click to take the fade away.";
+                return words::hints::fadeOut;
             case Zone::bendIn:
-                return "Drag up or down to bend the fade in, double-click to straighten it, and right-click to switch between a curve "
-                       "and an S-curve.";
+                return words::hints::bendIn;
             case Zone::bendOut:
-                return "Drag up or down to bend the fade out, double-click to straighten it, and right-click to switch between a "
-                       "curve and an S-curve.";
+                return words::hints::bendOut;
             case Zone::audio:
-                return "Drag the clip along its audio to play another part of it: the clip stays where it is in the song. Hold Alt "
-                       "to move it freely. Right-click for the fades' shape.";
+                return words::hints::audio;
             case Zone::warpMarker:
-                return "A warp marker: drag it to move this point of the audio to another beat, the audio either side stretching to "
-                       "fit; double-click it to take it away. Hold Alt to place it off the grid.";
+                return words::hints::warpMarker;
             case Zone::hit:
-                return "A hit in the audio: drag it to another beat, which makes a warp marker of it, or double-click to pin it where "
-                       "it is with one. Hold Alt to place it off the grid.";
+                return words::hints::hit;
             case Zone::warpStrip:
-                return "Warp markers: double-click to pin the audio here to its beat with a marker, then drag the marker to stretch "
-                       "the audio to fit. Right-click to quantize the hits to the grid.";
+                return words::hints::warpStrip;
             case Zone::none:
             default:
                 return {};
@@ -292,8 +309,7 @@ struct AudioClipEditor::Waveform : public juce::Component
         {
             g.setColour (p.textMuted);
             g.setFont (juce::FontOptions (TextSize::body));
-            g.drawFittedText (editor.hasProject() ? "Select an audio clip in the playlist, or a track that holds audio, to edit it here"
-                                                  : juce::String(),
+            g.drawFittedText (editor.hasProject() ? juce::String (words::states::nothing) : juce::String(),
                               getLocalBounds().reduced (Space::l), juce::Justification::centred, 2);
             return;
         }
@@ -398,12 +414,11 @@ struct AudioClipEditor::Waveform : public juce::Component
         {
             g.setColour (p.textMuted);
             g.setFont (juce::FontOptions (TextSize::body));
-            g.drawFittedText (
-                shown.state == AudioState::preparing ? juce::String ("Preparing the audio. The clip is silent until it is ready.")
-                : shown.state == AudioState::failed
-                    ? "The audio couldn't be prepared: the clip is silent. Phazite tries again when its file changes."
-                    : "The clip's audio file can't be found: " + shown.fileName,
-                clipArea.toNearestInt().getIntersection (getLocalBounds()).reduced (Space::s), juce::Justification::centred, 2);
+            g.drawFittedText (shown.state == AudioState::preparing ? juce::String (words::states::preparing)
+                              : shown.state == AudioState::failed  ? juce::String (words::states::failed)
+                                                                   : juce::String (words::states::missing (shown.fileName)),
+                              clipArea.toNearestInt().getIntersection (getLocalBounds()).reduced (Space::s), juce::Justification::centred,
+                              2);
         }
     }
 
@@ -492,7 +507,7 @@ struct AudioClipEditor::Waveform : public juce::Component
     // moved far enough.
     struct EditDrag : public TimelineDrag
     {
-        EditDrag (Waveform& w, const char* stepName)
+        EditDrag (Waveform& w, const juce::String& stepName)
             : waveform (w),
               editor (w.editor),
               name (stepName)
@@ -507,7 +522,7 @@ struct AudioClipEditor::Waveform : public juce::Component
 
         Waveform& waveform;
         AudioClipEditor& editor;
-        const char* const name;
+        const juce::String name;
     };
 
     // A clip's start or end, trimmed to the pointer, on the grid unless Alt is held; the hint bar says where it is, with the
@@ -515,7 +530,7 @@ struct AudioClipEditor::Waveform : public juce::Component
     struct TrimEdge : public EditDrag
     {
         TrimEdge (Waveform& w, bool trimsStart)
-            : EditDrag (w, trimsStart ? "Trim Clip Start" : "Trim Clip End"),
+            : EditDrag (w, trimsStart ? words::steps::trimStart : words::steps::trimEnd),
               atStart (trimsStart)
         {
         }
@@ -540,8 +555,8 @@ struct AudioClipEditor::Waveform : public juce::Component
                 return {};
 
             const auto start = shown->clip.range.getStart(), end = shown->clip.range.getEnd();
-            return atStart ? "Starts at " + editor.describeSpan (start, end)
-                           : "Ends at " + editor.describePlace (end) + ", " + editor.describeLength (start, end);
+            return atStart ? juce::String (words::trim::startsAt (editor.describeSpan (start, end)))
+                           : juce::String (words::trim::endsAt (editor.describePlace (end), editor.describeLength (start, end)));
         }
 
         const bool atStart;
@@ -551,7 +566,7 @@ struct AudioClipEditor::Waveform : public juce::Component
     struct FadeEdge : public EditDrag
     {
         FadeEdge (Waveform& w, bool fadesIn)
-            : EditDrag (w, fadesIn ? "Fade In" : "Fade Out"),
+            : EditDrag (w, fadesIn ? words::steps::fadeIn : words::steps::fadeOut),
               fadeIn (fadesIn)
         {
         }
@@ -570,7 +585,7 @@ struct AudioClipEditor::Waveform : public juce::Component
     struct BendFade : public EditDrag
     {
         BendFade (Waveform& w, bool fadesIn)
-            : EditDrag (w, fadesIn ? "Bend Fade In" : "Bend Fade Out"),
+            : EditDrag (w, fadesIn ? words::steps::bendFadeIn : words::steps::bendFadeOut),
               fadeIn (fadesIn),
               curveAtStart (w.getCurve (fadesIn))
         {
@@ -595,7 +610,7 @@ struct AudioClipEditor::Waveform : public juce::Component
     struct SlipAudio : public EditDrag
     {
         explicit SlipAudio (Waveform& w)
-            : EditDrag (w, "Slip Clip"),
+            : EditDrag (w, words::steps::slip),
               startOffset (getSlipOffset (w.editor.context, w.editor.clip))
         {
         }
@@ -617,7 +632,7 @@ struct AudioClipEditor::Waveform : public juce::Component
     struct MoveWarpMarker : public EditDrag
     {
         MoveWarpMarker (Waveform& w, bool fromHit)
-            : EditDrag (w, "Move Warp Marker"),
+            : EditDrag (w, words::steps::moveWarpMarker),
               hit (fromHit),
               time (w.draggedTime)
         {
@@ -760,7 +775,7 @@ struct AudioClipEditor::Waveform : public juce::Component
         const auto fadeIn = zone == Zone::fadeIn;
         const auto& range = editor.info->clip.range;
         TimelineGesture step;
-        step.beginStep (editor.context, fadeIn ? "Remove Fade In" : "Remove Fade Out");
+        step.beginStep (editor.context, fadeIn ? words::steps::removeFadeIn : words::steps::removeFadeOut);
         fadeClipTo (editor.context, editor.clip, fadeIn, fadeIn ? range.getStart() : range.getEnd());
         step.endStep();
         editor.refresh();
@@ -779,7 +794,7 @@ struct AudioClipEditor::Waveform : public juce::Component
         }
 
         juce::PopupMenu menu;
-        menu.addSectionHeader ("Fade Shape");
+        menu.addSectionHeader (words::menus::fadeShape);
         addCommandItems (menu, editor.getCommands(), { "clip.fadeLinear", "clip.fadeConvex", "clip.fadeConcave", "clip.fadeSCurve" });
         menu.showMenuAsync (juce::PopupMenu::Options());
     }
@@ -793,13 +808,14 @@ struct AudioClipEditor::Waveform : public juce::Component
         const auto time = hoveredTime;
         const auto step = BeatDuration::fromBeats (editor.getGridStepInBeats());
         juce::PopupMenu menu;
-        menu.addSectionHeader ("Warp");
+        menu.addSectionHeader (words::menus::warp);
 
         if (hovered == Zone::warpMarker)
-            menu.addItem ("Remove Warp Marker", [&project, edited, time] { removeWarpMarker (project, edited, time); });
+            menu.addItem (words::menus::removeWarpMarker, [&project, edited, time] { removeWarpMarker (project, edited, time); });
 
-        menu.addItem ("Quantize Audio", true, false, [&project, edited, step] { quantizeAudio (project, { edited }, step); });
-        menu.addItem ("Remove Warp Markers", ! markers.empty(), false, [&project, edited] { removeWarpMarkers (project, edited); });
+        menu.addItem (words::quantizeAudio, true, false, [&project, edited, step] { quantizeAudio (project, { edited }, step); });
+        menu.addItem (words::menus::removeWarpMarkers, ! markers.empty(), false,
+                      [&project, edited] { removeWarpMarkers (project, edited); });
         menu.showMenuAsync (juce::PopupMenu::Options());
     }
 
@@ -811,9 +827,10 @@ struct AudioClipEditor::Waveform : public juce::Component
         auto& song = editor.context;
         const auto edited = editor.clip;
         juce::PopupMenu menu;
-        menu.addSectionHeader (fadeIn ? "Fade In" : "Fade Out");
+        menu.addSectionHeader (fadeIn ? words::menus::fadeIn : words::menus::fadeOut);
 
-        for (const auto& [shape, name] : { std::pair { FadeShape::curve, "Curve" }, std::pair { FadeShape::sCurve, "S-Curve" } })
+        for (const auto& [shape, name] :
+             { std::pair { FadeShape::curve, words::menus::curve }, std::pair { FadeShape::sCurve, words::menus::sCurve } })
         {
             const FadeCurve chosen { shape, juce::exactlyEqual (current.bend, 0.0f) ? 1.0f : current.bend };
             menu.addItem (juce::PopupMenu::Item (name)
@@ -830,10 +847,13 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
     : TimelineEditor (bridge, projectContext, GridOwner::pianoRoll), // the editor dock's one grid, which the piano roll keeps
       context (projectContext),
       waveformMaker (maker),
-      gainField ("Gain", minClipGain, maxClipGain, 0.5, 0.0),
-      pitchField ("Pitch", -maxClipPitch, maxClipPitch, 1.0, 0.0),
-      fineField ("Fine tuning", fineInfo.minimum, fineInfo.maximum, 1.0, 0.0),
-      tempoField ("Clip tempo", minClipTempo, maxClipTempo, 1.0, 120.0),
+      gainField (words::fields::gain, minClipGain, maxClipGain, 0.5, 0.0),
+      pitchField (words::fields::pitch, -maxClipPitch, maxClipPitch, 1.0, 0.0),
+      fineField (words::fields::fineTuning, fineInfo.minimum, fineInfo.maximum, 1.0, 0.0),
+      tempoField (words::fields::clipTempo, minClipTempo, maxClipTempo, 1.0, 120.0),
+      normalizeButton (words::buttons::normalize, Icon::normalize),
+      reverseButton (words::buttons::reverse, Icon::reverse),
+      followButton (words::buttons::followTempo, Icon::metronome),
       waveform (std::make_unique<Waveform> (*this)),
       preparingCheck (*this, 4.0,
                       [this]
@@ -843,11 +863,9 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
                       })
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Audio clip editor");
-    toolRow.setTitle ("Audio clip tools");
-    setDescription ("The selected audio clip's whole audio. Drag the clip's edges to trim it, the round handles at its top to fade "
-                    "it, the handle in a fade's middle to bend it, and the clip along its audio to play another part of it. Along the "
-                    "top, warp markers pin the audio to beats: double-click to add one, and drag it or a hit to stretch the audio");
+    setTitle (words::title);
+    toolRow.setTitle (words::toolsTitle);
+    setDescription (words::description);
 
     // The view shows the clip's whole audio, always: no scroll bar, and no turning pages while the song plays.
     setFollowingPlayback (false);
@@ -859,22 +877,19 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
     tempoField.textFromValueFunction = [] (double bpm) { return formatTempo (bpm); };
     tempoField.valueFromTextFunction = [this] (const juce::String& text) { return parseTempo (text).value_or (tempoField.getValue()); };
 
-    gainField.setTooltip ("How loud the clip plays, in decibels: drag it up or down, scroll, or click it and type");
-    normalizeButton.setTooltip ("Normalize: sets the gain so that the clip's loudest peak plays at " + juce::String (normalizedPeak, 0)
-                                + " dB. Its audio file doesn't change");
-    pitchField.setTooltip ("Moves the clip's pitch up or down in semitones, keeping its length");
-    fineField.setTooltip ("Tunes the clip's pitch in cents, hundredths of a semitone");
-    tempoField.setTooltip ("The tempo the clip's audio was played at. It plays at the song's tempo, so setting this right puts it "
-                           "in time");
-    reverseButton.setTooltip ("Reverse: plays the clip's audio backwards");
-    followButton.setTooltip ("Follow tempo: stretches the clip to follow the song's tempo, keeping its pitch. Set the tempo its audio "
-                             "was played at in the field beside this");
+    gainField.setTooltip (words::tooltips::gain);
+    normalizeButton.setTooltip (words::tooltips::normalize (units::decibels (juce::String (normalizedPeak, 0))));
+    pitchField.setTooltip (words::tooltips::pitch);
+    fineField.setTooltip (words::tooltips::fine);
+    tempoField.setTooltip (words::tooltips::tempo);
+    reverseButton.setTooltip (words::tooltips::reverse);
+    followButton.setTooltip (words::tooltips::followTempo);
 
     // Each drag of a field is one undo step; a typed value, a notch of the wheel and a key press are one each.
-    setUpField (gainField, "Change Clip Gain", [this] { setClipGain (context, clip, (float) gainField.getValue()); });
-    setUpField (pitchField, "Change Clip Pitch", [this] { changePitch(); });
-    setUpField (fineField, "Change Clip Pitch", [this] { changePitch(); });
-    setUpField (tempoField, "Change Clip Tempo", [this] { setClipTempo (context, clip, tempoField.getValue()); });
+    setUpField (gainField, words::steps::changeGain, [this] { setClipGain (context, clip, (float) gainField.getValue()); });
+    setUpField (pitchField, words::steps::changePitch, [this] { changePitch(); });
+    setUpField (fineField, words::steps::changePitch, [this] { changePitch(); });
+    setUpField (tempoField, words::steps::changeTempo, [this] { setClipTempo (context, clip, tempoField.getValue()); });
     normalizeButton.onClick = [this]
     {
         normalizeClip (context, clip);
@@ -905,19 +920,19 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
 
     addFieldToRow (gainField, gainWidth, gainPriority, ToolRowTint::groupGap);
     addButtonToRow (normalizeButton, normalizePriority, ToolRowTint::gap, [this] (juce::PopupMenu& menu)
-                    { menu.addItem ("Normalize", normalizeButton.isEnabled(), false, [this] { normalizeButton.onClick(); }); });
+                    { menu.addItem (words::menus::normalize, normalizeButton.isEnabled(), false, [this] { normalizeButton.onClick(); }); });
     addFieldToRow (pitchField, pitchWidth, pitchPriority, ToolRowTint::groupGap);
     addFieldToRow (fineField, fineWidth, finePriority, ToolRowTint::gap);
     addButtonToRow (reverseButton, reversePriority, ToolRowTint::groupGap,
                     [this] (juce::PopupMenu& menu)
                     {
-                        menu.addItem ("Reverse", reverseButton.isEnabled(), reverseButton.getToggleState(),
+                        menu.addItem (words::menus::reverse, reverseButton.isEnabled(), reverseButton.getToggleState(),
                                       [this] { setReversed (! reverseButton.getToggleState()); });
                     });
     addButtonToRow (followButton, followPriority, ToolRowTint::gap,
                     [this] (juce::PopupMenu& menu)
                     {
-                        menu.addItem ("Follow Tempo", followButton.isEnabled(), followButton.getToggleState(),
+                        menu.addItem (words::menus::followTempo, followButton.isEnabled(), followButton.getToggleState(),
                                       [this] { setFollowsTempo (! followButton.getToggleState()); });
                     });
     addFieldToRow (tempoField, tempoWidth, tempoPriority, ToolRowTint::gap);
@@ -927,7 +942,7 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
     fileLabel.setFont (juce::FontOptions (TextSize::small));
     fileLabel.setMinimumHorizontalScale (1.0f); // a long name ends in "..."
     fileLabel.setInterceptsMouseClicks (false, false);
-    fileLabel.setTitle ("Audio file");
+    fileLabel.setTitle (words::fileTitle);
     setThemeColour (fileLabel, juce::Label::textColourId, &Palette::textMuted);
     setThemeColour (fileLabel, juce::Label::backgroundColourId, &Palette::background);
     addChildComponent (fileLabel);
@@ -964,8 +979,8 @@ void AudioClipEditor::addFieldToRow (NumberField& field, int width, int priority
                    .addToMenu =
                        [this, &field] (juce::PopupMenu& menu)
                    {
-                       menu.addItem (field.getTitle() + ": " + field.getTextFromValue (field.getValue()) + "...", field.isEnabled(), false,
-                                     [this, &field] { typeValueOf (field); });
+                       menu.addItem (words::menus::fieldItem (field.getTitle(), field.getTextFromValue (field.getValue())),
+                                     field.isEnabled(), false, [this, &field] { typeValueOf (field); });
                    },
                    .priority = priority,
                    .gapBefore = gapBefore });
@@ -1123,6 +1138,11 @@ bool AudioClipEditor::canQuantizeSelection() const
     return info.has_value() && info->state != AudioState::missing && canQuantizeAudio (context, { clip });
 }
 
+juce::String AudioClipEditor::getQuantizeName() const
+{
+    return words::quantizeAudio;
+}
+
 void AudioClipEditor::quantizeSelection()
 {
     if (canQuantizeSelection())
@@ -1157,8 +1177,8 @@ void AudioClipEditor::updateControls()
     const auto hasFile = shown && info->state != AudioState::missing;
     fileLabel.setText (! shown     ? juce::String()
                        : ! hasFile ? info->clip.name
-                                   : info->clip.name + ": " + info->fileName + ", " + formatSampleRate (info->sampleRate) + " "
-                                         + describeChannels (info->channels) + ", " + formatDuration (info->seconds),
+                                   : juce::String (words::fileLine (info->clip.name, info->fileName, formatSampleRate (info->sampleRate),
+                                                                    describeChannels (info->channels), formatDuration (info->seconds))),
                        juce::dontSendNotification);
     fileLabel.setVisible (shown);
     placeFileLabel();

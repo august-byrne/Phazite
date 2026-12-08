@@ -5,8 +5,12 @@
 #include "model/chords/ChordModel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-pianoroll.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::pianoroll;
+
 namespace
 {
     // A note's edges: a drag this close to one, inside the note, makes it longer or shorter. A note too short for that keeps
@@ -17,18 +21,13 @@ namespace
     // How much paler a note's colour gets as its velocity falls, toward the background: the quietest notes this much.
     constexpr float quietPaleness = 0.45f;
 
-    const juce::String emptyHint (
-        "Click to add a note with the length and velocity of the note touched last, and drag to move it; Ctrl+drag selects notes "
-        "in a rectangle. Right-click deletes notes, or on empty grid clears the selection; Shift+right-click opens the "
-        "menu. Ctrl+wheel zooms, Alt+wheel makes the rows taller, and a middle drag moves the view.");
-    const juce::String
-        bodyHint ("Drag to move the note, and the selected notes with it; Ctrl+drag copies them, Alt places them off the grid, and "
-                  "Escape puts them back. Ctrl+click or Shift+click adds it to the selection or takes it out; right-click deletes it.");
-    const juce::String endHint ("Drag to make the note longer or shorter, and the selected notes with it. Hold Alt to leave the grid.");
-    const juce::String startHint ("Drag to move the note's start, and the selected notes' with it, keeping their ends. Hold Alt to "
-                                  "leave the grid.");
-    const juce::String noClipsHint ("Select a MIDI clip or a track in the playlist, or double-click a clip, to edit its notes here.");
-    const juce::String emptyTrackHint ("This track has no MIDI clip yet. Draw a note to start one here.");
+    // The hints, made once: the hint bar and the paint take them as they are.
+    const juce::String emptyHint (words::noteGrid::hints::empty);
+    const juce::String bodyHint (words::noteGrid::hints::body);
+    const juce::String endHint (words::noteGrid::hints::end);
+    const juce::String startHint (words::noteGrid::hints::start);
+    const juce::String noClipsHint (words::noteGrid::hints::noClips);
+    const juce::String emptyTrackHint (words::noteGrid::hints::emptyTrack);
 
     juce::Path makeDiamond (juce::Rectangle<float> area)
     {
@@ -63,18 +62,17 @@ juce::String PianoRoll::describeNoteTool (Tool toolToDescribe)
     switch (toolToDescribe)
     {
         case Tool::paint:
-            return "Drag along a row, either way, to lay notes one after another, a step of the grid each: in the key with Snap to "
-                   "Key, and as chords with a chord stamp.";
+            return words::noteGrid::tools::paint;
         case Tool::slice:
-            return "Click a note to split it there. Hold Alt to split off the grid.";
+            return words::noteGrid::tools::slice;
         case Tool::mute:
-            return "Click a note to mute or unmute it; drag to do it to several.";
+            return words::noteGrid::tools::mute;
         case Tool::erase:
-            return "Click a note to delete it; drag over notes to delete them all.";
+            return words::noteGrid::tools::erase;
         case Tool::select:
-            return "Drag to select the notes in a rectangle; with Ctrl, add them to the selection.";
+            return words::noteGrid::tools::select;
         case Tool::zoom:
-            return "Click to zoom in, Alt-click to zoom out, or drag across the time to zoom to.";
+            return words::noteGrid::tools::zoom;
         case Tool::smart:
         case Tool::draw:
         case Tool::slip:
@@ -93,7 +91,7 @@ PianoRoll::NoteGrid::NoteGrid (PianoRoll& r)
     : roll (r)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Notes");
+    setTitle (words::noteGrid::title);
     setDescription (emptyHint);
     setWantsKeyboardFocus (true); // a click here gives the piano roll the keys (and makes it the editor the tools act on)
 }
@@ -513,7 +511,7 @@ void PianoRoll::NoteGrid::updateHint (juce::Point<float> position)
         if (getGhostClipAt (position).isValid())
         {
             setMouseCursor (juce::MouseCursor::NormalCursor);
-            setDescription ("A ghost note, from another track's clip: double-right-click it to edit that clip. A click adds a note here.");
+            setDescription (words::noteGrid::hints::ghost);
             return;
         }
     }

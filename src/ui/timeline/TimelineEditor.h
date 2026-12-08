@@ -385,9 +385,9 @@ protected:
     // (canUseTool()), and Follow, which a derived editor whose view doesn't follow the playhead leaves out (isViewFixed()).
     // A derived editor adds its own after them.
     juce::OwnedArray<IconButton> toolButtons;
-    IconButton snapButton { "Snap to grid", Icon::magnet };
-    RowMenuButton gridButton { "Grid" }; // the grid's size as the editor uses it now, "auto" after it while it adapts to the zoom
-    IconButton followPlaybackButton { "Follow playback", Icon::follow };
+    IconButton snapButton;
+    RowMenuButton gridButton; // the grid's size as the editor uses it now, a quieter word after it while it adapts to the zoom
+    IconButton followPlaybackButton;
     ToolRow toolRow;
     TimelineRuler ruler { *this };
     juce::ScrollBar horizontalScrollBar { false }, verticalScrollBar { true };

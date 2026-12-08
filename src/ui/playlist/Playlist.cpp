@@ -9,8 +9,13 @@
 #include <algorithm>
 #include <utility>
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::playlist;
+namespace trackWords = ::phazite::text::ui::playlist::playlistTracks;
+
 // The headers' widths are the setting's, which keeps the width dragged.
 static_assert (juce::exactlyEqual ((double) Playlist::defaultHeaderWidth, Settings::playlistHeaderWidth.defaultValue)
                    && juce::exactlyEqual ((double) Playlist::minHeaderWidth, Settings::playlistHeaderWidth.range.least)
@@ -22,7 +27,7 @@ Playlist::Lanes::Lanes (Playlist& p)
     : playlist (p)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Tracks");
+    setTitle (words::tracksTitle);
     setWantsKeyboardFocus (true); // a click here takes the keyboard back from text fields and sliders
 }
 
@@ -217,12 +222,11 @@ void Playlist::Lanes::paintOverChildren (juce::Graphics& g)
 
 //==============================================================================
 Playlist::AddTrackRow::AddTrackRow (Playlist& p)
-    : juce::Button ("Add track at the end"),
+    : juce::Button (words::addTrackRow::title),
       playlist (p)
 {
-    setTitle ("Add track at the end");
-    setDescription ("Click to add a track at the end, or right-click for a folder (return tracks are the mixer's). Double-clicking under "
-                    "the last track adds one too, and so does dropping an audio or MIDI file there.");
+    setTitle (words::addTrackRow::title);
+    setDescription (words::addTrackRow::description);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     onClick = [this] { playlist.addTrackAtEnd (false); };
 }
@@ -241,7 +245,8 @@ void Playlist::AddTrackRow::paintButton (juce::Graphics& g, bool highlighted, bo
     g.fillPath (dashed);
 
     g.setFont (juce::FontOptions (TextSize::body));
-    g.drawText ("+ Add track", area, juce::Justification::centred);
+    static const juce::String label (words::addTrackRow::label); // made once, not at each paint
+    g.drawText (label, area, juce::Justification::centred);
 }
 
 void Playlist::AddTrackRow::mouseDown (const juce::MouseEvent& e)
@@ -260,8 +265,8 @@ struct Playlist::HeaderEdge : public juce::Component
     explicit HeaderEdge (Playlist& p)
         : playlist (p)
     {
-        setTitle ("Track headers' edge");
-        setHelpText ("Drag to make the track headers wider or narrower; double-click to put them back as they were");
+        setTitle (words::headerEdge::title);
+        setHelpText (words::headerEdge::help);
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
         setRepaintsOnMouseActivity (true);
     }
@@ -301,13 +306,15 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
       tempoLaneHeader (*this),
       chordLane (*this),
       chordLaneHeader (*this),
+      addTrackButton (words::addTrack::title, Icon::plus),
+      collapseAllButton (trackWords::collapseAll::collapse, Icon::collapseAll),
       addTrackRow (std::make_unique<AddTrackRow> (*this)),
       lanes (std::make_unique<Lanes> (*this)),
       headerEdge (std::make_unique<HeaderEdge> (*this))
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Playlist");
-    toolRow.setTitle ("Playlist tools");
+    setTitle (words::title);
+    toolRow.setTitle (words::toolsTitle);
 
     // What lessons point at (Lessons::Step::target): controls by the commands they run, others by names of their own.
     setComponentID ("playlist");
@@ -316,7 +323,7 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
     tempoLane.setComponentID ("tempoLane");
     chordLane.setComponentID ("chordLane");
 
-    addTrackButton.setButtonText ("Track");
+    addTrackButton.setButtonText (words::addTrack::label);
     addTrackButton.onClick = [this] { getCommands().invoke ("track.add"); };
     addTrackButton.setEnabled (false); // until a project is open
     collapseAllButton.setComponentID ("track.collapseAll");
@@ -333,12 +340,12 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
         lanes->repaint();
     };
 
-    headerColumn.setTitle ("Track headers");
+    headerColumn.setTitle (words::headersTitle);
     headerColumn.addAndMakeVisible (scrollingHeaders);
     headerColumn.addAndMakeVisible (pinnedHeaders);
     scrollingHeaders.addAndMakeVisible (headerContent);
     headerContent.addChildComponent (*addTrackRow); // shown while a project is open
-    pinnedHeaders.setTitle ("Pinned tracks");
+    pinnedHeaders.setTitle (words::pinnedTitle);
 
     // The clips' layers let the mouse through to the lanes, which handle it, and so do the clips; the automation lanes in
     // them take it.
@@ -367,11 +374,9 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
     updateScrollBarColours();
 
     // An empty song's hint over the lanes.
-    emptyTitle.setText ("This song is empty", juce::dontSendNotification);
+    emptyTitle.setText (words::empty::title, juce::dontSendNotification);
     emptyTitle.setFont (juce::FontOptions (TextSize::title, juce::Font::bold));
-    emptyText.setText ("Drag an instrument or a sound here from the browser to make a track with it, or double-click here for an "
-                       "empty one. Help > Example Songs opens finished songs to take apart.",
-                       juce::dontSendNotification);
+    emptyText.setText (words::empty::text, juce::dontSendNotification);
     emptyText.setFont (juce::FontOptions (TextSize::body));
     setThemeColour (emptyText, juce::Label::textColourId, &Palette::textMuted);
 

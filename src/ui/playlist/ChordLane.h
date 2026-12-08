@@ -87,7 +87,8 @@ public:
 private:
     TimelineEditor& editor;
     ProjectContext& context;
-    juce::Label nameLabel { {}, "Chords" };
+    juce::Label nameLabel;
+    // not user text: a symbol, the mark of a button that opens a menu (its title names it)
     juce::TextButton moreButton { "..." };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChordLaneHeader)

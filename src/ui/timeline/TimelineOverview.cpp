@@ -7,8 +7,12 @@
 #include <algorithm>
 #include <memory>
 
+#include <PhaziteText/ui-timeline.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::timeline;
+
 namespace
 {
     constexpr float edgeGrab = 5.0f;   // how near the thumb's end a press grabs it, to zoom
@@ -87,9 +91,8 @@ struct TimelineOverview::ZoomView : public ViewDrag
 TimelineOverview::TimelineOverview (TimelineEditor& e)
     : editor (e)
 {
-    setTitle ("Overview");
-    setDescription ("All of it in miniature, with the part in view over it: drag that part to scroll, either of its ends to "
-                    "zoom, or press elsewhere to go there");
+    setTitle (words::timelineOverview::title);
+    setDescription (words::timelineOverview::description);
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
 }
 

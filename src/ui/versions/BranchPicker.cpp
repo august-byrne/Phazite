@@ -8,8 +8,13 @@
 
 #include <algorithm>
 
+#include <PhaziteText/ui-versions.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::versions::branchPicker;
+namespace shared = ::phazite::text::ui::versions::shared;
+
 //==============================================================================
 // A version's name and note, edited: Enter starts a new line and Ctrl+Enter keeps them, as in the Versions view's field.
 class BranchPicker::MessageField : public juce::TextEditor
@@ -33,6 +38,12 @@ namespace
 {
     // How tall the message's field is, in lines, editing one.
     constexpr int messageLines = 4;
+
+    // What a row says, with one more thing said of it after it.
+    juce::String withClause (const juce::String& said, const juce::String& more)
+    {
+        return shared::clause (said, more);
+    }
 } // namespace
 
 BranchPicker::BranchPicker (CommandBridge& bridge, ProjectContext& projectContext, Mode m)
@@ -40,32 +51,32 @@ BranchPicker::BranchPicker (CommandBridge& bridge, ProjectContext& projectContex
       context (projectContext),
       mode (m),
       version (m == Mode::message ? getSelectedVersion (projectContext) : juce::String()),
-      list ("Branches", this)
+      list (words::listTitle, this)
 {
     const auto current = getCurrentBranch (context);
-    const auto onCurrent = current.has_value() ? " into '" + current->name + "'" : juce::String();
-    const auto titles = [this, &onCurrent]() -> std::pair<juce::String, juce::String>
+    const auto titles = [this, &current]() -> std::pair<juce::String, juce::String>
     {
         switch (mode)
         {
             case Mode::rename:
-                return { "Rename the branch", "The branch's new name" };
+                return { words::titles::rename, words::prompts::rename };
             case Mode::merge:
-                return { "Merge a branch", "Select a branch to merge" + onCurrent };
+                return { words::titles::merge, current.has_value() ? juce::String (words::prompts::mergeInto (current->name))
+                                                                   : juce::String (words::prompts::merge) };
             case Mode::remove:
-                return { "Delete a branch", "Select a branch to delete" };
+                return { words::titles::remove, words::prompts::remove };
             case Mode::message:
-                return { "Rename the version", "The version's name" };
+                return { words::titles::message, words::prompts::message };
             case Mode::recover:
-                return { "Recover lost versions", "Select what to bring back as a branch" };
+                return { words::titles::recover, words::prompts::recover };
             case Mode::pick:
             default:
-                return { "Branches", "Select a branch to switch to, or type a new branch's name" };
+                return { words::titles::pick, words::prompts::pick };
         }
     }();
 
     setTitle (titles.first);
-    searchField.setTitle (mode == Mode::pick ? "Search the branches, or name a new one" : titles.second);
+    searchField.setTitle (mode == Mode::pick ? juce::String (words::searchTitle) : titles.second);
     searchField.setTextToShowWhenEmpty (titles.second, getPalette (*this).textMuted);
     searchField.setFont (juce::FontOptions (TextSize::body)); // as VS Code's quick input
     searchField.addListener (this);
@@ -119,8 +130,8 @@ BranchPicker::BranchPicker (CommandBridge& bridge, ProjectContext& projectContex
                                           .withIconType (juce::MessageBoxIconType::QuestionIcon)
                                           .withTitle (title)
                                           .withMessage (message)
-                                          .withButton ("Delete Branch", 1)
-                                          .withButton ("Cancel", 0)
+                                          .withButton (words::deleting::deleteBranch, 1)
+                                          .withButton (words::deleting::cancel, 0)
                                           .withAssociatedComponent (over),
                                       [yes = std::move (onYes)] (int chosen)
                                       {
@@ -191,16 +202,16 @@ void BranchPicker::addBranchRows (Row::Kind kind, const juce::String& typed)
             continue;
 
         const auto head = std::find_if (versions.begin(), versions.end(), [&branch] (const VersionInfo& v) { return v.id == branch.head; });
-        const auto last =
-            head != versions.end() ? head->name + ", " + VersionsView::describeWhen (head->saved, now) : juce::String ("no versions yet");
+        const auto last = head != versions.end()
+                              ? juce::String (words::rows::nameAndWhen (head->name, VersionsView::describeWhen (head->saved, now)))
+                              : juce::String (words::rows::noVersions);
         Row row { kind, branch, branch.name, last, false, true, {} };
 
         if (kind == Row::Kind::merge)
         {
             const auto toMerge = countCommitsToMerge (context, branch.id);
             row.enabled = canMergeBranch (context, branch.id);
-            row.about = toMerge == 0 ? juce::String ("nothing to merge")
-                                     : juce::String (toMerge) + (toMerge == 1 ? " version" : " versions") + " to merge; last " + last;
+            row.about = toMerge == 0 ? juce::String (words::rows::nothingToMerge) : juce::String (words::rows::toMerge (toMerge, last));
         }
         else
         {
@@ -219,30 +230,39 @@ juce::String BranchPicker::describeOn (juce::Time when, juce::Time now)
     const auto elapsed = now - when;
 
     if (elapsed.inMinutes() < 1.0)
-        return "just now";
+        return words::times::justNow;
 
-    return elapsed.inHours() < 24.0 ? said + " ago" : "on " + said;
+    return elapsed.inHours() < 24.0 ? words::times::ago (said) : words::times::on (said);
 }
 
 juce::String BranchPicker::describeLost (const LostVersionsInfo& lost, juce::Time now)
 {
     const auto on = describeOn (lost.time, now);
-    const auto versionsToo = lost.numVersions > 1 ? ", " + juce::String (lost.numVersions) + " versions" : juce::String();
+
+    // Why and when they left, then the branch they left (unless that was said), then how many where more than one, each after
+    // a comma.
+    const auto fromBranch = [&lost] (const juce::String& said)
+    { return lost.branch.isNotEmpty() ? withClause (said, words::lost::fromBranch (lost.branch)) : said; };
+    const auto withCount = [&lost] (const juce::String& said)
+    { return lost.numVersions > 1 ? withClause (said, words::lost::versions (lost.numVersions)) : said; };
 
     if (lost.why == "delete")
-        return "On " + (lost.branch.isNotEmpty() ? lost.branch : juce::String ("a branch")) + ", deleted " + on + versionsToo
-               + (lost.withSong ? juce::String (", with the changes left on it") : juce::String());
+    {
+        const auto deleted =
+            withCount (words::lost::deleted (lost.branch.isNotEmpty() ? lost.branch : juce::String (words::lost::aBranch), on));
+        return lost.withSong ? withClause (deleted, words::lost::withChanges) : deleted;
+    }
 
     if (lost.why == "undo")
-        return "Undone " + on + (lost.branch.isNotEmpty() ? ", from " + lost.branch : juce::String()) + versionsToo;
+        return withCount (fromBranch (words::lost::undone (on)));
 
     if (lost.why == "reset")
-        return "Reset away " + on + (lost.branch.isNotEmpty() ? ", from " + lost.branch : juce::String()) + versionsToo;
+        return withCount (fromBranch (words::lost::resetAway (on)));
 
     if (lost.why == "found")
-        return "Found by Verify History" + (lost.branch.isNotEmpty() ? ", from " + lost.branch : juce::String()) + versionsToo;
+        return withCount (fromBranch (words::lost::found));
 
-    return "Left " + (lost.branch.isNotEmpty() ? lost.branch : juce::String ("its branch")) + " " + on + versionsToo;
+    return withCount (words::lost::left (lost.branch.isNotEmpty() ? lost.branch : juce::String (words::lost::itsBranch), on));
 }
 
 void BranchPicker::addLostRows (const juce::String& typed)
@@ -256,7 +276,8 @@ void BranchPicker::addLostRows (const juce::String& typed)
         Row row;
         row.kind = Row::Kind::recover;
         row.lost = lost.key;
-        row.name = lost.numVersions > 0 || lost.lastName.isEmpty() ? lost.lastName : "Changes left on " + lost.branch;
+        row.name =
+            lost.numVersions > 0 || lost.lastName.isEmpty() ? lost.lastName : juce::String (words::rows::changesLeftOn (lost.branch));
         row.about = describeLost (lost, now);
         row.branch.colour = getPalette (*this).textMuted;
 
@@ -290,9 +311,10 @@ void BranchPicker::updateRows()
         // The one row: the name kept, as typed (an empty first line leaves the version named by what it changed).
         const auto versions = getVersions (context);
         const auto exists = std::any_of (versions.begin(), versions.end(), [this] (const VersionInfo& info) { return info.id == version; });
-        Row row { Row::Kind::message, {}, "Rename the version", {}, false, exists, {} };
+        Row row { Row::Kind::message, {}, words::titles::message, {}, false, exists, {} };
         row.about = formatKey (juce::KeyPress (juce::KeyPress::returnKey, juce::ModifierKeys::commandModifier, 0).getTextDescription())
-                        .replace ("Return", "Enter");
+                        // not user text: the key's name in JUCE's description, which the table's takes the place of
+                        .replace ("Return", juce::String (shared::enterKey));
         rows.push_back (std::move (row));
         finish (0);
         return;
@@ -305,8 +327,9 @@ void BranchPicker::updateRows()
         {
             const auto taken = isTaken (current->id);
             Row row { Row::Kind::rename, *current, {}, {}, false, name.isNotEmpty() && ! taken && name != current->name, {} };
-            row.name = name.isEmpty() ? juce::String ("Type the branch's new name") : "Rename '" + current->name + "' to '" + name + "'";
-            row.about = taken ? juce::String ("another branch has that name") : juce::String();
+            row.name =
+                name.isEmpty() ? juce::String (words::rows::typeNewName) : juce::String (words::rows::renameTo (current->name, name));
+            row.about = taken ? juce::String (words::rows::nameTaken) : juce::String();
             rows.push_back (std::move (row));
         }
 
@@ -335,8 +358,8 @@ void BranchPicker::updateRows()
         Row row {
             Row::Kind::newBranch, {}, {}, {}, false, last.has_value() && ! isSavingVersion (context) && ! isReadingVersions (context), {}
         };
-        row.name = name.isEmpty() ? juce::String ("Create new branch...") : "Create new branch '" + name + "'";
-        row.about = last.has_value() ? juce::String ("from the song as it is, with its changes") : juce::String ("no version yet");
+        row.name = name.isEmpty() ? juce::String (words::rows::createNew) : juce::String (words::rows::createNamed (name));
+        row.about = last.has_value() ? juce::String (words::rows::fromSong) : juce::String (words::rows::noVersion);
         rows.push_back (std::move (row));
     }
 
@@ -359,15 +382,15 @@ void BranchPicker::updateRows()
         if (isCurrent)
         {
             const auto changes = countChanges (context);
-            row.about =
-                "current" + (changes == 0 ? juce::String() : ", " + juce::String (changes) + (changes == 1 ? " change" : " changes"));
+            row.about = changes == 0 ? juce::String (words::rows::current) : juce::String (words::rows::currentWithChanges (changes));
         }
         else
         {
             const auto head =
                 std::find_if (versions.begin(), versions.end(), [&branch] (const VersionInfo& v) { return v.id == branch.head; });
-            row.about = head != versions.end() ? head->name + ", " + VersionsView::describeWhen (head->saved, now)
-                                               : juce::String ("no versions yet");
+            row.about = head != versions.end()
+                            ? juce::String (words::rows::nameAndWhen (head->name, VersionsView::describeWhen (head->saved, now)))
+                            : juce::String (words::rows::noVersions);
 
             // Why not, where the song's branch isn't in the folder (Create Branch above is the way on).
             if (const auto whyNot = whyNotSwitchBranch (context); whyNot.isNotEmpty())
@@ -464,7 +487,7 @@ void BranchPicker::choose (int index)
                     if (const auto goes = describeBranchDeletion (projectContext, id); goes.isEmpty() || ask == nullptr)
                         deleteBranch (projectContext, id);
                     else
-                        ask (window.getComponent(), "Delete the branch '" + row.branch.name + "'?", goes,
+                        ask (window.getComponent(), words::deleting::question (row.branch.name), goes,
                              [&projectContext, id] { deleteBranch (projectContext, id); });
 
                     break;
@@ -549,6 +572,10 @@ juce::String BranchPicker::getNameForRow (int index)
         return {};
 
     const auto& row = rows[(size_t) index];
-    return row.name + (row.about.isNotEmpty() ? ", " + row.about : juce::String()) + (row.enabled ? "" : ", not now");
+    if (row.about.isEmpty())
+        return row.enabled ? row.name : juce::String (words::rowNames::notNow (row.name));
+
+    return row.enabled ? juce::String (words::rowNames::withAbout (row.name, row.about))
+                       : juce::String (words::rowNames::withAboutNotNow (row.name, row.about));
 }
 } // namespace phazite::ui

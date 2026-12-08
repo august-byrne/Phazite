@@ -1,1 +1,222 @@
-{}
+{
+  "branchPicker": {
+    "listTitle": "Branches",
+    "titles_note": "The picker's title, by what it was opened to do.",
+    "titles": {
+      "rename": "Rename the branch",
+      "merge": "Merge a branch",
+      "remove": "Delete a branch",
+      "message": "Rename the version",
+      "recover": "Recover lost versions",
+      "pick": "Branches"
+    },
+    "prompts_note": "What the picker's field says while it is empty, and its name for screen readers: {{branch}} is the branch the song is on.",
+    "prompts": {
+      "rename": "The branch's new name",
+      "merge": "Select a branch to merge",
+      "mergeInto": "Select a branch to merge into '{{branch}}'",
+      "remove": "Select a branch to delete",
+      "message": "The version's name",
+      "recover": "Select what to bring back as a branch",
+      "pick": "Select a branch to switch to, or type a new branch's name"
+    },
+    "searchTitle": "Search the branches, or name a new one",
+    "deleting_note": "The question before deleting a branch whose versions only it holds: {{branch}} is its name.",
+    "deleting": {
+      "question": "Delete the branch '{{branch}}'?",
+      "deleteBranch": "Delete Branch",
+      "cancel": "Cancel"
+    },
+    "rows_note": "The picker's rows and what each says beside its name: {{name}} is a version's or a branch's name, {{when}} when it was saved (\"5 min\"), {{last}} a branch's last version and when, {{from}} and {{to}} a branch's name and its new one.",
+    "rows": {
+      "nameAndWhen": "{{name}}, {{when}}",
+      "noVersions": "no versions yet",
+      "nothingToMerge": "nothing to merge",
+      "toMerge_one": "{{count}} version to merge; last {{last}}",
+      "toMerge_other": "{{count}} versions to merge; last {{last}}",
+      "changesLeftOn": "Changes left on {{branch}}",
+      "typeNewName": "Type the branch's new name",
+      "renameTo": "Rename '{{from}}' to '{{to}}'",
+      "nameTaken": "another branch has that name",
+      "createNew": "Create new branch...",
+      "createNamed": "Create new branch '{{name}}'",
+      "fromSong": "from the song as it is, with its changes",
+      "noVersion": "no version yet",
+      "current": "current",
+      "currentWithChanges_one": "current, {{count}} change",
+      "currentWithChanges_other": "current, {{count}} changes"
+    },
+    "times_note": "When something left, as the lost versions' rows say it: {{when}} is how long ago (\"5 min\") or its day or date.",
+    "times": {
+      "justNow": "just now",
+      "ago": "{{when}} ago",
+      "on": "on {{when}}"
+    },
+    "lost_note": "Why and when versions left, as their row says it, each part said after a comma (clause): {{branch}} is a branch's name, {{when}} when (times above).",
+    "lost": {
+      "deleted": "On {{branch}}, deleted {{when}}",
+      "aBranch": "a branch",
+      "undone": "Undone {{when}}",
+      "resetAway": "Reset away {{when}}",
+      "found": "Found by Verify History",
+      "left": "Left {{branch}} {{when}}",
+      "itsBranch": "its branch",
+      "fromBranch": "from {{branch}}",
+      "versions_one": "{{count}} version",
+      "versions_other": "{{count}} versions",
+      "withChanges": "with the changes left on it"
+    },
+    "rowNames_note": "A row as screen readers say it: {{name}} is its name, {{about}} what it says beside it.",
+    "rowNames": {
+      "withAbout": "{{name}}, {{about}}",
+      "notNow": "{{name}}, not now",
+      "withAboutNotNow": "{{name}}, {{about}}, not now"
+    }
+  },
+  "shared": {
+    "clause_note": "A line that screen readers say, or a row's detail, with one more thing said of it after a comma: {{said}} is what was said so far (\"Undone 5 min ago\"), {{more}} the next part (\"from main\").",
+    "clause": "{{said}}, {{more}}",
+    "sentence_note": "What screen readers say of a version, with a sentence after it: {{said}} is what was said so far, {{more}} the version's note or what it changed.",
+    "sentence": "{{said}}. {{more}}",
+    "enterKey_note": "The Enter key's name in the shortcut that keeps a version's name (\"Ctrl+Enter\").",
+    "enterKey": "Enter",
+    "units_note": "Units the history's times are said in: {{value}} is a whole number.",
+    "units": {
+      "minutes": "{{value}} min",
+      "hours": "{{value}} h"
+    }
+  },
+  "versionsView": {
+    "title": "Versions",
+    "statuses_note": "A changed line's status, as screen readers say it after the line's name (lines below).",
+    "statuses": {
+      "added": "Added",
+      "deleted": "Deleted",
+      "modified": "Modified"
+    },
+    "letters_note": "A changed line's letter, at its row's end, as VS Code's Source Control marks a file: added, modified, deleted, and a merge's conflict.",
+    "letters": {
+      "added": "A",
+      "modified": "M",
+      "deleted": "D",
+      "conflict": "C"
+    },
+    "lines_note": "A changed line as screen readers say it: {{name}} is the track's (\"Bass\"), {{status}} its status, {{what}} what of it changed (\"volume\"). In a merge's conflict, {{line}} and {{what}} say what both branches changed, {{value}} the value the song has, said by whose it is (valueOf: {{whose}} is whose, {{value}} the value). conflictWord is the word drawn at the end of a merge's line that conflicts; clashLine is a conflict's line as its row draws it.",
+    "lines": {
+      "named": "{{name}}, {{status}}",
+      "namedWhat": "{{name}}, {{status}}: {{what}}",
+      "inMerge": "{{line}}, conflict",
+      "conflictWord": "conflict",
+      "clashLine": "{{line}}: {{what}}",
+      "conflict": "{{line}}: {{what}}, Conflict, {{value}}",
+      "valueOf": "{{whose}}: {{value}}",
+      "before": "Before",
+      "thisBranch": "This branch"
+    },
+    "clashChoice_note": "An item of a conflict's menu: {{choice}} is the choice (\"Keep This Branch's\"), {{value}} the value it gives.",
+    "clashChoice": "{{choice}} ({{value}})",
+    "automaticSaves_note": "A group of the automatic saves between two versions, folded into one row.",
+    "automaticSaves_one": "{{count}} automatic save",
+    "automaticSaves_other": "{{count}} automatic saves",
+    "saved_note": "When a version was saved, in the history: now, minutes or hours ago (units), a weekday, or a date: {{day}} the day of the month, {{month}} the month's short name, {{year}} the year.",
+    "saved": {
+      "now": "now",
+      "thisYear": "{{day}} {{month}}",
+      "otherYear": "{{day}} {{month}} {{year}}"
+    },
+    "branchTitle": "Branch",
+    "changeTooltips_note": "A changed line's tooltip: {{line}} is the line as screen readers say it (lines above).",
+    "changeTooltips": {
+      "merge": "{{line}}. Merge takes it into the song, with every other line listed.",
+      "clash": "{{line}}. Both branches changed it: click to choose whose value the song has.",
+      "plain": "{{line}}. Click to select it in the song; its arrow discards it."
+    },
+    "history_note": "The history's rows: the first, the changes since the last version (heard, while its play mark has it); a version's bounce in progress ({{percent}}, with its unit); the badge on the version open; and what each row says of a version, an automatic save or a group of them, each part after a comma (clause): {{branch}} is a branch's name.",
+    "history": {
+      "changesSince": "Changes Since the Last Version",
+      "changesSinceHeard": "Changes Since the Last Version, heard",
+      "bouncing": "bouncing {{percent}}",
+      "openBadge": "Open",
+      "onBranch": "on {{branch}}",
+      "heard": "heard",
+      "withBounce": "with a bounce",
+      "bouncingNow": "bouncing",
+      "open": "open"
+    },
+    "historyTooltips_note": "The history's tooltips: {{row}} is the row as screen readers say it, {{version}} a version's name; withPlayMark adds a sentence to a row's {{tooltip}} while its play mark can hear it.",
+    "historyTooltips": {
+      "changes": "Changes Since the Last Version: the song as it is. Right-click to create a branch from it.",
+      "line": "{{row}}. Its arrow restores it from \"{{version}}\"; right-click for more.",
+      "group": "{{row}}: the song as it was at times between these versions, kept without asking. Click to show or fold them.",
+      "snapshot": "{{row}}: the song as it was then, kept without asking. Its arrow restores the song to it, as one undo step; right-click for more.",
+      "versionRow": "{{row}}. Click to show what it changed, double-click to open it in place of the song, live; right-click for what can be done with it.",
+      "withPlayMark": "{{tooltip}} Its play mark hears it."
+    },
+    "snapshots_note": "An automatic save as screen readers say it: {{reason}} is why it was taken where that says more (\"Before Restore\"), {{when}} when, {{branch}} its branch.",
+    "snapshots": {
+      "plain": "Automatic save, {{when}}",
+      "withReason": "Automatic save, {{reason}}, {{when}}",
+      "onBranch": "Automatic save, {{when}}, on {{branch}}",
+      "withReasonOnBranch": "Automatic save, {{reason}}, {{when}}, on {{branch}}"
+    },
+    "undo_note": "The Undo History's rows: {{step}} is a step's name; nowMark, the word drawn at the end of the step the song is at; and their tooltips.",
+    "undo": {
+      "now": "{{step}}, now",
+      "nowMark": "now",
+      "undone": "{{step}}, undone",
+      "beforeSteps": "Before these steps",
+      "aChange": "A change",
+      "here": "The song is here now",
+      "redoTo": "Click to redo the steps up to this one",
+      "undoAll": "Click to undo every step listed",
+      "undoAfter": "Click to undo the steps after this one"
+    },
+    "sections_note": "The view's sections, and their lists' names.",
+    "sections": {
+      "changes": "Changes",
+      "history": "History",
+      "undoHistory": "Undo History"
+    },
+    "titles_note": "The view's parts, as screen readers name them.",
+    "titles": {
+      "room": "Room the history takes",
+      "message": "Version name",
+      "newer": "Newer versions",
+      "open": "Version open"
+    },
+    "discardAll": "Discard All Changes",
+    "buttons": {
+      "done": "Done",
+      "merge": "Merge",
+      "cancel": "Cancel",
+      "backToNow": "Back to Now",
+      "branchHere": "Create Branch Here",
+      "hearBounce": "Hear Its Bounce",
+      "more": "More Actions",
+      "save": "Save Version",
+      "saveChoices": "Save Version's choices"
+    },
+    "menus": {
+      "version": "Version",
+      "changes": "Changes",
+      "branch": "Branch"
+    },
+    "tooltips": {
+      "save": "Saves the project and a version of the song as it is, named by the field's first line, or by what changed",
+      "saveChoices": "Save Version's choices: whether each version is bounced as it is saved",
+      "message": "The version's name: its first line is the name, the lines after it a note. Left empty, the version is named by what changed. Ctrl+Enter saves it",
+      "changes": "What changed in the song since the last version, by track. A added, M modified, D deleted",
+      "done": "Lists the changes since the last version again",
+      "newer": "Brings the branch's newer versions into the song, as one undo step",
+      "merge": "Takes every line listed into the song, as one undo step",
+      "cancel": "Cancels the merge: closes its list, taking nothing, or, once taken, makes the song what it was before it, as one undo step",
+      "branch": "The branch the song is on: click to switch to another, or to create one",
+      "more": "More Actions: versions, changes, branches, DAWproject, clean up",
+      "historySection": "The song's versions: each on its branch's line, where branches part and where they merge",
+      "history": "Every version, newest first, each on its branch's line: click one to show what it changed, double-click to open it in the song's place. In grey between them, the automatic saves: the song as it was at times while it had changes",
+      "undoSection": "The changes made to the song since it opened, as Undo and Redo go through them: click one to go back or forth to it",
+      "undo": "Undo History, newest first: the dimmed steps are undone, and Redo would do them again. Click a step to go back or forth to it",
+      "room": "What the history takes on disk: nearly all of it is bounces, each deleted on its own (Delete Bounce)"
+    }
+  }
+}

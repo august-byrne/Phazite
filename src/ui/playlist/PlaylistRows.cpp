@@ -4,8 +4,12 @@
 #include "TrackHeights.h"
 #include "model/mixer/MixerModel.h"
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::playlistRows;
+
 namespace
 {
     constexpr int focusedOutHeight = 20; // in focus mode, the tracks out of focus are this tall
@@ -223,9 +227,7 @@ void Playlist::layOutHeaders (const ItemsInView& inView)
     }
 
     // What a screen reader hears of the headers' column: how many tracks there are, and how many have headers here.
-    const auto described = rows.empty() ? juce::String ("No tracks")
-                                        : juce::String (rows.size()) + " tracks; the headers of the " + juce::String (shownCount)
-                                              + " in view are here, and the arrow keys select the others, which then scroll into view";
+    const auto described = rows.empty() ? juce::String (words::noTracks) : juce::String (words::headers ((int) rows.size(), shownCount));
 
     if (headerColumn.getDescription() != described)
         headerColumn.setDescription (described);

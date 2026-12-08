@@ -2,19 +2,21 @@
 #include "ChordLane.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/project/ProjectContext.h"
+#include "text/Text.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <juce_audio_basics/juce_audio_basics.h> // MidiMessage::getMidiNoteName()
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::chordLane;
+
 namespace
 {
-    const juce::String laneHint ("The song's chords, a guide to what plays over them: click a chord to change it, or the space "
-                                 "between chords to add one. Right-click for the key and the progressions.");
-    const juce::String chordHint ("Click to change the chord, or right-click for more. ");
-    const juce::String edgeHint ("Drag to make the chord longer or shorter.");
+    const juce::String laneHint (words::laneHint); // made once, not at each move of the mouse
 
     bool isNear (BeatPosition a, BeatPosition b)
     {
@@ -28,7 +30,7 @@ namespace
 
     juce::String describeChoice (const Numeral& numeral, const Key& key)
     {
-        return getChordNameIn (numeral, key) + "    " + describeNumeral (numeral);
+        return words::menu::choice (getChordNameIn (numeral, key), describeNumeral (numeral));
     }
 
     // The chords a key offers, the scale's first and then a submenu of the others; choosing one calls back.
@@ -48,7 +50,7 @@ namespace
             (i < 7 ? menu : outside).addItem (describeChoice (numeral, key), true, ticked, [choose, numeral] { choose (numeral); });
         }
 
-        menu.addSubMenu ("Outside the Key", outside);
+        menu.addSubMenu (words::menu::outsideKey, outside);
     }
 
     // Where a chord added at a place goes: the bar there, cut where the chords before and after it end and start.
@@ -74,7 +76,7 @@ namespace
         const auto range = getNewChordRange (context, where);
         const auto key = getLaneKeyAt (context, range.getStart());
 
-        menu.addSectionHeader ("Add a chord in bar " + juce::String (getBarAt (context, where) + 1) + ", in " + describeKey (key));
+        menu.addSectionHeader (words::menu::addInBar (getBarAt (context, where) + 1, describeKey (key)));
         addChordChoices (menu, getChordChoices (context, range.getStart()), key, std::nullopt,
                          [&ctx, range] (Numeral numeral) { addLaneChord (ctx, range, numeral); });
     }
@@ -125,7 +127,7 @@ ChordLane::ChordLane (TimelineEditor& e)
       context (e.getContext())
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Chords");
+    setTitle (words::title);
     setDescription (laneHint);
 }
 
@@ -267,8 +269,10 @@ void ChordLane::mouseMove (const juce::MouseEvent& e)
     const auto onEdge = isOnRightEdge (*chord, e.getPosition());
     setMouseCursor (onEdge ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::PointingHandCursor);
 
-    auto about = chord->name + ": " + describeNumeral (chord->numeral) + " in " + describeKey (chord->key) + ". ";
-    setDescription (about + (onEdge ? edgeHint : chordHint));
+    const auto numeral = describeNumeral (chord->numeral);
+    const auto key = describeKey (chord->key);
+    setDescription (onEdge ? juce::String (words::onEdge (chord->name, numeral, key))
+                           : juce::String (words::onChord (chord->name, numeral, key)));
 }
 
 void ChordLane::mouseExit (const juce::MouseEvent&)
@@ -369,11 +373,11 @@ juce::PopupMenu ChordLane::getMenuAt (juce::Point<int> position)
     menu.addSeparator();
     auto& ctx = context;
     const auto key = getLaneKeyAt (context, keyFrom);
-    menu.addSubMenu ("Change Key from Here", getKeyChoiceMenu (key, [&ctx, keyFrom] (Key chosen) { setLaneKey (ctx, keyFrom, chosen); }));
+    menu.addSubMenu (words::menu::changeKey, getKeyChoiceMenu (key, [&ctx, keyFrom] (Key chosen) { setLaneKey (ctx, keyFrom, chosen); }));
 
     for (const auto& change : getLaneKeyChanges (context))
         if (change.start > BeatPosition() && isNear (change.start, keyFrom))
-            menu.addItem ("Remove Key Change Here", [&ctx, keyFrom] { removeLaneKeyChange (ctx, keyFrom); });
+            menu.addItem (words::menu::removeKeyChange, [&ctx, keyFrom] { removeLaneKeyChange (ctx, keyFrom); });
 
     menu.addSeparator();
     addCommandItem (menu, editor.getCommands(), "chords.progressions");
@@ -386,7 +390,7 @@ void ChordLane::addChordMenu (juce::PopupMenu& menu, const LaneChord& chord)
     const auto start = chord.range.getStart();
     const auto change = [&ctx, start] (Numeral numeral) { changeLaneChord (ctx, start, numeral); };
 
-    menu.addSectionHeader (chord.name + ", " + describeNumeral (chord.numeral) + " in " + describeKey (chord.key));
+    menu.addSectionHeader (words::menu::chordHeader (chord.name, describeNumeral (chord.numeral), describeKey (chord.key)));
     addChordChoices (menu, getChordChoices (context, start), chord.key, chord.numeral, change);
 
     // Its kind and inversion, on the same root.
@@ -401,35 +405,37 @@ void ChordLane::addChordMenu (juce::PopupMenu& menu, const LaneChord& chord)
                        [change, numeral] { change (numeral); });
     }
 
-    constexpr const char* inversionNames[] = { "Root Position", "First Inversion", "Second Inversion", "Third Inversion" };
+    constexpr text::Text inversionNames[] = { words::inversions::root, words::inversions::first, words::inversions::second,
+                                              words::inversions::third };
     const auto notes = std::min ((int) getChordIntervals (chord.numeral.type).size(), 4);
 
     for (int i = 0; i < notes; ++i)
     {
         auto numeral = chord.numeral;
         numeral.inversion = i;
-        inversions.addItem (juce::String (inversionNames[i]) + ": " + getChordNameIn (numeral, chord.key), true,
+        inversions.addItem (words::menu::inversionItem (inversionNames[i], getChordNameIn (numeral, chord.key)), true,
                             chord.numeral.inversion == i, [change, numeral] { change (numeral); });
     }
 
-    menu.addSubMenu ("Kind", kinds);
-    menu.addSubMenu ("Inversion", inversions, notes > 1);
+    menu.addSubMenu (words::menu::kind, kinds);
+    menu.addSubMenu (words::menu::inversionMenu, inversions, notes > 1);
     menu.addSeparator();
-    menu.addItem ("Delete Chord", [&ctx, start] { deleteLaneChord (ctx, start); });
+    menu.addItem (words::menu::deleteChord, [&ctx, start] { deleteLaneChord (ctx, start); });
 }
 
 //==============================================================================
 ChordLaneHeader::ChordLaneHeader (TimelineEditor& e)
     : editor (e),
-      context (e.getContext())
+      context (e.getContext()),
+      nameLabel ({}, words::title)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Chord lane");
+    setTitle (words::header::title);
     nameLabel.setFont (juce::FontOptions (TextSize::small, juce::Font::bold));
     addAndMakeVisible (nameLabel);
 
-    moreButton.setTitle ("Chord lane menu");
-    moreButton.setTooltip ("Chord progressions to try, and Delete All Chords, which takes the lane away.");
+    moreButton.setTitle (words::header::menuTitle);
+    moreButton.setTooltip (words::header::menuTip);
     moreButton.onClick = [this] { getMoreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton)); };
     addAndMakeVisible (moreButton);
 
@@ -447,7 +453,7 @@ juce::PopupMenu ChordLaneHeader::getMoreMenu()
     addCommandItem (menu, editor.getCommands(), "chords.progressions");
     menu.addSeparator();
     auto& ctx = context;
-    menu.addItem ("Delete All Chords", hasLaneChords (context), false, [&ctx] { deleteAllLaneChords (ctx); });
+    menu.addItem (words::header::deleteAll, hasLaneChords (context), false, [&ctx] { deleteAllLaneChords (ctx); });
     return menu;
 }
 

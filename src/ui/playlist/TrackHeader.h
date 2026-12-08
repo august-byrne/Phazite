@@ -97,13 +97,13 @@ private:
     ProjectContext& context;
     TrackRow row; // as it was shown last
     juce::Label nameLabel;
-    TrackSwitch muteSolo;                                       // mute (a click) and solo (a right-click)
-    PeakBar peak;                                               // what it plays now, beside them
-    ArmButton arm;                                              // a track's that records, an input or MIDI
-    juce::Label inputLabel;                                     // what it records, while it is armed
-    IconButton frozenButton { "Unfreeze track", Icon::frozen }; // while it is frozen
-    std::unique_ptr<juce::Drawable> kindIcon;                   // a folder's or a return's, before its name
-    juce::Colour kindIconColour { madeIconColour };             // the color the drawing is in now
+    TrackSwitch muteSolo;                           // mute (a click) and solo (a right-click)
+    PeakBar peak;                                   // what it plays now, beside them
+    ArmButton arm;                                  // a track's that records, an input or MIDI
+    juce::Label inputLabel;                         // what it records, while it is armed
+    IconButton frozenButton;                        // while it is frozen
+    std::unique_ptr<juce::Drawable> kindIcon;       // a folder's or a return's, before its name
+    juce::Colour kindIconColour { madeIconColour }; // the color the drawing is in now
     juce::Rectangle<int> kindIconArea;
     bool selected = false;
     bool shownBelow = false; // the lower panel shows its devices (lit, less than a selected one)

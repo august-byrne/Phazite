@@ -174,12 +174,12 @@ private:
     ProjectContext& context;
     Settings& settings;
 
-    ViewTitle title { "Versions" }; // with the view's menu
+    ViewTitle title; // with the view's menu
     juce::Label emptyText, roomText;
     std::unique_ptr<BranchButton> branchButton;
-    IconButton moreButton { "More Actions", Icon::moreActions };
+    IconButton moreButton;
     std::unique_ptr<MessageField> messageField;
-    IconButton saveButton { "Save Version", Icon::check }, saveMenuButton { "Save Version's choices", Icon::expanded };
+    IconButton saveButton, saveMenuButton;
     std::unique_ptr<SectionHeader> changesSection, historySection, undoSection;
     juce::TextButton doneButton;                // from another version's differences back to the changes
     juce::TextButton mergeButton, cancelButton; // a merge's list's

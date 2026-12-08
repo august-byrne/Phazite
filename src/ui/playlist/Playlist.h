@@ -174,12 +174,12 @@ private:
     bool chordLaneShown = false;
     void showChordLaneWithChords(); // shows the chord lane, or takes it away, as the song has chords or not
 
-    IconButton addTrackButton { "Add track", Icon::plus };              // over the track headers, left of the time bar
-    IconButton collapseAllButton { "Collapse all", Icon::collapseAll }; // beside it: every row thin, or every one expanded
-    ClipID lastClip;                                                    // the clip the Draw and Paint tools place copies of
-    std::vector<ClipID> clipsSelectedBefore;                            // as the selection was last heard of: what a change selected anew
-    std::vector<TrackID> tracksSelectedBefore;                          // (changeListenerCallback())
-    std::uint64_t selectionHeardAt = 0; // the selection's count of its changes as it told of them last: who made them since
+    IconButton addTrackButton;                 // over the track headers, left of the time bar
+    IconButton collapseAllButton;              // beside it: every row thin, or every one expanded
+    ClipID lastClip;                           // the clip the Draw and Paint tools place copies of
+    std::vector<ClipID> clipsSelectedBefore;   // as the selection was last heard of: what a change selected anew
+    std::vector<TrackID> tracksSelectedBefore; // (changeListenerCallback())
+    std::uint64_t selectionHeardAt = 0;        // the selection's count of its changes as it told of them last: who made them since
 
     bool loopsSelection = false; // with a keymap whose selection loops: the loop is the selected time range's
 

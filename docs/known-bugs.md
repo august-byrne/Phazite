@@ -513,6 +513,21 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   administrator rights) or CI's `windows-asan` nightly would name the write itself. If a test file ends with that
   code again, keep its output and run that file alone with the check on.
 
+- **276. Folders are compared by how their paths are spelled, so a temporary folder with a short (8.3) name
+  misleads Phazite** (2026-12-08; seen only in tests run with `TEMP` spelled short, as Windows spells it for some
+  user names: `ActivityBarTests`, "Save Version saves the project...", finds no first version, and
+  `ProjectViewTests` run whole ends on an empty optional after "A project opened while its versions are read shows
+  its own count of unused files..."; both pass with `TEMP` spelled long, under ctest and in CI). One cause is
+  `ProjectSession::isUntitled()` (`src/app/ProjectSession.cpp`): `isAChildOf` of the project's file and the folder
+  untitled projects are made in, one spelled short and the other long, says a new project is not untitled. The
+  same kind of comparison is in some forty places (`isAChildOf` and `==` on `juce::File` in `src/model/base/
+  WholeFile.cpp`, `src/model/project/`, `src/services/Library.cpp`, `BrowserModel.cpp`...), each right only while
+  both paths came from one spelling; a junction or a mapped drive would mislead them the same way. To fix: spell a
+  path as the file system does once, where it comes in from outside (the temporary folder, a file dialog, a drop,
+  a setting, a project's own folder as it opens), with one function of the model's (the Sampler's instruments have
+  one for their files: `SamplerInstruments.cpp`, by `std::filesystem::weakly_canonical`), and run the tests once in
+  CI's Windows job from a short-named temporary folder so that a new comparison by spelling shows.
+
 ## The build
 
 - **214. The compiler of CI's Windows jobs (MSVC 19.52) gets some sums of beats wrong in optimized builds**

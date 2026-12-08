@@ -11,8 +11,12 @@
 #include <cmath>
 #include <limits>
 
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist::tempoLane;
+
 namespace
 {
     constexpr int pixelsPerValue = 2;         // how finely the line is drawn
@@ -24,8 +28,10 @@ namespace
     // A ramp narrower than this has no bend handle: in its middle, the handle would be within reach of its points.
     constexpr float minimumBendWidth = 3.0f * LaneTint::grabDistance;
 
-    const juce::String laneHint ("The song's tempo along it: click to add a tempo change, drag a point to move it, and "
-                                 "right-click a line to make it ramp or hold. Remove Tempo Changes takes the lane away.");
+    // Made once, not at each move of the mouse.
+    const juce::String laneHint (words::hints::lane);
+    const juce::String handleHint (words::hints::handle);
+    const juce::String lineHint (words::hints::line);
 
     bool isRamp (float curve)
     {
@@ -52,11 +58,6 @@ namespace
         return { std::max (minTempo, low - room), std::min (maxTempo, high + room) };
     }
 
-    // A tempo's number alone, as the lane writes it beside its point: "111", "98.5".
-    juce::String formatTempoNumber (double bpm)
-    {
-        return formatTempo (bpm).upToFirstOccurrenceOf (" ", false, false);
-    }
 } // namespace
 
 //==============================================================================
@@ -73,7 +74,7 @@ struct TempoLane::MoveTempoChange : public TimelineDrag
 
     bool start (const juce::MouseEvent&) override
     {
-        lane.gesture->beginStep (lane.context, "Move Tempo Change");   // or, for a tempo change pulled from the line, its step
+        lane.gesture->beginStep (lane.context, words::steps::moveTempoChange); // or, for a tempo change pulled from the line, its step
         lane.beginDragAutoRepeat (TimelineEditor::autoRepeatInterval); // the time line goes on scrolling while the mouse rests past an edge
         return true;
     }
@@ -144,7 +145,7 @@ struct TempoLane::BendTempoRamp : public TimelineDrag
 
     bool start (const juce::MouseEvent&) override
     {
-        lane.gesture->beginStep (lane.context, "Bend Tempo Ramp");
+        lane.gesture->beginStep (lane.context, words::steps::bendRamp);
         return true;
     }
 
@@ -175,7 +176,7 @@ TempoLane::TempoLane (TimelineEditor& e)
       context (e.getContext())
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Tempo");
+    setTitle (words::title);
     setDescription (laneHint);
     refresh();
 }
@@ -337,19 +338,14 @@ juce::String TempoLane::describeHere (juce::Point<float> position) const
     {
         const auto tempo = formatTempo (tempos[(size_t) *point].bpm);
 
-        if (*point == 0)
-            return tempo + ", the song's first tempo. Drag it up or down to change it, or right-click it to type it.";
-
-        return tempo
-               + ". Drag the point to move it, right-click it to type its tempo, and double-click it to delete it. Hold Alt to "
-                 "place it freely, and Shift for fine steps.";
+        return *point == 0 ? words::hints::firstTempo (tempo) : words::hints::tempoChange (tempo);
     }
 
     if (getHandleAt (position).has_value())
-        return "Drag the handle up or down to bend the ramp, and double-click it to straighten the ramp.";
+        return handleHint;
 
     if (isOnLine (position))
-        return "Click to add a tempo change on the line, or drag to pull one from it. Right-click to make the line ramp or hold.";
+        return lineHint;
 
     return laneHint;
 }
@@ -430,7 +426,7 @@ void TempoLane::paint (juce::Graphics& g)
 
         // The label keeps clear of the selected dot's size whether or not this one is selected, so that selecting a point
         // doesn't move its tempo.
-        const auto text = formatTempoNumber (tempos[(size_t) i].bpm);
+        const auto text = formatTempoValue (tempos[(size_t) i].bpm); // its number alone: "111", "98.5"
         const auto textWidth = juce::GlyphArrangement::getStringWidth (font, text) + (float) Space::xs;
         const auto labelGap = LaneTint::selectedPointRadius;
 
@@ -566,7 +562,7 @@ void TempoLane::pullPointFrom (const juce::MouseEvent& e)
         }
     }
 
-    gesture->beginStep (context, "Add Tempo Change");
+    gesture->beginStep (context, words::steps::addTempoChange);
     const auto index = addTempoChange (context, beat);
     refresh();
 
@@ -600,7 +596,7 @@ void TempoLane::mouseUp (const juce::MouseEvent& e)
     // A click on empty space: a tempo change there, on the grid unless Alt is held, at the whole tempo clicked.
     if (gesture != nullptr && gesture->isPending() && clickAdds && context.hasProject())
     {
-        gesture->beginStep (context, "Add Tempo Change");
+        gesture->beginStep (context, words::steps::addTempoChange);
         const auto beat = std::max (BeatPosition(), editor.snap (xToBeat (e.position.x), e.mods));
         selected = addTempoChange (context, beat, std::round (yToTempo (e.position.y)));
     }
@@ -648,10 +644,10 @@ juce::PopupMenu TempoLane::getMenuAt (juce::Point<float> position)
     {
         const auto index = *point;
         const auto& tempo = tempos[(size_t) index];
-        menu.addSectionHeader (formatTempo (tempo.bpm) + " from bar " + juce::String (getBarAt (context, tempo.beat) + 1));
+        menu.addSectionHeader (words::menu::tempoFromBar (formatTempo (tempo.bpm), getBarAt (context, tempo.beat) + 1));
 
         // Its tempo typed, first, as an automation point's value is.
-        menu.addItem ("Type a Value...",
+        menu.addItem (::phazite::text::ui::playlist::commands::automation::typeValue::name,
                       [safeThis = juce::Component::SafePointer<TempoLane> (this), index]
                       {
                           if (safeThis != nullptr)
@@ -662,19 +658,20 @@ juce::PopupMenu TempoLane::getMenuAt (juce::Point<float> position)
         if (index + 1 < (int) tempos.size())
             addLineMenu (menu, index);
 
-        menu.addItem ("Delete Tempo Change", index > 0, false, [&ctx, index] { deleteTempoChange (ctx, index); });
+        menu.addItem (words::menu::deleteTempoChange, index > 0, false, [&ctx, index] { deleteTempoChange (ctx, index); });
     }
     else
     {
         if (const auto line = getLineUnder (position.x); line >= 0)
         {
-            menu.addSectionHeader (formatTempo (tempos[(size_t) line].bpm) + " to " + formatTempo (tempos[(size_t) line + 1].bpm));
+            menu.addSectionHeader (
+                words::menu::tempoToTempo (formatTempo (tempos[(size_t) line].bpm), formatTempo (tempos[(size_t) line + 1].bpm)));
             addLineMenu (menu, line);
             menu.addSeparator();
         }
 
         const auto beat = std::max (BeatPosition(), editor.snap (xToBeat (position.x), {}));
-        menu.addItem ("Add Tempo Change Here", [&ctx, beat] { addTempoChange (ctx, beat); });
+        menu.addItem (words::menu::addTempoChange, [&ctx, beat] { addTempoChange (ctx, beat); });
     }
 
     menu.addSeparator();
@@ -699,7 +696,7 @@ void TempoLane::typeTempo (int index)
     repaint();
     const auto centre = getPointPosition (index).roundToInt();
     tempoField = std::make_unique<TypedField> (*this);
-    tempoField->setTitle ("Tempo");
+    tempoField->setTitle (words::title);
     tempoField->getTarget = [this, centre] (const juce::Component& in)
     { return in.getLocalArea (this, juce::Rectangle<int> (TypedField::getMinimumWidth(), controlHeight).withCentre (centre)); };
     tempoField->getTexts = [] { return juce::StringArray { formatTempo (minTempo), formatTempo (maxTempo) }; };
@@ -732,27 +729,28 @@ void TempoLane::addLineMenu (juce::PopupMenu& menu, int line)
     // How the tempo goes on to the next: a ramp, which keeps its bend, or a step.
     auto& ctx = context;
     const auto ramps = isRamp (tempos[(size_t) line].curve);
-    menu.addItem ("Ramp to the Next Tempo", true, ramps,
+    menu.addItem (words::menu::rampToNext, true, ramps,
                   [&ctx, line, ramps]
                   {
                       if (! ramps)
                           setTempoCurve (ctx, line, tempoRamp);
                   });
-    menu.addItem ("Hold Until the Next Tempo", true, ! ramps, [&ctx, line] { setTempoCurve (ctx, line, tempoJump); });
+    menu.addItem (words::menu::holdUntilNext, true, ! ramps, [&ctx, line] { setTempoCurve (ctx, line, tempoJump); });
 }
 
 //==============================================================================
 TempoLaneHeader::TempoLaneHeader (TimelineEditor& e)
     : editor (e),
-      context (e.getContext())
+      context (e.getContext()),
+      nameLabel ({}, words::title)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Tempo lane");
+    setTitle (words::header::title);
     nameLabel.setFont (juce::FontOptions (TextSize::small, juce::Font::bold));
     addAndMakeVisible (nameLabel);
 
-    moreButton.setTitle ("Tempo lane menu");
-    moreButton.setTooltip ("Add Tempo Change, where the playhead is, and Remove Tempo Changes, which takes the lane away.");
+    moreButton.setTitle (words::header::menuTitle);
+    moreButton.setTooltip (words::header::menuTip);
     moreButton.onClick = [this] { getMoreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton)); };
     addAndMakeVisible (moreButton);
 

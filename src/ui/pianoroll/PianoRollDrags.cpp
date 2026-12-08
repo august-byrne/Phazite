@@ -6,8 +6,12 @@
 #include <cmath>
 #include <memory>
 
+#include <PhaziteText/ui-pianoroll.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::pianoroll;
+
 std::unique_ptr<TimelineDrag> PianoRoll::NoteGrid::Gesture::makeCandidate (NoteGrid& noteGrid, std::vector<NoteRef> selectionBefore,
                                                                            ClipEnds clipEndsAtPress) const
 {
@@ -64,8 +68,9 @@ juce::String PianoRoll::NoteGrid::Gesture::NoteDrag::describe() const
     if (! shown.has_value())
         return {};
 
-    return roll.describePitch (shown->pitch) + " at "
-           + (zone == Zone::body ? roll.describePlace (shown->start) : roll.describeSpan (shown->start, shown->start + shown->length));
+    return words::noteGrid::dragged (roll.describePitch (shown->pitch),
+                                     zone == Zone::body ? roll.describePlace (shown->start)
+                                                        : roll.describeSpan (shown->start, shown->start + shown->length));
 }
 
 void PianoRoll::NoteGrid::Gesture::NoteDrag::setDraggedNotes (const std::vector<NoteData>& notes)
@@ -121,7 +126,12 @@ bool PianoRoll::NoteGrid::Gesture::MoveNotes::start (const juce::MouseEvent& e)
 
 juce::String PianoRoll::NoteGrid::Gesture::MoveNotes::getStepName() const
 {
-    return copies ? "Copy Notes" : "Move Notes";
+    return copies ? words::noteGrid::steps::copyNotes : words::noteGrid::steps::moveNotes;
+}
+
+juce::String PianoRoll::NoteGrid::Gesture::ResizeNotes::getStepName() const
+{
+    return words::noteGrid::steps::resizeNotes;
 }
 
 std::optional<TimelineEditor::ScrollDirections> PianoRoll::NoteGrid::Gesture::MoveNotes::getAutoScrollDirections() const

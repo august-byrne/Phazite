@@ -149,19 +149,18 @@ juce::String describeClipZone (ClipZone zone)
     switch (zone)
     {
         case ClipZone::trimStart:
-            return "Drag to trim the start of the clip. Hold Alt to place it freely.";
+            return words::smartTool::zones::trimStart;
         case ClipZone::trimEnd:
-            return "Drag to trim the end of the clip. Hold Alt to place it freely.";
+            return words::smartTool::zones::trimEnd;
         case ClipZone::fadeIn:
-            return "Drag to fade the clip in.";
+            return words::smartTool::zones::fadeIn;
         case ClipZone::fadeOut:
-            return "Drag to fade the clip out.";
+            return words::smartTool::zones::fadeOut;
         case ClipZone::selectRange:
-            return "Click to select the clip; drag to select a time range. Ctrl+click adds to the selection.";
+            return words::smartTool::zones::selectRange;
         case ClipZone::move:
         default:
-            return "Drag to move the clip; with Ctrl held, to copy it, and with Ctrl and Shift, to make an alias. "
-                   "Hold Alt to place it freely.";
+            return words::smartTool::zones::move;
     }
 }
 } // namespace phazite::ui
