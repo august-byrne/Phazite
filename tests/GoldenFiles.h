@@ -26,6 +26,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <memory>
 
 namespace phazite
@@ -147,8 +148,9 @@ TrackID addReturnWithBuiltInEffect (Song&, TrackID sender, const char* typeID);
 
 //==============================================================================
 // A song as the versions' golden numbers pin it (tests/golden/versions/): its project file's text normalised as a saved
-// project is (N1 to N7 above, with soundsFolder as the project's folder, and $SOUNDS where the song names it from the home
-// folder: a run's own temporary folder), by the first 16 digits of its SHA-256 and its length in bytes.
+// project is (N1 to N7 above, with soundsFolder as the project's folder, and "$SOUNDS/" where the song names a file in it,
+// from the home folder or in full, whichever separator follows: a run's own temporary folder), by the first 16 digits of its
+// SHA-256 and its length in bytes.
 struct SongFingerprint
 {
     juce::String sha256;
@@ -156,4 +158,24 @@ struct SongFingerprint
 };
 
 SongFingerprint takeSongFingerprint (const SongState&, const juce::File& soundsFolder);
+
+// While one lives, the normalised text of every song takeSongFingerprint() takes, whole, by its SHA-256's 16 digits: what
+// checkGoldenText() shows of a fingerprint that doesn't match its golden file, so that a run on another system says what of
+// the song differs. One at a time.
+struct FingerprintTexts
+{
+    FingerprintTexts();
+    ~FingerprintTexts();
+    FingerprintTexts (const FingerprintTexts&) = delete;
+    FingerprintTexts& operator= (const FingerprintTexts&) = delete;
+
+    std::map<juce::String, juce::String> texts;
+};
+
+// checkGoldenText() of a golden file of fingerprints. Where it doesn't match, each text is written beside Phazite's output
+// (<relativePath>.texts/<sha256>.xml), and the report shows the whole text of each fingerprint on the first differing line
+// that the golden line hasn't (none where the two lines hold the same fingerprints: an order or a label differs).
+void checkGoldenText (const juce::String& relativePath, const juce::String& actualText,
+                      const std::function<juce::StringArray (const juce::String& expected, const juce::String& actual)>& compareTexts,
+                      const FingerprintTexts&);
 } // namespace phazite::test

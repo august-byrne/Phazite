@@ -528,6 +528,12 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   a setting, a project's own folder as it opens), with one function of the model's (the Sampler's instruments have
   one for their files: `SamplerInstruments.cpp`, by `std::filesystem::weakly_canonical`), and run the tests once in
   CI's Windows job from a short-named temporary folder so that a new comparison by spelling shows.
+- **277. With the temporary folder on a network path, 31 golden cases fail** (2026-12-08; seen only in tests run with
+  `TEMP` set to a share's path, `\\localhost\C$\...`: the commands' goldens, renders, and an audio clip that gets
+  the default length, `fileEnd` 0.5, where its file is 0.66 s long). Not looked into: it reads as a sound file not read
+  through a path that starts with two backslashes, so the clip falls back to a length it assumes; a project kept on a
+  network share may show the same. To fix: reproduce with one audio clip on such a path (`tests/ApplyAlikeTests.cpp`'s
+  first song with an audio clip does it), find which reader refuses the path, and add the case to the tests.
 
 ## The build
 

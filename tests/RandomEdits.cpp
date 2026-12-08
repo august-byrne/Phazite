@@ -43,6 +43,33 @@ namespace phazite::test
 {
 namespace
 {
+    // A folder's files of a pattern, at every depth, in one order on every system: a folder's listing has none the systems
+    // share (Windows lists its names sorted, Linux in the order its file system keeps them), and a seed draws a file by its
+    // index. Sorted by their paths under the folder, a folder's name by a folder's, each compared in capitals, a name before
+    // the longer ones it begins: the order Windows lists them in, kept so that what the seeds drew there stays what they draw.
+    // Two paths alike but for their case come by their exact text, so that the order is one whatever is there; the names are
+    // expected to be ASCII (the capitals of other letters are each system's own).
+    juce::Array<juce::File> findFilesInOneOrder (const juce::File& folder, const juce::String& pattern)
+    {
+        auto files = folder.findChildFiles (juce::File::findFiles, true, pattern);
+        const auto path = [&folder] (const juce::File& file) { return file.getRelativePathFrom (folder).replaceCharacter ('\\', '/'); };
+        const auto names = [&path] (const juce::File& file) { return juce::StringArray::fromTokens (path (file).toUpperCase(), "/", ""); };
+
+        std::sort (files.begin(), files.end(),
+                   [&names, &path] (const juce::File& a, const juce::File& b)
+                   {
+                       const auto first = names (a), second = names (b);
+
+                       if (first == second)
+                           return path (a).compare (path (b)) < 0;
+
+                       return std::lexicographical_compare (first.begin(), first.end(), second.begin(), second.end(),
+                                                            [] (const juce::String& x, const juce::String& y)
+                                                            { return x.compare (y) < 0; });
+                   });
+        return files;
+    }
+
     std::vector<const devices::DeviceInfo*> getOwnOfKind (devices::DeviceKind kind)
     {
         std::vector<const devices::DeviceInfo*> found;
@@ -925,10 +952,9 @@ void RandomEdits::edit()
                 if (const auto* info =
                         findOwnDevice (phazite::test::copyDevice (song, device)[schema::deviceType].toString().toStdString()))
                 {
-                    const auto presets =
-                        getFactoryPresetsFolder()
-                            .getChildFile (phazite::toString (info->presetFolder)) // its presets' folder, by its own literal
-                            .findChildFiles (juce::File::findFiles, true, "*.phazitepreset");
+                    const auto presets = findFilesInOneOrder (
+                        getFactoryPresetsFolder().getChildFile (phazite::toString (info->presetFolder)), // by its own literal
+                        "*.phazitepreset");
 
                     if (! presets.isEmpty())
                         tryPresetIn (song, device, presets[draw (presets.size())]);

@@ -133,7 +133,9 @@ void checkStep (phazite::Song& song, const juce::String& what, const std::functi
     CHECK (redone.isEmpty());
 }
 
-// Every track of either song, the tracks that stand in, and the master, each once: what a line's restore is asked for.
+// Every track of either song, the tracks that stand in, and the master, each once: what a line's restore is asked for. The
+// song's in its order, then the other's in its order, then any other the other's map holds by its ID: never in the map's own
+// order, which is its hash's (std::hash, a different function in each standard library).
 std::vector<phazite::TrackID> getLines (const phazite::Song& song, const phazite::SongState& other, const phazite::StandIns& standIns)
 {
     std::set<std::uint64_t> seen;
@@ -147,8 +149,15 @@ std::vector<phazite::TrackID> getLines (const phazite::Song& song, const phazite
     for (const auto id : phazite::getTrackIDs (song))
         add (id);
 
+    for (const auto id : phazite::makeTrackOrder (other.tracks).order)
+        add (id);
+
+    std::set<std::uint64_t> rest; // sorted
     for (const auto& entry : other.tracks.tracks)
-        add (entry.second.id);
+        rest.insert (entry.first);
+
+    for (const auto id : rest)
+        add (phazite::TrackID::fromRaw (id));
 
     for (const auto& standIn : standIns.all)
         if (standIn.type == phazite::schema::TRACK.getName())
@@ -310,6 +319,7 @@ TEST_CASE ("Applied as values: random songs that went on from each other are mad
     const auto differingBefore = countAppliesDiffering();
     Pinned pinned { sounds.folder, {} };
     const Pinning pinningThem (pinned);
+    const FingerprintTexts texts; // what a pin that doesn't match shows
 
     for (int i = 0; i < 12; ++i)
     {
@@ -335,8 +345,9 @@ TEST_CASE ("Applied as values: random songs that went on from each other are mad
     CHECK (countAppliesDiffering() == differingBefore);
 
     // And what they made, as the golden numbers pinned it.
-    checkGoldenText ("versions/applies.json", pinned.write(),
-                     [] (const juce::String& expected, const juce::String& actual) { return compareLines (expected, actual, 40); });
+    checkGoldenText (
+        "versions/applies.json", pinned.write(),
+        [] (const juce::String& expected, const juce::String& actual) { return compareLines (expected, actual, 40); }, texts);
 }
 
 TEST_CASE ("Applied as values: the representative song, with its plug-ins, is made like random edits of itself and back as the "

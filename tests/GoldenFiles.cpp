@@ -366,9 +366,73 @@ namespace
         return differences.size() == 1 ? juce::String ("1 difference") : juce::String (differences.size()) + " differences";
     }
 
-    // checkProjectGolden() and checkGoldenText(): madeBy says what the golden file holds ("what Phazite saved").
+    // The FingerprintTexts that lives, if one does.
+    FingerprintTexts* keptTexts = nullptr;
+
+    // The fingerprints in a part of a golden file's line (SongFingerprint: 16 hexadecimal digits in quotes), in their order.
+    juce::StringArray findFingerprints (const juce::String& line)
+    {
+        juce::StringArray tokens, found;
+        tokens.addTokens (line, " ,[]{}:\\", "");
+
+        for (auto token : tokens)
+        {
+            token = token.unquoted();
+
+            if (token.length() == 16 && token.containsOnly ("0123456789abcdef"))
+                found.add (token);
+        }
+
+        return found;
+    }
+
+    // checkGoldenText() of fingerprints, where they don't match: each text written beside Phazite's output, and the report's
+    // part that shows the texts of the first fingerprints the golden file holds nowhere, among those Phazite's differing lines
+    // hold, in their order (compareLines()'s "line 45: expected "...", got "..."").
+    juce::String describeTexts (const juce::String& relativePath, const juce::String& goldenText, const juce::StringArray& differences,
+                                const FingerprintTexts& kept)
+    {
+        juce::String report;
+        const auto folder = getActualFolder().getChildFile (relativePath + ".texts");
+        auto wrote = folder.createDirectory().wasOk();
+
+        for (const auto& [sha256, text] : kept.texts)
+            wrote = wrote && folder.getChildFile (sha256 + ".xml").replaceWithText (text, false, false, "\n");
+
+        report << "The songs' normalised texts: " << folder.getFullPathName() << (wrote ? "" : " (couldn't be written)") << "\n";
+
+        juce::StringArray shown;
+
+        for (const auto& difference : differences)
+        {
+            const auto split = difference.indexOf ("\", got \"");
+
+            if (split < 0)
+                continue;
+
+            for (const auto& sha256 : findFingerprints (difference.substring (split)))
+            {
+                if (shown.size() == 2 || shown.contains (sha256) || goldenText.contains (sha256) || kept.texts.count (sha256) == 0)
+                    continue;
+
+                report << "The song " << sha256 << " (" << difference.upToFirstOccurrenceOf (":", false, false)
+                       << "), which the golden file holds nowhere, its normalised text:\n"
+                       << kept.texts.at (sha256) << "\n";
+                shown.add (sha256);
+            }
+        }
+
+        if (shown.isEmpty())
+            report << "Each fingerprint of the differing lines listed is in the golden file: an order or a label differs.\n";
+
+        return report;
+    }
+
+    // checkProjectGolden() and checkGoldenText(): madeBy says what the golden file holds ("what Phazite saved"); the texts
+    // behind a golden file of fingerprints, where it is one.
     void checkGolden (const juce::String& relativePath, const juce::String& actualText, const juce::String& madeBy,
-                      const std::function<juce::StringArray (const juce::String&, const juce::String&)>& compareTexts)
+                      const std::function<juce::StringArray (const juce::String&, const juce::String&)>& compareTexts,
+                      const FingerprintTexts* texts = nullptr)
     {
         const auto shownPath = "tests/golden/" + relativePath;
         const auto goldenFile = getGoldenFolder().getChildFile (relativePath);
@@ -377,8 +441,8 @@ namespace
             actualFile.getParentDirectory().createDirectory().wasOk() && actualFile.replaceWithText (actualText, false, false, "\n");
 
         const auto exists = goldenFile.existsAsFile();
-        const auto differences =
-            exists ? compareTexts (goldenFile.loadFileAsString().removeCharacters ("\r"), actualText) : juce::StringArray();
+        const auto goldenText = exists ? goldenFile.loadFileAsString().removeCharacters ("\r") : juce::String();
+        const auto differences = exists ? compareTexts (goldenText, actualText) : juce::StringArray();
 
         if ((! exists || ! differences.isEmpty()) && isUpdatingGoldenFiles())
         {
@@ -413,6 +477,9 @@ namespace
         {
             report << "Phazite's output couldn't be written to " << actualFile.getFullPathName() << "\n";
         }
+
+        if (texts != nullptr && exists && ! differences.isEmpty())
+            report << describeTexts (relativePath, goldenText, differences, *texts);
 
         report << "If the change is intended: run the golden tests with PHAZITE_UPDATE_GOLDEN=1 and review git diff tests/golden.";
 
@@ -599,6 +666,24 @@ void checkGoldenText (const juce::String& relativePath, const juce::String& actu
     checkGolden (relativePath, actualText, "Phazite's output", compareTexts);
 }
 
+void checkGoldenText (const juce::String& relativePath, const juce::String& actualText,
+                      const std::function<juce::StringArray (const juce::String& expected, const juce::String& actual)>& compareTexts,
+                      const FingerprintTexts& texts)
+{
+    checkGolden (relativePath, actualText, "Phazite's output", compareTexts, &texts);
+}
+
+FingerprintTexts::FingerprintTexts()
+{
+    REQUIRE (keptTexts == nullptr);
+    keptTexts = this;
+}
+
+FingerprintTexts::~FingerprintTexts()
+{
+    keptTexts = nullptr;
+}
+
 //==============================================================================
 juce::StringArray findValuesNaming (const juce::XmlElement& xml, const juce::StringArray& names)
 {
@@ -642,18 +727,29 @@ TrackID addReturnWithBuiltInEffect (Song& song, TrackID sender, const char* type
 
 SongFingerprint takeSongFingerprint (const SongState& state, const juce::File& soundsFolder)
 {
-    // The sounds' folder as the song names a file there (WholeFile.h: writeSongPath(), "~/" and the rest under the home
-    // folder, a run's own temporary folder) made one word before the text is read, as normaliseProject() makes its full path.
+    // The sounds' folder as the song names a file in it (WholeFile.h: writeSongPath(): "~/" and the rest with "/" under the
+    // home folder; elsewhere, the full path in the system's own form, "\" on Windows: a temporary folder that isn't under the
+    // home folder as its path is spelt, such as one through a short name, C:\Users\RUNNER~1), made one word with its
+    // separator, "$SOUNDS/", before the text is read, as normaliseProject() makes the project folder's full path.
     juce::MemoryOutputStream out;
     writeProjectText (out, state);
     auto written = out.toString();
 
     if (soundsFolder != juce::File())
-        written = written.replace (writeSongPath (soundsFolder), "$SOUNDS");
+    {
+        const auto inFolder = writeSongPath (soundsFolder.getChildFile ("x"));
+        written = written.replace (inFolder.dropLastCharacters (1), "$SOUNDS/");
+    }
 
     const auto xml = juce::parseXML (written);
     REQUIRE (xml != nullptr);
     const auto text = toGoldenText (*normaliseProject (*xml, soundsFolder), "a song");
-    return { juce::SHA256 (text.toRawUTF8(), text.getNumBytesAsUTF8()).toHexString().substring (0, 16), text.getNumBytesAsUTF8() };
+    const SongFingerprint taken { juce::SHA256 (text.toRawUTF8(), text.getNumBytesAsUTF8()).toHexString().substring (0, 16),
+                                  text.getNumBytesAsUTF8() };
+
+    if (keptTexts != nullptr)
+        keptTexts->texts[taken.sha256] = text;
+
+    return taken;
 }
 } // namespace phazite::test

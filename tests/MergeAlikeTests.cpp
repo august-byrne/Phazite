@@ -776,6 +776,7 @@ TEST_CASE ("Merged as states: random lines that parted are merged both ways, aga
     const auto madeBefore = countMergesWithTreesMade();
     Reached reached;
     reached.soundsFolder = sounds.folder;
+    const FingerprintTexts texts; // what a pin that doesn't match shows
 
     for (int round = 0; round < randomRounds; ++round)
     {
@@ -827,8 +828,9 @@ TEST_CASE ("Merged as states: random lines that parted are merged both ways, aga
     CHECK (reached.notes.count ("moved on both sides") > 0);
 
     // And what they made, as the golden numbers pinned it.
-    checkGoldenText ("versions/merges.json", reached.writePinned(),
-                     [] (const juce::String& expected, const juce::String& actual) { return compareLines (expected, actual, 40); });
+    checkGoldenText (
+        "versions/merges.json", reached.writePinned(),
+        [] (const juce::String& expected, const juce::String& actual) { return compareLines (expected, actual, 40); }, texts);
 }
 
 TEST_CASE ("Merged as states: a plug-in's program and value set by hand changed on both lines clash in the devices' store, and "
