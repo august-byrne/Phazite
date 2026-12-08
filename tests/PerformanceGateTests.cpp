@@ -110,6 +110,7 @@
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 #include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/devices/DeviceGraph.h"
 #include "ui/devices/EqEditor.h"
 #include "ui/devices/SamplerEditor.h"
@@ -6203,6 +6204,13 @@ TEST_CASE ("Performance gate: the sampler's editor in Instrument mode asks for i
     // The view polls the loads' count and the path the sampler names at each tick of the displays
     // (SamplerInstrumentView::refresh()), and keeps its map as a picture (SamplerInstrumentView.cpp: Map). The largest
     // instrument too: 4,096 regions, every key at 32 velocity layers.
+    //
+    // Each tick here is the ticker's, for every display the editor shows (the editor itself, the mode's buttons, the
+    // envelopes, the filter, the LFO), so that their first look, which repaints them (and lights the mode the drop chose),
+    // comes before the picture the ticks at rest are compared with: left to the ticker's timer, a load done within its
+    // first tick's 33 ms (an instrument of a few files, in a release build) had them look first only after that picture.
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+
     struct Case
     {
         const char* name;
@@ -6229,7 +6237,7 @@ TEST_CASE ("Performance gate: the sampler's editor in Instrument mode asks for i
         const auto tick = [&]
         {
             phazite::getSession (s.context)->update();
-            editor.refresh();
+            ticker->tickNow();
         };
 
         REQUIRE (editor.dropFile (each.write (outside.folder)));

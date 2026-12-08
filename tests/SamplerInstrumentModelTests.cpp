@@ -164,6 +164,31 @@ struct WatchedLoads
     juce::WaitableEvent release { true };
 };
 
+// The first load to look for a load of its file to share held there, holding itself, until let go of; the others pass.
+struct HeldShares
+{
+    HeldShares()
+    {
+        phazite::setInstrumentShareHook (
+            [this] (const juce::File&)
+            {
+                if (arrived.fetch_add (1) == 0)
+                    release.wait (phazite::test::hangTimeout);
+            });
+    }
+
+    ~HeldShares()
+    {
+        letGo();
+        phazite::setInstrumentShareHook (nullptr);
+    }
+
+    void letGo() { release.signal(); }
+
+    std::atomic<int> arrived { 0 };
+    juce::WaitableEvent release { true };
+};
+
 // The bytes let-go instruments keep, for as long as this lives.
 struct KeptBytes
 {
@@ -954,6 +979,98 @@ TEST_CASE ("Reload pressed twice while the first reload still loads reads the in
     REQUIRE (phazite::test::runTimersUntil ([&] { return screen.getPlayed().getInstrument() != before; }));
     REQUIRE (phazite::test::runTimersUntil ([&] { return phazite::countInstrumentLoadsAlive() <= loadsBefore; }));
     CHECK (watched.countNamed ("low.wav") == 1);
+}
+
+TEST_CASE ("A Reload's load that looks for its file's load only after a later Reload's took it joins that one: nothing is read twice")
+{
+    // The order of CI's windows-release run (2026-12-08): the first Reload's job, holding its load as it looks for one to share,
+    // while the second Reload lets go of it and the second's job takes the file first.
+    Screen screen;
+    auto& song = screen.getSong();
+    const auto grand = writeGrand (screen.temp.folder);
+    REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, grand));
+    REQUIRE (screen.waitForInstrument().state == InstrumentInfo::State::loaded);
+    const auto* before = screen.getPlayed().getInstrument();
+    const auto loadsBefore = phazite::countInstrumentLoadsAlive();
+    const auto readBefore = phazite::countInstrumentFilesRead();
+
+    WatchedLoads watched;
+    HeldShares held;
+    phazite::reloadSamplerInstrument (song, screen.sampler);
+    REQUIRE (phazite::test::runTimersUntil ([&held] { return held.arrived.load() >= 1; })); // the first held, holding itself
+    phazite::reloadSamplerInstrument (song, screen.sampler);                                // which nothing else holds now
+    REQUIRE (phazite::test::runTimersUntil ([&watched] { return watched.countNamed ("Grand.sfz") >= 1; })); // the second's took it
+    held.letGo();
+
+    // The first's look over: its job gone (joined), or at its file's read (took the file past the second's).
+    REQUIRE (phazite::test::runTimersUntil (
+        [&] { return phazite::countInstrumentLoadsAlive() <= loadsBefore + 1 || watched.countNamed ("Grand.sfz") >= 2; }));
+    watched.letGo();
+
+    REQUIRE (phazite::test::runTimersUntil ([&] { return screen.getPlayed().getInstrument() != before; }));
+    REQUIRE (phazite::test::runTimersUntil ([&] { return phazite::countInstrumentLoadsAlive() <= loadsBefore; }));
+    CHECK (watched.countNamed ("Grand.sfz") == 1);
+    CHECK (watched.countNamed ("low.wav") == 1);
+    CHECK (phazite::countInstrumentFilesRead() == readBefore + 4);
+}
+
+TEST_CASE ("A load that finds a later load of its file done reads anew where the file changed since, for everything that names it")
+{
+    // A render's own load, held as it looks for one to share; meanwhile the session's later load of the same file lands, and
+    // then the file's text changes. Let go, the render's load reads the changed text, and the session takes what it read.
+    Screen screen;
+    auto& song = screen.getSong();
+    const auto grand = writeGrand (screen.temp.folder);
+    const auto other = phazite::createSong();
+    const auto otherSampler = phazite::test::setOwnInstrument (*other, phazite::ensureTracks (*other, 1)[0], Sampler::typeID);
+    REQUIRE (phazite::setSamplerInstrument (*other, otherSampler, grand));
+
+    HeldShares held;
+    auto loaded = false;
+    phazite::OwnInstrumentLoads own (*other);
+    own.whenLoaded ([&loaded] { loaded = true; });
+    const juce::ScopeGuard letGoBeforeTheLoadsEnd { [&held] { held.letGo(); } };            // a failed REQUIRE leaves no load held
+    REQUIRE (phazite::test::runTimersUntil ([&held] { return held.arrived.load() >= 1; })); // the render's, holding itself
+
+    REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, grand)); // begun later, and lands
+    REQUIRE (screen.waitForInstrument().state == InstrumentInfo::State::loaded);
+    REQUIRE (screen.getInfo().regions.size() == 3);
+
+    writeText (grand, "<region> sample=samples/low.wav pitch_keycenter=48\n"); // another size: changed, as the load checks
+    const auto readBefore = phazite::countInstrumentFilesRead();
+    held.letGo();
+    REQUIRE (phazite::test::runTimersUntil ([&loaded] { return loaded; }));
+
+    REQUIRE (phazite::countInstrumentFilesRead() == readBefore + 2); // the text, and the one recording it names now
+    CHECK (own.describeFailed().isEmpty());
+    REQUIRE (phazite::test::runTimersUntil ([&screen] { return screen.getInfo().regions.size() == 1; }));
+    CHECK (phazite::countInstrumentFilesRead() == readBefore + 2); // the session followed to it: nothing read again
+}
+
+TEST_CASE ("A load that finds a later load of its file failed reports that failure and reads nothing")
+{
+    Screen screen;
+    auto& song = screen.getSong();
+    const auto missing = screen.temp.folder.getChildFile ("Missing/Grand.sfz");
+    const auto other = phazite::createSong();
+    const auto otherSampler = phazite::test::setOwnInstrument (*other, phazite::ensureTracks (*other, 1)[0], Sampler::typeID);
+    REQUIRE (phazite::setSamplerInstrument (*other, otherSampler, missing));
+
+    HeldShares held;
+    auto loaded = false;
+    phazite::OwnInstrumentLoads own (*other);
+    own.whenLoaded ([&loaded] { loaded = true; });
+    const juce::ScopeGuard letGoBeforeTheLoadsEnd { [&held] { held.letGo(); } }; // a failed REQUIRE leaves no load held
+    REQUIRE (phazite::test::runTimersUntil ([&held] { return held.arrived.load() >= 1; }));
+
+    REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, missing)); // begun later, and fails
+    REQUIRE (screen.waitForInstrument().state == InstrumentInfo::State::failed);
+
+    const auto readBefore = phazite::countInstrumentFilesRead();
+    held.letGo();
+    REQUIRE (phazite::test::runTimersUntil ([&loaded] { return loaded; }));
+    CHECK (phazite::countInstrumentFilesRead() == readBefore);
+    CHECK (own.describeFailed().size() == 1);
 }
 
 TEST_CASE ("What a Reload reads anew replaces what was loaded once it lands, however large that was: a sampler made meanwhile plays")

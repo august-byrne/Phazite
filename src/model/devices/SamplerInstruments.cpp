@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <mutex>
@@ -87,7 +88,8 @@ struct SamplerInstruments::Load
         ~State();
 
         const juce::File file;
-        const bool fresh;                       // a Reload's: reads anew, joins none
+        const bool fresh;                       // a Reload's: reads anew, joins none begun before it
+        const std::uint64_t number;             // in the order loads begin (loadsBegun): of two, the later is the newer read
         std::atomic<bool> cancelled { false };  // let go of: it stops
         std::atomic<bool> abandoned { false };  // stopped by its jobs' going, never to end: what holds it begins anew
         std::atomic<bool> superseded { false }; // another load of its real path read it anew since (newer)
@@ -114,7 +116,7 @@ namespace
     using Load = SamplerInstruments::Load;
     using Region = devices::SamplerInstrument::Region;
 
-    std::atomic<std::uint64_t> filesRead { 0 }, loadsVersion { 0 };
+    std::atomic<std::uint64_t> filesRead { 0 }, loadsVersion { 0 }, loadsBegun { 0 };
     std::atomic<int> loadsAlive { 0 };
 
     constexpr int mostNamesListed = 100; // the files not found an info names
@@ -137,6 +139,21 @@ namespace
         const std::shared_lock held (hookLock);
 
         if (const auto& hook = getHook(); hook != nullptr)
+            hook (file);
+    }
+
+    // The tests' other hook (setInstrumentShareHook()), as the read hook is held.
+    std::function<void (const juce::File&)>& getShareHook()
+    {
+        static std::function<void (const juce::File&)> hook;
+        return hook;
+    }
+
+    void callShareHook (const juce::File& file)
+    {
+        const std::shared_lock held (hookLock);
+
+        if (const auto& hook = getShareHook(); hook != nullptr)
             hook (file);
     }
 
@@ -520,13 +537,16 @@ namespace
 
     // Where a load (self, on its job) shares one of its file's real path: none where it should read the files itself, which
     // makes it the one later loads share; else the load it joins, running or done (its files then checked unchanged on the
-    // way: areFilesUnchanged()). A Reload's reads anew, and so does one past a load that failed or will never end.
+    // way: areFilesUnchanged()). A Reload's reads anew, and so does one past a load that failed or will never end, unless
+    // the load it finds began after it: that one it joins, unless that will never end (and, done, as any done load).
     std::shared_ptr<Load> findShared (const Load::State& state, const std::weak_ptr<Load>& self)
     {
         const auto me = self.lock();
 
         if (me == nullptr)
             return nullptr;
+
+        callShareHook (state.file);
 
         std::error_code error;
         const auto real = std::filesystem::weakly_canonical (toPath (state.file), error);
@@ -538,7 +558,23 @@ namespace
             const std::scoped_lock held (registry.lock);
             const auto current = registry.byRealPath[key].lock();
 
-            if (! state.fresh && current != nullptr && current != me && ! current->state->abandoned.load()
+            // One begun after this one got here first (two loads' jobs run at once, and this one's turn came later): that
+            // is the newer read, which this one joins while it runs, a Reload's too, rather than superseding it. Else a
+            // Reload pressed again while the first one's load had yet to get here made the first one's, let go of
+            // meanwhile, supersede the second's as it went: what held the second then began a third, which read every file
+            // again. Done, it is joined as any done load is, its files checked unchanged since (below); failed, its failure
+            // is the later read.
+            if (current != nullptr && current != me && current->state->number > state.number && ! current->state->abandoned.load())
+            {
+                const auto* outcome = current->state->outcome.read();
+
+                if (outcome == nullptr || outcome->result == nullptr || ! succeeded (*outcome->result))
+                    return current;
+
+                done = current;
+            }
+
+            if (done == nullptr && ! state.fresh && current != nullptr && current != me && ! current->state->abandoned.load()
                 && ! current->state->superseded.load())
             {
                 const auto* outcome = current->state->outcome.read();
@@ -777,7 +813,8 @@ namespace
 
 SamplerInstruments::Load::State::State (juce::File f, bool isFresh)
     : file (std::move (f)),
-      fresh (isFresh)
+      fresh (isFresh),
+      number (++loadsBegun)
 {
     ++loadsAlive;
 }
@@ -1585,6 +1622,12 @@ void setInstrumentReadHook (std::function<void (const juce::File&)> hook)
 {
     const std::unique_lock held (hookLock); // waits for the calls under way
     getHook() = std::move (hook);
+}
+
+void setInstrumentShareHook (std::function<void (const juce::File&)> hook)
+{
+    const std::unique_lock held (hookLock); // waits for the calls under way
+    getShareHook() = std::move (hook);
 }
 
 std::uint64_t countInstrumentFilesRead() noexcept

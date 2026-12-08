@@ -325,6 +325,11 @@ private:
 // started (an SFZ file's text, a sound file), and how many loads are alive (begun and not yet freed, what they read with
 // them).
 void setInstrumentReadHook (std::function<void (const juce::File&)>);
+
+// For tests: what a load calls on its thread as it looks for a load of its file's real path to share or supersede, holding
+// itself (so that what let go of it meanwhile leaves it to this look), before it takes the registry of those loads; set and
+// held as the read hook is.
+void setInstrumentShareHook (std::function<void (const juce::File&)>);
 std::uint64_t countInstrumentFilesRead() noexcept;
 int countInstrumentLoadsAlive() noexcept;
 
