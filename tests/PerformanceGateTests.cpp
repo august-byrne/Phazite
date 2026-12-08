@@ -6254,6 +6254,9 @@ TEST_CASE ("Performance gate: the sampler's editor in Instrument mode asks for i
         if (each.map != nullptr)
             CHECK (view.getMap().getDescription() == juce::String (each.map));
 
+        // At rest once the load's job has ended and a tick has followed it: a view that asked as the load ended may ask once
+        // more (countInstrumentLoadJobs()).
+        REQUIRE (phazite::test::runTimersUntil ([] { return phazite::countInstrumentLoadJobs() == 0; }));
         tick();
         phazite::test::dispatchPendingMessages();
         window.paintEverything();

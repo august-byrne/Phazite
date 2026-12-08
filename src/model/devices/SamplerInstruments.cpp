@@ -125,7 +125,16 @@ namespace
     using Region = devices::SamplerInstrument::Region;
 
     std::atomic<std::uint64_t> filesRead { 0 }, loadsVersion { 0 }, loadsBegun { 0 };
-    std::atomic<int> loadsAlive { 0 };
+    std::atomic<int> loadsAlive { 0 }, loadJobsLeft { 0 };
+
+    // A load's job counted from its start until it has ended and what it held is gone, or until it was dropped unrun: held
+    // by the job itself (countInstrumentLoadJobs()).
+    struct LoadJobCount
+    {
+        LoadJobCount() noexcept { ++loadJobsLeft; }
+        ~LoadJobCount() { --loadJobsLeft; }
+        JUCE_DECLARE_NON_COPYABLE (LoadJobCount)
+    };
 
     constexpr int mostNamesListed = 100; // the files not found an info names
     constexpr int readPiece = 1 << 16;   // the samples read at once, between which a load looks whether it should stop
@@ -886,8 +895,8 @@ namespace
     {
         auto load = std::make_shared<Load> (file, fresh);
         ++loadsVersion;
-        jobs.add ([state = load->state, self = std::weak_ptr<Load> (load)] (const BackgroundJobs::ShouldStop& shouldStop)
-                  { runLoad (*state, self, &shouldStop); });
+        jobs.add ([state = load->state, self = std::weak_ptr<Load> (load), counted = std::make_shared<LoadJobCount>()] (
+                      const BackgroundJobs::ShouldStop& shouldStop) { runLoad (*state, self, &shouldStop); });
         return load;
     }
 
@@ -1991,6 +2000,11 @@ std::uint64_t countInstrumentFilesRead() noexcept
 int countInstrumentLoadsAlive() noexcept
 {
     return loadsAlive.load();
+}
+
+int countInstrumentLoadJobs() noexcept
+{
+    return loadJobsLeft.load();
 }
 
 void setKeptInstrumentBytes (std::int64_t bytes) noexcept

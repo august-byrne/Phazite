@@ -83,6 +83,14 @@ struct Screen
             }));
     }
 
+    // Waits until no load's job is left, and ticks once more: a view that asked as the load ended may have read the loads'
+    // version before the load's last move and the load after it, and so asks once more. At rest only after that.
+    void waitForLoadsToEnd()
+    {
+        REQUIRE (phazite::test::runTimersUntil ([] { return phazite::countInstrumentLoadJobs() == 0; }));
+        settle();
+    }
+
     phazite::test::TemporaryFolder temp; // the instruments, outside the project
     phazite::test::TestSong song;
     phazite::DeviceID sampler;
@@ -294,6 +302,7 @@ TEST_CASE ("A loaded instrument's map draws each region at its keys and velociti
     CHECK (colourAt (release.getCentre()) != colourAt ({ empty.x, release.getCentreY() }));
 
     // Drawn once, and not again at rest or as the editor shows what didn't change.
+    screen.waitForLoadsToEnd();
     const auto made = view.countMapsMade();
     const auto asked = view.countAsked();
     CHECK (made == 1);
@@ -938,6 +947,7 @@ TEST_CASE ("An instrument read from disk shows what it keeps in memory and reads
     CHECK_FALSE (view.getLeftOutButton().isVisible());
 
     // At rest the ticks ask nothing more.
+    screen.waitForLoadsToEnd();
     const auto asked = view.countAsked();
     screen.settle();
     screen.settle();

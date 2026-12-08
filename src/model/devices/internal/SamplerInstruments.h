@@ -371,6 +371,12 @@ void setInstrumentShareHook (std::function<void (const juce::File&)>);
 std::uint64_t countInstrumentFilesRead() noexcept;
 int countInstrumentLoadsAlive() noexcept;
 
+// For tests: how many loads' jobs wait or run, each counted until it has ended (the last move of
+// getInstrumentLoadsVersion() that is its own made) or was dropped unrun. A view that asked as a load ended may have read
+// the version before the load's last move and the load after it, and so asks once more at its next tick: a test that counts
+// what a view asks at rest waits for this to be 0 and for one tick more first.
+int countInstrumentLoadJobs() noexcept;
+
 // For tests: the bytes of let-go instruments kept (mostKeptInstrumentBytes until set; reset by giving it again).
 void setKeptInstrumentBytes (std::int64_t) noexcept;
 
