@@ -50,9 +50,9 @@ struct InstrumentDropPlace
     };
 
     Kind kind = Kind::track;
-    juce::String trackName; // the track's (none for a device's line)
-    bool takes = true;      // the model's answer
-    bool frozen = false;    // its track is frozen
+    juce::String trackName {}; // the track's (none for a device's line)
+    bool takes = true;         // the model's answer
+    bool frozen = false;       // its track is frozen
 };
 
 juce::String describeInstrumentDrop (const InstrumentDropPlace&);
