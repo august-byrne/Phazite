@@ -8,6 +8,7 @@
 #include "ControlMessages.h"
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
+#include "RealPaths.h"
 #include "SfzCheck.h"
 #include "SongCheck.h"
 #include "TestClips.h"
@@ -1790,16 +1791,17 @@ TEST_CASE ("Fuzz: an SFZ instrument's text is read into an instrument that holds
 namespace
 {
 // Watches what a load opens (setInstrumentReadHook()) for as long as it lives: a file outside the instrument's tree (its
-// folder and the two above it) is counted, as the load must never open one.
+// folder and the two above it) is counted, as the load must never open one. Both are compared as the file system spells
+// them (RealPaths.h).
 struct OpensWithin
 {
-    explicit OpensWithin (juce::File treeRoot)
-        : root (std::move (treeRoot))
+    explicit OpensWithin (const juce::File& treeRoot)
+        : root (phazite::test::asTheFileSystemSpells (treeRoot))
     {
         phazite::setInstrumentReadHook (
             [this] (const juce::File& file)
             {
-                if (! file.isAChildOf (root))
+                if (! phazite::test::asTheFileSystemSpells (file).isAChildOf (root))
                     ++outside;
             });
     }

@@ -1749,6 +1749,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/RandomEdits.h
         tests/RandomSongTests.cpp
         tests/ReadmePicture.cpp
+        tests/RealPaths.h
         tests/RealTimePlayback.h
         tests/RealtimeAuditTests.cpp
         tests/ReferenceApply.cpp

@@ -4,6 +4,7 @@
 // their starting values, keyswitches, the regions it leaves out and why, what it didn't read, its limits, and that it
 // reads in time linear in the text. Every instrument read is checked (SfzCheck.h). The texts are written for the tests.
 #include "PerformanceCounts.h"
+#include "RealPaths.h"
 #include "SfzCheck.h"
 #include "TestHelpers.h"
 #include "model/devices/Sfz.h"
@@ -1284,8 +1285,8 @@ TEST_CASE ("An instrument on disk is read with the files it includes from its ow
         REQUIRE (outside.getChildFile ("x.sfzh").replaceWithText ("<region> sample=Outside.wav\n"));
         REQUIRE (inside.getChildFile ("x.sfzh").replaceWithText ("<region> sample=Inside.wav\n"));
 
-        const auto linked =
-            phazite::test::linkFolder (deep.getChildFile ("Out"), outside) && phazite::test::linkFolder (deep.getChildFile ("In"), inside);
+        const auto linked = phazite::test::linkFolder (deep.getChildFile ("Out"), phazite::test::asTheFileSystemSpells (outside))
+                            && phazite::test::linkFolder (deep.getChildFile ("In"), phazite::test::asTheFileSystemSpells (inside));
 
         if (! linked)
         {
@@ -1360,13 +1361,14 @@ TEST_CASE ("An instrument on disk lists the files its text was read from, and it
     REQUIRE (folder.getChildFile ("a.sfzh").replaceWithText ("<region> sample=a.wav\n"));
     REQUIRE (folder.getChildFile ("b.sfzh").replaceWithText ("<region> sample=b.wav\n"));
 
-    // Each once, the main file first, where they lie.
+    // Each once, the main file first, where they lie (as the file system spells it: RealPaths.h).
     const auto read = sfz::readFile (folder.getChildFile ("Kit.sfz"));
+    const auto real = phazite::test::asTheFileSystemSpells (folder);
     REQUIRE (read.problem == sfz::Problem::none);
     REQUIRE (read.files.size() == 3);
-    CHECK (read.files[0] == folder.getChildFile ("Kit.sfz"));
-    CHECK (read.files[1] == folder.getChildFile ("a.sfzh"));
-    CHECK (read.files[2] == folder.getChildFile ("b.sfzh"));
+    CHECK (read.files[0] == real.getChildFile ("Kit.sfz"));
+    CHECK (read.files[1] == real.getChildFile ("a.sfzh"));
+    CHECK (read.files[2] == real.getChildFile ("b.sfzh"));
     CHECK (sfz::read ("<region> sample=a.wav", [] (const std::string&) { return std::nullopt; }).files.empty());
 
     // Asked to stop at its second include: it ends there, with nothing.
@@ -1380,12 +1382,14 @@ TEST_CASE ("An instrument on disk lists the files its text was read from, and it
 
 TEST_CASE ("A link on an instrument's way is read, never followed out of its tree: one that leads out and back in is refused")
 {
-    // The tree: Library. Library/Kit/Out leads out to Away, and Away/Back leads back in to Library/Samples.
+    // The tree: Library. Library/Kit/Out leads out to Away, and Away/Back leads back in to Library/Samples. Each link names
+    // its folder as the file system spells it (RealPaths.h), as a user's does: a link's target is judged by its names alone.
     phazite::test::TemporaryFolder temporary;
-    const auto library = temporary.folder.getChildFile ("Library");
+    const auto where = phazite::test::asTheFileSystemSpells (temporary.folder);
+    const auto library = where.getChildFile ("Library");
     const auto kit = library.getChildFile ("Drums/Kit");
     const auto samples = library.getChildFile ("Samples");
-    const auto away = temporary.folder.getChildFile ("Away");
+    const auto away = where.getChildFile ("Away");
     REQUIRE (kit.createDirectory());
     REQUIRE (samples.createDirectory());
     REQUIRE (away.createDirectory());

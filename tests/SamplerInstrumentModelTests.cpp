@@ -5,6 +5,7 @@
 // of; the sound files it names found by their names in any case, inside its folder, and those left out listed and told
 // once; a reload, which is no undo step; an instrument added on a track of its own; and what the window is told of it.
 #include "EnginePlayback.h"
+#include "RealPaths.h"
 #include "RenderHarness.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
@@ -217,11 +218,14 @@ struct WatchedLoads
 
     void letGo() { release.signal(); }
 
-    // How many of the files seen so far are in a folder (and its folders), or named so.
+    // How many of the files seen so far are in a folder (and its folders), or named so. A load names a file by where it
+    // lies, so both are compared as the file system spells them (RealPaths.h).
     int countIn (const juce::File& folder)
     {
+        const auto real = phazite::test::asTheFileSystemSpells (folder);
         const std::scoped_lock locked (lock);
-        return (int) std::count_if (seen.begin(), seen.end(), [&folder] (const juce::File& file) { return file.isAChildOf (folder); });
+        return (int) std::count_if (seen.begin(), seen.end(), [&real] (const juce::File& file)
+                                    { return phazite::test::asTheFileSystemSpells (file).isAChildOf (real); });
     }
 
     int countNamed (const juce::String& name)
