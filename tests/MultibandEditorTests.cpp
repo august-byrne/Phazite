@@ -433,11 +433,11 @@ TEST_CASE ("The multiband's curve: points drag, lines bend, points are added and
     // The point menu's shapes, and the curve menu's shapes to start from.
     curve.setPointType (1, (int) curves::PointType::stairs);
     CHECK (song.pointValue (Multiband::low, 1, curves::pointType) == doctest::Approx ((float) curves::PointType::stairs));
-    REQUIRE (curve.applyShape ("No Compression"));
+    REQUIRE (curve.applyShape ("noCompression"));
     CHECK (song.pointCount (Multiband::low) == doctest::Approx (2.0f));
     CHECK (song.pointValue (Multiband::low, 1, curves::pointY) == doctest::Approx (1.0f));
     CHECK (song.describeUndo() == juce::String ("Undo Change Curve"));
-    CHECK_FALSE (curve.applyShape ("No Such Shape"));
+    CHECK_FALSE (curve.applyShape ("noSuchShape"));
 }
 
 TEST_CASE ("In the dock, the multiband's curve's menu holds Freeze and Snap, its toolbar too narrow for their buttons")

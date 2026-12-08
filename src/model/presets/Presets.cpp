@@ -5,6 +5,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
+#include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
@@ -25,6 +26,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-presets.h>
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -40,6 +42,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::presets;
+
 namespace
 {
     namespace keys = schema::preset;
@@ -69,11 +73,6 @@ namespace
             properties->setProperty (key, value);
     }
 
-    juce::String toString (std::string_view text)
-    {
-        return juce::String (text.data(), text.size());
-    }
-
     //==============================================================================
     // The description of one of Phazite's own devices a value is, or nullptr (a plug-in, a container, a chain).
     const devices::DeviceInfo* findOwnInfo (const DeviceValue& device)
@@ -93,7 +92,8 @@ namespace
 
         std::array<char, 32> text {};
         const auto [end, error] = std::to_chars (text.data(), text.data() + text.size(), value);
-        return error == std::errc() ? juce::String (text.data(), (size_t) (end - text.data())).getDoubleValue() : (double) value;
+        return error == std::errc() ? toString (std::string_view (text.data(), (size_t) (end - text.data()))).getDoubleValue()
+                                    : (double) value;
     }
 
     // The plug-in a preset names (Schema.h: preset::plugin), which the plug-in host finds among those scanning found as a
@@ -1594,7 +1594,14 @@ juce::String getPluginPresetFolderName (const juce::String& pluginName)
 
 juce::String getPresetFolderName (const DeviceType& type)
 {
-    return type.isBuiltIn ? makeUsableFileName (type.name) : getPluginPresetFolderName (type.name);
+    if (! type.isBuiltIn)
+        return getPluginPresetFolderName (type.name);
+
+    // One of Phazite's own by its type (makeOwnType(): its identifier), never by the name a user reads, which the strings
+    // table may change.
+    const auto typeID = type.description.fileOrIdentifier.toStdString();
+    const auto* own = findOwnDevice (typeID);
+    return own != nullptr ? toString (own->presetFolder) : juce::String();
 }
 
 juce::String getPresetFolderName (const ProjectContext& context, DeviceID id)
@@ -1607,11 +1614,15 @@ juce::String getPresetFolderName (const ProjectContext& context, DeviceID id)
     if (isContainer (*song, id))
         return "Containers";
 
-    // As its type's in the device lists.
-    DeviceType type;
-    type.name = getDeviceName (*song, id);
-    type.isBuiltIn = ! isPlugin (*song, id);
-    return getPresetFolderName (type);
+    // As its type's in the device lists: one of Phazite's own by its type, a plug-in by its name.
+    if (! isPlugin (*song, id))
+    {
+        const auto* device = findDevice (*song, id);
+        const auto* own = device != nullptr ? findOwnInfo (*device) : nullptr;
+        return own != nullptr ? toString (own->presetFolder) : juce::String();
+    }
+
+    return getPluginPresetFolderName (getDeviceName (*song, id));
 }
 
 bool saveDevicePreset (const ProjectContext& context, DeviceID id, const juce::File& file)
@@ -1654,7 +1665,7 @@ namespace
         auto added = false;
 
         {
-            const UndoStep step (*song, "Add " + name);
+            const UndoStep step (*song, words::steps::addPreset (name));
 
             if (findKind (preset[keys::kind].toString()) == PresetKind::track)
             {
@@ -1690,7 +1701,7 @@ namespace
             return false;
 
         {
-            const UndoStep step (*song, "Load Preset " + file.getFileNameWithoutExtension());
+            const UndoStep step (*song, words::steps::loadPreset (file.getFileNameWithoutExtension()));
             loadInto (*song, id, *own, saved);
         }
 
@@ -1737,7 +1748,7 @@ bool loadPresetInto (ProjectContext& context, DeviceID id, const juce::File& fil
         return false;
 
     const auto saved = preset[keys::device];
-    const auto stepName = "Load Preset " + file.getFileNameWithoutExtension();
+    const juce::String stepName = words::steps::loadPreset (file.getFileNameWithoutExtension());
 
     if (own != nullptr)
     {

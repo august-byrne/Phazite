@@ -17,6 +17,7 @@
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/AreaClashes.h"
 
+#include <PhaziteText/model-arrangement.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -33,6 +34,8 @@
 // next values out by its rules, and sets them.
 namespace phazite
 {
+namespace words = ::phazite::text::model::arrangement;
+
 namespace
 {
     const auto minimumClipLength = BeatDuration::fromBeats (shortestClipBeats);
@@ -1290,7 +1293,7 @@ void setFadeCurve (Song& song, ClipID clip, bool fadeIn, FadeCurve curve)
 {
     if (const auto value = findAudioClip (song, clip))
     {
-        const UndoStep step (song, "Change Fade Shape");
+        const UndoStep step (song, words::steps::changeFadeShape);
         setClip (song, *value, withFadeCurve (*value, fadeIn, curve));
     }
 }
@@ -1315,7 +1318,7 @@ ClipID insertBarLongMidiClip (Song& song, TrackID track, BeatPosition start, Sel
 
 ClipID addMidiClipAt (Song& song, TrackID track, BeatPosition start, Selection* selection)
 {
-    const UndoStep step (song, "Add MIDI Clip");
+    const UndoStep step (song, words::steps::addMidiClip);
     return insertBarLongMidiClip (song, track, start, selection);
 }
 
@@ -1517,7 +1520,7 @@ void renameClips (Song& song, const std::vector<ClipID>& clips, const juce::Stri
     if (renamed.empty())
         return;
 
-    const UndoStep step (song, clips.size() > 1 ? "Rename Clips" : "Rename Clip");
+    const UndoStep step (song, words::steps::renameClip (clips.size()));
 
     for (const auto& clip : renamed)
     {

@@ -13,6 +13,8 @@
 #include "model/transport/internal/Playback.h"
 #include "model/versions/internal/AreaClashes.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-transport.h>
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
@@ -24,6 +26,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::transport;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // A kind of the map's entries, each beat within its description's range (SongText.h: keepDescribed()), as the readers keep
@@ -391,7 +396,7 @@ void setTempo (Song& song, double bpm)
     if (juce::approximatelyEqual (getTempo (song), rounded))
         return;
 
-    const UndoStep step (song, "Change Tempo");
+    const UndoStep step (song, words::steps::changeTempo);
     const PatternsKeepTheirSpeed keepPatterns (song); // unless they follow it
     setMap (song, withTempoChanged (getTempoMapValue (song), 0, [rounded] (TempoEntry& tempo) { tempo.bpm = rounded; }));
 }
@@ -439,7 +444,7 @@ void setTempoAt (Song& song, BeatPosition beat, double bpm)
     if (juce::approximatelyEqual (changes[(size_t) index].bpm, rounded))
         return;
 
-    const UndoStep step (song, "Change Tempo");
+    const UndoStep step (song, words::steps::changeTempo);
     setMap (song, withTempoChanged (getTempoMapValue (song), (size_t) index, [rounded] (TempoEntry& tempo) { tempo.bpm = rounded; }));
 }
 
@@ -454,7 +459,7 @@ int addTempoChange (Song& song, BeatPosition beat, std::optional<double> bpm)
     const auto changes = getTempoChanges (song);
     const auto index = findTempoAt (changes, at);
     const auto value = roundTempo (bpm.value_or (getTempoAt (song, at)));
-    const UndoStep step (song, "Add Tempo Change");
+    const UndoStep step (song, words::steps::addTempoChange);
     const auto map = getTempoMapValue (song);
 
     // A tempo already there takes the value.
@@ -496,7 +501,7 @@ int moveTempoChange (Song& song, int index, BeatPosition beat, double bpm)
 
     // Where its element would be read with its new beat (TempoMapValue.h: placeByBeat()): moved later, before any already at
     // its new beat; moved earlier, after them.
-    const UndoStep step (song, "Move Tempo Change");
+    const UndoStep step (song, words::steps::moveTempoChange);
     entry.beat = at;
     entry.bpm = rounded;
     size_t place = 0;
@@ -518,7 +523,7 @@ void setTempoCurve (Song& song, int index, float curve)
     if (juce::exactlyEqual (map.tempos[(size_t) index].curve, bounded))
         return;
 
-    const UndoStep step (song, "Change Tempo Ramp");
+    const UndoStep step (song, words::steps::changeTempoRamp);
     setMap (song, withTempoChanged (map, (size_t) index, [bounded] (TempoEntry& tempo) { tempo.curve = bounded; }));
 }
 
@@ -529,7 +534,7 @@ void deleteTempoChange (Song& song, int index)
     if (index <= 0 || index >= (int) map.tempos.size())
         return;
 
-    const UndoStep step (song, "Delete Tempo Change");
+    const UndoStep step (song, words::steps::deleteTempoChange);
     auto next = map;
     next.tempos = map.tempos.erase ((size_t) index);
     setMap (song, std::move (next));
@@ -543,7 +548,7 @@ void removeTempoChanges (Song& song)
         return;
 
     // The first alone, held all the way through.
-    const UndoStep step (song, "Remove Tempo Changes");
+    const UndoStep step (song, words::steps::removeTempoChanges);
     auto first = map.tempos.front();
     first.curve = tempoJump;
     auto next = map;
@@ -637,7 +642,7 @@ void setTimeSignature (Song& song, TimeSignature timeSignature)
     if (! isValid (timeSignature) || timeSignature == getTimeSignature (song))
         return;
 
-    const UndoStep step (song, "Change Time Signature");
+    const UndoStep step (song, words::steps::changeTimeSignature);
     const auto map = getTempoMapValue (song);
     auto first = map.signatures.front();
     first.numerator = timeSignature.numerator;
@@ -670,7 +675,7 @@ void setTimeSignatureChanges (Song& song, const std::vector<TimeSignatureChange>
         return;
 
     // The map's time signatures these, in their order.
-    const UndoStep step (song, "Change Time Signatures");
+    const UndoStep step (song, words::steps::changeTimeSignatures);
     auto signatures = immer::flex_vector<SignatureEntry>().transient();
 
     for (const auto& change : sorted)
@@ -687,43 +692,39 @@ void addTempoCommands (CommandRegistry& registry, Selection& selection)
     const auto undoTarget = undoTargetOf (selection);
 
     registry.add ({ .id = "transport.samplesFollowTempo",
-                    .name = "Samples Follow Tempo",
-                    .category = "Transport",
-                    .description = "Every sample in the song follows its tempo, stretched to stay in time when it changes, or keeps its "
-                                   "own speed again if all of them did.",
-                    .synonyms = { "stretch samples", "warp", "time stretch", "audio follows tempo", "sync to tempo" },
+                    .name = words::commands::transport::samplesFollowTempo::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::samplesFollowTempo::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::samplesFollowTempo::synonyms),
                     .perform = withSong (selection, toggleSamplesFollowTempo),
                     .isEnabled = hasSong,
                     .undoTarget = undoTarget,
                     .isTicked = ifSong (selection, doAllSamplesFollowTempo) });
 
     registry.add ({ .id = "transport.patternsFollowTempo",
-                    .name = "Patterns Follow Tempo",
-                    .category = "Transport",
-                    .description = "When the song's tempo changes, its patterns play faster or slower, their notes on their beats; off, "
-                                   "they keep their speed.",
-                    .synonyms = { "stretch patterns", "midi follows tempo", "notes follow tempo", "timebase" },
+                    .name = words::commands::transport::patternsFollowTempo::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::patternsFollowTempo::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::patternsFollowTempo::synonyms),
                     .perform = withSong (selection, togglePatternsFollowTempo),
                     .isEnabled = hasSong,
                     .undoTarget = undoTarget,
                     .isTicked = ifSong (selection, doPatternsFollowTempo) });
 
     registry.add ({ .id = "transport.addTempoChange",
-                    .name = "Add Tempo Change",
-                    .category = "Transport",
-                    .description = "Adds a tempo change where the playhead is, at the tempo there, and shows the tempo lane over the "
-                                   "tracks, where it can be dragged to another tempo and ramped.",
-                    .synonyms = { "tempo map", "tempo automation", "tempo track", "insert tempo", "bpm change", "accelerando", "ritardando",
-                                  "speed up", "slow down" },
+                    .name = words::commands::transport::addTempoChange::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::addTempoChange::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::addTempoChange::synonyms),
                     .perform = withSong (selection, addTempoChangeAtPlayhead),
                     .isEnabled = hasSong,
                     .undoTarget = undoTarget });
 
     registry.add ({ .id = "transport.removeTempoChanges",
-                    .name = "Remove Tempo Changes",
-                    .category = "Transport",
-                    .description = "Takes away the song's tempo changes, leaving its first tempo all the way through.",
-                    .synonyms = { "clear tempo map", "one tempo", "steady tempo", "delete tempo changes", "flatten tempo" },
+                    .name = words::commands::transport::removeTempoChanges::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::removeTempoChanges::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::removeTempoChanges::synonyms),
                     .perform = withSong (selection, removeTempoChanges),
                     .isEnabled = ifSong (selection, hasTempoChanges),
                     .undoTarget = undoTarget });

@@ -8,10 +8,15 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-pianoroll.h>
 #include <utility>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::pianoroll;
+namespace categories = ::phazite::text::model::commands::categories;
+
 std::vector<NoteData> PianoRoll::getPreview() const
 {
     if (! transformOpen)
@@ -308,10 +313,10 @@ void PianoRoll::addCommands (CommandRegistry& registry)
     const auto hasNotes = [this] { return ! getSelectedNoteRefs().empty(); };
 
     registry.add ({ .id = "note.selectAll",
-                    .name = "Select All Notes",
-                    .category = "Note",
-                    .description = "Selects every note of the clips in the piano roll.",
-                    .synonyms = { "all notes", "everything" },
+                    .name = words::commands::note::selectAll::name,
+                    .category = categories::note,
+                    .description = words::commands::note::selectAll::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::note::selectAll::synonyms),
                     .perform = [this] { selectAllNotes(); },
                     .isEnabled = [this] { return isActive() && ! getClips().empty(); },
                     .keyPriority = Command::notePriority });
@@ -319,10 +324,10 @@ void PianoRoll::addCommands (CommandRegistry& registry)
     // Escape, as in Live: after a drag and a transform, which take it first (keyPressed(), note.cancelTransform), and before the
     // Smart Tool.
     registry.add ({ .id = "note.deselectAll",
-                    .name = "Deselect All Notes",
-                    .category = "Note",
-                    .description = "Clears the piano roll's selection of notes.",
-                    .synonyms = { "select none", "clear selection", "unselect" },
+                    .name = words::commands::note::deselectAll::name,
+                    .category = categories::note,
+                    .description = words::commands::note::deselectAll::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::note::deselectAll::synonyms),
                     .perform = [this] { selectNotes ({}, false); },
                     .isEnabled = [this] { return isActive() && ! getSelectedNoteRefs().empty(); },
                     .keyPriority = Command::notePriority });
@@ -331,56 +336,37 @@ void PianoRoll::addCommands (CommandRegistry& registry)
     {
         Transform::Kind kind;
         const char* id;
-        const char* name;
-        const char* description;
+        text::Text name;
+        text::Text description;
         juce::StringArray synonyms;
     };
 
     for (const auto& command :
-         { TransformCommand { Transform::Kind::quantize,
-                              "note.quantizeSettings",
-                              "Quantize...",
-                              "Shows how quantizing would move the selected notes, with its strength and swing, before you apply it.",
-                              {} },
-           TransformCommand { Transform::Kind::legato,
-                              "note.legatoSettings",
-                              "Legato...",
-                              "Shows the selected notes lasting until the next ones start, with a gap you choose, before you apply it.",
-                              {} },
-           TransformCommand { Transform::Kind::chop,
-                              "note.chopSettings",
-                              "Chop...",
-                              "Shows the selected notes cut into pieces of the grid's length before you apply it.",
-                              {} },
-           TransformCommand { Transform::Kind::transpose,
-                              "note.transposeSettings",
-                              "Transpose...",
-                              "Shows the selected notes moved up or down, in semitones or steps of the key, before you apply it.",
-                              {} },
-           TransformCommand { Transform::Kind::strum,
-                              "note.strumSettings",
-                              "Strum...",
-                              "Shows the selected chords' notes starting one after another, as a guitar's strings sound, before you "
-                              "apply it.",
-                              { "guitar", "spread", "roll chord" } },
-           TransformCommand { Transform::Kind::humanize,
-                              "note.humanizeSettings",
-                              "Humanize...",
-                              "Shows the selected notes' timing and velocity varied a little, as a player's are, before you apply it.",
-                              { "random", "feel", "loose", "groove" } },
-           TransformCommand { Transform::Kind::arpeggiate,
-                              "note.arpeggiateSettings",
-                              "Arpeggiate...",
-                              "Shows the selected chords played a note at a time, a step of the grid apart, before you apply it.",
-                              { "arp", "broken chord", "arpeggio" } } })
+         { TransformCommand { Transform::Kind::quantize, "note.quantizeSettings", words::commands::note::quantizeSettings::name,
+                              words::commands::note::quantizeSettings::description, juce::StringArray {} },
+           TransformCommand { Transform::Kind::legato, "note.legatoSettings", words::commands::note::legatoSettings::name,
+                              words::commands::note::legatoSettings::description, juce::StringArray {} },
+           TransformCommand { Transform::Kind::chop, "note.chopSettings", words::commands::note::chopSettings::name,
+                              words::commands::note::chopSettings::description, juce::StringArray {} },
+           TransformCommand { Transform::Kind::transpose, "note.transposeSettings", words::commands::note::transposeSettings::name,
+                              words::commands::note::transposeSettings::description, juce::StringArray {} },
+           TransformCommand { Transform::Kind::strum, "note.strumSettings", words::commands::note::strumSettings::name,
+                              words::commands::note::strumSettings::description,
+                              phazite::splitSynonyms (words::commands::note::strumSettings::synonyms) },
+           TransformCommand { Transform::Kind::humanize, "note.humanizeSettings", words::commands::note::humanizeSettings::name,
+                              words::commands::note::humanizeSettings::description,
+                              phazite::splitSynonyms (words::commands::note::humanizeSettings::synonyms) },
+           TransformCommand { Transform::Kind::arpeggiate, "note.arpeggiateSettings", words::commands::note::arpeggiateSettings::name,
+                              words::commands::note::arpeggiateSettings::description,
+                              phazite::splitSynonyms (words::commands::note::arpeggiateSettings::synonyms) } })
     {
         const auto kind = command.kind;
-        auto synonyms = juce::StringArray { "transform", "preview", "midi tools" };
+        auto synonyms = phazite::splitSynonyms (words::commands::note::transforms::synonyms);
         synonyms.addArray (command.synonyms);
 
         registry.add ({ .id = command.id,
                         .name = command.name,
-                        .category = "Note",
+                        .category = categories::note,
                         .description = command.description,
                         .synonyms = synonyms,
                         .perform = [this, kind] { openTransform (kind); },
@@ -389,38 +375,38 @@ void PianoRoll::addCommands (CommandRegistry& registry)
     }
 
     registry.add ({ .id = "note.applyTransform",
-                    .name = "Apply Transform",
-                    .category = "Note",
-                    .description = "Makes the change the piano roll previews.",
-                    .synonyms = { "commit", "ok" },
+                    .name = words::commands::note::applyTransform::name,
+                    .category = categories::note,
+                    .description = words::commands::note::applyTransform::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::note::applyTransform::synonyms),
                     .perform = [this] { applyTransform(); },
                     .isEnabled = [this, hasNotes] { return transformOpen && hasNotes(); },
                     .keyPriority = Command::notePriority });
 
     registry.add ({ .id = "note.cancelTransform",
-                    .name = "Cancel Transform",
-                    .category = "Note",
-                    .description = "Closes the transform the piano roll previews, without changing the notes.",
-                    .synonyms = { "close", "discard" },
+                    .name = words::commands::note::cancelTransform::name,
+                    .category = categories::note,
+                    .description = words::commands::note::cancelTransform::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::note::cancelTransform::synonyms),
                     .perform = [this] { closeTransform(); },
                     .isEnabled = [this] { return transformOpen; },
                     .keyPriority = Command::notePriority + 1 }); // Escape: before Deselect All Notes
 
     // View settings: changing them isn't an edit of the song.
     registry.add ({ .id = "pianoRoll.drumMode",
-                    .name = "Drum Mode",
-                    .category = "Piano Roll",
-                    .description = "Shows the rows as drums, named after them, with notes as hits. Drum tracks start in it.",
-                    .synonyms = { "drums", "beats", "pads", "drum map" },
+                    .name = words::commands::pianoRoll::drumMode::name,
+                    .category = categories::pianoRoll,
+                    .description = words::commands::pianoRoll::drumMode::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::pianoRoll::drumMode::synonyms),
                     .perform = [this] { setDrumMode (! drumMode); },
                     .isEnabled = [this] { return getTrack().isValid(); },
                     .isTicked = [this] { return drumMode; } });
 
     registry.add ({ .id = "pianoRoll.ghostNotes",
-                    .name = "Ghost Notes",
-                    .category = "Piano Roll",
-                    .description = "Shows faintly the notes of other tracks' clips. Double-right-click one to edit its clip.",
-                    .synonyms = { "other tracks", "background notes", "ghost channels" },
+                    .name = words::commands::pianoRoll::ghostNotes::name,
+                    .category = categories::pianoRoll,
+                    .description = words::commands::pianoRoll::ghostNotes::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::pianoRoll::ghostNotes::synonyms),
                     .perform =
                         [this]
                     {
@@ -431,10 +417,10 @@ void PianoRoll::addCommands (CommandRegistry& registry)
                     .isTicked = [this] { return showGhostNotes; } });
 
     registry.add ({ .id = "pianoRoll.snapToKey",
-                    .name = "Snap to Key",
-                    .category = "Piano Roll",
-                    .description = "Places new notes, and notes dragged up or down, only on the track's key.",
-                    .synonyms = { "scale", "scale lock", "key lock", "in key" },
+                    .name = words::commands::pianoRoll::snapToKey::name,
+                    .category = categories::pianoRoll,
+                    .description = words::commands::pianoRoll::snapToKey::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::pianoRoll::snapToKey::synonyms),
                     .perform =
                         [this]
                     {
@@ -445,10 +431,10 @@ void PianoRoll::addCommands (CommandRegistry& registry)
                     .isTicked = [this] { return snapToKey && getKey().has_value(); } });
 
     registry.add ({ .id = "pianoRoll.keyForAllTracks",
-                    .name = "Use This Key on Every Track",
-                    .category = "Piano Roll",
-                    .description = "Gives every track the key of the track in the piano roll.",
-                    .synonyms = { "song key", "global key", "scale for all", "same key" },
+                    .name = words::commands::pianoRoll::keyForAllTracks::name,
+                    .category = categories::pianoRoll,
+                    .description = words::commands::pianoRoll::keyForAllTracks::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::pianoRoll::keyForAllTracks::synonyms),
                     .perform = [this] { useKeyOnEveryTrack (context, getKey()); },
                     .isEnabled = [this] { return getKey().has_value(); } });
 

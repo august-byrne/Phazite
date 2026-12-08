@@ -16,11 +16,14 @@
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongPieces.h"
 
+#include <PhaziteText/model-midi.h>
 #include <algorithm>
 #include <cmath>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::midi;
+
 namespace
 {
     // The song's links made the next value: their area's, in the step in progress, or outside the history while the song is
@@ -332,7 +335,7 @@ void MidiLinker::learn (MidiController controller)
     // follows the song's links at once, not at the next turn of the message loop, as it does for any other change of them:
     // PlaybackSession.h, followMidiLinks()), so that what the knob sends meanwhile turns the parameter, never the instrument.
     {
-        const UndoStep step (*song, "Link MIDI Controller");
+        const UndoStep step (*song, words::steps::linkMidiController);
         linkMidiController (*song, controller, parameter);
     }
 

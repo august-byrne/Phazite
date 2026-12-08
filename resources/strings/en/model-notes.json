@@ -1,0 +1,70 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "note": {
+      "legato": {
+        "name": "Legato",
+        "description": "Makes each selected note last until the next one starts, less the gap Legato... was given last.",
+        "synonyms": "connect, glue, smooth, length",
+        "gap": "Legato ({{length}} gap)"
+      },
+      "slide": {
+        "name": "Slide Note",
+        "description": "Makes the selected notes slide notes, which play nothing themselves but glide the notes sounding as they start to their pitch over their length, as an 808 glides; or plain notes again. Phazite's own instruments play them.",
+        "synonyms": "glide, 808, pitch slide, bend"
+      },
+      "portamento": {
+        "name": "Portamento",
+        "description": "Makes the selected notes glide in from the note played before each, or start on their own pitch again. Phazite's own instruments play the glide, over their Glide time.",
+        "synonyms": "porta, glide, legato, slide in"
+      },
+      "chop": {
+        "name": "Chop",
+        "description": "Cuts the selected notes into pieces a step of the grid long.",
+        "synonyms": "slice, cut, split, stutter"
+      },
+      "transposeUp": {
+        "name": "Transpose Up",
+        "description": "Moves the selected notes up a semitone.",
+        "synonyms": "pitch up, semitone, raise"
+      },
+      "transposeDown": {
+        "name": "Transpose Down",
+        "description": "Moves the selected notes down a semitone.",
+        "synonyms": "pitch down, semitone, lower"
+      },
+      "octaveUp": {
+        "name": "Octave Up",
+        "description": "Moves the selected notes up an octave.",
+        "synonyms": "transpose, pitch up, raise"
+      },
+      "octaveDown": {
+        "name": "Octave Down",
+        "description": "Moves the selected notes down an octave.",
+        "synonyms": "transpose, pitch down, lower"
+      },
+      "lengthen": {
+        "name": "Lengthen Notes",
+        "description": "Makes the selected notes a step of the grid longer.",
+        "synonyms": "longer, extend, length"
+      },
+      "shorten": {
+        "name": "Shorten Notes",
+        "description": "Makes the selected notes a step of the grid shorter.",
+        "synonyms": "shorter, length"
+      }
+    }
+  },
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "changeVelocity": "Change Velocity",
+    "setKey": "Set Key",
+    "turnKeyOff": "Turn Key Off",
+    "useThisKeyOnEveryTrack": "Use This Key on Every Track",
+    "moveNotes": "Move Notes",
+    "changeNoteLength": "Change Note Length",
+    "transposeNotes": "Transpose Notes",
+    "changeChannel": "Change Channel",
+    "deleteLane": "Delete {{lane}}"
+  }
+}

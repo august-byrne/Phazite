@@ -18,6 +18,10 @@
 //   much louder or quieter as at -60 dB under one that starts higher or lower (Lift's).
 #pragma once
 
+#include "devices/core/ParameterTexts.h"
+
+#include <PhaziteText/devices-curves.h>
+
 #include <array>
 #include <span>
 #include <string_view>
@@ -45,7 +49,25 @@ enum class PointType
     smoothStairs // the same, each step rounded
 };
 
-inline constexpr std::string_view pointTypeNames[] = { "Single Curve", "Double Curve", "Hold", "Stairs", "Smooth Stairs" };
+// What each type of line is called, and the name it is saved by in projects.
+inline constexpr std::string_view pointTypeNames[] = { text::devices::curves::pointTypes::singleCurve,
+                                                       text::devices::curves::pointTypes::doubleCurve,
+                                                       text::devices::curves::pointTypes::hold, text::devices::curves::pointTypes::stairs,
+                                                       text::devices::curves::pointTypes::smoothStairs };
+inline constexpr std::string_view pointTypeIDs[] = { "Single Curve", "Double Curve", "Hold", "Stairs", "Smooth Stairs" };
+
+// The names of the points' fields, in PointField's order, and of each point's parameters, from its number from 1: point p's
+// field f at p * pointFields + f ("Point 1 X").
+inline constexpr std::string_view pointFieldNames[] = { text::devices::curves::fields::x, text::devices::curves::fields::y,
+                                                        text::devices::curves::fields::tension, text::devices::curves::fields::type };
+static_assert (std::size (pointFieldNames) == pointFields);
+inline constexpr auto pointNames = makePartNames<maxPoints> (text::devices::curves::pointField_text, 1, pointFieldNames);
+
+// The name of a point's field's parameter, from the point's index from 0.
+constexpr std::string_view getPointName (int point, int field) noexcept
+{
+    return pointNames[(std::size_t) (point * (int) pointFields + field)].view();
+}
 
 // How many parameters a curve has, and where a point's field is among them.
 inline constexpr int parameterCount = 1 + maxPoints * pointFields;
@@ -106,15 +128,18 @@ constexpr Point makePoint (float across, float up) noexcept
 // above the axis's bottom and ends under its top.
 std::vector<Point> makeCompression (float thresholdDecibels, float ratio, float kneeDecibels = 0.0f);
 
-// The shapes a curve starts from, as Maximus's manual shows its curves, by name.
+// The shapes a curve starts from, as Maximus's manual shows its curves: each found by its ID ("gate40"), shown by its name
+// (the strings table's), and marked when it is a gate, which a menu groups under a header of their own.
 struct Shape
 {
+    std::string_view id;
     std::string_view name;
     std::vector<Point> points;
+    bool isGate = false;
 };
 
 const std::vector<Shape>& getShapes();
-const Shape* findShape (std::string_view name);
+const Shape* findShape (std::string_view id);
 
 // A curve's gains, for a compressor: how many decibels each level comes out louder (below 0, quieter), a table of them every
 // quarter of a decibel or so from -120 dB (under the axes' bottom, the gain just over it) to the axes' end. Made again only

@@ -8,17 +8,22 @@
 #include <iterator>
 #include <utility>
 
+#include <PhaziteText/units.h>
+
 namespace phazite
 {
+namespace units = ::phazite::text::units;
+
 namespace
 {
     constexpr auto beatLevel = GridSettings::beatLevel, barLevel = GridSettings::barLevel;
     constexpr double tiny = 1.0e-6; // in beats, for rounding errors
 
-    // The fixed grid sizes by name, from level 5 (GridSettings::minFixedLevel) to 13.
-    constexpr const char* fixedGridSteps[] = { "1/16 beat", "1/8 beat", "1/4 beat", "1/2 beat", "1 beat",
-                                               "1 bar",     "2 bars",   "4 bars",   "8 bars" };
-    static_assert (std::size (fixedGridSteps) == (size_t) (GridSettings::maxFixedLevel - GridSettings::minFixedLevel + 1));
+    // The fixed grid sizes by the names projects save them by (never shown: describeGridStep()), from level 5
+    // (GridSettings::minFixedLevel) to 13.
+    constexpr const char* fixedGridStepIDs[] = { "1/16 beat", "1/8 beat", "1/4 beat", "1/2 beat", "1 beat",
+                                                 "1 bar",     "2 bars",   "4 bars",   "8 bars" };
+    static_assert (std::size (fixedGridStepIDs) == (size_t) (GridSettings::maxFixedLevel - GridSettings::minFixedLevel + 1));
 
     int clampLevel (int level)
     {
@@ -92,13 +97,13 @@ GridSettings loadGridSettings (const SavedGrid& saved)
 juce::String getSavedGridStep (int fixedLevel)
 {
     const auto level = juce::jlimit (GridSettings::minFixedLevel, GridSettings::maxFixedLevel, fixedLevel);
-    return fixedGridSteps[(size_t) (level - GridSettings::minFixedLevel)];
+    return fixedGridStepIDs[(size_t) (level - GridSettings::minFixedLevel)];
 }
 
 std::optional<int> findFixedGridLevel (const juce::String& savedStep)
 {
-    for (size_t i = 0; i < std::size (fixedGridSteps); ++i)
-        if (savedStep == fixedGridSteps[i])
+    for (size_t i = 0; i < std::size (fixedGridStepIDs); ++i)
+        if (savedStep == fixedGridStepIDs[i])
             return GridSettings::minFixedLevel + (int) i;
 
     return std::nullopt;
@@ -182,16 +187,16 @@ juce::String describeGridStep (GridStep step)
     if (level < beatLevel)
     {
         const auto parts = (1 << (beatLevel - level)) * (step.triplets ? 3 : 2) / 2;
-        return "1/" + juce::String (parts) + " beat";
+        return units::beats::fraction (1, parts);
     }
 
     if (level == beatLevel)
-        return "Beat";
+        return units::beats::beat;
 
     if (level == barLevel)
-        return "Bar";
+        return units::beats::bar;
 
-    return juce::String (getBarsPerStep (level)) + " bars";
+    return units::beats::bars (getBarsPerStep (level));
 }
 
 void forEachGridLine (const Bars& bars, GridStep step, BeatRange range, const std::function<void (BeatPosition, GridLineType)>& callback)

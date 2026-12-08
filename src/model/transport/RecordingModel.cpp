@@ -14,11 +14,14 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-transport.h>
 #include <algorithm>
 #include <utility>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::transport;
+
 namespace
 {
     // The open song's recorder, which its session owns, or nullptr.
@@ -94,7 +97,7 @@ void setTrackInput (ProjectContext& context, TrackID id, const juce::String& inp
         || (inputID.isNotEmpty() && getInputChannels (inputID).empty()))
         return;
 
-    const UndoStep step (*song, "Change Input");
+    const UndoStep step (*song, words::steps::changeInput);
     setTrackFields (*song, id, [&inputID] (TrackValue& value) { value.input = inputID; });
 
     // The input chosen last comes first in the next track's list: remembered, not an undo step.
@@ -124,7 +127,7 @@ void setInputMonitoring (ProjectContext& context, TrackID id, InputMonitoring mo
     if (song == nullptr || ! canHoldInput (context, id) || ! canRecordAudio (context, id))
         return;
 
-    const UndoStep step (*song, "Change Input Monitoring");
+    const UndoStep step (*song, words::steps::changeInputMonitoring);
     const auto held = monitoring == InputMonitoring::always  ? TrackValue::Monitoring::always
                       : monitoring == InputMonitoring::never ? TrackValue::Monitoring::never
                                                              : TrackValue::Monitoring::whileArmed;
@@ -196,7 +199,7 @@ void setClipTake (ProjectContext& context, ClipID id, int take)
     if (song == nullptr || takes.count < 2 || take < 1 || take > takes.count || take == takes.playing)
         return;
 
-    const UndoStep step (*song, "Choose Take");
+    const UndoStep step (*song, words::steps::chooseTake);
     playTake (*song, id, take);
 }
 
@@ -352,7 +355,7 @@ TrackID addTrackForInput (ProjectContext& context, const juce::String& inputID)
     TrackID track;
 
     {
-        const UndoStep step (*song, "Add Audio Track");
+        const UndoStep step (*song, words::steps::addAudioTrack);
         auto& selection = getSelection (context);
         const auto selected = getSelectedTracks (selection);
         track = insertTrack (*song, selected.empty() ? TrackID() : selected.back(), &selection);

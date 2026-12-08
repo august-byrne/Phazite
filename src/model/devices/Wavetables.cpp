@@ -3,6 +3,7 @@
 #include "devices/wavetable/FactoryWavetables.h"
 #include "internal/DeviceFiles.h"
 #include "model/arrangement/internal/Import.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
@@ -189,7 +190,7 @@ juce::String getWavetableName (const Song& song, DeviceID id, int osc)
         return file.getFileNameWithoutExtension();
 
     const auto name = devices::getFactoryWavetableNames()[(size_t) getFactoryTable (*sounds, osc)];
-    return juce::String (name.data(), name.size());
+    return juce::String::fromUTF8 (name.data(), (int) name.size());
 }
 
 bool hasWavetableFile (const Song& song, DeviceID id, int osc)
@@ -256,14 +257,15 @@ void setFactoryWavetable (Song& song, DeviceID id, int osc, int index)
         || ! juce::isPositiveAndBelow (index, (int) names.size()))
         return;
 
-    const juce::String name (names[(size_t) index].data(), names[(size_t) index].size());
+    const auto name = juce::String::fromUTF8 (names[(size_t) index].data(), (int) names[(size_t) index].size());
 
     if (! hasWavetableFile (song, id, osc) && getWavetableName (song, id, osc) == name)
         return;
 
     const UndoStep step (song, getStepName (name, osc));
     setDeviceSound (song, id, schema::getOscillatorWavetableFile (osc), {});
-    setDeviceSound (song, id, schema::getOscillatorWavetable (osc), name);
+    const auto kept = devices::getFactoryWavetableIDs()[(size_t) index]; // the name projects keep it by
+    setDeviceSound (song, id, schema::getOscillatorWavetable (osc), phazite::toString (kept));
 }
 
 bool setWavetableFile (Song& song, DeviceID id, int osc, const juce::File& file)

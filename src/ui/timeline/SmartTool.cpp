@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SmartTool.h"
 
+#include <PhaziteText/ui-timeline.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::timeline;
+
 namespace
 {
     constexpr float minSplitHeight = 36.0f; // clips shorter than this don't select time from their upper half
@@ -13,24 +17,50 @@ juce::String getToolName (Tool tool)
     switch (tool)
     {
         case Tool::draw:
-            return "Draw";
+            return words::commands::tool::draw::tool;
         case Tool::paint:
-            return "Paint";
+            return words::commands::tool::paint::tool;
         case Tool::slice:
-            return "Slice";
+            return words::commands::tool::slice::tool;
         case Tool::slip:
-            return "Slip";
+            return words::commands::tool::slip::tool;
         case Tool::mute:
-            return "Mute";
+            return words::commands::tool::mute::tool;
         case Tool::erase:
-            return "Delete";
+            return words::commands::tool::deleteCommand::tool;
         case Tool::select:
-            return "Select";
+            return words::commands::tool::select::tool;
         case Tool::zoom:
-            return "Zoom";
+            return words::commands::tool::zoom::tool;
         case Tool::smart:
         default:
-            return "Smart Tool";
+            return words::commands::tool::smart::tool;
+    }
+}
+
+juce::String getToolCommandName (Tool tool)
+{
+    switch (tool)
+    {
+        case Tool::draw:
+            return words::commands::tool::draw::name;
+        case Tool::paint:
+            return words::commands::tool::paint::name;
+        case Tool::slice:
+            return words::commands::tool::slice::name;
+        case Tool::slip:
+            return words::commands::tool::slip::name;
+        case Tool::mute:
+            return words::commands::tool::mute::name;
+        case Tool::erase:
+            return words::commands::tool::deleteCommand::name;
+        case Tool::select:
+            return words::commands::tool::select::name;
+        case Tool::zoom:
+            return words::commands::tool::zoom::name;
+        case Tool::smart:
+        default:
+            return words::commands::tool::smart::name;
     }
 }
 
@@ -65,25 +95,24 @@ juce::String describeTool (Tool tool)
     switch (tool)
     {
         case Tool::draw:
-            return "Click to place a copy of the last clip you used; on a track with an instrument and no clip used yet, a new MIDI clip.";
+            return words::commands::tool::draw::description;
         case Tool::paint:
-            return "Drag to place copies of the last clip you used, one after another.";
+            return words::commands::tool::paint::description;
         case Tool::slice:
-            return "Click a clip to split it there. Hold Alt to split off the grid.";
+            return words::commands::tool::slice::description;
         case Tool::slip:
-            return "Drag a clip to move what is inside it, leaving the clip where it is.";
+            return words::commands::tool::slip::description;
         case Tool::mute:
-            return "Click a clip to mute or unmute it; drag to do it to several.";
+            return words::commands::tool::mute::description;
         case Tool::erase:
-            return "Click a clip to delete it; drag over clips to delete them all.";
+            return words::commands::tool::deleteCommand::description;
         case Tool::select:
-            return "Drag to select the clips in a rectangle; with Ctrl, add them to the selection.";
+            return words::commands::tool::select::description;
         case Tool::zoom:
-            return "Click to zoom in, Alt-click to zoom out, or drag across the time to zoom to.";
+            return words::commands::tool::zoom::description;
         case Tool::smart:
         default:
-            return "Where you drag a clip decides what happens: its edges trim it, its lower half moves it (Ctrl copies), and its "
-                   "upper half selects a time range. Audio clips also fade from their top corners, and crossfade where they meet.";
+            return words::commands::tool::smart::description;
     }
 }
 

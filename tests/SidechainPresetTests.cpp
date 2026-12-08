@@ -29,6 +29,7 @@
 #include "devices/wavetable/FactoryWavetables.h"
 #include "engine/nodes/LoudnessMeter.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/Devices.h"
@@ -56,7 +57,7 @@ constexpr int testBlockSize = 256;
 
 juce::String toString (std::string_view text)
 {
-    return juce::String (text.data(), text.size());
+    return phazite::toString (text);
 }
 
 juce::File getFactoryPresets()

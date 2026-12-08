@@ -1,0 +1,30 @@
+{
+  "name": "Delay",
+  "parameters": {
+    "sync": "Sync",
+    "note": "Note",
+    "time": "Time",
+    "link": "Link",
+    "noteRight": "Note Right",
+    "timeRight": "Time Right",
+    "feedback": "Feedback",
+    "pingPong": "Ping-Pong",
+    "character": "Character",
+    "modRate": "Mod Rate",
+    "modDepth": "Mod Depth",
+    "duck": "Duck",
+    "freeze": "Freeze",
+    "transition": "Transition",
+    "lowCut": "Low Cut",
+    "highCut": "High Cut",
+    "mix": "Mix"
+  },
+  "characters": {
+    "tape": "Tape",
+    "clean": "Clean"
+  },
+  "transitions": {
+    "repitch": "Repitch",
+    "fade": "Fade"
+  }
+}

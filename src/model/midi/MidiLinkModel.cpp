@@ -17,8 +17,14 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-midi.h>
+
 namespace phazite
 {
+namespace words = ::phazite::text::model::midi;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     MidiLinker* findLinker (const ProjectContext& context)
@@ -146,7 +152,7 @@ void removeMidiLink (const ParameterHandle& handle)
     if (const auto controller = getMidiLink (handle))
     {
         auto& song = *findSong (handle);
-        const UndoStep step (song, "Remove MIDI Link");
+        const UndoStep step (song, words::steps::removeMidiLink);
         unlinkMidiController (song, *controller);
     }
 }
@@ -155,7 +161,7 @@ void removeMidiLink (ProjectContext& context, MidiController controller)
 {
     if (auto* song = findSong (context); song != nullptr && findLinkedParameter (*song, controller).has_value())
     {
-        const UndoStep step (*song, "Remove MIDI Link");
+        const UndoStep step (*song, words::steps::removeMidiLink);
         unlinkMidiController (*song, controller);
     }
 }
@@ -182,22 +188,22 @@ void learnLastTouched (ProjectContext& context)
 juce::String describeLearnLastTouched (const ProjectContext& context)
 {
     if (isLearningMidi (context))
-        return "Cancel MIDI Learn";
+        return words::commands::midi::learnLastTouched::cancel;
 
     if (const auto parameter = getLastTouchedParameter (context))
-        return "MIDI Learn " + getParameterName (*findSong (context), *parameter);
+        return words::commands::midi::learnLastTouched::forParameter (getParameterName (*findSong (context), *parameter));
 
-    return "MIDI Learn Last Touched Parameter";
+    return words::commands::midi::learnLastTouched::name;
 }
 
 void addMidiLinkCommands (CommandRegistry& registry, ProjectContext& context)
 {
     // No undo target: learning changes nothing itself. The link is made, as its own step, when a controller comes.
     registry.add ({ .id = "midi.learnLastTouched",
-                    .name = "MIDI Learn Last Touched Parameter",
-                    .category = "MIDI",
-                    .description = "Links the next knob or fader moved on a MIDI controller to the parameter changed last.",
-                    .synonyms = { "map", "assign", "controller", "cc", "knob", "remote", "midi learn" },
+                    .name = words::commands::midi::learnLastTouched::name,
+                    .category = categories::midi,
+                    .description = words::commands::midi::learnLastTouched::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::midi::learnLastTouched::synonyms),
                     .perform = [&context] { learnLastTouched (context); },
                     .isEnabled = [&context] { return canLearnLastTouched (context); },
                     .currentName = [&context] { return describeLearnLastTouched (context); },

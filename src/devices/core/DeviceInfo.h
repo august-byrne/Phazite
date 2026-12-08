@@ -63,9 +63,9 @@ struct ParameterInfo
     std::optional<float> step {};
 
     // For Unit::choice: the name each choice is saved by in projects and presets (model/base/internal/Schema.h: VALUES), as
-    // many as there are choices, if not its text in choices: so that what editors show can change (or be translated)
-    // without changing what songs hold. Empty: the choices' own texts are their names. After what descriptions give in
-    // order.
+    // many as there are choices: so that what editors show can change (or be translated) without changing what songs hold.
+    // Every choice has them (isValid() holds it to that): a list of numbers or signs that reads the same in every language
+    // ("1", "2x") may be its own. After what descriptions give in order.
     std::span<const std::string_view> choiceIDs {};
 
     // How the knob's travel spreads the range. Every parameter in hertz whose range starts above 0 is logarithmic (isValid()
@@ -108,8 +108,8 @@ juce::NormalisableRange<float> getRange (const ParameterInfo&);
 // them.
 float constrain (const ParameterInfo&, float value);
 
-// For Unit::choice: the name a choice is saved by (choiceIDs, else its text), by its index from the minimum; empty for an
-// index that isn't one. And the index of the choice a name names, or nothing.
+// For Unit::choice: the name a choice is saved by (its choiceIDs), by its index from the minimum; empty for an index
+// that isn't one. And the index of the choice a name names, or nothing.
 std::string_view getChoiceName (const ParameterInfo&, int index);
 std::optional<int> findChoice (const ParameterInfo&, std::string_view name);
 
@@ -162,7 +162,10 @@ struct DeviceTraits
 struct DeviceInfo
 {
     std::string_view typeID; // saved in projects as the device's type
-    std::string_view name;   // what menus and the mixer call it, such as "Synth"
+    // The folder its presets are kept in, among Phazite's and the user's presets ("EQ": resources/presets/EQ), a literal of
+    // its own beside its name, so that changing (or translating) the name a user reads moves no preset.
+    std::string_view presetFolder {};
+    std::string_view name; // what menus and the mixer call it, such as "Synth"
     DeviceKind kind = DeviceKind::effect;
     // No default: CI's GCC builds refuse a description by name without it (-Wmissing-field-initializers, as an error), where
     // MSVC takes the first, instrument; tests/DeviceEditorTests.cpp checks that each of Phazite's own effects says another.

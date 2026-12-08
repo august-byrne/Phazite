@@ -5,6 +5,7 @@
 #include "GraphDot.h"
 #include "devices/reverb/ImpulseResponse.h"
 #include "devices/reverb/Reverb.h"
+#include "model/base/Utf8.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -593,7 +594,7 @@ public:
         const auto kind = Reverb::getMode (values);
         const auto isPlate = kind == Reverb::plate;
         const auto name = modes[(size_t) kind];
-        juce::String text (name.data(), name.size());
+        auto text = phazite::toString (name);
 
         // The Impulse space's: the sound file it plays, or the shape.
         if (kind == Reverb::impulse)
@@ -602,7 +603,7 @@ public:
             const auto shape = sources[(size_t) getSource()];
 
             if (getSource() != devices::impulse::Source::sound)
-                text << "  " << juce::String (shape.data(), shape.size());
+                text << "  " << phazite::toString (shape);
             else if (soundName.isNotEmpty())
                 text << "  " << soundName;
         }

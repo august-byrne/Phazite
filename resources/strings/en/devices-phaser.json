@@ -1,0 +1,21 @@
+{
+  "name": "Phaser",
+  "parameters": {
+    "notches": "Notches",
+    "frequency": "Frequency",
+    "depth": "Depth",
+    "sync": "Sync",
+    "division": "Division",
+    "rate": "Rate",
+    "shape": "Shape",
+    "feedback": "Feedback",
+    "spacing": "Spacing",
+    "stereo": "Stereo",
+    "safeBass": "Safe Bass",
+    "mix": "Mix"
+  },
+  "shapes": {
+    "sine": "Sine",
+    "triangle": "Triangle"
+  }
+}

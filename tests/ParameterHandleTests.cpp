@@ -19,6 +19,8 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <utility>
+
 namespace
 {
 // A reverb at the end of the song's first track; its ID.
@@ -110,6 +112,34 @@ TEST_CASE ("A parameter handle reads a value typed as its text writes it, in its
     CHECK (read (pan, "25R") == doctest::Approx (0.25f));
     CHECK (read (pan, "-50") == doctest::Approx (-0.5f));
     CHECK (read (pan, "Centre") == doctest::Approx (0.0f));
+
+    // Every ending the model's reader took before, in the forms a user types: with or without a space, in any case,
+    // signed. A decimal comma was never read, and isn't.
+    for (const auto* typed : { "-6dB", "-6 db", "-6 DB", " -6  Db " })
+    {
+        CAPTURE (typed);
+        CHECK (read (volume, typed) == doctest::Approx (phazite::decibelsToFaderPosition (-6.0f)));
+    }
+
+    for (const auto* typed : { "-inf", "-INF", "-infinity", "-Infinity", "-inf dB", "-INFINITY DB" })
+    {
+        CAPTURE (typed);
+        CHECK (read (volume, typed) == doctest::Approx (0.0f));
+    }
+
+    CHECK_FALSE (volume.readText ("-6,5 dB").has_value());
+
+    const std::pair<const char*, float> typedPans[] = {
+        { "30left", -0.3f }, { "30 l", -0.3f },     { "-30 LEFT", -0.3f }, { "+30 L", -0.3f }, { "30% Left", -0.3f }, { "30right", 0.3f },
+        { "30 r", 0.3f },    { "-30 RIGHT", 0.3f }, { "+30 R", 0.3f },     { "30 %r", 0.3f },  { "30%", 0.3f },       { "-30 %", -0.3f },
+        { "centre", 0.0f },  { "CENTER", 0.0f },    { "c", 0.0f },         { " C ", 0.0f },    { "0.3 Left", -0.3f },
+    };
+
+    for (const auto& [typed, value] : typedPans)
+    {
+        CAPTURE (typed);
+        CHECK (read (pan, typed) == doctest::Approx (value));
+    }
 
     // One of Phazite's devices': a choice by its name, any other as its text's number.
     const auto reverb = addReverb (*song);

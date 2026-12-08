@@ -1,0 +1,25 @@
+{
+  "filterModes": {
+    "lowPass": "Low Pass",
+    "highPass": "High Pass",
+    "bandPass": "Band Pass",
+    "notch": "Notch",
+    "combPlus": "Comb +",
+    "combMinus": "Comb -",
+    "vowel": "Vowel",
+    "phaser": "Phaser",
+    "sampleAndHold": "Sample & Hold"
+  },
+  "filterSlopes": {
+    "db12": "12 dB",
+    "db12_note": "Decibels per octave, as every filter type's Slope offers.",
+    "db24": "24 dB"
+  },
+  "noteValues": {
+    "bar1": "1 bar",
+    "bar1_note": "A note value of a song's bars, beside 1/4 (a quarter note), 1/8T (an eighth-note triplet) and 1/8D (a dotted eighth), which stay as they are.",
+    "bars2": "2 bars",
+    "bars4": "4 bars",
+    "bars8": "8 bars"
+  }
+}

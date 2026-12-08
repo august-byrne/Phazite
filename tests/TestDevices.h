@@ -31,7 +31,8 @@ inline constexpr devices::ParameterInfo testGainParameters[] = {
       .maximum = 1.0f,
       .defaultValue = 0.0f,
       .unit = devices::Unit::choice,
-      .choices = testGainModes },
+      .choices = testGainModes,
+      .choiceIDs = testGainModes },
 };
 
 // Scales the sound by its gain, upside down when inverted; 64 samples of latency and a 1.5 s tail, as if it had them.

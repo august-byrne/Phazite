@@ -1,0 +1,303 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "edit": {
+      "cut": {
+        "name": "Cut",
+        "description": "Copies the selected notes, time range or clips, with the automation under the clips, and deletes them, to paste elsewhere.",
+        "synonyms": "clipboard, move, take out"
+      },
+      "copy": {
+        "name": "Copy",
+        "description": "Copies the selected notes, time range or clips, with the automation under the clips, to paste elsewhere.",
+        "synonyms": "clipboard, copy notes, copy clips"
+      },
+      "paste": {
+        "name": "Paste",
+        "description": "Puts what was cut or copied at the playhead: notes into the clip the piano roll shows there, clips on the selected track, in place of what is there.",
+        "synonyms": "clipboard, insert, put"
+      },
+      "deleteCommand": {
+        "name": "Delete",
+        "description": "Deletes the selected notes, automation points, time range, sections, clips or tracks. A section goes with what is in it.",
+        "synonyms": "remove, erase"
+      },
+      "deleteAndCloseGap": {
+        "name": "Delete and Close Gap",
+        "description": "Deletes the selected time range or clips, and moves what comes after them back to close the gap.",
+        "synonyms": "ripple delete, shuffle, remove gap"
+      },
+      "duplicate": {
+        "name": "Duplicate",
+        "description": "Duplicates the selected notes, automation points, time range, sections or clips right after them, or the selected tracks, each below its original. A time range's copy replaces what it lands on, and the range moves to it.",
+        "synonyms": "copy, clone, repeat"
+      },
+      "duplicateAsAlias": {
+        "name": "Duplicate as Alias",
+        "description": "Duplicates the selected sections or clips right after them, as aliases: editing the notes of one edits them all. A section is copied with what is in it.",
+        "synonyms": "linked copy, ghost, pattern, clone, repeat section",
+        "sections": "Duplicate Section as Aliases"
+      },
+      "mute": {
+        "name": "Mute",
+        "description": "Silences the selected notes or clips, or unmutes them.",
+        "synonyms": "deactivate, disable, silence"
+      },
+      "split": {
+        "name": "Split",
+        "description": "Splits the clips in the selected time range at its edges, or the selected clips at the playhead.",
+        "synonyms": "cut, slice, divide, razor"
+      },
+      "insertTime": {
+        "name": "Insert Time",
+        "description": "Inserts empty time, as long as the selected time range, at its start, on every track. A section it falls inside gets longer.",
+        "synonyms": "insert silence, add bars, make room"
+      },
+      "removeTime": {
+        "name": "Remove Time",
+        "description": "Removes the selected time range from every track, and moves what comes after it back. Sections that reach into it get shorter.",
+        "synonyms": "delete time, remove bars, cut time"
+      },
+      "selectAll": {
+        "name": "Select All",
+        "description": "Selects every clip, or every track while tracks are selected.",
+        "synonyms": "everything"
+      },
+      "deselectAll": {
+        "name": "Deselect All",
+        "description": "Clears the selection.",
+        "synonyms": "select none, clear selection"
+      }
+    },
+    "section": {
+      "add": {
+        "name": "Add Section",
+        "description": "Adds an 8-bar section after the last one, or at the start of the song if it has none.",
+        "synonyms": "new section, part, arranger, marker"
+      },
+      "applyOutline": {
+        "name": "Apply Outline: {{outline}}",
+        "description": "Lays out the song's sections. {{about}} It replaces the sections there are; what is on the tracks stays where it is.",
+        "synonyms": "song outline, structure, template, arrangement, form"
+      }
+    },
+    "clip": {
+      "makeUnique": {
+        "name": "Make Unique",
+        "description": "Turns the selected aliases into separate clips, which can be edited on their own.",
+        "synonyms": "unlink, independent"
+      },
+      "reverse": {
+        "name": "Reverse",
+        "description": "Plays the selected audio clips backwards, or forwards again.",
+        "synonyms": "backwards, reverse audio, play backwards"
+      },
+      "followTempo": {
+        "name": "Follow Tempo",
+        "description": "Stretches the selected audio clips to follow the song's tempo, keeping their pitch, or plays them at their own speed again.",
+        "synonyms": "warp, stretch, time stretch, sync to tempo, tempo"
+      },
+      "normalize": {
+        "name": "Normalize",
+        "description": "Sets each selected audio clip's gain so that its loudest peak plays at {{peak}} dB. Their audio files don't change.",
+        "description_note": "{{peak}}: the level every clip's loudest peak is set to, in decibels, a whole number (\"-1\").",
+        "synonyms": "normalise, maximize, peak, level, louder, gain staging"
+      },
+      "fadeLinear": {
+        "name": "Linear Fades",
+        "description": "Fades in a straight line. For the selected audio clips."
+      },
+      "fadeConvex": {
+        "name": "Convex Fades",
+        "description": "Fades that change fast near silence and slow near full volume. For the selected audio clips."
+      },
+      "fadeConcave": {
+        "name": "Concave Fades",
+        "description": "Fades that change slowly near silence and fast near full volume. For the selected audio clips."
+      },
+      "fadeSCurve": {
+        "name": "S-Curve Fades",
+        "description": "Fades that start and end gently, like an S. For the selected audio clips."
+      },
+      "fadeShapes_note": "The four fade shapes' commands share these synonyms.",
+      "fadeShapes": {
+        "synonyms": "fade shape, fade curve, crossfade"
+      }
+    },
+    "track": {
+      "add": {
+        "name": "Add Track",
+        "description": "Adds an empty track below the selected one, or at the bottom.",
+        "synonyms": "new track, insert track, create"
+      },
+      "addFolder": {
+        "name": "Add Folder",
+        "description": "Adds an empty folder below the selected track, or at the bottom.",
+        "synonyms": "new folder, group, bus"
+      },
+      "groupIntoFolder": {
+        "name": "Group into Folder",
+        "description": "Puts the selected tracks into a new folder. A folder becomes a bus when it holds an effect.",
+        "synonyms": "group, folder, bus, submix"
+      },
+      "ungroup": {
+        "name": "Ungroup Folder",
+        "description": "Takes the tracks out of the selected folders, and deletes the folders.",
+        "synonyms": "remove folder, ungroup, unfolder"
+      },
+      "collapse": {
+        "name": "Collapse Track",
+        "description": "Makes the selected tracks thin rows that show only their names, or full height again. A collapsed folder hides its tracks.",
+        "synonyms": "fold, unfold, expand, hide, minimize, folder"
+      },
+      "collapseAll": {
+        "name": "Collapse All",
+        "description": "Makes every track, folder and automation lane a thin row, or, when they all are, shows them all at full height again.",
+        "synonyms": "fold all, unfold all, expand all, collapse everything, minimize all",
+        "expand": "Expand All"
+      },
+      "pin": {
+        "name": "Pin Track",
+        "description": "Keeps the selected tracks in view at the top of the playlist while the others scroll.",
+        "synonyms": "stick, keep visible, unpin"
+      },
+      "selectPrevious": {
+        "name": "Select Track Above",
+        "description": "Selects the track above the selected one.",
+        "synonyms": "previous track, up"
+      },
+      "selectNext": {
+        "name": "Select Track Below",
+        "description": "Selects the track below the selected one.",
+        "synonyms": "next track, down"
+      },
+      "moveUp": {
+        "name": "Move Track Up",
+        "description": "Moves the selected tracks up one place.",
+        "synonyms": "reorder, raise"
+      },
+      "moveDown": {
+        "name": "Move Track Down",
+        "description": "Moves the selected tracks down one place.",
+        "synonyms": "reorder, lower"
+      },
+      "mute": {
+        "name": "Mute Track",
+        "description": "Silences the selected tracks, or unmutes them.",
+        "synonyms": "silence, unmute"
+      },
+      "solo": {
+        "name": "Solo Track",
+        "description": "Plays only the selected tracks and any others that are soloed, or ends their solo.",
+        "synonyms": "isolate, unsolo"
+      }
+    }
+  },
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "quantizeAudio": "Quantize Audio",
+    "changeFadeShape": "Change Fade Shape",
+    "addMidiClip": "Add MIDI Clip",
+    "renameClip_one": "Rename Clip",
+    "renameClip_other": "Rename Clips",
+    "addFile_one": "Add File",
+    "addFile_other": "Add Files",
+    "addSection": "Add Section",
+    "renameSection": "Rename Section",
+    "changeSectionColor": "Change Section Color",
+    "moveSection": "Move Section",
+    "copySectionAsAliases": "Copy Section as Aliases",
+    "copySection": "Copy Section",
+    "resizeSection": "Resize Section",
+    "renameTrack": "Rename Track",
+    "addFolder": "Add Folder",
+    "addTrack": "Add Track",
+    "changeTrackColor_one": "Change Track Color",
+    "changeTrackColor_other": "Change Track Colors",
+    "moveTrack_one": "Move Track",
+    "moveTrack_other": "Move Tracks",
+    "changeClipGain": "Change Clip Gain",
+    "normalizeClip": "Normalize Clip",
+    "normalize": "Normalize",
+    "changeClipPitch": "Change Clip Pitch",
+    "reverseClip": "Reverse Clip",
+    "playClipForwards": "Play Clip Forwards",
+    "followTempo": "Follow Tempo",
+    "stopFollowingTempo": "Stop Following Tempo",
+    "changeClipTempo": "Change Clip Tempo",
+    "addWarpMarker": "Add Warp Marker",
+    "moveWarpMarker": "Move Warp Marker",
+    "removeWarpMarker": "Remove Warp Marker",
+    "removeWarpMarkers": "Remove Warp Markers",
+    "moveClips": "Move Clips",
+    "changeClipLength": "Change Clip Length"
+  },
+  "selection_note": "What Cut, Copy, Delete and Duplicate are called as their menus and undo steps say, by what is selected: the plural's {{count}} is how many.",
+  "selection": {
+    "cut": {
+      "plain": "Cut",
+      "range": "Cut Range",
+      "notes_one": "Cut Note",
+      "notes_other": "Cut {{count}} Notes",
+      "points_one": "Cut Automation Point",
+      "points_other": "Cut {{count}} Automation Points",
+      "sections_one": "Cut Section",
+      "sections_other": "Cut {{count}} Sections",
+      "clips_one": "Cut Clip",
+      "clips_other": "Cut {{count}} Clips",
+      "tracks_one": "Cut Track",
+      "tracks_other": "Cut {{count}} Tracks"
+    },
+    "copy": {
+      "plain": "Copy",
+      "range": "Copy Range",
+      "notes_one": "Copy Note",
+      "notes_other": "Copy {{count}} Notes",
+      "points_one": "Copy Automation Point",
+      "points_other": "Copy {{count}} Automation Points",
+      "sections_one": "Copy Section",
+      "sections_other": "Copy {{count}} Sections",
+      "clips_one": "Copy Clip",
+      "clips_other": "Copy {{count}} Clips",
+      "tracks_one": "Copy Track",
+      "tracks_other": "Copy {{count}} Tracks"
+    },
+    "remove": {
+      "plain": "Delete",
+      "range": "Delete Range",
+      "notes_one": "Delete Note",
+      "notes_other": "Delete {{count}} Notes",
+      "points_one": "Delete Automation Point",
+      "points_other": "Delete {{count}} Automation Points",
+      "sections_one": "Delete Section",
+      "sections_other": "Delete {{count}} Sections",
+      "clips_one": "Delete Clip",
+      "clips_other": "Delete {{count}} Clips",
+      "tracks_one": "Delete Track",
+      "tracks_other": "Delete {{count}} Tracks"
+    },
+    "duplicate": {
+      "plain": "Duplicate",
+      "range": "Duplicate Range",
+      "notes_one": "Duplicate Note",
+      "notes_other": "Duplicate {{count}} Notes",
+      "points_one": "Duplicate Automation Point",
+      "points_other": "Duplicate {{count}} Automation Points",
+      "sections_one": "Duplicate Section",
+      "sections_other": "Duplicate {{count}} Sections",
+      "clips_one": "Duplicate Clip",
+      "clips_other": "Duplicate {{count}} Clips",
+      "tracks_one": "Duplicate Track",
+      "tracks_other": "Duplicate {{count}} Tracks"
+    }
+  },
+  "paste_note": "What Paste is called as its menu and undo step say, by what the clipboard holds.",
+  "paste": {
+    "plain": "Paste",
+    "range": "Paste Range",
+    "notes_one": "Paste Note",
+    "notes_other": "Paste {{count}} Notes",
+    "clips_one": "Paste Clip",
+    "clips_other": "Paste {{count}} Clips"
+  }
+}

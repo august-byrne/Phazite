@@ -4,10 +4,13 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr std::array<Panel, 4> allPanels { Panel::left, Panel::song, Panel::editor, Panel::inspector };
@@ -72,14 +75,14 @@ juce::String getPanelName (Panel panel)
     switch (panel)
     {
         case Panel::left:
-            return "Left Panel";
+            return words::panels::names::left;
         case Panel::song:
-            return "Upper Panel"; // by default the playlist and the mixer (Panels.h: ViewPlaces)
+            return words::panels::names::song; // by default the playlist and the mixer (Panels.h: ViewPlaces)
         case Panel::editor:
-            return "Lower Panel"; // by default the selected clip's editor and the selected track's devices
+            return words::panels::names::editor; // by default the selected clip's editor and the selected track's devices
         case Panel::inspector:
         default:
-            return "Inspector";
+            return words::panels::names::inspector;
     }
 }
 
@@ -88,14 +91,14 @@ juce::String describePanel (Panel panel)
     switch (panel)
     {
         case Panel::left:
-            return "the left panel";
+            return words::panels::inSentence::left;
         case Panel::song:
-            return "the upper panel";
+            return words::panels::inSentence::song;
         case Panel::editor:
-            return "the lower panel";
+            return words::panels::inSentence::editor;
         case Panel::inspector:
         default:
-            return "the inspector";
+            return words::panels::inSentence::inspector;
     }
 }
 
@@ -344,17 +347,18 @@ bool PanelLayout::showsSamePanels (const PanelLayout& other) const noexcept
 
 juce::String PanelLayout::getToggleName (Panel panel) const
 {
-    return (takesRoom (panel) ? "Hide the " : "Show the ") + getPanelName (panel);
+    const auto name = getPanelName (panel);
+    return takesRoom (panel) ? words::commands::view::panels::hide (name) : words::commands::view::panels::show (name);
 }
 
 juce::String PanelLayout::getMaximizeName (Panel panel) const
 {
-    return isMaximized (panel) ? juce::String ("Restore the Panels") : juce::String();
+    return isMaximized (panel) ? juce::String (words::commands::view::panels::restore) : juce::String();
 }
 
 juce::String PanelLayout::getMaximizeInUseName() const
 {
-    return maximized.has_value() ? juce::String ("Restore the Panels") : juce::String();
+    return maximized.has_value() ? juce::String (words::commands::view::panels::restore) : juce::String();
 }
 
 juce::String PanelLayout::toText() const

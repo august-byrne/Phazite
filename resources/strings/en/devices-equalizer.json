@@ -1,0 +1,46 @@
+{
+  "name": "EQ",
+  "parameters": {
+    "output": "Output",
+    "phase": "Phase",
+    "mix": "Mix"
+  },
+  "bandTypes": {
+    "lowCut": "Low Cut",
+    "lowShelf": "Low Shelf",
+    "bell": "Bell",
+    "notch": "Notch",
+    "highShelf": "High Shelf",
+    "highCut": "High Cut"
+  },
+  "slopes": {
+    "dbOct12": "12 dB/oct",
+    "dbOct24": "24 dB/oct",
+    "dbOct36": "36 dB/oct",
+    "dbOct48": "48 dB/oct"
+  },
+  "placements": {
+    "stereo": "Stereo",
+    "mid": "Mid",
+    "side": "Side",
+    "left": "Left",
+    "right": "Right"
+  },
+  "phases": {
+    "minimum": "Minimum",
+    "linear": "Linear"
+  },
+  "bandField": "Band {{number}} {{field}}",
+  "bandField_note": "A band's parameter: its number from 1 and the field's name, below.",
+  "fields": {
+    "on": "On",
+    "type": "Type",
+    "frequency": "Frequency",
+    "gain": "Gain",
+    "q": "Q",
+    "slope": "Slope",
+    "placement": "Placement",
+    "dynamic": "Dynamic",
+    "threshold": "Threshold"
+  }
+}

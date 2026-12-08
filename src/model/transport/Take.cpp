@@ -27,8 +27,12 @@
 #include <utility>
 #include <vector>
 
+#include <PhaziteText/units.h>
+
 namespace phazite
 {
+namespace units = ::phazite::text::units;
+
 namespace
 {
     // What an input's buffer holds before the writing thread writes it, in seconds: room for the thread to fall far behind.
@@ -71,7 +75,7 @@ namespace
     // So long, as the user reads it: "2.0 s", or "350 ms" under a second.
     juce::String describeDuration (double seconds)
     {
-        return seconds < 0.95 ? juce::String (juce::roundToInt (seconds * 1000.0)) + " ms" : juce::String (seconds, 1) + " s";
+        return seconds < 0.95 ? units::milliseconds (juce::roundToInt (seconds * 1000.0)) : units::seconds (juce::String (seconds, 1));
     }
 
     // "A", "A and B", "A, B and C".

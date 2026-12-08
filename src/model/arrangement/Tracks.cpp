@@ -22,6 +22,8 @@
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongMerge.h"
 
+#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/model-commands.h>
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
@@ -33,6 +35,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::arrangement;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // A track's index in its folder's list (the top list for none), -1 for one the song hasn't; with a track of the list left
@@ -1310,13 +1315,13 @@ void renameTrack (Song& song, TrackID track, const juce::String& name)
     if (! held.has_value() || held->isMaster() || trimmed == held->getOwnName())
         return;
 
-    const UndoStep step (song, "Rename Track");
+    const UndoStep step (song, words::steps::renameTrack);
     setTrackFields (song, track, [&trimmed] (TrackValue& value) { value.name = trimmed; });
 }
 
 TrackID addTrackAtEnd (Song& song, bool folder, Selection* selection)
 {
-    const UndoStep step (song, folder ? "Add Folder" : "Add Track");
+    const UndoStep step (song, folder ? words::steps::addFolder : words::steps::addTrack);
 
     if (folder)
         return insertFolder (song, {}, selection);
@@ -1329,7 +1334,7 @@ void setTrackColours (Song& song, const std::vector<TrackID>& tracks, juce::Colo
     if (tracks.empty())
         return;
 
-    const UndoStep step (song, tracks.size() > 1 ? "Change Track Colors" : "Change Track Color");
+    const UndoStep step (song, words::steps::changeTrackColor (tracks.size()));
 
     for (const auto track : tracks)
         setTrackColour (song, track, colour);
@@ -1340,7 +1345,7 @@ void moveTracksAfter (Song& song, const std::vector<TrackID>& moving, TrackID pr
     if (moving.empty())
         return;
 
-    const UndoStep step (song, moving.size() > 1 ? "Move Tracks" : "Move Track");
+    const UndoStep step (song, words::steps::moveTrack (moving.size()));
 
     for (const auto track : moving)
     {
@@ -1363,7 +1368,7 @@ void moveTracksTo (Song& song, const std::vector<TrackID>& tracks, TrackID targe
     if (! place.has_value())
         return;
 
-    const UndoStep step (song, moving.size() > 1 ? "Move Tracks" : "Move Track");
+    const UndoStep step (song, words::steps::moveTrack (moving.size()));
 
     // Each goes before the same track, which doesn't move, so that they keep their order; else each after the list's last
     // track (into a folder: after its last element).
@@ -1917,39 +1922,39 @@ void addTrackCommands (CommandRegistry& registry, Selection& selection)
     const auto hasSong = [&selection] { return selection.getSong() != nullptr; };
 
     registry.add ({ .id = "track.add",
-                    .name = "Add Track",
-                    .category = "Track",
-                    .description = "Adds an empty track below the selected one, or at the bottom.",
-                    .synonyms = { "new track", "insert track", "create" },
+                    .name = words::commands::track::add::name,
+                    .category = categories::track,
+                    .description = words::commands::track::add::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::add::synonyms),
                     .perform = [&selection] { insertTrackAfterSelection (selection); },
                     .isEnabled = hasSong,
                     .undoTarget = undoTarget });
 
     // Folders.
     registry.add ({ .id = "track.addFolder",
-                    .name = "Add Folder",
-                    .category = "Track",
-                    .description = "Adds an empty folder below the selected track, or at the bottom.",
-                    .synonyms = { "new folder", "group", "bus" },
+                    .name = words::commands::track::addFolder::name,
+                    .category = categories::track,
+                    .description = words::commands::track::addFolder::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::addFolder::synonyms),
                     .perform = [&selection] { insertFolderAfterSelection (selection); },
                     .isEnabled = hasSong,
                     .undoTarget = undoTarget });
 
     registry.add ({ .id = "track.groupIntoFolder",
-                    .name = "Group into Folder",
-                    .category = "Track",
-                    .description = "Puts the selected tracks into a new folder. A folder becomes a bus when it holds an effect.",
-                    .synonyms = { "group", "folder", "bus", "submix" },
+                    .name = words::commands::track::groupIntoFolder::name,
+                    .category = categories::track,
+                    .description = words::commands::track::groupIntoFolder::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::groupIntoFolder::synonyms),
                     .perform = withSong (selection, [&selection] (Song& song)
                                          { groupIntoFolder (song, getSelectedOutermostTracks (selection), &selection); }),
                     .isEnabled = [&selection] { return hasSelectedTracks (selection); },
                     .undoTarget = undoTarget });
 
     registry.add ({ .id = "track.ungroup",
-                    .name = "Ungroup Folder",
-                    .category = "Track",
-                    .description = "Takes the tracks out of the selected folders, and deletes the folders.",
-                    .synonyms = { "remove folder", "ungroup", "unfolder" },
+                    .name = words::commands::track::ungroup::name,
+                    .category = categories::track,
+                    .description = words::commands::track::ungroup::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::ungroup::synonyms),
                     .perform = withSong (selection, [&selection] (Song& song) { ungroupFolders (song, getSelectedFolders (selection)); }),
                     .isEnabled = [&selection] { return hasSelectedFolders (selection); },
                     .undoTarget = undoTarget });
@@ -1957,74 +1962,73 @@ void addTrackCommands (CommandRegistry& registry, Selection& selection)
     // Collapsing and pinning change the view, so they aren't undo steps.
     registry.add (
         { .id = "track.collapse",
-          .name = "Collapse Track",
-          .category = "Track",
-          .description = "Makes the selected tracks thin rows that show only their names, or full height again. A "
-                         "collapsed folder hides its tracks.",
-          .synonyms = { "fold", "unfold", "expand", "hide", "minimize", "folder" },
+          .name = words::commands::track::collapse::name,
+          .category = categories::track,
+          .description = words::commands::track::collapse::description,
+          .synonyms = phazite::splitSynonyms (words::commands::track::collapse::synonyms),
           .perform = withSong (selection, [&selection] (Song& song) { toggleTracksCollapsed (song, getSelectedTracks (selection)); }),
           .isEnabled = [&selection] { return hasSelectedTracks (selection); },
           .isTicked = ifSong (selection,
                               [&selection] (const Song& song) { return areAllTracksCollapsed (song, getSelectedTracks (selection)); }) });
 
     registry.add ({ .id = "track.collapseAll",
-                    .name = "Collapse All",
-                    .category = "Track",
-                    .description = "Makes every track, folder and automation lane a thin row, or, when they all are, shows them "
-                                   "all at full height again.",
-                    .synonyms = { "fold all", "unfold all", "expand all", "collapse everything", "minimize all" },
+                    .name = words::commands::track::collapseAll::name,
+                    .category = categories::track,
+                    .description = words::commands::track::collapseAll::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::collapseAll::synonyms),
                     .perform = withSong (selection, [] (Song& song) { toggleAllRowsCollapsed (song); }),
                     .isEnabled = hasSong,
                     .currentName = [&selection]
                     {
                         auto* song = selection.getSong();
-                        return song == nullptr || isAnyRowExpanded (*song) ? juce::String ("Collapse All") : juce::String ("Expand All");
+                        return juce::String (song == nullptr || isAnyRowExpanded (*song) ? words::commands::track::collapseAll::name
+                                                                                         : words::commands::track::collapseAll::expand);
                     } });
 
     registry.add (
         { .id = "track.pin",
-          .name = "Pin Track",
-          .category = "Track",
-          .description = "Keeps the selected tracks in view at the top of the playlist while the others scroll.",
-          .synonyms = { "stick", "keep visible", "unpin" },
+          .name = words::commands::track::pin::name,
+          .category = categories::track,
+          .description = words::commands::track::pin::description,
+          .synonyms = phazite::splitSynonyms (words::commands::track::pin::synonyms),
           .perform = withSong (selection, [&selection] (Song& song) { toggleTracksPinned (song, getSelectedTracks (selection)); }),
           .isEnabled = [&selection] { return hasSelectedTracks (selection); },
           .isTicked =
               ifSong (selection, [&selection] (const Song& song) { return areAllTracksPinned (song, getSelectedTracks (selection)); }) });
 
     registry.add ({ .id = "track.selectPrevious",
-                    .name = "Select Track Above",
-                    .category = "Track",
-                    .description = "Selects the track above the selected one.",
-                    .synonyms = { "previous track", "up" },
+                    .name = words::commands::track::selectPrevious::name,
+                    .category = categories::track,
+                    .description = words::commands::track::selectPrevious::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::selectPrevious::synonyms),
                     .perform = [&selection] { selectNeighbourTrack (selection, -1); },
                     .isEnabled = hasSong,
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "track.selectNext",
-                    .name = "Select Track Below",
-                    .category = "Track",
-                    .description = "Selects the track below the selected one.",
-                    .synonyms = { "next track", "down" },
+                    .name = words::commands::track::selectNext::name,
+                    .category = categories::track,
+                    .description = words::commands::track::selectNext::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::selectNext::synonyms),
                     .perform = [&selection] { selectNeighbourTrack (selection, 1); },
                     .isEnabled = hasSong,
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "track.moveUp",
-                    .name = "Move Track Up",
-                    .category = "Track",
-                    .description = "Moves the selected tracks up one place.",
-                    .synonyms = { "reorder", "raise" },
+                    .name = words::commands::track::moveUp::name,
+                    .category = categories::track,
+                    .description = words::commands::track::moveUp::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::moveUp::synonyms),
                     .perform = [&selection] { moveSelectedTracks (selection, -1); },
                     .isEnabled = [&selection] { return hasSelectedTracks (selection); },
                     .undoTarget = undoTarget,
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "track.moveDown",
-                    .name = "Move Track Down",
-                    .category = "Track",
-                    .description = "Moves the selected tracks down one place.",
-                    .synonyms = { "reorder", "lower" },
+                    .name = words::commands::track::moveDown::name,
+                    .category = categories::track,
+                    .description = words::commands::track::moveDown::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::moveDown::synonyms),
                     .perform = [&selection] { moveSelectedTracks (selection, 1); },
                     .isEnabled = [&selection] { return hasSelectedTracks (selection); },
                     .undoTarget = undoTarget,
@@ -2032,10 +2036,10 @@ void addTrackCommands (CommandRegistry& registry, Selection& selection)
 
     // Mute and solo are kept out of the undo history, as many DAWs do.
     registry.add ({ .id = "track.mute",
-                    .name = "Mute Track",
-                    .category = "Track",
-                    .description = "Silences the selected tracks, or unmutes them.",
-                    .synonyms = { "silence", "unmute" },
+                    .name = words::commands::track::mute::name,
+                    .category = categories::track,
+                    .description = words::commands::track::mute::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::mute::synonyms),
                     .perform = withSong (selection, [&selection] (Song& song) { toggleTracksMuted (song, getSelectedTracks (selection)); }),
                     .isEnabled = [&selection] { return hasSelectedTracks (selection); },
                     .isTicked = ifSong (selection, [&selection] (const Song& song)
@@ -2043,10 +2047,10 @@ void addTrackCommands (CommandRegistry& registry, Selection& selection)
 
     registry.add (
         { .id = "track.solo",
-          .name = "Solo Track",
-          .category = "Track",
-          .description = "Plays only the selected tracks and any others that are soloed, or ends their solo.",
-          .synonyms = { "isolate", "unsolo" },
+          .name = words::commands::track::solo::name,
+          .category = categories::track,
+          .description = words::commands::track::solo::description,
+          .synonyms = phazite::splitSynonyms (words::commands::track::solo::synonyms),
           .perform = withSong (selection, [&selection] (Song& song) { toggleTracksSoloed (song, getSelectedTracks (selection)); }),
           .isEnabled = [&selection] { return hasSelectedTracks (selection); },
           .isTicked =

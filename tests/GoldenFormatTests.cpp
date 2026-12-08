@@ -168,6 +168,16 @@ std::string writeTexts (std::span<const std::string_view> texts)
     return written + "]";
 }
 
+// The names a choice parameter's choices are saved by, where they differ from the names shown: none where every saved name
+// is the shown text (the strings table's English, tests/SavedNamesTests.cpp), so that a moved text changes nothing here.
+std::string writeSavedNames (std::span<const std::string_view> choices, std::span<const std::string_view> choiceIDs)
+{
+    if (std::ranges::equal (choices, choiceIDs))
+        return "[]";
+
+    return writeTexts (choiceIDs);
+}
+
 // Every field of each parameter of a description, a line each, in its place's order.
 std::string describeParameters (std::span<const phazite::devices::ParameterInfo> parameters, int (*findByID) (std::string_view))
 {
@@ -181,7 +191,7 @@ std::string describeParameters (std::span<const phazite::devices::ParameterInfo>
                      + " default=" + writeExactly (p.defaultValue) + " midpoint=" + (p.midpoint ? writeExactly (*p.midpoint) : "-")
                      + " step=" + (p.step ? writeExactly (*p.step) : "-")
                      + " scale=" + (p.scale == phazite::devices::Scale::logarithmic ? "logarithmic" : "linear")
-                     + " choices=" + writeTexts (p.choices) + " choiceIDs=" + writeTexts (p.choiceIDs);
+                     + " choices=" + writeTexts (p.choices) + " choiceIDs=" + writeSavedNames (p.choices, p.choiceIDs);
 
         if (findByID != nullptr)
             described += " foundAt=" + std::to_string (findByID (p.id));

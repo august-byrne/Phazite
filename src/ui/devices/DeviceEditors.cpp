@@ -38,6 +38,7 @@
 #include "devices/time/Time.h"
 #include "devices/tuner/Tuner.h"
 #include "devices/vocoder/Vocoder.h"
+#include "model/base/Utf8.h"
 #include "model/mixer/MixerModel.h"
 
 #include <algorithm>
@@ -48,11 +49,6 @@ namespace phazite::ui
 {
 namespace
 {
-    juce::String toString (std::string_view text)
-    {
-        return juce::String (text.data(), text.size());
-    }
-
     // The editor of a device without one of its own (createParameterEditor()).
     class ParameterEditor final : public DeviceEditorBase
     {

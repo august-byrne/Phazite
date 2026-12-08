@@ -5,6 +5,7 @@
 #include "GraphDot.h"
 #include "devices/age/Age.h"
 #include "devices/core/Values.h"
+#include "model/base/Utf8.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -81,7 +82,7 @@ namespace
     std::unique_ptr<Knob> makeKnob (devices::DeviceParameter shown)
     {
         const auto& parameter = getInfo (shown);
-        auto knob = std::make_unique<Knob> (juce::String (parameter.name.data(), parameter.name.size()), parameter.defaultValue);
+        auto knob = std::make_unique<Knob> (phazite::toString (parameter.name), parameter.defaultValue);
         showAsParameter (*knob, parameter);
         return knob;
     }

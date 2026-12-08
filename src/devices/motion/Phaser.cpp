@@ -4,6 +4,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/NoteValues.h"
 
+#include <PhaziteText/devices-phaser.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -14,53 +15,74 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::phaser;
+
     constexpr std::string_view notchCounts[] = { "1", "2", "3", "4", "5", "6" };
-    constexpr std::string_view shapes[] = { "Sine", "Triangle" };
+    constexpr std::string_view shapes[] = { words::shapes::sine, words::shapes::triangle };
+    constexpr std::string_view shapeIDs[] = { "Sine", "Triangle" }; // the names saved in projects
 
     // Its values, as Motion's map to them (Motion.h), which are what projects save.
     constexpr auto parameters = makeParameterTable<Phaser::numParameters> ({
         { Phaser::notches,
-          { .id = "notches", .name = "Notches", .maximum = 5.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = notchCounts } },
+          { .id = "notches",
+            .name = words::parameters::notches,
+            .maximum = 5.0f,
+            .defaultValue = 1.0f,
+            .unit = Unit::choice,
+            .choices = notchCounts,
+            .choiceIDs = notchCounts } },
         { Phaser::frequency,
           { .id = "frequency",
-            .name = "Frequency",
+            .name = words::parameters::frequency,
             .minimum = 50.0f,
             .maximum = 10000.0f,
             .defaultValue = 800.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Phaser::depth, { .id = "depth", .name = "Depth", .defaultValue = 0.6f, .unit = Unit::percent } },
-        { Phaser::sync, { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Phaser::depth, { .id = "depth", .name = words::parameters::depth, .defaultValue = 0.6f, .unit = Unit::percent } },
+        { Phaser::sync, { .id = "sync", .name = words::parameters::sync, .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
         { Phaser::division,
           { .id = "division",
-            .name = "Division",
+            .name = words::parameters::division,
             .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
             .defaultValue = dsp::barNoteValue,
             .unit = Unit::choice,
-            .choices = dsp::noteValueNames } },
+            .choices = dsp::noteValueNames,
+            .choiceIDs = dsp::noteValueIDs } },
         { Phaser::rate,
           { .id = "rate",
-            .name = "Rate",
+            .name = words::parameters::rate,
             .minimum = 0.05f,
             .maximum = 20.0f,
             .defaultValue = 0.5f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
         { Phaser::shape,
-          { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = shapes } },
+          { .id = "shape",
+            .name = words::parameters::shape,
+            .maximum = 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = shapes,
+            .choiceIDs = shapeIDs } },
         { Phaser::feedback,
-          { .id = "feedback", .name = "Feedback", .minimum = -0.85f, .maximum = 0.85f, .defaultValue = 0.3f, .unit = Unit::percent } },
-        { Phaser::spacing, { .id = "spacing", .name = "Spacing", .defaultValue = 0.5f, .unit = Unit::percent } },
-        { Phaser::stereo, { .id = "stereo", .name = "Stereo", .defaultValue = 0.5f, .unit = Unit::percent } },
+          { .id = "feedback",
+            .name = words::parameters::feedback,
+            .minimum = -0.85f,
+            .maximum = 0.85f,
+            .defaultValue = 0.3f,
+            .unit = Unit::percent } },
+        { Phaser::spacing, { .id = "spacing", .name = words::parameters::spacing, .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Phaser::stereo, { .id = "stereo", .name = words::parameters::stereo, .defaultValue = 0.5f, .unit = Unit::percent } },
         { Phaser::safeBass,
           { .id = "safeBass",
-            .name = "Safe Bass",
+            .name = words::parameters::safeBass,
             .minimum = 20.0f,
             .maximum = 1000.0f,
             .defaultValue = 20.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Phaser::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Phaser::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 1.0f, .unit = Unit::percent } },
     });
 
     constexpr float lowestCentre = 20.0f;
@@ -85,7 +107,8 @@ namespace
 } // namespace
 
 const DeviceInfo Phaser::info { .typeID = typeID,
-                                .name = "Phaser",
+                                .presetFolder = "Phaser",
+                                .name = words::name,
                                 .kind = DeviceKind::effect,
                                 .family = DeviceFamily::motion,
                                 .parameters = parameters };

@@ -1,0 +1,97 @@
+{
+  "name": "FM",
+  "parameters": {
+    "algorithm": "Algorithm",
+    "timbre": "Timbre",
+    "pitchAmount": "Pitch Amount",
+    "pitchDecay": "Pitch Decay",
+    "keyTime": "Key Time",
+    "phase": "Phase",
+    "filterOn": "Filter On",
+    "filterType": "Filter Type",
+    "cutoff": "Cutoff",
+    "resonance": "Resonance",
+    "filterSlope": "Filter Slope",
+    "filterEnvelope": "Filter Envelope",
+    "keyTracking": "Key Tracking",
+    "filterVelocity": "Filter Velocity",
+    "filterAttack": "Filter Attack",
+    "filterDecay": "Filter Decay",
+    "filterSustain": "Filter Sustain",
+    "filterRelease": "Filter Release",
+    "filterAttackCurve": "Filter Attack Curve",
+    "filterDecayCurve": "Filter Decay Curve",
+    "filterReleaseCurve": "Filter Release Curve",
+    "lfoOn": "LFO On",
+    "lfoShape": "LFO Shape",
+    "lfoTarget": "LFO Target",
+    "lfoRate": "LFO Rate",
+    "lfoDepth": "LFO Depth",
+    "voiceMode": "Voices",
+    "glide": "Glide",
+    "bendRange": "Bend Range",
+    "spread": "Spread",
+    "level": "Level"
+  },
+  "algorithmNames": {
+    "stack": "Stack",
+    "twoIntoStack": "Two Into Stack",
+    "chainAndOne": "Chain And One",
+    "threeIntoOne": "Three Into One",
+    "twoPairs": "Two Pairs",
+    "stackAndOne": "Stack And One",
+    "oneIntoThree": "One Into Three",
+    "fourCarriers": "Four Carriers"
+  },
+  "waves": {
+    "sine": "Sine",
+    "triangle": "Triangle",
+    "saw": "Saw",
+    "square": "Square"
+  },
+  "phases": {
+    "reset": "Reset",
+    "free": "Free"
+  },
+  "lfoShapes": {
+    "sine": "Sine",
+    "triangle": "Triangle",
+    "sawUp": "Saw Up",
+    "sawDown": "Saw Down",
+    "square": "Square",
+    "random": "Random"
+  },
+  "lfoTargets": {
+    "pitch": "Pitch",
+    "timbre": "Timbre",
+    "level": "Level",
+    "cutoff": "Cutoff"
+  },
+  "voiceModes": {
+    "poly": "Poly",
+    "mono": "Mono"
+  },
+  "operatorField": "Op {{number}} {{field}}",
+  "operatorField_note": "An operator's parameter: its number from 1 and the field's name, below. Op is short for operator.",
+  "fields": {
+    "on": "On",
+    "wave": "Wave",
+    "feedback": "Feedback",
+    "phase": "Phase",
+    "ratio": "Ratio",
+    "fine": "Fine",
+    "detune": "Detune",
+    "fixed": "Fixed",
+    "frequency": "Frequency",
+    "level": "Level",
+    "velocity": "Velocity",
+    "keyScale": "Key Scale",
+    "attack": "Attack",
+    "decay": "Decay",
+    "sustain": "Sustain",
+    "release": "Release",
+    "attackCurve": "Attack Curve",
+    "decayCurve": "Decay Curve",
+    "releaseCurve": "Release Curve"
+  }
+}

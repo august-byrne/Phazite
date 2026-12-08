@@ -1,0 +1,222 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "version": {
+      "pickBranch": {
+        "name": "Switch Branch...",
+        "description": "Lists the project's branches to switch to, or creates a new one from the song as it is, named as you type.",
+        "synonyms": "branch, checkout, git checkout, switch, idea, new branch"
+      },
+      "renameBranch": {
+        "name": "Rename Branch...",
+        "description": "Names the branch the song is on anew.",
+        "synonyms": "branch, name, rename, title"
+      },
+      "mergeBranch": {
+        "name": "Merge Branch...",
+        "description": "Lists the other branches, to merge one into the branch the song is on: what it changed shows in the Versions view first, to take into the song whole, as one undo step.",
+        "synonyms": "merge, combine, join, pull, git merge, branch"
+      },
+      "deleteBranch": {
+        "name": "Delete Branch...",
+        "description": "Lists the other branches, to delete one, asking first when versions no other branch has, or changes left on it, would go with it.",
+        "synonyms": "remove, branch, git branch -d, clean up, discard branch"
+      },
+      "recover": {
+        "name": "Recover Lost Versions...",
+        "description": "Lists the versions that left every branch in the last 30 days (undone, or on a branch deleted, with the changes left on it), and those Verify History found, to bring one back as a branch.",
+        "synonyms": "lost, dangling, orphaned, reflog, find commits, lost commits, undelete, restore branch"
+      },
+      "editMessage": {
+        "name": "Rename Version...",
+        "description": "Names the version selected in the history anew, and its note: its first line the name, the lines after it the note. The version itself stays as it is.",
+        "synonyms": "edit commit message, rename commit, reword, amend, name, note, label, tag"
+      },
+      "bounceEach": {
+        "name": "Bounce Each Version",
+        "description": "Bounces the song to audio as each version is saved, so that it can be played later against the song.",
+        "synonyms": "bounce, render, audio, with a bounce, mixdown"
+      },
+      "showAutomatic": {
+        "name": "Show Automatic Saves",
+        "description": "Lists the automatic saves in the history, between the versions: the song as it was at times while it had changes, kept without asking. Off, the history lists the versions alone.",
+        "synonyms": "local history, autosave, auto save, snapshots, named versions only, filter, hide"
+      }
+    },
+    "device": {
+      "add": {
+        "name": "Add Instrument or Effect",
+        "description": "Finds an instrument or effect by name and adds it to the selected track, as FL Studio's plug-in picker does.",
+        "synonyms": "plug-in picker, plugin, vst, synth, insert, fx"
+      },
+      "show": {
+        "name": "Show Device",
+        "description": "Shows the selected device in the Devices tab.",
+        "synonyms": "edit, open, effect, instrument, plug-in"
+      }
+    },
+    "browser": {
+      "getMore": {
+        "name": "Get More Plug-ins...",
+        "description": "Lists free plug-ins under open licences to install from their makers' releases on GitHub, each checked byte for byte, and removes or updates those installed.",
+        "synonyms": "download plug-ins, install plug-ins, free plugins, vst, vst3, catalogue, catalog, more instruments, more effects, synths"
+      }
+    },
+    "view": {
+      "scrollContinuously": {
+        "name": "Scroll Continuously",
+        "description": "While the song plays, keeps the playhead in the middle and scrolls the song under it, rather than turning the page at the edge.",
+        "synonyms": "smooth scrolling, stationary playhead, centered playhead, scroll in play, follow"
+      },
+      "maximizePanel": {
+        "name": "Maximize the Panel in Use",
+        "description": "Fills the window with the panel you are using (the one with the keyboard focus), the others hidden until you restore them, or brings them back.",
+        "synonyms": "full, zoom panel, only, restore, focus"
+      },
+      "pianoRoll": {
+        "name": "Piano Roll",
+        "description": "Shows the selected clip's editor, or hides it if it is showing: the piano roll for MIDI clips, and the audio clip editor for audio clips. Not while a folder, a return or the master is selected, which hold no clips.",
+        "synonyms": "notes, midi, audio clip, audio editor, sample editor, clip editor",
+        "audioClip": "Audio Clip Editor"
+      },
+      "resetViewPlaces": {
+        "name": "Reset View Places",
+        "description": "Puts the playlist and the mixer back in the upper panel, and the clip editor and the devices in the lower one, as they start.",
+        "synonyms": "layout, views, tabs, panels, move back, restore"
+      },
+      "commandPalette": {
+        "name": "Search Commands",
+        "description": "Finds and runs any command by name.",
+        "synonyms": "palette, find, run"
+      },
+      "menus": {
+        "name": "Open the Menus",
+        "description": "Opens the File menu in the title bar, for the arrow keys to move through the menus.",
+        "synonyms": "menu bar, file menu, alt"
+      },
+      "searchBrowser": {
+        "name": "Search the Browser",
+        "description": "Shows the browser and puts the cursor in its search field.",
+        "synonyms": "find, sounds, samples, plugins"
+      },
+      "panels_note": "What every panel's commands share; {{panel}} is a panel's name (panels.names), or in the maximize command's description, the panel as a sentence names it (panels.inSentence).",
+      "panels": {
+        "toggle": "Show or Hide the {{panel}}",
+        "show": "Show the {{panel}}",
+        "hide": "Hide the {{panel}}",
+        "maximize": "Maximize the {{panel}}",
+        "maximizeDescription": "Fills the window with {{panel}}, the other panels hidden until you restore them, or brings them back.",
+        "maximizeSynonyms": "full, zoom panel, only, restore, focus",
+        "restore": "Restore the Panels",
+        "detachDescription": "Moves the panel to a window of its own, for example on a second monitor, or back again.",
+        "detachSynonyms": "detach, undock, float, second monitor, window"
+      },
+      "toggleLeftPanel": {
+        "description": "Shows or hides the left panel, with the browser, the project or the versions; the icons beside it stay.",
+        "synonyms": "browser, versions, sidebar, files, samples, plugins, sounds"
+      },
+      "toggleSong": {
+        "description": "Shows or hides the upper panel, by default the playlist and the mixer; the lower panel takes its place.",
+        "synonyms": "song, arrangement, centre, tracks, top"
+      },
+      "toggleEditor": {
+        "description": "Shows or hides the lower panel, by default the clip editor and the selected track's devices.",
+        "synonyms": "dock, editor, piano roll, devices, bottom"
+      },
+      "toggleInspector": {
+        "description": "Shows or hides the inspector on the right.",
+        "synonyms": "properties, info"
+      },
+      "detachLeftPanel": {
+        "name": "Left Panel in Its Own Window"
+      },
+      "detachInspector": {
+        "name": "Inspector in Its Own Window"
+      },
+      "detachEditor": {
+        "name": "Lower Panel in Its Own Window"
+      },
+      "browser": {
+        "name": "Browser",
+        "description": "Shows the browser in the left panel: sounds, instruments, effects and presets; or hides the panel if it shows it.",
+        "synonyms": "library, sounds, samples, plugins, presets, sidebar"
+      },
+      "project": {
+        "name": "Project",
+        "description": "Shows what the project holds in the left panel: its notes, the audio files the song plays and its plug-ins, with any that are missing or crashed; or hides the panel if it shows them.",
+        "synonyms": "notes, files, audio files, missing, plug-ins used, pool, contents, sidebar"
+      },
+      "versions": {
+        "name": "Versions",
+        "description": "Shows the project's versions in the left panel: the changes since the last version, saving one, and the history of its branches; or hides the panel if it shows them.",
+        "synonyms": "source control, history, branches, git, commits, snapshots, sidebar"
+      },
+      "devices": {
+        "name": "Devices",
+        "description": "Shows the selected track's devices, its instrument and its effects, or hides them if they are showing.",
+        "synonyms": "instrument, effects, synth, sampler, device view, channel rack, chain, plug-ins, fx"
+      },
+      "playlist": {
+        "name": "Playlist",
+        "description": "Shows the playlist, in place of the view beside it.",
+        "synonyms": "arrange, tracks, clips, timeline"
+      },
+      "mixer": {
+        "name": "Mixer",
+        "description": "Shows the mixer, or the playlist again if the mixer is showing in its place.",
+        "synonyms": "channels, faders"
+      },
+      "layoutBeat": {
+        "name": "Beat Layout",
+        "description": "Arranges the panels for making beats: playlist, piano roll and browser.",
+        "synonyms": "layout"
+      },
+      "layoutMix": {
+        "name": "Mix Layout",
+        "description": "Arranges the panels for mixing: the mixer, the selected track's devices and the inspector.",
+        "synonyms": "layout"
+      },
+      "layoutFull": {
+        "name": "Full Layout",
+        "description": "Shows every panel.",
+        "synonyms": "layout, all"
+      }
+    },
+    "help": {
+      "guide": {
+        "name": "Getting Started Tips",
+        "description": "Shows what to try next in the hint bar, such as playing the song or recording what you play, until you have done each.",
+        "synonyms": "guide, tips, tutorial, hints, learn, next step, onboarding"
+      },
+      "stopLesson": {
+        "name": "Stop Lesson",
+        "description": "Ends the lesson that is showing.",
+        "synonyms": "lesson, tutorial, close lesson"
+      },
+      "lesson": {
+        "name": "Lesson: {{lesson}}",
+        "done": "Lesson: {{lesson}} (done)",
+        "synonyms": "lesson, tutorial, learn, how to, teach me"
+      },
+      "checkForUpdates": {
+        "name": "Check for Updates...",
+        "update": "Update to {{app}} {{version}}..."
+      }
+    }
+  },
+  "panels_note": "The window's panels: their names as a command names them, and as a sentence names them.",
+  "panels": {
+    "names": {
+      "left": "Left Panel",
+      "song": "Upper Panel",
+      "editor": "Lower Panel",
+      "inspector": "Inspector"
+    },
+    "inSentence": {
+      "left": "the left panel",
+      "song": "the upper panel",
+      "editor": "the lower panel",
+      "inspector": "the inspector"
+    }
+  }
+}

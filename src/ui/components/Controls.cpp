@@ -7,6 +7,7 @@
 #include "devices/core/Clock.h"
 #include "devices/core/Values.h"
 #include "model/automation/AutomationModel.h"
+#include "model/base/Utf8.h"
 #include "model/midi/MidiLinkModel.h"
 #include "model/mixer/MixerModel.h"
 #include "ui/theme/DesignTokens.h"
@@ -1290,7 +1291,7 @@ void ChoiceAttachment::setParameter (ParameterHandle newHandle)
         minimum = info->minimum;
 
         for (size_t i = 0; i < info->choices.size(); ++i)
-            box.addItem (juce::String (info->choices[i].data(), info->choices[i].size()), (int) i + 1);
+            box.addItem (phazite::toString (info->choices[i]), (int) i + 1);
     }
 
     handle = std::move (newHandle);

@@ -1,0 +1,95 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "note": {
+      "selectAll": {
+        "name": "Select All Notes",
+        "description": "Selects every note of the clips in the piano roll.",
+        "synonyms": "all notes, everything"
+      },
+      "deselectAll": {
+        "name": "Deselect All Notes",
+        "description": "Clears the piano roll's selection of notes.",
+        "synonyms": "select none, clear selection, unselect"
+      },
+      "applyTransform": {
+        "name": "Apply Transform",
+        "description": "Makes the change the piano roll previews.",
+        "synonyms": "commit, ok"
+      },
+      "cancelTransform": {
+        "name": "Cancel Transform",
+        "description": "Closes the transform the piano roll previews, without changing the notes.",
+        "synonyms": "close, discard"
+      },
+      "quantizeSettings": {
+        "name": "Quantize...",
+        "description": "Shows how quantizing would move the selected notes, with its strength and swing, before you apply it."
+      },
+      "legatoSettings": {
+        "name": "Legato...",
+        "description": "Shows the selected notes lasting until the next ones start, with a gap you choose, before you apply it."
+      },
+      "chopSettings": {
+        "name": "Chop...",
+        "description": "Shows the selected notes cut into pieces of the grid's length before you apply it."
+      },
+      "transposeSettings": {
+        "name": "Transpose...",
+        "description": "Shows the selected notes moved up or down, in semitones or steps of the key, before you apply it."
+      },
+      "strumSettings": {
+        "name": "Strum...",
+        "description": "Shows the selected chords' notes starting one after another, as a guitar's strings sound, before you apply it.",
+        "synonyms": "guitar, spread, roll chord"
+      },
+      "humanizeSettings": {
+        "name": "Humanize...",
+        "description": "Shows the selected notes' timing and velocity varied a little, as a player's are, before you apply it.",
+        "synonyms": "random, feel, loose, groove"
+      },
+      "arpeggiateSettings": {
+        "name": "Arpeggiate...",
+        "description": "Shows the selected chords played a note at a time, a step of the grid apart, before you apply it.",
+        "synonyms": "arp, broken chord, arpeggio"
+      },
+      "transforms_note": "Words the palette's search matches for every one of the note transforms' commands, besides each one's own.",
+      "transforms": {
+        "synonyms": "transform, preview, midi tools"
+      }
+    },
+    "pianoRoll": {
+      "drumMode": {
+        "name": "Drum Mode",
+        "description": "Shows the rows as drums, named after them, with notes as hits. Drum tracks start in it.",
+        "synonyms": "drums, beats, pads, drum map"
+      },
+      "ghostNotes": {
+        "name": "Ghost Notes",
+        "description": "Shows faintly the notes of other tracks' clips. Double-right-click one to edit its clip.",
+        "synonyms": "other tracks, background notes, ghost channels"
+      },
+      "snapToKey": {
+        "name": "Snap to Key",
+        "description": "Places new notes, and notes dragged up or down, only on the track's key.",
+        "synonyms": "scale, scale lock, key lock, in key"
+      },
+      "keyForAllTracks": {
+        "name": "Use This Key on Every Track",
+        "description": "Gives every track the key of the track in the piano roll.",
+        "synonyms": "song key, global key, scale for all, same key"
+      }
+    },
+    "edit": {
+      "quantize_note": "Quantize's name in the piano roll, with what Quantize... was given last: the strength, the swing and whether the ends move, joined by the separator.",
+      "quantize": {
+        "name": "Quantize",
+        "withSettings": "Quantize ({{settings}})",
+        "strength": "{{percent}}%",
+        "swing": "swing {{percent}}%",
+        "ends": "ends too",
+        "separator": ", "
+      }
+    }
+  }
+}

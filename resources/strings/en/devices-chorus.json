@@ -1,0 +1,24 @@
+{
+  "name": "Chorus",
+  "parameters": {
+    "voices": "Voices",
+    "delay": "Delay",
+    "depth": "Depth",
+    "sync": "Sync",
+    "division": "Division",
+    "rate": "Rate",
+    "shape": "Shape",
+    "shimmer": "Shimmer",
+    "voicePhase": "Voice Phase",
+    "spread": "Spread",
+    "feedback": "Feedback",
+    "stereo": "Stereo",
+    "highCut": "High Cut",
+    "safeBass": "Safe Bass",
+    "mix": "Mix"
+  },
+  "shapes": {
+    "sine": "Sine",
+    "triangle": "Triangle"
+  }
+}

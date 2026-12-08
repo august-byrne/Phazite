@@ -35,6 +35,8 @@
 #include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-mixer.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
@@ -44,6 +46,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::mixer;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     constexpr const char* frozenFilePrefix = "Frozen ";
@@ -95,8 +100,7 @@ namespace
 
         // Nor what other channels play into it (Schema.h: trackOutput), whose sound its render would hold or leave out, as a bus's.
         if (const auto into = getChannelsPlayingInto (*song, track); ! into.empty())
-            return getTrackName (*song, track) + " has " + getTrackName (*song, into.front())
-                   + (into.size() > 1 ? " and other channels" : juce::String()) + " playing into it: send them elsewhere first.";
+            return words::renders::playingInto (into.size(), getTrackName (*song, track), getTrackName (*song, into.front()));
 
         if (! hasClips (*song, track))
             return getTrackName (*song, track) + " has nothing to " + verb + ": it has no clips.";
@@ -1124,7 +1128,7 @@ namespace
             // One undo step: the new track under the original, with the original's color and mixer settings, and the
             // original muted.
             auto& bouncedSong = *song;
-            const UndoStep step (bouncedSong, "Bounce in Place");
+            const UndoStep step (bouncedSong, words::steps::bounceInPlace);
             const auto bounced = insertPlainTrack (bouncedSong, track);
 
             if (! bounced.isValid())
@@ -1201,7 +1205,7 @@ namespace
         std::vector<ClipID> made;
 
         {
-            const UndoStep step (song, "Consolidate");
+            const UndoStep step (song, words::steps::consolidate);
 
             for (const auto& part : parts)
                 for (const auto clip : consolidatePart (song, part, renderedFor (part.track)))
@@ -1524,7 +1528,7 @@ bool isSelectedTrackFrozen (const ProjectContext& context)
 
 juce::String getFreezeCommandName (const ProjectContext& context)
 {
-    return isSelectedTrackFrozen (context) ? "Unfreeze Track" : "Freeze Track";
+    return isSelectedTrackFrozen (context) ? words::commands::track::freeze::unfreeze : words::commands::track::freeze::name;
 }
 
 void bounceSelectedTrack (ProjectContext& context, ProgressHost& host)
@@ -1569,31 +1573,28 @@ bool canConsolidateSelection (const ProjectContext& context)
 void addFreezeCommands (CommandRegistry& registry, ProjectContext& context, ProgressHost& host)
 {
     registry.add ({ .id = "track.freeze",
-                    .name = "Freeze Track",
-                    .category = "Track",
-                    .description = "Plays the selected track from a file of its sound up to its fader, so that its instrument and "
-                                   "effects take no CPU; again to play it live. Changing what it froze unfreezes it.",
-                    .synonyms = { "unfreeze", "render", "cpu", "commit", "snowflake" },
+                    .name = words::commands::track::freeze::name,
+                    .category = categories::track,
+                    .description = words::commands::track::freeze::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::freeze::synonyms),
                     .perform = [&context, &host] { toggleFreeze (context, host); },
                     .isEnabled = [&context] { return canToggleFreeze (context); },
                     .isTicked = [&context] { return isSelectedTrackFrozen (context); },
                     .currentName = [&context] { return getFreezeCommandName (context); } });
 
     registry.add ({ .id = "track.bounceInPlace",
-                    .name = "Bounce in Place",
-                    .category = "Track",
-                    .description = "Renders the selected track through its instrument and effects onto a new audio track under it, "
-                                   "and mutes the original.",
-                    .synonyms = { "render", "bounce to new track", "resample", "print", "audio", "flatten", "commit" },
+                    .name = words::commands::track::bounceInPlace::name,
+                    .category = categories::track,
+                    .description = words::commands::track::bounceInPlace::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::bounceInPlace::synonyms),
                     .perform = [&context, &host] { bounceSelectedTrack (context, host); },
                     .isEnabled = [&context] { return canBounceSelectedTrack (context); } });
 
     registry.add ({ .id = "clip.consolidate",
-                    .name = "Consolidate",
-                    .category = "Clip",
-                    .description = "Joins the selected clips on each track, or what lies in the selected time range, into one clip: a MIDI "
-                                   "clip of their notes, or one audio file of what the audio clips play, before the track's effects.",
-                    .synonyms = { "join", "glue", "merge clips", "combine", "render clips", "flatten clips" },
+                    .name = words::commands::clip::consolidate::name,
+                    .category = categories::clip,
+                    .description = words::commands::clip::consolidate::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::clip::consolidate::synonyms),
                     .perform = [&context, &host] { consolidateSelection (context, host); },
                     .isEnabled = [&context] { return canConsolidateSelection (context); } });
 }

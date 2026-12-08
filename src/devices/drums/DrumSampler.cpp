@@ -7,6 +7,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-drumsampler.h>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -16,15 +17,23 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::drumsampler;
+
     using Field = DrumSampler::Field;
     using FilterType = DrumSampler::FilterType;
     constexpr int numPads = DrumSampler::numPads;
     constexpr int fieldsPerPad = DrumSampler::fieldsPerPad;
 
-    constexpr std::string_view chokeGroups[] = { "Off", "1", "2", "3", "4", "5", "6", "7", "8" };
-    constexpr std::string_view modes[] = { "One Shot", "Gate" };
-    constexpr std::string_view filterTypes[] = { "Off", "Low Pass", "High Pass", "Band Pass" };
-    constexpr std::string_view layerModes[] = { "Stack", "Velocity", "Round Robin", "Random" };
+    constexpr std::string_view chokeGroups[] = { words::chokeGroups::off, "1", "2", "3", "4", "5", "6", "7", "8" };
+    constexpr std::string_view chokeGroupIDs[] = { "Off", "1", "2", "3", "4", "5", "6", "7", "8" }; // the names saved in projects
+    constexpr std::string_view modes[] = { words::modes::oneShot, words::modes::gate };
+    constexpr std::string_view modeIDs[] = { "One Shot", "Gate" }; // the names saved in projects
+    constexpr std::string_view filterTypes[] = { words::filterTypes::off, words::filterTypes::lowPass, words::filterTypes::highPass,
+                                                 words::filterTypes::bandPass };
+    constexpr std::string_view filterTypeIDs[] = { "Off", "Low Pass", "High Pass", "Band Pass" }; // the names saved in projects
+    constexpr std::string_view layerModes[] = { words::layerModes::stack, words::layerModes::velocity, words::layerModes::roundRobin,
+                                                words::layerModes::random };
+    constexpr std::string_view layerModeIDs[] = { "Stack", "Velocity", "Round Robin", "Random" }; // the names saved in projects
 
     // Each field's ID and name, after its pad's note: saved in projects ("pad36Level") and shown ("Pad 36 Level").
     constexpr std::string_view fieldIDs[] = {
@@ -32,36 +41,36 @@ namespace
         "Sweep",     "SweepTime",   "Filter",      "Cutoff",      "Resonance",   "Velocity", "VelocityToCutoff", "Choke", "Mute",  "Solo",
         "LayerMode", "Layer1Level", "Layer2Level", "Layer3Level", "Layer4Level", "CutItself"
     };
-    constexpr std::string_view fieldNames[] = { "Level",
-                                                "Pan",
-                                                "Tune",
-                                                "Fine",
-                                                "Start",
-                                                "Reverse",
-                                                "Attack",
-                                                "Hold",
-                                                "Decay",
-                                                "Mode",
-                                                "Sweep",
-                                                "Sweep Time",
-                                                "Filter",
-                                                "Cutoff",
-                                                "Resonance",
-                                                "Velocity",
-                                                "Velocity to Cutoff",
-                                                "Choke",
-                                                "Mute",
-                                                "Solo",
-                                                "Layer Mode",
-                                                "Layer 1 Level",
-                                                "Layer 2 Level",
-                                                "Layer 3 Level",
-                                                "Layer 4 Level",
-                                                "Cut Itself" };
+    constexpr std::string_view fieldNames[] = { words::fields::level,
+                                                words::fields::pan,
+                                                words::fields::tune,
+                                                words::fields::fine,
+                                                words::fields::start,
+                                                words::fields::reverse,
+                                                words::fields::attack,
+                                                words::fields::hold,
+                                                words::fields::decay,
+                                                words::fields::mode,
+                                                words::fields::sweep,
+                                                words::fields::sweepTime,
+                                                words::fields::filter,
+                                                words::fields::cutoff,
+                                                words::fields::resonance,
+                                                words::fields::velocity,
+                                                words::fields::velocityToCutoff,
+                                                words::fields::choke,
+                                                words::fields::mute,
+                                                words::fields::solo,
+                                                words::fields::layerMode,
+                                                words::fields::layer1Level,
+                                                words::fields::layer2Level,
+                                                words::fields::layer3Level,
+                                                words::fields::layer4Level,
+                                                words::fields::cutItself };
     static_assert (std::size (fieldIDs) == fieldsPerPad && std::size (fieldNames) == fieldsPerPad);
 
     constexpr auto ids = makePartTexts<numPads> ("pad", 0, "", fieldIDs);
-    constexpr auto names = makePartTexts<numPads> ("Pad ", 0, " ", fieldNames);
+    constexpr auto names = makePartNames<numPads> (words::padField_text, 0, fieldNames);
 
     constexpr double fadeSeconds = 0.01;       // how long a cut or choked sound takes to stop
     constexpr double stealFadeSeconds = 0.005; // how long a sound takes to stop when its voice is taken for another hit
@@ -103,11 +112,11 @@ namespace
                                 .midpoint = 300.0f });
             set (Field::decay,
                  { .minimum = 1.0f, .maximum = 5000.0f, .defaultValue = 200.0f, .unit = Unit::milliseconds, .midpoint = 200.0f });
-            set (Field::mode, { .maximum = 1.0f, .unit = Unit::choice, .choices = modes });
+            set (Field::mode, { .maximum = 1.0f, .unit = Unit::choice, .choices = modes, .choiceIDs = modeIDs });
             set (Field::sweep, { .minimum = -48.0f, .maximum = 48.0f, .defaultValue = 0.0f, .unit = Unit::semitones });
             set (Field::sweepTime,
                  { .minimum = 1.0f, .maximum = 2000.0f, .defaultValue = 50.0f, .unit = Unit::milliseconds, .midpoint = 100.0f });
-            set (Field::filter, { .maximum = 3.0f, .unit = Unit::choice, .choices = filterTypes });
+            set (Field::filter, { .maximum = 3.0f, .unit = Unit::choice, .choices = filterTypes, .choiceIDs = filterTypeIDs });
             set (Field::cutoff,
                  { .minimum = 20.0f, .maximum = 20000.0f, .defaultValue = 1000.0f, .unit = Unit::hertz, .scale = Scale::logarithmic });
             set (Field::resonance, { .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent });
@@ -116,10 +125,11 @@ namespace
             set (Field::choke, { .maximum = 8.0f,
                                  .defaultValue = isHat (pad) ? (float) kitChokeGroup : 0.0f,
                                  .unit = Unit::choice,
-                                 .choices = chokeGroups });
+                                 .choices = chokeGroups,
+                                 .choiceIDs = chokeGroupIDs });
             set (Field::mute, { .maximum = 1.0f, .unit = Unit::toggle });
             set (Field::solo, { .maximum = 1.0f, .unit = Unit::toggle });
-            set (Field::layerMode, { .maximum = 3.0f, .unit = Unit::choice, .choices = layerModes });
+            set (Field::layerMode, { .maximum = 3.0f, .unit = Unit::choice, .choices = layerModes, .choiceIDs = layerModeIDs });
 
             for (int layer = 0; layer < DrumSampler::numLayers; ++layer)
                 set ((Field) (Field::layer1Level + layer),
@@ -128,8 +138,12 @@ namespace
             set (Field::cutItself, { .maximum = 1.0f, .unit = Unit::toggle });
         }
 
-        made.set (DrumSampler::outputParameter,
-                  { .id = "output", .name = "Output", .minimum = -24.0f, .maximum = 6.0f, .defaultValue = 0.0f, .unit = Unit::decibels });
+        made.set (DrumSampler::outputParameter, { .id = "output",
+                                                  .name = words::parameters::output,
+                                                  .minimum = -24.0f,
+                                                  .maximum = 6.0f,
+                                                  .defaultValue = 0.0f,
+                                                  .unit = Unit::decibels });
         return made.make();
     }
 
@@ -180,7 +194,8 @@ namespace
 } // namespace
 
 const DeviceInfo DrumSampler::info { .typeID = typeID,
-                                     .name = "Drum Sampler",
+                                     .presetFolder = "Drum Sampler",
+                                     .name = words::name,
                                      .kind = DeviceKind::instrument,
                                      .family = DeviceFamily::instrument,
                                      .parameters = parameters,

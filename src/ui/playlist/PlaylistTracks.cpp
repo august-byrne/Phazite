@@ -8,8 +8,14 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist;
+namespace categories = ::phazite::text::model::commands::categories;
+
 void Playlist::addTrackAtEnd (bool folder)
 {
     if (! context.hasProject())
@@ -323,30 +329,28 @@ void Playlist::addCommands (CommandRegistry& registry)
 
     // The selected audio clips' hits to the playlist's grid, as the audio clip editor's Quantize does to its clip's.
     registry.add ({ .id = "clip.quantizeAudio",
-                    .name = "Quantize Audio",
-                    .category = "Clip",
-                    .description = "Moves each hit in the selected audio clips to the nearest line of the grid, through warp markers, "
-                                   "so that they play on the beat and follow the tempo.",
-                    .synonyms = { "audio quantize", "warp", "tighten", "timing", "transients", "align drums" },
+                    .name = words::commands::clip::quantizeAudio::name,
+                    .category = categories::clip,
+                    .description = words::commands::clip::quantizeAudio::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::clip::quantizeAudio::synonyms),
                     .perform = [this] { quantizeAudio (context, selection.getClips(), BeatDuration::fromBeats (getGridStepInBeats())); },
                     .isEnabled = [this] { return canQuantizeAudio (context, selection.getClips()); },
                     .changesLater = true });
 
     // An automation point's exact value, typed in a field over it (typeAutomationValue()).
     registry.add ({ .id = "automation.typeValue",
-                    .name = "Type a Value...",
-                    .category = "Automation",
-                    .description = "Types an exact value for the selected automation points, in a field over them, in the parameter's "
-                                   "units (\"-6 dB\", \"L20\", \"2.5 kHz\").",
-                    .synonyms = { "edit value", "enter value", "set value", "exact value", "type in value", "number", "point value" },
+                    .name = words::commands::automation::typeValue::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::typeValue::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::typeValue::synonyms),
                     .perform = [this] { typeAutomationValue(); },
                     .isEnabled = [this] { return canTypeAutomationValue(); } });
 
     registry.add ({ .id = "edit.rename",
-                    .name = "Rename",
-                    .category = "Edit",
-                    .description = "Renames the selected section or track.",
-                    .synonyms = { "name", "label", "title" },
+                    .name = words::commands::edit::rename::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::rename::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::rename::synonyms),
                     .perform =
                         [this]
                     {
@@ -377,10 +381,10 @@ void Playlist::addCommands (CommandRegistry& registry)
                     } });
 
     registry.add ({ .id = "track.color",
-                    .name = "Track Color",
-                    .category = "Track",
-                    .description = "Changes the color of the selected tracks.",
-                    .synonyms = { "colour", "recolor", "paint" },
+                    .name = words::commands::track::color::name,
+                    .category = categories::track,
+                    .description = words::commands::track::color::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::color::synonyms),
                     .perform =
                         [this]
                     {
@@ -397,10 +401,10 @@ void Playlist::addCommands (CommandRegistry& registry)
                     .isEnabled = hasSelectedTracks });
 
     registry.add ({ .id = "view.focusMode",
-                    .name = "Focus Mode",
-                    .category = "View",
-                    .description = "Makes every track small but the selected ones, and the folders they are in.",
-                    .synonyms = { "solo view", "collapse others", "zoom tracks", "concentrate" },
+                    .name = words::commands::view::focusMode::name,
+                    .category = categories::view,
+                    .description = words::commands::view::focusMode::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::focusMode::synonyms),
                     .perform =
                         [this]
                     {

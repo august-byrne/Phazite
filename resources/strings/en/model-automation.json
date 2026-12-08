@@ -1,0 +1,69 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "automation": {
+      "automateLastTouched": {
+        "name": "Automate Last Touched Parameter",
+        "description": "Shows a lane for the parameter you changed last, in a device's window too, under its track.",
+        "synonyms": "last tweaked, automate, automation lane, envelope",
+        "forParameter": "Automate {{parameter}}"
+      },
+      "showLanes": {
+        "name": "Show Automation",
+        "description": "Expands the selected tracks' automation lanes, or collapses them to thin rows while one shows expanded. A track without lanes gets one for its volume.",
+        "synonyms": "automation lanes, envelopes, collapse automation, expand automation"
+      },
+      "raisePoints": {
+        "name": "Raise Automation Points",
+        "description": "Raises the selected automation points by a hundredth of their control's travel.",
+        "synonyms": "up, increase"
+      },
+      "lowerPoints": {
+        "name": "Lower Automation Points",
+        "description": "Lowers the selected automation points by a hundredth of their control's travel.",
+        "synonyms": "down, decrease"
+      },
+      "raisePointsMore": {
+        "name": "Raise Automation Points More",
+        "description": "Raises the selected automation points by a tenth of their control's travel.",
+        "synonyms": "up, increase"
+      },
+      "lowerPointsMore": {
+        "name": "Lower Automation Points More",
+        "description": "Lowers the selected automation points by a tenth of their control's travel.",
+        "synonyms": "down, decrease"
+      },
+      "read": {
+        "name": "Read Automation",
+        "description": "The selected tracks play their automation; a control moved by hand goes back to its lane.",
+        "synonyms": "automation mode, play automation"
+      },
+      "touch": {
+        "name": "Touch Automation",
+        "description": "While the song plays, the selected tracks' controls write their automation while you hold them.",
+        "synonyms": "automation mode, record automation, write automation"
+      },
+      "latch": {
+        "name": "Latch Automation",
+        "description": "While the song plays, the selected tracks' controls write their automation from your first move until playback stops.",
+        "synonyms": "automation mode, record automation, write automation"
+      },
+      "write": {
+        "name": "Write Automation",
+        "description": "From when the song plays, the selected tracks' automated controls overwrite their lanes until you let go of them; then the tracks latch.",
+        "synonyms": "automation mode, record automation, overwrite automation"
+      }
+    }
+  },
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "deleteAutomation": "Delete Automation",
+    "addAutomationPoint": "Add Automation Point",
+    "moveAutomationPoints": "Move Automation Points",
+    "bendAutomation": "Bend Automation",
+    "setAutomationValue": "Set Automation Value",
+    "deleteAutomationPoints": "Delete Automation Points",
+    "drawAutomation": "Draw Automation",
+    "changeParameter": "Change {{parameter}}"
+  }
+}

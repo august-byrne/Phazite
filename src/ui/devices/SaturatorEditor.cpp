@@ -5,6 +5,7 @@
 #include "GraphDot.h"
 #include "devices/core/Values.h"
 #include "devices/saturation/Saturator.h"
+#include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <cmath>
@@ -281,7 +282,7 @@ public:
 
         for (size_t i = 0; i < choices.size(); ++i)
         {
-            auto* button = buttons.add (new ShapeButton (juce::String (choices[i].data(), choices[i].size()), (Saturator::Shape) i));
+            auto* button = buttons.add (new ShapeButton (phazite::toString (choices[i]), (Saturator::Shape) i));
             button->setRadioGroupId (1);
             button->setClickingTogglesState (false);
             button->onClick = [this, i]

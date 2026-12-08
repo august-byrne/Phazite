@@ -94,6 +94,15 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   and why a load failed; a sound dropped there goes back to the mode before. The Project view lists the instruments
   the song plays, with Locate for a missing one. A drop's readout now reaches the hint bar during any drag from the
   browser, which it never did.
+- **A4 (part): the strings table, with the devices' and the commands' text in it** (2026-12-08): the text a user
+  reads is data, `resources/strings/en/<area>.json` (i18next's JSON conventions: nested keys, `{{parts}}`, plural
+  forms), made into a header an area at build time (`cmake/Strings.cmake`) and read through a new bottom layer,
+  `src/text/` (a text, a sentence with its parts by name, plurals, lists; no JUCE). Moved into it: every device's
+  text, every command's name, category, description and synonyms, the model's undo step names, the units (one area,
+  which the typed values are read through too) and the texts of the pieces that joined meanwhile; nothing a user
+  reads changed. A name both shown and saved is two things now: a parameter's choices have their saved IDs beside
+  their shown names, and a device's presets folder is its own literal. `tools/check-architecture.sh` counts what is
+  left in C++ (`user-text`) and a UTF-8 text read as ASCII (`utf8-views`, 0).
 - **A4, the rest: the design tokens in files a designer edits, a gallery and a guide** (2026-12-07): every colour, size,
   spacing, corner, text size, line weight and time of the window is in `resources/design/*.tokens.json` (the Design
   Tokens Community Group's format, 2025.10), which the build makes into C++ and refuses with the file, the token and the

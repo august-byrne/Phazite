@@ -1,0 +1,63 @@
+{
+  "decibels_note": "The first of the units. How a value reads with its unit: {{value}} is the number as Phazite writes it (\"-6.0\", \"1.20\", \"+7\"). A value typed into a control may end in its unit as shown here, in any case (\"3 db\"), or in one of the endings its typed list holds (a text whose key ends in Typed: lower case, a comma after each), which are read, never shown.",
+  "decibels": "{{value}} dB",
+  "truePeak": "{{value}} dBTP",
+  "truePeakTyped": "db",
+  "loudness": "{{value}} LUFS",
+  "loudnessTyped": "lkfs, lu",
+  "hertz": "{{value}} Hz",
+  "kilohertz": "{{value}} kHz",
+  "kilohertzTyped": "k",
+  "milliseconds": "{{value}} ms",
+  "seconds": "{{value}} s",
+  "percent": "{{value}}%",
+  "semitones": "{{value}} st",
+  "semitonesTyped": "semitones, semitone, semis, semi",
+  "octavesTyped": "octaves, octave, oct",
+  "octavesTyped_note": "What a pitch typed in octaves ends in (\"1 oct\", twelve semitones); a pitch is shown in semitones.",
+  "cents": "{{value}} ct",
+  "centsTyped": "cents, cent",
+  "degrees": "{{value}}°",
+  "degreesTyped": "degrees, degree, deg",
+  "ratio": "{{value}}:1",
+  "ratio_note": "A compressor's ratio: \"4.0:1\".",
+  "tempo": "{{value}} BPM",
+  "infinity_note": "A level beyond any number: silence (\"-inf dB\"), and a peak a plug-in's infinite samples made (\"+inf dB\"). {{value}} of the decibels' text.",
+  "infinity": {
+    "below": "-inf",
+    "belowTyped": "-infinity",
+    "above": "+inf"
+  },
+  "pan_note": "Where a sound is between the speakers: in the middle, or as a percentage to one side (\"30% left\") or, where a fader's value is written, as a fraction (\"-0.300 Left\").",
+  "pan": {
+    "center": "Center",
+    "centre": "Centre",
+    "centre_note": "The same, as a fader's pan is written where its value is a fraction (\"+0.300 Right\"): two spellings until the terms' pass makes them one.",
+    "centerTyped": "centre, c",
+    "left": "{{amount}}% left",
+    "leftTyped": "left, l",
+    "right": "{{amount}}% right",
+    "rightTyped": "right, r",
+    "fractionLeft": "{{value}} Left",
+    "fractionRight": "+{{value}} Right"
+  },
+  "toggle_note": "A switch's two values, and what else typing one may be.",
+  "toggle": {
+    "on": "On",
+    "onTyped": "1, yes, true",
+    "off": "Off",
+    "offTyped": "0, no, false"
+  },
+  "beats_note": "A length in beats: a whole count of them, a part of one (\"1/4 beat\", \"0.333 beat\") or more with decimals (\"1.5 beats\"); and a grid's steps, in parts of a beat or in bars.",
+  "beats": {
+    "whole_one": "{{count}} beat",
+    "whole_other": "{{count}} beats",
+    "fraction": "{{part}}/{{parts}} beat",
+    "partOfOne": "{{value}} beat",
+    "decimal": "{{value}} beats",
+    "beat": "Beat",
+    "bar": "Bar",
+    "bars_one": "{{count}} bar",
+    "bars_other": "{{count}} bars"
+  }
+}

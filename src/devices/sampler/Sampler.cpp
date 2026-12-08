@@ -7,6 +7,7 @@
 #include "devices/dsp/Math.h"
 #include "devices/dsp/NoteValues.h"
 
+#include <PhaziteText/devices-sampler.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -17,12 +18,24 @@ namespace phazite::devices
 {
 namespace
 {
-    constexpr std::string_view modes[] = { "Classic", "One-Shot", "Slice", "Instrument" };
-    constexpr std::string_view sliceMethods[] = { "Transients", "Beats", "Equal", "Manual" };
-    constexpr std::string_view playbacks[] = { "Trigger", "Gate" };
-    constexpr std::string_view lfoShapes[] = { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random" };
-    constexpr std::string_view lfoTargets[] = { "Pitch", "Cutoff", "Level" };
-    constexpr std::string_view voiceModes[] = { "Poly", "Mono" };
+    namespace words = ::phazite::text::devices::sampler;
+
+    constexpr std::string_view modes[] = { words::modes::classic, words::modes::oneShot, words::modes::slice, words::modes::instrument };
+    constexpr std::string_view modeIDs[] = { "Classic", "One-Shot", "Slice", "Instrument" }; // the names saved in projects
+    constexpr std::string_view sliceMethods[] = { words::sliceMethods::transients, words::sliceMethods::beats, words::sliceMethods::equal,
+                                                  words::sliceMethods::manual };
+    constexpr std::string_view sliceMethodIDs[] = { "Transients", "Beats", "Equal", "Manual" }; // the names saved in projects
+    constexpr std::string_view playbacks[] = { words::playbacks::trigger, words::playbacks::gate };
+    constexpr std::string_view playbackIDs[] = { "Trigger", "Gate" }; // the names saved in projects
+    constexpr std::string_view lfoShapes[] = { words::lfoShapes::sine,    words::lfoShapes::triangle, words::lfoShapes::sawUp,
+                                               words::lfoShapes::sawDown, words::lfoShapes::square,   words::lfoShapes::random };
+    constexpr std::string_view lfoShapeIDs[] = {
+        "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random"
+    }; // the names saved in projects
+    constexpr std::string_view lfoTargets[] = { words::lfoTargets::pitch, words::lfoTargets::cutoff, words::lfoTargets::level };
+    constexpr std::string_view lfoTargetIDs[] = { "Pitch", "Cutoff", "Level" }; // the names saved in projects
+    constexpr std::string_view voiceModes[] = { words::voiceModes::poly, words::voiceModes::mono };
+    constexpr std::string_view voiceModeIDs[] = { "Poly", "Mono" }; // the names saved in projects
 
     // The note the default sound (an 808, FactorySamples.h) plays at its own pitch: C2.
     constexpr float defaultRoot = 36.0f;
@@ -41,7 +54,7 @@ namespace
     }
 
     constexpr ParameterInfo makeChoice (std::string_view id, std::string_view name, std::span<const std::string_view> choices,
-                                        float defaultValue)
+                                        std::span<const std::string_view> choiceIDs, float defaultValue)
     {
         return { .id = id,
                  .name = name,
@@ -49,7 +62,8 @@ namespace
                  .maximum = (float) choices.size() - 1.0f,
                  .defaultValue = defaultValue,
                  .unit = Unit::choice,
-                 .choices = choices };
+                 .choices = choices,
+                 .choiceIDs = choiceIDs };
     }
 
     constexpr ParameterInfo makePercent (std::string_view id, std::string_view name, float defaultValue, float maximum = 1.0f)
@@ -73,10 +87,10 @@ namespace
     // synths' values (the Synth's Envelope 2, the FM synth's filter envelope) and the LFO the FM synth's, so each is heard at
     // once as it is switched on.
     constexpr auto parameters = makeParameterTable<Sampler::numParameters> ({
-        { Sampler::mode, makeChoice ("mode", "Mode", modes, 0.0f) },
+        { Sampler::mode, makeChoice ("mode", words::parameters::mode, modes, modeIDs, 0.0f) },
         { Sampler::root,
           { .id = "root",
-            .name = "Root",
+            .name = words::parameters::root,
             .minimum = 0.0f,
             .maximum = 127.0f,
             .defaultValue = defaultRoot,
@@ -84,102 +98,123 @@ namespace
             .step = 1.0f } },
         { Sampler::transpose,
           { .id = "transpose",
-            .name = "Transpose",
+            .name = words::parameters::transpose,
             .minimum = -48.0f,
             .maximum = 48.0f,
             .defaultValue = 0.0f,
             .unit = Unit::semitones,
             .step = 1.0f } },
-        { Sampler::fine, { .id = "fine", .name = "Fine", .minimum = -50.0f, .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents } },
-        { Sampler::start, makePercent ("start", "Start", 0.0f) },
-        { Sampler::startRandom, makePercent ("startRandom", "Start Random", 0.0f) }, // every note from the start marker, until turned up
-        { Sampler::end, makePercent ("end", "End", 1.0f) },
-        { Sampler::reverse, makeToggle ("reverse", "Reverse", 0.0f) },
-        { Sampler::loopOn, makeToggle ("loopOn", "Loop On", 0.0f) },
-        { Sampler::loopStart,
-          makePercent ("loopStart", "Loop Start", 2.0f / 3.0f) }, // the last third, a held note's sustain, until a file says
-        { Sampler::loopEnd, makePercent ("loopEnd", "Loop End", 1.0f) },
-        { Sampler::loopCrossfade, makePercent ("loopCrossfade", "Crossfade", 0.1f, 0.5f) },
-        { Sampler::playback, makeChoice ("playback", "Playback", playbacks, 0.0f) },
-        { Sampler::fadeIn, makeTime ("fadeIn", "Fade In", 0.0f, 0.0f, 1000.0f, 50.0f) },
-        { Sampler::fadeOut, makeTime ("fadeOut", "Fade Out", 0.0f, 10.0f, 1000.0f, 50.0f) },
-        { Sampler::sliceBy, makeChoice ("sliceBy", "Slice By", sliceMethods, 0.0f) },
-        { Sampler::sensitivity, makePercent ("sensitivity", "Sensitivity", 0.5f) },
-        { Sampler::sliceDivision, makeChoice ("sliceDivision", "Division", dsp::noteValueNames, 2.0f) }, // a sixteenth note
+        { Sampler::fine,
+          { .id = "fine",
+            .name = words::parameters::fine,
+            .minimum = -50.0f,
+            .maximum = 50.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::cents } },
+        { Sampler::start, makePercent ("start", words::parameters::start, 0.0f) },
+        { Sampler::startRandom,
+          makePercent ("startRandom", words::parameters::startRandom, 0.0f) }, // every note from the start marker, until turned up
+        { Sampler::end, makePercent ("end", words::parameters::end, 1.0f) },
+        { Sampler::reverse, makeToggle ("reverse", words::parameters::reverse, 0.0f) },
+        { Sampler::loopOn, makeToggle ("loopOn", words::parameters::loopOn, 0.0f) },
+        { Sampler::loopStart, makePercent ("loopStart", words::parameters::loopStart,
+                                           2.0f / 3.0f) }, // the last third, a held note's sustain, until a file says
+        { Sampler::loopEnd, makePercent ("loopEnd", words::parameters::loopEnd, 1.0f) },
+        { Sampler::loopCrossfade, makePercent ("loopCrossfade", words::parameters::loopCrossfade, 0.1f, 0.5f) },
+        { Sampler::playback, makeChoice ("playback", words::parameters::playback, playbacks, playbackIDs, 0.0f) },
+        { Sampler::fadeIn, makeTime ("fadeIn", words::parameters::fadeIn, 0.0f, 0.0f, 1000.0f, 50.0f) },
+        { Sampler::fadeOut, makeTime ("fadeOut", words::parameters::fadeOut, 0.0f, 10.0f, 1000.0f, 50.0f) },
+        { Sampler::sliceBy, makeChoice ("sliceBy", words::parameters::sliceBy, sliceMethods, sliceMethodIDs, 0.0f) },
+        { Sampler::sensitivity, makePercent ("sensitivity", words::parameters::sensitivity, 0.5f) },
+        { Sampler::sliceDivision, makeChoice ("sliceDivision", words::parameters::sliceDivision, dsp::noteValueNames, dsp::noteValueIDs,
+                                              2.0f) }, // a sixteenth note
         { Sampler::sliceCount,
           { .id = "sliceCount",
-            .name = "Slices",
+            .name = words::parameters::sliceCount,
             .minimum = 2.0f,
             .maximum = (float) Sampler::maxSlices,
             .defaultValue = 8.0f,
             .unit = Unit::none,
             .midpoint = 16.0f,
             .step = 1.0f } },
-        { Sampler::playThrough, makeToggle ("playThrough", "Play Through", 0.0f) },
-        { Sampler::choke, makeToggle ("choke", "Choke", 1.0f) },
-        { Sampler::attack, makeTime ("attack", "Attack", 0.5f, 1.0f) }, // never instant, so that a note doesn't click
-        { Sampler::decay, makeTime ("decay", "Decay", 0.0f, 300.0f) },
-        { Sampler::sustain, makePercent ("sustain", "Sustain", 1.0f) }, // the sound as it is, for as long as the note is held
-        { Sampler::release, makeTime ("release", "Release", 0.5f, 50.0f) },
-        { Sampler::attackCurve, makeCurve ("attackCurve", "Attack Curve", dsp::Adsr::analogAttackCurve) },
-        { Sampler::decayCurve, makeCurve ("decayCurve", "Decay Curve", dsp::Adsr::analogSettleCurve) },
-        { Sampler::releaseCurve, makeCurve ("releaseCurve", "Release Curve", dsp::Adsr::analogSettleCurve) },
-        { Sampler::keyTime, makePercent ("keyTime", "Key Time", 0.0f) },   // the times as set on every key, until turned up
-        { Sampler::filterOn, makeToggle ("filterOn", "Filter On", 0.0f) }, // the sound as it is, until switched on
-        { Sampler::filterType, makeChoice ("filterType", "Filter Type", dsp::filterModeNames, 0.0f) },
+        { Sampler::playThrough, makeToggle ("playThrough", words::parameters::playThrough, 0.0f) },
+        { Sampler::choke, makeToggle ("choke", words::parameters::choke, 1.0f) },
+        { Sampler::attack, makeTime ("attack", words::parameters::attack, 0.5f, 1.0f) }, // never instant, so that a note doesn't click
+        { Sampler::decay, makeTime ("decay", words::parameters::decay, 0.0f, 300.0f) },
+        { Sampler::sustain,
+          makePercent ("sustain", words::parameters::sustain, 1.0f) }, // the sound as it is, for as long as the note is held
+        { Sampler::release, makeTime ("release", words::parameters::release, 0.5f, 50.0f) },
+        { Sampler::attackCurve, makeCurve ("attackCurve", words::parameters::attackCurve, dsp::Adsr::analogAttackCurve) },
+        { Sampler::decayCurve, makeCurve ("decayCurve", words::parameters::decayCurve, dsp::Adsr::analogSettleCurve) },
+        { Sampler::releaseCurve, makeCurve ("releaseCurve", words::parameters::releaseCurve, dsp::Adsr::analogSettleCurve) },
+        { Sampler::keyTime, makePercent ("keyTime", words::parameters::keyTime, 0.0f) },   // the times as set on every key, until turned up
+        { Sampler::filterOn, makeToggle ("filterOn", words::parameters::filterOn, 0.0f) }, // the sound as it is, until switched on
+        { Sampler::filterType, makeChoice ("filterType", words::parameters::filterType, dsp::filterModeNames, dsp::filterModeIDs, 0.0f) },
         { Sampler::cutoff,
           { .id = "cutoff",
-            .name = "Cutoff",
+            .name = words::parameters::cutoff,
             .minimum = 20.0f,
             .maximum = 20000.0f,
             .defaultValue = 3000.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Sampler::resonance, makePercent ("resonance", "Resonance", 0.15f) },
-        { Sampler::filterSlope, makeChoice ("filterSlope", "Filter Slope", dsp::filterSlopeNames, 0.0f) },
-        { Sampler::keyTracking, makePercent ("keyTracking", "Key Tracking", 0.5f) },
-        { Sampler::filterVelocity, makePercent ("filterVelocity", "Filter Velocity", 0.0f) },
+        { Sampler::resonance, makePercent ("resonance", words::parameters::resonance, 0.15f) },
+        { Sampler::filterSlope,
+          makeChoice ("filterSlope", words::parameters::filterSlope, dsp::filterSlopeNames, dsp::filterSlopeIDs, 0.0f) },
+        { Sampler::keyTracking, makePercent ("keyTracking", words::parameters::keyTracking, 0.5f) },
+        { Sampler::filterVelocity, makePercent ("filterVelocity", words::parameters::filterVelocity, 0.0f) },
         { Sampler::filterEnvelope,
           { .id = "filterEnvelope",
-            .name = "Filter Envelope",
+            .name = words::parameters::filterEnvelope,
             .minimum = -48.0f,
             .maximum = 48.0f,
             .defaultValue = 24.0f,
             .unit = Unit::semitones } },
-        { Sampler::filterEnvelopeOn, makeToggle ("filterEnvelopeOn", "Filter Envelope On", 0.0f) },
-        { Sampler::filterAttack, makeTime ("filterAttack", "Filter Attack", 0.0f, 1.0f) },
-        { Sampler::filterDecay, makeTime ("filterDecay", "Filter Decay", 0.0f, 400.0f) },
-        { Sampler::filterSustain, makePercent ("filterSustain", "Filter Sustain", 0.2f) },
-        { Sampler::filterRelease, makeTime ("filterRelease", "Filter Release", 0.0f, 300.0f) },
-        { Sampler::filterAttackCurve, makeCurve ("filterAttackCurve", "Filter Attack Curve", dsp::Adsr::analogAttackCurve) },
-        { Sampler::filterDecayCurve, makeCurve ("filterDecayCurve", "Filter Decay Curve", dsp::Adsr::analogSettleCurve) },
-        { Sampler::filterReleaseCurve, makeCurve ("filterReleaseCurve", "Filter Release Curve", dsp::Adsr::analogSettleCurve) },
-        { Sampler::lfoOn, makeToggle ("lfoOn", "LFO On", 0.0f) },
-        { Sampler::lfoShape, makeChoice ("lfoShape", "LFO Shape", lfoShapes, 0.0f) },
-        { Sampler::lfoTarget, makeChoice ("lfoTarget", "LFO Target", lfoTargets, 0.0f) },
+        { Sampler::filterEnvelopeOn, makeToggle ("filterEnvelopeOn", words::parameters::filterEnvelopeOn, 0.0f) },
+        { Sampler::filterAttack, makeTime ("filterAttack", words::parameters::filterAttack, 0.0f, 1.0f) },
+        { Sampler::filterDecay, makeTime ("filterDecay", words::parameters::filterDecay, 0.0f, 400.0f) },
+        { Sampler::filterSustain, makePercent ("filterSustain", words::parameters::filterSustain, 0.2f) },
+        { Sampler::filterRelease, makeTime ("filterRelease", words::parameters::filterRelease, 0.0f, 300.0f) },
+        { Sampler::filterAttackCurve, makeCurve ("filterAttackCurve", words::parameters::filterAttackCurve, dsp::Adsr::analogAttackCurve) },
+        { Sampler::filterDecayCurve, makeCurve ("filterDecayCurve", words::parameters::filterDecayCurve, dsp::Adsr::analogSettleCurve) },
+        { Sampler::filterReleaseCurve,
+          makeCurve ("filterReleaseCurve", words::parameters::filterReleaseCurve, dsp::Adsr::analogSettleCurve) },
+        { Sampler::lfoOn, makeToggle ("lfoOn", words::parameters::lfoOn, 0.0f) },
+        { Sampler::lfoShape, makeChoice ("lfoShape", words::parameters::lfoShape, lfoShapes, lfoShapeIDs, 0.0f) },
+        { Sampler::lfoTarget, makeChoice ("lfoTarget", words::parameters::lfoTarget, lfoTargets, lfoTargetIDs, 0.0f) },
         { Sampler::lfoRate,
           { .id = "lfoRate",
-            .name = "LFO Rate",
+            .name = words::parameters::lfoRate,
             .minimum = 0.05f,
             .maximum = 20.0f,
             .defaultValue = 5.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Sampler::lfoDepth, makePercent ("lfoDepth", "LFO Depth", 0.25f) }, // heard at once, as the LFO is switched on
-        { Sampler::voiceMode, makeChoice ("voiceMode", "Voices", voiceModes, 0.0f) },
+        { Sampler::lfoDepth, makePercent ("lfoDepth", words::parameters::lfoDepth, 0.25f) }, // heard at once, as the LFO is switched on
+        { Sampler::voiceMode, makeChoice ("voiceMode", words::parameters::voiceMode, voiceModes, voiceModeIDs, 0.0f) },
         { Sampler::glide,
           { .id = "glide",
-            .name = "Glide",
+            .name = words::parameters::glide,
             .minimum = 0.0f,
             .maximum = 2000.0f,
             .defaultValue = 0.0f,
             .unit = Unit::milliseconds,
             .midpoint = 200.0f } },
         { Sampler::bendRange,
-          { .id = "bendRange", .name = "Bend Range", .minimum = 0.0f, .maximum = 24.0f, .defaultValue = 2.0f, .unit = Unit::semitones } },
-        { Sampler::velocity, makePercent ("velocity", "Velocity", 0.6f) },
+          { .id = "bendRange",
+            .name = words::parameters::bendRange,
+            .minimum = 0.0f,
+            .maximum = 24.0f,
+            .defaultValue = 2.0f,
+            .unit = Unit::semitones } },
+        { Sampler::velocity, makePercent ("velocity", words::parameters::velocity, 0.6f) },
         { Sampler::level,
-          { .id = "level", .name = "Level", .minimum = -36.0f, .maximum = 6.0f, .defaultValue = -6.0f, .unit = Unit::decibels } },
+          { .id = "level",
+            .name = words::parameters::level,
+            .minimum = -36.0f,
+            .maximum = 6.0f,
+            .defaultValue = -6.0f,
+            .unit = Unit::decibels } },
     });
 
     constexpr int sustainPedal = 64; // the MIDI controller
@@ -242,7 +277,8 @@ namespace
 const std::shared_ptr<const Sampler::Instrument> Sampler::noInstrument = Sampler::Instrument::make ({}, {});
 
 const DeviceInfo Sampler::info { .typeID = typeID,
-                                 .name = "Sampler",
+                                 .presetFolder = "Sampler",
+                                 .name = words::name,
                                  .kind = DeviceKind::instrument,
                                  .family = DeviceFamily::instrument,
                                  .parameters = parameters };

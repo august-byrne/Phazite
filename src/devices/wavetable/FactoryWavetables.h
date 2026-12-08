@@ -13,11 +13,13 @@
 
 namespace phazite::devices
 {
-// In the order menus list them; the first is what a new oscillator plays.
+// Each table's name as menus show it (from the strings table), in the order menus list them; the first is what a new
+// oscillator plays. And the names projects keep them by, in the same order, which a translation of the table doesn't change.
 std::span<const std::string_view> getFactoryWavetableNames();
+std::span<const std::string_view> getFactoryWavetableIDs();
 
-// The index of the factory table with that name, or -1.
-int findFactoryWavetable (std::string_view name);
+// The index of the factory table kept by that name (an ID), or -1.
+int findFactoryWavetable (std::string_view id);
 
 // A factory table, made once and then shared while anything holds it; for an index that isn't one, the first. Not on
 // the audio thread: making one takes a few milliseconds.

@@ -3,6 +3,7 @@
 #include "CommandRegistry.h"
 #include "model/base/internal/Schema.h"
 
+#include <PhaziteText/model-commands.h>
 #include <algorithm>
 #include <functional>
 #include <utility>
@@ -10,6 +11,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::commands;
+
 namespace
 {
     // The song's histories with a gesture in progress (message thread only).
@@ -61,11 +64,6 @@ namespace
         return outcome;
     }
 
-    // "Undo Change Volume": the verb with the name of the step, when there is a step and it is named.
-    juce::String withStep (const juce::String& verb, bool hasStep, const juce::String& step)
-    {
-        return hasStep && step.isNotEmpty() ? verb + " " + step : verb;
-    }
 } // namespace
 
 // The song's history takes a step back or forth: what plays follows the song (its playback session listens to it), values set
@@ -163,25 +161,32 @@ void undoOrRedo (Song& song)
 
 juce::String describeUndo (Song* song)
 {
+    namespace names = words::commands::edit::undo;
+
     if (song == nullptr)
-        return "Undo";
+        return names::name;
 
     if (song->isShowingOther())
-        return "Undo (Back to Now first)"; // greyed: a version is open (Trial::holdHistory())
+        return names::backToNowFirst; // greyed: a version is open (Trial::holdHistory())
 
+    // "Undo Change Volume": with the name of the step, when there is a step and it is named.
     const auto& history = song->getHistory();
-    return withStep ("Undo", history.canUndo(), history.getUndoName());
+    const auto step = history.getUndoName();
+    return history.canUndo() && step.isNotEmpty() ? juce::String (names::withStep (step)) : juce::String (names::name);
 }
 
 juce::String describeRedo (Song* song)
 {
+    namespace names = words::commands::edit::redo;
+
     if (song == nullptr)
-        return "Redo";
+        return names::name;
 
     if (song->isShowingOther())
-        return "Redo (Back to Now first)";
+        return names::backToNowFirst;
 
-    return withStep ("Redo", canRedo (*song), song->getHistory().getRedoName());
+    const auto step = song->getHistory().getRedoName();
+    return canRedo (*song) && step.isNotEmpty() ? juce::String (names::withStep (step)) : juce::String (names::name);
 }
 
 juce::String describeUndoOrRedo (Song* song)

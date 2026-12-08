@@ -17,6 +17,7 @@
 #include "devices/saturation/Saturator.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
@@ -166,7 +167,7 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
         }
 
         REQUIRE (control != nullptr);
-        CHECK (control->getTitle() == juce::String (parameter.name.data(), parameter.name.size()));
+        CHECK (control->getTitle() == phazite::toString (parameter.name));
 
         if (parameter.unit == phazite::devices::Unit::choice)
             CHECK (dynamic_cast<juce::ComboBox*> (control) != nullptr);

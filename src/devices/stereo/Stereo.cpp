@@ -5,6 +5,7 @@
 #include "devices/dsp/Math.h"
 #include "devices/dsp/Random.h"
 
+#include <PhaziteText/devices-stereo.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -14,29 +15,45 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::stereo;
+
     // The IDs are saved in projects.
     constexpr auto parameters = makeParameterTable<Stereo::numParameters> ({
-        { Stereo::width, { .id = "width", .name = "Width", .maximum = 2.0f, .defaultValue = 1.0f, .unit = Unit::percent } },
-        { Stereo::spread, { .id = "spread", .name = "Spread", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Stereo::width,
+          { .id = "width", .name = words::parameters::width, .maximum = 2.0f, .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Stereo::spread, { .id = "spread", .name = words::parameters::spread, .defaultValue = 0.0f, .unit = Unit::percent } },
         { Stereo::balance,
-          { .id = "balance", .name = "Balance", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::pan } },
-        { Stereo::mono, { .id = "mono", .name = "Mono", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
-        { Stereo::swap, { .id = "swap", .name = "Swap Sides", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
-        { Stereo::bassMono, { .id = "bassMono", .name = "Bass Mono", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+          { .id = "balance",
+            .name = words::parameters::balance,
+            .minimum = -1.0f,
+            .maximum = 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::pan } },
+        { Stereo::mono, { .id = "mono", .name = words::parameters::mono, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Stereo::swap, { .id = "swap", .name = words::parameters::swap, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Stereo::bassMono,
+          { .id = "bassMono", .name = words::parameters::bassMono, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
         { Stereo::bassMonoFrequency,
           { .id = "bassMonoFrequency",
-            .name = "Bass Mono Frequency",
+            .name = words::parameters::bassMonoFrequency,
             .minimum = 40.0f,
             .maximum = 500.0f,
             .defaultValue = 120.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Stereo::invertLeft, { .id = "invertLeft", .name = "Invert Left", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Stereo::invertLeft,
+          { .id = "invertLeft", .name = words::parameters::invertLeft, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
         { Stereo::invertRight,
-          { .id = "invertRight", .name = "Invert Right", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
-        { Stereo::dcFilter, { .id = "dcFilter", .name = "DC Filter", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+          { .id = "invertRight", .name = words::parameters::invertRight, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Stereo::dcFilter,
+          { .id = "dcFilter", .name = words::parameters::dcFilter, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
         { Stereo::gain,
-          { .id = "gain", .name = "Gain", .minimum = -36.0f, .maximum = 36.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+          { .id = "gain",
+            .name = words::parameters::gain,
+            .minimum = -36.0f,
+            .maximum = 36.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::decibels } },
     });
 
     constexpr double smoothingSeconds = 0.02;  // how long a change takes, about
@@ -55,7 +72,8 @@ namespace
 } // namespace
 
 const DeviceInfo Stereo::info { .typeID = typeID,
-                                .name = "Stereo",
+                                .presetFolder = "Stereo",
+                                .name = words::name,
                                 .kind = DeviceKind::effect,
                                 .family = DeviceFamily::stereo,
                                 .parameters = parameters };

@@ -1,0 +1,31 @@
+{
+  "pointTypes": {
+    "singleCurve": "Single Curve",
+    "doubleCurve": "Double Curve",
+    "hold": "Hold",
+    "stairs": "Stairs",
+    "smoothStairs": "Smooth Stairs"
+  },
+  "pointField": "Point {{number}} {{field}}",
+  "pointField_note": "A parameter of a point of a dynamics curve (the compressor's, a multiband band's): the point's number from 1 and the field's name, below.",
+  "fields": {
+    "x": "X",
+    "x_note": "Where the point is across the curve: the level that goes in.",
+    "y": "Y",
+    "y_note": "Where the point is up the curve: the level that comes out.",
+    "tension": "Tension",
+    "type": "Type"
+  },
+  "shapes": {
+    "limitAt0": "Limit at 0 dB",
+    "noCompression": "No Compression",
+    "compress2To1": "Compress 2:1 over -12 dB",
+    "compress4To1": "Compress 4:1 over -18 dB",
+    "gate30": "Gate under -30 dB",
+    "gate40": "Gate under -40 dB",
+    "gate50": "Gate under -50 dB",
+    "expand24": "Expand under -24 dB",
+    "lift30": "Lift under -30 dB",
+    "squeezeBothWays": "Squeeze Both Ways"
+  }
+}

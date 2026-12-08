@@ -4,6 +4,7 @@
 #include "DrumSynthesis.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-drums.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,6 +16,8 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::drums;
+
     using drums::ClapShape;
     using drums::DustShape;
     using drums::HatShape;
@@ -245,54 +248,55 @@ namespace
     //==============================================================================
     struct Entry
     {
-        std::string_view name {};
+        std::string_view id {};   // the name projects and presets keep it by
+        std::string_view name {}; // the name menus show
         Audio (*make)() = nullptr;
     };
 
     // Each kit in the pads' order: General MIDI's drums from note 36, a kick, up to 51, a ride.
     constexpr Entry entries[] = {
         // The default kit, as a new sampler has played it since the drum sampler was made (roadmap step 1.6).
-        { "Kick", [] { return makeKick (rate, 160.0, 48.0, 0.035, 0.32, 0.7, 0.6, 1.6); } },
-        { "Rim", [] { return makeKick (rate, 1700.0, 900.0, 0.004, 0.018, 0.12, 1.0, 2.2); } },
-        { "Snare", [] { return makeSnare (rate); } },
-        { "Clap", [] { return makeClap (rate); } },
-        { "Snare 2", [] { return makeSnare (rate, { .lowHz = 230.0, .highHz = 410.0, .snaresSeconds = 0.08 }); } },
-        { "Low Tom", [] { return tom (140.0, 85.0); } },
-        { "Closed Hat", [] { return hat (0.035, 0.18); } },
-        { "Floor Tom", [] { return tom (160.0, 100.0); } },
-        { "Pedal Hat", [] { return hat (0.06, 0.25); } },
-        { "Mid Tom", [] { return tom (190.0, 120.0); } },
-        { "Open Hat", [] { return hat (0.32, 0.9); } },
-        { "Mid Tom 2", [] { return tom (220.0, 140.0); } },
-        { "High Tom", [] { return tom (250.0, 165.0); } },
-        { "Crash", [] { return hat (0.9, 2.2); } },
-        { "High Tom 2", [] { return tom (290.0, 190.0); } },
-        { "Ride", [] { return hat (0.7, 1.8); } },
+        { "Kick", words::kick, [] { return makeKick (rate, 160.0, 48.0, 0.035, 0.32, 0.7, 0.6, 1.6); } },
+        { "Rim", words::rim, [] { return makeKick (rate, 1700.0, 900.0, 0.004, 0.018, 0.12, 1.0, 2.2); } },
+        { "Snare", words::snare, [] { return makeSnare (rate); } },
+        { "Clap", words::clap, [] { return makeClap (rate); } },
+        { "Snare 2", words::snare2, [] { return makeSnare (rate, { .lowHz = 230.0, .highHz = 410.0, .snaresSeconds = 0.08 }); } },
+        { "Low Tom", words::lowTom, [] { return tom (140.0, 85.0); } },
+        { "Closed Hat", words::closedHat, [] { return hat (0.035, 0.18); } },
+        { "Floor Tom", words::floorTom, [] { return tom (160.0, 100.0); } },
+        { "Pedal Hat", words::pedalHat, [] { return hat (0.06, 0.25); } },
+        { "Mid Tom", words::midTom, [] { return tom (190.0, 120.0); } },
+        { "Open Hat", words::openHat, [] { return hat (0.32, 0.9); } },
+        { "Mid Tom 2", words::midTom2, [] { return tom (220.0, 140.0); } },
+        { "High Tom", words::highTom, [] { return tom (250.0, 165.0); } },
+        { "Crash", words::crash, [] { return hat (0.9, 2.2); } },
+        { "High Tom 2", words::highTom2, [] { return tom (290.0, 190.0); } },
+        { "Ride", words::ride, [] { return hat (0.7, 1.8); } },
 
         // The 808's sixteen voices (DrumMachines.h), General MIDI's drums where it has them, its own where it hasn't: its
         // claves for the second snare, its maracas for the pedal hat, its three congas between its three toms, its cymbal
         // for the crash and its cowbell for the ride.
-        { "808 Kick", [] { return drums::make808Kick (rate); } },
-        { "808 Rim", [] { return drums::make808Rim (rate); } },
-        { "808 Snare", [] { return drums::make808Snare (rate); } },
-        { "808 Clap", [] { return drums::make808Clap (rate); } },
-        { "808 Claves", [] { return drums::make808Claves (rate); } },
-        { "808 Low Tom", [] { return drums::make808Tom (rate, 90.0, 0.2); } },
-        { "808 Closed Hat", [] { return drums::make808ClosedHat (rate); } },
-        { "808 Mid Tom", [] { return drums::make808Tom (rate, 135.0, 0.13); } },
-        { "808 Maracas", [] { return drums::make808Maracas (rate); } },
-        { "808 High Tom", [] { return drums::make808Tom (rate, 185.0, 0.1); } },
-        { "808 Open Hat", [] { return drums::make808OpenHat (rate); } },
-        { "808 Low Conga", [] { return drums::make808Conga (rate, 185.0, 0.18); } },
-        { "808 Mid Conga", [] { return drums::make808Conga (rate, 280.0, 0.1); } },
-        { "808 Cymbal", [] { return drums::make808Cymbal (rate); } },
-        { "808 High Conga", [] { return drums::make808Conga (rate, 400.0, 0.08); } },
-        { "808 Cowbell", [] { return drums::make808Cowbell (rate); } },
+        { "808 Kick", words::kick808, [] { return drums::make808Kick (rate); } },
+        { "808 Rim", words::rim808, [] { return drums::make808Rim (rate); } },
+        { "808 Snare", words::snare808, [] { return drums::make808Snare (rate); } },
+        { "808 Clap", words::clap808, [] { return drums::make808Clap (rate); } },
+        { "808 Claves", words::claves808, [] { return drums::make808Claves (rate); } },
+        { "808 Low Tom", words::lowTom808, [] { return drums::make808Tom (rate, 90.0, 0.2); } },
+        { "808 Closed Hat", words::closedHat808, [] { return drums::make808ClosedHat (rate); } },
+        { "808 Mid Tom", words::midTom808, [] { return drums::make808Tom (rate, 135.0, 0.13); } },
+        { "808 Maracas", words::maracas808, [] { return drums::make808Maracas (rate); } },
+        { "808 High Tom", words::highTom808, [] { return drums::make808Tom (rate, 185.0, 0.1); } },
+        { "808 Open Hat", words::openHat808, [] { return drums::make808OpenHat (rate); } },
+        { "808 Low Conga", words::lowConga808, [] { return drums::make808Conga (rate, 185.0, 0.18); } },
+        { "808 Mid Conga", words::midConga808, [] { return drums::make808Conga (rate, 280.0, 0.1); } },
+        { "808 Cymbal", words::cymbal808, [] { return drums::make808Cymbal (rate); } },
+        { "808 High Conga", words::highConga808, [] { return drums::make808Conga (rate, 400.0, 0.08); } },
+        { "808 Cowbell", words::cowbell808, [] { return drums::make808Cowbell (rate); } },
 
         // House: a round kick after the 909's, a big clap, crisp hats with a short open hat, and a bright ride.
-        { "House Kick", [] { return makeKick (rate, 180.0, 54.0, 0.018, 0.34, 0.9, 0.35, 2.1); } },
-        { "House Rim", [] { return makeKick (rate, 1500.0, 1350.0, 0.002, 0.016, 0.1, 0.5, 2.2); } },
-        { "House Snare",
+        { "House Kick", words::houseKick, [] { return makeKick (rate, 180.0, 54.0, 0.018, 0.34, 0.9, 0.35, 2.1); } },
+        { "House Rim", words::houseRim, [] { return makeKick (rate, 1500.0, 1350.0, 0.002, 0.016, 0.1, 0.5, 2.2); } },
+        { "House Snare", words::houseSnare,
           []
           {
               return makeSnare (rate, { .lowHz = 205.0,
@@ -306,12 +310,12 @@ namespace
                                         .length = 0.5,
                                         .drive = 1.9 });
           } },
-        { "House Clap",
+        { "House Clap", words::houseClap,
           []
           {
               return makeClap (rate, { .centreHz = 1250.0, .q = 1.2, .lowCut = 550.0, .spread = 1.15, .tailSeconds = 0.22, .length = 0.8 });
           } },
-        { "House Snare 2",
+        { "House Snare 2", words::houseSnare2,
           []
           {
               return makeSnare (rate, { .lowHz = 245.0,
@@ -325,33 +329,33 @@ namespace
                                         .length = 0.4,
                                         .drive = 2.0 });
           } },
-        { "House Low Tom", [] { return houseTom (88.0); } },
-        { "House Closed Hat",
+        { "House Low Tom", words::houseLowTom, [] { return houseTom (88.0); } },
+        { "House Closed Hat", words::houseClosedHat,
           []
           {
               return makeHat (rate,
                               { .decaySeconds = 0.035, .length = 0.18, .noise = 0.45, .centreHz = 8800.0, .lowCut = 7200.0, .pitch = 1.1 });
           } },
-        { "House Floor Tom", [] { return houseTom (104.0); } },
-        { "House Pedal Hat",
+        { "House Floor Tom", words::houseFloorTom, [] { return houseTom (104.0); } },
+        { "House Pedal Hat", words::housePedalHat,
           []
           {
               return makeHat (rate,
                               { .decaySeconds = 0.065, .length = 0.24, .noise = 0.6, .centreHz = 8000.0, .lowCut = 6500.0, .pitch = 1.1 });
           } },
-        { "House Mid Tom", [] { return houseTom (124.0); } },
-        { "House Open Hat",
+        { "House Mid Tom", words::houseMidTom, [] { return houseTom (124.0); } },
+        { "House Open Hat", words::houseOpenHat,
           []
           {
               return makeHat (rate,
                               { .decaySeconds = 0.22, .length = 0.75, .noise = 0.5, .centreHz = 8800.0, .lowCut = 7000.0, .pitch = 1.1 });
           } },
-        { "House Mid Tom 2", [] { return houseTom (146.0); } },
-        { "House High Tom", [] { return houseTom (172.0); } },
-        { "House Crash",
+        { "House Mid Tom 2", words::houseMidTom2, [] { return houseTom (146.0); } },
+        { "House High Tom", words::houseHighTom, [] { return houseTom (172.0); } },
+        { "House Crash", words::houseCrash,
           [] { return makeHat (rate, { .decaySeconds = 1.0, .length = 2.6, .noise = 0.55, .centreHz = 6000.0, .lowCut = 3800.0 }); } },
-        { "House High Tom 2", [] { return houseTom (204.0); } },
-        { "House Ride",
+        { "House High Tom 2", words::houseHighTom2, [] { return houseTom (204.0); } },
+        { "House Ride", words::houseRide,
           []
           {
               return makeHat (rate,
@@ -359,19 +363,19 @@ namespace
           } },
 
         // Lo-fi: softer drums as an old sampler plays them back, read at a low rate and few bits, dull and warm.
-        { "Lo-Fi Kick",
+        { "Lo-Fi Kick", words::loFiKick,
           []
           {
               return dusty (makeKick (rate, 125.0, 52.0, 0.03, 0.28, 0.7, 0.15, 1.4),
                             { .heldRate = 22050.0, .bits = 12, .cutoffHz = 3500.0, .drive = 1.3 });
           } },
-        { "Lo-Fi Rim",
+        { "Lo-Fi Rim", words::loFiRim,
           []
           {
               return dusty (makeKick (rate, 1450.0, 1300.0, 0.002, 0.02, 0.12, 0.4, 2.0),
                             { .heldRate = 16000.0, .bits = 10, .cutoffHz = 5000.0, .drive = 1.3 });
           } },
-        { "Lo-Fi Snare",
+        { "Lo-Fi Snare", words::loFiSnare,
           []
           {
               return dusty (makeSnare (rate, { .lowHz = 190.0,
@@ -386,14 +390,14 @@ namespace
                                                .drive = 1.6 }),
                             { .heldRate = 22050.0, .bits = 11, .cutoffHz = 5500.0, .drive = 1.4 });
           } },
-        { "Lo-Fi Clap",
+        { "Lo-Fi Clap", words::loFiClap,
           []
           {
               return dusty (
                   makeClap (rate, { .centreHz = 950.0, .q = 1.1, .lowCut = 400.0, .spread = 1.1, .tailSeconds = 0.14, .length = 0.55 }),
                   { .heldRate = 16000.0, .bits = 10, .cutoffHz = 4500.0, .drive = 1.4 });
           } },
-        { "Lo-Fi Snare 2",
+        { "Lo-Fi Snare 2", words::loFiSnare2,
           []
           {
               return dusty (makeSnare (rate, { .lowHz = 225.0,
@@ -408,37 +412,37 @@ namespace
                                                .drive = 1.7 }),
                             { .heldRate = 16000.0, .bits = 10, .cutoffHz = 5000.0, .drive = 1.4 });
           } },
-        { "Lo-Fi Low Tom", [] { return lofiTom (85.0); } },
-        { "Lo-Fi Closed Hat",
+        { "Lo-Fi Low Tom", words::loFiLowTom, [] { return lofiTom (85.0); } },
+        { "Lo-Fi Closed Hat", words::loFiClosedHat,
           []
           {
               return lofiHat ({ .decaySeconds = 0.04, .length = 0.2, .noise = 0.5, .centreHz = 6200.0, .lowCut = 4500.0, .pitch = 0.9 },
                               7000.0);
           } },
-        { "Lo-Fi Floor Tom", [] { return lofiTom (100.0); } },
-        { "Lo-Fi Pedal Hat",
+        { "Lo-Fi Floor Tom", words::loFiFloorTom, [] { return lofiTom (100.0); } },
+        { "Lo-Fi Pedal Hat", words::loFiPedalHat,
           []
           {
               return lofiHat ({ .decaySeconds = 0.07, .length = 0.28, .noise = 0.5, .centreHz = 6200.0, .lowCut = 4500.0, .pitch = 0.9 },
                               7000.0);
           } },
-        { "Lo-Fi Mid Tom", [] { return lofiTom (120.0); } },
-        { "Lo-Fi Open Hat",
+        { "Lo-Fi Mid Tom", words::loFiMidTom, [] { return lofiTom (120.0); } },
+        { "Lo-Fi Open Hat", words::loFiOpenHat,
           []
           {
               return lofiHat ({ .decaySeconds = 0.3, .length = 0.9, .noise = 0.5, .centreHz = 6000.0, .lowCut = 4300.0, .pitch = 0.9 },
                               7000.0);
           } },
-        { "Lo-Fi Mid Tom 2", [] { return lofiTom (140.0); } },
-        { "Lo-Fi High Tom", [] { return lofiTom (165.0); } },
-        { "Lo-Fi Crash",
+        { "Lo-Fi Mid Tom 2", words::loFiMidTom2, [] { return lofiTom (140.0); } },
+        { "Lo-Fi High Tom", words::loFiHighTom, [] { return lofiTom (165.0); } },
+        { "Lo-Fi Crash", words::loFiCrash,
           []
           {
               return lofiHat ({ .decaySeconds = 0.9, .length = 2.2, .noise = 0.5, .centreHz = 5200.0, .lowCut = 3200.0, .pitch = 0.9 },
                               6000.0);
           } },
-        { "Lo-Fi High Tom 2", [] { return lofiTom (195.0); } },
-        { "Lo-Fi Ride",
+        { "Lo-Fi High Tom 2", words::loFiHighTom2, [] { return lofiTom (195.0); } },
+        { "Lo-Fi Ride", words::loFiRide,
           []
           {
               return lofiHat ({ .decaySeconds = 0.7, .length = 1.8, .noise = 0.2, .centreHz = 6800.0, .lowCut = 4500.0, .pitch = 1.1 },
@@ -446,9 +450,9 @@ namespace
           } },
 
         // Punchy: hard attacks and short bodies, a kick whose click leads, snares driven hard.
-        { "Punchy Kick", [] { return makeKick (rate, 320.0, 58.0, 0.008, 0.24, 0.6, 1.0, 2.4); } },
-        { "Punchy Rim", [] { return makeKick (rate, 2000.0, 1600.0, 0.001, 0.01, 0.07, 1.0, 3.0); } },
-        { "Punchy Snare",
+        { "Punchy Kick", words::punchyKick, [] { return makeKick (rate, 320.0, 58.0, 0.008, 0.24, 0.6, 1.0, 2.4); } },
+        { "Punchy Rim", words::punchyRim, [] { return makeKick (rate, 2000.0, 1600.0, 0.001, 0.01, 0.07, 1.0, 3.0); } },
+        { "Punchy Snare", words::punchySnare,
           []
           {
               return makeSnare (rate, { .lowHz = 195.0,
@@ -462,12 +466,12 @@ namespace
                                         .length = 0.35,
                                         .drive = 2.8 });
           } },
-        { "Punchy Clap",
+        { "Punchy Clap", words::punchyClap,
           []
           {
               return makeClap (rate, { .centreHz = 1350.0, .q = 1.5, .lowCut = 700.0, .spread = 0.7, .tailSeconds = 0.08, .length = 0.35 });
           } },
-        { "Punchy Snare 2",
+        { "Punchy Snare 2", words::punchySnare2,
           []
           {
               return makeSnare (rate, { .lowHz = 225.0,
@@ -481,37 +485,37 @@ namespace
                                         .length = 0.3,
                                         .drive = 3.2 });
           } },
-        { "Punchy Low Tom", [] { return punchyTom (92.0); } },
-        { "Punchy Closed Hat",
+        { "Punchy Low Tom", words::punchyLowTom, [] { return punchyTom (92.0); } },
+        { "Punchy Closed Hat", words::punchyClosedHat,
           []
           {
               return makeHat (
                   rate, { .decaySeconds = 0.025, .length = 0.12, .noise = 0.35, .centreHz = 8200.0, .lowCut = 7000.0, .pitch = 1.15 });
           } },
-        { "Punchy Floor Tom", [] { return punchyTom (108.0); } },
-        { "Punchy Pedal Hat",
+        { "Punchy Floor Tom", words::punchyFloorTom, [] { return punchyTom (108.0); } },
+        { "Punchy Pedal Hat", words::punchyPedalHat,
           []
           {
               return makeHat (
                   rate, { .decaySeconds = 0.045, .length = 0.18, .noise = 0.35, .centreHz = 8200.0, .lowCut = 7000.0, .pitch = 1.15 });
           } },
-        { "Punchy Mid Tom", [] { return punchyTom (128.0); } },
-        { "Punchy Open Hat",
+        { "Punchy Mid Tom", words::punchyMidTom, [] { return punchyTom (128.0); } },
+        { "Punchy Open Hat", words::punchyOpenHat,
           []
           {
               return makeHat (rate,
                               { .decaySeconds = 0.2, .length = 0.65, .noise = 0.35, .centreHz = 8200.0, .lowCut = 6800.0, .pitch = 1.15 });
           } },
-        { "Punchy Mid Tom 2", [] { return punchyTom (150.0); } },
-        { "Punchy High Tom", [] { return punchyTom (176.0); } },
-        { "Punchy Crash",
+        { "Punchy Mid Tom 2", words::punchyMidTom2, [] { return punchyTom (150.0); } },
+        { "Punchy High Tom", words::punchyHighTom, [] { return punchyTom (176.0); } },
+        { "Punchy Crash", words::punchyCrash,
           []
           {
               return makeHat (rate,
                               { .decaySeconds = 0.75, .length = 2.0, .noise = 0.45, .centreHz = 6200.0, .lowCut = 3800.0, .pitch = 1.05 });
           } },
-        { "Punchy High Tom 2", [] { return punchyTom (208.0); } },
-        { "Punchy Ride",
+        { "Punchy High Tom 2", words::punchyHighTom2, [] { return punchyTom (208.0); } },
+        { "Punchy Ride", words::punchyRide,
           []
           {
               return makeHat (rate,
@@ -521,27 +525,27 @@ namespace
         // The 909's (DrumMachines.h): its analog kick, snare, toms, rim shot and clap, and its sampled hats, crash and ride;
         // a snappier second snare, a shorter open hat for the pedal hat, and each tom tuned low and high, as its Tune knobs
         // tune them.
-        { "909 Kick", [] { return drums::make909Kick (rate); } },
-        { "909 Rim", [] { return drums::make909Rim (rate); } },
-        { "909 Snare", [] { return drums::make909Snare (rate); } },
-        { "909 Clap", [] { return drums::make909Clap (rate); } },
-        { "909 Snare 2", [] { return drums::make909Snare (rate, 0.85, 0.95, 205.0); } },
-        { "909 Low Tom", [] { return drums::make909Tom (rate, 82.0, 0.42); } },
-        { "909 Closed Hat", [] { return drums::make909ClosedHat (rate); } },
-        { "909 Low Tom 2", [] { return drums::make909Tom (rate, 96.0, 0.4); } },
-        { "909 Pedal Hat", [] { return drums::make909OpenHat (rate, 0.12); } },
-        { "909 Mid Tom", [] { return drums::make909Tom (rate, 120.0, 0.36); } },
-        { "909 Open Hat", [] { return drums::make909OpenHat (rate, 0.6); } },
-        { "909 Mid Tom 2", [] { return drums::make909Tom (rate, 138.0, 0.34); } },
-        { "909 High Tom", [] { return drums::make909Tom (rate, 165.0, 0.3); } },
-        { "909 Crash", [] { return drums::make909Crash (rate); } },
-        { "909 High Tom 2", [] { return drums::make909Tom (rate, 190.0, 0.28); } },
-        { "909 Ride", [] { return drums::make909Ride (rate); } },
+        { "909 Kick", words::kick909, [] { return drums::make909Kick (rate); } },
+        { "909 Rim", words::rim909, [] { return drums::make909Rim (rate); } },
+        { "909 Snare", words::snare909, [] { return drums::make909Snare (rate); } },
+        { "909 Clap", words::clap909, [] { return drums::make909Clap (rate); } },
+        { "909 Snare 2", words::snare2909, [] { return drums::make909Snare (rate, 0.85, 0.95, 205.0); } },
+        { "909 Low Tom", words::lowTom909, [] { return drums::make909Tom (rate, 82.0, 0.42); } },
+        { "909 Closed Hat", words::closedHat909, [] { return drums::make909ClosedHat (rate); } },
+        { "909 Low Tom 2", words::lowTom2909, [] { return drums::make909Tom (rate, 96.0, 0.4); } },
+        { "909 Pedal Hat", words::pedalHat909, [] { return drums::make909OpenHat (rate, 0.12); } },
+        { "909 Mid Tom", words::midTom909, [] { return drums::make909Tom (rate, 120.0, 0.36); } },
+        { "909 Open Hat", words::openHat909, [] { return drums::make909OpenHat (rate, 0.6); } },
+        { "909 Mid Tom 2", words::midTom2909, [] { return drums::make909Tom (rate, 138.0, 0.34); } },
+        { "909 High Tom", words::highTom909, [] { return drums::make909Tom (rate, 165.0, 0.3); } },
+        { "909 Crash", words::crash909, [] { return drums::make909Crash (rate); } },
+        { "909 High Tom 2", words::highTom2909, [] { return drums::make909Tom (rate, 190.0, 0.28); } },
+        { "909 Ride", words::ride909, [] { return drums::make909Ride (rate); } },
 
         // Tight: everything short and dry, a small kick, a snap of a snare and hats that barely ring.
-        { "Tight Kick", [] { return makeKick (rate, 190.0, 62.0, 0.012, 0.12, 0.35, 0.55, 2.0); } },
-        { "Tight Rim", [] { return makeKick (rate, 1900.0, 1550.0, 0.001, 0.006, 0.05, 0.8, 2.6); } },
-        { "Tight Snare",
+        { "Tight Kick", words::tightKick, [] { return makeKick (rate, 190.0, 62.0, 0.012, 0.12, 0.35, 0.55, 2.0); } },
+        { "Tight Rim", words::tightRim, [] { return makeKick (rate, 1900.0, 1550.0, 0.001, 0.006, 0.05, 0.8, 2.6); } },
+        { "Tight Snare", words::tightSnare,
           []
           {
               return makeSnare (rate, { .lowHz = 215.0,
@@ -555,13 +559,13 @@ namespace
                                         .length = 0.22,
                                         .drive = 2.2 });
           } },
-        { "Tight Clap",
+        { "Tight Clap", words::tightClap,
           []
           {
               return makeClap (rate,
                                { .centreHz = 1350.0, .q = 1.6, .lowCut = 700.0, .spread = 0.55, .tailSeconds = 0.045, .length = 0.2 });
           } },
-        { "Tight Snare 2",
+        { "Tight Snare 2", words::tightSnare2,
           []
           {
               return makeSnare (rate, { .lowHz = 255.0,
@@ -575,37 +579,37 @@ namespace
                                         .length = 0.18,
                                         .drive = 2.4 });
           } },
-        { "Tight Low Tom", [] { return tightTom (95.0); } },
-        { "Tight Closed Hat",
+        { "Tight Low Tom", words::tightLowTom, [] { return tightTom (95.0); } },
+        { "Tight Closed Hat", words::tightClosedHat,
           []
           {
               return makeHat (rate,
                               { .decaySeconds = 0.016, .length = 0.08, .noise = 0.3, .centreHz = 8500.0, .lowCut = 7500.0, .pitch = 1.2 });
           } },
-        { "Tight Floor Tom", [] { return tightTom (112.0); } },
-        { "Tight Pedal Hat",
+        { "Tight Floor Tom", words::tightFloorTom, [] { return tightTom (112.0); } },
+        { "Tight Pedal Hat", words::tightPedalHat,
           []
           {
               return makeHat (rate,
                               { .decaySeconds = 0.03, .length = 0.12, .noise = 0.3, .centreHz = 8500.0, .lowCut = 7500.0, .pitch = 1.2 });
           } },
-        { "Tight Mid Tom", [] { return tightTom (132.0); } },
-        { "Tight Open Hat",
+        { "Tight Mid Tom", words::tightMidTom, [] { return tightTom (132.0); } },
+        { "Tight Open Hat", words::tightOpenHat,
           []
           {
               return makeHat (rate,
                               { .decaySeconds = 0.12, .length = 0.4, .noise = 0.3, .centreHz = 8500.0, .lowCut = 7200.0, .pitch = 1.2 });
           } },
-        { "Tight Mid Tom 2", [] { return tightTom (155.0); } },
-        { "Tight High Tom", [] { return tightTom (182.0); } },
-        { "Tight Crash",
+        { "Tight Mid Tom 2", words::tightMidTom2, [] { return tightTom (155.0); } },
+        { "Tight High Tom", words::tightHighTom, [] { return tightTom (182.0); } },
+        { "Tight Crash", words::tightCrash,
           []
           {
               return makeHat (rate,
                               { .decaySeconds = 0.45, .length = 1.2, .noise = 0.4, .centreHz = 6500.0, .lowCut = 4200.0, .pitch = 1.1 });
           } },
-        { "Tight High Tom 2", [] { return tightTom (215.0); } },
-        { "Tight Ride",
+        { "Tight High Tom 2", words::tightHighTom2, [] { return tightTom (215.0); } },
+        { "Tight Ride", words::tightRide,
           []
           {
               return makeHat (rate,
@@ -613,14 +617,14 @@ namespace
           } },
 
         // Wide: in stereo, but for the kick and the toms, which stay where the pads' pans put them.
-        { "Wide Kick", [] { return makeKick (rate, 210.0, 53.0, 0.017, 0.32, 0.85, 0.4, 2.0); } },
-        { "Wide Rim",
+        { "Wide Kick", words::wideKick, [] { return makeKick (rate, 210.0, 53.0, 0.017, 0.32, 0.85, 0.4, 2.0); } },
+        { "Wide Rim", words::wideRim,
           []
           {
               return drums::makeStereo (makeKick (rate, 1650.0, 1500.0, 0.002, 0.014, 0.09, 0.6, 2.4),
                                         makeKick (rate, 1720.0, 1560.0, 0.002, 0.014, 0.09, 0.6, 2.4));
           } },
-        { "Wide Snare",
+        { "Wide Snare", words::wideSnare,
           []
           {
               return wideSnare ({ .lowHz = 200.0,
@@ -634,9 +638,9 @@ namespace
                                   .length = 0.5,
                                   .drive = 1.8 });
           } },
-        { "Wide Clap",
+        { "Wide Clap", words::wideClap,
           [] { return wideClap ({ .centreHz = 1150.0, .q = 1.2, .lowCut = 550.0, .spread = 1.0, .tailSeconds = 0.24, .length = 0.85 }); } },
-        { "Wide Snare 2",
+        { "Wide Snare 2", words::wideSnare2,
           []
           {
               return wideSnare ({ .lowHz = 240.0,
@@ -651,21 +655,21 @@ namespace
                                   .drive = 2.0,
                                   .seed = 5 });
           } },
-        { "Wide Low Tom", [] { return wideTom (84.0); } },
-        { "Wide Closed Hat",
+        { "Wide Low Tom", words::wideLowTom, [] { return wideTom (84.0); } },
+        { "Wide Closed Hat", words::wideClosedHat,
           [] { return wideHat ({ .decaySeconds = 0.035, .length = 0.18, .noise = 0.4, .centreHz = 8600.0, .lowCut = 7000.0 }); } },
-        { "Wide Floor Tom", [] { return wideTom (100.0); } },
-        { "Wide Pedal Hat",
+        { "Wide Floor Tom", words::wideFloorTom, [] { return wideTom (100.0); } },
+        { "Wide Pedal Hat", words::widePedalHat,
           [] { return wideHat ({ .decaySeconds = 0.06, .length = 0.25, .noise = 0.4, .centreHz = 8600.0, .lowCut = 7000.0 }); } },
-        { "Wide Mid Tom", [] { return wideTom (120.0); } },
-        { "Wide Open Hat",
+        { "Wide Mid Tom", words::wideMidTom, [] { return wideTom (120.0); } },
+        { "Wide Open Hat", words::wideOpenHat,
           [] { return wideHat ({ .decaySeconds = 0.32, .length = 1.0, .noise = 0.4, .centreHz = 8600.0, .lowCut = 7000.0 }); } },
-        { "Wide Mid Tom 2", [] { return wideTom (142.0); } },
-        { "Wide High Tom", [] { return wideTom (168.0); } },
-        { "Wide Crash",
+        { "Wide Mid Tom 2", words::wideMidTom2, [] { return wideTom (142.0); } },
+        { "Wide High Tom", words::wideHighTom, [] { return wideTom (168.0); } },
+        { "Wide Crash", words::wideCrash,
           [] { return wideHat ({ .decaySeconds = 1.3, .length = 3.0, .noise = 0.5, .centreHz = 6000.0, .lowCut = 3600.0, .seed = 6 }); } },
-        { "Wide High Tom 2", [] { return wideTom (198.0); } },
-        { "Wide Ride",
+        { "Wide High Tom 2", words::wideHighTom2, [] { return wideTom (198.0); } },
+        { "Wide Ride", words::wideRide,
           []
           {
               return wideHat (
@@ -674,41 +678,41 @@ namespace
 
         // Trap: a short kick over a long 808 (G1), a crisp snare and a layered clap on the backbeat, tight hats for rolls, a
         // snap, a rim, 808-style toms, a saturated cowbell as phonk plays it, and a shaker, tambourine and crash.
-        { "Trap Kick", [] { return drums::makePunchKick (rate); } },
-        { "Trap Rim", [] { return makeKick (rate, 1900.0, 1700.0, 0.001, 0.008, 0.06, 0.8, 3.0); } },
-        { "Trap Snare", [] { return drums::makeCrispSnare (rate); } },
-        { "Trap Clap", [] { return drums::makeLayeredClap (rate); } },
-        { "Trap Snap", [] { return drums::makeSnap (rate); } },
-        { "Trap 808", [] { return drums::makeLongBass808 (rate); } },
-        { "Trap Closed Hat", [] { return drums::makeTightHat (rate, 0.05); } },
-        { "Trap Low Tom", [] { return drums::make808Tom (rate, 100.0, 0.45); } },
-        { "Trap Roll Hat", [] { return drums::makeTightHat (rate, 0.025); } },
-        { "Trap High Tom", [] { return drums::make808Tom (rate, 150.0, 0.35); } },
-        { "Trap Open Hat", [] { return drums::makeTightHat (rate, 0.4); } },
-        { "Trap Cowbell", [] { return drums::make808Cowbell (rate, 2.5); } },
-        { "Trap Shaker", [] { return drums::makeShaker (rate); } },
-        { "Trap Crash", [] { return drums::make808Cymbal (rate, 1.2, 0.75); } },
-        { "Trap Perc", [] { return drums::makeWoodblock (rate, 1150.0); } },
-        { "Trap Tambourine", [] { return drums::makeTambourine (rate); } },
+        { "Trap Kick", words::trapKick, [] { return drums::makePunchKick (rate); } },
+        { "Trap Rim", words::trapRim, [] { return makeKick (rate, 1900.0, 1700.0, 0.001, 0.008, 0.06, 0.8, 3.0); } },
+        { "Trap Snare", words::trapSnare, [] { return drums::makeCrispSnare (rate); } },
+        { "Trap Clap", words::trapClap, [] { return drums::makeLayeredClap (rate); } },
+        { "Trap Snap", words::trapSnap, [] { return drums::makeSnap (rate); } },
+        { "Trap 808", words::trap808, [] { return drums::makeLongBass808 (rate); } },
+        { "Trap Closed Hat", words::trapClosedHat, [] { return drums::makeTightHat (rate, 0.05); } },
+        { "Trap Low Tom", words::trapLowTom, [] { return drums::make808Tom (rate, 100.0, 0.45); } },
+        { "Trap Roll Hat", words::trapRollHat, [] { return drums::makeTightHat (rate, 0.025); } },
+        { "Trap High Tom", words::trapHighTom, [] { return drums::make808Tom (rate, 150.0, 0.35); } },
+        { "Trap Open Hat", words::trapOpenHat, [] { return drums::makeTightHat (rate, 0.4); } },
+        { "Trap Cowbell", words::trapCowbell, [] { return drums::make808Cowbell (rate, 2.5); } },
+        { "Trap Shaker", words::trapShaker, [] { return drums::makeShaker (rate); } },
+        { "Trap Crash", words::trapCrash, [] { return drums::make808Cymbal (rate, 1.2, 0.75); } },
+        { "Trap Perc", words::trapPerc, [] { return drums::makeWoodblock (rate, 1150.0); } },
+        { "Trap Tambourine", words::trapTambourine, [] { return drums::makeTambourine (rate); } },
 
         // A rhythm box, as the CR-78: its fourteen voices and its open hat, a second snare, General MIDI's drums where it has
         // them and its own percussion between them (DrumMachines.h).
-        { "Rhythm Box Kick", [] { return drums::makeBoxKick (rate); } },
-        { "Rhythm Box Rim", [] { return drums::makeBoxRim (rate); } },
-        { "Rhythm Box Snare", [] { return drums::makeBoxSnare (rate); } },
-        { "Rhythm Box Claves", [] { return drums::makeBoxClaves (rate); } },
-        { "Rhythm Box Guiro", [] { return drums::makeBoxGuiro (rate); } },
-        { "Rhythm Box Conga", [] { return drums::makeBoxDrum (rate, 175.0, 0.25); } },
-        { "Rhythm Box Closed Hat", [] { return drums::makeBoxHat (rate, 0.06); } },
-        { "Rhythm Box Low Bongo", [] { return drums::makeBoxDrum (rate, 290.0, 0.14); } },
-        { "Rhythm Box Metal", [] { return drums::makeBoxMetal (rate); } },
-        { "Rhythm Box High Bongo", [] { return drums::makeBoxDrum (rate, 410.0, 0.1); } },
-        { "Rhythm Box Open Hat", [] { return drums::makeBoxHat (rate, 0.45); } },
-        { "Rhythm Box Tambourine", [] { return drums::makeBoxTambourine (rate); } },
-        { "Rhythm Box Maracas", [] { return drums::makeBoxMaracas (rate); } },
-        { "Rhythm Box Cymbal", [] { return drums::makeBoxCymbal (rate); } },
-        { "Rhythm Box Cowbell", [] { return drums::makeBoxCowbell (rate); } },
-        { "Rhythm Box Snare 2",
+        { "Rhythm Box Kick", words::rhythmBoxKick, [] { return drums::makeBoxKick (rate); } },
+        { "Rhythm Box Rim", words::rhythmBoxRim, [] { return drums::makeBoxRim (rate); } },
+        { "Rhythm Box Snare", words::rhythmBoxSnare, [] { return drums::makeBoxSnare (rate); } },
+        { "Rhythm Box Claves", words::rhythmBoxClaves, [] { return drums::makeBoxClaves (rate); } },
+        { "Rhythm Box Guiro", words::rhythmBoxGuiro, [] { return drums::makeBoxGuiro (rate); } },
+        { "Rhythm Box Conga", words::rhythmBoxConga, [] { return drums::makeBoxDrum (rate, 175.0, 0.25); } },
+        { "Rhythm Box Closed Hat", words::rhythmBoxClosedHat, [] { return drums::makeBoxHat (rate, 0.06); } },
+        { "Rhythm Box Low Bongo", words::rhythmBoxLowBongo, [] { return drums::makeBoxDrum (rate, 290.0, 0.14); } },
+        { "Rhythm Box Metal", words::rhythmBoxMetal, [] { return drums::makeBoxMetal (rate); } },
+        { "Rhythm Box High Bongo", words::rhythmBoxHighBongo, [] { return drums::makeBoxDrum (rate, 410.0, 0.1); } },
+        { "Rhythm Box Open Hat", words::rhythmBoxOpenHat, [] { return drums::makeBoxHat (rate, 0.45); } },
+        { "Rhythm Box Tambourine", words::rhythmBoxTambourine, [] { return drums::makeBoxTambourine (rate); } },
+        { "Rhythm Box Maracas", words::rhythmBoxMaracas, [] { return drums::makeBoxMaracas (rate); } },
+        { "Rhythm Box Cymbal", words::rhythmBoxCymbal, [] { return drums::makeBoxCymbal (rate); } },
+        { "Rhythm Box Cowbell", words::rhythmBoxCowbell, [] { return drums::makeBoxCowbell (rate); } },
+        { "Rhythm Box Snare 2", words::rhythmBoxSnare2,
           []
           {
               return makeSnare (rate, { .lowHz = 215.0,
@@ -726,28 +730,28 @@ namespace
 
         // Hand percussion (DrumMachines.h): congas, open and slapped, bongos, timbales, agogo bells, woodblocks and claves,
         // and what is shaken and struck: shaker, cabasa, tambourine and triangle.
-        { "Percussion Conga", [] { return drums::makeHandDrum (rate, 185.0, 0.32, false); } },
-        { "Percussion Slap", [] { return drums::makeHandDrum (rate, 245.0, 0.12, true); } },
-        { "Percussion High Conga", [] { return drums::makeHandDrum (rate, 280.0, 0.26, false); } },
-        { "Percussion Low Bongo", [] { return drums::makeHandDrum (rate, 340.0, 0.16, false); } },
-        { "Percussion High Bongo", [] { return drums::makeHandDrum (rate, 470.0, 0.12, false); } },
-        { "Percussion Low Timbale", [] { return drums::makeTimbale (rate, 330.0); } },
-        { "Percussion Shaker", [] { return drums::makeShaker (rate); } },
-        { "Percussion High Timbale", [] { return drums::makeTimbale (rate, 440.0); } },
-        { "Percussion Cabasa", [] { return drums::makeCabasa (rate); } },
-        { "Percussion Low Agogo", [] { return drums::makeAgogo (rate, 820.0); } },
-        { "Percussion Tambourine", [] { return drums::makeTambourine (rate); } },
-        { "Percussion High Agogo", [] { return drums::makeAgogo (rate, 1100.0); } },
-        { "Percussion Claves", [] { return drums::makeBoxClaves (rate, 2500.0, 0.08); } },
-        { "Percussion Low Woodblock", [] { return drums::makeWoodblock (rate, 700.0); } },
-        { "Percussion Triangle", [] { return drums::makeTriangle (rate, false); } },
-        { "Percussion High Woodblock", [] { return drums::makeWoodblock (rate, 1050.0); } },
+        { "Percussion Conga", words::percussionConga, [] { return drums::makeHandDrum (rate, 185.0, 0.32, false); } },
+        { "Percussion Slap", words::percussionSlap, [] { return drums::makeHandDrum (rate, 245.0, 0.12, true); } },
+        { "Percussion High Conga", words::percussionHighConga, [] { return drums::makeHandDrum (rate, 280.0, 0.26, false); } },
+        { "Percussion Low Bongo", words::percussionLowBongo, [] { return drums::makeHandDrum (rate, 340.0, 0.16, false); } },
+        { "Percussion High Bongo", words::percussionHighBongo, [] { return drums::makeHandDrum (rate, 470.0, 0.12, false); } },
+        { "Percussion Low Timbale", words::percussionLowTimbale, [] { return drums::makeTimbale (rate, 330.0); } },
+        { "Percussion Shaker", words::percussionShaker, [] { return drums::makeShaker (rate); } },
+        { "Percussion High Timbale", words::percussionHighTimbale, [] { return drums::makeTimbale (rate, 440.0); } },
+        { "Percussion Cabasa", words::percussionCabasa, [] { return drums::makeCabasa (rate); } },
+        { "Percussion Low Agogo", words::percussionLowAgogo, [] { return drums::makeAgogo (rate, 820.0); } },
+        { "Percussion Tambourine", words::percussionTambourine, [] { return drums::makeTambourine (rate); } },
+        { "Percussion High Agogo", words::percussionHighAgogo, [] { return drums::makeAgogo (rate, 1100.0); } },
+        { "Percussion Claves", words::percussionClaves, [] { return drums::makeBoxClaves (rate, 2500.0, 0.08); } },
+        { "Percussion Low Woodblock", words::percussionLowWoodblock, [] { return drums::makeWoodblock (rate, 700.0); } },
+        { "Percussion Triangle", words::percussionTriangle, [] { return drums::makeTriangle (rate, false); } },
+        { "Percussion High Woodblock", words::percussionHighWoodblock, [] { return drums::makeWoodblock (rate, 1050.0); } },
 
         // Synthwave: the 80s' digital drum machines as synthwave plays them (docs/presets.md, after what its producers and its
         // sample packs say defines it): a LinnDrum's or DMX's punchy kick over a sub, snare, clap and rim, 8-bit; the gated
         // rooms of the 80s on the snares, the clap and the toms; the Simmons SDS-V's second snare and toms; and the 909's and
         // the 707's 6-bit hats and cymbals, the open hat choked by the closed and the pedal.
-        { "Synthwave Kick",
+        { "Synthwave Kick", words::synthwaveKick,
           []
           {
               // A sine falling from 190 to 52 Hz (the sub under the punch), a wooden knock falling from 400 to 200 Hz 12 dB
@@ -773,7 +777,7 @@ namespace
               kick.addFrom (0, 0, knock, 0, 0, knock.getNumSamples(), 0.25f);
               return gated (linnGrit (kick), { .gateSeconds = 0.1, .closeSeconds = 0.03, .level = 0.06, .highCut = 5000.0, .seed = 92 });
           } },
-        { "Synthwave Rim",
+        { "Synthwave Rim", words::synthwaveRim,
           []
           {
               // A rim shot's two partials, 480 Hz and 1.6 kHz, with a click.
@@ -791,7 +795,7 @@ namespace
                                                   .lowLevel = 0.6,
                                                   .highLevel = 0.5 }));
           } },
-        { "Synthwave Snare",
+        { "Synthwave Snare", words::synthwaveSnare,
           []
           {
               // A LinnDrum's snare, its shell at 175 and 320 Hz under its snares' noise from 1.5 to 9 kHz; in the gated room
@@ -809,7 +813,7 @@ namespace
                                                     .seed = 94 });
               return gated (linnGrit (snare), { .gateSeconds = 0.25, .level = 0.5, .seed = 95 });
           } },
-        { "Synthwave Clap",
+        { "Synthwave Clap", words::synthwaveClap,
           []
           {
               // The 808's clap, its four bursts 9 ms apart through a band at 1.1 kHz; in a gated room 9 dB under it, held 150 ms.
@@ -817,7 +821,7 @@ namespace
                   rate, { .centreHz = 1100.0, .q = 1.5, .lowCut = 400.0, .spread = 0.857, .tailSeconds = 0.05, .length = 0.3, .seed = 96 });
               return gated (linnGrit (clap), { .gateSeconds = 0.15, .level = 0.355, .seed = 97 });
           } },
-        { "Synthwave Snare 2",
+        { "Synthwave Snare 2", words::synthwaveSnare2,
           []
           {
               // The SDS-V's snare: a triangle at 210 Hz bending down seven semitones in about 50 ms under mostly noise, whose
@@ -837,18 +841,18 @@ namespace
                                                              .seed = 98 });
               return gated (snare, { .gateSeconds = 0.2, .level = 0.4, .seed = 99 });
           } },
-        { "Synthwave Low Tom", [] { return synthwaveTom (70.0, 0.0); } },
-        { "Synthwave Closed Hat",
+        { "Synthwave Low Tom", words::synthwaveLowTom, [] { return synthwaveTom (70.0, 0.0); } },
+        { "Synthwave Closed Hat", words::synthwaveClosedHat,
           [] { return sampledMetal ({ { { .noise = 0.2, .centreHz = 7100.0, .lowCut = 8000.0, .seed = 100 } } }, 0.0, 0.015, 0.2); } },
-        { "Synthwave Floor Tom", [] { return synthwaveTom (85.0, 0.2); } },
-        { "Synthwave Pedal Hat",
+        { "Synthwave Floor Tom", words::synthwaveFloorTom, [] { return synthwaveTom (85.0, 0.2); } },
+        { "Synthwave Pedal Hat", words::synthwavePedalHat,
           [] { return sampledMetal ({ { { .noise = 0.2, .centreHz = 7100.0, .lowCut = 8000.0, .seed = 101 } } }, 0.003, 0.03, 0.3); } },
-        { "Synthwave Mid Tom", [] { return synthwaveTom (100.0, 0.4); } },
-        { "Synthwave Open Hat",
+        { "Synthwave Mid Tom", words::synthwaveMidTom, [] { return synthwaveTom (100.0, 0.4); } },
+        { "Synthwave Open Hat", words::synthwaveOpenHat,
           [] { return sampledMetal ({ { { .noise = 0.2, .centreHz = 7100.0, .lowCut = 8000.0, .seed = 102 } } }, 0.0, 0.1, 0.65); } },
-        { "Synthwave Mid Tom 2", [] { return synthwaveTom (120.0, 0.6); } },
-        { "Synthwave High Tom", [] { return synthwaveTom (145.0, 0.8); } },
-        { "Synthwave Crash",
+        { "Synthwave Mid Tom 2", words::synthwaveMidTom2, [] { return synthwaveTom (120.0, 0.6); } },
+        { "Synthwave High Tom", words::synthwaveHighTom, [] { return synthwaveTom (145.0, 0.8); } },
+        { "Synthwave Crash", words::synthwaveCrash,
           []
           {
               // The 808's metal through both its cymbal's bands, 7.1 and 3.44 kHz, with noise, ringing nearly two seconds.
@@ -856,8 +860,8 @@ namespace
                                      { { .noise = 0.5, .centreHz = 3440.0, .lowCut = 2500.0, .seed = 104 }, 0.8f } },
                                    0.0, 0.4, 2.2);
           } },
-        { "Synthwave High Tom 2", [] { return synthwaveTom (175.0, 1.0); } },
-        { "Synthwave Ride",
+        { "Synthwave High Tom 2", words::synthwaveHighTom2, [] { return synthwaveTom (175.0, 1.0); } },
+        { "Synthwave Ride", words::synthwaveRide,
           []
           {
               // Its 3.44 kHz band forward, with less noise, ringing a second and a half.
@@ -870,7 +874,7 @@ namespace
         // fitted to a measured drum of that kind and made clean and full band. A short, boomed kick; a low snare, a clap
         // of five strikes and a struck-metal perc, each in a wide room left to ring; a flat, bright open hat, cut; synth
         // toms, a crash and a ride.
-        { "Dark Synthwave Kick",
+        { "Dark Synthwave Kick", words::darkSynthwaveKick,
           []
           {
               // A sine falling from 410 Hz in its first milliseconds to 80 Hz, swelling in over 9 ms and held 50 ms, then
@@ -902,7 +906,7 @@ namespace
                                        .drive = 0.428,
                                        .seed = 5 });
           } },
-        { "Dark Synthwave Perc",
+        { "Dark Synthwave Perc", words::darkSynthwavePerc,
           []
           {
               // Struck metal: a cluster of partials around 1 kHz and 1.7 kHz and a denser one from 3 to 6 kHz, held for the
@@ -949,7 +953,7 @@ namespace
                                .width = 1.0,
                                .seed = 32 });
           } },
-        { "Dark Synthwave Snare",
+        { "Dark Synthwave Snare", words::darkSynthwaveSnare,
           []
           {
               // A low shell, 148 and 170 Hz, beating, with its further modes from 124 to 295 Hz, under snares from 3.9 to
@@ -984,7 +988,7 @@ namespace
                                .width = 1.0,
                                .seed = 11 });
           } },
-        { "Dark Synthwave Clap",
+        { "Dark Synthwave Clap", words::darkSynthwaveClap,
           []
           {
               // Five strikes through a narrow band at 1.19 kHz, a little wide, with a breath of air above them (30 dB
@@ -1022,7 +1026,7 @@ namespace
                                .width = 1.0,
                                .seed = 23 });
           } },
-        { "Dark Synthwave Snare 2",
+        { "Dark Synthwave Snare 2", words::darkSynthwaveSnare2,
           []
           {
               // The snare a little higher, in a smaller room: a tighter backbeat (made in the kit's character: no measured
@@ -1057,8 +1061,8 @@ namespace
                                .width = 1.0,
                                .seed = 12 });
           } },
-        { "Dark Synthwave Low Tom", [] { return darkTom (0.0); } },
-        { "Dark Synthwave Closed Hat",
+        { "Dark Synthwave Low Tom", words::darkSynthwaveLowTom, [] { return darkTom (0.0); } },
+        { "Dark Synthwave Closed Hat", words::darkSynthwaveClosedHat,
           []
           {
               // The open hat's metal, full band above 3 kHz, falling for 90 ms and then shut; a brighter tick over its start.
@@ -1083,8 +1087,8 @@ namespace
                                                    .lowCutQ = 0.5 }),
                                   0.8622f } });
           } },
-        { "Dark Synthwave Floor Tom", [] { return darkTom (0.2); } },
-        { "Dark Synthwave Pedal Hat",
+        { "Dark Synthwave Floor Tom", words::darkSynthwaveFloorTom, [] { return darkTom (0.2); } },
+        { "Dark Synthwave Pedal Hat", words::darkSynthwavePedalHat,
           []
           {
               // The closed hat coming in over 3 ms and shut sooner, as a pedal closes it.
@@ -1111,8 +1115,8 @@ namespace
                                                    .attackSeconds = 0.003 }),
                                   0.43f } });
           } },
-        { "Dark Synthwave Mid Tom", [] { return darkTom (0.4); } },
-        { "Dark Synthwave Open Hat",
+        { "Dark Synthwave Mid Tom", words::darkSynthwaveMidTom, [] { return darkTom (0.4); } },
+        { "Dark Synthwave Open Hat", words::darkSynthwaveOpenHat,
           []
           {
               // The 808's metal a little low, with noise, full band above a gentle low cut near 5.7 kHz, held almost flat
@@ -1138,9 +1142,9 @@ namespace
                                                    .lowCutQ = 0.5 }),
                                   1.437f } });
           } },
-        { "Dark Synthwave Mid Tom 2", [] { return darkTom (0.6); } },
-        { "Dark Synthwave High Tom", [] { return darkTom (0.8); } },
-        { "Dark Synthwave Crash",
+        { "Dark Synthwave Mid Tom 2", words::darkSynthwaveMidTom2, [] { return darkTom (0.6); } },
+        { "Dark Synthwave High Tom", words::darkSynthwaveHighTom, [] { return darkTom (0.8); } },
+        { "Dark Synthwave Crash", words::darkSynthwaveCrash,
           []
           {
               // The metal a third up and noise, from 1.5 kHz up, ringing for a second and a half, brighter as it is struck.
@@ -1163,8 +1167,8 @@ namespace
                                                    .lowCutQ = 0.5 }),
                                   0.5897f } });
           } },
-        { "Dark Synthwave High Tom 2", [] { return darkTom (1.0); } },
-        { "Dark Synthwave Ride",
+        { "Dark Synthwave High Tom 2", words::darkSynthwaveHighTom2, [] { return darkTom (1.0); } },
+        { "Dark Synthwave Ride", words::darkSynthwaveRide,
           []
           {
               // The metal a third up with little noise, ringing two seconds, and a ping as it is struck (made in the kit's
@@ -1198,6 +1202,16 @@ namespace
 
         for (size_t i = 0; i < numDrums; ++i)
             made[i] = entries[i].name;
+
+        return made;
+    }();
+
+    constexpr auto ids = []
+    {
+        std::array<std::string_view, numDrums> made {};
+
+        for (size_t i = 0; i < numDrums; ++i)
+            made[i] = entries[i].id;
 
         return made;
     }();
@@ -1239,10 +1253,15 @@ std::span<const std::string_view> getFactoryDrumNames()
     return names;
 }
 
-int findFactoryDrum (std::string_view name)
+std::span<const std::string_view> getFactoryDrumIDs()
 {
-    const auto found = std::find (names.begin(), names.end(), name);
-    return found != names.end() ? (int) (found - names.begin()) : -1;
+    return ids;
+}
+
+int findFactoryDrum (std::string_view id)
+{
+    const auto found = std::find (ids.begin(), ids.end(), id);
+    return found != ids.end() ? (int) (found - ids.begin()) : -1;
 }
 
 std::shared_ptr<const DrumSampler::Sound> getFactoryDrum (int index)

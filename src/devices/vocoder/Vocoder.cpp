@@ -4,6 +4,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-vocoder.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -14,21 +15,42 @@ namespace phazite::devices
 {
 namespace
 {
-    constexpr std::string_view carriers[] = { "Buzz", "Noise", "Voice", "Track" };
+    namespace words = ::phazite::text::devices::vocoder;
+
+    constexpr std::string_view carriers[] = { words::carriers::buzz, words::carriers::noise, words::carriers::voice,
+                                              words::carriers::track };
+    constexpr std::string_view carrierIDs[] = { "Buzz", "Noise", "Voice", "Track" }; // the names saved in projects
     constexpr std::string_view bandCounts[] = { "8", "12", "16", "24", "32", "40" };
     constexpr int bandCountValues[] = { 8, 12, 16, 24, 32, 40 };
 
     // The IDs are saved in projects.
     constexpr auto parameters = makeParameterTable<Vocoder::numParameters> ({
         { Vocoder::carrier,
-          { .id = "carrier", .name = "Carrier", .maximum = 3.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = carriers } },
+          { .id = "carrier",
+            .name = words::parameters::carrier,
+            .maximum = 3.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = carriers,
+            .choiceIDs = carrierIDs } },
         { Vocoder::pitch,
-          { .id = "pitch", .name = "Pitch", .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::semitones } },
+          { .id = "pitch",
+            .name = words::parameters::pitch,
+            .minimum = -24.0f,
+            .maximum = 24.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::semitones } },
         { Vocoder::bands,
-          { .id = "bands", .name = "Bands", .maximum = 5.0f, .defaultValue = 2.0f, .unit = Unit::choice, .choices = bandCounts } },
+          { .id = "bands",
+            .name = words::parameters::bands,
+            .maximum = 5.0f,
+            .defaultValue = 2.0f,
+            .unit = Unit::choice,
+            .choices = bandCounts,
+            .choiceIDs = bandCounts } },
         { Vocoder::lowFrequency,
           { .id = "lowFrequency",
-            .name = "Low Frequency",
+            .name = words::parameters::lowFrequency,
             .minimum = 40.0f,
             .maximum = 1000.0f,
             .defaultValue = 100.0f,
@@ -36,19 +58,29 @@ namespace
             .scale = Scale::logarithmic } },
         { Vocoder::highFrequency,
           { .id = "highFrequency",
-            .name = "High Frequency",
+            .name = words::parameters::highFrequency,
             .minimum = 2000.0f,
             .maximum = 18000.0f,
             .defaultValue = 10000.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
         { Vocoder::bandWidth,
-          { .id = "bandWidth", .name = "Band Width", .minimum = 0.25f, .maximum = 2.0f, .defaultValue = 1.0f, .unit = Unit::percent } },
+          { .id = "bandWidth",
+            .name = words::parameters::bandWidth,
+            .minimum = 0.25f,
+            .maximum = 2.0f,
+            .defaultValue = 1.0f,
+            .unit = Unit::percent } },
         { Vocoder::formant,
-          { .id = "formant", .name = "Formant", .minimum = -12.0f, .maximum = 12.0f, .defaultValue = 0.0f, .unit = Unit::semitones } },
+          { .id = "formant",
+            .name = words::parameters::formant,
+            .minimum = -12.0f,
+            .maximum = 12.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::semitones } },
         { Vocoder::attack,
           { .id = "attack",
-            .name = "Attack",
+            .name = words::parameters::attack,
             .minimum = 0.5f,
             .maximum = 50.0f,
             .defaultValue = 2.0f,
@@ -56,19 +88,29 @@ namespace
             .midpoint = 5.0f } },
         { Vocoder::release,
           { .id = "release",
-            .name = "Release",
+            .name = words::parameters::release,
             .minimum = 5.0f,
             .maximum = 500.0f,
             .defaultValue = 20.0f,
             .unit = Unit::milliseconds,
             .midpoint = 50.0f } },
-        { Vocoder::unvoiced, { .id = "unvoiced", .name = "Unvoiced", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Vocoder::unvoiced, { .id = "unvoiced", .name = words::parameters::unvoiced, .defaultValue = 0.5f, .unit = Unit::percent } },
         { Vocoder::brightness,
-          { .id = "brightness", .name = "Brightness", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent } },
-        { Vocoder::stereo, { .id = "stereo", .name = "Stereo", .defaultValue = 0.0f, .unit = Unit::percent } },
+          { .id = "brightness",
+            .name = words::parameters::brightness,
+            .minimum = -1.0f,
+            .maximum = 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::percent } },
+        { Vocoder::stereo, { .id = "stereo", .name = words::parameters::stereo, .defaultValue = 0.0f, .unit = Unit::percent } },
         { Vocoder::output,
-          { .id = "output", .name = "Output", .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
-        { Vocoder::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+          { .id = "output",
+            .name = words::parameters::output,
+            .minimum = -24.0f,
+            .maximum = 24.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::decibels } },
+        { Vocoder::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 1.0f, .unit = Unit::percent } },
     });
 
     constexpr double buzzHertz = 130.8127826502993; // C3
@@ -101,7 +143,8 @@ namespace
 } // namespace
 
 const DeviceInfo Vocoder::info { .typeID = typeID,
-                                 .name = "Vocoder",
+                                 .presetFolder = "Vocoder",
+                                 .name = words::name,
                                  .kind = DeviceKind::effect,
                                  .family = DeviceFamily::voice,
                                  .parameters = parameters,

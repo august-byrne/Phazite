@@ -11,6 +11,8 @@
 
 #include <juce_events/juce_events.h>
 
+#include <PhaziteText/model-devices.h>
+
 #include <algorithm>
 #include <atomic>
 #include <iterator>
@@ -20,6 +22,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::devices;
+
 namespace
 {
     using devices::Reverb;
@@ -113,7 +117,7 @@ bool setImpulseFile (Song& song, DeviceID id, const juce::File& file, std::share
         kept.dropped = sound;
     }
 
-    const UndoStep step (song, "Put " + copy.getFileNameWithoutExtension() + " on the Reverb");
+    const UndoStep step (song, words::steps::putOnReverb (copy.getFileNameWithoutExtension()));
     setDeviceSound (song, id, schema::samplerSampleFile, getProjectPath (song, copy));
 
     const ManyValuesSetByHand many (song); // no automation writes them

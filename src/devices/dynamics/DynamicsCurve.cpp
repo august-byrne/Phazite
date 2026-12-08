@@ -215,42 +215,56 @@ std::vector<Point> makeCompression (float thresholdDecibels, float ratio, float 
 
 const std::vector<Shape>& getShapes()
 {
+    namespace words = text::devices::curves::shapes;
+
     // Each as it says, exactly: a straight line a ratio, a gate a floor of silence under its level, with a 1 dB edge.
     const auto zero = axisForDecibels (0.0f);
     static const std::vector<Shape> shapes {
-        { "Limit at 0 dB", { makePoint (0.0f, 0.0f), makePoint (zero, zero), makePoint (1.0f, zero) } },
-        { "No Compression", { makePoint (0.0f, 0.0f), makePoint (1.0f, 1.0f) } },
-        { "Compress 2:1 over -12 dB", makeCompression (-12.0f, 2.0f) },
-        { "Compress 4:1 over -18 dB", makeCompression (-18.0f, 4.0f) },
-        { "Gate under -30 dB",
+        { "limitAt0", words::limitAt0, { makePoint (0.0f, 0.0f), makePoint (zero, zero), makePoint (1.0f, zero) }, false },
+        { "noCompression", words::noCompression, { makePoint (0.0f, 0.0f), makePoint (1.0f, 1.0f) }, false },
+        { "compress2To1", words::compress2To1, makeCompression (-12.0f, 2.0f), false },
+        { "compress4To1", words::compress4To1, makeCompression (-18.0f, 4.0f), false },
+        { "gate30",
+          words::gate30,
           { makePoint (0.0f, 0.0f), makePoint (axisForDecibels (-31.0f), 0.0f),
-            makePoint (axisForDecibels (-30.0f), axisForDecibels (-30.0f)), makePoint (1.0f, 1.0f) } },
-        { "Gate under -40 dB",
+            makePoint (axisForDecibels (-30.0f), axisForDecibels (-30.0f)), makePoint (1.0f, 1.0f) },
+          true },
+        { "gate40",
+          words::gate40,
           { makePoint (0.0f, 0.0f), makePoint (axisForDecibels (-41.0f), 0.0f),
-            makePoint (axisForDecibels (-40.0f), axisForDecibels (-40.0f)), makePoint (1.0f, 1.0f) } },
-        { "Gate under -50 dB",
+            makePoint (axisForDecibels (-40.0f), axisForDecibels (-40.0f)), makePoint (1.0f, 1.0f) },
+          true },
+        { "gate50",
+          words::gate50,
           { makePoint (0.0f, 0.0f), makePoint (axisForDecibels (-51.0f), 0.0f),
-            makePoint (axisForDecibels (-50.0f), axisForDecibels (-50.0f)), makePoint (1.0f, 1.0f) } },
+            makePoint (axisForDecibels (-50.0f), axisForDecibels (-50.0f)), makePoint (1.0f, 1.0f) },
+          true },
         // 1:2 under -24 dB, down to -60 dB out at -42 dB in; silent under that, as a gate, since the axis ends there.
-        { "Expand under -24 dB",
+        { "expand24",
+          words::expand24,
           { makePoint (0.0f, 0.0f), makePoint (axisForDecibels (-42.0f), 0.0f),
-            makePoint (axisForDecibels (-24.0f), axisForDecibels (-24.0f)), makePoint (1.0f, 1.0f) } },
+            makePoint (axisForDecibels (-24.0f), axisForDecibels (-24.0f)), makePoint (1.0f, 1.0f) },
+          false },
         // 2:1 upward under -30 dB: -60 dB, and what is quieter, 15 dB louder.
-        { "Lift under -30 dB",
+        { "lift30",
+          words::lift30,
           { makePoint (0.0f, axisForDecibels (-45.0f)), makePoint (axisForDecibels (-30.0f), axisForDecibels (-30.0f)),
-            makePoint (1.0f, 1.0f) } },
+            makePoint (1.0f, 1.0f) },
+          false },
         // 2.5:1 upward under -30 dB, and over it 30:16 to 0 dB and 4:1 above.
-        { "Squeeze Both Ways",
+        { "squeezeBothWays",
+          words::squeezeBothWays,
           { makePoint (0.0f, axisForDecibels (-42.0f)), makePoint (axisForDecibels (-30.0f), axisForDecibels (-30.0f)),
-            makePoint (zero, axisForDecibels (-14.0f)), makePoint (1.0f, axisForDecibels (-11.0f)) } },
+            makePoint (zero, axisForDecibels (-14.0f)), makePoint (1.0f, axisForDecibels (-11.0f)) },
+          false },
     };
     return shapes;
 }
 
-const Shape* findShape (std::string_view name)
+const Shape* findShape (std::string_view id)
 {
     for (const auto& shape : getShapes())
-        if (shape.name == name)
+        if (shape.id == id)
             return &shape;
 
     return nullptr;

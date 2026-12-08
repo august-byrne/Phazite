@@ -8,8 +8,14 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-timeline.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::timeline;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     constexpr double zoomPerNotch = 1.25;
@@ -24,37 +30,37 @@ namespace
 
     juce::StringArray getToolSynonyms (Tool tool)
     {
-        juce::StringArray synonyms { "tool", "pointer", "mode" };
+        auto synonyms = phazite::splitSynonyms (words::commands::tool::every::synonyms);
 
         switch (tool)
         {
             case Tool::draw:
-                synonyms.addArray ({ "pencil", "place", "stamp" });
+                synonyms.addArray (phazite::splitSynonyms (words::commands::tool::draw::synonyms));
                 break;
             case Tool::paint:
-                synonyms.addArray ({ "brush", "repeat", "fill" });
+                synonyms.addArray (phazite::splitSynonyms (words::commands::tool::paint::synonyms));
                 break;
             case Tool::slice:
-                synonyms.addArray ({ "cut", "knife", "split", "scissors" });
+                synonyms.addArray (phazite::splitSynonyms (words::commands::tool::slice::synonyms));
                 break;
             case Tool::slip:
-                synonyms.addArray ({ "slide", "content", "offset" });
+                synonyms.addArray (phazite::splitSynonyms (words::commands::tool::slip::synonyms));
                 break;
             case Tool::mute:
-                synonyms.addArray ({ "silence", "deactivate" });
+                synonyms.addArray (phazite::splitSynonyms (words::commands::tool::mute::synonyms));
                 break;
             case Tool::erase:
-                synonyms.addArray ({ "eraser", "remove", "delete" });
+                synonyms.addArray (phazite::splitSynonyms (words::commands::tool::deleteCommand::synonyms));
                 break;
             case Tool::select:
-                synonyms.addArray ({ "marquee", "box", "rectangle", "lasso" });
+                synonyms.addArray (phazite::splitSynonyms (words::commands::tool::select::synonyms));
                 break;
             case Tool::zoom:
-                synonyms.addArray ({ "magnify", "magnifier" });
+                synonyms.addArray (phazite::splitSynonyms (words::commands::tool::zoom::synonyms));
                 break;
             case Tool::smart:
             default:
-                synonyms.addArray ({ "arrow", "default", "normal" });
+                synonyms.addArray (phazite::splitSynonyms (words::commands::tool::smart::synonyms));
                 break;
         }
 
@@ -1759,79 +1765,79 @@ void addTimelineCommands (CommandRegistry& registry, std::function<TimelineEdito
     };
 
     registry.add ({ .id = "view.zoomIn",
-                    .name = "Zoom In",
-                    .category = "View",
-                    .description = "Shows less of the song, in more detail.",
-                    .synonyms = { "magnify", "closer", "horizontal zoom" },
+                    .name = words::commands::view::zoomIn::name,
+                    .category = categories::view,
+                    .description = words::commands::view::zoomIn::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::zoomIn::synonyms),
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.zoom (zoomStep); }),
                     .isEnabled = hasEdit,
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "view.zoomOut",
-                    .name = "Zoom Out",
-                    .category = "View",
-                    .description = "Shows more of the song, in less detail.",
-                    .synonyms = { "further", "horizontal zoom" },
+                    .name = words::commands::view::zoomOut::name,
+                    .category = categories::view,
+                    .description = words::commands::view::zoomOut::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::zoomOut::synonyms),
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.zoom (1.0 / zoomStep); }),
                     .isEnabled = hasEdit,
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "view.zoomToFit",
-                    .name = "Zoom to Fit",
-                    .category = "View",
-                    .description = "Shows the whole song in the playlist, or all the notes in the piano roll.",
-                    .synonyms = { "show all", "overview", "whole song" },
+                    .name = words::commands::view::zoomToFit::name,
+                    .category = categories::view,
+                    .description = words::commands::view::zoomToFit::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::zoomToFit::synonyms),
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.zoomToFit(); }),
                     .isEnabled = hasEdit });
 
     registry.add (
         { .id = "view.zoomToSelection",
-          .name = "Zoom to Selection",
-          .category = "View",
-          .description = "Shows the selected clips, notes or time range, filling the editor.",
-          .synonyms = { "zoom selected", "frame", "focus", "show selection" },
+          .name = words::commands::view::zoomToSelection::name,
+          .category = categories::view,
+          .description = words::commands::view::zoomToSelection::description,
+          .synonyms = phazite::splitSynonyms (words::commands::view::zoomToSelection::synonyms),
           .perform = withEditor ([] (TimelineEditor& editor) { editor.zoomToSelection(); }),
           .isEnabled = ticked ([] (const TimelineEditor& editor)
                                { return editor.hasProject() && ! editor.isViewFixed() && editor.getSelectedRange().has_value(); }) });
 
     registry.add ({ .id = "view.zoomBack",
-                    .name = "Zoom Back",
-                    .category = "View",
-                    .description = "Goes back to how the editor was zoomed before Zoom to Selection or Zoom to Fit.",
-                    .synonyms = { "previous zoom", "undo zoom", "zoom previous" },
+                    .name = words::commands::view::zoomBack::name,
+                    .category = categories::view,
+                    .description = words::commands::view::zoomBack::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::zoomBack::synonyms),
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.zoomBack(); }),
                     .isEnabled = ticked ([] (const TimelineEditor& editor) { return editor.getZoomHistory().canGoBack(); }) });
 
     registry.add ({ .id = "view.centreOnPlayhead",
-                    .name = "Center on Playhead",
-                    .category = "View",
-                    .description = "Scrolls so that the playhead is in the middle.",
-                    .synonyms = { "find playhead", "scroll to playhead", "where am i" },
+                    .name = words::commands::view::centreOnPlayhead::name,
+                    .category = categories::view,
+                    .description = words::commands::view::centreOnPlayhead::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::centreOnPlayhead::synonyms),
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.centreOnPlayhead(); }),
                     .isEnabled = hasEdit });
 
     registry.add ({ .id = "view.followPlayback",
-                    .name = "Follow Playback",
-                    .category = "View",
-                    .description = "While playing, turns the page when the playhead reaches the right edge.",
-                    .synonyms = { "auto scroll", "scroll", "page" },
+                    .name = words::commands::view::followPlayback::name,
+                    .category = categories::view,
+                    .description = words::commands::view::followPlayback::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::followPlayback::synonyms),
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.setFollowingPlayback (! editor.getFollow().isOn()); }),
                     .isTicked = ticked ([] (const TimelineEditor& editor) { return editor.getFollow().isOn(); }) });
 
     registry.add ({ .id = "grid.snap",
-                    .name = "Snap to Grid",
-                    .category = "Grid",
-                    .description = "Lines up what you move or place with the grid. Hold Alt to place things freely.",
-                    .synonyms = { "magnet", "quantize", "align" },
+                    .name = words::commands::grid::snap::name,
+                    .category = categories::grid,
+                    .description = words::commands::grid::snap::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::grid::snap::synonyms),
                     .perform = changeGrid ([] (GridSettings& grid) { grid.snap = ! grid.snap; }),
                     .isEnabled = hasEdit,
                     .isTicked = ticked ([] (const TimelineEditor& editor) { return editor.getGrid().snap; }) });
 
     registry.add ({ .id = "grid.adaptive",
-                    .name = "Adaptive Grid",
-                    .category = "Grid",
-                    .description = "Makes the grid finer as you zoom in and coarser as you zoom out, or keeps it one size.",
-                    .synonyms = { "zoom adaptive", "fixed grid", "auto" },
+                    .name = words::commands::grid::adaptive::name,
+                    .category = categories::grid,
+                    .description = words::commands::grid::adaptive::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::grid::adaptive::synonyms),
                     .perform = withEditor (
                         [] (TimelineEditor& editor)
                         {
@@ -1849,28 +1855,28 @@ void addTimelineCommands (CommandRegistry& registry, std::function<TimelineEdito
                     .isTicked = ticked ([] (const TimelineEditor& editor) { return editor.getGrid().adaptive; }) });
 
     registry.add ({ .id = "grid.finer",
-                    .name = "Finer Grid",
-                    .category = "Grid",
-                    .description = "Makes the grid's steps smaller.",
-                    .synonyms = { "narrow grid", "smaller grid", "more lines" },
+                    .name = words::commands::grid::finer::name,
+                    .category = categories::grid,
+                    .description = words::commands::grid::finer::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::grid::finer::synonyms),
                     .perform = changeGrid ([] (GridSettings& grid) { grid.makeFiner(); }),
                     .isEnabled = hasEdit,
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "grid.coarser",
-                    .name = "Coarser Grid",
-                    .category = "Grid",
-                    .description = "Makes the grid's steps larger.",
-                    .synonyms = { "widen grid", "larger grid", "fewer lines" },
+                    .name = words::commands::grid::coarser::name,
+                    .category = categories::grid,
+                    .description = words::commands::grid::coarser::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::grid::coarser::synonyms),
                     .perform = changeGrid ([] (GridSettings& grid) { grid.makeCoarser(); }),
                     .isEnabled = hasEdit,
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "grid.triplets",
-                    .name = "Triplet Grid",
-                    .category = "Grid",
-                    .description = "Divides beats into three instead of two.",
-                    .synonyms = { "triplets", "swing", "thirds" },
+                    .name = words::commands::grid::triplets::name,
+                    .category = categories::grid,
+                    .description = words::commands::grid::triplets::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::grid::triplets::synonyms),
                     .perform = changeGrid ([] (GridSettings& grid) { grid.triplets = ! grid.triplets; }),
                     .isEnabled = hasEdit,
                     .isTicked = ticked ([] (const TimelineEditor& editor) { return editor.getGrid().triplets; }) });
@@ -1880,8 +1886,8 @@ void addTimelineCommands (CommandRegistry& registry, std::function<TimelineEdito
     for (const auto toolToAdd : allTools)
     {
         registry.add ({ .id = getToolCommandID (toolToAdd),
-                        .name = toolToAdd == Tool::smart ? getToolName (toolToAdd) : getToolName (toolToAdd) + " Tool",
-                        .category = "Tool",
+                        .name = getToolCommandName (toolToAdd),
+                        .category = categories::tool,
                         .description = describeTool (toolToAdd),
                         .synonyms = getToolSynonyms (toolToAdd),
                         .perform = withEditor ([toolToAdd] (TimelineEditor& editor) { editor.pressTool (toolToAdd); }),
@@ -1906,30 +1912,30 @@ void addTimelineCommands (CommandRegistry& registry, std::function<TimelineEdito
     const auto canNudge = ticked ([] (const TimelineEditor& editor) { return editor.canNudgeSelection(); });
 
     registry.add ({ .id = "edit.nudgeLeft",
-                    .name = "Nudge Left",
-                    .category = "Edit",
-                    .description = "Moves the selected clips, notes or time range a step of the grid earlier.",
-                    .synonyms = { "move left", "earlier", "shift" },
+                    .name = words::commands::edit::nudgeLeft::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::nudgeLeft::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::nudgeLeft::synonyms),
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.nudgeSelection (-1); }),
                     .isEnabled = canNudge,
                     .undoTarget = getUndoTarget,
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "edit.nudgeRight",
-                    .name = "Nudge Right",
-                    .category = "Edit",
-                    .description = "Moves the selected clips, notes or time range a step of the grid later.",
-                    .synonyms = { "move right", "later", "shift" },
+                    .name = words::commands::edit::nudgeRight::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::nudgeRight::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::nudgeRight::synonyms),
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.nudgeSelection (1); }),
                     .isEnabled = canNudge,
                     .undoTarget = getUndoTarget,
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "edit.quantize",
-                    .name = "Quantize",
-                    .category = "Edit",
-                    .description = "Moves the starts of the selected clips or notes to the nearest line of the grid.",
-                    .synonyms = { "snap", "align", "grid", "timing" },
+                    .name = words::commands::edit::quantize::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::quantize::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::quantize::synonyms),
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.quantizeSelection(); }),
                     .isEnabled = ticked ([] (const TimelineEditor& editor) { return editor.canQuantizeSelection(); }),
                     .undoTarget = getUndoTarget,

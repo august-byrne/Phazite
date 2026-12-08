@@ -1,0 +1,11 @@
+{
+  "name": "Tuner",
+  "parameters": {
+    "reference": "Reference",
+    "mute": "Mute"
+  },
+  "help": {
+    "reference": "the A above middle C, which every note is named against: 440 Hz, or 415 Hz for baroque pitch",
+    "mute": "nothing comes out, to tune in silence"
+  }
+}

@@ -7,6 +7,7 @@
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ElementSink.h"
@@ -30,6 +31,8 @@
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-mixer.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -41,6 +44,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::mixer;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     constexpr float newSendDb = -6.0f;
@@ -79,7 +85,7 @@ namespace
 
     juce::String getOwnName (const devices::DeviceInfo& info)
     {
-        return juce::String (info.name.data(), info.name.size());
+        return phazite::toString (info.name);
     }
 
     // Takes a device out of the song (in the caller's undo step), with what its channel's devices hold of their states
@@ -202,7 +208,7 @@ namespace
         description.pluginFormatName = schema::ownDeviceFormat;
         description.category = instrument ? "Synth" : "Effect";
         description.manufacturerName = "Phazite";
-        description.fileOrIdentifier = juce::String (info.typeID.data(), info.typeID.size());
+        description.fileOrIdentifier = phazite::toString (info.typeID);
         description.isInstrument = instrument;
         return makeDeviceType (description);
     }
@@ -217,7 +223,7 @@ namespace
 
     juce::String getMixID()
     {
-        return juce::String (devices::mixParameterID.data(), devices::mixParameterID.size());
+        return phazite::toString (devices::mixParameterID);
     }
 } // namespace
 
@@ -581,7 +587,7 @@ MadeDevices makeOwnDevice (Song& song, std::string_view typeID, const std::vecto
     DeviceValue device;
     device.id = DeviceID::fromRaw (song.makeID());
     device.form = DeviceValue::Form::own;
-    device.type = juce::String (typeID.data(), typeID.size());
+    device.type = phazite::toString (typeID);
 
     // Its values as the song holds them: none at its default, each within its range and on its steps (SavedValues.h).
     if (const auto* own = findOwnDevice (typeID))
@@ -802,7 +808,7 @@ void removeDevice (Song& song, DeviceID id)
     if (findDeviceOrContainer (song, id) == nullptr)
         return;
 
-    const UndoStep step (song, "Remove " + getDeviceName (song, id));
+    const UndoStep step (song, words::steps::removeDevice (getDeviceName (song, id)));
     const auto channel = getDeviceChannel (song, id);
 
     // A container goes with what it holds, and the devices after a device in a container take its place.
@@ -948,7 +954,7 @@ void moveDevice (Song& song, DeviceID id, int newIndex)
         return;
 
     // To the place of the device that is there now: after it when moving down, before it when moving up.
-    const UndoStep step (song, "Move Device");
+    const UndoStep step (song, words::steps::moveDevice);
     moveInDeviceList (song, id, newIndex);
 }
 
@@ -957,7 +963,7 @@ void setDeviceOn (Song& song, DeviceID id, bool on)
     if (findDeviceOrContainer (song, id) == nullptr || isDeviceOn (song, id) == on)
         return;
 
-    const UndoStep step (song, on ? "Turn Device On" : "Turn Device Off");
+    const UndoStep step (song, on ? words::steps::turnDeviceOn : words::steps::turnDeviceOff);
     setDeviceFields (song, id, [on] (DeviceValue& value) { value.off = ! on; });
 }
 
@@ -1032,7 +1038,7 @@ juce::PluginDescription toDescription (const PluginIdentity& identity)
 //==============================================================================
 DeviceID addDeviceTo (Song& song, TrackID track, const DeviceType& type, Selection* selection)
 {
-    const UndoStep step (song, "Add " + type.name);
+    const UndoStep step (song, words::steps::addDevice (type.name));
     return placeDevice (song, track, makeDevice (song, type), selection);
 }
 
@@ -1072,19 +1078,20 @@ bool takesInstrument (const Song& song, TrackID track)
 
 DeviceID chooseInstrument (Song& song, TrackID track, const DeviceType& type)
 {
-    const UndoStep step (song, (getInstrument (song, track).isValid() ? "Replace Instrument with " : "Add ") + type.name);
+    const UndoStep step (song, getInstrument (song, track).isValid() ? words::steps::replaceInstrument (type.name)
+                                                                     : words::steps::addDevice (type.name));
     return setInstrument (song, track, makeDevice (song, type));
 }
 
 DeviceID addEffect (Song& song, TrackID channel, const DeviceType& type)
 {
-    const UndoStep step (song, "Add " + type.name);
+    const UndoStep step (song, words::steps::addDevice (type.name));
     return insertDevice (song, channel, makeDevice (song, type));
 }
 
 TrackID addReturnWith (Song& song, TrackID sender, const DeviceType& type)
 {
-    const UndoStep step (song, "Add " + type.name + " Return");
+    const UndoStep step (song, words::steps::addReturn (type.name));
     return addReturnWithEffect (song, sender, makeDevice (song, type));
 }
 
@@ -1094,7 +1101,7 @@ void setMixedAsBus (Song& song, TrackID folder, bool bus)
     if (! isFolder (song, folder))
         return;
 
-    const UndoStep step (song, bus ? "Mix Folder as Bus" : "Make Folder Plain");
+    const UndoStep step (song, bus ? words::steps::mixFolderAsBus : words::steps::makeFolderPlain);
 
     if (bus)
     {
@@ -1222,7 +1229,7 @@ juce::String getWhyNotOutput (const Song& song, TrackID channel, TrackID output)
     const auto* from = tracks.tracks.find (channel.getRaw());
 
     if (from == nullptr || ! from->canHaveOutput())
-        return "it has no sound of its own";
+        return words::outputs::noSoundOfItsOwn;
 
     if (! output.isValid())
         return {};
@@ -1230,14 +1237,14 @@ juce::String getWhyNotOutput (const Song& song, TrackID channel, TrackID output)
     const auto* to = tracks.tracks.find (output.getRaw());
 
     if (output == channel || to == nullptr || ! to->canTakeOutput())
-        return "it can't take in another channel's sound";
+        return words::outputs::takesNoSound;
 
     // Where its sound would come back: the output's sound already goes into the channel, through the channels sound plays
     // into, sends and drum pads' tracks (a loop through a sidechain alone is made, and the sidechain goes).
     const auto fed = getTracksSoundFedBy (song, output);
 
     if (std::find (fed.begin(), fed.end(), channel) != fed.end())
-        return "its sound goes into " + getTrackName (song, channel);
+        return words::outputs::goesInto (getTrackName (song, channel));
 
     return {};
 }
@@ -1402,7 +1409,7 @@ void setPreFader (Song& song, DeviceID send, bool preFader)
     if (! found.has_value() || found->preFader == preFader)
         return;
 
-    const UndoStep step (song, "Change Send");
+    const UndoStep step (song, words::steps::changeSend);
     found->preFader = preFader;
     values->setSend (song, *found);
 }
@@ -1426,13 +1433,13 @@ float getSendLevel (const Song& song, DeviceID send)
 
 DeviceID addSendTo (Song& song, TrackID from, TrackID returnTrack)
 {
-    const UndoStep step (song, "Add Send");
+    const UndoStep step (song, words::steps::addSend);
     return addSend (song, from, returnTrack, false);
 }
 
 DeviceID addSendToNewReturn (Song& song, TrackID from)
 {
-    const UndoStep step (song, "Add Send");
+    const UndoStep step (song, words::steps::addSend);
     const auto created = addNewReturnTrack (song, nullptr);
     return created.isValid() ? addSend (song, from, created, false) : DeviceID();
 }
@@ -1441,7 +1448,7 @@ void removeSend (Song& song, DeviceID send)
 {
     if (auto* values = song.getValues(); getSendValue (song, send).has_value())
     {
-        const UndoStep step (song, "Remove Send");
+        const UndoStep step (song, words::steps::removeSend);
         values->eraseSend (song, send);
         forgetWhatNamesTheGone (song);
     }
@@ -1618,10 +1625,10 @@ AreaChoice chooseSendClash (Song& song, const MergeClash& clash, int value, cons
 void addMixerCommands (CommandRegistry& registry, Selection& selection)
 {
     registry.add ({ .id = "track.addReturn",
-                    .name = "Add Return Track",
-                    .category = "Track",
-                    .description = "Adds a return track, for an effect such as a reverb that several tracks send to.",
-                    .synonyms = { "aux", "bus", "send", "fx return", "reverb" },
+                    .name = words::commands::track::addReturn::name,
+                    .category = categories::track,
+                    .description = words::commands::track::addReturn::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::addReturn::synonyms),
                     .perform = withSong (selection, [&selection] (Song& song) { addNewReturnTrack (song, &selection); }),
                     .isEnabled = [&selection] { return selection.getSong() != nullptr; },
                     .undoTarget = undoTargetOf (selection) });

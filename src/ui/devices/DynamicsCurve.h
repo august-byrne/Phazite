@@ -46,6 +46,7 @@
 
 #include <functional>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace phazite::ui
@@ -92,11 +93,11 @@ public:
     std::vector<devices::curves::Point> getPoints() const;
 
     // Its menus' changes, each one undo step: a whole curve (its points in order), a line's shape before a point
-    // (devices::curves::PointType), deleting a point, and a shape to start from by its name (devices::curves::getShapes()).
+    // (devices::curves::PointType), deleting a point, and a shape to start from by its ID (devices::curves::getShapes()), never by the name a user reads.
     void setPoints (std::vector<devices::curves::Point>, const juce::String& undoName);
     void setPointType (int point, int type);
     void deletePoint (int point);
-    bool applyShape (const juce::String& name);
+    bool applyShape (std::string_view shapeID);
 
     // A point as numbers, "In -18.0 dB, Out -12.0 dB", and the ratio of the line that leaves it ("4.0:1", "1:2.0", "Limit",
     // "Gate"), none where that line is no single curve, or there is none; and what the corner reads now (a point under the

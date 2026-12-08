@@ -8,8 +8,12 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-transport.h>
+
 namespace phazite
 {
+namespace words = ::phazite::text::model::transport;
+
 bool isPlaying (const ProjectContext& context)
 {
     auto* song = findSong (context);
@@ -130,7 +134,7 @@ void TempoHandle::beginGesture()
     if (song != nullptr && impl->gesture == nullptr)
     {
         impl->gestureBeat = getPlayheadBeat (*song);
-        impl->gesture = std::make_unique<Gesture> (*song, "Change Tempo");
+        impl->gesture = std::make_unique<Gesture> (*song, words::steps::changeTempo);
     }
 }
 

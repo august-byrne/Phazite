@@ -5,10 +5,15 @@
 #include "model/transport/RecordingModel.h"
 #include "ui/input/CommandUI.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-shell.h>
 #include <algorithm>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // "press F7", or how to find a command that has no key.
@@ -325,22 +330,23 @@ void Lessons::addCommands (CommandRegistry& registry)
 {
     for (const auto& each : getAll())
     {
-        const juce::String id (each.id), name ("Lesson: " + juce::String (each.name));
+        const juce::String id (each.id), lessonName (each.name), name (words::commands::help::lesson::name (lessonName));
         registry.add ({ .id = "help.lesson." + id,
                         .name = name,
-                        .category = "Help",
+                        .category = categories::help,
                         .description = each.description,
-                        .synonyms = { "lesson", "tutorial", "learn", "how to", "teach me" },
+                        .synonyms = phazite::splitSynonyms (words::commands::help::lesson::synonyms),
                         .perform = [this, id] { start (id); },
                         .isTicked = [this, id] { return getRunningID() == id; },
-                        .currentName = [this, id, name] { return isDone (id) ? name + " (done)" : juce::String(); } });
+                        .currentName = [this, id, lessonName]
+                        { return isDone (id) ? juce::String (words::commands::help::lesson::done (lessonName)) : juce::String(); } });
     }
 
     registry.add ({ .id = "help.stopLesson",
-                    .name = "Stop Lesson",
-                    .category = "Help",
-                    .description = "Ends the lesson that is showing.",
-                    .synonyms = { "lesson", "tutorial", "close lesson" },
+                    .name = words::commands::help::stopLesson::name,
+                    .category = categories::help,
+                    .description = words::commands::help::stopLesson::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::help::stopLesson::synonyms),
                     .perform = [this] { stop(); },
                     .isEnabled = [this] { return isRunning(); } });
 }

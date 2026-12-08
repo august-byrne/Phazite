@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <utility>
 #include <vector>
 
 namespace
@@ -256,6 +257,19 @@ TEST_CASE ("A container split into bands keeps its chains' crossovers in order, 
     REQUIRE (crossover.isValid());
     CHECK (crossover.getValue() == doctest::Approx (250.0f));
     CHECK (crossover.getName() == juce::String ("Crossover"));
+
+    // Typed in hertz or kilohertz, with every ending its reader took before: with or without a space, in any case.
+    const std::pair<const char*, float> typedHertz[] = {
+        { "800hz", 800.0f },    { "800 Hz", 800.0f },   { " 800  HZ ", 800.0f }, { "800", 800.0f },    { "1.2khz", 1200.0f },
+        { "1.2 kHz", 1200.0f }, { "1.2 KHZ", 1200.0f }, { "1.2k", 1200.0f },     { "1.2 K", 1200.0f },
+    };
+
+    for (const auto& [typed, hertz] : typedHertz)
+    {
+        CAPTURE (typed);
+        const auto range = crossover.getRange();
+        CHECK (crossover.readText (typed).value_or (-1.0f) == doctest::Approx (juce::jlimit (range.start, range.end, hertz)));
+    }
 
     // A third band starts above the second, where three bands' third does.
     const auto third = phazite::addChain (context, container);

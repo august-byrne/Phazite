@@ -8,6 +8,7 @@
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/Utf8.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Devices.h"
@@ -31,7 +32,7 @@ constexpr const char* aboutTheControls =
 
 juce::String toString (std::string_view text)
 {
-    return juce::String (text.data(), text.size());
+    return phazite::toString (text);
 }
 
 // What kind of control shows a parameter.

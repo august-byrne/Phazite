@@ -4,10 +4,15 @@
 #include "ui/input/WindowKeys.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-shell.h>
 #include <utility>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     constexpr std::array<Panel, 4> allPanels { Panel::left, Panel::song, Panel::editor, Panel::inspector };
@@ -30,12 +35,12 @@ namespace
     }
 
     // A command of the "View" category that names what it does in its own name alone.
-    void addViewCommand (CommandRegistry& registry, const char* id, const char* name, const char* description, juce::StringArray synonyms,
+    void addViewCommand (CommandRegistry& registry, const char* id, text::Text name, text::Text description, juce::StringArray synonyms,
                          std::function<void()> perform)
     {
         registry.add ({ .id = id,
                         .name = name,
-                        .category = "View",
+                        .category = categories::view,
                         .description = description,
                         .synonyms = std::move (synonyms),
                         .perform = std::move (perform) });
@@ -817,21 +822,14 @@ void ShellLayout::addLeftViewCommands (CommandRegistry& registry)
 {
     // The left panel's views, as the activity bar's icons show them (ActivityBar.h): each shows or hides it, as a view's
     // tab does in the lower panel.
-    addViewCommand (registry, "view.browser", "Browser",
-                    "Shows the browser in the left panel: sounds, instruments, effects and presets; or hides the panel if it shows it.",
-                    { "library", "sounds", "samples", "plugins", "presets", "sidebar" }, [this] { showLeftView (LeftView::browser); });
+    addViewCommand (registry, "view.browser", words::commands::view::browser::name, words::commands::view::browser::description,
+                    phazite::splitSynonyms (words::commands::view::browser::synonyms), [this] { showLeftView (LeftView::browser); });
 
-    addViewCommand (registry, "view.project", "Project",
-                    "Shows what the project holds in the left panel: its notes, the audio files the song plays and its plug-ins, with "
-                    "any that are missing or crashed; or hides the panel if it shows them.",
-                    { "notes", "files", "audio files", "missing", "plug-ins used", "pool", "contents", "sidebar" },
-                    [this] { showLeftView (LeftView::project); });
+    addViewCommand (registry, "view.project", words::commands::view::project::name, words::commands::view::project::description,
+                    phazite::splitSynonyms (words::commands::view::project::synonyms), [this] { showLeftView (LeftView::project); });
 
-    addViewCommand (registry, "view.versions", "Versions",
-                    "Shows the project's versions in the left panel: the changes since the last version, saving one, and the history "
-                    "of its branches; or hides the panel if it shows them.",
-                    { "source control", "history", "branches", "git", "commits", "snapshots", "sidebar" },
-                    [this] { showLeftView (LeftView::versions); });
+    addViewCommand (registry, "view.versions", words::commands::view::versions::name, words::commands::view::versions::description,
+                    phazite::splitSynonyms (words::commands::view::versions::synonyms), [this] { showLeftView (LeftView::versions); });
 }
 
 void ShellLayout::addPanelCommands (CommandRegistry& registry, ProjectContext& context)
@@ -841,26 +839,23 @@ void ShellLayout::addPanelCommands (CommandRegistry& registry, ProjectContext& c
     struct PanelCommands
     {
         Panel panel;
-        const char* description; // of showing or hiding it
+        text::Text description; // of showing or hiding it
         juce::StringArray synonyms;
     };
 
-    for (const auto& command :
-         { PanelCommands { Panel::left,
-                           "Shows or hides the left panel, with the browser, the project or the versions; the icons beside it stay.",
-                           { "browser", "versions", "sidebar", "files", "samples", "plugins", "sounds" } },
-           PanelCommands { Panel::song,
-                           "Shows or hides the upper panel, by default the playlist and the mixer; the lower panel takes its place.",
-                           { "song", "arrangement", "centre", "tracks", "top" } },
-           PanelCommands { Panel::editor,
-                           "Shows or hides the lower panel, by default the clip editor and the selected track's devices.",
-                           { "dock", "editor", "piano roll", "devices", "bottom" } },
-           PanelCommands { Panel::inspector, "Shows or hides the inspector on the right.", { "properties", "info" } } })
+    for (const auto& command : { PanelCommands { Panel::left, words::commands::view::toggleLeftPanel::description,
+                                                 phazite::splitSynonyms (words::commands::view::toggleLeftPanel::synonyms) },
+                                 PanelCommands { Panel::song, words::commands::view::toggleSong::description,
+                                                 phazite::splitSynonyms (words::commands::view::toggleSong::synonyms) },
+                                 PanelCommands { Panel::editor, words::commands::view::toggleEditor::description,
+                                                 phazite::splitSynonyms (words::commands::view::toggleEditor::synonyms) },
+                                 PanelCommands { Panel::inspector, words::commands::view::toggleInspector::description,
+                                                 phazite::splitSynonyms (words::commands::view::toggleInspector::synonyms) } })
     {
         const auto which = command.panel;
         registry.add ({ .id = getPanelCommandID ("toggle", which),
-                        .name = "Show or Hide the " + getPanelName (which),
-                        .category = "View",
+                        .name = words::commands::view::panels::toggle (getPanelName (which)),
+                        .category = categories::view,
                         .description = command.description,
                         .synonyms = command.synonyms,
                         .perform = [this, which] { togglePanel (which); },
@@ -868,22 +863,20 @@ void ShellLayout::addPanelCommands (CommandRegistry& registry, ProjectContext& c
                         .currentName = [this, which] { return panels.getToggleName (which); } });
 
         registry.add ({ .id = getPanelCommandID ("maximize", which),
-                        .name = "Maximize the " + getPanelName (which),
-                        .category = "View",
-                        .description = "Fills the window with " + describePanel (which)
-                                       + ", the other panels hidden until you restore them, or brings them back.",
-                        .synonyms = { "full", "zoom panel", "only", "restore", "focus" },
+                        .name = words::commands::view::panels::maximize (getPanelName (which)),
+                        .category = categories::view,
+                        .description = words::commands::view::panels::maximizeDescription (describePanel (which)),
+                        .synonyms = phazite::splitSynonyms (words::commands::view::panels::maximizeSynonyms),
                         .perform = [this, which] { toggleMaximized (which); },
                         .isEnabled = [this, which] { return panels.canMaximize (which); },
                         .currentName = [this, which] { return panels.getMaximizeName (which); } });
     }
 
     registry.add ({ .id = "view.maximizePanel",
-                    .name = "Maximize the Panel in Use",
-                    .category = "View",
-                    .description = "Fills the window with the panel you are using (the one with the keyboard focus), the others hidden "
-                                   "until you restore them, or brings them back.",
-                    .synonyms = { "full", "zoom panel", "only", "restore", "focus" },
+                    .name = words::commands::view::maximizePanel::name,
+                    .category = categories::view,
+                    .description = words::commands::view::maximizePanel::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::maximizePanel::synonyms),
                     .perform = [this] { maximizePanelInUse(); },
                     .currentName = [this] { return panels.getMaximizeInUseName(); } });
 
@@ -891,43 +884,42 @@ void ShellLayout::addPanelCommands (CommandRegistry& registry, ProjectContext& c
     // view or hide the panel if it shows it, as FL Studio's F7 does; in the upper panel, they show it.
     registry.add (
         { .id = "view.pianoRoll",
-          .name = "Piano Roll",
-          .category = "View",
-          .description = "Shows the selected clip's editor, or hides it if it is showing: the piano roll for MIDI clips, and "
-                         "the audio clip editor for audio clips. Not while a folder, a return or the master is selected, which "
-                         "hold no clips.",
-          .synonyms = { "notes", "midi", "audio clip", "audio editor", "sample editor", "clip editor" },
+          .name = words::commands::view::pianoRoll::name,
+          .category = categories::view,
+          .description = words::commands::view::pianoRoll::description,
+          .synonyms = phazite::splitSynonyms (words::commands::view::pianoRoll::synonyms),
           .perform = [this] { showView (View::clipEditor); },
           .isEnabled = [this] { return parts.viewApplies == nullptr || parts.viewApplies (View::clipEditor); },
-          .currentName = [this] { return parts.clipEditor.showsAudioClip() ? juce::String ("Audio Clip Editor") : juce::String(); } });
+          .currentName = [this]
+          { return parts.clipEditor.showsAudioClip() ? juce::String (words::commands::view::pianoRoll::audioClip) : juce::String(); } });
 
-    addViewCommand (registry, "view.devices", "Devices",
-                    "Shows the selected track's devices, its instrument and its effects, or hides them if they are showing.",
-                    { "instrument", "effects", "synth", "sampler", "device view", "channel rack", "chain", "plug-ins", "fx" },
-                    [this] { showView (View::devices); });
+    addViewCommand (registry, "view.devices", words::commands::view::devices::name, words::commands::view::devices::description,
+                    phazite::splitSynonyms (words::commands::view::devices::synonyms), [this] { showView (View::devices); });
 
     registry.add ({ .id = "device.show",
-                    .name = "Show Device",
-                    .category = "Device",
-                    .description = "Shows the selected device in the Devices tab.",
-                    .synonyms = { "edit", "open", "effect", "instrument", "plug-in" },
+                    .name = words::commands::device::show::name,
+                    .category = categories::device,
+                    .description = words::commands::device::show::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::device::show::synonyms),
                     .perform = [this, &context] { showSelectedDevice (context); },
                     .isEnabled = [&context] { return ! context.getSongSelection().getDevices().empty(); } });
 
-    addViewCommand (registry, "view.playlist", "Playlist", "Shows the playlist, in place of the view beside it.",
-                    { "arrange", "tracks", "clips", "timeline" }, [this] { showPlaylist(); });
+    addViewCommand (registry, "view.playlist", words::commands::view::playlist::name, words::commands::view::playlist::description,
+                    phazite::splitSynonyms (words::commands::view::playlist::synonyms), [this] { showPlaylist(); });
 
-    addViewCommand (registry, "view.mixer", "Mixer", "Shows the mixer, or the playlist again if the mixer is showing in its place.",
-                    { "channels", "faders" }, [this] { toggleMixer(); });
+    addViewCommand (registry, "view.mixer", words::commands::view::mixer::name, words::commands::view::mixer::description,
+                    phazite::splitSynonyms (words::commands::view::mixer::synonyms), [this] { toggleMixer(); });
 
-    addViewCommand (registry, "view.layoutBeat", "Beat Layout", "Arranges the panels for making beats: playlist, piano roll and browser.",
-                    { "layout" }, [this] { arrange (PanelLayout::Arrangement::beat); });
+    addViewCommand (registry, "view.layoutBeat", words::commands::view::layoutBeat::name, words::commands::view::layoutBeat::description,
+                    phazite::splitSynonyms (words::commands::view::layoutBeat::synonyms),
+                    [this] { arrange (PanelLayout::Arrangement::beat); });
 
-    addViewCommand (registry, "view.layoutMix", "Mix Layout",
-                    "Arranges the panels for mixing: the mixer, the selected track's devices and the inspector.", { "layout" },
+    addViewCommand (registry, "view.layoutMix", words::commands::view::layoutMix::name, words::commands::view::layoutMix::description,
+                    phazite::splitSynonyms (words::commands::view::layoutMix::synonyms),
                     [this] { arrange (PanelLayout::Arrangement::mix); });
 
-    addViewCommand (registry, "view.layoutFull", "Full Layout", "Shows every panel.", { "layout", "all" },
+    addViewCommand (registry, "view.layoutFull", words::commands::view::layoutFull::name, words::commands::view::layoutFull::description,
+                    phazite::splitSynonyms (words::commands::view::layoutFull::synonyms),
                     [this] { arrange (PanelLayout::Arrangement::full); });
 }
 
@@ -935,11 +927,10 @@ void ShellLayout::addPlaceCommands (CommandRegistry& registry)
 {
     // A view's tab drags to the other panel, or moves there from its menu (Panels.h); this puts them back.
     registry.add ({ .id = "view.resetViewPlaces",
-                    .name = "Reset View Places",
-                    .category = "View",
-                    .description = "Puts the playlist and the mixer back in the upper panel, and the clip editor and the devices in the "
-                                   "lower one, as they start.",
-                    .synonyms = { "layout", "views", "tabs", "panels", "move back", "restore" },
+                    .name = words::commands::view::resetViewPlaces::name,
+                    .category = categories::view,
+                    .description = words::commands::view::resetViewPlaces::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::resetViewPlaces::synonyms),
                     .perform = [this] { resetViewPlaces(); },
                     .isEnabled = [this] { return ! (viewPlaces == ViewPlaces()); } });
 
@@ -947,19 +938,19 @@ void ShellLayout::addPlaceCommands (CommandRegistry& registry)
     {
         Panel panel;
         const char* id;
-        const char* name;
+        text::Text name;
     };
 
-    for (const auto& command : { DetachCommand { Panel::left, "view.detachLeftPanel", "Left Panel in Its Own Window" },
-                                 DetachCommand { Panel::inspector, "view.detachInspector", "Inspector in Its Own Window" },
-                                 DetachCommand { Panel::editor, "view.detachEditor", "Lower Panel in Its Own Window" } })
+    for (const auto& command : { DetachCommand { Panel::left, "view.detachLeftPanel", words::commands::view::detachLeftPanel::name },
+                                 DetachCommand { Panel::inspector, "view.detachInspector", words::commands::view::detachInspector::name },
+                                 DetachCommand { Panel::editor, "view.detachEditor", words::commands::view::detachEditor::name } })
     {
         const auto which = command.panel;
         registry.add ({ .id = command.id,
                         .name = command.name,
-                        .category = "View",
-                        .description = "Moves the panel to a window of its own, for example on a second monitor, or back again.",
-                        .synonyms = { "detach", "undock", "float", "second monitor", "window" },
+                        .category = categories::view,
+                        .description = words::commands::view::panels::detachDescription,
+                        .synonyms = phazite::splitSynonyms (words::commands::view::panels::detachSynonyms),
                         .perform = [this, which] { setDetached (which, ! isDetached (which)); },
                         .isTicked = [this, which] { return isDetached (which); } });
     }

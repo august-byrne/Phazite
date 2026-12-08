@@ -86,6 +86,16 @@ TEST_CASE ("The command palette's search ranks names, synonyms and categories")
     CHECK (phazite::getMatchScore ("abc", "cab") == 0); // the characters must come in order
 }
 
+TEST_CASE ("A command's synonyms come from one text of the strings table, a comma after each")
+{
+    CHECK (phazite::splitSynonyms ("click, click track, beat") == juce::StringArray { "click", "click track", "beat" });
+    CHECK (phazite::splitSynonyms (" pre-roll ,lead-in ") == juce::StringArray { "pre-roll", "lead-in" }); // spaces go
+    CHECK (phazite::splitSynonyms ("a/b, 100%, git merge --abort") == juce::StringArray { "a/b", "100%", "git merge --abort" });
+    CHECK (phazite::splitSynonyms ("caf\xc3\xa9") == juce::StringArray { juce::String::fromUTF8 ("caf\xc3\xa9") }); // UTF-8
+    CHECK (phazite::splitSynonyms ("one, , two,") == juce::StringArray { "one", "two" });                           // no empty synonym
+    CHECK (phazite::splitSynonyms ("").isEmpty());
+}
+
 TEST_CASE ("A command that changes a song is one named undo step")
 {
     auto song = phazite::createSong();

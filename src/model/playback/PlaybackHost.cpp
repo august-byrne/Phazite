@@ -259,6 +259,7 @@ void PlaybackHost::timerCallback()
     // Blocks a device asked for late, or the engine played late, in the log (Engine::takeBlockTimes()): what a crackle
     // heard then can be told by.
     const auto times = engine.takeBlockTimes();
+    // not user text: the log's, as English as the rest of it
     const auto milliseconds = [] (double seconds) { return juce::String (seconds * 1000.0, 1) + " ms"; };
 
     if (running && times.late > 0)

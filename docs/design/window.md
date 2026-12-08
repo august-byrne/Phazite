@@ -56,6 +56,7 @@ arranged, and the look they share.
 | Logo and startup sound | Built | |
 | The system's reduced-motion setting | Built | Windows' "Animation effects": Phazite's glides, fades and the lesson's ring show their end at once (JUCE's drag-and-drop picture still glides); not read on Linux yet |
 | Design tokens in files a designer edits, and a gallery app | Built | Colours show in the gallery as a theme file is saved; sizes after a build |
+| The text the user reads in a strings table (roadmap A4) | Started | The table, its build and its check are built, with the devices', the commands' and the undo steps' text in it; the rest moves area by area (`sh tools/check-architecture.sh --list user-text` lists what is left). English only: no second language yet |
 
 ## Title bar
 
@@ -391,6 +392,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   Follow System** takes the dark or the light one as the operating system is set and changes with it. Tracks take
   their colours from an eight-colour palette that colour-blind users can tell apart. A track's header and every clip
   on it are in its colour.
+- **Words:** the text the window shows goes in the strings table (`resources/strings/`, in i18next's JSON format; moved
+  area by area, as the status above says), one file an area, made into C++ as Phazite builds, so that a writer changes a
+  text in one place and a sentence stays whole for a translator. Only English is written; the table is built so that
+  another language could be laid over it later.
 - **The dark and light themes' look** is taken from VS Code's 2026 Dark and Light themes and its Modern UI layout: each
   panel a card with rounded corners, the activity bar joined to the left panel, and its title bar, status bar, tabs,
   buttons, fields, lists, menus, command search and tooltips. VS Code's name, logo and icons are not used. What was
@@ -481,6 +486,7 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - `resources/design/*.tokens.json` (the tokens), `cmake/DesignTokens.cmake` (made into C++), `src/ui/theme/DesignTokens.h`,
   `ThemeFile.h`, `LookAndFeel.h`, `Popups.h`, `Icons.h`; `src/gallery/` (the gallery); `resources/logo/phazite.svg`;
   `src/model/engine/StartupSound.h`.
+- `resources/strings/en/*.json` (the strings table), `cmake/Strings.cmake` (made into C++), `src/text/Text.h`.
 - `src/services/Settings.h`: the keys that keep the theme, the panels' layout and the views' places.
 - `src/ui/shell/SettingsPanel.h`: the Settings, every preference on one page as VS Code's Settings editor lays out its own
   (a search with its count, Clear and Filter's @modified, the groups' contents beside a sash, a row for each setting with

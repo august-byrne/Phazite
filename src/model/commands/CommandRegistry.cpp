@@ -3,10 +3,13 @@
 #include "internal/Undo.h"
 #include "model/base/internal/SongHistory.h"
 
+#include <PhaziteText/model-commands.h>
 #include <algorithm>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::commands;
+
 CommandRegistry::~CommandRegistry()
 {
     jassert (listeners.isEmpty()); // a ui::CommandBridge must go before the registry it shows
@@ -36,9 +39,7 @@ bool CommandRegistry::addMacro (const juce::String& id, const juce::String& name
         if (const auto* command = find (commandID); command != nullptr && command->changesLater)
         {
             if (whyNot != nullptr)
-                *whyNot = command->name
-                          + " changes the song once its work in the background is done, as a step of its own, which a "
-                            "macro, one undo step for all it runs, can't hold.";
+                *whyNot = words::commands::macro::changesLater (command->name);
 
             return false;
         }
@@ -47,8 +48,8 @@ bool CommandRegistry::addMacro (const juce::String& id, const juce::String& name
     Command macro;
     macro.id = id;
     macro.name = name;
-    macro.category = "Macros";
-    macro.description = "Runs " + commandIDs.joinIntoString (", ") + ".";
+    macro.category = words::categories::macros;
+    macro.description = words::commands::macro::description (commandIDs.joinIntoString (", "));
 
     macro.perform = [this, commandIDs]
     {
@@ -224,6 +225,15 @@ juce::String getCurrentName (const Command& command)
             return name;
 
     return command.name;
+}
+
+juce::StringArray splitSynonyms (std::string_view synonyms)
+{
+    juce::StringArray split;
+    split.addTokens (juce::String::fromUTF8 (synonyms.data(), (int) synonyms.size()), ",", {});
+    split.trim();
+    split.removeEmptyStrings();
+    return split;
 }
 
 //==============================================================================

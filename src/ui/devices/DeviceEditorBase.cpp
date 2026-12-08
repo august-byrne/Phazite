@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceEditorBase.h"
 #include "DeviceTint.h"
+#include "model/base/Utf8.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -13,7 +14,7 @@ DeviceEditorBase::DeviceEditorBase (const DeviceHandle& d)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     if (const auto* info = device.getInfo())
-        setTitle (juce::String (info->name.data(), info->name.size()));
+        setTitle (phazite::toString (info->name));
 
     applyDeviceTint (*this, device);
 }
@@ -106,7 +107,7 @@ namespace
         static juce::String getParameterName (const DeviceHandle& device, devices::DeviceParameter parameter)
         {
             if (const auto* info = findParameterInfo (device, parameter))
-                return { info->name.data(), info->name.size() };
+                return phazite::toString (info->name);
 
             return "On";
         }

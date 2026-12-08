@@ -6,6 +6,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/base/Json.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
@@ -15,6 +16,7 @@
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-devices.h>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -23,6 +25,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::devices;
+
 namespace
 {
     using devices::Sampler;
@@ -130,7 +134,7 @@ namespace
         std::vector<float> values;
 
         for (const auto& parameter : Sampler::info.parameters)
-            values.push_back (getValueSetByHand (song, { id, juce::String (parameter.id.data(), parameter.id.size()) }));
+            values.push_back (getValueSetByHand (song, { id, phazite::toString (parameter.id) }));
 
         return values;
     }
@@ -203,7 +207,7 @@ juce::String getSampleName (const Song& song, DeviceID id)
         return file.getFileNameWithoutExtension();
 
     const auto name = devices::getFactorySampleNames()[(size_t) getFactoryIndex (sounds)];
-    return juce::String (name.data(), name.size());
+    return juce::String::fromUTF8 (name.data(), (int) name.size());
 }
 
 bool hasSampleFile (const Song& song, DeviceID id)
@@ -227,10 +231,11 @@ std::optional<SampleSettings> readSampleSettings (const juce::File& file)
     const auto& data = reader->metadataValues;
 
     // Its own loop, from its smpl chunk, where it has one that holds together.
-    if (data.getValue ("NumSampleLoops", "0").getIntValue() > 0)
+    if (data.getValue ("NumSampleLoops", "0").getIntValue() > 0) // not user text: WAV metadata
     {
-        const auto loopFrom = data.getValue ("Loop0Start", "-1").getLargeIntValue();
-        const auto loopTo = data.getValue ("Loop0End", "-1").getLargeIntValue() + 1; // the loop's last sample, inclusive
+        const auto loopFrom = data.getValue ("Loop0Start", "-1").getLargeIntValue(); // not user text: WAV metadata
+        const auto loopTo =
+            data.getValue ("Loop0End", "-1").getLargeIntValue() + 1; // not user text: WAV metadata; the loop's last sample, inclusive
 
         if (loopFrom >= 0 && loopTo > loopFrom && loopTo <= reader->lengthInSamples)
             settings.loop = std::pair { (float) ((double) loopFrom / (double) reader->lengthInSamples),
@@ -249,7 +254,7 @@ std::optional<SampleSettings> readSampleSettings (const juce::File& file)
     }
 
     // The note its own data name; else a note in its name, in the octave its pitch is in, or from middle C; else its pitch.
-    const auto unity = data.getValue ("MidiUnityNote", "").getIntValue();
+    const auto unity = data.getValue ("MidiUnityNote", "").getIntValue(); // not user text: WAV metadata
 
     if (data.containsKey ("MidiUnityNote") && unity > 0 && unity < 128)
     {
@@ -292,7 +297,7 @@ bool setSampleFile (Song& song, DeviceID id, const juce::File& file, const Sampl
         return false;
 
     const auto copy = copyIntoProject (song, file);
-    const UndoStep step (song, "Put " + copy.getFileNameWithoutExtension() + " on the Sampler");
+    const UndoStep step (song, words::steps::putOnSampler (copy.getFileNameWithoutExtension()));
     setDeviceSound (song, id, schema::samplerSampleFile, getProjectPath (song, copy));
     setSoundSettings (song, id, settings.root, settings.fine, settings.loop);
 
@@ -313,10 +318,11 @@ void setFactorySample (Song& song, DeviceID id, int index)
     if (! isSampler (song, id) || ! juce::isPositiveAndBelow (index, (int) names.size()) || getFactorySampleIndex (song, id) == index)
         return;
 
-    const auto name = juce::String (names[(size_t) index].data(), names[(size_t) index].size());
-    const UndoStep step (song, "Put " + name + " on the Sampler");
+    const auto name = juce::String::fromUTF8 (names[(size_t) index].data(), (int) names[(size_t) index].size());
+    const UndoStep step (song, words::steps::putOnSampler (name));
     setDeviceSound (song, id, schema::samplerSampleFile, {});
-    setDeviceSound (song, id, schema::samplerSample, index == 0 ? juce::String() : name);
+    const auto kept = devices::getFactorySampleIDs()[(size_t) index]; // the name projects keep it by
+    setDeviceSound (song, id, schema::samplerSample, index == 0 ? juce::String() : phazite::toString (kept));
     setSoundSettings (song, id, devices::getFactorySampleRoot (index), 0.0f, devices::getFactorySampleLoop (index));
 }
 
@@ -329,7 +335,7 @@ void findRootKey (Song& song, DeviceID id)
     {
         if (const auto settings = readSampleSettings (file); settings.has_value() && settings->rootFrom != SampleSettings::RootFrom::none)
         {
-            const UndoStep step (song, "Find Root Key");
+            const UndoStep step (song, words::steps::findRootKey);
             setValueSetByHand (song, { id, "root" }, (float) settings->root);
             setValueSetByHand (song, { id, "fine" }, settings->fine);
         }
@@ -337,7 +343,7 @@ void findRootKey (Song& song, DeviceID id)
         return;
     }
 
-    const UndoStep step (song, "Find Root Key");
+    const UndoStep step (song, words::steps::findRootKey);
     setValueSetByHand (song, { id, "root" }, (float) devices::getFactorySampleRoot (getFactoryIndex (findSamplerSounds (song, id))));
     setValueSetByHand (song, { id, "fine" }, 0.0f);
 }
@@ -431,7 +437,7 @@ void moveSlice (Song& song, DeviceID id, int slice, float position)
 
     // One put in by hand moves; one found is taken away from where it was and put in by hand where it goes.
     auto manual = readManualSlices (findSamplerSounds (song, id));
-    const UndoStep step (song, "Move Slice");
+    const UndoStep step (song, words::steps::moveSlice);
 
     if (found->byHand && ! manual.added.empty())
         *findNearest (manual.added, found->position) = juce::jlimit (0.0f, 1.0f, position);
@@ -450,7 +456,7 @@ void addSlice (Song& song, DeviceID id, float position)
         return;
 
     auto manual = readManualSlices (findSamplerSounds (song, id));
-    const UndoStep step (song, "Add Slice");
+    const UndoStep step (song, words::steps::addSlice);
     manual.added.push_back (juce::jlimit (0.0f, 1.0f, position));
 
     // Put in by hand where one was taken away, it is no longer taken away.
@@ -469,7 +475,7 @@ void removeSlice (Song& song, DeviceID id, int slice)
         return;
 
     auto manual = readManualSlices (findSamplerSounds (song, id));
-    const UndoStep step (song, "Remove Slice");
+    const UndoStep step (song, words::steps::removeSlice);
 
     if (found->byHand && ! manual.added.empty())
         manual.added.erase (findNearest (manual.added, found->position));
@@ -518,7 +524,7 @@ ClipID writeSliceNotes (Song& song, DeviceID id, Selection* selection)
             start = std::max (start, barLine.inBeats());
         }
 
-    const UndoStep step (song, "Slices to Clip");
+    const UndoStep step (song, words::steps::slicesToClip);
     const auto clip = insertMidiClip (song, track, BeatRange (BeatPosition::fromBeats (start), BeatDuration::fromBeats (length)), selection,
                                       getSampleName (song, id));
 

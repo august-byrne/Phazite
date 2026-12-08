@@ -59,8 +59,9 @@ bool isValid (const ParameterInfo& parameter)
 
     if (parameter.unit == Unit::choice)
     {
+        // Each choice saved by a name of its own (choiceIDs), never by the text a user reads.
         if (parameter.choices.size() != (size_t) std::lround (parameter.maximum - parameter.minimum) + 1
-            || (! parameter.choiceIDs.empty() && parameter.choiceIDs.size() != parameter.choices.size()))
+            || parameter.choiceIDs.size() != parameter.choices.size())
             return false;
 
         // Each saved by a name of its own.
@@ -76,10 +77,10 @@ bool isValid (const ParameterInfo& parameter)
 
 std::string_view getChoiceName (const ParameterInfo& parameter, int index)
 {
-    if (! juce::isPositiveAndBelow (index, (int) parameter.choices.size()))
+    if (! juce::isPositiveAndBelow (index, (int) parameter.choiceIDs.size()))
         return {};
 
-    return parameter.choiceIDs.empty() ? parameter.choices[(size_t) index] : parameter.choiceIDs[(size_t) index];
+    return parameter.choiceIDs[(size_t) index];
 }
 
 std::optional<int> findChoice (const ParameterInfo& parameter, std::string_view name)

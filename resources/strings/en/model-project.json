@@ -1,0 +1,7 @@
+{
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "changeNotes": "Change Notes",
+    "locateAudioFile": "Locate Audio File"
+  }
+}

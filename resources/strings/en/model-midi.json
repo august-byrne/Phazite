@@ -1,0 +1,19 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "midi": {
+      "learnLastTouched": {
+        "name": "MIDI Learn Last Touched Parameter",
+        "description": "Links the next knob or fader moved on a MIDI controller to the parameter changed last.",
+        "synonyms": "map, assign, controller, cc, knob, remote, midi learn",
+        "cancel": "Cancel MIDI Learn",
+        "forParameter": "MIDI Learn {{parameter}}"
+      }
+    }
+  },
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "removeMidiLink": "Remove MIDI Link",
+    "linkMidiController": "Link MIDI Controller"
+  }
+}

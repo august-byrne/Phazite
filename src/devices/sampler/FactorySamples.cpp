@@ -5,6 +5,8 @@
 #include "devices/dsp/Math.h"
 #include "devices/dsp/SpectralLoop.h"
 
+#include <PhaziteText/devices-samples.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -16,10 +18,13 @@ namespace phazite::devices
 {
 namespace
 {
-    constexpr double rate = 48000.0;                  // what they are made at: the sampler plays them at any rate
-    constexpr std::string_view bassName = "808 Bass"; // the first
-    constexpr int bassRoot = 36;                      // C2, 65.4 Hz
-    constexpr int plainRoot = 60;                     // middle C, for a sound without a clear pitch
+    namespace words = ::phazite::text::devices::samples;
+
+    constexpr double rate = 48000.0;                // what they are made at: the sampler plays them at any rate
+    constexpr std::string_view bassID = "808 Bass"; // the first, as projects keep it
+    constexpr std::string_view bassName = words::bass808;
+    constexpr int bassRoot = 36;  // C2, 65.4 Hz
+    constexpr int plainRoot = 60; // middle C, for a sound without a clear pitch
 
     // An 808 played as a bass line: a long sine at C2 that drops onto its note from an octave above in a few tens of
     // milliseconds, with a click, driven into a gentle saturation that gives it the harmonics that carry it on small
@@ -35,9 +40,10 @@ namespace
     // length, its harmonics' levels, how wide their bands are, and the seed of its phases.
     struct SpectralSound
     {
-        std::string_view name;
-        int root = 57;  // the note it is made at, which plays it at its own pitch
-        int order = 18; // it is 2^order samples long: at 48 kHz, 5.5 s
+        std::string_view id;   // as projects keep it
+        std::string_view name; // as menus show it
+        int root = 57;         // the note it is made at, which plays it at its own pitch
+        int order = 18;        // it is 2^order samples long: at 48 kHz, 5.5 s
         float (*level) (int harmonic, double hertz) = nullptr;
         double bandwidth = 20.0, bandwidthScale = 1.0; // dsp::SpectralLoop's
         std::uint32_t seed = 1;
@@ -56,7 +62,8 @@ namespace
     // harmonic up to 24 kHz down to there and half of them an octave below; its loop is 5.5 s there, and 2.7 s an octave
     // up, as long as ZynAddSubFX's own.
     constexpr SpectralSound spectralSounds[] = {
-        { .name = "Wide Saw",
+        { .id = "Wide Saw",
+          .name = words::wideSaw,
           .root = 57,
           .order = 18,
           .level = [] (int harmonic, double) { return 1.0f / (float) harmonic; },
@@ -103,21 +110,24 @@ namespace
         sound.onsets = { Onset {} };
     }
 
-    const std::vector<std::string_view>& getNames()
+    // Every factory sound's name as menus show it, or as projects keep it: the bass, the sounds made from their spectra and
+    // the drum sampler's.
+    const std::vector<std::string_view>& getNames (bool ids)
     {
-        static const std::vector<std::string_view> names = []
+        const auto make = [] (bool asKept)
         {
-            std::vector<std::string_view> made { bassName };
+            std::vector<std::string_view> made { asKept ? bassID : bassName };
 
             for (const auto& each : spectralSounds)
-                made.push_back (each.name);
+                made.push_back (asKept ? each.id : each.name);
 
-            const auto drumNames = getFactoryDrumNames();
-            made.insert (made.end(), drumNames.begin(), drumNames.end());
+            const auto drums = asKept ? getFactoryDrumIDs() : getFactoryDrumNames();
+            made.insert (made.end(), drums.begin(), drums.end());
             return made;
-        }();
+        };
 
-        return names;
+        static const std::vector<std::string_view> names = make (false), kept = make (true);
+        return ids ? kept : names;
     }
 
     std::shared_ptr<const Sampler::Sound> make (size_t index)
@@ -158,7 +168,12 @@ namespace
 
 std::span<const std::string_view> getFactorySampleNames()
 {
-    return getNames();
+    return getNames (false);
+}
+
+std::span<const std::string_view> getFactorySampleIDs()
+{
+    return getNames (true);
 }
 
 int getNumPitchedFactorySamples()
@@ -166,16 +181,16 @@ int getNumPitchedFactorySamples()
     return 1 + numSpectral;
 }
 
-int findFactorySample (std::string_view name)
+int findFactorySample (std::string_view id)
 {
-    const auto& names = getNames();
-    const auto found = std::find (names.begin(), names.end(), name);
-    return found != names.end() ? (int) (found - names.begin()) : -1;
+    const auto& ids = getNames (true);
+    const auto found = std::find (ids.begin(), ids.end(), id);
+    return found != ids.end() ? (int) (found - ids.begin()) : -1;
 }
 
 std::shared_ptr<const Sampler::Sound> getFactorySample (int index)
 {
-    const auto& names = getNames();
+    const auto& names = getNames (true);
     const auto at = juce::isPositiveAndBelow (index, (int) names.size()) ? (size_t) index : 0;
 
     // Each one made once, while something holds it; the first for good, as every new sampler plays it.
@@ -198,7 +213,7 @@ std::shared_ptr<const Sampler::Sound> getFactorySample (int index)
 
 int getFactorySampleRoot (int index)
 {
-    if (index <= 0 || index >= (int) getNames().size())
+    if (index <= 0 || index >= (int) getNames (true).size())
         return bassRoot;
 
     if (index <= numSpectral)

@@ -1,0 +1,8 @@
+{
+  "name": "Limiter",
+  "parameters": {
+    "gain": "Gain",
+    "ceiling": "Ceiling",
+    "release": "Release"
+  }
+}

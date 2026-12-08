@@ -1,0 +1,55 @@
+{
+  "name": "Drum Sampler",
+  "parameters": {
+    "output": "Output"
+  },
+  "chokeGroups": {
+    "off": "Off"
+  },
+  "modes": {
+    "oneShot": "One Shot",
+    "gate": "Gate"
+  },
+  "filterTypes": {
+    "off": "Off",
+    "lowPass": "Low Pass",
+    "highPass": "High Pass",
+    "bandPass": "Band Pass"
+  },
+  "layerModes": {
+    "stack": "Stack",
+    "velocity": "Velocity",
+    "roundRobin": "Round Robin",
+    "random": "Random"
+  },
+  "padField": "Pad {{number}} {{field}}",
+  "padField_note": "A pad's parameter: its note's number and the field's name, below.",
+  "fields": {
+    "level": "Level",
+    "pan": "Pan",
+    "tune": "Tune",
+    "fine": "Fine",
+    "start": "Start",
+    "reverse": "Reverse",
+    "attack": "Attack",
+    "hold": "Hold",
+    "decay": "Decay",
+    "mode": "Mode",
+    "sweep": "Sweep",
+    "sweepTime": "Sweep Time",
+    "filter": "Filter",
+    "cutoff": "Cutoff",
+    "resonance": "Resonance",
+    "velocity": "Velocity",
+    "velocityToCutoff": "Velocity to Cutoff",
+    "choke": "Choke",
+    "mute": "Mute",
+    "solo": "Solo",
+    "layerMode": "Layer Mode",
+    "layer1Level": "Layer 1 Level",
+    "layer2Level": "Layer 2 Level",
+    "layer3Level": "Layer 3 Level",
+    "layer4Level": "Layer 4 Level",
+    "cutItself": "Cut Itself"
+  }
+}

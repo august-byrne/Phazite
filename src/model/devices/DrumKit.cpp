@@ -10,6 +10,7 @@
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h"
 
+#include <PhaziteText/model-devices.h>
 #include <algorithm>
 #include <iterator>
 #include <map>
@@ -20,6 +21,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::devices;
+
 namespace
 {
     using devices::DrumSampler;
@@ -129,7 +132,7 @@ namespace
     // "Pad 36", or "Pad 36's Layer 2".
     juce::String describePadLayer (int pad, int layer)
     {
-        return "Pad " + juce::String (pad) + (layer > 0 ? "'s Layer " + juce::String (layer + 1) : juce::String());
+        return layer > 0 ? juce::String (words::pads::ofLayer (pad, layer + 1)) : juce::String (words::pads::ofPad (pad));
     }
 } // namespace
 
@@ -159,7 +162,7 @@ juce::String getPadName (const Song& song, const DeviceValue& sounds, int pad, i
         return {};
 
     const auto name = devices::getFactoryDrumNames()[(size_t) index];
-    return juce::String (name.data(), name.size());
+    return juce::String::fromUTF8 (name.data(), (int) name.size());
 }
 
 juce::String getPadName (const Song& song, DeviceID id, int pad, int layer)
@@ -209,7 +212,7 @@ bool setPadSound (Song& song, DeviceID id, int pad, const juce::File& file, int 
         return false;
 
     const auto copy = copyIntoProject (song, file);
-    const UndoStep step (song, "Put " + copy.getFileNameWithoutExtension() + " on " + describePadLayer (pad, layer));
+    const UndoStep step (song, words::steps::putSoundOn (copy.getFileNameWithoutExtension(), describePadLayer (pad, layer)));
     setDeviceSound (song, id, schema::getPadSoundFile (pad, layer), getProjectPath (song, copy));
     return true;
 }
@@ -222,7 +225,8 @@ void clearPadSound (Song& song, DeviceID id, int pad, int layer)
         || (layer == 0 ? ! hasPadSound (song, id, pad) : getPadName (song, id, pad, layer).isEmpty()))
         return;
 
-    const UndoStep step (song, (layer == 0 ? "Reset " : "Clear ") + describePadLayer (pad, layer));
+    const UndoStep step (song, layer == 0 ? words::steps::resetPad (describePadLayer (pad, layer))
+                                          : words::steps::clearPad (describePadLayer (pad, layer)));
     setDeviceSound (song, id, schema::getPadSoundFile (pad, layer), {});
 
     if (layer > 0)
@@ -281,7 +285,7 @@ TrackID givePadItsOwnTrack (Song& song, DeviceID id, int pad)
         return {};
 
     // After the sampler's track, named after what the pad plays, in that track's colour where it has one of its own.
-    const UndoStep step (song, "Give Pad " + juce::String (pad) + " Its Own Track");
+    const UndoStep step (song, words::steps::givePadItsOwnTrack (pad));
     const auto track = insertTrack (song, drums, nullptr);
 
     if (! track.isValid())
@@ -315,7 +319,7 @@ void bringPadBack (Song& song, DeviceID id, int pad)
 {
     if (const auto track = findPadTrack (song, id, pad); track.isValid())
     {
-        const UndoStep step (song, "Bring Pad " + juce::String (pad) + " Back");
+        const UndoStep step (song, words::steps::bringPadBack (pad));
         deleteTracks (song, { track }, nullptr);
     }
 }

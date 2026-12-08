@@ -9,10 +9,13 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-chords.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::chords;
+
 namespace
 {
     constexpr double tiny = 1.0e-6;
@@ -25,7 +28,7 @@ namespace
 
     // Runs a change of the lane as an undo step of its own.
     template <typename Change>
-    void editLane (ProjectContext& context, const char* stepName, Change&& change)
+    void editLane (ProjectContext& context, text::Text stepName, Change&& change)
     {
         if (auto* song = findSong (context))
         {
@@ -104,7 +107,7 @@ void applyProgression (ProjectContext& context, const Progression& progression, 
     if (range.isEmpty())
         return;
 
-    editLane (context, "Apply Chord Progression", [&] (Song& song) { putProgression (song, progression, range); });
+    editLane (context, words::steps::applyChordProgression, [&] (Song& song) { putProgression (song, progression, range); });
 }
 
 void addLaneChord (ProjectContext& context, BeatRange range, const Numeral& numeral)
@@ -112,19 +115,19 @@ void addLaneChord (ProjectContext& context, BeatRange range, const Numeral& nume
     if (range.isEmpty())
         return;
 
-    editLane (context, "Add Chord", [&] (Song& song) { putLaneChord (song, range, numeral); });
+    editLane (context, words::steps::addChord, [&] (Song& song) { putLaneChord (song, range, numeral); });
 }
 
 void changeLaneChord (ProjectContext& context, BeatPosition chordStart, const Numeral& numeral)
 {
     if (auto* played = findSong (context); played != nullptr && hasLaneChordAt (*played, chordStart))
-        editLane (context, "Change Chord", [&] (Song& song) { setLaneChordNumeral (song, chordStart, numeral); });
+        editLane (context, words::steps::changeChord, [&] (Song& song) { setLaneChordNumeral (song, chordStart, numeral); });
 }
 
 void deleteLaneChord (ProjectContext& context, BeatPosition chordStart)
 {
     if (auto* played = findSong (context); played != nullptr && hasLaneChordAt (*played, chordStart))
-        editLane (context, "Delete Chord", [&] (Song& song) { removeLaneChord (song, chordStart); });
+        editLane (context, words::steps::deleteChord, [&] (Song& song) { removeLaneChord (song, chordStart); });
 }
 
 void deleteAllLaneChords (ProjectContext& context)
@@ -132,7 +135,7 @@ void deleteAllLaneChords (ProjectContext& context)
     if (! hasLaneChords (context))
         return;
 
-    editLane (context, "Delete All Chords",
+    editLane (context, words::steps::deleteAllChords,
               [] (Song& song)
               {
                   for (const auto& chord : getLaneChords (song))
@@ -148,18 +151,18 @@ void setLaneChordEnd (ProjectContext& context, BeatPosition chordStart, BeatPosi
 {
     if (auto* played = findSong (context);
         played != nullptr && hasLaneChordAt (*played, chordStart) && end > chordStart + BeatDuration::fromBeats (tiny))
-        editLane (context, "Change Chord Length", [&] (Song& song) { setLaneChordEnd (song, chordStart, end); });
+        editLane (context, words::steps::changeChordLength, [&] (Song& song) { setLaneChordEnd (song, chordStart, end); });
 }
 
 void setLaneKey (ProjectContext& context, BeatPosition from, const Key& key)
 {
-    editLane (context, "Change Key", [&] (Song& song) { setLaneKey (song, from, key); });
+    editLane (context, words::steps::changeKey, [&] (Song& song) { setLaneKey (song, from, key); });
 }
 
 void removeLaneKeyChange (ProjectContext& context, BeatPosition at)
 {
     if (at > BeatPosition::fromBeats (1.0e-4))
-        editLane (context, "Remove Key Change", [&] (Song& song) { removeLaneKeyChange (song, at); });
+        editLane (context, words::steps::removeKeyChange, [&] (Song& song) { removeLaneKeyChange (song, at); });
 }
 
 std::vector<Numeral> getChordChoices (const ProjectContext& context, BeatPosition where)

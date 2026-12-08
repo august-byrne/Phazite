@@ -239,7 +239,7 @@ TEST_CASE ("The drum sampler's description holds together, a pad on every note, 
 
 TEST_CASE ("The drum sampler's factory sounds: the default kit, then the kits', each at -6 dB, a kit's fading out at its end")
 {
-    const auto names = devices::getFactoryDrumNames();
+    const auto names = devices::getFactoryDrumIDs(); // the names they are found and saved by
     REQUIRE (names.size() >= (size_t) DrumSampler::kitPads * 8);
     CHECK (names.size() % (size_t) DrumSampler::kitPads == 0); // kits, each a sound for every pad of the kit
     CHECK (names[15] == "Ride");

@@ -1,0 +1,10 @@
+{
+  "two": "{{first}} and {{second}}",
+  "two_note": "A list of two items, such as two tracks' names: \"Bass and Drums\".",
+  "start": "{{first}}, {{second}}",
+  "start_note": "The start of a list of three or more: the first item, then the rest of the list (made by middle and end).",
+  "middle": "{{first}}, {{second}}",
+  "middle_note": "An item in the middle of a list of four or more, then the rest of the list.",
+  "end": "{{first}} and {{second}}",
+  "end_note": "The last two items of a list of three or more: \"Bass, Drums and Keys\" ends with \"Drums and Keys\"."
+}

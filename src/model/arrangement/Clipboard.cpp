@@ -13,12 +13,17 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playback.h"
 
+#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/model-commands.h>
 #include <algorithm>
 #include <map>
 #include <optional>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::arrangement;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // The tracks that hold clips (not folders or returns: Schema.h, trackKind), in the playlist's order, by which pasted
@@ -464,9 +469,12 @@ void cutSelection (Clipboard& clipboard, Selection& selection, RangeSelection& r
     }
 }
 
-juce::String describeCopy (const Selection& selection, const RangeSelection& range, const juce::String& verb)
+juce::String describeCopy (const Selection& selection, const RangeSelection& range, SelectionVerb verb)
 {
-    return canCopy (selection, range) ? describeSelection (selection, range, verb) : verb;
+    if (canCopy (selection, range))
+        return describeSelection (selection, range, verb);
+
+    return verb == SelectionVerb::cut ? words::selection::cut::plain : words::selection::copy::plain;
 }
 
 bool canPaste (const Clipboard& clipboard, ProjectContext& context)
@@ -500,25 +508,22 @@ void paste (const Clipboard& clipboard, ProjectContext& context)
 
 juce::String describePaste (const Clipboard& clipboard)
 {
-    const auto describe = [] (size_t count, const char* noun)
-    { return "Paste " + (count == 1 ? juce::String (noun) : juce::String ((int) count) + " " + noun + "s"); };
-
     switch (clipboard.kind)
     {
         case Clipboard::Kind::notes:
-            return describe (clipboard.notes.size(), "Note");
+            return words::paste::notes (clipboard.notes.size());
 
         case Clipboard::Kind::clips:
-            return describe (clipboard.clips.size(), "Clip");
+            return words::paste::clips (clipboard.clips.size());
 
         case Clipboard::Kind::range:
-            return "Paste Range";
+            return words::paste::range;
 
         case Clipboard::Kind::nothing:
             break;
     }
 
-    return "Paste";
+    return words::paste::plain;
 }
 
 void addClipboardCommands (CommandRegistry& registry, ProjectContext& context)
@@ -527,32 +532,29 @@ void addClipboardCommands (CommandRegistry& registry, ProjectContext& context)
     auto& range = getRangeSelection (context);
 
     registry.add ({ .id = "edit.cut",
-                    .name = "Cut",
-                    .category = "Edit",
-                    .description = "Copies the selected notes, time range or clips, with the automation under the clips, and deletes them, "
-                                   "to paste elsewhere.",
-                    .synonyms = { "clipboard", "move", "take out" },
+                    .name = words::commands::edit::cut::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::cut::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::cut::synonyms),
                     .perform = [&context, &selection, &range] { cutSelection (getClipboard (context), selection, range); },
                     .isEnabled = [&selection, &range] { return canCopy (selection, range); },
                     .undoTarget = undoTargetOf (selection),
-                    .currentName = [&selection, &range] { return describeCopy (selection, range, "Cut"); } });
+                    .currentName = [&selection, &range] { return describeCopy (selection, range, SelectionVerb::cut); } });
 
     registry.add ({ .id = "edit.copy",
-                    .name = "Copy",
-                    .category = "Edit",
-                    .description = "Copies the selected notes, time range or clips, with the automation under the clips, to paste "
-                                   "elsewhere.",
-                    .synonyms = { "clipboard", "copy notes", "copy clips" },
+                    .name = words::commands::edit::copy::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::copy::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::copy::synonyms),
                     .perform = [&context, &selection, &range] { copySelection (getClipboard (context), selection, range); },
                     .isEnabled = [&selection, &range] { return canCopy (selection, range); },
-                    .currentName = [&selection, &range] { return describeCopy (selection, range, "Copy"); } });
+                    .currentName = [&selection, &range] { return describeCopy (selection, range, SelectionVerb::copy); } });
 
     registry.add ({ .id = "edit.paste",
-                    .name = "Paste",
-                    .category = "Edit",
-                    .description = "Puts what was cut or copied at the playhead: notes into the clip the piano roll shows there, clips on "
-                                   "the selected track, in place of what is there.",
-                    .synonyms = { "clipboard", "insert", "put" },
+                    .name = words::commands::edit::paste::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::paste::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::paste::synonyms),
                     .perform = [&context] { paste (getClipboard (context), context); },
                     .isEnabled = [&context] { return canPaste (getClipboard (context), context); },
                     .undoTarget = undoTargetOf (selection),

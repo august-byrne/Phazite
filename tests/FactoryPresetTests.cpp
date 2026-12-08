@@ -36,6 +36,7 @@
 #include "devices/wavetable/FactoryWavetables.h"
 #include "engine/nodes/LoudnessMeter.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/Devices.h"
@@ -64,7 +65,7 @@ constexpr int testBlockSize = 256;
 
 juce::String toString (std::string_view text)
 {
-    return juce::String (text.data(), text.size());
+    return phazite::toString (text);
 }
 
 juce::File getFactoryPresets()
@@ -494,8 +495,8 @@ TEST_CASE ("Phazite's instrument presets are leveled alike, and none clips a not
 
 TEST_CASE ("Phazite's drum kits each play sounds of their own on every pad, named after the kit, none of them another kit's")
 {
-    const auto names = devices::getFactoryDrumNames();
-    std::map<juce::String, juce::String> kitOf; // each sound, and the kit that plays it
+    const auto names = devices::getFactoryDrumIDs(); // the names presets keep them by
+    std::map<juce::String, juce::String> kitOf;      // each sound, and the kit that plays it
     auto kits = 0;
 
     for (const auto& file : getPresetFiles())

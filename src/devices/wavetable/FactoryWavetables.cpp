@@ -2,6 +2,8 @@
 #include "FactoryWavetables.h"
 #include "devices/dsp/Random.h"
 
+#include <PhaziteText/devices-wavetables.h>
+
 #include <array>
 #include <cmath>
 #include <functional>
@@ -13,9 +15,15 @@ namespace
 {
     using Harmonics = Wavetable::Harmonics;
 
-    // Projects keep an oscillator's table by its name.
-    constexpr std::string_view names[] = { "Basic Shapes", "Pulse Width", "Saw Build", "Square Build", "Vowels", "Sync",   "FM",
-                                           "FM Hollow",    "Fold",        "Digital",   "Comb",         "Growl",  "Spectra" };
+    namespace words = ::phazite::text::devices::wavetables;
+
+    // Each table's name as menus show it, and as projects keep an oscillator's table: its ID.
+    constexpr std::string_view names[] = { words::basicShapes, words::pulseWidth, words::sawBuild, words::squareBuild, words::vowels,
+                                           words::sync,        words::fm,         words::fmHollow, words::fold,        words::digital,
+                                           words::comb,        words::growl,      words::spectra };
+    constexpr std::string_view tableIDs[] = { "Basic Shapes", "Pulse Width", "Saw Build", "Square Build", "Vowels", "Sync",   "FM",
+                                              "FM Hollow",    "Fold",        "Digital",   "Comb",         "Growl",  "Spectra" };
+    static_assert (std::size (tableIDs) == std::size (names));
     constexpr int numTables = (int) std::size (names);
 
     constexpr double pi = juce::MathConstants<double>::pi, twoPi = juce::MathConstants<double>::twoPi;
@@ -78,8 +86,8 @@ namespace
         for (int h = 1; h <= Wavetable::maxHarmonics; ++h)
             fromPeak[(size_t) h - 1] = h % 2 == 1 ? std::complex<float> ((float) (1.0 / ((double) h * h)), 0.0f) : 0.0f;
 
-        return Wavetable::fromHarmonics ("Basic Shapes", { withAmplitudes ([] (int h) { return h == 1 ? 1.0 : 0.0; }), fromPeak,
-                                                           withAmplitudes ([] (int h) { return -saw (h); }), withAmplitudes (square) });
+        return Wavetable::fromHarmonics (words::basicShapes, { withAmplitudes ([] (int h) { return h == 1 ? 1.0 : 0.0; }), fromPeak,
+                                                               withAmplitudes ([] (int h) { return -saw (h); }), withAmplitudes (square) });
     }
 
     // A square narrowing into a thin pulse.
@@ -103,7 +111,7 @@ namespace
             frames.push_back (std::move (harmonics));
         }
 
-        return Wavetable::fromHarmonics ("Pulse Width", frames);
+        return Wavetable::fromHarmonics (words::pulseWidth, frames);
     }
 
     // From a sine to a full saw (or square), harmonic by harmonic, the count doubling every three frames or so.
@@ -164,7 +172,7 @@ namespace
             }
         }
 
-        return Wavetable::fromHarmonics ("Vowels", frames);
+        return Wavetable::fromHarmonics (words::vowels, frames);
     }
 
     // A saw hard-synced to a cycle of the note, its own cycle 1 to 8 times as fast.
@@ -183,7 +191,7 @@ namespace
                 }));
         }
 
-        return Wavetable::fromFrames ("Sync", frames);
+        return Wavetable::fromFrames (words::sync, frames);
     }
 
     // Two-operator FM: a sine whose phase another sine moves, at the same pitch or twice it (odd harmonics only, hollow),
@@ -213,7 +221,7 @@ namespace
             frames.push_back (sampleCycle ([drive] (double angle) { return std::sin (0.5 * pi * drive * std::sin (angle)); }));
         }
 
-        return Wavetable::fromFrames ("Fold", frames);
+        return Wavetable::fromFrames (words::fold, frames);
     }
 
     // A sine in ever fewer steps, from 128 a side down to one, as from fewer and fewer bits.
@@ -228,7 +236,7 @@ namespace
             frames.push_back (sampleCycle ([steps] (double angle) { return std::round (std::sin (angle) * steps) / steps; }));
         }
 
-        return Wavetable::fromFrames ("Digital", frames);
+        return Wavetable::fromFrames (words::digital, frames);
     }
 
     // A saw through a comb filter whose notches close in, as a flanger sweeps.
@@ -242,7 +250,7 @@ namespace
             frames.push_back (withAmplitudes ([delay] (int h) { return std::abs (std::cos (pi * h * delay)) / h; }));
         }
 
-        return Wavetable::fromHarmonics ("Comb", frames);
+        return Wavetable::fromHarmonics (words::comb, frames);
     }
 
     // A saw with a resonant peak moving up its harmonics, from the second to the 45th: a talking bass.
@@ -261,7 +269,7 @@ namespace
                 }));
         }
 
-        return Wavetable::fromHarmonics ("Growl", frames);
+        return Wavetable::fromHarmonics (words::growl, frames);
     }
 
     // Spectra of random harmonics, gliding from one to the next: from fixed seeds, so they are the same every time.
@@ -296,7 +304,7 @@ namespace
             }
         }
 
-        return Wavetable::fromHarmonics ("Spectra", frames);
+        return Wavetable::fromHarmonics (words::spectra, frames);
     }
 
     std::shared_ptr<const Wavetable> make (int index)
@@ -306,17 +314,17 @@ namespace
             case 1:
                 return makePulseWidth();
             case 2:
-                return makeBuild ("Saw Build", saw);
+                return makeBuild (words::sawBuild, saw);
             case 3:
-                return makeBuild ("Square Build", square);
+                return makeBuild (words::squareBuild, square);
             case 4:
                 return makeVowels();
             case 5:
                 return makeSync();
             case 6:
-                return makeFm ("FM", 1.0);
+                return makeFm (words::fm, 1.0);
             case 7:
-                return makeFm ("FM Hollow", 2.0);
+                return makeFm (words::fmHollow, 2.0);
             case 8:
                 return makeFold();
             case 9:
@@ -338,10 +346,15 @@ std::span<const std::string_view> getFactoryWavetableNames()
     return names;
 }
 
-int findFactoryWavetable (std::string_view name)
+std::span<const std::string_view> getFactoryWavetableIDs()
+{
+    return tableIDs;
+}
+
+int findFactoryWavetable (std::string_view id)
 {
     for (int i = 0; i < numTables; ++i)
-        if (names[(size_t) i] == name)
+        if (tableIDs[(size_t) i] == id)
             return i;
 
     return -1;

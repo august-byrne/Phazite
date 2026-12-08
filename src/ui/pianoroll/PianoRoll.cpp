@@ -7,10 +7,13 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-pianoroll.h>
 #include <algorithm>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::pianoroll;
+
 namespace
 {
     constexpr int keysWidth = 72;
@@ -762,15 +765,17 @@ juce::String PianoRoll::getQuantizeName() const
     juce::StringArray parts;
 
     if (settings.strength < 0.995f)
-        parts.add (juce::String (juce::roundToInt (settings.strength * 100.0f)) + "%");
+        parts.add (words::commands::edit::quantize::strength (juce::roundToInt (settings.strength * 100.0f)));
 
     if (settings.swing > 0.005f)
-        parts.add ("swing " + juce::String (juce::roundToInt (settings.swing * 100.0f)) + "%");
+        parts.add (words::commands::edit::quantize::swing (juce::roundToInt (settings.swing * 100.0f)));
 
     if (settings.ends)
-        parts.add ("ends too");
+        parts.add (words::commands::edit::quantize::ends);
 
-    return parts.isEmpty() ? juce::String ("Quantize") : "Quantize (" + parts.joinIntoString (", ") + ")";
+    namespace names = words::commands::edit::quantize;
+    return parts.isEmpty() ? juce::String (names::name)
+                           : juce::String (names::withSettings (parts.joinIntoString (juce::String (names::separator))));
 }
 
 juce::Rectangle<int> PianoRoll::getTimelineArea() const

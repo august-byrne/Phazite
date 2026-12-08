@@ -59,6 +59,7 @@ executable once for each test file. The rules for writing tests are in `CLAUDE.m
 | `CatalogueTestHelpers.h` | The catalogue's tests' own: the catalogue in the source tree, an entry as JSON to change one field of, zips made byte by byte (`makeZip()`: a name that climbs, a link, a size that lies, as an archive from the network can say), a maker's release of a plug-in and its archive pinned at a local file. |
 | `HeldFile.h` | A file nobody else can read, write, replace or delete while one lives (on Windows held open with no sharing; elsewhere its permissions taken away), for tests of what fails when a file can't be reached. |
 | `InstrumentFiles.h` | SFZ instruments written to a folder for the sampler's Instrument mode: tones as WAV files, a small Grand, an Upright with velocity layers, a release region, a generated sound and two files not found, a Broken one that includes a file that isn't there, and one of many layers; and `HeldLoads`, which holds each instrument's files at their read until the test lets them go. |
+| `strings/tests.json` | The strings table's area of the tests' own (`PhaziteText/tests.h`, `phazite::text::tests`), made as every area is: texts with parts, plurals and text beyond ASCII for `TextTests.cpp`, the tests of `src/text/`; `StringsGeneratorTests.cpp` runs the generator itself (`cmake/Strings.cmake`) on files of its own, and each mistake it refuses. |
 
 ## The nets
 
@@ -140,6 +141,7 @@ What a change must keep true, and where each net is:
 | Every view paints | `PaintTests.cpp`, on `PaintCheck.h`: every view painted in each theme over the representative song with a track for each of Phazite's own devices; nothing stored | A new view is painted there |
 | Every control explains itself | `AppShellTests.cpp`: the screen-reader walk and the tooltip walk run in three themes at three sizes over the representative song, and fails on any control without a title, or without a tooltip or a description | Give a new control a title and a tooltip |
 | The keymaps' Shift rule | `AppShellTests.cpp`: no built-in keymap gives Shift and a letter another command than the letter alone | A keymap's new shortcut keeps the rule |
+| A name shown and saved is two things | `SavedNamesTests.cpp`: every choice a device saves by name, and the factory's drums, sounds and wavetables, saved by a literal of its own beside the strings table's text it shows (`src/text/README.md`), equal to that text today and no view of it, and each found again by its saved name; `golden/format/devices.json` pins every choice's saved name. | A new choice saved by name, or a factory list, gets its saved names beside its texts (`choiceIDs`; a list of IDs), never the table's text. |
 
 ## host/
 

@@ -10,6 +10,7 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/fm/FmSynth.h"
+#include "model/base/Utf8.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/DeviceHandle.h"
@@ -78,7 +79,7 @@ TEST_CASE ("The FM synth's editor has a titled control for every parameter")
         CAPTURE (std::string (parameter.id));
         const auto* control = editor.findControlForTests (parameter.id);
         REQUIRE (control != nullptr);
-        CHECK (control->getTitle() == juce::String (parameter.name.data(), parameter.name.size()));
+        CHECK (control->getTitle() == phazite::toString (parameter.name));
     }
 }
 

@@ -1,0 +1,46 @@
+{
+  "name": "Time",
+  "parameters": {
+    "mode": "Mode",
+    "engage": "Engage",
+    "loop": "Loop",
+    "speed": "Speed",
+    "smooth": "Smooth",
+    "slice": "Slice",
+    "every": "Every",
+    "gate": "Gate",
+    "pitch": "Pitch",
+    "stopSync": "Sync",
+    "stopNote": "Note",
+    "stop": "Stop",
+    "start": "Start",
+    "curve": "Curve",
+    "mix": "Mix"
+  },
+  "help": {
+    "mode": "what it does to time: plays the sound slower, repeats a slice of it, or stops it as a tape would",
+    "engage": "on, it plays its effect; off, the sound passes as it comes",
+    "loop": "how long each loop is that Half Speed plays from its start",
+    "speed": "how fast each loop plays, lower in pitch as much: at 1/2, an octave down",
+    "smooth": "the crossfade at each loop's start and at each repeat's ends, a share of the loop or the slice, up to 50 ms",
+    "slice": "how long the slice is that Stutter repeats",
+    "every": "how often it takes a new slice; off, the first repeats for as long as it is engaged",
+    "gate": "how much of each repeat sounds: at 100 % a repeat lasts its whole slot but for the fades Smooth sets",
+    "pitch": "how far the repeats climb or fall in pitch by the end of each slice's stretch, or after 16 repeats",
+    "stopSync": "the stop's length as a note value at the song's tempo, rather than a time",
+    "stopNote": "how long the tape takes to stop, in time with the song; no longer than its 8 seconds of sound let it read: 10 s at a Curve of +100 %, 16 s at 0, 40 s at -100 %",
+    "stop": "how long the tape takes to stop",
+    "start": "how long the tape takes to come back up to speed once Engage is off, catching up with the song",
+    "curve": "how the tape slows: below 0, quickly at first, then gently into the stop; above 0, holding its speed, then falling at the end"
+  },
+  "modes": {
+    "halfSpeed": "Half Speed",
+    "stutter": "Stutter",
+    "tapeStop": "Tape Stop"
+  },
+  "everyChoices": {
+    "off": "Off",
+    "bar1": "1 bar",
+    "bars2": "2 bars"
+  }
+}

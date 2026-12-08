@@ -1,0 +1,56 @@
+{
+  "categories_note": "The commands' categories, which the command palette and the keyboard shortcuts' editor group them by.",
+  "categories": {
+    "app": "App",
+    "options": "Options",
+    "chords": "Chords",
+    "input": "Input",
+    "view": "View",
+    "help": "Help",
+    "project": "Project",
+    "edit": "Edit",
+    "section": "Section",
+    "clip": "Clip",
+    "track": "Track",
+    "automation": "Automation",
+    "midi": "MIDI",
+    "device": "Device",
+    "note": "Note",
+    "transport": "Transport",
+    "pianoRoll": "Piano Roll",
+    "versions": "Versions",
+    "browser": "Browser",
+    "grid": "Grid",
+    "macros": "Macros",
+    "tool": "Tool"
+  },
+  "commands": {
+    "edit": {
+      "undo": {
+        "name": "Undo",
+        "description": "Undoes the last change.",
+        "synonyms": "back, revert",
+        "withStep": "Undo {{step}}",
+        "withStep_note": "Undo, with the name of the step it undoes: \"Undo Change Volume\".",
+        "backToNowFirst": "Undo (Back to Now first)"
+      },
+      "redo": {
+        "name": "Redo",
+        "description": "Redoes the change you last undid.",
+        "synonyms": "again",
+        "withStep": "Redo {{step}}",
+        "backToNowFirst": "Redo (Back to Now first)"
+      },
+      "undoOrRedo": {
+        "name": "Undo or Redo",
+        "description": "Undoes the last change, or redoes it if you just undid it, like Ctrl+Z in FL Studio.",
+        "synonyms": "undo, redo, toggle"
+      }
+    },
+    "macro": {
+      "description": "Runs {{commands}}.",
+      "changesLater": "{{command}} changes the song once its work in the background is done, as a step of its own, which a macro, one undo step for all it runs, can't hold."
+    }
+  },
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each."
+}

@@ -1,0 +1,50 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "clip": {
+      "quantizeAudio": {
+        "name": "Quantize Audio",
+        "description": "Moves each hit in the selected audio clips to the nearest line of the grid, through warp markers, so that they play on the beat and follow the tempo.",
+        "synonyms": "audio quantize, warp, tighten, timing, transients, align drums"
+      }
+    },
+    "automation": {
+      "typeValue": {
+        "name": "Type a Value...",
+        "description": "Types an exact value for the selected automation points, in a field over them, in the parameter's units (\"-6 dB\", \"L20\", \"2.5 kHz\").",
+        "synonyms": "edit value, enter value, set value, exact value, type in value, number, point value"
+      }
+    },
+    "edit": {
+      "rename": {
+        "name": "Rename",
+        "description": "Renames the selected section or track.",
+        "synonyms": "name, label, title"
+      }
+    },
+    "track": {
+      "color": {
+        "name": "Track Color",
+        "description": "Changes the color of the selected tracks.",
+        "synonyms": "colour, recolor, paint"
+      },
+      "taller": {
+        "name": "Taller Tracks",
+        "description": "Makes the selected tracks taller, or all tracks if none is selected.",
+        "synonyms": "height, bigger, vertical zoom, expand"
+      },
+      "shorter": {
+        "name": "Shorter Tracks",
+        "description": "Makes the selected tracks shorter, or all tracks if none is selected. Past the shortest, a track collapses to its name.",
+        "synonyms": "height, smaller, vertical zoom, compact"
+      }
+    },
+    "view": {
+      "focusMode": {
+        "name": "Focus Mode",
+        "description": "Makes every track small but the selected ones, and the folders they are in.",
+        "synonyms": "solo view, collapse others, zoom tracks, concentrate"
+      }
+    }
+  }
+}

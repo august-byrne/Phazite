@@ -5,6 +5,7 @@
 #include "devices/dsp/Oscillators.h"
 #include "devices/dsp/Random.h"
 
+#include <PhaziteText/devices-reverb.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -18,17 +19,30 @@ namespace phazite::devices
 {
 namespace
 {
-    constexpr std::string_view modes[] = { "Room", "Plate", "Hall", "Impulse" };
-    constexpr std::string_view sources[] = { "Sound", "Reverse", "Gate" }; // impulse::Source's order
-    constexpr std::string_view slopes[] = { "6 dB", "12 dB" };             // an octave
+    namespace words = ::phazite::text::devices::reverb;
+
+    constexpr std::string_view modes[] = { words::modes::room, words::modes::plate, words::modes::hall, words::modes::impulse };
+    constexpr std::string_view modeIDs[] = { "Room", "Plate", "Hall", "Impulse" }; // the names saved in projects
+    constexpr std::string_view sources[] = { words::sources::sound, words::sources::reverse,
+                                             words::sources::gate };                   // impulse::Source's order
+    constexpr std::string_view sourceIDs[] = { "Sound", "Reverse", "Gate" };           // the names saved in projects
+    constexpr std::string_view slopes[] = { words::slopes::db6, words::slopes::db12 }; // an octave
+    constexpr std::string_view slopeIDs[] = { "6 dB", "12 dB" };                       // the names saved in projects
 
     // The IDs are saved in projects.
     constexpr auto parameters = makeParameterTable<Reverb::numParameters> ({
-        { Reverb::mode, { .id = "mode", .name = "Mode", .maximum = 3.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = modes } },
-        { Reverb::size, { .id = "size", .name = "Size", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Reverb::mode,
+          { .id = "mode",
+            .name = words::parameters::mode,
+            .maximum = 3.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = modes,
+            .choiceIDs = modeIDs } },
+        { Reverb::size, { .id = "size", .name = words::parameters::size, .defaultValue = 0.5f, .unit = Unit::percent } },
         { Reverb::decay,
           { .id = "decay",
-            .name = "Decay",
+            .name = words::parameters::decay,
             .minimum = 0.2f,
             .maximum = 20.0f,
             .defaultValue = 2.0f,
@@ -36,16 +50,16 @@ namespace
             .midpoint = 2.0f } },
         { Reverb::predelay,
           { .id = "predelay",
-            .name = "Pre-Delay",
+            .name = words::parameters::predelay,
             .minimum = 0.0f,
             .maximum = 250.0f,
             .defaultValue = 10.0f,
             .unit = Unit::milliseconds,
             .midpoint = 40.0f } },
-        { Reverb::diffusion, { .id = "diffusion", .name = "Diffusion", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Reverb::diffusion, { .id = "diffusion", .name = words::parameters::diffusion, .defaultValue = 0.5f, .unit = Unit::percent } },
         { Reverb::damping,
           { .id = "damping",
-            .name = "Damping",
+            .name = words::parameters::damping,
             .minimum = 1000.0f,
             .maximum = 20000.0f,
             .defaultValue = 6000.0f,
@@ -53,7 +67,7 @@ namespace
             .scale = Scale::logarithmic } },
         { Reverb::lowCut,
           { .id = "lowCut",
-            .name = "Low Cut",
+            .name = words::parameters::lowCut,
             .minimum = 20.0f,
             .maximum = 1000.0f,
             .defaultValue = 100.0f,
@@ -61,7 +75,7 @@ namespace
             .scale = Scale::logarithmic } },
         { Reverb::highCut,
           { .id = "highCut",
-            .name = "High Cut",
+            .name = words::parameters::highCut,
             .minimum = 1000.0f,
             .maximum = 20000.0f,
             .defaultValue = 20000.0f,
@@ -69,15 +83,22 @@ namespace
             .scale = Scale::logarithmic } },
         { Reverb::highCutSlope,
           { .id = "highCutSlope",
-            .name = "High Cut Slope",
+            .name = words::parameters::highCutSlope,
             .maximum = 1.0f,
             .defaultValue = 1.0f,
             .unit = Unit::choice,
-            .choices = slopes } },
-        { Reverb::width, { .id = "width", .name = "Width", .defaultValue = 1.0f, .unit = Unit::percent } },
-        { Reverb::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 0.25f, .unit = Unit::percent } },
+            .choices = slopes,
+            .choiceIDs = slopeIDs } },
+        { Reverb::width, { .id = "width", .name = words::parameters::width, .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Reverb::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 0.25f, .unit = Unit::percent } },
         { Reverb::source,
-          { .id = "source", .name = "Source", .maximum = 2.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = sources } },
+          { .id = "source",
+            .name = words::parameters::source,
+            .maximum = 2.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = sources,
+            .choiceIDs = sourceIDs } },
     });
 
     // The room's lines' lengths at the largest size, in milliseconds: spread apart, and sharing no common period.
@@ -418,7 +439,8 @@ namespace
 } // namespace
 
 const DeviceInfo Reverb::info { .typeID = typeID,
-                                .name = "Reverb",
+                                .presetFolder = "Reverb",
+                                .name = words::name,
                                 .kind = DeviceKind::effect,
                                 .family = DeviceFamily::space,
                                 .parameters = parameters };

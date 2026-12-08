@@ -5,8 +5,12 @@
 #include "model/base/internal/DevicesValue.h"
 #include "model/commands/internal/Undo.h"
 
+#include <PhaziteText/model-mixer.h>
+
 namespace phazite
 {
+namespace words = ::phazite::text::model::mixer;
+
 struct MixHandle::Impl
 {
     juce::WeakReference<Song> song;
@@ -78,7 +82,7 @@ void MixHandle::beginGesture()
     if (song == nullptr || impl->gesture != nullptr)
         return;
 
-    impl->gesture = std::make_unique<Gesture> (*song, "Change Mix");
+    impl->gesture = std::make_unique<Gesture> (*song, words::steps::changeMix);
 }
 
 void MixHandle::setValue (float mix)
@@ -94,7 +98,7 @@ void MixHandle::setValue (float mix)
         return;
     }
 
-    const UndoStep step (*song, "Change Mix");
+    const UndoStep step (*song, words::steps::changeMix);
     setMix (*song, impl->device, mix);
 }
 

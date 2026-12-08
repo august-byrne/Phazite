@@ -16,6 +16,7 @@
 #include "CombFilter.h"
 #include "Filters.h"
 
+#include <PhaziteText/devices-dsp.h>
 #include <juce_core/juce_core.h>
 
 #include <algorithm>
@@ -42,10 +43,17 @@ enum class FilterMode
     sampleAndHold
 };
 
-// What each device's Type offers, in the order of FilterMode, a type's value being its mode's number; and its Slope.
-inline constexpr std::string_view filterModeNames[] = { "Low Pass", "High Pass", "Band Pass", "Notch",        "Comb +",
-                                                        "Comb -",   "Vowel",     "Phaser",    "Sample & Hold" };
-inline constexpr std::string_view filterSlopeNames[] = { "12 dB", "24 dB" };
+// What each device's Type offers, in the order of FilterMode, a type's value being its mode's number; and its Slope. Each
+// as it is shown, and by the name it is saved by in projects.
+inline constexpr std::string_view filterModeNames[] = {
+    text::devices::dsp::filterModes::lowPass, text::devices::dsp::filterModes::highPass, text::devices::dsp::filterModes::bandPass,
+    text::devices::dsp::filterModes::notch,   text::devices::dsp::filterModes::combPlus, text::devices::dsp::filterModes::combMinus,
+    text::devices::dsp::filterModes::vowel,   text::devices::dsp::filterModes::phaser,   text::devices::dsp::filterModes::sampleAndHold
+};
+inline constexpr std::string_view filterModeIDs[] = { "Low Pass", "High Pass", "Band Pass", "Notch",        "Comb +",
+                                                      "Comb -",   "Vowel",     "Phaser",    "Sample & Hold" };
+inline constexpr std::string_view filterSlopeNames[] = { text::devices::dsp::filterSlopes::db12, text::devices::dsp::filterSlopes::db24 };
+inline constexpr std::string_view filterSlopeIDs[] = { "12 dB", "24 dB" };
 
 static_assert (std::size (filterModeNames) == (size_t) FilterMode::sampleAndHold + 1);
 

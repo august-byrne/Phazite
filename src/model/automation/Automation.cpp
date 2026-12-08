@@ -2,6 +2,7 @@
 #include "internal/Automation.h"
 #include "engine/automation/Curve.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/Schema.h"
@@ -823,7 +824,7 @@ std::vector<ParameterRef> getAutomatableParameters (const Song& song, TrackID tr
                 if (const auto* own = findOwnDevice (device.type.toStdString()))
                     for (const auto& info : own->parameters)
                         if (own->kind == devices::DeviceKind::instrument || info.id != devices::mixParameterID)
-                            parameters.push_back ({ device.id, juce::String (info.id.data(), info.id.size()) });
+                            parameters.push_back ({ device.id, phazite::toString (info.id) });
 
                 break;
         }
@@ -1574,7 +1575,7 @@ std::vector<AutomationLane> getLanes (const Song& song, TrackID track)
     {
         const auto device = std::find (devices.begin(), devices.end(), ref.device);
 
-        if (device == devices.end() || ref.parameter == juce::String (devices::mixParameterID.data(), devices::mixParameterID.size()))
+        if (device == devices.end() || ref.parameter == phazite::toString (devices::mixParameterID))
             continue;
 
         if (std::none_of (lanes.begin(), lanes.end(), [&ref] (const AutomationLane& lane) { return lane.parameter == ref; }))

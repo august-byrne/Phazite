@@ -4,6 +4,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/NoteValues.h"
 
+#include <PhaziteText/devices-flanger.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -14,49 +15,64 @@ namespace phazite::devices
 {
 namespace
 {
-    constexpr std::string_view shapes[] = { "Sine", "Triangle" }; // as the phaser's
+    namespace words = ::phazite::text::devices::flanger;
+
+    constexpr std::string_view shapes[] = { words::shapes::sine, words::shapes::triangle }; // as the phaser's
+    constexpr std::string_view shapeIDs[] = { "Sine", "Triangle" };                         // the names saved in projects
 
     // Its values, as Motion's map to them (Motion.h), which are what projects save.
     constexpr auto parameters = makeParameterTable<Flanger::numParameters> ({
         { Flanger::delay,
           { .id = "delay",
-            .name = "Delay",
+            .name = words::parameters::delay,
             .minimum = 0.2f,
             .maximum = 25.0f,
             .defaultValue = 3.0f,
             .unit = Unit::milliseconds,
             .midpoint = 2.0f } },
-        { Flanger::depth, { .id = "depth", .name = "Depth", .defaultValue = 0.7f, .unit = Unit::percent } },
-        { Flanger::sync, { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Flanger::depth, { .id = "depth", .name = words::parameters::depth, .defaultValue = 0.7f, .unit = Unit::percent } },
+        { Flanger::sync, { .id = "sync", .name = words::parameters::sync, .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
         { Flanger::division,
           { .id = "division",
-            .name = "Division",
+            .name = words::parameters::division,
             .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
             .defaultValue = dsp::twoBarsNoteValue,
             .unit = Unit::choice,
-            .choices = dsp::noteValueNames } },
+            .choices = dsp::noteValueNames,
+            .choiceIDs = dsp::noteValueIDs } },
         { Flanger::rate,
           { .id = "rate",
-            .name = "Rate",
+            .name = words::parameters::rate,
             .minimum = 0.05f,
             .maximum = 20.0f,
             .defaultValue = 0.25f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
         { Flanger::shape,
-          { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = shapes } },
+          { .id = "shape",
+            .name = words::parameters::shape,
+            .maximum = 1.0f,
+            .defaultValue = 1.0f,
+            .unit = Unit::choice,
+            .choices = shapes,
+            .choiceIDs = shapeIDs } },
         { Flanger::feedback,
-          { .id = "feedback", .name = "Feedback", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.3f, .unit = Unit::percent } },
-        { Flanger::stereo, { .id = "stereo", .name = "Stereo", .defaultValue = 0.5f, .unit = Unit::percent } },
+          { .id = "feedback",
+            .name = words::parameters::feedback,
+            .minimum = -1.0f,
+            .maximum = 1.0f,
+            .defaultValue = 0.3f,
+            .unit = Unit::percent } },
+        { Flanger::stereo, { .id = "stereo", .name = words::parameters::stereo, .defaultValue = 0.5f, .unit = Unit::percent } },
         { Flanger::safeBass,
           { .id = "safeBass",
-            .name = "Safe Bass",
+            .name = words::parameters::safeBass,
             .minimum = 20.0f,
             .maximum = 1000.0f,
             .defaultValue = 20.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Flanger::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Flanger::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 1.0f, .unit = Unit::percent } },
     });
 
     constexpr double leastLoss = 0.02;           // what the loop loses each time round at full feedback: 2 %
@@ -81,7 +97,8 @@ namespace
 } // namespace
 
 const DeviceInfo Flanger::info { .typeID = typeID,
-                                 .name = "Flanger",
+                                 .presetFolder = "Flanger",
+                                 .name = words::name,
                                  .kind = DeviceKind::effect,
                                  .family = DeviceFamily::motion,
                                  .parameters = parameters };

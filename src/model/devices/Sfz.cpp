@@ -647,6 +647,7 @@ namespace
     const std::unordered_map<std::string_view, Op>& getOps()
     {
         static const std::unordered_map<std::string_view, Op> ops {
+            // not user text: the SFZ format's opcodes
             { "sample", Op::sample },
             { "lokey", Op::lokey },
             { "hikey", Op::hikey },
@@ -1219,7 +1220,7 @@ namespace
 
             if (line.empty() || line.front() != '$')
             {
-                unreadNames.add ("#define");
+                unreadNames.add ("#define"); // not user text: the SFZ format's own word
                 return;
             }
 
@@ -1232,12 +1233,12 @@ namespace
 
             if (name.empty() || name.size() > mostVariableNameBytes || ! expand (trim (line.substr (nameEnd))))
             {
-                unreadNames.add ("#define");
+                unreadNames.add ("#define"); // not user text: the SFZ format's own word
                 return;
             }
 
             if (! variables.define (name, expanded))
-                unreadNames.add ("#define");
+                unreadNames.add ("#define"); // not user text: the SFZ format's own word
         }
 
         void readInclude (Frame& frame)

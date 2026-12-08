@@ -5,6 +5,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 #include "devices/eq/Equalizer.h"
+#include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
@@ -47,11 +48,6 @@ namespace
     {
         return bandRows * controlHeight + Space::xs + Space::s + 2 * controlHeight + Space::xs + Space::s + compactKnobSize
                + 2 * labelHeight + Space::xs + controlHeight;
-    }
-
-    juce::String toString (std::string_view text)
-    {
-        return juce::String (text.data(), text.size());
     }
 
     const devices::ParameterInfo& getInfo (devices::DeviceParameter parameter)

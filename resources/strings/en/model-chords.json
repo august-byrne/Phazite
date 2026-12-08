@@ -1,0 +1,13 @@
+{
+  "steps": {
+    "applyChordProgression": "Apply Chord Progression",
+    "addChord": "Add Chord",
+    "changeChord": "Change Chord",
+    "deleteChord": "Delete Chord",
+    "deleteAllChords": "Delete All Chords",
+    "changeChordLength": "Change Chord Length",
+    "changeKey": "Change Key",
+    "removeKeyChange": "Remove Key Change"
+  },
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done."
+}

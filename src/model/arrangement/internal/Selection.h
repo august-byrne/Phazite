@@ -78,8 +78,17 @@ bool canDuplicateAsAliases (const Selection&);                          // secti
 bool canMuteSelection (const Selection&);                               // notes or clips
 bool isAnythingSelected (const Selection&, const RangeSelection&);
 
+// What is done to the selection, which names it: cut, copied, deleted or duplicated.
+enum class SelectionVerb
+{
+    cut,
+    copy,
+    remove,
+    duplicate
+};
+
 // "Delete Clip", "Delete 3 Tracks", "Delete Range", or the verb alone when nothing is selected.
-juce::String describeSelection (const Selection&, const RangeSelection&, const juce::String& verb);
+juce::String describeSelection (const Selection&, const RangeSelection&, SelectionVerb);
 
 // The selection commands, for the selection's song: delete, delete and close the gap, duplicate, select all and
 // deselect all, and the clips' commands; Normalize too, given the project context whose selection it is, whose work reads

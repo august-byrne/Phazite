@@ -10,12 +10,17 @@
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteData.h>
+#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/model-commands.h>
 
 #include <algorithm>
 #include <utility>
 
 namespace phazite
 {
+namespace categories = ::phazite::text::model::commands::categories;
+namespace words = ::phazite::text::model::arrangement;
+
 namespace
 {
     constexpr const char* outlineFileSuffix = ".outline.json";
@@ -160,11 +165,10 @@ void addOutlineCommands (CommandRegistry& registry, Selection& selection)
     {
         const auto id = outline.id;
         registry.add ({ .id = getOutlineCommandID (id),
-                        .name = "Apply Outline: " + outline.name,
-                        .category = "Section",
-                        .description = "Lays out the song's sections. " + outline.description
-                                       + " It replaces the sections there are; what is on the tracks stays where it is.",
-                        .synonyms = { "song outline", "structure", "template", "arrangement", "form" },
+                        .name = words::commands::section::applyOutline::name (outline.name),
+                        .category = categories::section,
+                        .description = words::commands::section::applyOutline::description (outline.description),
+                        .synonyms = phazite::splitSynonyms (words::commands::section::applyOutline::synonyms),
                         .perform = withSong (selection, [id] (Song& song) { applyOutline (song, id); }),
                         .isEnabled = [&selection] { return selection.getSong() != nullptr; },
                         .undoTarget = undoTargetOf (selection),

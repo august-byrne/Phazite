@@ -1,0 +1,100 @@
+{
+  "parameters": {
+    "syncType": "Sync",
+    "rate": "Rate",
+    "rateType": "Rate Type",
+    "bipolar": "Polarity"
+  },
+  "syncChoices": {
+    "free": "Free",
+    "transport": "Transport",
+    "note": "Note"
+  },
+  "rateTypeChoices": {
+    "hertz": "Hertz",
+    "bars4": "4 Bars",
+    "bars2": "2 Bars",
+    "bar1": "1 Bar"
+  },
+  "waveChoices": {
+    "sine": "Sine",
+    "triangle": "Triangle",
+    "sawUp": "Saw Up",
+    "sawDown": "Saw Down",
+    "square": "Square",
+    "stepsUp4": "4 Steps Up",
+    "stepsDown4": "4 Steps Down",
+    "stepsUp8": "8 Steps Up",
+    "stepsDown8": "8 Steps Down",
+    "random": "Random",
+    "noise": "Noise"
+  },
+  "polarityChoices": {
+    "unipolar": "Unipolar",
+    "bipolar": "Bipolar"
+  },
+  "randomTypeChoices": {
+    "random": "Random",
+    "noise": "Noise"
+  },
+  "followsChoices": {
+    "pitch": "Pitch",
+    "velocity": "Velocity"
+  },
+  "modeChoices": {
+    "absolute": "Absolute",
+    "relative": "Relative"
+  },
+  "lfo": {
+    "wave": "Wave",
+    "depth": "Depth",
+    "phase": "Phase",
+    "offset": "Offset"
+  },
+  "follower": {
+    "gainDb": "Gain",
+    "attack": "Attack",
+    "hold": "Hold",
+    "release": "Release",
+    "depth": "Depth",
+    "offset": "Offset",
+    "lowPassEnabled": "Low Pass",
+    "highPassEnabled": "High Pass",
+    "lowPassFrequency": "Low Pass Frequency",
+    "highPassFrequency": "High Pass Frequency"
+  },
+  "steps": {
+    "numSteps": "Steps",
+    "depth": "Depth"
+  },
+  "random": {
+    "type": "Type",
+    "shape": "Shape",
+    "depth": "Depth",
+    "stepDepth": "Step Depth",
+    "smooth": "Smooth"
+  },
+  "breakpoint": {
+    "numActivePoints": "Points",
+    "depth": "Depth",
+    "stageZeroValue": "Start Level",
+    "stageOneValue": "Point 1 Level",
+    "stageOneTime": "Point 1 Time",
+    "stageOneCurve": "Point 1 Curve",
+    "stageTwoValue": "Point 2 Level",
+    "stageTwoTime": "Point 2 Time",
+    "stageTwoCurve": "Point 2 Curve",
+    "stageThreeValue": "Point 3 Level",
+    "stageThreeTime": "Point 3 Time",
+    "stageThreeCurve": "Point 3 Curve",
+    "stageFourValue": "Point 4 Level",
+    "stageFourTime": "Point 4 Time",
+    "stageFourCurve": "Point 4 Curve"
+  },
+  "noteFollower": {
+    "type": "Follows",
+    "mode": "Mode",
+    "relativeRoot": "Root",
+    "relativeSpread": "Spread"
+  }
+}

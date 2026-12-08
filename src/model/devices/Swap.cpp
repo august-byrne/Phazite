@@ -19,6 +19,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playback.h"
 
+#include <PhaziteText/model-devices.h>
 #include <algorithm>
 #include <cstdint>
 #include <string_view>
@@ -27,6 +28,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::devices;
+
 namespace
 {
     constexpr int noteVelocity = 100;
@@ -184,7 +187,7 @@ struct Swap::Impl : private juce::Timer
                                          if (kept == nullptr || findDevice (*kept, id) == nullptr)
                                              return false;
 
-                                         const UndoStep step (*kept, "Copy Sounds into the Project");
+                                         const UndoStep step (*kept, words::steps::copySoundsIntoTheProject);
                                          copyFilesIn (*kept, id, outside);
                                          return true;
                                      } });
@@ -285,8 +288,9 @@ Swap::Swap (ProjectContext& context, DeviceID device, int pad)
     impl->oldName = pad >= 0 ? getPadName (*song, device, pad) : juce::String();
 
     // Something else that changes the song keeps what is tried first, as a step of its own, and ends the swap.
-    impl->trial = std::make_unique<Trial> (*song, pad >= 0 ? "Swap Pad " + juce::String (pad) : "Swap Preset",
-                                           [kept = impl.get()] { kept->keepForAnother(); });
+    impl->trial =
+        std::make_unique<Trial> (*song, pad >= 0 ? juce::String (words::steps::swapPad (pad)) : juce::String (words::steps::swapPreset),
+                                 [kept = impl.get()] { kept->keepForAnother(); });
 }
 
 Swap::~Swap()

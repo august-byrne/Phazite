@@ -1,0 +1,19 @@
+{
+  "name": "Flanger",
+  "parameters": {
+    "delay": "Delay",
+    "depth": "Depth",
+    "sync": "Sync",
+    "division": "Division",
+    "rate": "Rate",
+    "shape": "Shape",
+    "feedback": "Feedback",
+    "stereo": "Stereo",
+    "safeBass": "Safe Bass",
+    "mix": "Mix"
+  },
+  "shapes": {
+    "sine": "Sine",
+    "triangle": "Triangle"
+  }
+}

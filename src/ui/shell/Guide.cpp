@@ -2,8 +2,14 @@
 #include "Guide.h"
 #include "ui/input/CommandUI.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // A step's name, as the settings keep it.
@@ -171,11 +177,10 @@ void Guide::toggle()
 void Guide::addCommands (CommandRegistry& registry)
 {
     registry.add ({ .id = "help.guide",
-                    .name = "Getting Started Tips",
-                    .category = "Help",
-                    .description = "Shows what to try next in the hint bar, such as playing the song or recording what you play, until "
-                                   "you have done each.",
-                    .synonyms = { "guide", "tips", "tutorial", "hints", "learn", "next step", "onboarding" },
+                    .name = words::commands::help::guide::name,
+                    .category = categories::help,
+                    .description = words::commands::help::guide::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::help::guide::synonyms),
                     .perform = [this] { toggle(); },
                     .isTicked = [this] { return isOn(); } });
 }

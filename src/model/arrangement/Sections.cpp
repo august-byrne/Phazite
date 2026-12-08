@@ -11,6 +11,8 @@
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongPieces.h"
 
+#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/model-commands.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -20,6 +22,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::arrangement;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     const auto tiny = BeatDuration::fromBeats (1.0e-6);
@@ -292,7 +297,7 @@ SectionID addSectionAt (Song& song, BeatPosition beat, Selection* selection)
     if (end <= start)
         return {};
 
-    const UndoStep step (song, "Add Section");
+    const UndoStep step (song, words::steps::addSection);
     const auto id = insertSection (song, start, { getNewSectionName (song), end - start });
 
     if (selection != nullptr)
@@ -310,7 +315,7 @@ void renameSection (Song& song, SectionID id, const juce::String& name)
     if (! place.has_value() || trimmed.isEmpty() || trimmed == value.sections[*place].name)
         return;
 
-    const UndoStep step (song, "Rename Section");
+    const UndoStep step (song, words::steps::renameSection);
     auto section = value.sections[*place];
     section.name = trimmed;
     setSections (song, { value.sections.set (*place, std::move (section)) });
@@ -322,7 +327,7 @@ void setSectionColour (Song& song, SectionID id, juce::Colour colour)
 
     if (const auto place = findPlace (value, id))
     {
-        const UndoStep step (song, "Change Section Color");
+        const UndoStep step (song, words::steps::changeSectionColor);
         auto section = value.sections[*place];
         section.colour = colour.toString();
         setSections (song, { value.sections.set (*place, std::move (section)) });
@@ -347,7 +352,7 @@ void moveSection (Song& song, SectionID id, BeatPosition destination)
 {
     if (const auto section = getSection (song, id))
     {
-        const UndoStep step (song, "Move Section");
+        const UndoStep step (song, words::steps::moveSection);
         moveTime (song, section->range, destination);
     }
 }
@@ -359,7 +364,7 @@ SectionID copySection (Song& song, SectionID id, BeatPosition destination, bool 
     if (! section.has_value())
         return {};
 
-    const UndoStep step (song, asAliases ? "Copy Section as Aliases" : "Copy Section");
+    const UndoStep step (song, asAliases ? words::steps::copySectionAsAliases : words::steps::copySection);
     copyTime (song, section->range, destination, asAliases);
     return findSectionStartingAt (song, destination, id);
 }
@@ -422,7 +427,7 @@ void resizeSection (Song& song, SectionID id, BeatDuration newLength, bool moveR
     if (! place.has_value())
         return;
 
-    const UndoStep step (song, "Resize Section");
+    const UndoStep step (song, words::steps::resizeSection);
     const auto range = getRange (before.sections[*place]);
     newLength = std::max (newLength, BeatDuration::fromBeats (1.0));
 
@@ -670,10 +675,10 @@ void addSectionCommands (CommandRegistry& registry, Selection& selection)
     const auto hasSong = [&selection] { return selection.getSong() != nullptr; };
 
     registry.add ({ .id = "section.add",
-                    .name = "Add Section",
-                    .category = "Section",
-                    .description = "Adds an 8-bar section after the last one, or at the start of the song if it has none.",
-                    .synonyms = { "new section", "part", "arranger", "marker" },
+                    .name = words::commands::section::add::name,
+                    .category = categories::section,
+                    .description = words::commands::section::add::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::section::add::synonyms),
                     .perform = withSong (selection, [&selection] (Song& song) { appendSection (song, &selection); }),
                     .isEnabled = hasSong,
                     .undoTarget = undoTarget });

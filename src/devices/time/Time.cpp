@@ -3,6 +3,7 @@
 #include "devices/core/ParameterTable.h"
 #include "devices/core/Values.h"
 
+#include <PhaziteText/devices-time.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -14,11 +15,18 @@ namespace phazite::devices
 {
 namespace
 {
-    constexpr std::string_view modes[] = { "Half Speed", "Stutter", "Tape Stop" };
+    namespace words = ::phazite::text::devices::time;
+
+    constexpr std::string_view modes[] = { words::modes::halfSpeed, words::modes::stutter, words::modes::tapeStop };
+    constexpr std::string_view modeIDs[] = { "Half Speed", "Stutter", "Tape Stop" }; // the names saved in projects
     constexpr std::string_view speeds[] = { "1/4", "1/2", "2/3", "3/4" };
-    constexpr std::string_view everyChoices[] = { "Off", "1/4", "1/2", "1 bar", "2 bars" };
+    constexpr std::string_view everyChoices[] = { words::everyChoices::off, "1/4", "1/2", words::everyChoices::bar1,
+                                                  words::everyChoices::bars2 };
+    constexpr std::string_view everyChoiceIDs[] = { "Off", "1/4", "1/2", "1 bar", "2 bars" }; // the names saved in projects
     constexpr std::span<const std::string_view> noteValues { dsp::noteValueNames, (size_t) Time::numNoteValues };
+    constexpr std::span<const std::string_view> noteValuesSaved { dsp::noteValueIDs, (size_t) Time::numNoteValues };
     constexpr std::span<const std::string_view> sliceValues { dsp::noteValueNames, (size_t) Time::numSliceValues };
+    constexpr std::span<const std::string_view> sliceValuesSaved { dsp::noteValueIDs, (size_t) Time::numSliceValues };
     static_assert (dsp::noteValueLengths[Time::numNoteValues - 1].bars > 0.0);  // the last, four bars
     static_assert (dsp::noteValueLengths[Time::numSliceValues - 1].bars > 0.0); // the last slice, a bar
 
@@ -26,116 +34,116 @@ namespace
     constexpr auto parameters = makeParameterTable<Time::numParameters> ({
         { Time::mode,
           { .id = "mode",
-            .name = "Mode",
+            .name = words::parameters::mode,
             .maximum = 2.0f,
             .defaultValue = 0.0f,
             .unit = Unit::choice,
             .choices = modes,
-            .help = "what it does to time: plays the sound slower, repeats a slice of it, or stops it as a tape would" } },
+            .choiceIDs = modeIDs,
+            .help = words::help::mode } },
         { Time::engage,
           { .id = "engage",
-            .name = "Engage",
+            .name = words::parameters::engage,
             .maximum = 1.0f,
             .defaultValue = 1.0f,
             .unit = Unit::toggle,
-            .help = "on, it plays its effect; off, the sound passes as it comes" } },
+            .help = words::help::engage } },
         { Time::loop,
           { .id = "loop",
-            .name = "Loop",
+            .name = words::parameters::loop,
             .maximum = (float) Time::numNoteValues - 1.0f,
             .defaultValue = 11.0f, // a half note: half a bar of 4/4
             .unit = Unit::choice,
             .choices = noteValues,
-            .help = "how long each loop is that Half Speed plays from its start" } },
+            .choiceIDs = noteValuesSaved,
+            .help = words::help::loop } },
         { Time::speed,
           { .id = "speed",
-            .name = "Speed",
+            .name = words::parameters::speed,
             .maximum = 3.0f,
             .defaultValue = 1.0f, // 1/2
             .unit = Unit::choice,
             .choices = speeds,
-            .help = "how fast each loop plays, lower in pitch as much: at 1/2, an octave down" } },
+            .choiceIDs = speeds,
+            .help = words::help::speed } },
         { Time::smooth,
-          { .id = "smooth",
-            .name = "Smooth",
-            .defaultValue = 0.2f,
-            .unit = Unit::percent,
-            .help = "the crossfade at each loop's start and at each repeat's ends, a share of the loop or the slice, up to 50 ms" } },
+          { .id = "smooth", .name = words::parameters::smooth, .defaultValue = 0.2f, .unit = Unit::percent, .help = words::help::smooth } },
         { Time::slice,
           { .id = "slice",
-            .name = "Slice",
+            .name = words::parameters::slice,
             .maximum = (float) Time::numSliceValues - 1.0f,
             .defaultValue = 5.0f, // an eighth note
             .unit = Unit::choice,
             .choices = sliceValues,
-            .help = "how long the slice is that Stutter repeats" } },
+            .choiceIDs = sliceValuesSaved,
+            .help = words::help::slice } },
         { Time::every,
           { .id = "every",
-            .name = "Every",
+            .name = words::parameters::every,
             .maximum = 4.0f,
             .defaultValue = 0.0f,
             .unit = Unit::choice,
             .choices = everyChoices,
-            .help = "how often it takes a new slice; off, the first repeats for as long as it is engaged" } },
+            .choiceIDs = everyChoiceIDs,
+            .help = words::help::every } },
         { Time::gate,
           { .id = "gate",
-            .name = "Gate",
+            .name = words::parameters::gate,
             .minimum = 0.05f,
             .maximum = 1.0f,
             .defaultValue = 1.0f,
             .unit = Unit::percent,
-            .help = "how much of each repeat sounds: at 100 % a repeat lasts its whole slot but for the fades Smooth sets" } },
+            .help = words::help::gate } },
         { Time::pitch,
           { .id = "pitch",
-            .name = "Pitch",
+            .name = words::parameters::pitch,
             .minimum = -12.0f,
             .maximum = 12.0f,
             .defaultValue = 0.0f,
             .unit = Unit::semitones,
-            .help = "how far the repeats climb or fall in pitch by the end of each slice's stretch, or after 16 repeats" } },
+            .help = words::help::pitch } },
         { Time::stopSync,
           { .id = "stopSync",
-            .name = "Sync",
+            .name = words::parameters::stopSync,
             .maximum = 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::toggle,
-            .help = "the stop's length as a note value at the song's tempo, rather than a time" } },
+            .help = words::help::stopSync } },
         { Time::stopNote,
           { .id = "stopNote",
-            .name = "Note",
+            .name = words::parameters::stopNote,
             .maximum = (float) Time::numNoteValues - 1.0f,
             .defaultValue = 8.0f, // a quarter note
             .unit = Unit::choice,
             .choices = noteValues,
-            .help = "how long the tape takes to stop, in time with the song; no longer than its 8 seconds of sound let it read: 10 s at a "
-                    "Curve of +100 %, 16 s at 0, 40 s at -100 %" } },
+            .choiceIDs = noteValuesSaved,
+            .help = words::help::stopNote } },
         { Time::stop,
           { .id = "stop",
-            .name = "Stop",
+            .name = words::parameters::stop,
             .minimum = 10.0f,
             .maximum = 4000.0f,
             .defaultValue = 400.0f,
             .unit = Unit::milliseconds,
             .midpoint = 400.0f,
-            .help = "how long the tape takes to stop" } },
+            .help = words::help::stop } },
         { Time::start,
           { .id = "start",
-            .name = "Start",
+            .name = words::parameters::start,
             .maximum = 4000.0f,
             .defaultValue = 150.0f,
             .unit = Unit::milliseconds,
             .midpoint = 300.0f,
-            .help = "how long the tape takes to come back up to speed once Engage is off, catching up with the song" } },
+            .help = words::help::start } },
         { Time::curve,
           { .id = "curve",
-            .name = "Curve",
+            .name = words::parameters::curve,
             .minimum = -1.0f,
             .maximum = 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::percent,
-            .help = "how the tape slows: below 0, quickly at first, then gently into the stop; above 0, holding its speed, then "
-                    "falling at the end" } },
-        { Time::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+            .help = words::help::curve } },
+        { Time::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 1.0f, .unit = Unit::percent } },
     });
 
     constexpr double gridTolerance = 1.0e-6; // a grid line this near, in its own lengths, is reached: so that cut blocks agree
@@ -166,7 +174,8 @@ namespace
 } // namespace
 
 const DeviceInfo Time::info { .typeID = typeID,
-                              .name = "Time",
+                              .presetFolder = "Time",
+                              .name = words::name,
                               .kind = DeviceKind::effect,
                               .family = DeviceFamily::motion,
                               .parameters = parameters };

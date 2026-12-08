@@ -4,6 +4,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/NoteValues.h"
 
+#include <PhaziteText/devices-chorus.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -14,10 +15,13 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::chorus;
+
     using Lfo = dsp::SyncedLfo;
 
     constexpr std::string_view voiceCounts[] = { "1", "2", "3", "4", "5", "6", "7", "8" };
-    constexpr std::string_view shapes[] = { "Sine", "Triangle" }; // as the phaser's and the flanger's
+    constexpr std::string_view shapes[] = { words::shapes::sine, words::shapes::triangle }; // as the phaser's and the flanger's
+    constexpr std::string_view shapeIDs[] = { "Sine", "Triangle" };                         // the names saved in projects
 
     static_assert (std::size (voiceCounts) == (size_t) Chorus::mostVoices);
 
@@ -25,47 +29,60 @@ namespace
     constexpr auto parameters = makeParameterTable<Chorus::numParameters> ({
         { Chorus::voices,
           { .id = "voices",
-            .name = "Voices",
+            .name = words::parameters::voices,
             .maximum = (float) Chorus::mostVoices - 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::choice,
-            .choices = voiceCounts } },
+            .choices = voiceCounts,
+            .choiceIDs = voiceCounts } },
         { Chorus::delay,
           { .id = "delay",
-            .name = "Delay",
+            .name = words::parameters::delay,
             .minimum = 0.2f,
             .maximum = 25.0f,
             .defaultValue = 3.5f,
             .unit = Unit::milliseconds,
             .midpoint = 4.0f } },
-        { Chorus::depth, { .id = "depth", .name = "Depth", .defaultValue = 0.5f, .unit = Unit::percent } },
-        { Chorus::sync, { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Chorus::depth, { .id = "depth", .name = words::parameters::depth, .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Chorus::sync, { .id = "sync", .name = words::parameters::sync, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
         { Chorus::division,
           { .id = "division",
-            .name = "Division",
+            .name = words::parameters::division,
             .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
             .defaultValue = dsp::barNoteValue,
             .unit = Unit::choice,
-            .choices = dsp::noteValueNames } },
+            .choices = dsp::noteValueNames,
+            .choiceIDs = dsp::noteValueIDs } },
         { Chorus::rate,
           { .id = "rate",
-            .name = "Rate",
+            .name = words::parameters::rate,
             .minimum = 0.05f,
             .maximum = 20.0f,
             .defaultValue = 0.5f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
         { Chorus::shape,
-          { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = shapes } },
-        { Chorus::shimmer, { .id = "shimmer", .name = "Shimmer", .defaultValue = 0.0f, .unit = Unit::percent } },
-        { Chorus::voicePhase, { .id = "voicePhase", .name = "Voice Phase", .defaultValue = 1.0f, .unit = Unit::percent } },
-        { Chorus::spread, { .id = "spread", .name = "Spread", .defaultValue = 0.0f, .unit = Unit::percent } },
+          { .id = "shape",
+            .name = words::parameters::shape,
+            .maximum = 1.0f,
+            .defaultValue = 1.0f,
+            .unit = Unit::choice,
+            .choices = shapes,
+            .choiceIDs = shapeIDs } },
+        { Chorus::shimmer, { .id = "shimmer", .name = words::parameters::shimmer, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Chorus::voicePhase, { .id = "voicePhase", .name = words::parameters::voicePhase, .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Chorus::spread, { .id = "spread", .name = words::parameters::spread, .defaultValue = 0.0f, .unit = Unit::percent } },
         { Chorus::feedback,
-          { .id = "feedback", .name = "Feedback", .minimum = -0.9f, .maximum = 0.9f, .defaultValue = 0.0f, .unit = Unit::percent } },
-        { Chorus::stereo, { .id = "stereo", .name = "Stereo", .defaultValue = 1.0f, .unit = Unit::percent } },
+          { .id = "feedback",
+            .name = words::parameters::feedback,
+            .minimum = -0.9f,
+            .maximum = 0.9f,
+            .defaultValue = 0.0f,
+            .unit = Unit::percent } },
+        { Chorus::stereo, { .id = "stereo", .name = words::parameters::stereo, .defaultValue = 1.0f, .unit = Unit::percent } },
         { Chorus::highCut,
           { .id = "highCut",
-            .name = "High Cut",
+            .name = words::parameters::highCut,
             .minimum = 1000.0f,
             .maximum = 20000.0f,
             .defaultValue = 20000.0f,
@@ -73,13 +90,13 @@ namespace
             .scale = Scale::logarithmic } },
         { Chorus::safeBass,
           { .id = "safeBass",
-            .name = "Safe Bass",
+            .name = words::parameters::safeBass,
             .minimum = 20.0f,
             .maximum = 1000.0f,
             .defaultValue = 20.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Chorus::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Chorus::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 0.5f, .unit = Unit::percent } },
     });
 
     // Shimmer's fast sine: ten times the rate, a whole number of times, so that it goes on smoothly as the slow LFO's cycle
@@ -176,7 +193,8 @@ namespace
 } // namespace
 
 const DeviceInfo Chorus::info { .typeID = typeID,
-                                .name = "Chorus",
+                                .presetFolder = "Chorus",
+                                .name = words::name,
                                 .kind = DeviceKind::effect,
                                 .family = DeviceFamily::motion,
                                 .parameters = parameters };

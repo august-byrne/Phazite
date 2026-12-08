@@ -14,11 +14,16 @@
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-transport.h>
 #include <algorithm>
 #include <utility>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::transport;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // Whether the loop follows the song, held only once it changed, so a project that never looped anything else has nothing
@@ -284,46 +289,45 @@ void addTransportCommands (CommandRegistry& registry, Selection& selection, Play
     // As in FL Studio and Ableton Live, stopping goes back to where playback started, so that a part can be heard
     // again and again while it is tweaked; Play / Pause goes on from where it stopped. Both work over plug-in windows.
     registry.add ({ .id = "transport.playStop",
-                    .name = "Play / Stop",
-                    .category = "Transport",
-                    .description = "Plays from where you last put the playhead, or stops and goes back there.",
-                    .synonyms = { "start", "playback", "return to start" },
+                    .name = words::commands::transport::playStop::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::playStop::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::playStop::synonyms),
                     .perform = withSong (selection, playOrStop),
                     .isEnabled = hasSong,
                     .overPlugins = true });
 
     registry.add ({ .id = "transport.playPause",
-                    .name = "Play / Pause",
-                    .category = "Transport",
-                    .description = "Plays from where the playhead is, or stops it there, so that playback goes on from there.",
-                    .synonyms = { "pause", "continue", "resume" },
+                    .name = words::commands::transport::playPause::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::playPause::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::playPause::synonyms),
                     .perform = withSong (selection, playOrPause),
                     .isEnabled = hasSong,
                     .overPlugins = true });
 
     registry.add ({ .id = "transport.goToStart",
-                    .name = "Go to Start",
-                    .category = "Transport",
-                    .description = "Moves the playhead to the start of the song.",
-                    .synonyms = { "home", "beginning", "rewind", "return" },
+                    .name = words::commands::transport::goToStart::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::goToStart::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::goToStart::synonyms),
                     .perform = withSong (selection, goToStart),
                     .isEnabled = hasSong });
 
     registry.add ({ .id = "transport.goToEnd",
-                    .name = "Go to End",
-                    .category = "Transport",
-                    .description = "Moves the playhead to the end of the song: the end of the bar its last clip ends in.",
-                    .synonyms = { "end", "last", "fast forward" },
+                    .name = words::commands::transport::goToEnd::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::goToEnd::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::goToEnd::synonyms),
                     .perform = withSong (selection, goToEnd),
                     .isEnabled = hasSong });
 
     // As Cubase's Constrain Delay Compensation and Studio One's Low Latency Monitoring do (docs/design.md, section 20).
     registry.add ({ .id = "transport.lowLatency",
-                    .name = "Low Latency",
-                    .category = "Transport",
-                    .description = "While on, what you play has no delay to wait for: devices that look ahead are bypassed, delay "
-                                   "compensation is off and the buffer shrinks. Turn it off to mix.",
-                    .synonyms = { "latency", "delay", "lag", "monitoring", "buffer", "delay compensation", "live" },
+                    .name = words::commands::transport::lowLatency::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::lowLatency::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::lowLatency::synonyms),
                     .perform = [&host] { toggleLowLatency (host); },
                     .isEnabled = hasSong,
                     .isTicked = [&host] { return isLowLatencyOn (host); } });
@@ -334,39 +338,37 @@ void addLoopCommands (CommandRegistry& registry, Selection& selection, RangeSele
     const auto hasSong = [&selection] { return selection.getSong() != nullptr; };
 
     registry.add ({ .id = "transport.loop",
-                    .name = "Loop",
-                    .category = "Transport",
-                    .description = "Plays the song over and over, or the part looped on purpose: at its end, playback starts again.",
-                    .synonyms = { "repeat", "cycle", "loop playback" },
+                    .name = words::commands::transport::loop::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::loop::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::loop::synonyms),
                     .perform = withSong (selection, toggleLoop),
                     .isEnabled = hasSong,
                     .isTicked = ifSong (selection, isLoopOn) });
 
     registry.add ({ .id = "transport.loopSelection",
-                    .name = "Loop Selection",
-                    .category = "Transport",
-                    .description = "Loops the time range selected in the playlist, or the whole song when none is selected.",
-                    .synonyms = { "loop range", "cycle region", "loop brace", "set loop" },
+                    .name = words::commands::transport::loopSelection::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::loopSelection::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::loopSelection::synonyms),
                     .perform = withSong (selection, [&range] (Song& song) { loopSelection (song, range); }),
                     .isEnabled = hasSong });
 
     registry.add ({ .id = "section.loop",
-                    .name = "Loop Section",
-                    .category = "Section",
-                    .description = "Loops the selected sections instead of the whole song.",
-                    .synonyms = { "repeat section", "cycle", "practice" },
+                    .name = words::commands::section::loop::name,
+                    .category = categories::section,
+                    .description = words::commands::section::loop::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::section::loop::synonyms),
                     .perform = withSong (selection, [&selection] (Song& song) { loopSections (song, getSelectedSections (selection)); }),
                     .isEnabled = [&selection] { return hasSelectedSections (selection); } });
 
-    registry.add (
-        { .id = "transport.loopSong",
-          .name = "Loop the Song",
-          .category = "Transport",
-          .description =
-              "Loops the whole song again, from its start to the end of the bar its last clip ends in; the loop grows as clips go later.",
-          .synonyms = { "loop all", "whole song", "song mode" },
-          .perform = withSong (selection, loopSong),
-          .isEnabled = hasSong,
-          .isTicked = ifSong (selection, isLoopingSong) });
+    registry.add ({ .id = "transport.loopSong",
+                    .name = words::commands::transport::loopSong::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::loopSong::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::loopSong::synonyms),
+                    .perform = withSong (selection, loopSong),
+                    .isEnabled = hasSong,
+                    .isTicked = ifSong (selection, isLoopingSong) });
 }
 } // namespace phazite

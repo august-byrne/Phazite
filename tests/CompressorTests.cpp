@@ -290,7 +290,7 @@ TEST_CASE ("The compressor turns each level as its curve says once settled: down
 
     // Each shape as it plays, once settled, at levels around it: what its curve says, to a twentieth of a decibel (its table
     // of gains is a little off the curve between its entries).
-    for (const auto* name : { "Compress 4:1 over -18 dB", "Lift under -30 dB", "Expand under -24 dB", "Limit at 0 dB" })
+    for (const auto* name : { "compress4To1", "lift30", "expand24", "limitAt0" })
     {
         CAPTURE (name);
         REQUIRE (curves::findShape (name) != nullptr);
@@ -314,7 +314,7 @@ TEST_CASE ("The compressor turns each level as its curve says once settled: down
 
     // Upward: a quiet level comes out louder, and the meters say how far up.
     values = getTestValues();
-    setCurve (values, curves::findShape ("Lift under -30 dB")->points);
+    setCurve (values, curves::findShape ("lift30")->points);
     Compressor compressor;
     compressor.prepare (testRate, testBlockSize);
     play (compressor, values, 24000, [] (int t, int) { return steady (t, -45.0f); });
@@ -323,7 +323,7 @@ TEST_CASE ("The compressor turns each level as its curve says once settled: down
     CHECK (compressor.getReductionMeter().take() == doctest::Approx (0.0f));
 
     // A gate: under it, silence, or nearly.
-    setCurve (values, curves::findShape ("Gate under -30 dB")->points);
+    setCurve (values, curves::findShape ("gate30")->points);
     Compressor gate;
     gate.prepare (testRate, testBlockSize);
     const auto played = play (gate, values, 24000, [] (int t, int) { return steady (t, -36.0f); });
@@ -649,7 +649,7 @@ TEST_CASE ("FET and Tube colour the sound the further they turn it down, FET wit
         auto values = getTestValues();
         values[Compressor::character] = (float) character;
         values[Compressor::release] = 500.0f;
-        setCurve (values, curves::findShape ("Limit at 0 dB")->points);
+        setCurve (values, curves::findShape ("limitAt0")->points);
         const auto sine = [decibels] (int time, int)
         { return toGain (decibels) * (float) std::sin (juce::MathConstants<double>::twoPi * 200.0 * time / testRate); };
         auto played = play (compressor, values, 48000, sine)[0];
@@ -682,7 +682,7 @@ TEST_CASE ("The compressor's drive saturates what it puts out in its character's
         compressor.prepare (testRate, testBlockSize);
         auto values = getDefaults();
         values[Compressor::character] = (float) character;
-        setCurve (values, curves::findShape ("No Compression")->points);
+        setCurve (values, curves::findShape ("noCompression")->points);
         values[Compressor::drive] = 1.0f;
         const auto sine = [decibels] (int time, int)
         { return toGain (decibels) * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 200.0 * time / testRate); };
@@ -782,7 +782,7 @@ TEST_CASE ("Ducking, the compressor turns the sound down by its depth once its k
     CHECK (duckUnder (deeper, 12000, [] (int) { return true; })[11999] == doctest::Approx (36.0f).epsilon (0.002));
 
     auto coloured = getDuckValues();
-    setCurve (coloured, curves::findShape ("Limit at 0 dB")->points);
+    setCurve (coloured, curves::findShape ("limitAt0")->points);
     coloured[Compressor::character] = (float) Compressor::Character::tube;
     coloured[Compressor::inputGain] = 12.0f;
     coloured[Compressor::drive] = 1.0f;
@@ -975,7 +975,7 @@ TEST_CASE ("A switch between Compress and Duck by automation plays on what is on
     // mode had delayed the sound in lines of its own, so that a switch played what the other had left in them (silence the
     // first time) and dropped what was on its way.
     auto compressing = getDefaults();
-    setCurve (compressing, curves::findShape ("No Compression")->points);
+    setCurve (compressing, curves::findShape ("noCompression")->points);
     auto ducking = compressing;
     ducking[Compressor::mode] = (float) Compressor::Mode::duck;
     ducking[Compressor::depth] = 0.0f;
@@ -1058,7 +1058,7 @@ TEST_CASE ("The compressor's drive, and FET's and Tube's colour, leave the trebl
                     compressor.prepare (rate, testBlockSize);
                     auto values = getDefaults();
                     values[Compressor::character] = (float) character;
-                    setCurve (values, curves::findShape ("No Compression")->points);
+                    setCurve (values, curves::findShape ("noCompression")->points);
                     values[Compressor::drive] = driven;
                     const auto tone = [hertz, rate] (int time, int)
                     { return 0.001f * (float) std::sin (juce::MathConstants<double>::twoPi * hertz * time / rate); };
@@ -1125,7 +1125,7 @@ TEST_CASE ("The compressor's drive fades its curve in from a straight line: its 
         return 20.0 * std::log10 (std::max (-*lowest, *highest));
     };
 
-    const auto straight = curves::findShape ("No Compression")->points;
+    const auto straight = curves::findShape ("noCompression")->points;
     const auto undriven = peakOf (Compressor::Character::clean, 0.0f, straight);
 
     for (const auto driven : { 0.001f, 0.01f })
@@ -1185,7 +1185,7 @@ TEST_CASE ("The compressor's driven sound comes exactly as late as the latency i
         {
             namespace probe = phazite::test::probe;
             probe::Device device (Compressor::info);
-            setCurve (device.values, curves::findShape ("No Compression")->points);
+            setCurve (device.values, curves::findShape ("noCompression")->points);
             device.values[Compressor::character] = (float) character;
             device.values[Compressor::drive] = 0.5f;
             device.prepare (rate, 512);
@@ -1216,7 +1216,7 @@ TEST_CASE ("A compressor made for Duck that automation switches to Compress, dri
             for (const auto hertz : { 1000.0, 10000.0, 15000.0, 18000.0, 20000.0 })
             {
                 probe::Device device (Compressor::info);
-                setCurve (device.values, curves::findShape ("No Compression")->points);
+                setCurve (device.values, curves::findShape ("noCompression")->points);
                 device.values[Compressor::mode] = (float) Compressor::Mode::duck;
                 device.prepare (rate, 480);
                 REQUIRE (device.getLatencySamples() > Compressor::getDriveLatency());
@@ -1284,7 +1284,7 @@ TEST_CASE ("A compressor switched between Duck and Compress at a Mix below 100 %
     for (const auto preparedToDuck : { true, false })
     {
         probe::Device device (Compressor::info);
-        setCurve (device.values, curves::findShape ("No Compression")->points);
+        setCurve (device.values, curves::findShape ("noCompression")->points);
         device.values[Compressor::depth] = 0.0f;
         device.values[Compressor::mix] = 0.5f;
         device.values[Compressor::mode] = (float) (preparedToDuck ? Compressor::Mode::duck : Compressor::Mode::compress);
@@ -1406,7 +1406,7 @@ TEST_CASE ("A driven compressor's copy for its mix is ready as the Mix leaves 10
     const auto playedWith = [&in] (bool moves)
     {
         probe::Device device (Compressor::info);
-        setCurve (device.values, curves::findShape ("No Compression")->points);
+        setCurve (device.values, curves::findShape ("noCompression")->points);
         device.values[Compressor::drive] = 0.5f;
         device.prepare (testRate, 480);
         auto out = device.played (probe::getPart (in, 0, 9600), 480);
@@ -1432,7 +1432,7 @@ TEST_CASE ("A drive that starts again with its curve already in brings no offset
     const auto offsetAfter = [] (bool fromDuck)
     {
         auto compressing = getDefaults();
-        setCurve (compressing, curves::findShape ("No Compression")->points);
+        setCurve (compressing, curves::findShape ("noCompression")->points);
         compressing[Compressor::drive] = 1.0f;
         compressing[Compressor::character] = (float) Compressor::Character::tube;
         auto before = compressing;
@@ -1494,7 +1494,7 @@ TEST_CASE ("The compressor's drive fades in over a time, at any rate, and plays 
         const auto tone = [hertz, rate] (int t)
         { return 0.001f * (float) std::sin (juce::MathConstants<double>::twoPi * hertz * t / rate); };
         auto undriven = getDefaults();
-        setCurve (undriven, curves::findShape ("No Compression")->points);
+        setCurve (undriven, curves::findShape ("noCompression")->points);
         auto driven = undriven;
         driven[Compressor::drive] = 0.5f;
         const auto change = ((int) (0.1 * rate) / 512 + 1) * 512, numSamples = (int) (0.2 * rate); // a block's start
@@ -1585,7 +1585,7 @@ TEST_CASE ("Finding 2: a change of character while the drive is heard stays driv
                                         std::pair { Character::clean, Character::opto }, std::pair { Character::fet, Character::tube } })
         {
             auto before = getDefaults();
-            setCurve (before, curves::findShape ("No Compression")->points);
+            setCurve (before, curves::findShape ("noCompression")->points);
             before[Compressor::drive] = driven;
             before[Compressor::character] = (float) from;
             auto after = before;
@@ -1616,7 +1616,7 @@ TEST_CASE ("Finding 2: Drive leaving 0 on VCA is heard within its curve's glide,
     // VCA's curve has a little of the even harmonics' in it, so the drive waited 150 ms for their offset's filter to settle
     // before it was heard, though its curve's share starts at none, and the filter settles as the curve comes in.
     auto undriven = getDefaults();
-    setCurve (undriven, curves::findShape ("No Compression")->points);
+    setCurve (undriven, curves::findShape ("noCompression")->points);
     undriven[Compressor::character] = (float) Compressor::Character::vca;
     auto driven = undriven;
     driven[Compressor::drive] = 0.5f;
@@ -1894,7 +1894,7 @@ TEST_CASE ("Compress looks ahead by its Look-Ahead: a burst's first peak is down
     // Its latency: the drive's and the look-ahead's, what an impulse takes through it; asked for other values set by hand, it
     // says what it would be made with.
     auto values = getDefaults();
-    setCurve (values, curves::findShape ("No Compression")->points);
+    setCurve (values, curves::findShape ("noCompression")->points);
     values[Compressor::lookahead] = 5.0f;
     const auto compressor = makeFor (values);
     const auto latency = compressor->getLatencySamples();
@@ -1997,11 +1997,11 @@ TEST_CASE ("Compress's Hold keeps its reduction down after a burst, and lets a g
         return t < hit ? 0.0f : (float) (0.5 * std::exp (-since / 0.15) * std::sin (juce::MathConstants<double>::twoPi * 100.0 * since));
     };
 
-    REQUIRE (curves::findShape ("Gate under -40 dB") != nullptr);
+    REQUIRE (curves::findShape ("gate40") != nullptr);
     const auto gateWith = [&tom] (float hold)
     {
         auto values = getDefaults();
-        setCurve (values, curves::findShape ("Gate under -40 dB")->points);
+        setCurve (values, curves::findShape ("gate40")->points);
         values[Compressor::attack] = 0.1f;
         values[Compressor::release] = 1.0f;
         values[Compressor::levelHold] = hold;
@@ -2025,14 +2025,22 @@ TEST_CASE ("The gate shapes: under -40 dB and under -50 dB, after under -30 dB i
     const auto at = [&shapes] (std::string_view name)
     {
         return std::distance (shapes.begin(),
-                              std::find_if (shapes.begin(), shapes.end(), [name] (const curves::Shape& s) { return s.name == name; }));
+                              std::find_if (shapes.begin(), shapes.end(), [name] (const curves::Shape& s) { return s.id == name; }));
     };
 
-    REQUIRE (at ("Gate under -30 dB") < (std::ptrdiff_t) shapes.size());
-    CHECK (at ("Gate under -40 dB") == at ("Gate under -30 dB") + 1);
-    CHECK (at ("Gate under -50 dB") == at ("Gate under -30 dB") + 2);
+    REQUIRE (at ("gate30") < (std::ptrdiff_t) shapes.size());
+    CHECK (at ("gate40") == at ("gate30") + 1);
+    CHECK (at ("gate50") == at ("gate30") + 2);
 
-    for (const auto& [name, under] : { std::pair ("Gate under -40 dB", -40.0f), std::pair ("Gate under -50 dB", -50.0f) })
+    // The three, and only they, are gates, which the menu puts under their header by that mark, not by their names' words.
+    for (const auto& shape : shapes)
+    {
+        CAPTURE (std::string (shape.id));
+        CHECK (shape.isGate == (shape.id == "gate30" || shape.id == "gate40" || shape.id == "gate50"));
+        CHECK (curves::findShape (shape.id) == &shape);
+    }
+
+    for (const auto& [name, under] : { std::pair ("gate40", -40.0f), std::pair ("gate50", -50.0f) })
     {
         CAPTURE (name);
         auto values = getDefaults();
@@ -2574,7 +2582,7 @@ TEST_CASE ("With a Look-Ahead, the copy for the mix comes as late as the sound: 
 {
     namespace probe = phazite::test::probe;
     probe::Device device (Compressor::info);
-    setCurve (device.values, curves::findShape ("No Compression")->points);
+    setCurve (device.values, curves::findShape ("noCompression")->points);
     device.values[Compressor::lookahead] = 5.0f;
     device.values[Compressor::mix] = 0.5f;
     device.prepare (testRate, 480);
@@ -2596,7 +2604,7 @@ TEST_CASE ("Changing to Transient in the middle of a sound starts its ear at the
     // doesn't read as a hit (which turned it up or down by its punch for tens of milliseconds) and a drum loop doesn't click.
     constexpr int change = 40 * testBlockSize;
     auto compressing = getDefaults();
-    setCurve (compressing, curves::findShape ("No Compression")->points);
+    setCurve (compressing, curves::findShape ("noCompression")->points);
     const auto shaping = getTransientValues (1.0f, 1.0f);
 
     {
@@ -2726,7 +2734,7 @@ TEST_CASE ("The compressor's tail covers its gain's way back, and is a gate's, a
     held[Compressor::levelHold] = 200.0f;
     CHECK (tailOf (held) == doctest::Approx (atFirst + 0.2).epsilon (0.01));
     auto gate = getDefaults();
-    setCurve (gate, curves::findShape ("Gate under -40 dB")->points);
+    setCurve (gate, curves::findShape ("gate40")->points);
     CHECK (tailOf (gate) > atFirst);
     auto opto = getDefaults();
     opto[Compressor::character] = (float) Compressor::Character::opto;

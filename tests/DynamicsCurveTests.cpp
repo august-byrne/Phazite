@@ -204,18 +204,18 @@ TEST_CASE ("A compressor's straight line is its ratio, and the levels under -60 
     for (const auto in : { -70.0f, -90.0f, -110.0f })
     {
         CAPTURE (in);
-        CHECK (getGain (curves::findShape ("No Compression")->points, in) == doctest::Approx (0.0f).epsilon (0.001));
+        CHECK (getGain (curves::findShape ("noCompression")->points, in) == doctest::Approx (0.0f).epsilon (0.001));
         CHECK (getGain (fourToOne, in) == doctest::Approx (0.0f).epsilon (0.001));
-        CHECK (getGain (curves::findShape ("Gate under -40 dB")->points, in) < -100.0f);
-        CHECK (getGain (curves::findShape ("Lift under -30 dB")->points, in) == doctest::Approx (15.0f).epsilon (0.002));
+        CHECK (getGain (curves::findShape ("gate40")->points, in) < -100.0f);
+        CHECK (getGain (curves::findShape ("lift30")->points, in) == doctest::Approx (15.0f).epsilon (0.002));
     }
 
-    CHECK (getGain (curves::findShape ("Lift under -30 dB")->points, -45.0f) == doctest::Approx (7.5f).epsilon (0.002));
-    CHECK (getGain (curves::findShape ("Gate under -40 dB")->points, -45.0f) < -100.0f);
-    CHECK (getGain (curves::findShape ("Gate under -40 dB")->points, -30.0f) == doctest::Approx (0.0f).epsilon (0.002));
-    CHECK (getGain (curves::findShape ("Expand under -24 dB")->points, -33.0f) == doctest::Approx (-9.0f).epsilon (0.002));
-    CHECK (getGain (curves::findShape ("Expand under -24 dB")->points, -50.0f) < -100.0f);
-    CHECK (getGain (curves::findShape ("Limit at 0 dB")->points, 9.0f) == doctest::Approx (-9.0f).epsilon (0.002));
+    CHECK (getGain (curves::findShape ("lift30")->points, -45.0f) == doctest::Approx (7.5f).epsilon (0.002));
+    CHECK (getGain (curves::findShape ("gate40")->points, -45.0f) < -100.0f);
+    CHECK (getGain (curves::findShape ("gate40")->points, -30.0f) == doctest::Approx (0.0f).epsilon (0.002));
+    CHECK (getGain (curves::findShape ("expand24")->points, -33.0f) == doctest::Approx (-9.0f).epsilon (0.002));
+    CHECK (getGain (curves::findShape ("expand24")->points, -50.0f) < -100.0f);
+    CHECK (getGain (curves::findShape ("limitAt0")->points, 9.0f) == doctest::Approx (-9.0f).epsilon (0.002));
 }
 
 TEST_CASE ("What the dynamics curve draws is what the compressor plays: its line, its points and its handles, for each line's shape")

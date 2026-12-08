@@ -1,0 +1,32 @@
+{
+  "name": "Reverb",
+  "parameters": {
+    "mode": "Mode",
+    "size": "Size",
+    "decay": "Decay",
+    "predelay": "Pre-Delay",
+    "diffusion": "Diffusion",
+    "damping": "Damping",
+    "lowCut": "Low Cut",
+    "highCut": "High Cut",
+    "highCutSlope": "High Cut Slope",
+    "width": "Width",
+    "mix": "Mix",
+    "source": "Source"
+  },
+  "modes": {
+    "room": "Room",
+    "plate": "Plate",
+    "hall": "Hall",
+    "impulse": "Impulse"
+  },
+  "sources": {
+    "sound": "Sound",
+    "reverse": "Reverse",
+    "gate": "Gate"
+  },
+  "slopes": {
+    "db6": "6 dB",
+    "db12": "12 dB"
+  }
+}

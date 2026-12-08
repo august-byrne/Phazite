@@ -14,6 +14,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-arrangement.h>
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -22,6 +23,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::arrangement;
+
 namespace
 {
     // An audio clip of the open project's song, or none.
@@ -227,7 +230,7 @@ namespace
             auto& song = *findSong (context);
 
             {
-                const UndoStep step (song, "Quantize Audio");
+                const UndoStep step (song, words::steps::quantizeAudio);
 
                 for (size_t i = 0; i < clips.size(); ++i)
                 {
@@ -413,17 +416,17 @@ void setClipGain (ProjectContext& context, ClipID id, float decibels)
     if (! std::isfinite (decibels)) // typed: what is no finite number changes nothing
         return;
 
-    changeClip (context, id, "Change Clip Gain", [id, decibels] (Song& song) { setClipGain (song, id, decibels); });
+    changeClip (context, id, words::steps::changeClipGain, [id, decibels] (Song& song) { setClipGain (song, id, decibels); });
 }
 
 void normalizeClip (ProjectContext& context, ClipID id)
 {
-    startNormalize (context, { id }, "Normalize Clip");
+    startNormalize (context, { id }, words::steps::normalizeClip);
 }
 
 void normalizeClips (ProjectContext& context, const std::vector<ClipID>& clips)
 {
-    startNormalize (context, clips, "Normalize");
+    startNormalize (context, clips, words::steps::normalize);
 }
 
 bool isReadingAudio (const ProjectContext& context)
@@ -433,24 +436,24 @@ bool isReadingAudio (const ProjectContext& context)
 
 void setClipPitch (ProjectContext& context, ClipID id, float semitones)
 {
-    changeClip (context, id, "Change Clip Pitch", [id, semitones] (Song& song) { setClipPitch (song, id, semitones); });
+    changeClip (context, id, words::steps::changeClipPitch, [id, semitones] (Song& song) { setClipPitch (song, id, semitones); });
 }
 
 void setClipReversed (ProjectContext& context, ClipID id, bool reversed)
 {
-    changeClip (context, id, reversed ? "Reverse Clip" : "Play Clip Forwards",
+    changeClip (context, id, reversed ? words::steps::reverseClip : words::steps::playClipForwards,
                 [id, reversed] (Song& song) { setClipReversed (song, id, reversed); });
 }
 
 void setClipFollowsTempo (ProjectContext& context, ClipID id, bool follows)
 {
-    changeClip (context, id, follows ? "Follow Tempo" : "Stop Following Tempo",
+    changeClip (context, id, follows ? words::steps::followTempo : words::steps::stopFollowingTempo,
                 [id, follows] (Song& song) { setClipFollowsTempo (song, id, follows); });
 }
 
 void setClipTempo (ProjectContext& context, ClipID id, double bpm)
 {
-    changeClip (context, id, "Change Clip Tempo", [id, bpm] (Song& song) { setClipTempo (song, id, bpm); });
+    changeClip (context, id, words::steps::changeClipTempo, [id, bpm] (Song& song) { setClipTempo (song, id, bpm); });
 }
 
 //==============================================================================
@@ -510,24 +513,25 @@ bool addWarpMarker (ProjectContext& context, ClipID id, double time)
             return false;
 
     auto added = false;
-    changeClip (context, id, "Add Warp Marker", [id, time, &added] (Song& changed) { added = addWarpMarker (changed, id, time); });
+    changeClip (context, id, words::steps::addWarpMarker,
+                [id, time, &added] (Song& changed) { added = addWarpMarker (changed, id, time); });
     return added;
 }
 
 void moveWarpMarker (ProjectContext& context, ClipID id, double time, BeatPosition beat)
 {
-    changeClip (context, id, "Move Warp Marker", [id, time, beat] (Song& song) { moveWarpMarker (song, id, time, beat); });
+    changeClip (context, id, words::steps::moveWarpMarker, [id, time, beat] (Song& song) { moveWarpMarker (song, id, time, beat); });
 }
 
 void removeWarpMarker (ProjectContext& context, ClipID id, double time)
 {
-    changeClip (context, id, "Remove Warp Marker", [id, time] (Song& song) { removeWarpMarker (song, id, time); });
+    changeClip (context, id, words::steps::removeWarpMarker, [id, time] (Song& song) { removeWarpMarker (song, id, time); });
 }
 
 void removeWarpMarkers (ProjectContext& context, ClipID id)
 {
     if (! getWarpMarkers (context, id).empty())
-        changeClip (context, id, "Remove Warp Markers", [id] (Song& song) { removeWarpMarkers (song, id); });
+        changeClip (context, id, words::steps::removeWarpMarkers, [id] (Song& song) { removeWarpMarkers (song, id); });
 }
 
 std::optional<std::vector<WarpMarker>> getTransients (const ProjectContext& context, ClipID id)
@@ -604,19 +608,19 @@ std::vector<ClipID> getClipsWhoseRenderFailed (const ProjectContext& context)
 namespace
 {
 
-    const char* getUndoName (ClipProperty property)
+    text::Text getUndoName (ClipProperty property)
     {
         switch (property)
         {
             case ClipProperty::start:
-                return "Move Clips";
+                return words::steps::moveClips;
             case ClipProperty::length:
-                return "Change Clip Length";
+                return words::steps::changeClipLength;
             case ClipProperty::gain:
-                return "Change Clip Gain";
+                return words::steps::changeClipGain;
             case ClipProperty::pitch:
             default:
-                return "Change Clip Pitch";
+                return words::steps::changeClipPitch;
         }
     }
 

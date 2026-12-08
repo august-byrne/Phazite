@@ -5,6 +5,7 @@
 #include "internal/Devices.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
@@ -16,6 +17,8 @@
 #include "model/plugins/internal/DeviceStore.h"
 #include "model/plugins/internal/PluginInstances.h"
 
+#include <PhaziteText/model-devices.h>
+#include <PhaziteText/units.h>
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -26,13 +29,11 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
-    juce::String toString (std::string_view text)
-    {
-        return juce::String (text.data(), text.size());
-    }
-
     // A plug-in's parameter in its instance (none while no session plays the song, or the plug-in doesn't load): its
     // instance and its place there.
     std::pair<SandboxedInstance*, int> findPluginParameter (const Song& song, const ParameterRef& ref)
@@ -153,8 +154,8 @@ namespace
 
     juce::String describeFrequency (float hertz)
     {
-        return hertz < 1000.0f ? juce::String (juce::roundToInt (hertz)) + " Hz"
-                               : juce::String (hertz / 1000.0f, hertz < 10000.0f ? 2 : 1) + " kHz";
+        return hertz < 1000.0f ? units::hertz (juce::roundToInt (hertz))
+                               : units::kilohertz (juce::String (hertz / 1000.0f, hertz < 10000.0f ? 2 : 1));
     }
 
     // The same as hasCrossover() in a value of the song's devices given (a value of their own properties alone will do).
@@ -450,9 +451,9 @@ juce::String getParameterText (const Song& song, const FoundParameter& parameter
         case ParameterSource::pan:
         case ParameterSource::chainPan:
             if (std::abs (value) < 0.001f)
-                return "Centre";
+                return units::pan::centre;
 
-            return value < 0.0f ? juce::String (value, 3) + " Left" : "+" + juce::String (value, 3) + " Right";
+            return value < 0.0f ? units::pan::fractionLeft (juce::String (value, 3)) : units::pan::fractionRight (juce::String (value, 3));
 
         case ParameterSource::device:
         case ParameterSource::modulator:
@@ -754,16 +755,16 @@ juce::String getChangeName (const Song& song, const ParameterRef& ref)
     switch (parameter->source)
     {
         case ParameterSource::volume:
-            return parameter->channel.onMaster ? "Change Master Volume" : "Change Volume";
+            return parameter->channel.onMaster ? words::steps::changeMasterVolume : words::steps::changeVolume;
 
         case ParameterSource::pan:
-            return "Change Pan";
+            return words::steps::changePan;
 
         case ParameterSource::send:
-            return "Change Send Level";
+            return words::steps::changeSendLevel;
 
         case ParameterSource::macro:
-            return "Change " + getModulatorName (song, ModulatorID::fromRaw (ref.device.getRaw()));
+            return words::steps::changeParameter (getModulatorName (song, ModulatorID::fromRaw (ref.device.getRaw())));
 
         case ParameterSource::chainVolume:
         case ParameterSource::chainPan:
@@ -774,7 +775,7 @@ juce::String getChangeName (const Song& song, const ParameterRef& ref)
             break;
     }
 
-    return "Change " + getParameterName (song, ref);
+    return words::steps::changeParameter (getParameterName (song, ref));
 }
 
 ManyValuesSetByHand::ManyValuesSetByHand (const Song& song)

@@ -26,6 +26,7 @@
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/FactoryWavetables.h"
 #include "engine/nodes/LoudnessMeter.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
@@ -54,7 +55,7 @@ constexpr double held = 2.0, after = 2.5; // a note's length and what follows it
 
 juce::String toString (std::string_view text)
 {
-    return juce::String (text.data(), text.size());
+    return phazite::toString (text);
 }
 
 int at (double seconds)
@@ -1050,7 +1051,7 @@ TEST_CASE ("Preset report: what each instrument preset sounds like, in numbers a
         if (toString (info->typeID) == devices::Sampler::typeID)
         {
             auto sounds = std::make_unique<juce::DynamicObject>();
-            sounds->setProperty (phazite::schema::samplerSample, toString (devices::getFactorySampleNames()[0]));
+            sounds->setProperty (phazite::schema::samplerSample, toString (devices::getFactorySampleIDs()[0]));
             preset.sounds = juce::var (sounds.release());
         }
 

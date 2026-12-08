@@ -5,6 +5,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-fmsynth.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -15,17 +16,33 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::fmsynth;
+
     using Field = FmSynth::Field;
     constexpr int numOperators = FmSynth::numOperators;
 
     // The algorithms by what they look like: what each is good for is the editor's to say.
-    constexpr std::string_view algorithmNames[] = { "Stack",     "Two Into Stack", "Chain And One",  "Three Into One",
-                                                    "Two Pairs", "Stack And One",  "One Into Three", "Four Carriers" };
-    constexpr std::string_view waves[] = { "Sine", "Triangle", "Saw", "Square" };
-    constexpr std::string_view phases[] = { "Reset", "Free" };
-    constexpr std::string_view lfoShapes[] = { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random" };
-    constexpr std::string_view lfoTargets[] = { "Pitch", "Timbre", "Level", "Cutoff" };
-    constexpr std::string_view voiceModes[] = { "Poly", "Mono" };
+    constexpr std::string_view algorithmNames[] = { words::algorithmNames::stack,        words::algorithmNames::twoIntoStack,
+                                                    words::algorithmNames::chainAndOne,  words::algorithmNames::threeIntoOne,
+                                                    words::algorithmNames::twoPairs,     words::algorithmNames::stackAndOne,
+                                                    words::algorithmNames::oneIntoThree, words::algorithmNames::fourCarriers };
+    constexpr std::string_view algorithmIDs[] = {
+        "Stack", "Two Into Stack", "Chain And One", "Three Into One", "Two Pairs", "Stack And One", "One Into Three", "Four Carriers"
+    }; // the names saved in projects
+    constexpr std::string_view waves[] = { words::waves::sine, words::waves::triangle, words::waves::saw, words::waves::square };
+    constexpr std::string_view waveIDs[] = { "Sine", "Triangle", "Saw", "Square" }; // the names saved in projects
+    constexpr std::string_view phases[] = { words::phases::reset, words::phases::free };
+    constexpr std::string_view phaseIDs[] = { "Reset", "Free" }; // the names saved in projects
+    constexpr std::string_view lfoShapes[] = { words::lfoShapes::sine,    words::lfoShapes::triangle, words::lfoShapes::sawUp,
+                                               words::lfoShapes::sawDown, words::lfoShapes::square,   words::lfoShapes::random };
+    constexpr std::string_view lfoShapeIDs[] = {
+        "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random"
+    }; // the names saved in projects
+    constexpr std::string_view lfoTargets[] = { words::lfoTargets::pitch, words::lfoTargets::timbre, words::lfoTargets::level,
+                                                words::lfoTargets::cutoff };
+    constexpr std::string_view lfoTargetIDs[] = { "Pitch", "Timbre", "Level", "Cutoff" }; // the names saved in projects
+    constexpr std::string_view voiceModes[] = { words::voiceModes::poly, words::voiceModes::mono };
+    constexpr std::string_view voiceModeIDs[] = { "Poly", "Mono" }; // the names saved in projects
 
     static_assert (std::size (algorithmNames) == (size_t) FmSynth::numAlgorithms);
 
@@ -48,13 +65,11 @@ namespace
     constexpr std::string_view fieldIDs[] = { "On",     "Wave",  "Feedback", "Phase",   "Ratio",       "Fine",       "Detune",
                                               "Fixed",  "Frequency", "Level", "Velocity", "KeyScale", "Attack", "Decay",
                                               "Sustain", "Release", "AttackCurve", "DecayCurve", "ReleaseCurve" };
-    constexpr std::string_view fieldNames[] = { "On",      "Wave",    "Feedback",     "Phase",       "Ratio",        "Fine",     "Detune",
-                                                "Fixed",   "Frequency", "Level",     "Velocity",    "Key Scale",    "Attack",   "Decay",
-                                                "Sustain", "Release", "Attack Curve", "Decay Curve", "Release Curve" };
+    constexpr std::string_view fieldNames[] = { words::fields::on, words::fields::wave, words::fields::feedback, words::fields::phase, words::fields::ratio, words::fields::fine, words::fields::detune, words::fields::fixed, words::fields::frequency, words::fields::level, words::fields::velocity, words::fields::keyScale, words::fields::attack, words::fields::decay, words::fields::sustain, words::fields::release, words::fields::attackCurve, words::fields::decayCurve, words::fields::releaseCurve };
     static_assert (std::size (fieldIDs) == FmSynth::fieldsPerOperator && std::size (fieldNames) == FmSynth::fieldsPerOperator);
 
     constexpr auto operatorIDs = makePartTexts<numOperators> ("op", 1, "", fieldIDs);
-    constexpr auto operatorNames = makePartTexts<numOperators> ("Op ", 1, " ", fieldNames);
+    constexpr auto operatorNames = makePartNames<numOperators> (words::operatorField_text, 1, fieldNames);
 
     // A new synth's operators (finished rather than blank): a soft electric piano in two pairs, as the DX7's E.PIANO 1 is
     // built. Operators 1 and 3 are its carriers, a few cents apart, so that they beat as a tine piano's tines do; operator 2,
@@ -86,7 +101,7 @@ namespace
     }
 
     constexpr ParameterInfo makeChoice (std::string_view id, std::string_view name, std::span<const std::string_view> choices,
-                                        float defaultValue)
+                                        std::span<const std::string_view> choiceIDs, float defaultValue)
     {
         return { .id = id,
                  .name = name,
@@ -94,7 +109,8 @@ namespace
                  .maximum = (float) choices.size() - 1.0f,
                  .defaultValue = defaultValue,
                  .unit = Unit::choice,
-                 .choices = choices };
+                 .choices = choices,
+                 .choiceIDs = choiceIDs };
     }
 
     constexpr ParameterInfo makePercent (std::string_view id, std::string_view name, float defaultValue, float minimum = 0.0f,
@@ -116,8 +132,9 @@ namespace
     consteval auto makeParameters()
     {
         ParameterTable<FmSynth::numParameters> made;
-        made.set (FmSynth::algorithm, makeChoice ("algorithm", "Algorithm", algorithmNames, 4.0f)); // two pairs, the piano's
-        made.set (FmSynth::timbre, makePercent ("timbre", "Timbre", 1.0f, 0.0f, 2.0f));
+        made.set (FmSynth::algorithm,
+                  makeChoice ("algorithm", words::parameters::algorithm, algorithmNames, algorithmIDs, 4.0f)); // two pairs, the piano's
+        made.set (FmSynth::timbre, makePercent ("timbre", words::parameters::timbre, 1.0f, 0.0f, 2.0f));
 
         for (int op = 0; op < numOperators; ++op)
         {
@@ -131,7 +148,7 @@ namespace
             };
 
             set (Field::on, makeToggle ({}, {}, 1.0f));
-            set (Field::wave, makeChoice ({}, {}, waves, 0.0f));
+            set (Field::wave, makeChoice ({}, {}, waves, waveIDs, 0.0f));
             set (Field::feedback, makePercent ({}, {}, defaults.feedback, -1.0f, 1.0f));
 
             // Where in its wave it starts each note while the phases reset: a whole turn is the start again.
@@ -158,73 +175,84 @@ namespace
         }
 
         made.set (FmSynth::pitchAmount, { .id = "pitchAmount",
-                                          .name = "Pitch Amount",
+                                          .name = words::parameters::pitchAmount,
                                           .minimum = -48.0f,
                                           .maximum = 48.0f,
                                           .defaultValue = 0.0f,
                                           .unit = Unit::semitones });
         made.set (FmSynth::pitchDecay, { .id = "pitchDecay",
-                                         .name = "Pitch Decay",
+                                         .name = words::parameters::pitchDecay,
                                          .minimum = 1.0f,
                                          .maximum = 2000.0f,
                                          .defaultValue = 60.0f,
                                          .unit = Unit::milliseconds,
                                          .midpoint = 100.0f });
-        made.set (FmSynth::keyTime, makePercent ("keyTime", "Key Time", 0.25f));
-        made.set (FmSynth::phase, makeChoice ("phase", "Phase", phases, 0.0f));
-        made.set (FmSynth::filterOn, makeToggle ("filterOn", "Filter On", 0.0f));
-        made.set (FmSynth::filterType, makeChoice ("filterType", "Filter Type", dsp::filterModeNames, 0.0f));
+        made.set (FmSynth::keyTime, makePercent ("keyTime", words::parameters::keyTime, 0.25f));
+        made.set (FmSynth::phase, makeChoice ("phase", words::parameters::phase, phases, phaseIDs, 0.0f));
+        made.set (FmSynth::filterOn, makeToggle ("filterOn", words::parameters::filterOn, 0.0f));
+        made.set (FmSynth::filterType,
+                  makeChoice ("filterType", words::parameters::filterType, dsp::filterModeNames, dsp::filterModeIDs, 0.0f));
         made.set (FmSynth::cutoff, { .id = "cutoff",
-                                     .name = "Cutoff",
+                                     .name = words::parameters::cutoff,
                                      .minimum = 20.0f,
                                      .maximum = 20000.0f,
                                      .defaultValue = 5000.0f,
                                      .unit = Unit::hertz,
                                      .scale = Scale::logarithmic });
-        made.set (FmSynth::resonance, makePercent ("resonance", "Resonance", 0.1f));
-        made.set (FmSynth::filterSlope, makeChoice ("filterSlope", "Filter Slope", dsp::filterSlopeNames, 1.0f));
+        made.set (FmSynth::resonance, makePercent ("resonance", words::parameters::resonance, 0.1f));
+        made.set (FmSynth::filterSlope,
+                  makeChoice ("filterSlope", words::parameters::filterSlope, dsp::filterSlopeNames, dsp::filterSlopeIDs, 1.0f));
 
         // The filter's envelope as the Synth's Envelope 2 is and its velocity as the sampler's, but for an amount of none at
         // first: the filter stays where its cutoff is until its envelope is turned up.
         made.set (FmSynth::filterEnvelope, { .id = "filterEnvelope",
-                                             .name = "Filter Envelope",
+                                             .name = words::parameters::filterEnvelope,
                                              .minimum = -48.0f,
                                              .maximum = 48.0f,
                                              .defaultValue = 0.0f,
                                              .unit = Unit::semitones });
-        made.set (FmSynth::keyTracking, makePercent ("keyTracking", "Key Tracking", 0.5f));
-        made.set (FmSynth::filterVelocity, makePercent ("filterVelocity", "Filter Velocity", 0.0f));
-        made.set (FmSynth::filterAttack, makeTime ("filterAttack", "Filter Attack", 0.0f, 1.0f));
-        made.set (FmSynth::filterDecay, makeTime ("filterDecay", "Filter Decay", 0.0f, 400.0f));
-        made.set (FmSynth::filterSustain, makePercent ("filterSustain", "Filter Sustain", 0.2f));
-        made.set (FmSynth::filterRelease, makeTime ("filterRelease", "Filter Release", 0.0f, 300.0f));
-        made.set (FmSynth::filterAttackCurve, makeCurve ("filterAttackCurve", "Filter Attack Curve", dsp::Adsr::analogAttackCurve));
-        made.set (FmSynth::filterDecayCurve, makeCurve ("filterDecayCurve", "Filter Decay Curve", dsp::Adsr::analogSettleCurve));
-        made.set (FmSynth::filterReleaseCurve, makeCurve ("filterReleaseCurve", "Filter Release Curve", dsp::Adsr::analogSettleCurve));
-        made.set (FmSynth::lfoOn, makeToggle ("lfoOn", "LFO On", 0.0f));
-        made.set (FmSynth::lfoShape, makeChoice ("lfoShape", "LFO Shape", lfoShapes, 0.0f));
-        made.set (FmSynth::lfoTarget, makeChoice ("lfoTarget", "LFO Target", lfoTargets, 0.0f));
+        made.set (FmSynth::keyTracking, makePercent ("keyTracking", words::parameters::keyTracking, 0.5f));
+        made.set (FmSynth::filterVelocity, makePercent ("filterVelocity", words::parameters::filterVelocity, 0.0f));
+        made.set (FmSynth::filterAttack, makeTime ("filterAttack", words::parameters::filterAttack, 0.0f, 1.0f));
+        made.set (FmSynth::filterDecay, makeTime ("filterDecay", words::parameters::filterDecay, 0.0f, 400.0f));
+        made.set (FmSynth::filterSustain, makePercent ("filterSustain", words::parameters::filterSustain, 0.2f));
+        made.set (FmSynth::filterRelease, makeTime ("filterRelease", words::parameters::filterRelease, 0.0f, 300.0f));
+        made.set (FmSynth::filterAttackCurve,
+                  makeCurve ("filterAttackCurve", words::parameters::filterAttackCurve, dsp::Adsr::analogAttackCurve));
+        made.set (FmSynth::filterDecayCurve,
+                  makeCurve ("filterDecayCurve", words::parameters::filterDecayCurve, dsp::Adsr::analogSettleCurve));
+        made.set (FmSynth::filterReleaseCurve,
+                  makeCurve ("filterReleaseCurve", words::parameters::filterReleaseCurve, dsp::Adsr::analogSettleCurve));
+        made.set (FmSynth::lfoOn, makeToggle ("lfoOn", words::parameters::lfoOn, 0.0f));
+        made.set (FmSynth::lfoShape, makeChoice ("lfoShape", words::parameters::lfoShape, lfoShapes, lfoShapeIDs, 0.0f));
+        made.set (FmSynth::lfoTarget, makeChoice ("lfoTarget", words::parameters::lfoTarget, lfoTargets, lfoTargetIDs, 0.0f));
         made.set (FmSynth::lfoRate, { .id = "lfoRate",
-                                      .name = "LFO Rate",
+                                      .name = words::parameters::lfoRate,
                                       .minimum = 0.05f,
                                       .maximum = 20.0f,
                                       .defaultValue = 5.0f,
                                       .unit = Unit::hertz,
                                       .scale = Scale::logarithmic });
-        made.set (FmSynth::lfoDepth, makePercent ("lfoDepth", "LFO Depth", 0.25f));
-        made.set (FmSynth::voiceMode, makeChoice ("voiceMode", "Voices", voiceModes, 0.0f));
+        made.set (FmSynth::lfoDepth, makePercent ("lfoDepth", words::parameters::lfoDepth, 0.25f));
+        made.set (FmSynth::voiceMode, makeChoice ("voiceMode", words::parameters::voiceMode, voiceModes, voiceModeIDs, 0.0f));
         made.set (FmSynth::glide, { .id = "glide",
-                                    .name = "Glide",
+                                    .name = words::parameters::glide,
                                     .minimum = 0.0f,
                                     .maximum = 2000.0f,
                                     .defaultValue = 0.0f,
                                     .unit = Unit::milliseconds,
                                     .midpoint = 200.0f });
-        made.set (FmSynth::bendRange,
-                  { .id = "bendRange", .name = "Bend Range", .maximum = 24.0f, .defaultValue = 2.0f, .unit = Unit::semitones });
-        made.set (FmSynth::spread, { .id = "spread", .name = "Spread", .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents });
-        made.set (FmSynth::outputLevel,
-                  { .id = "level", .name = "Level", .minimum = -36.0f, .maximum = 6.0f, .defaultValue = -6.0f, .unit = Unit::decibels });
+        made.set (
+            FmSynth::bendRange,
+            { .id = "bendRange", .name = words::parameters::bendRange, .maximum = 24.0f, .defaultValue = 2.0f, .unit = Unit::semitones });
+        made.set (FmSynth::spread,
+                  { .id = "spread", .name = words::parameters::spread, .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents });
+        made.set (FmSynth::outputLevel, { .id = "level",
+                                          .name = words::parameters::level,
+                                          .minimum = -36.0f,
+                                          .maximum = 6.0f,
+                                          .defaultValue = -6.0f,
+                                          .unit = Unit::decibels });
         return made.make();
     }
 
@@ -362,7 +390,8 @@ namespace
 } // namespace
 
 const DeviceInfo FmSynth::info { .typeID = typeID,
-                                 .name = "FM",
+                                 .presetFolder = "FM",
+                                 .name = words::name,
                                  .kind = DeviceKind::instrument,
                                  .family = DeviceFamily::instrument,
                                  .parameters = parameters };

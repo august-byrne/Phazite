@@ -52,7 +52,7 @@ ProAudioTask::ProAudioTask()
     if (auto* join = reinterpret_cast<Join> (avrt.getFunction ("AvSetMmThreadCharacteristicsW")))
     {
         unsigned long index = 0;
-        task = join (L"Pro Audio", &index);
+        task = join (L"Pro Audio", &index); // not user text: the task's name in Windows' list (MMCSS)
     }
 #endif
 

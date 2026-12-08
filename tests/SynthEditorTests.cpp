@@ -9,6 +9,7 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/synth/Synth.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
@@ -87,7 +88,7 @@ TEST_CASE ("The synth's editor draws each oscillator's table and names it")
         CAPTURE (std::string (parameter.id));
         const auto* control = editor.findControlForTests (parameter.id);
         REQUIRE (control != nullptr);
-        CHECK (control->getTitle() == juce::String (parameter.name.data(), parameter.name.size()));
+        CHECK (control->getTitle() == phazite::toString (parameter.name));
     }
 
     juce::StringArray names;

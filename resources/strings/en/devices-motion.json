@@ -1,0 +1,33 @@
+{
+  "name": "Motion",
+  "parameters": {
+    "mode": "Mode",
+    "delay": "Delay",
+    "frequency": "Frequency",
+    "depth": "Depth",
+    "sync": "Sync",
+    "division": "Division",
+    "rate": "Rate",
+    "shape": "Shape",
+    "feedback": "Feedback",
+    "notches": "Notches",
+    "spacing": "Spacing",
+    "highCut": "High Cut",
+    "voices": "Voices",
+    "voicePhase": "Voice Phase",
+    "spread": "Spread",
+    "shimmer": "Shimmer",
+    "stereo": "Stereo",
+    "safeBass": "Safe Bass",
+    "mix": "Mix"
+  },
+  "modes": {
+    "chorus": "Chorus",
+    "flanger": "Flanger",
+    "phaser": "Phaser"
+  },
+  "shapes": {
+    "sine": "Sine",
+    "triangle": "Triangle"
+  }
+}

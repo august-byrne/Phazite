@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace phazite
@@ -65,6 +66,10 @@ struct Command
 
 // The command's name as menus and the palette show it now (its currentName, if it has one).
 juce::String getCurrentName (const Command&);
+
+// A command's synonyms from the strings table, where they are one text with a comma after each ("click, beat, tick"), so
+// that a translator writes a language's own words, as many as it needs: each, without the spaces around it.
+juce::StringArray splitSynonyms (std::string_view synonyms);
 
 // What the command that changed a project last made that its name doesn't say ("4 copies didn't fit..."), told as it ran
 // (UndoStep::tellOutcome(), internal/Undo.h), for the hint bar to say once a registry's listener hears it ran; empty if it

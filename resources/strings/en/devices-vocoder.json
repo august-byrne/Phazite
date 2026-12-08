@@ -1,0 +1,25 @@
+{
+  "name": "Vocoder",
+  "parameters": {
+    "carrier": "Carrier",
+    "pitch": "Pitch",
+    "bands": "Bands",
+    "lowFrequency": "Low Frequency",
+    "highFrequency": "High Frequency",
+    "bandWidth": "Band Width",
+    "formant": "Formant",
+    "attack": "Attack",
+    "release": "Release",
+    "unvoiced": "Unvoiced",
+    "brightness": "Brightness",
+    "stereo": "Stereo",
+    "output": "Output",
+    "mix": "Mix"
+  },
+  "carriers": {
+    "buzz": "Buzz",
+    "noise": "Noise",
+    "voice": "Voice",
+    "track": "Track"
+  }
+}

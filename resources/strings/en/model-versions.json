@@ -1,0 +1,152 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "version": {
+      "save": {
+        "name": "Save Version",
+        "description": "Saves the project and a version of the song as it is on the current branch, named as typed, to go back to, hear and compare later.",
+        "synonyms": "commit, snapshot, checkpoint, history, version, git commit"
+      },
+      "undoLast": {
+        "name": "Undo Last Version",
+        "description": "Takes the last version off the current branch and leaves the song as it is, so that what it recorded shows in the changes again; its name comes back to the field.",
+        "synonyms": "undo commit, uncommit, reset, amend, git reset"
+      },
+      "takeNewer": {
+        "name": "Take the Newer Versions",
+        "description": "Brings in the versions the current branch has that the song didn't grow from (saved on another computer, or since the project file was saved), as one undo step: the song becomes the branch's last version, or, with changes of its own, the newer versions are merged with them.",
+        "synonyms": "update, pull, sync, merge newer, newer versions, git pull",
+        "merge": "Merge the Newer Versions"
+      },
+      "discardAll": {
+        "name": "Discard All Changes",
+        "description": "Makes the song what the last version has again, as one undo step.",
+        "synonyms": "restore, revert, reset, throw away, git restore"
+      },
+      "putBack": {
+        "name": "Discard Changes",
+        "description": "Makes the selected line of the changes what the last version has again (while the changes are compared with another version, what that version has), as one undo step.",
+        "synonyms": "revert, restore, undo change, git restore",
+        "fromVersion": "Restore from \"{{version}}\""
+      },
+      "bringBack": {
+        "name": "Restore This Version",
+        "description": "Makes the whole song what it was in the selected version, as one undo step. The history keeps every version, so the changes show what it took back.",
+        "synonyms": "revert, go back, roll back, bring back, reset, checkout, git restore",
+        "named": "Restore \"{{version}}\""
+      },
+      "takeFrom": {
+        "name": "Compare with the Song",
+        "description": "Lists what differs between the selected version and the song now, by track, each to restore from the version on its own.",
+        "synonyms": "compare, diff, differences, take from, working tree"
+      },
+      "restoreChange": {
+        "name": "Restore from This Version",
+        "description": "Makes the line selected under a version in the history (a track, the master or the song's own) what it was in that version, as one undo step.",
+        "synonyms": "restore track, revert track, bring back, take, cherry-pick, git restore",
+        "changeFrom": "Restore {{change}} from \"{{version}}\""
+      },
+      "showChanges": {
+        "name": "Close the Comparison",
+        "description": "Lists the changes since the last version again, rather than what differs from another version.",
+        "synonyms": "done, changes, back"
+      },
+      "newBranch": {
+        "name": "Create Branch",
+        "description": "Creates a branch, named at once (idea-2 and on), from the selected version, which the song then becomes, or from the current one, the song going on there with its changes. The branch left keeps its own.",
+        "synonyms": "branch, fork, idea, alternative, new branch"
+      },
+      "switchBranch": {
+        "name": "Switch to the Selected Branch",
+        "description": "Makes the song the branch's selected in the branch picker (Switch Branch...), as it was left there; the branch it leaves keeps the song as it is now, its changes too. It goes on playing.",
+        "synonyms": "switch, branch, go to, checkout, git checkout, git switch"
+      },
+      "merge": {
+        "name": "Merge into Current Branch...",
+        "description": "Lists what the selected version changed since the newest version both branches have, by track, to take into the song as one undo step.",
+        "synonyms": "merge, combine, join, pull, git merge",
+        "branchMissing": "Merge into Current Branch (Create Branch First)...",
+        "into": "Merge into '{{branch}}'..."
+      },
+      "finishMerge": {
+        "name": "Merge",
+        "description": "Takes every line of the merge's list into the song, as one undo step; save a version to finish the merge.",
+        "synonyms": "merge, apply, take"
+      },
+      "cancelMerge": {
+        "name": "Cancel Merge",
+        "description": "Closes the merge's list, taking nothing, or, once the merge was taken and waits for its version, makes the song what it was before it, as one undo step.",
+        "synonyms": "abort, abort merge, close, back, undo merge, git merge --abort"
+      },
+      "open": {
+        "name": "Open Version",
+        "description": "Opens the selected version in place of the song, live and without a bounce, to listen and look; Back to Now brings the song back exactly as it was, and an edit there starts a branch.",
+        "synonyms": "checkout, check out, jump to, view, look at, listen, go to version",
+        "cant": "Open Version ({{why}})"
+      },
+      "backToNow": {
+        "name": "Back to Now",
+        "description": "Closes the version open and brings the song back as it was, its unsaved changes, undo steps and selection included, at the same beat.",
+        "synonyms": "back, now, close version, return, a/b",
+        "cant": "Back to Now ({{why}})"
+      },
+      "hear": {
+        "name": "Hear It",
+        "description": "Plays the selected version's bounce in place of the song, at the same beat and as loud, to compare them; on the changes' row, the song itself again. An edit to the song switches back to it.",
+        "synonyms": "listen, compare, a/b, reference, play bounce, play version",
+        "noBounce": "Hear It (No bounce: Open Version plays it live)"
+      },
+      "compare": {
+        "name": "A/B Compare",
+        "description": "Opens the last version (or the version opened last) in place of the song, live and at the same beat, and brings the song back at the next press: what changed since against what was.",
+        "synonyms": "a/b, ab, compare, before and after, reference, listen, stash, toggle"
+      },
+      "bounce": {
+        "name": "Bounce",
+        "description": "Renders the selected version, as Export Song renders the song, to hear it later against the song.",
+        "synonyms": "render, bounce, mixdown, audio"
+      },
+      "deleteBounce": {
+        "name": "Delete Bounce",
+        "description": "Deletes the selected version's bounce, which nearly all of the room the history takes is. The version stays.",
+        "synonyms": "remove, free space, clean up, delete audio"
+      },
+      "exportDawProject": {
+        "name": "Export as DAWproject...",
+        "description": "Writes the selected version, or the song as it is, as a DAWproject file, which Bitwig Studio, Studio One and Cubase open, into the project's Renders folder. What they can't play is bounced beside its notes.",
+        "synonyms": "dawproject, bitwig, studio one, cubase, share, collaborate, interchange",
+        "named": "Export \"{{version}}\" as DAWproject..."
+      },
+      "restoreSnapshot": {
+        "name": "Restore This Automatic Save",
+        "description": "Makes the song what it was at the automatic save selected in the history, as one undo step; the song as it is is kept as an automatic save first.",
+        "synonyms": "local history, auto save, autosave, backup, snapshot, timeline, go back, recover",
+        "ofTime": "Restore the Automatic Save of {{time}}"
+      },
+      "verify": {
+        "name": "Verify History",
+        "description": "Reads every piece of the project's history and checks it against its name, reads every version's song and the songs the automatic saves and the branches keep, checks that every version's audio files are as it recorded them, and finds the versions no branch holds. The Versions view says what it found; while it runs, the command stops it.",
+        "synonyms": "fsck, check, integrity, damaged, corrupt, repair, missing audio, cancel",
+        "stop": "Stop Verifying History"
+      },
+      "resetToReadable": {
+        "name": "Reset Branch to Last Readable Version",
+        "description": "Takes the current branch, whose last version can't be read from the Versions folder, back to the newest version of its log that reads, keeping the song as it is.",
+        "synonyms": "damaged, broken, missing commit, repair, reset, reflog"
+      }
+    }
+  },
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "takeTheNewerVersions": "Take the Newer Versions",
+    "discardAllChanges": "Discard All Changes",
+    "cancelMerge": "Cancel Merge",
+    "restoreVersion": "Restore \"{{version}}\"",
+    "restoreFrom": "Restore {{change}} from \"{{version}}\"",
+    "discardChangesIn": "Discard Changes in {{change}}",
+    "merge": "Merge {{version}}",
+    "chooseInClash": "{{choice}}: {{line}} {{what}}",
+    "chooseInClash_note": "A choice made in a clash of a merge: the choice's name, then the line of the song and what clashes there.",
+    "restoreSnapshot": "Restore the Automatic Save of {{time}}"
+  }
+}

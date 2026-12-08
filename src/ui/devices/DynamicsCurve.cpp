@@ -4,6 +4,7 @@
 #include "DeviceTint.h"
 #include "ParameterControls.h"
 #include "devices/core/Values.h"
+#include "model/base/Utf8.h"
 #include "ui/components/TypedField.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -714,9 +715,9 @@ void DynamicsCurve::deletePoint (int point)
     setPoints (points, "Delete Point");
 }
 
-bool DynamicsCurve::applyShape (const juce::String& name)
+bool DynamicsCurve::applyShape (std::string_view shapeID)
 {
-    if (const auto* shape = curves::findShape (name.toStdString()))
+    if (const auto* shape = curves::findShape (shapeID))
     {
         setPoints (shape->points, "Change Curve");
         return true;
@@ -1006,7 +1007,7 @@ void DynamicsCurve::showPointMenu (int point, juce::Point<int> at)
     for (int type = 0; type < (int) std::size (curves::pointTypeNames); ++type)
     {
         const auto name = curves::pointTypeNames[(size_t) type];
-        menu.addItem (juce::PopupMenu::Item (juce::String (name.data(), name.size()))
+        menu.addItem (juce::PopupMenu::Item (phazite::toString (name))
                           .setID (type + 1)
                           .setEnabled (point > 0)
                           .setTicked (point > 0 && type == current));
@@ -1098,9 +1099,7 @@ juce::PopupMenu DynamicsCurveTools::getMenu()
 
     for (const auto& shape : curves::getShapes())
     {
-        const auto name = juce::String (shape.name.data(), shape.name.size());
-
-        if (name.startsWith ("Gate") != inGates)
+        if (shape.isGate != inGates)
         {
             inGates = ! inGates;
 
@@ -1110,11 +1109,11 @@ juce::PopupMenu DynamicsCurveTools::getMenu()
                 shapes.addSectionHeader ("Gates: the Attack closes them, the Release opens them");
         }
 
-        shapes.addItem (name,
-                        [safe, name]
+        shapes.addItem (phazite::toString (shape.name),
+                        [safe, id = shape.id]
                         {
                             if (safe != nullptr)
-                                safe->curve.applyShape (name);
+                                safe->curve.applyShape (id);
                         });
     }
 
@@ -1158,8 +1157,7 @@ juce::PopupMenu DynamicsCurveTools::getMenu()
                   [safe]
                   {
                       if (safe != nullptr)
-                          safe->curve.applyShape (
-                              juce::String (curves::getShapes().front().name.data(), curves::getShapes().front().name.size()));
+                          safe->curve.applyShape (curves::getShapes().front().id);
                   });
 
     // Compact, Freeze and Snap are here, as their buttons don't show.

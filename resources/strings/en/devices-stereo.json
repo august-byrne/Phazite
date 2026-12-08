@@ -1,0 +1,16 @@
+{
+  "name": "Stereo",
+  "parameters": {
+    "width": "Width",
+    "spread": "Spread",
+    "balance": "Balance",
+    "mono": "Mono",
+    "swap": "Swap Sides",
+    "bassMono": "Bass Mono",
+    "bassMonoFrequency": "Bass Mono Frequency",
+    "invertLeft": "Invert Left",
+    "invertRight": "Invert Right",
+    "dcFilter": "DC Filter",
+    "gain": "Gain"
+  }
+}

@@ -4,6 +4,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-filter.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -13,51 +14,60 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::filter;
+
     constexpr float lowestCutoff = 20.0f, highestCutoff = 20000.0f;
-    constexpr std::string_view characters[] = { "Clean", "Driven" };
+    constexpr std::string_view characters[] = { words::characters::clean, words::characters::driven };
+    constexpr std::string_view characterIDs[] = { "Clean", "Driven" }; // the names saved in projects
     constexpr std::string_view qualities[] = { "2x", "4x", "8x" };
 
     // The IDs are saved in projects.
     constexpr auto parameters = makeParameterTable<FilterEffect::numParameters> ({
         { FilterEffect::filterType,
           { .id = "filterType",
-            .name = "Type",
+            .name = words::parameters::filterType,
             .maximum = (float) std::size (dsp::filterModeNames) - 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::choice,
-            .choices = dsp::filterModeNames } },
+            .choices = dsp::filterModeNames,
+            .choiceIDs = dsp::filterModeIDs } },
         { FilterEffect::cutoff,
           { .id = "cutoff",
-            .name = "Cutoff",
+            .name = words::parameters::cutoff,
             .minimum = lowestCutoff,
             .maximum = highestCutoff,
             .defaultValue = highestCutoff,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { FilterEffect::resonance, { .id = "resonance", .name = "Resonance", .defaultValue = 0.1f, .unit = Unit::percent } },
+        { FilterEffect::resonance,
+          { .id = "resonance", .name = words::parameters::resonance, .defaultValue = 0.1f, .unit = Unit::percent } },
         { FilterEffect::filterSlope,
           { .id = "filterSlope",
-            .name = "Slope",
+            .name = words::parameters::filterSlope,
             .maximum = 1.0f,
             .defaultValue = 1.0f,
             .unit = Unit::choice,
-            .choices = dsp::filterSlopeNames } },
+            .choices = dsp::filterSlopeNames,
+            .choiceIDs = dsp::filterSlopeIDs } },
         { FilterEffect::character,
           { .id = "character",
-            .name = "Character",
+            .name = words::parameters::character,
             .maximum = (float) std::size (characters) - 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::choice,
-            .choices = characters } },
-        { FilterEffect::drive, { .id = "drive", .name = "Drive", .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+            .choices = characters,
+            .choiceIDs = characterIDs } },
+        { FilterEffect::drive,
+          { .id = "drive", .name = words::parameters::drive, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
         { FilterEffect::quality,
           { .id = "quality",
-            .name = "Quality",
+            .name = words::parameters::quality,
             .maximum = (float) std::size (qualities) - 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::choice,
-            .choices = qualities } },
-        { FilterEffect::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+            .choices = qualities,
+            .choiceIDs = qualities } },
+        { FilterEffect::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 1.0f, .unit = Unit::percent } },
     });
 
     constexpr double glideSeconds = 0.01; // how long the cutoff takes to follow a change, about
@@ -155,7 +165,8 @@ namespace
 } // namespace
 
 const DeviceInfo FilterEffect::info { .typeID = typeID,
-                                      .name = "Filter",
+                                      .presetFolder = "Filter",
+                                      .name = words::name,
                                       .kind = DeviceKind::effect,
                                       .family = DeviceFamily::tone,
                                       .parameters = parameters,

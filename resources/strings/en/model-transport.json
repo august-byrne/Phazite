@@ -1,0 +1,144 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "transport": {
+      "capture": {
+        "name": "Capture",
+        "description": "Turns what you played in the last 30 seconds, recording or not, into a clip on the track live MIDI plays.",
+        "synonyms": "capture midi, retrospective record, keep what I played, flashback, recover notes"
+      },
+      "metronome": {
+        "name": "Metronome",
+        "description": "Clicks on every beat while the song plays, louder on each bar's first.",
+        "synonyms": "click, click track, beat, tick, tempo"
+      },
+      "countIn": {
+        "name": "Count-In",
+        "description": "Plays a bar of clicks before recording starts from a stop, even with the metronome off.",
+        "synonyms": "precount, pre-roll, count in, lead-in"
+      },
+      "playStop": {
+        "name": "Play / Stop",
+        "description": "Plays from where you last put the playhead, or stops and goes back there.",
+        "synonyms": "start, playback, return to start"
+      },
+      "playPause": {
+        "name": "Play / Pause",
+        "description": "Plays from where the playhead is, or stops it there, so that playback goes on from there.",
+        "synonyms": "pause, continue, resume"
+      },
+      "goToStart": {
+        "name": "Go to Start",
+        "description": "Moves the playhead to the start of the song.",
+        "synonyms": "home, beginning, rewind, return"
+      },
+      "goToEnd": {
+        "name": "Go to End",
+        "description": "Moves the playhead to the end of the song: the end of the bar its last clip ends in.",
+        "synonyms": "end, last, fast forward"
+      },
+      "lowLatency": {
+        "name": "Low Latency",
+        "description": "While on, what you play has no delay to wait for: devices that look ahead are bypassed, delay compensation is off and the buffer shrinks. Turn it off to mix.",
+        "synonyms": "latency, delay, lag, monitoring, buffer, delay compensation, live"
+      },
+      "loop": {
+        "name": "Loop",
+        "description": "Plays the song over and over, or the part looped on purpose: at its end, playback starts again.",
+        "synonyms": "repeat, cycle, loop playback"
+      },
+      "loopSelection": {
+        "name": "Loop Selection",
+        "description": "Loops the time range selected in the playlist, or the whole song when none is selected.",
+        "synonyms": "loop range, cycle region, loop brace, set loop"
+      },
+      "loopSong": {
+        "name": "Loop the Song",
+        "description": "Loops the whole song again, from its start to the end of the bar its last clip ends in; the loop grows as clips go later.",
+        "synonyms": "loop all, whole song, song mode"
+      },
+      "record": {
+        "name": "Record",
+        "description": "Records onto the armed tracks, from where playback starts: their audio inputs, and what you play on MIDI onto the track it plays. Or stops recording.",
+        "synonyms": "rec, take, record midi, record audio"
+      },
+      "overdub": {
+        "name": "Overdub",
+        "description": "Recording adds what you play to the clips already there; off, it takes their place.",
+        "synonyms": "merge recordings, replace, blend, record mode"
+      },
+      "quantizeRecordings": {
+        "name": "Quantize Recordings",
+        "description": "Moves the notes you record to the nearest sixteenth as they go in.",
+        "synonyms": "input quantize, record quantize, snap recording, timing"
+      },
+      "punch": {
+        "name": "Punch In",
+        "description": "Record keeps only what is played in the looped range, in place of what was there, cross-fading at its edges. Loop a range to punch in.",
+        "synonyms": "punch in, punch out, auto punch, replace a part, drop in"
+      },
+      "samplesFollowTempo": {
+        "name": "Samples Follow Tempo",
+        "description": "Every sample in the song follows its tempo, stretched to stay in time when it changes, or keeps its own speed again if all of them did.",
+        "synonyms": "stretch samples, warp, time stretch, audio follows tempo, sync to tempo"
+      },
+      "patternsFollowTempo": {
+        "name": "Patterns Follow Tempo",
+        "description": "When the song's tempo changes, its patterns play faster or slower, their notes on their beats; off, they keep their speed.",
+        "synonyms": "stretch patterns, midi follows tempo, notes follow tempo, timebase"
+      },
+      "addTempoChange": {
+        "name": "Add Tempo Change",
+        "description": "Adds a tempo change where the playhead is, at the tempo there, and shows the tempo lane over the tracks, where it can be dragged to another tempo and ramped.",
+        "synonyms": "tempo map, tempo automation, tempo track, insert tempo, bpm change, accelerando, ritardando, speed up, slow down"
+      },
+      "removeTempoChanges": {
+        "name": "Remove Tempo Changes",
+        "description": "Takes away the song's tempo changes, leaving its first tempo all the way through.",
+        "synonyms": "clear tempo map, one tempo, steady tempo, delete tempo changes, flatten tempo"
+      }
+    },
+    "section": {
+      "loop": {
+        "name": "Loop Section",
+        "description": "Loops the selected sections instead of the whole song.",
+        "synonyms": "repeat section, cycle, practice"
+      }
+    },
+    "track": {
+      "arm": {
+        "name": "Arm Track",
+        "description": "Arms the selected tracks to record their audio inputs when Record is pressed, or disarms them. Choose a track's input with a right-click on its arm button.",
+        "synonyms": "record enable, rec arm, arm, record audio, microphone, input"
+      }
+    },
+    "clip": {
+      "previousTake": {
+        "name": "Previous Take",
+        "description": "Plays the take recorded before the one the selected clips play, of those recorded round a looped range.",
+        "synonyms": "take, comp, earlier take, loop recording"
+      },
+      "nextTake": {
+        "name": "Next Take",
+        "description": "Plays the take recorded after the one the selected clips play, of those recorded round a looped range.",
+        "synonyms": "take, comp, later take, loop recording"
+      }
+    }
+  },
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "capture": "Capture",
+    "changeInput": "Change Input",
+    "changeInputMonitoring": "Change Input Monitoring",
+    "chooseTake": "Choose Take",
+    "addAudioTrack": "Add Audio Track",
+    "changeTempo": "Change Tempo",
+    "addTempoChange": "Add Tempo Change",
+    "moveTempoChange": "Move Tempo Change",
+    "changeTempoRamp": "Change Tempo Ramp",
+    "deleteTempoChange": "Delete Tempo Change",
+    "removeTempoChanges": "Remove Tempo Changes",
+    "changeTimeSignature": "Change Time Signature",
+    "changeTimeSignatures": "Change Time Signatures"
+  }
+}

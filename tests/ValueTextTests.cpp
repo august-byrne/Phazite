@@ -2,6 +2,10 @@
 #include "TestHelpers.h"
 #include "ui/components/ValueText.h"
 
+#include <functional>
+#include <optional>
+#include <utility>
+
 TEST_CASE ("Decibels read as people write them")
 {
     CHECK (phazite::ui::formatDecibels (-6.0) == "-6.0 dB");
@@ -210,4 +214,141 @@ TEST_CASE ("Loudness, true peaks, durations and sample rates read as export tool
     CHECK (phazite::ui::formatSampleRate (88200.0) == "88.2 kHz");
 
     CHECK (phazite::ui::getShowInFolderText().startsWith ("Show in "));
+}
+
+TEST_CASE ("A value typed with an ending the readers took before reads as it did: with or without a space, in any case, signed")
+{
+    using phazite::devices::ParameterInfo;
+    using phazite::devices::Unit;
+    using Reader = std::function<std::optional<double> (const juce::String&)>;
+
+    // Each ending in the forms a user types it ("6dB", "-6 db", "+6 DB", "6.5 Db"), read as the number times the ending's
+    // scale. A decimal comma ("6,5 dB") was never read, and isn't.
+    const auto check = [] (const Reader& read, const char* ending, double scale)
+    {
+        const auto e = juce::String::fromUTF8 (ending);
+        const std::pair<juce::String, double> forms[] = { { "6" + e, 6.0 },
+                                                          { "-6 " + e.toLowerCase(), -6.0 },
+                                                          { " +6  " + e.toUpperCase() + " ", 6.0 },
+                                                          { "6.5 " + e.substring (0, 1).toUpperCase() + e.substring (1), 6.5 } };
+
+        for (const auto& [typed, number] : forms)
+        {
+            CAPTURE (typed.toStdString());
+            const auto value = read (typed);
+            REQUIRE (value.has_value());
+            CHECK (*value == doctest::Approx (number * scale));
+        }
+
+        CAPTURE (ending);
+        CHECK_FALSE (read ("6,5 " + e).has_value());
+    };
+
+    const auto parameter = [] (const ParameterInfo& info) -> Reader
+    {
+        return [info] (const juce::String& typed) -> std::optional<double>
+        {
+            const auto value = phazite::ui::parseParameterValue (info, typed);
+            return value.has_value() ? std::optional<double> (*value) : std::nullopt;
+        };
+    };
+
+    // Decibels: the text before the first "db", whatever follows it ("-6 dBFS").
+    for (const auto* ending : { "db", "dbfs", "dbu", "dbtp" })
+        check (phazite::ui::parseDecibels, ending, 1.0);
+
+    check (phazite::ui::parseTruePeak, "dbtp", 1.0);
+    check (phazite::ui::parseTruePeak, "db", 1.0);
+
+    for (const auto* ending : { "lufs", "lkfs", "lu" })
+        check (phazite::ui::parseLoudness, ending, 1.0);
+
+    check (phazite::ui::parseTempo, "bpm", 1.0);
+
+    // A pan's percentage to a side ("6 L", "+6 right": the side's, whatever the sign), or a signed one ("-6%").
+    for (const auto* ending : { "left", "l", "right", "r", "%" })
+    {
+        const auto e = juce::String (ending);
+        const auto bySign = e == "%";
+        const auto side = e.startsWith ("l") ? -1.0 : 1.0;
+        const std::pair<juce::String, double> forms[] = { { "6" + e, 0.06 * side },
+                                                          { "-6 " + e, bySign ? -0.06 : 0.06 * side },
+                                                          { " +6  " + e.toUpperCase() + " ", 0.06 * side },
+                                                          { "6.5 " + e.substring (0, 1).toUpperCase() + e.substring (1), 0.065 * side } };
+
+        for (const auto& [typed, pan] : forms)
+        {
+            CAPTURE (typed.toStdString());
+            CHECK (phazite::ui::parsePan (typed).value_or (99.0) == doctest::Approx (pan));
+        }
+    }
+
+    // A device's parameters, each unit's endings.
+    const ParameterInfo hertz { .id = "f", .name = "F", .minimum = -20000.0f, .maximum = 20000.0f, .unit = Unit::hertz };
+    check (parameter (hertz), "hz", 1.0);
+    check (parameter (hertz), "khz", 1000.0);
+    check (parameter (hertz), "k", 1000.0);
+
+    const ParameterInfo milliseconds { .id = "m", .name = "M", .minimum = -100000.0f, .maximum = 100000.0f, .unit = Unit::milliseconds };
+    check (parameter (milliseconds), "ms", 1.0);
+    check (parameter (milliseconds), "s", 1000.0);
+
+    const ParameterInfo seconds { .id = "s", .name = "S", .minimum = -1000.0f, .maximum = 1000.0f, .unit = Unit::seconds };
+    check (parameter (seconds), "s", 1.0);
+    check (parameter (seconds), "ms", 0.001);
+
+    const ParameterInfo percent { .id = "p", .name = "P", .minimum = -10.0f, .maximum = 10.0f, .unit = Unit::percent };
+    check (parameter (percent), "%", 0.01);
+
+    const ParameterInfo decibels { .id = "d", .name = "D", .minimum = -100.0f, .maximum = 100.0f, .unit = Unit::decibels };
+    check (parameter (decibels), "db", 1.0);
+    check (parameter (decibels), "dbfs", 1.0);
+
+    const ParameterInfo semitones { .id = "n", .name = "N", .minimum = -100.0f, .maximum = 100.0f, .unit = Unit::semitones };
+
+    for (const auto* ending : { "st", "semitones", "semitone", "semis", "semi" })
+        check (parameter (semitones), ending, 1.0);
+
+    for (const auto* ending : { "octaves", "octave", "oct" })
+        check (parameter (semitones), ending, 12.0);
+
+    const ParameterInfo cents { .id = "c", .name = "C", .minimum = -100.0f, .maximum = 100.0f, .unit = Unit::cents };
+
+    for (const auto* ending : { "cents", "cent", "ct" })
+        check (parameter (cents), ending, 1.0);
+
+    const ParameterInfo degrees { .id = "a", .name = "A", .minimum = -360.0f, .maximum = 360.0f, .unit = Unit::degrees };
+
+    for (const auto* ending : { "\xc2\xb0", "degrees", "degree", "deg" })
+        check (parameter (degrees), ending, 1.0);
+
+    const ParameterInfo ratio { .id = "r", .name = "R", .minimum = -20.0f, .maximum = 20.0f, .unit = Unit::ratio };
+    check (parameter (ratio), ":1", 1.0);
+
+    // The words, in any case.
+    for (const auto* word : { "-inf", "-INF", "-Infinity", "-inf dB", "-INFINITY DB", "-inf dBFS" })
+    {
+        CAPTURE (word);
+        CHECK (phazite::ui::parseDecibels (word).value_or (99.0) == doctest::Approx (phazite::ui::silenceDb));
+    }
+
+    for (const auto* word : { "center", "Centre", "C", " CENTER " })
+    {
+        CAPTURE (word);
+        CHECK (phazite::ui::parsePan (word).value_or (99.0) == doctest::Approx (0.0));
+    }
+
+    const ParameterInfo power { .id = "w", .name = "W", .unit = Unit::toggle };
+
+    for (const auto* word : { "on", "On", "ON", "1", "yes", "Yes", "true", "TRUE" })
+    {
+        CAPTURE (word);
+        CHECK (phazite::ui::parseParameterValue (power, word).value_or (-1.0f) == doctest::Approx (1.0f));
+    }
+
+    for (const auto* word : { "off", "Off", "OFF", "0", "no", "NO", "false", "False" })
+    {
+        CAPTURE (word);
+        CHECK (phazite::ui::parseParameterValue (power, word).value_or (-1.0f) == doctest::Approx (0.0f));
+    }
 }

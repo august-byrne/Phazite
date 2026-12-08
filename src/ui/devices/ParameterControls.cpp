@@ -2,6 +2,7 @@
 #include "ParameterControls.h"
 #include "DeviceLayout.h"
 #include "devices/core/Values.h"
+#include "model/base/Utf8.h"
 #include "ui/components/WheelBurst.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -12,11 +13,6 @@ namespace phazite::ui
 namespace
 {
     const auto labelHeight = juce::roundToInt (TextSize::small) + Space::xs;
-
-    juce::String toString (std::string_view text)
-    {
-        return juce::String (text.data(), text.size());
-    }
 
     std::unique_ptr<juce::Label> makeLabel (const juce::String& text)
     {

@@ -11,6 +11,8 @@
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Take.h"
 
+#include <PhaziteText/model-playback.h>
+#include <PhaziteText/units.h>
 #include <algorithm>
 #include <cstdint>
 #include <set>
@@ -19,6 +21,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::playback;
+
 namespace
 {
     // Every session, for findSession(). Message thread only.
@@ -356,7 +360,7 @@ void PlaybackSession::placeTakesNow()
 {
     for (auto& ended : std::exchange (takesToPlace, {}))
     {
-        const UndoStep step (*song, "Record");
+        const UndoStep step (*song, words::steps::record);
         ended->place();
     }
 }
@@ -513,7 +517,10 @@ void PlaybackSession::tellDeviceStarted (double recordedAt)
         return;
 
     const auto kilohertz = [] (double rate)
-    { return juce::String (rate / 1000.0, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " kHz"; };
+    {
+        return juce::String (
+            ::phazite::text::units::kilohertz (juce::String (rate / 1000.0, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd (".")));
+    };
     const auto now = getEngine().getSampleRate();
 
     onProblem ("Recording stopped",

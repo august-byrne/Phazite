@@ -4,6 +4,7 @@
 #include "SidechainMenus.h"
 #include "devices/dsp/Math.h"
 #include "devices/dynamics/Compressor.h"
+#include "model/base/Utf8.h"
 #include "model/project/ProjectContext.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -335,7 +336,7 @@ void CompressorEditor::modeShown (int)
     // the levels' own scale) and the threshold's line; shaping transients, how far it turns up and down about the middle.
     const auto ducking = isDucking();
     const auto lineName = getInfo (Compressor::threshold).name;
-    history->setLine (ducking ? &threshold : nullptr, juce::String (lineName.data(), lineName.size()));
+    history->setLine (ducking ? &threshold : nullptr, phazite::toString (lineName));
     history->setReductionScale (ducking ? -historyLowest : meterRange, ducking ? 1.0f : 0.5f);
     history->setGainAroundMiddle (isShapingTransients() ? transientRange : 0.0f);
     showKey();

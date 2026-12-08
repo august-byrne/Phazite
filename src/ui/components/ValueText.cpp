@@ -3,15 +3,19 @@
 #include "devices/core/Values.h"
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
+#include "model/base/UnitText.h"
+#include "model/base/Utf8.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <PhaziteText/units.h>
+
 #include <cmath>
-#include <cstring>
-#include <initializer_list>
 
 namespace phazite::ui
 {
+namespace units = ::phazite::text::units;
+
 namespace
 {
     std::optional<double> parseNumber (const juce::String& text)
@@ -23,11 +27,6 @@ namespace
 
         const auto value = t.getDoubleValue(); // no exponent: none that JUCE's reader could overflow
         return std::isfinite (value) ? std::optional (value) : std::nullopt;
-    }
-
-    juce::String toString (std::string_view text)
-    {
-        return juce::String (text.data(), text.size());
     }
 
     // Three significant digits, as audio tools show values: "1.20", "12.5", "125".
@@ -120,44 +119,30 @@ namespace
     {
         return 440.0 * std::pow (2.0, (note - 69.0) / 12.0);
     }
-
-    // The text without the first of these endings that it has, and whether it had one.
-    bool removeEnding (juce::String& text, std::initializer_list<const char*> endings)
-    {
-        for (const auto* ending : endings)
-        {
-            if (text.endsWith (ending))
-            {
-                text = text.dropLastCharacters ((int) std::strlen (ending)).trim();
-                return true;
-            }
-        }
-
-        return false;
-    }
 } // namespace
 
 juce::String formatDecibels (double dB)
 {
     if (std::isnan (dB) || dB <= silenceDb)
-        return "-inf dB";
+        return units::decibels (units::infinity::below);
 
     if (std::isinf (dB)) // a peak a plug-in's infinite samples made
-        return "+inf dB";
+        return units::decibels (units::infinity::above);
 
     const auto tenths = roundToNearestInt (dB * 10.0);
 
     if (tenths == 0)
-        return "0.0 dB"; // not "-0.0 dB"
+        return units::decibels (juce::String (0.0, 1)); // not "-0.0 dB"
 
-    return (tenths > 0 ? "+" : "") + juce::String (tenths / 10.0, 1) + " dB";
+    return units::decibels ((tenths > 0 ? "+" : "") + juce::String (tenths / 10.0, 1));
 }
 
 std::optional<double> parseDecibels (const juce::String& text)
 {
-    const auto number = text.trim().toLowerCase().upToFirstOccurrenceOf ("db", false, false).trim();
+    auto number = text.trim().toLowerCase();
+    cutAtUnit (number, units::decibels_text); // "-6 dBFS" too
 
-    if (number == "-inf" || number == "-infinity")
+    if (isTypedWord (number, units::infinity::below, units::infinity::belowTyped))
         return silenceDb;
 
     return parseNumber (number);
@@ -168,20 +153,21 @@ juce::String formatPan (double pan)
     const auto percent = juce::roundToInt (std::abs (pan) * 100.0);
 
     if (percent == 0)
-        return "Center";
+        return units::pan::center;
 
-    return juce::String (percent) + (pan < 0.0 ? "% left" : "% right");
+    return pan < 0.0 ? units::pan::left (juce::String (percent)) : units::pan::right (juce::String (percent));
 }
 
 std::optional<double> parsePan (const juce::String& text)
 {
     const auto t = text.trim().toLowerCase();
 
-    if (t == "center" || t == "centre" || t == "c")
+    if (isTypedWord (t, units::pan::center, units::pan::centerTyped))
         return 0.0;
 
-    const bool left = t.endsWith ("left") || t.endsWith ("l");
-    const bool right = t.endsWith ("right") || t.endsWith ("r");
+    auto withoutSide = t;
+    const bool left = dropUnit (withoutSide, {}, units::pan::leftTyped);
+    const bool right = ! left && dropUnit (withoutSide, {}, units::pan::rightTyped);
 
     if (auto percent = parseNumber (t.retainCharacters ("+-.0123456789"));
         percent.has_value() && (left || right || t.containsOnly ("+-.0123456789 %")))
@@ -201,16 +187,13 @@ juce::String formatTempo (double bpm)
     if (number.containsChar ('.'))
         number = number.trimCharactersAtEnd ("0").trimCharactersAtEnd (".");
 
-    return number + " BPM";
+    return units::tempo (number);
 }
 
 std::optional<double> parseTempo (const juce::String& text)
 {
-    auto t = text.trim();
-
-    if (t.endsWithIgnoreCase ("bpm"))
-        t = t.dropLastCharacters (3);
-
+    auto t = text.trim().toLowerCase();
+    dropUnit (t, units::tempo_text);
     return parseNumber (t);
 }
 
@@ -254,25 +237,25 @@ std::optional<double> parseSongTime (const juce::String& text)
 
 juce::String formatLoudness (double lufs)
 {
-    return withOneDecimal (lufs) + " LUFS";
+    return units::loudness (withOneDecimal (lufs));
 }
 
 std::optional<double> parseLoudness (const juce::String& text)
 {
     auto t = text.trim().toLowerCase();
-    removeEnding (t, { "lufs", "lkfs", "lu" });
+    dropUnit (t, units::loudness_text, units::loudnessTyped);
     return parseNumber (t);
 }
 
 juce::String formatTruePeak (double dBTP)
 {
-    return withOneDecimal (dBTP) + " dBTP";
+    return units::truePeak (withOneDecimal (dBTP));
 }
 
 std::optional<double> parseTruePeak (const juce::String& text)
 {
     auto t = text.trim().toLowerCase();
-    removeEnding (t, { "dbtp", "db" });
+    dropUnit (t, units::truePeak_text, units::truePeakTyped);
     return parseNumber (t);
 }
 
@@ -289,7 +272,7 @@ juce::String formatSampleRate (double hz)
     if (number.endsWith (".0"))
         number = number.dropLastCharacters (2);
 
-    return number + " kHz";
+    return units::kilohertz (number);
 }
 
 juce::String getShowInFolderText()
@@ -315,43 +298,43 @@ juce::String formatParameterValue (const devices::ParameterInfo& parameter, floa
         case Unit::hertz:
             // A range of less than an octave (a tuning's reference) with a tenth of a hertz more, as tuners show it: "440.0 Hz".
             if (parameter.maximum < 2.0f * parameter.minimum && value < 1000.0f)
-                return juce::String (value, 1) + " Hz";
+                return units::hertz (juce::String (value, 1));
 
-            return value >= 1000.0f ? withThreeDigits (value / 1000.0) + " kHz" : withThreeDigits (value) + " Hz";
+            return value >= 1000.0f ? units::kilohertz (withThreeDigits (value / 1000.0)) : units::hertz (withThreeDigits (value));
 
         case Unit::decibels:
             return formatDecibels (value);
 
         case Unit::percent:
-            return juce::String (juce::roundToInt (value * 100.0f)) + "%";
+            return units::percent (juce::String (juce::roundToInt (value * 100.0f)));
 
         case Unit::milliseconds:
-            return value >= 1000.0f ? withThreeDigits (value / 1000.0) + " s" : withThreeDigits (value) + " ms";
+            return value >= 1000.0f ? units::seconds (withThreeDigits (value / 1000.0)) : units::milliseconds (withThreeDigits (value));
 
         case Unit::seconds:
-            return value < 1.0f ? withThreeDigits (value * 1000.0) + " ms" : withThreeDigits (value) + " s";
+            return value < 1.0f ? units::milliseconds (withThreeDigits (value * 1000.0)) : units::seconds (withThreeDigits (value));
 
         case Unit::semitones:
-            return withCents (value) + " st";
+            return units::semitones (withCents (value));
 
         case Unit::cents:
         {
             const auto tenths = juce::roundToInt (value * 10.0f);
-            return withSign (tenths / 10.0, tenths % 10 == 0 ? 0 : 1) + " ct";
+            return units::cents (withSign (tenths / 10.0, tenths % 10 == 0 ? 0 : 1));
         }
 
         case Unit::degrees:
         {
             // To a tenth of a degree, a whole one without decimals.
             const auto tenths = juce::roundToInt (value * 10.0f);
-            return juce::String (tenths / 10.0, tenths % 10 == 0 ? 0 : 1) + juce::String::fromUTF8 ("\xc2\xb0");
+            return units::degrees (juce::String (tenths / 10.0, tenths % 10 == 0 ? 0 : 1));
         }
 
         case Unit::note:
             return formatNote (value);
 
         case Unit::ratio:
-            return juce::String (value, 1) + ":1";
+            return units::ratio (juce::String (value, 1));
 
         case Unit::pan:
             return formatPan (value);
@@ -367,7 +350,7 @@ juce::String formatParameterValue (const devices::ParameterInfo& parameter, floa
         }
 
         case Unit::toggle:
-            return devices::isOn (value) ? "On" : "Off";
+            return devices::isOn (value) ? units::toggle::on : units::toggle::off;
 
         case Unit::none:
             break;
@@ -398,10 +381,10 @@ std::optional<float> parseParameterValue (const devices::ParameterInfo& paramete
         }
 
         case Unit::toggle:
-            if (t == "on" || t == "1" || t == "yes" || t == "true")
+            if (isTypedWord (t, units::toggle::on, units::toggle::onTyped))
                 return 1.0f;
 
-            if (t == "off" || t == "0" || t == "no" || t == "false")
+            if (isTypedWord (t, units::toggle::off, units::toggle::offTyped))
                 return 0.0f;
 
             return {};
@@ -421,10 +404,10 @@ std::optional<float> parseParameterValue (const devices::ParameterInfo& paramete
                 break;
             }
 
-            const auto kilo = removeEnding (t, { "khz", "k" });
+            const auto kilo = dropUnit (t, units::kilohertz_text, units::kilohertzTyped);
 
             if (! kilo)
-                removeEnding (t, { "hz" });
+                dropUnit (t, units::hertz_text);
 
             value = parseNumber (t);
 
@@ -438,7 +421,8 @@ std::optional<float> parseParameterValue (const devices::ParameterInfo& paramete
         case Unit::seconds:
         {
             // Milliseconds or seconds, whichever was typed; a plain number is in the parameter's unit.
-            const auto inMilliseconds = removeEnding (t, { "ms" }) || (! removeEnding (t, { "s" }) && parameter.unit == Unit::milliseconds);
+            const auto inMilliseconds =
+                dropUnit (t, units::milliseconds_text) || (! dropUnit (t, units::seconds_text) && parameter.unit == Unit::milliseconds);
             value = parseNumber (t);
 
             if (value.has_value())
@@ -453,7 +437,7 @@ std::optional<float> parseParameterValue (const devices::ParameterInfo& paramete
         }
 
         case Unit::percent:
-            removeEnding (t, { "%" });
+            dropUnit (t, units::percent_text);
             value = parseNumber (t);
 
             if (value.has_value())
@@ -464,10 +448,10 @@ std::optional<float> parseParameterValue (const devices::ParameterInfo& paramete
         case Unit::semitones:
         {
             // Semitones, or octaves of twelve.
-            const auto octaves = removeEnding (t, { "octaves", "octave", "oct" });
+            const auto octaves = dropUnit (t, {}, units::octavesTyped);
 
             if (! octaves)
-                removeEnding (t, { "semitones", "semitone", "semis", "semi", "st" });
+                dropUnit (t, units::semitones_text, units::semitonesTyped);
 
             value = parseNumber (t);
 
@@ -478,15 +462,12 @@ std::optional<float> parseParameterValue (const devices::ParameterInfo& paramete
         }
 
         case Unit::cents:
-            removeEnding (t, { "cents", "cent", "ct" });
+            dropUnit (t, units::cents_text, units::centsTyped);
             value = parseNumber (t);
             break;
 
         case Unit::degrees:
-            if (t.endsWithChar ((juce::juce_wchar) 0xb0)) // the degree sign
-                t = t.dropLastCharacters (1).trim();
-            else
-                removeEnding (t, { "degrees", "degree", "deg" });
+            dropUnit (t, units::degrees_text, units::degreesTyped); // the degree sign, or a word for it
 
             value = parseNumber (t);
             break;
@@ -496,7 +477,7 @@ std::optional<float> parseParameterValue (const devices::ParameterInfo& paramete
             break;
 
         case Unit::ratio:
-            removeEnding (t, { ":1" });
+            dropUnit (t, units::ratio_text);
             value = parseNumber (t);
             break;
 

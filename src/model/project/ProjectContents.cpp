@@ -15,6 +15,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/plugins/internal/PluginInstances.h"
 
+#include <PhaziteText/model-project.h>
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
@@ -25,6 +26,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::project;
+
 namespace
 {
     // Each channel, the tracks top to bottom (a folder before its tracks), then the master, by its ID, with its name. What
@@ -82,7 +85,7 @@ void setProjectNotes (ProjectContext& context, const juce::String& text)
     if (song == nullptr || text == getProjectNotes (context))
         return;
 
-    const UndoStep step (*song, "Change Notes");
+    const UndoStep step (*song, words::steps::changeNotes);
     auto own = getSongOwn (*song);
     own.notes = text; // written only while not empty (SongOwnValue.h: writeSongOwnInto())
     setSongOwn (*song, std::move (own));
@@ -307,7 +310,7 @@ bool locateAudioFileNow (ProjectContext& context, const juce::String& path, cons
     if (newPath == path)
         return false;
 
-    const UndoStep step (*song, "Locate Audio File");
+    const UndoStep step (*song, words::steps::locateAudioFile);
 
     setClipFiles (*song, path, newPath);
 

@@ -18,6 +18,8 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-devices.h>
+
 #include <algorithm>
 #include <atomic>
 #include <filesystem>
@@ -32,6 +34,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::devices;
+
 //==============================================================================
 // A load: its file, how far it is, and what came of it once done, which its job writes once (WrittenOnce): what it made, or
 // the load it joined (one of the same real path running or loaded already, its files unchanged); shared by the job and by
@@ -465,14 +469,15 @@ namespace
             const auto& data = reader->metadataValues;
             facts.length = length;
 
-            if (const auto unity = data.getValue ("MidiUnityNote", "").getIntValue();
+            if (const auto unity = data.getValue ("MidiUnityNote", "").getIntValue(); // not user text: WAV metadata
                 data.containsKey ("MidiUnityNote") && juce::isPositiveAndBelow (unity, 128))
                 facts.rootKey = unity;
 
-            if (data.getValue ("NumSampleLoops", "0").getIntValue() > 0)
+            if (data.getValue ("NumSampleLoops", "0").getIntValue() > 0) // not user text: WAV metadata
             {
-                const auto loopFrom = data.getValue ("Loop0Start", "-1").getLargeIntValue();
-                const auto loopTo = data.getValue ("Loop0End", "-1").getLargeIntValue() + 1; // its last sample, inclusive
+                const auto loopFrom = data.getValue ("Loop0Start", "-1").getLargeIntValue(); // not user text: WAV metadata
+                const auto loopTo =
+                    data.getValue ("Loop0End", "-1").getLargeIntValue() + 1; // not user text: WAV metadata; its last sample, inclusive
 
                 if (loopFrom >= 0 && loopTo > loopFrom && loopTo <= length)
                     facts.loop = std::pair<std::int64_t, std::int64_t> { loopFrom, loopTo };
@@ -718,30 +723,35 @@ namespace
     // text. None for one that left nothing out.
     juce::String describeProblem (const sfz::Instrument& read)
     {
-        const auto where = [&read]
+        namespace problems = words::instruments::problems;
+
+        // The problem, and where in the file it is, where the reader says.
+        const auto where = [&read] (juce::String problem)
         {
             if (read.problemLine <= 0)
-                return juce::String();
+                return problem;
 
-            return " (line " + juce::String (read.problemLine)
-                   + (read.problemFile.empty() ? juce::String() : " of " + toText (read.problemFile)) + ")";
+            const auto line = juce::String (read.problemLine);
+            const auto place = read.problemFile.empty() ? juce::String (words::instruments::atLine (line))
+                                                        : juce::String (words::instruments::atLineOf (line, toText (read.problemFile)));
+            return juce::String (words::instruments::atPlace (problem, place));
         };
 
         switch (read.problem)
         {
             case sfz::Problem::tooLarge:
-                return "it is larger than Phazite reads";
+                return problems::tooLarge;
             case sfz::Problem::notText:
-                return "it isn't text";
+                return problems::notText;
             case sfz::Problem::includeRefused:
-                return "it includes a file by a path Phazite doesn't follow" + where();
+                return where (problems::includeRefused);
             case sfz::Problem::fileMissing:
-                return read.problemInclude.empty() ? juce::String ("the file isn't there")
-                                                   : "the file it includes, " + toText (read.problemInclude) + ", isn't there" + where();
+                return read.problemInclude.empty() ? juce::String (problems::fileMissing)
+                                                   : where (problems::includeMissing (toText (read.problemInclude)));
             case sfz::Problem::includeLoop:
-                return "a file it includes includes itself" + where();
+                return where (problems::includeLoop);
             case sfz::Problem::includesTooDeep:
-                return "the files it includes include each other too deeply" + where();
+                return where (problems::includesTooDeep);
             case sfz::Problem::stopped: // a load let go of, which tells nothing
             case sfz::Problem::none:
                 break;
@@ -753,13 +763,13 @@ namespace
     std::optional<std::pair<juce::String, juce::String>> describeNotice (const juce::String& name, const Load::Result& result)
     {
         if (result.read.problem != sfz::Problem::none)
-            return std::pair { juce::String ("An instrument couldn't be read"),
-                               "\"" + name + "\" couldn't be read: " + describeProblem (result.read) + "." };
+            return std::pair { juce::String (words::instruments::cantRead),
+                               juce::String (words::instruments::cantReadWhy (name, describeProblem (result.read))) };
 
         if (result.soundFilesLeftOut > 0)
-            return std::pair { juce::String ("An instrument was loaded without some of its recordings"),
-                               "\"" + name + "\" was loaded without " + juce::String (result.soundFilesLeftOut) + " of its "
-                                   + juce::String (result.soundFiles) + " recordings." };
+            return std::pair { juce::String (words::instruments::leftOut),
+                               juce::String (words::instruments::leftOutWhy (name, juce::String (result.soundFilesLeftOut),
+                                                                             juce::String (result.soundFiles))) };
 
         return std::nullopt;
     }
@@ -819,7 +829,7 @@ bool setSamplerInstrument (Song& song, DeviceID id, const juce::File& file)
     if (! isSampler (song, id) || path.isEmpty() || readInstrumentPath (path, folder) != file)
         return false;
 
-    const UndoStep step (song, "Put " + showName (file) + " on the Sampler");
+    const UndoStep step (song, words::steps::putOnSampler (showName (file)));
     setDeviceSound (song, id, schema::samplerInstrument, path);
     setValueSetByHand (song, { id, "mode" }, instrumentMode);
     return true;
@@ -832,7 +842,7 @@ void clearSamplerInstrument (Song& song, DeviceID id)
     if (device == nullptr || ! isSampler (*device) || getDeviceSound (*device, schema::samplerInstrument).isEmpty())
         return;
 
-    const UndoStep step (song, "Take the Instrument off the Sampler");
+    const UndoStep step (song, words::steps::takeInstrumentOff);
     setDeviceSound (song, id, schema::samplerInstrument, {});
 }
 
@@ -915,7 +925,7 @@ DeviceID addInstrumentTrack (ProjectContext& context, const juce::File& file, Tr
         return {};
 
     const auto name = showName (file);
-    const UndoStep step (*song, "Add " + name);
+    const UndoStep step (*song, words::steps::addDevice (name));
     auto made = makeOwnDevice (*song, devices::Sampler::typeID, { { "mode", instrumentMode } });
     auto& device = made.devices.front();
     device.sounds =
@@ -1310,7 +1320,8 @@ juce::StringArray SamplerInstruments::describeFailed()
 
     for (const auto& entry : loads)
         if (const auto result = findResult (*entry.second.load); result != nullptr && ! succeeded (*result))
-            failed.addIfNotAlreadyThere (showName (entry.second.file) + " couldn't be read: " + describeProblem (result->read) + ".");
+            failed.addIfNotAlreadyThere (
+                juce::String (words::instruments::fileCantRead (showName (entry.second.file), describeProblem (result->read))));
 
     return failed;
 }

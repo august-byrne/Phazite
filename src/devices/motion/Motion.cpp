@@ -6,6 +6,7 @@
 #include "devices/dsp/Crossover.h"
 #include "devices/dsp/NoteValues.h"
 
+#include <PhaziteText/devices-motion.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -16,8 +17,12 @@ namespace phazite::devices
 {
 namespace
 {
-    constexpr std::string_view modes[] = { "Chorus", "Flanger", "Phaser" };
-    constexpr std::string_view shapes[] = { "Sine", "Triangle" };
+    namespace words = ::phazite::text::devices::motion;
+
+    constexpr std::string_view modes[] = { words::modes::chorus, words::modes::flanger, words::modes::phaser };
+    constexpr std::string_view modeIDs[] = { "Chorus", "Flanger", "Phaser" }; // the names saved in projects
+    constexpr std::string_view shapes[] = { words::shapes::sine, words::shapes::triangle };
+    constexpr std::string_view shapeIDs[] = { "Sine", "Triangle" }; // the names saved in projects
     constexpr std::string_view notchCounts[] = { "1", "2", "3", "4", "5", "6" };
     constexpr std::string_view voiceCounts[] = { "1", "2", "3", "4", "5", "6", "7", "8" };
 
@@ -26,10 +31,17 @@ namespace
 
     // The IDs are saved in projects. The defaults are the chorus's, so that a new Motion plays what a new Chorus played.
     constexpr auto parameters = makeParameterTable<Motion::numParameters> ({
-        { Motion::mode, { .id = "mode", .name = "Mode", .maximum = 2.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = modes } },
+        { Motion::mode,
+          { .id = "mode",
+            .name = words::parameters::mode,
+            .maximum = 2.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = modes,
+            .choiceIDs = modeIDs } },
         { Motion::delay,
           { .id = "delay",
-            .name = "Delay",
+            .name = words::parameters::delay,
             .minimum = 0.2f,
             .maximum = 25.0f,
             .defaultValue = 3.5f,
@@ -37,39 +49,57 @@ namespace
             .midpoint = 4.0f } },
         { Motion::frequency,
           { .id = "frequency",
-            .name = "Frequency",
+            .name = words::parameters::frequency,
             .minimum = 50.0f,
             .maximum = 10000.0f,
             .defaultValue = 800.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Motion::depth, { .id = "depth", .name = "Depth", .defaultValue = 0.5f, .unit = Unit::percent } },
-        { Motion::sync, { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Motion::depth, { .id = "depth", .name = words::parameters::depth, .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Motion::sync, { .id = "sync", .name = words::parameters::sync, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
         { Motion::division,
           { .id = "division",
-            .name = "Division",
+            .name = words::parameters::division,
             .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
             .defaultValue = dsp::barNoteValue,
             .unit = Unit::choice,
-            .choices = dsp::noteValueNames } },
+            .choices = dsp::noteValueNames,
+            .choiceIDs = dsp::noteValueIDs } },
         { Motion::rate,
           { .id = "rate",
-            .name = "Rate",
+            .name = words::parameters::rate,
             .minimum = 0.05f,
             .maximum = 20.0f,
             .defaultValue = 0.5f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
         { Motion::shape,
-          { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = shapes } },
+          { .id = "shape",
+            .name = words::parameters::shape,
+            .maximum = 1.0f,
+            .defaultValue = 1.0f,
+            .unit = Unit::choice,
+            .choices = shapes,
+            .choiceIDs = shapeIDs } },
         { Motion::feedback,
-          { .id = "feedback", .name = "Feedback", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent } },
+          { .id = "feedback",
+            .name = words::parameters::feedback,
+            .minimum = -1.0f,
+            .maximum = 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::percent } },
         { Motion::notches,
-          { .id = "notches", .name = "Notches", .maximum = 5.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = notchCounts } },
-        { Motion::spacing, { .id = "spacing", .name = "Spacing", .defaultValue = 0.5f, .unit = Unit::percent } },
+          { .id = "notches",
+            .name = words::parameters::notches,
+            .maximum = 5.0f,
+            .defaultValue = 1.0f,
+            .unit = Unit::choice,
+            .choices = notchCounts,
+            .choiceIDs = notchCounts } },
+        { Motion::spacing, { .id = "spacing", .name = words::parameters::spacing, .defaultValue = 0.5f, .unit = Unit::percent } },
         { Motion::highCut,
           { .id = "highCut",
-            .name = "High Cut",
+            .name = words::parameters::highCut,
             .minimum = 1000.0f,
             .maximum = 20000.0f,
             .defaultValue = 20000.0f,
@@ -77,24 +107,25 @@ namespace
             .scale = Scale::logarithmic } },
         { Motion::voices,
           { .id = "voices",
-            .name = "Voices",
+            .name = words::parameters::voices,
             .maximum = (float) Chorus::mostVoices - 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::choice,
-            .choices = voiceCounts } },
-        { Motion::voicePhase, { .id = "voicePhase", .name = "Voice Phase", .defaultValue = 1.0f, .unit = Unit::percent } },
-        { Motion::spread, { .id = "spread", .name = "Spread", .defaultValue = 0.0f, .unit = Unit::percent } },
-        { Motion::shimmer, { .id = "shimmer", .name = "Shimmer", .defaultValue = 0.0f, .unit = Unit::percent } },
-        { Motion::stereo, { .id = "stereo", .name = "Stereo", .defaultValue = 1.0f, .unit = Unit::percent } },
+            .choices = voiceCounts,
+            .choiceIDs = voiceCounts } },
+        { Motion::voicePhase, { .id = "voicePhase", .name = words::parameters::voicePhase, .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Motion::spread, { .id = "spread", .name = words::parameters::spread, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Motion::shimmer, { .id = "shimmer", .name = words::parameters::shimmer, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Motion::stereo, { .id = "stereo", .name = words::parameters::stereo, .defaultValue = 1.0f, .unit = Unit::percent } },
         { Motion::safeBass,
           { .id = "safeBass",
-            .name = "Safe Bass",
+            .name = words::parameters::safeBass,
             .minimum = 20.0f,
             .maximum = 1000.0f,
             .defaultValue = 20.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Motion::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Motion::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 0.5f, .unit = Unit::percent } },
     });
 
     constexpr double fadeSeconds = 0.01; // a mode fading out, then the next in
@@ -124,7 +155,8 @@ namespace
 } // namespace
 
 const DeviceInfo Motion::info { .typeID = typeID,
-                                .name = "Motion",
+                                .presetFolder = "Motion",
+                                .name = words::name,
                                 .kind = DeviceKind::effect,
                                 .family = DeviceFamily::motion,
                                 .parameters = parameters };

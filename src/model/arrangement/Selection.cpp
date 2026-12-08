@@ -16,6 +16,8 @@
 #include "model/notes/internal/Notes.h"
 #include "model/transport/internal/Playback.h"
 
+#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/model-commands.h>
 #include <algorithm>
 #include <cstddef>
 #include <memory>
@@ -25,6 +27,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::arrangement;
+namespace categories = ::phazite::text::model::commands::categories;
+
 //==============================================================================
 RangeSelection::RangeSelection (const Selection& s)
     : selection (s)
@@ -170,7 +175,7 @@ void duplicateSelection (Selection& selection, RangeSelection& range, bool asAli
     // Notes: the copies go right after them, and are selected instead.
     if (const auto notes = getSelectedNotes (selection); ! notes.empty() && ! asAliases)
     {
-        selectNotes (selection, duplicateNotes (*song, notes, describeSelection (selection, range, "Duplicate")));
+        selectNotes (selection, duplicateNotes (*song, notes, describeSelection (selection, range, SelectionVerb::duplicate)));
         return;
     }
 
@@ -346,30 +351,70 @@ bool isAnythingSelected (const Selection& selection, const RangeSelection& range
     return selection.getNumObjectsSelected() > 0 || ! range.isEmpty();
 }
 
-juce::String describeSelection (const Selection& selection, const RangeSelection& range, const juce::String& verb)
+namespace
 {
-    const auto describe = [&verb] (int count, const char* noun)
-    { return verb + " " + (count == 1 ? juce::String (noun) : juce::String (count) + " " + noun + "s"); };
+    // A verb's names in the strings table: alone, of a range, and of how many of each kind of thing are selected.
+    struct VerbNames
+    {
+        text::Text plain, range;
+        text::Built (*notes) (text::Count);
+        text::Built (*points) (text::Count);
+        text::Built (*sections) (text::Count);
+        text::Built (*clips) (text::Count);
+        text::Built (*tracks) (text::Count);
+    };
+
+    VerbNames getVerbNames (SelectionVerb verb)
+    {
+        switch (verb)
+        {
+            case SelectionVerb::cut:
+            {
+                namespace names = words::selection::cut;
+                return { names::plain, names::range, names::notes, names::points, names::sections, names::clips, names::tracks };
+            }
+            case SelectionVerb::copy:
+            {
+                namespace names = words::selection::copy;
+                return { names::plain, names::range, names::notes, names::points, names::sections, names::clips, names::tracks };
+            }
+            case SelectionVerb::remove:
+            {
+                namespace names = words::selection::remove;
+                return { names::plain, names::range, names::notes, names::points, names::sections, names::clips, names::tracks };
+            }
+            case SelectionVerb::duplicate:
+                break;
+        }
+
+        namespace names = words::selection::duplicate;
+        return { names::plain, names::range, names::notes, names::points, names::sections, names::clips, names::tracks };
+    }
+} // namespace
+
+juce::String describeSelection (const Selection& selection, const RangeSelection& range, SelectionVerb verb)
+{
+    const auto names = getVerbNames (verb);
 
     if (const auto notes = getSelectedNotes (selection).size(); notes > 0)
-        return describe ((int) notes, "Note");
+        return names.notes (notes);
 
     if (const auto points = getSelectedPoints (selection))
-        return describe ((int) points->indices.size(), "Automation Point");
+        return names.points (points->indices.size());
 
     if (! range.isEmpty())
-        return verb + " Range";
+        return names.range;
 
     if (const auto sections = getSelectedSections (selection).size(); sections > 0)
-        return describe ((int) sections, "Section");
+        return names.sections (sections);
 
-    if (const auto clips = (int) getSelectedClips (selection).size(); clips > 0)
-        return describe (clips, "Clip");
+    if (const auto clips = getSelectedClips (selection).size(); clips > 0)
+        return names.clips (clips);
 
-    if (const auto tracks = (int) getSelectedTracks (selection).size(); tracks > 0)
-        return describe (tracks, "Track");
+    if (const auto tracks = getSelectedTracks (selection).size(); tracks > 0)
+        return names.tracks (tracks);
 
-    return verb;
+    return names.plain;
 }
 
 void addSelectionCommands (CommandRegistry& registry, Selection& selection, RangeSelection& range, ProjectContext* context)
@@ -378,67 +423,66 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
     const auto hasSong = [&selection] { return selection.getSong() != nullptr; };
 
     registry.add ({ .id = "edit.delete",
-                    .name = "Delete",
-                    .category = "Edit",
-                    .description = "Deletes the selected notes, automation points, time range, sections, clips or tracks. A section "
-                                   "goes with what is in it.",
-                    .synonyms = { "remove", "erase" },
+                    .name = words::commands::edit::deleteCommand::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::deleteCommand::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::deleteCommand::synonyms),
                     .perform = [&selection, &range] { deleteSelection (selection, range, false); },
                     .isEnabled = [&selection, &range] { return canDeleteSelection (selection, range); },
                     .undoTarget = undoTarget,
-                    .currentName = [&selection, &range] { return describeSelection (selection, range, "Delete"); },
+                    .currentName = [&selection, &range] { return describeSelection (selection, range, SelectionVerb::remove); },
                     .readsPluginStates = [&selection, &range] { return doesDeleteReadPlugins (selection, range); } });
 
     registry.add ({ .id = "edit.deleteAndCloseGap",
-                    .name = "Delete and Close Gap",
-                    .category = "Edit",
-                    .description = "Deletes the selected time range or clips, and moves what comes after them back to close the gap.",
-                    .synonyms = { "ripple delete", "shuffle", "remove gap" },
+                    .name = words::commands::edit::deleteAndCloseGap::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::deleteAndCloseGap::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::deleteAndCloseGap::synonyms),
                     .perform = [&selection, &range] { deleteSelection (selection, range, true); },
                     .isEnabled = [&selection, &range] { return hasSelectedRangeOrClips (selection, range); },
                     .undoTarget = undoTarget });
 
     registry.add ({ .id = "edit.duplicate",
-                    .name = "Duplicate",
-                    .category = "Edit",
-                    .description =
-                        "Duplicates the selected notes, automation points, time range, sections or clips right after them, or the "
-                        "selected tracks, each below its original. A time range's copy replaces what it lands on, and the range "
-                        "moves to it.",
-                    .synonyms = { "copy", "clone", "repeat" },
+                    .name = words::commands::edit::duplicate::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::duplicate::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::duplicate::synonyms),
                     .perform = [&selection, &range] { duplicateSelection (selection, range, false); },
                     .isEnabled = [&selection, &range] { return canDeleteSelection (selection, range); },
                     .undoTarget = undoTarget,
-                    .currentName = [&selection, &range] { return describeSelection (selection, range, "Duplicate"); },
+                    .currentName = [&selection, &range] { return describeSelection (selection, range, SelectionVerb::duplicate); },
                     .readsPluginStates = [&selection, &range] { return doesDeleteReadPlugins (selection, range); } });
 
     registry.add ({ .id = "edit.duplicateAsAlias",
-                    .name = "Duplicate as Alias",
-                    .category = "Edit",
-                    .description = "Duplicates the selected sections or clips right after them, as aliases: editing the notes of one edits "
-                                   "them all. A section is copied with what is in it.",
-                    .synonyms = { "linked copy", "ghost", "pattern", "clone", "repeat section" },
+                    .name = words::commands::edit::duplicateAsAlias::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::duplicateAsAlias::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::duplicateAsAlias::synonyms),
                     .perform = [&selection, &range] { duplicateSelection (selection, range, true); },
                     .isEnabled = [&selection] { return canDuplicateAsAliases (selection); },
                     .undoTarget = undoTarget,
-                    .currentName = [&selection]
-                    { return hasSelectedSections (selection) ? juce::String ("Duplicate Section as Aliases") : juce::String(); } });
+                    .currentName =
+                        [&selection]
+                    {
+                        return hasSelectedSections (selection) ? juce::String (words::commands::edit::duplicateAsAlias::sections)
+                                                               : juce::String();
+                    } });
 
     registry.add (
         { .id = "clip.makeUnique",
-          .name = "Make Unique",
-          .category = "Clip",
-          .description = "Turns the selected aliases into separate clips, which can be edited on their own.",
-          .synonyms = { "unlink", "independent" },
+          .name = words::commands::clip::makeUnique::name,
+          .category = categories::clip,
+          .description = words::commands::clip::makeUnique::description,
+          .synonyms = phazite::splitSynonyms (words::commands::clip::makeUnique::synonyms),
           .perform = withSong (selection, [&selection] (Song& song) { makeClipsUnique (song, getSelectedClips (selection)); }),
           .isEnabled = ifSong (selection, [&selection] (const Song& song) { return hasAliases (song, getSelectedClips (selection)); }),
           .undoTarget = undoTarget });
 
     registry.add ({ .id = "edit.mute",
-                    .name = "Mute",
-                    .category = "Edit",
-                    .description = "Silences the selected notes or clips, or unmutes them.",
-                    .synonyms = { "deactivate", "disable", "silence" },
+                    .name = words::commands::edit::mute::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::mute::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::mute::synonyms),
                     .perform = [&selection] { toggleSelectionMuted (selection); },
                     .isEnabled = [&selection] { return canMuteSelection (selection); },
                     .undoTarget = undoTarget,
@@ -449,24 +493,26 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
     {
         FadeCurve curve;
         const char* id;
-        const char* name;
-        const char* description;
+        text::Text name;
+        text::Text description;
     };
 
-    for (const auto& shape :
-         { NamedFade { linearFade, "clip.fadeLinear", "Linear Fades", "Fades in a straight line." },
-           NamedFade { convexFade, "clip.fadeConvex", "Convex Fades", "Fades that change fast near silence and slow near full volume." },
-           NamedFade { concaveFade, "clip.fadeConcave", "Concave Fades",
-                       "Fades that change slowly near silence and fast near full volume." },
-           NamedFade { sCurveFade, "clip.fadeSCurve", "S-Curve Fades", "Fades that start and end gently, like an S." } })
+    for (const auto& shape : { NamedFade { linearFade, "clip.fadeLinear", words::commands::clip::fadeLinear::name,
+                                           words::commands::clip::fadeLinear::description },
+                               NamedFade { convexFade, "clip.fadeConvex", words::commands::clip::fadeConvex::name,
+                                           words::commands::clip::fadeConvex::description },
+                               NamedFade { concaveFade, "clip.fadeConcave", words::commands::clip::fadeConcave::name,
+                                           words::commands::clip::fadeConcave::description },
+                               NamedFade { sCurveFade, "clip.fadeSCurve", words::commands::clip::fadeSCurve::name,
+                                           words::commands::clip::fadeSCurve::description } })
     {
         const auto type = shape.curve;
         registry.add (
             { .id = shape.id,
               .name = shape.name,
-              .category = "Clip",
-              .description = juce::String (shape.description) + " For the selected audio clips.",
-              .synonyms = { "fade shape", "fade curve", "crossfade" },
+              .category = categories::clip,
+              .description = shape.description,
+              .synonyms = phazite::splitSynonyms (words::commands::clip::fadeShapes::synonyms),
               .perform = withSong (selection, [&selection, type] (Song& song) { setFadeShape (song, getSelectedClips (selection), type); }),
               .isEnabled =
                   ifSong (selection, [&selection] (const Song& song) { return hasAudioClips (song, getSelectedClips (selection)); }),
@@ -478,10 +524,10 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
     // What the selected audio clips play: backwards, and stretched to the song's tempo (as the audio clip editor sets them).
     registry.add (
         { .id = "clip.reverse",
-          .name = "Reverse",
-          .category = "Clip",
-          .description = "Plays the selected audio clips backwards, or forwards again.",
-          .synonyms = { "backwards", "reverse audio", "play backwards" },
+          .name = words::commands::clip::reverse::name,
+          .category = categories::clip,
+          .description = words::commands::clip::reverse::description,
+          .synonyms = phazite::splitSynonyms (words::commands::clip::reverse::synonyms),
           .perform = withSong (selection, [&selection] (Song& song) { toggleClipsReversed (song, getSelectedClips (selection)); }),
           .isEnabled = ifSong (selection, [&selection] (const Song& song) { return hasAudioClips (song, getSelectedClips (selection)); }),
           .undoTarget = undoTarget,
@@ -490,11 +536,10 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
 
     registry.add (
         { .id = "clip.followTempo",
-          .name = "Follow Tempo",
-          .category = "Clip",
-          .description = "Stretches the selected audio clips to follow the song's tempo, keeping their pitch, or plays them at "
-                         "their own speed again.",
-          .synonyms = { "warp", "stretch", "time stretch", "sync to tempo", "tempo" },
+          .name = words::commands::clip::followTempo::name,
+          .category = categories::clip,
+          .description = words::commands::clip::followTempo::description,
+          .synonyms = phazite::splitSynonyms (words::commands::clip::followTempo::synonyms),
           .perform = withSong (selection, [&selection] (Song& song) { toggleClipsFollowTempo (song, getSelectedClips (selection)); }),
           .isEnabled = ifSong (selection, [&selection] (const Song& song) { return hasAudioClips (song, getSelectedClips (selection)); }),
           .undoTarget = undoTarget,
@@ -505,61 +550,56 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
     // background, its own undo step made once the peaks are in (normalizeClips()), so the registry opens none.
     if (context != nullptr)
         registry.add ({ .id = "clip.normalize",
-                        .name = "Normalize",
-                        .category = "Clip",
-                        .description = "Sets each selected audio clip's gain so that its loudest peak plays at "
-                                       + juce::String (normalizedPeak, 0) + " dB. Their audio files don't change.",
-                        .synonyms = { "normalise", "maximize", "peak", "level", "louder", "gain staging" },
+                        .name = words::commands::clip::normalize::name,
+                        .category = categories::clip,
+                        .description = words::commands::clip::normalize::description (juce::String (normalizedPeak, 0)),
+                        .synonyms = phazite::splitSynonyms (words::commands::clip::normalize::synonyms),
                         .perform = [context, &selection] { normalizeClips (*context, getSelectedClips (selection)); },
                         .isEnabled = ifSong (selection, [&selection] (const Song& song)
                                              { return hasAudioClips (song, getSelectedClips (selection)); }),
                         .changesLater = true });
 
     registry.add ({ .id = "edit.split",
-                    .name = "Split",
-                    .category = "Edit",
-                    .description = "Splits the clips in the selected time range at its edges, or the selected clips at the playhead.",
-                    .synonyms = { "cut", "slice", "divide", "razor" },
+                    .name = words::commands::edit::split::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::split::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::split::synonyms),
                     .perform = [&selection, &range] { splitSelection (selection, range); },
                     .isEnabled = [&selection, &range] { return hasSelectedRangeOrClips (selection, range); },
                     .undoTarget = undoTarget });
 
-    registry.add (
-        { .id = "edit.insertTime",
-          .name = "Insert Time",
-          .category = "Edit",
-          .description =
-              "Inserts empty time, as long as the selected time range, at its start, on every track. A section it falls inside gets longer.",
-          .synonyms = { "insert silence", "add bars", "make room" },
-          .perform =
-              withSong (selection, [&range] (Song& song) { insertTime (song, range.getRange().getStart(), range.getRange().getLength()); }),
-          .isEnabled = [&range] { return ! range.isEmpty(); },
-          .undoTarget = undoTarget });
+    registry.add ({ .id = "edit.insertTime",
+                    .name = words::commands::edit::insertTime::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::insertTime::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::insertTime::synonyms),
+                    .perform = withSong (selection, [&range] (Song& song)
+                                         { insertTime (song, range.getRange().getStart(), range.getRange().getLength()); }),
+                    .isEnabled = [&range] { return ! range.isEmpty(); },
+                    .undoTarget = undoTarget });
 
-    registry.add (
-        { .id = "edit.removeTime",
-          .name = "Remove Time",
-          .category = "Edit",
-          .description =
-              "Removes the selected time range from every track, and moves what comes after it back. Sections that reach into it get shorter.",
-          .synonyms = { "delete time", "remove bars", "cut time" },
-          .perform = withSong (selection, [&range] (Song& song) { removeTime (song, range.getRange()); }),
-          .isEnabled = [&range] { return ! range.isEmpty(); },
-          .undoTarget = undoTarget });
+    registry.add ({ .id = "edit.removeTime",
+                    .name = words::commands::edit::removeTime::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::removeTime::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::removeTime::synonyms),
+                    .perform = withSong (selection, [&range] (Song& song) { removeTime (song, range.getRange()); }),
+                    .isEnabled = [&range] { return ! range.isEmpty(); },
+                    .undoTarget = undoTarget });
 
     registry.add ({ .id = "edit.selectAll",
-                    .name = "Select All",
-                    .category = "Edit",
-                    .description = "Selects every clip, or every track while tracks are selected.",
-                    .synonyms = { "everything" },
+                    .name = words::commands::edit::selectAll::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::selectAll::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::selectAll::synonyms),
                     .perform = [&selection, &range] { selectAllClipsOrTracks (selection, range); },
                     .isEnabled = hasSong });
 
     registry.add ({ .id = "edit.deselectAll",
-                    .name = "Deselect All",
-                    .category = "Edit",
-                    .description = "Clears the selection.",
-                    .synonyms = { "select none", "clear selection" },
+                    .name = words::commands::edit::deselectAll::name,
+                    .category = categories::edit,
+                    .description = words::commands::edit::deselectAll::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::edit::deselectAll::synonyms),
                     .perform = [&selection, &range] { clearSelection (selection, range); },
                     .isEnabled = [&selection, &range] { return isAnythingSelected (selection, range); } });
 }

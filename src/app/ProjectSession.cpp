@@ -23,6 +23,8 @@
 #include "ui/shell/NewProjectPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/app.h>
+#include <PhaziteText/model-commands.h>
 #include <algorithm>
 #include <atomic>
 #include <memory>
@@ -30,6 +32,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::app;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // The name typed in the save dialog, without the project file's extension if the dialog added it.
@@ -1662,61 +1667,57 @@ void ProjectSession::addCommands (CommandRegistry& registry, ProgressHost& host)
     for (const auto& song : getExampleSongs())
     {
         const juce::String id (song.id);
-        registry.add (
-            { .id = "help.example." + id,
-              .name = "Example Song: " + juce::String (song.name),
-              .category = "Help",
-              .description = juce::String (song.description) + " It opens as a new project, to play, change and save as your own.",
-              .synonyms = { "example", "demo", "demo song", "learn", "template", "song" },
-              .perform = [this, id] { openExampleSong (id); } });
+        registry.add ({ .id = "help.example." + id,
+                        .name = words::commands::help::example::name (std::string_view (song.name)),
+                        .category = categories::help,
+                        .description = words::commands::help::example::description (std::string_view (song.description)),
+                        .synonyms = phazite::splitSynonyms (words::commands::help::example::synonyms),
+                        .perform = [this, id] { openExampleSong (id); } });
     }
 
     registry.add ({ .id = "project.new",
-                    .name = "New Project",
-                    .category = "Project",
-                    .description = "Starts a new project, which its first save names and puts in a folder of its own.",
-                    .synonyms = { "create", "song" },
+                    .name = words::commands::project::newCommand::name,
+                    .category = categories::project,
+                    .description = words::commands::project::newCommand::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::project::newCommand::synonyms),
                     .perform = [this] { newProject(); } });
 
     registry.add ({ .id = "project.open",
-                    .name = "Open Project",
-                    .category = "Project",
-                    .description = "Opens a saved project.",
-                    .synonyms = { "load", "song" },
+                    .name = words::commands::project::open::name,
+                    .category = categories::project,
+                    .description = words::commands::project::open::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::project::open::synonyms),
                     .perform = [this] { openProject(); } });
 
     registry.add ({ .id = "project.openRecent",
-                    .name = "Open Recent Project",
-                    .category = "Project",
-                    .description = "Opens one of the projects you worked on last.",
-                    .synonyms = { "recent", "last", "history", "load" },
+                    .name = words::commands::project::openRecent::name,
+                    .category = categories::project,
+                    .description = words::commands::project::openRecent::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::project::openRecent::synonyms),
                     .perform = [this] { chooseRecentProject(); } });
 
     registry.add ({ .id = "project.saveAs",
-                    .name = "Save Project As",
-                    .category = "Project",
-                    .description = "Saves the project under a new name, in a folder of its own where you choose, and continues in it. "
-                                   "The original keeps its last saved version.",
-                    .synonyms = { "copy", "duplicate", "rename", "version" },
+                    .name = words::commands::project::saveAs::name,
+                    .category = categories::project,
+                    .description = words::commands::project::saveAs::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::project::saveAs::synonyms),
                     .perform = [this] { saveProjectAs(); },
                     .isEnabled = [this] { return project != nullptr; },
                     .needsPluginStates = true });
 
     registry.add ({ .id = "project.save",
-                    .name = "Save Project",
-                    .category = "Project",
-                    .description = "Saves the project; the previous version goes into its Backups folder. A new project's first save "
-                                   "asks what to call it and where its folder goes.",
-                    .synonyms = { "store", "write" },
+                    .name = words::commands::project::save::name,
+                    .category = categories::project,
+                    .description = words::commands::project::save::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::project::save::synonyms),
                     .perform = [this] { saveProject(); },
                     .isEnabled = [this] { return project != nullptr; } });
 
     registry.add ({ .id = "project.autoSave",
-                    .name = "Auto Save",
-                    .category = "Project",
-                    .description = "Saves the project a moment after each change, so that its changes show in the Versions view as "
-                                   "they are made; a new project once its first save puts it somewhere.",
-                    .synonyms = { "autosave", "save automatically", "keep saved" },
+                    .name = words::commands::project::autoSave::name,
+                    .category = categories::project,
+                    .description = words::commands::project::autoSave::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::project::autoSave::synonyms),
                     .perform = [this] { toggleAutoSave(); },
                     .isTicked = [this] { return isAutoSaving(); } });
 
@@ -1725,29 +1726,26 @@ void ProjectSession::addCommands (CommandRegistry& registry, ProgressHost& host)
     addVersionCommands (registry, context, [this] (std::function<void (bool)> then) { saveThen (std::move (then)); }, host);
 
     registry.add ({ .id = "project.export",
-                    .name = "Export Song",
-                    .category = "Project",
-                    .description = "Renders the song to a WAV or FLAC file, or its stems to a file for each channel, in the project's "
-                                   "Renders folder unless you choose another, and normalizes the song's loudness if you ask.",
-                    .synonyms = { "render", "bounce", "mixdown", "wav", "flac", "audio file", "loudness", "lufs", "stems", "multitrack" },
+                    .name = words::commands::project::exportCommand::name,
+                    .category = categories::project,
+                    .description = words::commands::project::exportCommand::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::project::exportCommand::synonyms),
                     .perform = [this] { exportSong(); },
                     .isEnabled = [this] { return project != nullptr && canExport (project->getSong()); } });
 
     registry.add ({ .id = "project.cleanUpAudio",
-                    .name = "Clean Up Unused Audio...",
-                    .category = "Project",
-                    .description = "Lists the audio files in the project's folder that neither the song, nor its saved file or "
-                                   "backups, nor a version, nor a branch plays, to move those you tick to the recycle bin.",
-                    .synonyms = { "unused", "delete", "free space", "takes", "recordings", "tidy", "purge" },
+                    .name = words::commands::project::cleanUpAudio::name,
+                    .category = categories::project,
+                    .description = words::commands::project::cleanUpAudio::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::project::cleanUpAudio::synonyms),
                     .perform = [this] { cleanUpAudio(); },
                     .isEnabled = [this] { return canCleanUpAudio (context) && ! isUntitled(); } });
 
     registry.add ({ .id = "project.importDawProject",
-                    .name = "Import DAWproject...",
-                    .category = "Project",
-                    .description = "Opens a DAWproject file, from Bitwig Studio, Studio One, Cubase or another DAW, as a new project. One "
-                                   "exported from a version of this project comes back as a branch from that version, with what changed.",
-                    .synonyms = { "dawproject", "bitwig", "studio one", "cubase", "open", "import", "collaborate" },
+                    .name = words::commands::project::importDawProject::name,
+                    .category = categories::project,
+                    .description = words::commands::project::importDawProject::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::project::importDawProject::synonyms),
                     .perform = [this] { importDawProject(); } });
 }
 

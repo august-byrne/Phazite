@@ -1,0 +1,17 @@
+{
+  "name": "Filter",
+  "parameters": {
+    "filterType": "Type",
+    "cutoff": "Cutoff",
+    "resonance": "Resonance",
+    "filterSlope": "Slope",
+    "character": "Character",
+    "drive": "Drive",
+    "quality": "Quality",
+    "mix": "Mix"
+  },
+  "characters": {
+    "clean": "Clean",
+    "driven": "Driven"
+  }
+}

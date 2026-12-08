@@ -32,6 +32,8 @@
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Recording.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-versions.h>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -43,6 +45,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::versions;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     VersionInfo toInfo (const VersionHistory& history, const VersionRecord& version)
@@ -246,7 +251,7 @@ namespace
         // kept in Local History first. The plug-ins' own settings as they are now, to tell which differ from the commit's:
         // only those are set again.
         keepSongBefore (*history, "restore");
-        const UndoStep step (*song, "Restore \"" + getDisplayName (*version) + "\"");
+        const UndoStep step (*song, words::steps::restoreVersion (getDisplayName (*version)));
         song->storeDeviceStates();
         makeSongLike (*song, *read.state, read.standIns);
         removeBrokenReferences (*song); // what the song kept where a damaged piece was can name what the commit hadn't
@@ -381,7 +386,8 @@ bool canTakeNewerVersions (const ProjectContext& context)
 juce::String describeTakeNewer (const ProjectContext& context)
 {
     auto* history = findHistory (context);
-    return history != nullptr && history->mayHaveChanges() ? "Merge the Newer Versions" : "Take the Newer Versions";
+    return history != nullptr && history->mayHaveChanges() ? words::commands::version::takeNewer::merge
+                                                           : words::commands::version::takeNewer::name;
 }
 
 namespace
@@ -413,7 +419,7 @@ namespace
                                                    "Try once more.");
 
         // A change of its own, one undo step: the song made that version's, and its names moved with it, in the step.
-        const UndoStep step (*song, "Take the Newer Versions");
+        const UndoStep step (*song, words::steps::takeTheNewerVersions);
         song->storeDeviceStates();
         makeSongLike (*song, *read.state);
         removeBrokenReferences (*song);
@@ -552,7 +558,7 @@ bool discardAllChanges (ProjectContext& context)
 
     // A change of its own, one undo step: the song made the last version's again; Local History keeps what goes.
     keepSongBefore (*history, "discard");
-    const UndoStep step (*song, "Discard All Changes");
+    const UndoStep step (*song, words::steps::discardAllChanges);
     song->storeDeviceStates();
     makeSongLike (*song, *last);
     removeBrokenReferences (*song);
@@ -918,8 +924,8 @@ bool takeBack (ProjectContext& context, const VersionChange& line)
     }
 
     // A change of its own, one undo step: Discard Changes, from the last version; Restore from another version.
-    const UndoStep step (*song, compared != nullptr ? "Restore " + line.name + " from \"" + getDisplayName (*compared) + "\""
-                                                    : "Discard Changes in " + line.name);
+    const UndoStep step (*song, compared != nullptr ? juce::String (words::steps::restoreFrom (line.name, getDisplayName (*compared)))
+                                                    : juce::String (words::steps::discardChangesIn (line.name)));
     song->storeDeviceStates();
     auto done = true;
 
@@ -1065,7 +1071,7 @@ namespace
         }
 
         // A change of its own, one undo step, as git restore --source <commit> <file> makes one file a commit's.
-        const UndoStep step (*song, "Restore " + line.name + " from \"" + getDisplayName (*version) + "\"");
+        const UndoStep step (*song, words::steps::restoreFrom (line.name, getDisplayName (*version)));
         song->storeDeviceStates();
         auto done = true;
 
@@ -1127,8 +1133,9 @@ juce::String describeRestoreChange (const ProjectContext& context)
     const auto* history = findHistory (context);
     const auto* version = history != nullptr ? history->findVersion (history->selectedVersion) : nullptr;
     const auto line = getSelectedVersionChange (context);
-    return version != nullptr && line.has_value() ? "Restore " + line->name + " from \"" + getDisplayName (*version) + "\""
-                                                  : juce::String();
+    return version != nullptr && line.has_value()
+               ? juce::String (words::commands::version::restoreChange::changeFrom (line->name, getDisplayName (*version)))
+               : juce::String();
 }
 
 bool canRestoreSelectedChange (const ProjectContext& context)
@@ -1168,14 +1175,15 @@ juce::String describeBringBack (const ProjectContext& context)
 {
     const auto* history = findHistory (context);
     const auto* version = history != nullptr ? history->findVersion (history->selectedVersion) : nullptr;
-    return version != nullptr ? "Restore \"" + getDisplayName (*version) + "\"" : juce::String();
+    return version != nullptr ? juce::String (words::commands::version::bringBack::named (getDisplayName (*version))) : juce::String();
 }
 
 juce::String describePutBack (const ProjectContext& context)
 {
     const auto* history = findHistory (context);
     const auto* compared = history != nullptr ? history->findVersion (history->getComparedVersion()) : nullptr;
-    return compared != nullptr ? "Restore from \"" + getDisplayName (*compared) + "\"" : juce::String();
+    return compared != nullptr ? juce::String (words::commands::version::putBack::fromVersion (getDisplayName (*compared)))
+                               : juce::String();
 }
 
 bool canBringBack (const ProjectContext& context)
@@ -1548,10 +1556,11 @@ juce::String describeMergeInto (const ProjectContext& context)
 {
     // Not into the branch the folder names while the song isn't on it (canMerge()).
     if (const auto* history = findHistory (context); history != nullptr && history->isBranchMissing())
-        return "Merge into Current Branch (Create Branch First)...";
+        return words::commands::version::merge::branchMissing;
 
     const auto branch = getCurrentBranch (context);
-    return branch.has_value() ? "Merge into '" + branch->name + "'..." : juce::String ("Merge into Current Branch...");
+    return branch.has_value() ? juce::String (words::commands::version::merge::into (branch->name))
+                              : juce::String (words::commands::version::merge::name);
 }
 
 namespace
@@ -1935,7 +1944,7 @@ void cancelMerge (ProjectContext& context)
     {
         const auto before = merging->before.isValid() ? merging->before : history->getLastVersionSong();
         keepSongBefore (*history, "abort");
-        const UndoStep step (*song, "Cancel Merge");
+        const UndoStep step (*song, words::steps::cancelMerge);
         song->storeDeviceStates();
 
         // The song before it held as a tree, read as a state here (SongPieces.h: readSongTreeInPart()).
@@ -1954,7 +1963,7 @@ void cancelMerge (ProjectContext& context)
 
     // An element that waits for nothing (one that can't be read, of a history the project's Versions folder isn't, or held
     // by the branch already): taken out alone, one undo step, the rest of the song as it is.
-    const UndoStep step (*song, "Cancel Merge");
+    const UndoStep step (*song, words::steps::cancelMerge);
     setMergingElement (*song, {});
     history->tellNow();
 }
@@ -2038,7 +2047,7 @@ namespace
         // A change of its own, one undo step named for what it merges ("Merge idea-2"): the song made what the merge of every
         // line makes, its IDs counted on past them, with the merge waiting for its version in it (Schema.h: MERGING), so that
         // Undo takes the merge back whole, and every file the song is saved into holds it as the song does.
-        const UndoStep step (*song, "Merge " + history->describeCommit (merge.version));
+        const UndoStep step (*song, words::steps::merge (history->describeCommit (merge.version)));
         result.song.songOwn.merging.reset(); // one finished before, as the song had it
         makeSongLike (*song, result.song, {});
         removeBrokenReferences (*song); // what one side names that the other took away: a send to a return it deleted
@@ -2236,7 +2245,7 @@ bool chooseClash (ProjectContext& context, int index, int value)
     const auto& clash = merging.clashes[(size_t) index];
 
     // A change of its own, one undo step, named for the choice: "Take the Other Branch's: Bass volume".
-    const UndoStep step (*song, getClashChoiceName (value) + ": " + clash.line + " " + clash.what);
+    const UndoStep step (*song, words::steps::chooseInClash (getClashChoiceName (value), clash.line, clash.what));
 
     // Each area of the song's values asked. Nothing should reach a clash none of them has: only what Phazite doesn't know at the
     // song's top could, which the song drops as it opens (SongOwnArea.h) and a merge leaves out, making no clash of it
@@ -2748,7 +2757,7 @@ namespace
 
         // The song as it is kept first; then a change of its own, one undo step, as VS Code's Local History restores a file's save.
         keepSongBefore (*history, "history");
-        const UndoStep step (*song, "Restore the Automatic Save of " + describeSnapshotTime (time));
+        const UndoStep step (*song, words::steps::restoreSnapshot (describeSnapshotTime (time)));
         song->storeDeviceStates();
         makeSongLike (*song, *read.state, read.standIns);
         removeBrokenReferences (*song);
@@ -2771,7 +2780,9 @@ juce::int64 getSelectedSnapshot (const ProjectContext& context)
 juce::String describeRestoreSnapshot (const ProjectContext& context)
 {
     const auto time = getSelectedSnapshot (context);
-    return canRestoreSelectedSnapshot (context) ? "Restore the Automatic Save of " + describeSnapshotTime (time) : juce::String();
+    return canRestoreSelectedSnapshot (context)
+               ? juce::String (words::commands::version::restoreSnapshot::ofTime (describeSnapshotTime (time)))
+               : juce::String();
 }
 
 bool canRestoreSelectedSnapshot (const ProjectContext& context)
@@ -2813,7 +2824,7 @@ void verifyOrStopVerifying (ProjectContext& context)
 
 juce::String describeVerify (const ProjectContext& context)
 {
-    return isVerifyingHistory (context) ? "Stop Verifying History" : juce::String();
+    return isVerifyingHistory (context) ? juce::String (words::commands::version::verify::stop) : juce::String();
 }
 
 bool canVerifyHistory (const ProjectContext& context)
@@ -3449,7 +3460,7 @@ namespace
             return false;
 
         // Its step is named for what it is if an edit keeps it where no branch can be made: a restore of the version.
-        const auto stepName = "Restore \"" + getDisplayName (*version) + "\"";
+        const juce::String stepName = words::steps::restoreVersion (getDisplayName (*version));
         const auto then = read->song; // held while it is applied, whatever the history keeps meanwhile
 
         if (! history.shown.has_value())
@@ -3594,8 +3605,9 @@ juce::String describeBackToNow (const ProjectContext& context)
 {
     // Its name, or with why it can't while a version is open.
     const auto why = getOpenVersion (context).isNotEmpty() ? whyNotBackToNow (context) : juce::String();
-    return why.isEmpty() ? juce::String ("Back to Now")
-                         : "Back to Now (" + why.upToFirstOccurrenceOf (":", false, false).trimCharactersAtEnd (".") + ")";
+    return why.isEmpty() ? juce::String (words::commands::version::backToNow::name)
+                         : juce::String (words::commands::version::backToNow::cant (
+                               why.upToFirstOccurrenceOf (":", false, false).trimCharactersAtEnd (".")));
 }
 
 juce::String whyNotBackToNow (const ProjectContext& context)
@@ -3657,7 +3669,8 @@ juce::String describeOpenSelected (const ProjectContext& context)
 {
     // Its name, or with why it can't open the version selected.
     const auto why = getSelectedVersion (context).isNotEmpty() ? whyNotOpenVersion (context, getSelectedVersion (context)) : juce::String();
-    return why.isEmpty() ? juce::String ("Open Version") : "Open Version (" + why.trimCharactersAtEnd (".") + ")";
+    return why.isEmpty() ? juce::String (words::commands::version::open::name)
+                         : juce::String (words::commands::version::open::cant (why.trimCharactersAtEnd (".")));
 }
 
 std::optional<VersionsNotice> takeVersionsNotice (ProjectContext& context)
@@ -3805,8 +3818,8 @@ juce::String describeHearSelected (const ProjectContext& context)
     const auto* history = findHistory (context);
     const auto selected = getSelectedVersion (context);
     return history != nullptr && history->findVersion (selected) != nullptr && ! history->hasBounce (selected)
-               ? juce::String ("Hear It (No bounce: Open Version plays it live)")
-               : juce::String ("Hear It");
+               ? juce::String (words::commands::version::hear::noBounce)
+               : juce::String (words::commands::version::hear::name);
 }
 
 namespace
@@ -3880,7 +3893,8 @@ namespace
 juce::String describeDawProjectExport (const ProjectContext& context)
 {
     const auto* version = findVersionToExport (context);
-    return version != nullptr ? "Export \"" + getDisplayName (*version) + "\" as DAWproject..." : juce::String ("Export as DAWproject...");
+    return version != nullptr ? juce::String (words::commands::version::exportDawProject::named (getDisplayName (*version)))
+                              : juce::String (words::commands::version::exportDawProject::name);
 }
 
 bool canExportDawProject (const ProjectContext& context)
@@ -3969,51 +3983,46 @@ void addVersionCommands (CommandRegistry& registry, ProjectContext& context, Sav
     // find them.
     const auto add = [&registry] (Command command)
     {
-        command.category = "Versions";
+        command.category = categories::versions;
         registry.add (std::move (command));
     };
 
     add ({ .id = "version.save",
-           .name = "Save Version",
-           .description = "Saves the project and a version of the song as it is on the current branch, named as typed, to go back "
-                          "to, hear and compare later.",
-           .synonyms = { "commit", "snapshot", "checkpoint", "history", "version", "git commit" },
+           .name = words::commands::version::save::name,
+           .description = words::commands::version::save::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::save::synonyms),
            .perform = [&context, saveProjectThen, &host] { saveProjectAndVersion (context, saveProjectThen, host); },
            .isEnabled = [&context] { return canSaveVersion (context); },
            .needsPluginStates = true });
 
     add ({ .id = "version.undoLast",
-           .name = "Undo Last Version",
-           .description = "Takes the last version off the current branch and leaves the song as it is, so that what it recorded "
-                          "shows in the changes again; its name comes back to the field.",
-           .synonyms = { "undo commit", "uncommit", "reset", "amend", "git reset" },
+           .name = words::commands::version::undoLast::name,
+           .description = words::commands::version::undoLast::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::undoLast::synonyms),
            .perform = [&context] { undoLastCommit (context); },
            .isEnabled = [&context] { return canUndoLastCommit (context); } });
 
     add ({ .id = "version.takeNewer",
-           .name = "Take the Newer Versions",
-           .description = "Brings in the versions the current branch has that the song didn't grow from (saved on another computer, "
-                          "or since the project file was saved), as one undo step: the song becomes the branch's last version, or, "
-                          "with changes of its own, the newer versions are merged with them.",
-           .synonyms = { "update", "pull", "sync", "merge newer", "newer versions", "git pull" },
+           .name = words::commands::version::takeNewer::name,
+           .description = words::commands::version::takeNewer::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::takeNewer::synonyms),
            .perform = [&context] { takeNewerVersions (context); },
            .isEnabled = [&context] { return canTakeNewerVersions (context); },
            .currentName = [&context] { return describeTakeNewer (context); },
            .needsPluginStates = true });
 
     add ({ .id = "version.discardAll",
-           .name = "Discard All Changes",
-           .description = "Makes the song what the last version has again, as one undo step.",
-           .synonyms = { "restore", "revert", "reset", "throw away", "git restore" },
+           .name = words::commands::version::discardAll::name,
+           .description = words::commands::version::discardAll::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::discardAll::synonyms),
            .perform = [&context] { discardAllChanges (context); },
            .isEnabled = [&context] { return mayHaveChangesSinceLastVersion (context); },
            .needsPluginStates = true });
 
     add ({ .id = "version.putBack",
-           .name = "Discard Changes",
-           .description = "Makes the selected line of the changes what the last version has again (while the changes are compared "
-                          "with another version, what that version has), as one undo step.",
-           .synonyms = { "revert", "restore", "undo change", "git restore" },
+           .name = words::commands::version::putBack::name,
+           .description = words::commands::version::putBack::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::putBack::synonyms),
            .perform = [&context] { putBackSelectedChange (context); },
            .isEnabled = [&context] { return canPutBack (context); },
            .currentName = [&context] { return describePutBack (context); },
@@ -4021,82 +4030,75 @@ void addVersionCommands (CommandRegistry& registry, ProjectContext& context, Sav
 
     // On the version selected in the history; each a change of its own, which names its undo step after what it restores.
     add ({ .id = "version.bringBack",
-           .name = "Restore This Version",
-           .description = "Makes the whole song what it was in the selected version, as one undo step. The history keeps every "
-                          "version, so the changes show what it took back.",
-           .synonyms = { "revert", "go back", "roll back", "bring back", "reset", "checkout", "git restore" },
+           .name = words::commands::version::bringBack::name,
+           .description = words::commands::version::bringBack::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::bringBack::synonyms),
            .perform = [&context] { bringBackSelectedVersion (context); },
            .isEnabled = [&context] { return canBringBack (context); },
            .currentName = [&context] { return describeBringBack (context); },
            .needsPluginStates = true });
 
     add ({ .id = "version.takeFrom",
-           .name = "Compare with the Song",
-           .description = "Lists what differs between the selected version and the song now, by track, each to restore from the "
-                          "version on its own.",
-           .synonyms = { "compare", "diff", "differences", "take from", "working tree" },
+           .name = words::commands::version::takeFrom::name,
+           .description = words::commands::version::takeFrom::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::takeFrom::synonyms),
            .perform = [&context] { takeFromSelectedVersion (context); },
            .isEnabled = [&context] { return canTakeFrom (context); } });
 
     add ({ .id = "version.restoreChange",
-           .name = "Restore from This Version",
-           .description = "Makes the line selected under a version in the history (a track, the master or the song's own) what it "
-                          "was in that version, as one undo step.",
-           .synonyms = { "restore track", "revert track", "bring back", "take", "cherry-pick", "git restore" },
+           .name = words::commands::version::restoreChange::name,
+           .description = words::commands::version::restoreChange::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::restoreChange::synonyms),
            .perform = [&context] { restoreSelectedChange (context); },
            .isEnabled = [&context] { return canRestoreSelectedChange (context); },
            .currentName = [&context] { return describeRestoreChange (context); },
            .needsPluginStates = true });
 
     add ({ .id = "version.showChanges",
-           .name = "Close the Comparison",
-           .description = "Lists the changes since the last version again, rather than what differs from another version.",
-           .synonyms = { "done", "changes", "back" },
+           .name = words::commands::version::showChanges::name,
+           .description = words::commands::version::showChanges::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::showChanges::synonyms),
            .perform = [&context] { compareWithVersion (context, {}); },
            .isEnabled = [&context] { return getComparedVersion (context).isNotEmpty(); } });
 
     // Branches and merges: a switch saves the project after it.
     add ({ .id = "version.newBranch",
-           .name = "Create Branch",
-           .description = "Creates a branch, named at once (idea-2 and on), from the selected version, which the song then becomes, "
-                          "or from the current one, the song going on there with its changes. The branch left keeps its own.",
-           .synonyms = { "branch", "fork", "idea", "alternative", "new branch" },
+           .name = words::commands::version::newBranch::name,
+           .description = words::commands::version::newBranch::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::newBranch::synonyms),
            .perform = [&context, saveProjectThen] { newBranchFromSelection (context, saveProjectThen); },
            .isEnabled = [&context] { return canMakeBranch (context); },
            .needsPluginStates = true });
 
     add ({ .id = "version.switchBranch",
-           .name = "Switch to the Selected Branch",
-           .description = "Makes the song the branch's selected in the branch picker (Switch Branch...), as it was left there; the "
-                          "branch it leaves keeps the song as it is now, its changes too. It goes on playing.",
-           .synonyms = { "switch", "branch", "go to", "checkout", "git checkout", "git switch" },
+           .name = words::commands::version::switchBranch::name,
+           .description = words::commands::version::switchBranch::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::switchBranch::synonyms),
            .perform = [&context, saveProjectThen] { switchToSelectedBranch (context, saveProjectThen); },
            .isEnabled = [&context] { return canSwitchBranch (context); },
            .needsPluginStates = true });
 
     add ({ .id = "version.merge",
-           .name = "Merge into Current Branch...",
-           .description = "Lists what the selected version changed since the newest version both branches have, by track, to take "
-                          "into the song as one undo step.",
-           .synonyms = { "merge", "combine", "join", "pull", "git merge" },
+           .name = words::commands::version::merge::name,
+           .description = words::commands::version::merge::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::merge::synonyms),
            .perform = [&context] { mergeSelectedVersion (context); },
            .isEnabled = [&context] { return canMerge (context); },
            .currentName = [&context] { return describeMergeInto (context); },
            .needsPluginStates = true });
 
     add ({ .id = "version.finishMerge",
-           .name = "Merge",
-           .description = "Takes every line of the merge's list into the song, as one undo step; save a version to finish the merge.",
-           .synonyms = { "merge", "apply", "take" },
+           .name = words::commands::version::finishMerge::name,
+           .description = words::commands::version::finishMerge::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::finishMerge::synonyms),
            .perform = [&context] { finishMerge (context); },
            .isEnabled = [&context] { return canFinishMerge (context); },
            .needsPluginStates = true });
 
     add ({ .id = "version.cancelMerge",
-           .name = "Cancel Merge",
-           .description = "Closes the merge's list, taking nothing, or, once the merge was taken and waits for its version, makes "
-                          "the song what it was before it, as one undo step.",
-           .synonyms = { "abort", "abort merge", "close", "back", "undo merge", "git merge --abort" },
+           .name = words::commands::version::cancelMerge::name,
+           .description = words::commands::version::cancelMerge::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::cancelMerge::synonyms),
            .perform = [&context] { cancelMerge (context); },
            .isEnabled = [&context] { return canCancelMerge (context); },
            .needsPluginStates = true });
@@ -4104,20 +4106,18 @@ void addVersionCommands (CommandRegistry& registry, ProjectContext& context, Sav
     // A version open in the song's place, live, and back: not undo steps (docs/design/versions.md: A version open). Opening one
     // stores the plug-ins' settings first, which Now keeps.
     add ({ .id = "version.open",
-           .name = "Open Version",
-           .description = "Opens the selected version in place of the song, live and without a bounce, to listen and look; Back to "
-                          "Now brings the song back exactly as it was, and an edit there starts a branch.",
-           .synonyms = { "checkout", "check out", "jump to", "view", "look at", "listen", "go to version" },
+           .name = words::commands::version::open::name,
+           .description = words::commands::version::open::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::open::synonyms),
            .perform = [&context, saveProjectThen] { openSelectedVersion (context, saveProjectThen); },
            .isEnabled = [&context] { return canOpenSelected (context); },
            .currentName = [&context] { return describeOpenSelected (context); },
            .needsPluginStates = true });
 
     add ({ .id = "version.backToNow",
-           .name = "Back to Now",
-           .description = "Closes the version open and brings the song back as it was, its unsaved changes, undo steps and "
-                          "selection included, at the same beat.",
-           .synonyms = { "back", "now", "close version", "return", "a/b" },
+           .name = words::commands::version::backToNow::name,
+           .description = words::commands::version::backToNow::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::backToNow::synonyms),
            .perform = [&context] { backToNow (context); },
            .isEnabled = [&context] { return canGoBackToNow (context); },
            .currentName = [&context] { return describeBackToNow (context); },
@@ -4125,19 +4125,17 @@ void addVersionCommands (CommandRegistry& registry, ProjectContext& context, Sav
 
     // Bounces, and hearing them: not undo steps, as they change the history and what is heard, not the song.
     add ({ .id = "version.hear",
-           .name = "Hear It",
-           .description = "Plays the selected version's bounce in place of the song, at the same beat and as loud, to compare them; "
-                          "on the changes' row, the song itself again. An edit to the song switches back to it.",
-           .synonyms = { "listen", "compare", "a/b", "reference", "play bounce", "play version" },
+           .name = words::commands::version::hear::name,
+           .description = words::commands::version::hear::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::hear::synonyms),
            .perform = [&context] { hearSelectedVersion (context); },
            .isEnabled = [&context] { return canHearSelected (context); },
            .currentName = [&context] { return describeHearSelected (context); } });
 
     add ({ .id = "version.compare",
-           .name = "A/B Compare",
-           .description = "Opens the last version (or the version opened last) in place of the song, live and at the same beat, and "
-                          "brings the song back at the next press: what changed since against what was.",
-           .synonyms = { "a/b", "ab", "compare", "before and after", "reference", "listen", "stash", "toggle" },
+           .name = words::commands::version::compare::name,
+           .description = words::commands::version::compare::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::compare::synonyms),
            .perform = [&context, saveProjectThen] { toggleCompare (context, saveProjectThen); },
            .isEnabled = [&context] { return canCompare (context); },
            .isTicked = [&context] { return getHeardVersion (context).isNotEmpty() || getOpenVersion (context).isNotEmpty(); },
@@ -4145,25 +4143,23 @@ void addVersionCommands (CommandRegistry& registry, ProjectContext& context, Sav
            .readsPluginStates = [&context] { return getOpenVersion (context).isEmpty() && getHeardVersion (context).isEmpty(); } });
 
     add ({ .id = "version.bounce",
-           .name = "Bounce",
-           .description = "Renders the selected version, as Export Song renders the song, to hear it later against the song.",
-           .synonyms = { "render", "bounce", "mixdown", "audio" },
+           .name = words::commands::version::bounce::name,
+           .description = words::commands::version::bounce::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::bounce::synonyms),
            .perform = [&context, &host] { bounceSelectedVersion (context, host); },
            .isEnabled = [&context] { return canBounceSelected (context); } });
 
     add ({ .id = "version.deleteBounce",
-           .name = "Delete Bounce",
-           .description = "Deletes the selected version's bounce, which nearly all of the room the history takes is. The version "
-                          "stays.",
-           .synonyms = { "remove", "free space", "clean up", "delete audio" },
+           .name = words::commands::version::deleteBounce::name,
+           .description = words::commands::version::deleteBounce::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::deleteBounce::synonyms),
            .perform = [&context] { deleteSelectedBounce (context); },
            .isEnabled = [&context] { return canDeleteSelectedBounce (context); } });
 
     add ({ .id = "version.exportDawProject",
-           .name = "Export as DAWproject...",
-           .description = "Writes the selected version, or the song as it is, as a DAWproject file, which Bitwig Studio, Studio One "
-                          "and Cubase open, into the project's Renders folder. What they can't play is bounced beside its notes.",
-           .synonyms = { "dawproject", "bitwig", "studio one", "cubase", "share", "collaborate", "interchange" },
+           .name = words::commands::version::exportDawProject::name,
+           .description = words::commands::version::exportDawProject::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::exportDawProject::synonyms),
            .perform = [&context, &host] { exportDawProject (context, host); },
            .isEnabled = [&context] { return canExportDawProject (context); },
            .currentName = [&context] { return describeDawProjectExport (context); },
@@ -4171,10 +4167,9 @@ void addVersionCommands (CommandRegistry& registry, ProjectContext& context, Sav
 
     // The automatic saves (Local History).
     add ({ .id = "version.restoreSnapshot",
-           .name = "Restore This Automatic Save",
-           .description = "Makes the song what it was at the automatic save selected in the history, as one undo step; the song "
-                          "as it is is kept as an automatic save first.",
-           .synonyms = { "local history", "auto save", "autosave", "backup", "snapshot", "timeline", "go back", "recover" },
+           .name = words::commands::version::restoreSnapshot::name,
+           .description = words::commands::version::restoreSnapshot::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::restoreSnapshot::synonyms),
            .perform = [&context] { restoreSelectedSnapshot (context); },
            .isEnabled = [&context] { return canRestoreSelectedSnapshot (context); },
            .currentName = [&context] { return describeRestoreSnapshot (context); },
@@ -4182,21 +4177,17 @@ void addVersionCommands (CommandRegistry& registry, ProjectContext& context, Sav
 
     // Keeping the history whole.
     add ({ .id = "version.verify",
-           .name = "Verify History",
-           .description = "Reads every piece of the project's history and checks it against its name, reads every version's song "
-                          "and the songs the automatic saves and the branches keep, checks that every version's audio files are as "
-                          "it recorded them, and finds the versions no branch holds. The Versions view says what it found; "
-                          "while it runs, the command stops it.",
-           .synonyms = { "fsck", "check", "integrity", "damaged", "corrupt", "repair", "missing audio", "cancel" },
+           .name = words::commands::version::verify::name,
+           .description = words::commands::version::verify::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::verify::synonyms),
            .perform = [&context] { verifyOrStopVerifying (context); },
            .isEnabled = [&context] { return canVerifyHistory (context); },
            .currentName = [&context] { return describeVerify (context); } });
 
     add ({ .id = "version.resetToReadable",
-           .name = "Reset Branch to Last Readable Version",
-           .description = "Takes the current branch, whose last version can't be read from the Versions folder, back to the newest "
-                          "version of its log that reads, keeping the song as it is.",
-           .synonyms = { "damaged", "broken", "missing commit", "repair", "reset", "reflog" },
+           .name = words::commands::version::resetToReadable::name,
+           .description = words::commands::version::resetToReadable::description,
+           .synonyms = phazite::splitSynonyms (words::commands::version::resetToReadable::synonyms),
            .perform = [&context] { resetToReadable (context); },
            .isEnabled = [&context] { return canResetToReadable (context); } });
 }

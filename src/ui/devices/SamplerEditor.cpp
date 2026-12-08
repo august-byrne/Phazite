@@ -7,6 +7,7 @@
 #include "devices/sampler/FactorySamples.h"
 #include "devices/sampler/SampleAnalysis.h"
 #include "devices/sampler/Sampler.h"
+#include "model/base/Utf8.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/LibraryDrag.h"
@@ -38,11 +39,6 @@ namespace
     constexpr const char* reloadInstrumentText = "Reload";
     constexpr const char* removeInstrumentText = "Remove";
     constexpr const char* instrumentChooserTitle = "Choose an SFZ file for the sampler";
-
-    juce::String toString (std::string_view text)
-    {
-        return juce::String (text.data(), text.size());
-    }
 
     // The sounds that come with the sampler in a menu: those made to play across the keys (the 808 bass, the sounds made
     // from their spectra), one by one, then each drum kit's sixteen under the kit's name.

@@ -5,10 +5,15 @@
 #include "model/commands/internal/Undo.h"
 #include "model/engine/internal/AudioIO.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-transport.h>
 #include <utility>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::transport;
+namespace categories = ::phazite::text::model::commands::categories;
+
 bool isMetronomeOn (const Song& song)
 {
     return getSongOutside (song).metronome;
@@ -47,19 +52,19 @@ void addMetronomeCommands (CommandRegistry& registry, Selection& selection, Audi
     const auto hasSong = [&selection] { return selection.getSong() != nullptr; };
 
     registry.add ({ .id = "transport.metronome",
-                    .name = "Metronome",
-                    .category = "Transport",
-                    .description = "Clicks on every beat while the song plays, louder on each bar's first.",
-                    .synonyms = { "click", "click track", "beat", "tick", "tempo" },
+                    .name = words::commands::transport::metronome::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::metronome::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::metronome::synonyms),
                     .perform = withSong (selection, toggleMetronome),
                     .isEnabled = hasSong,
                     .isTicked = ifSong (selection, isMetronomeOn) });
 
     registry.add ({ .id = "transport.countIn",
-                    .name = "Count-In",
-                    .category = "Transport",
-                    .description = "Plays a bar of clicks before recording starts from a stop, even with the metronome off.",
-                    .synonyms = { "precount", "pre-roll", "count in", "lead-in" },
+                    .name = words::commands::transport::countIn::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::countIn::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::countIn::synonyms),
                     .perform = [&audio] { toggleCountIn (audio); },
                     .isEnabled = hasSong,
                     .isTicked = [&audio] { return isCountInOn (audio); } });

@@ -21,6 +21,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationValues.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/Selection.h"
@@ -60,7 +61,7 @@ phazite::Song& getSong (phazite::test::TestSong& s)
 
 juce::String toString (std::string_view text)
 {
-    return juce::String (text.data(), text.size());
+    return phazite::toString (text);
 }
 
 // A plug-in that isn't installed here: the song keeps it as a file named it, and nothing plays it.

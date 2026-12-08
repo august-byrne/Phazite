@@ -97,7 +97,7 @@ std::vector<ParameterInfo> readParameters (MessageReader& in)
     // as another's ID (known bug 181). Not by its place among all the plug-in's parameters (its second review): an update
     // that adds or moves other parameters leaves the names alone; one that reorders the twins themselves swaps them, and
     // what the song keeps of them (automation, values set by hand) with them. A VST3's IDs are its numbers, each once.
-    const juce::String mix (devices::mixParameterID.data(), devices::mixParameterID.size());
+    const auto mix = juce::String::fromUTF8 (devices::mixParameterID.data(), (int) devices::mixParameterID.size());
     std::set<juce::String> told { mix };
     std::map<juce::String, int> seen { { mix, 1 } };
 

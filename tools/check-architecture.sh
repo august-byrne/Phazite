@@ -29,12 +29,13 @@
 # src/model, src/model uses src/engine, Phazite's engine-neutral playback engine, and src/sandbox, what Phazite
 # shares with the helpers that host plug-ins, and both use src/devices, the devices' engine-neutral DSP, which
 # the layers above may use too; src/host, the helper program, uses src/sandbox, and nothing uses it; src/gallery,
-# the design tokens' gallery, uses what src/ui may, and src/ui, and nothing uses it):
+# the design tokens' gallery, uses what src/ui may, and src/ui, and nothing uses it; and every layer uses
+# src/text, the text a user reads, which uses no other layer and no JUCE):
 #   upward-includes           includes from model or services into ui or app, from model into services, from
 #                             ui into app, from engine into model, services, ui, app or sandbox, from sandbox
 #                             into engine, model, services, ui or app, from host into engine, model, services,
-#                             ui or app, from any other layer into host or gallery, from gallery into app, or
-#                             from devices into any other
+#                             ui or app, from any other layer into host or gallery, from gallery into app, from
+#                             devices into any other, or from text into any other or into JUCE
 #   model-window-includes     JUCE window modules (juce_gui_basics, juce_gui_extra, juce_opengl, juce_video)
 #                             included in model, services, engine, sandbox or devices
 #   model-window-references   JUCE window classes (juce::Component, juce::KeyPress...) named in model,
@@ -83,8 +84,35 @@
 #                             src/model/base/internal/Immer.h, the one file that includes immer's headers itself.
 #   juce-undo                 juce::UndoManager or juce::UndoableAction named anywhere in src/: the song's undo
 #                             history is Phazite's own (SongHistory, src/model/base/internal/SongHistory.h).
-# Comments and the text of string and character literals don't count. A C/C++ file in src/ outside the nine
-# layers fails the check whatever the budgets.
+#   user-text                 string literals in src/ (but src/gallery, a designer's tool that isn't installed) with
+#                             two letters in a row (or letters joined by slashes, "A/B"): the text a user reads, which
+#                             belongs in the strings table (resources/strings/en, src/text/README.md). Units (dB, ms,
+#                             Hz, st, bpm...) count. Not counted: what is plainly no sentence (a name in code such as
+#                             osc1On or snake_case, a CONSTANT_NAME, a dotted name such as edit.undo or notes.json,
+#                             words-joined-by-hyphens, a path with a dot or two slashes, a URL, file types such as
+#                             *.wav;*.flac, a --switch, a hex number with # or 0x, a digit or a colour's 6 or 8 digits,
+#                             markup such as &amp;), and what code names,
+#                             saves or logs: the value of an ID or a key (.id = "...", typeID = "...", a list
+#                             {...}IDs[] = { ... } over any number of lines), an argument of a call that takes a name
+#                             in code (Identifier, getProperty, setProperty, getChildFile, Thread, setComponentID, an
+#                             XmlElement's attributes, a call whose name ends in ID...), the other side of a
+#                             comparison (==, !=, startsWith, contains...), what an assertion or a log says (jassert,
+#                             static_assert, DBG, writeToLog, std::cerr..., also on the lines below until its brackets
+#                             close), the project file's names (Schema.h, SchemaDescription.h, Schema.cpp) and a VST3
+#                             state's chunks (src/sandbox/core/Vst3State.cpp). The name a text of the table is saved
+#                             by, written beside it ({ "Kick", words::kick }), and a literal pasted onto a macro's
+#                             argument (band "Mode", "point" #n "X") aren't either; one pasted onto another literal
+#                             ("a" "b") counts with it, once. A literal that is none of those and still no user text
+#                             says so: "// not user text: <why>" on its line, or alone on the line above. Raw string
+#                             literals aren't counted (src/ has none). What it can't tell from a name in code, a single
+#                             word in small letters ("mono", "off") and such words joined by hyphens, isn't counted:
+#                             those are moved by reading the file, not by the count.
+#   utf8-views                juce::String made from a view's data() in src/: juce::String (x.data(), x.size()) or
+#                             juce::String (x.data()), which reads the bytes as ASCII (an assertion in a debug build,
+#                             mojibake past ASCII; the second reads past the view too). phazite::toString
+#                             (std::string_view), src/model/base/Utf8.h, reads UTF-8.
+# Comments and the text of string and character literals don't count (but for user-text). A C/C++ file in src/
+# outside the ten layers fails the check whatever the budgets.
 # Exit codes: 0 = every count equals its budget (and every raise checked says why); 1 = a count differs from
 # its budget, or a file is in no layer; 2 = it couldn't run; 3 = the counts match, but a budget went up
 # (--staged: above HEAD's; --range and --ci: without its Architecture-Budget-Raise line).
@@ -160,7 +188,7 @@ function setup(    i, n, s, parts) {
 
     ruleNames = "upward-includes model-window-includes model-window-references model-undo-steps"
     ruleNames = ruleNames " model-include-loops ui-internal-includes ui-undo-steps flat-files unresolved-includes"
-    ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model juce-undo"
+    ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model juce-undo user-text utf8-views"
     nrules = split(ruleNames, rules, " ")
     for (i = 1; i <= nrules; i++) known[rules[i]] = 1
 
@@ -205,6 +233,31 @@ function setup(    i, n, s, parts) {
     reStyleConstant = W "[A-Za-z_]*([Cc]orner|[Ff]ont[A-Za-z]*|[Tt]ext[Ss]ize|[Ll]etter[Ss]ize)[A-Za-z0-9_]*[[:blank:]]*"
     reStyleConstant = reStyleConstant "([=][[:blank:]]*" NUMBER "[[:blank:]]*[,;)]|[{][[:blank:]]*" NUMBER "[[:blank:]]*[}])"
 
+    # What user-text leaves out (userTexts()): the value of an ID or a key, a list of IDs that goes on below its line,
+    # a call that takes a name in code, and what a log or an assertion says. The project file's names are words of
+    # its own (Schema.h, with their descriptions), never shown.
+    ID_NAME = "(ID|Id|IDs|Ids|Identifier|[^A-Za-z0-9_]id|Key|Keys|presetFolder)"
+    reNamedValue = ID_NAME "[[:blank:]]*([[][^]]*[]])?[[:blank:]]*=[[:blank:]]*[{]?[[:blank:]]*(" DQ DQ "[[:blank:]]*,[[:blank:]]*)*$"
+    reIdListOpen = ID_NAME "[[:blank:]]*([[][^]]*[]])?[[:blank:]]*=?[[:blank:]]*[{][^}]*$"
+    reLogged = "(DBG|writeToLog|jassert|jassertfalse|static_assert|std::cerr|std::cout|std::clog|printf)[[:blank:]]*[(<]"
+    # A unit, which user-text counts though it looks like a name in code.
+    reUnit = "^[[:blank:]]*(dB|dBFS|dBTP|LUFS|LU|ms|sec|min|Hz|kHz|st|ct|bpm|BPM|oct|semitones?|cents?|bars?|beats?|samples?)[[:blank:]]*$"
+    s = "Identifier|getProperty|setProperty|hasProperty|removeProperty|getPropertyAsValue|getChildWithName"
+    s = s "|getChildWithProperty|getOrCreateChildWithName|getChildFile|getSiblingFile|getNonexistentChildFile"
+    s = s "|getNonexistentSibling|withFileExtension|hasFileExtension|findChildFiles|Thread|setComponentID"
+    s = s "|getStringAttribute|getIntAttribute|getDoubleAttribute|getBoolAttribute|setAttribute|hasAttribute"
+    s = s "|removeAttribute|getChildByName|getChildByAttribute|createNewChildElement|hasTagName|getChildElement"
+    s = s "|XmlElement|getEnvironmentVariable|setEnvironmentVariable|getFunction|containsKey"
+    # ... and a comparison's other side: what a text is matched with is never shown.
+    s = s "|startsWith|endsWith|starts_with|ends_with|startsWithIgnoreCase|endsWithIgnoreCase|equalsIgnoreCase"
+    s = s "|compareIgnoreCase|contains|containsIgnoreCase|indexOf|indexOfIgnoreCase|[A-Za-z_]*I[Dd]"
+    reNamingCall = "^(" s ")$"
+    notUserTextFile["src/model/base/internal/Schema.h"] = 1
+    notUserTextFile["src/model/base/internal/SchemaDescription.h"] = 1
+    # The names of the project file's elements, each with its own, and a VST3 state's chunks, by their format.
+    notUserTextFile["src/model/base/Schema.cpp"] = 1
+    notUserTextFile["src/sandbox/core/Vst3State.cpp"] = 1
+
     n = split(undo_implementation, parts, " ")
     for (i = 1; i <= n; i++) isUndoCode[parts[i]] = 1
     # Arrays that are only passed to functions, declared as arrays for every awk.
@@ -212,8 +265,8 @@ function setup(    i, n, s, parts) {
     split("", baseFrom)
 
     # What each rule counts, and what to do instead.
-    what["upward-includes"] = "includes from model or services into ui or app, from model into services, from ui into app, from engine into model, services, ui, app or sandbox, from sandbox into engine, model, services, ui or app, from host into engine, model, services, ui or app, from any other layer into host or gallery, from gallery into app, or from devices into any other"
-    instead["upward-includes"] = "dependencies point down (app -> ui -> services -> model -> engine and sandbox -> devices; host -> sandbox): move what both need down a layer, or have the upper layer pass it in."
+    what["upward-includes"] = "includes from model or services into ui or app, from model into services, from ui into app, from engine into model, services, ui, app or sandbox, from sandbox into engine, model, services, ui or app, from host into engine, model, services, ui or app, from any other layer into host or gallery, from gallery into app, from devices into any other, or from text into any other or into JUCE"
+    instead["upward-includes"] = "dependencies point down (app -> ui -> services -> model -> engine and sandbox -> devices -> text; host -> sandbox): move what both need down a layer, or have the upper layer pass it in."
     what["model-window-includes"] = "JUCE window modules or classes in src/model, src/services, src/engine, src/sandbox or src/devices (a header included on the way can bring them in without an include)"
     instead["model-window-includes"] = "move window and key code to src/ui or src/app; the model uses juce_core, juce_events, juce_data_structures, juce_audio_basics, and juce_graphics for colours, and the engine and devices use juce_core, juce_audio_basics and juce_dsp."
     what["model-window-references"] = what["model-window-includes"]
@@ -242,6 +295,10 @@ function setup(    i, n, s, parts) {
     instead["immer-outside-model"] = "keep the song" q "s values inside the model (src/model/base/internal/ValueArea.h): add a model function that takes and returns Phazite" q "s own types (IDs, plain values, handles) for what the layer above needs."
     what["juce-undo"] = "juce::UndoManager or juce::UndoableAction named in src/"
     instead["juce-undo"] = "the song" q "s undo history is Phazite" q "s own: SongHistory (src/model/base/internal/SongHistory.h), moved by the undo code (src/model/commands/internal/Undo.h)."
+    what["user-text"] = "string literals in src/ (but src/gallery) with two letters in a row that aren" q "t plainly a name in code, a path or an ID, nor what code names, saves or logs"
+    instead["user-text"] = "put the text in the strings table (resources/strings/en/<area>.json) and use its generated name (src/text/README.md). A literal that is no user text and that the rule can" q "t tell says so: // not user text: <why>, on its line or alone above it."
+    what["utf8-views"] = "juce::String made from a view" q "s data(), which reads its bytes as ASCII"
+    instead["utf8-views"] = "make it with phazite::toString (std::string_view) (src/model/base/Utf8.h), which reads UTF-8: juce::String (view.data(), view.size()) asserts on the first byte past ASCII and shows it as mojibake, and juce::String (view.data()) reads past the view too."
 }
 
 { sub(CR "$", "") }
@@ -377,6 +434,7 @@ function layerOf(path) {
     if (index(path, "src/devices/") == 1) return "devices"
     if (index(path, "src/sandbox/") == 1) return "sandbox"
     if (index(path, "src/host/") == 1) return "host"
+    if (index(path, "src/text/") == 1) return "text"
     return ""
 }
 
@@ -390,6 +448,10 @@ function treeLine(line,    path, lineno, text, s, n) {
         curPath = path
         inblock = 0
         rawend = ""
+        idList = 0
+        markAbove = 0
+        logged = 0
+        logDepth = 0
         curLayer = layerOf(path)
         curCxx = (path ~ CXX)
     }
@@ -402,6 +464,7 @@ function treeLine(line,    path, lineno, text, s, n) {
     hitLine("tracktion", path, lineno, text, n)
     if (index(s, "Thread")) hitLine("thread-kills", path, lineno, text, count(s, reThreadKill))
     if (index(path, "src/") == 1 && index(s, "juce::Undo")) hitLine("juce-undo", path, lineno, text, count(s, reJuceUndo))
+    if (index(path, "src/") == 1 && index(s, ".data()")) hitLine("utf8-views", path, lineno, text, utf8Views(s))
     if (curLayer == "model" || curLayer == "services" || curLayer == "engine" || curLayer == "sandbox" || curLayer == "devices") {
         if (index(s, "juce::")) hitLine("model-window-references", path, lineno, text, count(s, reWindowClass))
         if ((curLayer == "model" || curLayer == "services") && (index(s, "Step") || index(s, "MoveByHand")) && !(path in isUndoCode))
@@ -411,6 +474,126 @@ function treeLine(line,    path, lineno, text, s, n) {
         hitLine("ui-undo-steps", path, lineno, text, count(s, reUiUndo))
         if (index(path, "src/ui/theme/") != 1) hitLine("ui-design-literals", path, lineno, text, designLiterals(s))
     }
+    if (curLayer != "" && curLayer != "gallery" && !(path in notUserTextFile)) userTexts(path, lineno, text, s)
+}
+
+# The string literals of a line of src/ that a user may read (rule user-text): those with two letters in a row, but
+# not what is plainly no sentence (an ID, a name in code, a path, a file type, a URL, a command line's switch, a
+# number in hex), nor what code names, saves or logs (an ID's or key's value, the name of a property, an attribute, a
+# file or a thread, a comparison's other side, what an assertion or a log says). A literal that is none of those and
+# still no user text says so where it is: "// not user text: <why>" on its line, or alone on the line above.
+function userTexts(path, lineno, text, s,    i, n, c, b, marked) {
+    marked = markAbove || index(text, "// not user text:") > 0
+    markAbove = (text ~ /^[[:blank:]]*\/\/ not user text:/)
+    n = 0
+    for (i = 1; i <= nlits; i++) {
+        c = litText[i]; b = litBefore[i]
+        # A literal pasted onto another ("a" "b") is a part of that one, counted with it; one pasted onto a macro's
+        # argument (band "Mode", "point" #n "X") is a part of a name in code.
+        if (b ~ /(""|[A-Za-z_][A-Za-z0-9_]*)[[:blank:]]*(#[[:blank:]]*[A-Za-z_][A-Za-z0-9_]*[[:blank:]]*)?$/ \
+            && b !~ /(^|[^A-Za-z0-9_])(return|throw|case|else|do|co_return|co_yield)[[:blank:]]*$/) continue
+        # Two letters in a row, or letters joined by slashes ("A/B").
+        if (c !~ /[A-Za-z][A-Za-z]/ && c !~ /^[A-Za-z]+([\/][A-Za-z]+)+$/) continue
+        if (marked || idList || logged || plainlyNoText(c) || namedInCode(b)) continue
+        # The name a text of the table is saved by, written beside it ({ "Kick", words::kick, ... }).
+        if (substr(s, length(b) + 3) ~ /^[[:blank:]]*,[[:blank:]]*(words|text)::/) continue
+        n++
+    }
+    # A list of IDs, and an assertion's or a log's words, go on to the lines below until their brackets close.
+    if (!idList && s ~ reIdListOpen) { idList = 1; idDepth = 0 }
+    if (idList) {
+        idDepth += gsub("[{]", "{", s) - gsub("[}]", "}", s)
+        if (idDepth <= 0) idList = 0
+    }
+    if (!logged && s ~ reLogged) { logged = 1; logDepth = 0 }
+    if (logged) {
+        logDepth += gsub("[(]", "(", s) - gsub("[)]", ")", s)
+        if (logDepth <= 0) logged = 0
+    }
+    hitLine("user-text", path, lineno, text, n)
+}
+
+# A literal's text that is no sentence: a name in code (camelCase, snake_case, a CONSTANT_NAME), a dotted name (a
+# command's ID, a file's name, a C++ name with ::), a word joined by hyphens (an area's name), a path (with a dot or two
+# slashes: "A/B" and "Pre/Post" are words) or a URL, a file type or a list of them ("*.wav;*.flac"), a command line's
+# switch, or a number in hex (with # or 0x, a digit, or a colour's 6 or 8 digits: "Add" and "Fade" are words). A unit
+# (dB, ms, Hz, st, bpm...) is user text, though it looks like a name in code. What it can't tell from a name in code, a
+# single word in small letters ("mono", "off") and small words joined by hyphens, is moved by reading the file, not by this
+# count (CONTRIBUTING.md, "Adding text").
+function plainlyNoText(c) {
+    if (c ~ reUnit) return 0
+    return c ~ /^[a-z_][A-Za-z0-9_]*$/ || c ~ /^[A-Z][A-Z0-9]*_[A-Z0-9_]*$/ || c ~ /^[<&]/ \
+        || c ~ /^[A-Za-z_][A-Za-z0-9_-]*([.:][A-Za-z0-9_*]+)+$/ || c ~ /^[a-z0-9]+(-[a-z0-9]+)+$/ \
+        || (c ~ /[\/]/ && c !~ / / && (c ~ /[.]/ || c ~ /[\/].*[\/]/)) || c ~ /^[a-z]+:\/\// \
+        || c ~ /^[*]?[.][A-Za-z0-9]+([;,][[:blank:]]*[*]?[.][A-Za-z0-9]+)*$/ || c ~ /^--?[a-z]/ \
+        || c ~ /^(#|0x)[0-9A-Fa-f]+$/ \
+        || (c ~ /^[0-9A-Fa-f]+$/ && (c ~ /[0-9]/ || length(c) == 6 || length(c) == 8))
+}
+
+# How many juce::Strings a line of code makes from a view's data(), whose bytes JUCE reads as ASCII (rule
+# utf8-views): juce::String (x.data(), ...), a declaration juce::String name (x.data(), ...) or name { ... }, and a
+# braced { x.data(), x.size() } (a juce::String returned or passed so), the same x on both sides.
+function utf8Views(s,    n, t, j, c, depth, arg, seg, d, z) {
+    n = 0
+    t = s
+    while (match(t, /juce::String([[:blank:]]+[A-Za-z_][A-Za-z0-9_]*)?[[:blank:]]*[({]/)) {
+        t = substr(t, RSTART + RLENGTH)
+        depth = 0
+        arg = ""
+        for (j = 1; j <= length(t); j++) {
+            c = substr(t, j, 1)
+            if (c == "(" || c == "[" || c == "{") depth++
+            else if ((c == ")" || c == "]" || c == "}") && depth > 0) depth--
+            else if (depth == 0 && (c == "," || c == ")" || c == "}")) break
+            arg = arg c
+        }
+        if (arg ~ /[.]data[(][)][[:blank:]]*$/) n++
+    }
+    t = s
+    while (match(t, /[{][[:blank:]]*[^,{}]*[.]data[(][)][[:blank:]]*,[[:blank:]]*[^,{}]*[.]size[(][)][[:blank:]]*[}]/)) {
+        seg = substr(t, RSTART, RLENGTH)
+        d = substr(t, 1, RSTART - 1)
+        t = substr(t, RSTART + RLENGTH)
+        if (d ~ /juce::String([[:blank:]]+[A-Za-z_][A-Za-z0-9_]*)?[[:blank:]]*$/) continue # counted above
+        d = seg
+        sub(/^[{][[:blank:]]*/, "", d)
+        sub(/[.]data[(][)].*$/, "", d)
+        z = seg
+        sub(/^[^,]*,[[:blank:]]*/, "", z)
+        sub(/[.]size[(][)].*$/, "", z)
+        if (d == z) n++
+    }
+    return n
+}
+
+# Whether the code before a literal (literals emptied) gives it to what names, saves or logs, not to a user: the
+# value of an ID or a key (.id = "...", typeID = "...", {IDs} = { "...", "..." }), an argument of a call that takes a
+# name in code (a property's, an attribute's, an element's, a file's, a thread's, a component's ID), what an
+# assertion or a log says, or the other side of a comparison.
+function namedInCode(b) {
+    if (b ~ reNamedValue || b ~ /(==|!=)[[:blank:]]*$/) return 1
+    if (b ~ reLogged) return 1
+    # A thread's name, which a debugger shows, as juce::Thread's (Thread, a naming call) is.
+    if (b ~ /BackgroundJobs>?[[:blank:]]*([A-Za-z_][A-Za-z0-9_]*[[:blank:]]*)?[({][[:blank:]]*$/) return 1
+    return enclosingCall(b) ~ reNamingCall
+}
+
+# The name of the call whose arguments the end of b is in, or "".
+function enclosingCall(b,    i, c, depth, name) {
+    depth = 0
+    for (i = length(b); i > 0; i--) {
+        c = substr(b, i, 1)
+        if (c == ")" || c == "]" || c == "}") depth++
+        else if (c == "(" || c == "[" || c == "{") {
+            if (depth > 0) { depth--; continue }
+            if (c != "(") return ""
+            name = substr(b, 1, i - 1)
+            sub("[[:blank:]]+$", "", name)
+            if (!match(name, "[A-Za-z_][A-Za-z0-9_]*$")) return ""
+            return substr(name, RSTART)
+        }
+    }
+    return ""
 }
 
 # The colours, font sizes and corner radii written as literals in a line of code (rule ui-design-literals).
@@ -497,6 +680,9 @@ function takeInclude(path, lineno, text, s,    delim, rest, k, target, res) {
         if (res ~ reModelInternal) hitLine("ui-internal-includes", path, lineno, text, 1)
         if (index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1) hitLine("upward-includes", path, lineno, text, 1)
     }
+    else if (curLayer == "text") {
+        if (((delim == DQ || (res in isFile)) && index(res, "src/") == 1 && index(res, "src/text/") != 1) || target ~ /^juce_/) hitLine("upward-includes", path, lineno, text, 1)
+    }
     else if (curLayer == "app" && (index(res, "src/host/") == 1 || index(res, "src/gallery/") == 1)) hitLine("upward-includes", path, lineno, text, 1)
     else if (curLayer == "gallery") {
         if (res ~ reModelInternal) hitLine("ui-internal-includes", path, lineno, text, 1)
@@ -527,9 +713,10 @@ function count(s, re,    n) {
 function identEnd(out) { return out ~ /[A-Za-z0-9_]$/ && !(out ~ /^(u8|u|U|L)$/ || out ~ /[^A-Za-z0-9_](u8|u|U|L)$/) }
 
 # The code of one line: comments removed (also across lines), and string, character and raw string literals
-# emptied (also across lines), except the path of an #include or #import.
+# emptied (also across lines), except the path of an #include or #import. Each string literal's text (between its
+# quotes, as written) is kept in litText, with the code before it on the line in litBefore, for user-text.
 function strip(s,    out, keep, k, c, tok, delim, lit, j) {
-    out = ""; keep = (s ~ /^[[:blank:]]*#[[:blank:]]*(include|import)/)
+    out = ""; keep = (s ~ /^[[:blank:]]*#[[:blank:]]*(include|import)/); nlits = 0
     while (s != "") {
         if (inblock) { k = index(s, "*/"); if (k == 0) return out
                        s = substr(s, k + 2); inblock = 0; out = out " "; continue }
@@ -549,6 +736,7 @@ function strip(s,    out, keep, k, c, tok, delim, lit, j) {
         while (j <= length(s)) { c = substr(s, j, 1)
             if (c == BS) { lit = lit substr(s, j, 2); j += 2; continue }
             lit = lit c; j++; if (c == tok) break }
+        if (tok == DQ && !keep) { litText[++nlits] = substr(lit, 2, length(lit) - 2); litBefore[nlits] = out }
         s = substr(s, j); out = out (keep ? lit : tok tok)
     }
     return out
@@ -1000,7 +1188,18 @@ AWK
 # comment, a string, tests/ or tools/. juce-undo counts 1: in src/model/a/Fixture.h, but none in a comment, a string or
 # tests/. ui-undo-steps counts 3 (src/ui/Fixture.cpp, src/app/Fixture.cpp and src/gallery/Fixture.cpp), and none in
 # getSongHistory() or the UI's own beginStep; model-undo-steps counts 3, in src/model/a/Fixture.h, but none in the undo
-# code or in a longer name (renameSteps).
+# code or in a longer name (renameSteps). upward-includes counts three more in src/text (a layer's header, also in angle brackets, and JUCE's,
+# but not a standard header nor PhaziteText/). user-text counts 21: 3 in src/ui/x/Words.cpp ("Add Track", "Drive", and "Two
+# words" "joined" as one), 5 more on its line 14 ("Fade", "A/B", "Pre/Post", "dB", "Drive", but no hex number, colour or
+# path), 1 in src/ui/x/Log2.cpp (a log left open at the end of Log1.cpp ends with its file), and the words of undo steps and strings elsewhere
+# (4 in src/model/a/Fixture.h, "Add" among them, 1 in src/model/Flat.h, 3 in src/ui/Fixture.cpp, 2 in src/app/Fixture.cpp, 1 in src/devices/x/Dsp.cpp, 1 in
+# src/host/x/Host.cpp), but none in IDs, a
+# list of IDs, a name a call takes, a comparison, a log, an assertion (also on the line below), a URL, file types, a
+# switch, a hex number, markup, a CONSTANT_NAME, a line marked "not user text" (or below such a line), the name of a thread (BackgroundJobs, Thread) or a key looked up (containsKey), the name a
+# text of the table is saved by written beside it, an ID pasted together in a macro, a character or raw literal, a literal without two letters in a row, src/gallery, tests/, tools/ or a file in no layer, a Key's or Keys' value. utf8-views counts 6 in
+# src/ui/x/Views.cpp: a view's data() with its size, alone, and from a call's element, a declaration's (in parentheses
+# and in braces) and a braced { x.data(), x.size() } returned, but none made with fromUTF8, from a whole string, from
+# data() + 1, in a comment, or braced from two views.
 fixture() {
     cat <<'FIXTURE'
 src/model/a/Fixture.h:1:#include "../../ui/Panels.h"
@@ -1075,6 +1274,36 @@ src/devices/x/Dsp.cpp:1:#include "Dsp.h"
 src/devices/x/Dsp.cpp:2:te::Edit* e; juce::Component* c; juce::AudioBuffer<float> b; // tracktion::Edit
 src/devices/x/Dsp.cpp:3:s.beginStep ("x"); auto t = "te::Edit";
 src/devices/x/Dsp.h:6:#include "engine/x/Eng.h"
+src/devices/x/Dsp.cpp:4:#include "text/Words.h"
+src/text/Words.h:1:#include "model/b/One.h"
+src/text/Words.h:2:#include <juce_core/juce_core.h>
+src/text/Words.h:3:#include <string_view>
+src/ui/x/Words.cpp:1:setTitle ("Add Track"); auto id = "osc1On"; auto c = "edit.undo"; auto f = "notes.json"; auto i = "circle-x.svg";
+src/ui/x/Words.cpp:2:{ .id = "drive", .name = "Drive" }, juce::Identifier ("Name Here"), tree.setProperty ("Some Name", 1, nullptr);
+src/ui/x/Words.cpp:3:constexpr std::string_view choiceIDs[] = {
+src/ui/x/Words.cpp:4:    "Ring Mod", "Pulse Width" };
+src/ui/x/Words.cpp:5:DBG ("Loaded the thing"); jassert (x && "Never here"); if (name == "Master Bus" || name.startsWith ("Bus ")) return "Master";
+src/ui/x/Words.cpp:6:static_assert (sizeof (int) == 4,
+src/ui/x/Words.cpp:7:               "An int is four bytes");
+src/ui/x/Words.cpp:8:auto u = "https://example.org/a b"; auto w = "*.wav;*.flac"; auto p = "--smoke-test"; auto k = "a-b-c"; auto x = "ff00aa";
+src/ui/x/Words.cpp:9:auto m = "Saved once"; // not user text: the name it is saved by
+src/ui/x/Words.cpp:10:// not user text: a format's word
+src/ui/x/Words.cpp:11:auto v = "Vst Words"; auto e = "&amp;"; auto n = "PHAZITE_UPDATE_GOLDEN"; auto h = hasID (data, "VST3");
+src/ui/x/Words.cpp:12:auto t = "Two words" "joined"; auto s = 'ab'; auto r = R"(Raw words)"; auto y = "x"; auto z = "1x 2"; Entry k { "Kick", words::kick }, s { "Snare", text::x }; makeChoice (band "Mode"); auto q = "point" #n "Tension";
+src/ui/x/Words.cpp:13:#include "text/Words.h" // "Not a literal"
+src/ui/x/Words.cpp:14:auto a = "Fade"; auto b = "A/B"; auto d = "Pre/Post"; auto g = "dB"; auto o = "Drive"; auto hx = "0x1F"; auto cl = "#ff00ff"; auto c6 = "C0FFEE"; auto pa = "presets/Drum.json"; auto p2 = "a/b/c";
+src/ui/x/Words.cpp:15:{ .presetFolder = "Drum Sampler" }; auto dg = "ab12"; BackgroundJobs jobs { "Phazite loads", 1 }; auto t = std::make_unique<BackgroundJobs> ("Phazite reads", 1); if (data.containsKey ("LoopStart")) {} auto saveKey = "Saved Thing"; const char* columnKeys[] = { "First Column",
+src/ui/x/Words.cpp:16:    "Second Column" };
+src/ui/x/Log1.cpp:1:DBG ("Opened " << name
+src/ui/x/Log2.cpp:1:auto after = "Some Words";
+src/text/Words.cpp:1:#include <model/a/Fixture.h>
+src/text/Words.cpp:2:#include <PhaziteText/lists.h>
+src/text/Words.cpp:3:#include <vector>
+src/ui/x/Views.cpp:1:auto a = juce::String (name.data(), name.size()); auto b = juce::String (info->choices[i].data());
+src/ui/x/Views.cpp:2:auto c = juce::String (get (x).choices[f (y)].data(), (size_t) n); auto d = juce::String::fromUTF8 (v.data(), n);
+src/ui/x/Views.cpp:3:auto e = juce::String (v); auto g = juce::String (v.data() + 1, n); auto h = toString (v); // juce::String (v.data())
+src/ui/x/Views.cpp:4:const juce::String n (name.data(), name.size()); juce::String m { w.data(), w.size() }; return { info->name.data(), info->name.size() };
+src/ui/x/Views.cpp:5:std::span<const int> sp { p.data(), q.size() }; auto ok = juce::String::fromUTF8 (z.data(), (int) z.size());
 src/devices/Flat.h:1:// a file outside an area's folder
 src/engine/x/Eng.h:1:#include "devices/x/Dsp.h"
 src/engine/x/Eng.h:2:#include <tracktion_graph/tracktion_graph.h>
@@ -1120,6 +1349,7 @@ target_sources(fixture PRIVATE
     src/app/Fixture.cpp src/app/MainWindow.h src/gallery/Fixture.cpp src/Fixture.cpp src/ui/theme/Look.cpp
     src/devices/x/Dsp.h src/devices/x/Dsp.cpp src/devices/Flat.h
     src/engine/x/Eng.h src/engine/x/Eng.cpp src/engine/Flat.cpp src/sandbox/x/Shm.h src/host/x/Host.cpp
+    src/text/Words.h src/ui/x/Words.cpp src/text/Words.cpp src/ui/x/Log1.cpp src/ui/x/Log2.cpp src/ui/x/Views.cpp
     src/ui/fixture.cpp # src/ui/Commented.cpp
     "a # inside quotes" src/ui/Gone.cpp)
 target_sources(fixture_tests PRIVATE tests/Fixture.cpp tests/TestHelpers.h) # tools/ needs no listing
@@ -1128,7 +1358,7 @@ CMAKE
 
 fixture_expectations() {
     cat <<'EXPECT'
-@expect upward-includes 14
+@expect upward-includes 17
 @expect model-window-includes 3
 @expect model-window-references 5
 @expect model-undo-steps 3
@@ -1143,6 +1373,8 @@ fixture_expectations() {
 @expect ui-design-literals 15
 @expect immer-outside-model 3
 @expect juce-undo 1
+@expect user-text 21
+@expect utf8-views 6
 @expect no-layer 1
 EXPECT
 }

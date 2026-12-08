@@ -21,6 +21,9 @@
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/AreaClashes.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-notes.h>
+#include <PhaziteText/units.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -38,6 +41,10 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::notes;
+namespace units = ::phazite::text::units;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // The scales Phazite offers, in the order its menus show them: the names projects save them by and menus show, and the
@@ -1768,7 +1775,7 @@ void changeNoteVelocities (Song& song, const std::vector<NoteRef>& notes, int ch
     if (notes.empty())
         return;
 
-    const UndoStep step (song, "Change Velocity");
+    const UndoStep step (song, words::steps::changeVelocity);
     NotesEdit edit (song);
     changeEach (edit, withoutAliasCopies (song, notes),
                 [change] (NoteValues& note) { note.velocity = juce::jlimit (1, 127, note.velocity + change); });
@@ -2038,9 +2045,9 @@ std::vector<NoteData> legato (std::vector<NoteData> notes, double gapBeats)
 juce::String describeLegato (double gapBeats)
 {
     if (gapBeats < 1.0e-6)
-        return "Legato";
+        return words::commands::note::legato::name;
 
-    return "Legato (" + describeNoteLength (BeatDuration::fromBeats (gapBeats)) + " gap)";
+    return words::commands::note::legato::gap (describeNoteLength (BeatDuration::fromBeats (gapBeats)));
 }
 
 std::vector<NoteData> chop (std::vector<NoteData> notes, double pieceBeats)
@@ -2192,17 +2199,17 @@ juce::String describeNoteLength (BeatDuration length)
             if (const auto whole = juce::roundToInt (count); whole > 0 && std::abs (count - whole) < 1.0e-6)
             {
                 const auto divisor = std::gcd (whole, parts);
-                return juce::String (whole / divisor) + "/" + juce::String (parts / divisor) + " beat";
+                return units::beats::fraction (whole / divisor, parts / divisor);
             }
         }
 
-        return trimmed (beats, 3) + " beat";
+        return units::beats::partOfOne (trimmed (beats, 3));
     }
 
     if (const auto whole = roundToNearestInt (beats); std::abs (beats - whole) < 1.0e-6)
-        return juce::String (whole) + (whole == 1 ? " beat" : " beats");
+        return units::beats::whole (whole);
 
-    return trimmed (beats, 2) + " beats";
+    return units::beats::decimal (trimmed (beats, 2));
 }
 
 //==============================================================================
@@ -2334,7 +2341,7 @@ void setTrackKeys (Song& song, const std::vector<TrackID>& tracks, const std::op
 
 void chooseTrackKey (Song& song, TrackID track, const std::optional<Key>& key)
 {
-    const UndoStep step (song, key.has_value() ? "Set Key" : "Turn Key Off");
+    const UndoStep step (song, key.has_value() ? words::steps::setKey : words::steps::turnKeyOff);
     setTrackKey (song, track, key);
 }
 
@@ -2558,8 +2565,8 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
     struct Simple
     {
         const char* id;
-        const char* name;
-        const char* description;
+        text::Text name;
+        text::Text description;
         juce::StringArray synonyms;
         std::function<void (Song&, const std::vector<NoteRef>&)> action;
     };
@@ -2567,41 +2574,29 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
     const auto gridStep = [getGridStepInBeats] { return BeatDuration::fromBeats (getGridStepInBeats()); };
 
     for (auto& simple :
-         { Simple { "note.transposeUp",
-                    "Transpose Up",
-                    "Moves the selected notes up a semitone.",
-                    { "pitch up", "semitone", "raise" },
+         { Simple { "note.transposeUp", words::commands::note::transposeUp::name, words::commands::note::transposeUp::description,
+                    phazite::splitSynonyms (words::commands::note::transposeUp::synonyms),
                     [] (Song& song, const std::vector<NoteRef>& notes) { transposeNotes (song, notes, 1); } },
-           Simple { "note.transposeDown",
-                    "Transpose Down",
-                    "Moves the selected notes down a semitone.",
-                    { "pitch down", "semitone", "lower" },
+           Simple { "note.transposeDown", words::commands::note::transposeDown::name, words::commands::note::transposeDown::description,
+                    phazite::splitSynonyms (words::commands::note::transposeDown::synonyms),
                     [] (Song& song, const std::vector<NoteRef>& notes) { transposeNotes (song, notes, -1); } },
-           Simple { "note.octaveUp",
-                    "Octave Up",
-                    "Moves the selected notes up an octave.",
-                    { "transpose", "pitch up", "raise" },
+           Simple { "note.octaveUp", words::commands::note::octaveUp::name, words::commands::note::octaveUp::description,
+                    phazite::splitSynonyms (words::commands::note::octaveUp::synonyms),
                     [] (Song& song, const std::vector<NoteRef>& notes) { transposeNotes (song, notes, 12); } },
-           Simple { "note.octaveDown",
-                    "Octave Down",
-                    "Moves the selected notes down an octave.",
-                    { "transpose", "pitch down", "lower" },
+           Simple { "note.octaveDown", words::commands::note::octaveDown::name, words::commands::note::octaveDown::description,
+                    phazite::splitSynonyms (words::commands::note::octaveDown::synonyms),
                     [] (Song& song, const std::vector<NoteRef>& notes) { transposeNotes (song, notes, -12); } },
-           Simple { "note.lengthen",
-                    "Lengthen Notes",
-                    "Makes the selected notes a step of the grid longer.",
-                    { "longer", "extend", "length" },
+           Simple { "note.lengthen", words::commands::note::lengthen::name, words::commands::note::lengthen::description,
+                    phazite::splitSynonyms (words::commands::note::lengthen::synonyms),
                     [gridStep] (Song& song, const std::vector<NoteRef>& notes) { changeNoteLengths (song, notes, gridStep()); } },
-           Simple { "note.shorten",
-                    "Shorten Notes",
-                    "Makes the selected notes a step of the grid shorter.",
-                    { "shorter", "length" },
+           Simple { "note.shorten", words::commands::note::shorten::name, words::commands::note::shorten::description,
+                    phazite::splitSynonyms (words::commands::note::shorten::synonyms),
                     [gridStep] (Song& song, const std::vector<NoteRef>& notes)
                     { changeNoteLengths (song, notes, BeatDuration() - gridStep()); } } })
     {
         registry.add ({ .id = simple.id,
                         .name = simple.name,
-                        .category = "Note",
+                        .category = categories::note,
                         .description = simple.description,
                         .synonyms = simple.synonyms,
                         .perform = withSong (selection, [&selection, action = simple.action] (Song& song)
@@ -2616,10 +2611,10 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
     const auto legatoGap = [getLegatoGapBeats] { return getLegatoGapBeats != nullptr ? std::max (0.0, getLegatoGapBeats()) : 0.0; };
 
     registry.add ({ .id = "note.legato",
-                    .name = "Legato",
-                    .category = "Note",
-                    .description = "Makes each selected note last until the next one starts, less the gap Legato... was given last.",
-                    .synonyms = { "connect", "glue", "smooth", "length" },
+                    .name = words::commands::note::legato::name,
+                    .category = categories::note,
+                    .description = words::commands::note::legato::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::note::legato::synonyms),
                     .perform =
                         [&selection, legatoGap]
                     {
@@ -2633,12 +2628,10 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
 
     // Slide and portamento notes, as FL Studio has them.
     registry.add ({ .id = "note.slide",
-                    .name = "Slide Note",
-                    .category = "Note",
-                    .description = "Makes the selected notes slide notes, which play nothing themselves but glide the notes sounding as "
-                                   "they start to their pitch over their length, as an 808 glides; or plain notes again. Phazite's own "
-                                   "instruments play them.",
-                    .synonyms = { "glide", "808", "pitch slide", "bend" },
+                    .name = words::commands::note::slide::name,
+                    .category = categories::note,
+                    .description = words::commands::note::slide::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::note::slide::synonyms),
                     .perform = withSong (selection, [&selection] (Song& song) { toggleNotesSlide (song, getSelectedNotes (selection)); }),
                     .isEnabled = [&selection] { return hasSelectedNotes (selection); },
                     .undoTarget = undoTarget,
@@ -2648,11 +2641,10 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
 
     registry.add (
         { .id = "note.portamento",
-          .name = "Portamento",
-          .category = "Note",
-          .description = "Makes the selected notes glide in from the note played before each, or start on their own pitch "
-                         "again. Phazite's own instruments play the glide, over their Glide time.",
-          .synonyms = { "porta", "glide", "legato", "slide in" },
+          .name = words::commands::note::portamento::name,
+          .category = categories::note,
+          .description = words::commands::note::portamento::description,
+          .synonyms = phazite::splitSynonyms (words::commands::note::portamento::synonyms),
           .perform = withSong (selection, [&selection] (Song& song) { toggleNotesPortamento (song, getSelectedNotes (selection)); }),
           .isEnabled = [&selection] { return hasSelectedNotes (selection); },
           .undoTarget = undoTarget,
@@ -2661,10 +2653,10 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
           .keyPriority = Command::notePriority });
 
     registry.add ({ .id = "note.chop",
-                    .name = "Chop",
-                    .category = "Note",
-                    .description = "Cuts the selected notes into pieces a step of the grid long.",
-                    .synonyms = { "slice", "cut", "split", "stutter" },
+                    .name = words::commands::note::chop::name,
+                    .category = categories::note,
+                    .description = words::commands::note::chop::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::note::chop::synonyms),
                     .perform =
                         [&selection, getGridStepInBeats]
                     {

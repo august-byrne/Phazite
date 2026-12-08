@@ -1,0 +1,14 @@
+{
+  "renders_note": "Why a render doesn't start: {{names}} lists what is still loading, the count how many.",
+  "renders": {
+    "pluginsLoading_one": "{{names}} is still loading. Render again once the project's plug-ins have loaded.",
+    "pluginsLoading_other": "{{names}} are still loading. Render again once the project's plug-ins have loaded.",
+    "instrumentsLoading_one": "{{names}} is still loading. Render again once the project's instruments have loaded.",
+    "instrumentsLoading_other": "{{names}} are still loading. Render again once the project's instruments have loaded."
+  },
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "record": "Record",
+    "recordAutomation": "Record Automation"
+  }
+}

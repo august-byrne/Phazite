@@ -1,0 +1,93 @@
+{
+  "name": "Sampler",
+  "parameters": {
+    "mode": "Mode",
+    "root": "Root",
+    "transpose": "Transpose",
+    "fine": "Fine",
+    "start": "Start",
+    "startRandom": "Start Random",
+    "end": "End",
+    "reverse": "Reverse",
+    "loopOn": "Loop On",
+    "loopStart": "Loop Start",
+    "loopEnd": "Loop End",
+    "loopCrossfade": "Crossfade",
+    "playback": "Playback",
+    "fadeIn": "Fade In",
+    "fadeOut": "Fade Out",
+    "sliceBy": "Slice By",
+    "sensitivity": "Sensitivity",
+    "sliceDivision": "Division",
+    "sliceCount": "Slices",
+    "playThrough": "Play Through",
+    "choke": "Choke",
+    "attack": "Attack",
+    "decay": "Decay",
+    "sustain": "Sustain",
+    "release": "Release",
+    "attackCurve": "Attack Curve",
+    "decayCurve": "Decay Curve",
+    "releaseCurve": "Release Curve",
+    "keyTime": "Key Time",
+    "filterOn": "Filter On",
+    "filterType": "Filter Type",
+    "cutoff": "Cutoff",
+    "resonance": "Resonance",
+    "filterSlope": "Filter Slope",
+    "keyTracking": "Key Tracking",
+    "filterVelocity": "Filter Velocity",
+    "filterEnvelope": "Filter Envelope",
+    "filterEnvelopeOn": "Filter Envelope On",
+    "filterAttack": "Filter Attack",
+    "filterDecay": "Filter Decay",
+    "filterSustain": "Filter Sustain",
+    "filterRelease": "Filter Release",
+    "filterAttackCurve": "Filter Attack Curve",
+    "filterDecayCurve": "Filter Decay Curve",
+    "filterReleaseCurve": "Filter Release Curve",
+    "lfoOn": "LFO On",
+    "lfoShape": "LFO Shape",
+    "lfoTarget": "LFO Target",
+    "lfoRate": "LFO Rate",
+    "lfoDepth": "LFO Depth",
+    "voiceMode": "Voices",
+    "glide": "Glide",
+    "bendRange": "Bend Range",
+    "velocity": "Velocity",
+    "level": "Level"
+  },
+  "modes": {
+    "classic": "Classic",
+    "oneShot": "One-Shot",
+    "slice": "Slice",
+    "instrument": "Instrument"
+  },
+  "sliceMethods": {
+    "transients": "Transients",
+    "beats": "Beats",
+    "equal": "Equal",
+    "manual": "Manual"
+  },
+  "playbacks": {
+    "trigger": "Trigger",
+    "gate": "Gate"
+  },
+  "lfoShapes": {
+    "sine": "Sine",
+    "triangle": "Triangle",
+    "sawUp": "Saw Up",
+    "sawDown": "Saw Down",
+    "square": "Square",
+    "random": "Random"
+  },
+  "lfoTargets": {
+    "pitch": "Pitch",
+    "cutoff": "Cutoff",
+    "level": "Level"
+  },
+  "voiceModes": {
+    "poly": "Poly",
+    "mono": "Mono"
+  }
+}

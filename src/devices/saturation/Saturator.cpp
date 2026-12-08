@@ -4,6 +4,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-saturator.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -12,7 +13,11 @@ namespace phazite::devices
 {
 namespace
 {
-    constexpr std::string_view shapes[] = { "Soft", "Tape", "Tube", "Hard", "Fold", "Crush" };
+    namespace words = ::phazite::text::devices::saturator;
+
+    constexpr std::string_view shapes[] = { words::shapes::soft, words::shapes::tape, words::shapes::tube,
+                                            words::shapes::hard, words::shapes::fold, words::shapes::crush };
+    constexpr std::string_view shapeIDs[] = { "Soft", "Tape", "Tube", "Hard", "Fold", "Crush" }; // the names saved in projects
     constexpr std::string_view qualities[] = { "2x", "4x", "8x" };
 
     constexpr float lowestFrom = 20.0f, highestTo = 20000.0f; // From's lowest and To's highest: no edge there
@@ -20,24 +25,41 @@ namespace
     // The IDs are saved in projects.
     constexpr auto parameters = makeParameterTable<Saturator::numParameters> ({
         { Saturator::drive,
-          { .id = "drive", .name = "Drive", .minimum = -24.0f, .maximum = 36.0f, .defaultValue = 6.0f, .unit = Unit::decibels } },
+          { .id = "drive",
+            .name = words::parameters::drive,
+            .minimum = -24.0f,
+            .maximum = 36.0f,
+            .defaultValue = 6.0f,
+            .unit = Unit::decibels } },
         { Saturator::shape,
           { .id = "shape",
-            .name = "Shape",
+            .name = words::parameters::shape,
             .maximum = (float) std::size (shapes) - 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::choice,
-            .choices = shapes } },
-        { Saturator::colour, { .id = "colour", .name = "Colour", .defaultValue = 0.0f, .unit = Unit::percent } },
+            .choices = shapes,
+            .choiceIDs = shapeIDs } },
+        { Saturator::colour, { .id = "colour", .name = words::parameters::colour, .defaultValue = 0.0f, .unit = Unit::percent } },
         { Saturator::tone,
-          { .id = "tone", .name = "Tone", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent } },
+          { .id = "tone",
+            .name = words::parameters::tone,
+            .minimum = -1.0f,
+            .maximum = 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::percent } },
         { Saturator::output,
-          { .id = "output", .name = "Output", .minimum = -24.0f, .maximum = 12.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
-        { Saturator::autoGain, { .id = "autoGain", .name = "Auto Gain", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
-        { Saturator::band, { .id = "band", .name = "Band", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+          { .id = "output",
+            .name = words::parameters::output,
+            .minimum = -24.0f,
+            .maximum = 12.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::decibels } },
+        { Saturator::autoGain,
+          { .id = "autoGain", .name = words::parameters::autoGain, .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Saturator::band, { .id = "band", .name = words::parameters::band, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
         { Saturator::bandLow,
           { .id = "bandLow",
-            .name = "From",
+            .name = words::parameters::bandLow,
             .minimum = lowestFrom,
             .maximum = 10000.0f,
             .defaultValue = 3000.0f,
@@ -45,21 +67,22 @@ namespace
             .scale = Scale::logarithmic } },
         { Saturator::bandHigh,
           { .id = "bandHigh",
-            .name = "To",
+            .name = words::parameters::bandHigh,
             .minimum = 200.0f,
             .maximum = highestTo,
             .defaultValue = highestTo,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic,
-            .help = "it plays an octave above From at least, whatever it is set to" } },
+            .help = words::help::bandHigh } },
         { Saturator::quality,
           { .id = "quality",
-            .name = "Quality",
+            .name = words::parameters::quality,
             .maximum = (float) std::size (qualities) - 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::choice,
-            .choices = qualities } },
-        { Saturator::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+            .choices = qualities,
+            .choiceIDs = qualities } },
+        { Saturator::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 1.0f, .unit = Unit::percent } },
     });
 
     constexpr double glideSeconds = 0.01;       // each of a glide's two steps (the drive, Auto Gain, the colour, the output, the
@@ -167,7 +190,8 @@ namespace
 } // namespace
 
 const DeviceInfo Saturator::info { .typeID = typeID,
-                                   .name = "Saturator",
+                                   .presetFolder = "Saturator",
+                                   .name = words::name,
                                    .kind = DeviceKind::effect,
                                    .family = DeviceFamily::drive,
                                    .parameters = parameters,

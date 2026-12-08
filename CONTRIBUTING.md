@@ -74,6 +74,7 @@ The code is layered so that the UI can change without touching the rules of edit
 - **The UI decides nothing about the project:** it runs a command or calls a model function, and every change to a project is one named undo step.
 - **Every user action is a command**, with a stable id such as `edit.undo`, a name and a description; default shortcuts go in the keymaps in `resources/keymaps/`, not in code.
 - **Colors, sizes and fonts come from the design tokens**, never literals: the tokens are data in `resources/design/`, which the build makes into C++ for `src/ui/theme/DesignTokens.h`, and [docs/designer-guide.md](docs/designer-guide.md) says how to change them and see them in the gallery (`PhaziteGallery`).
+- **The text a user reads is in the strings table**, never a literal in C++ ("Adding text", below).
 - **Whatever listens to a song listens to its values** (`SongValues::Listener`), never to one of its elements.
 
 `sh tools/check-architecture.sh` counts what these rules forbid and compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0 (`ui-design-literals` among them: the UI writes no colour, font size or corner radius as a literal, but takes each from the design tokens); CI and the pre-commit hook run it. Every count must equal its budget: when your change removes matches, run it with `--update` and commit the new budget with the change; when it adds matches, change the code instead.
@@ -88,6 +89,41 @@ The audio thread is the audio callback and everything it calls: Phazite's engine
 - do file or network I/O, log, throw exceptions or run unbounded loops.
 
 Threads share data only through lock-free FIFOs and `std::atomic` values. Phazite's own devices follow these rules, and plug-ins play in helper processes, so that one that breaks them holds up only its own sound. After a change that touches playback, run the real-time audit (`phazite_tests --test-suite=realtime-audit`), which counts allocations on the audio thread; [docs/realtime-audit.md](docs/realtime-audit.md) lists what is known.
+
+### Adding text
+
+Every text a user reads (a label, a title, a tooltip, a menu item, a message, a command's name, description and
+synonyms, an undo step's name, a device's, a parameter's or a choice's name, a unit's word) is in the strings table,
+`resources/strings/en/<area>.json`, never a literal in C++ (the text not moved there yet, roadmap A4, is what
+`sh tools/check-architecture.sh --list user-text` lists). [resources/strings/README.md](resources/strings/README.md)
+gives the format (i18next's JSON: nested keys in camelCase, `{{name}}` for a part, `_one` and `_other` for a plural,
+`_note` for a note to the writer) and what the build refuses; [src/text/README.md](src/text/README.md) how the code reads
+it. To add one:
+
+1. Put it in the area of the folder that shows it, with a note where its use isn't plain from the words:
+   `"couldntMakeFolder": "Phazite couldn't make the folder {{path}}."`. A sentence is one text, whole, with its parts
+   where the sentence puts them, never pieces joined by `+`; a count is a plural, the verb agreeing in each form; a list
+   is `text::joinList()`.
+2. Include the area's header and name the area at the top of the file's namespace, `words` for the file's own area:
+
+   ```cpp
+   #include <PhaziteText/model-project.h>
+
+   namespace words = ::phazite::text::model::project;
+
+   reportProblem (context, words::couldntMakeFolder (folder.getFullPathName()));
+   ```
+
+   A plain text converts to a `juce::String` where one is taken, and is a `std::string_view` in a `constexpr` table; a
+   text with parts is a function of them, by name; a plural a function of its count first.
+
+What stays a literal: names saved in files (`Schema.h`, a choice saved by its name, a factory item's name in a project),
+IDs (commands', parameters', devices', components'), settings' keys, file names and extensions, protocol words, thread
+names, logs and assertions, and the tests' own strings (a test that finds a control by its title writes the title, so
+that a changed text shows). A word that is shown and saved is two things: a text where it shows, and a literal beside it
+where it is saved (`.choices` and `.choiceIDs`), which `tests/SavedNamesTests.cpp` pins. `sh tools/check-architecture.sh
+--list user-text` lists the literals the rule takes for user text; one that isn't and that no form of the rule covers
+says so: `// not user text: <why>`.
 
 ### Code style
 

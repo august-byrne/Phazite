@@ -14,6 +14,8 @@
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/PlaybackSession.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-transport.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -23,6 +25,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::transport;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // One octave, so that a tempo and its double don't both fit.
@@ -275,7 +280,7 @@ ClipID capture (Song& song, Selection* selection)
     if (! track.isValid() || session == nullptr)
         return {};
 
-    const UndoStep step (song, "Capture");
+    const UndoStep step (song, words::steps::capture);
     const bool playing = isSongPlaying (song);
     const bool songWasEmpty = getSongEnd (song) <= BeatPosition();
     std::vector<CapturedControl> controls;
@@ -462,13 +467,12 @@ std::optional<double> detectTempo (const std::vector<double>& noteStartSeconds)
 
 void addCaptureCommands (CommandRegistry& registry, Selection& selection)
 {
-    registry.add (
-        { .id = "transport.capture",
-          .name = "Capture",
-          .category = "Transport",
-          .description = "Turns what you played in the last 30 seconds, recording or not, into a clip on the track live MIDI plays.",
-          .synonyms = { "capture midi", "retrospective record", "keep what I played", "flashback", "recover notes" },
-          .perform = withSong (selection, [&selection] (Song& song) { capture (song, &selection); }),
-          .isEnabled = ifSong (selection, canCapture) });
+    registry.add ({ .id = "transport.capture",
+                    .name = words::commands::transport::capture::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::capture::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::capture::synonyms),
+                    .perform = withSong (selection, [&selection] (Song& song) { capture (song, &selection); }),
+                    .isEnabled = ifSong (selection, canCapture) });
 }
 } // namespace phazite

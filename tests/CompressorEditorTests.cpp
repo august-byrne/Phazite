@@ -343,7 +343,7 @@ TEST_CASE ("The compressor's editor lights its curve up to the level it hears, a
     CHECK (editor.getShownReduction() == doctest::Approx (getDefaultReduction (-6.0f) - 0.5f).epsilon (0.01));
 
     // Its curve lifting what is quiet: a quiet level comes out louder, and the meter says how far.
-    REQUIRE (curve.applyShape ("Lift under -30 dB"));
+    REQUIRE (curve.applyShape ("lift30"));
     std::vector<float> values;
 
     for (const auto& parameter : Compressor::info.parameters)
@@ -799,19 +799,19 @@ TEST_CASE ("The compressor's curve by numbers: its corner reads a point and its 
     CHECK (curve.getReadout() == juce::String ("In -18.0 dB, Out -18.0 dB\n4.0:1"));
 
     // Ratios: a line that expands, a limit, a gate; and one that lifts quiet levels, 2:1 as it rises.
-    REQUIRE (curve.applyShape ("Lift under -30 dB")); // from -60 dB in, -45 out, to -30 dB both
+    REQUIRE (curve.applyShape ("lift30")); // from -60 dB in, -45 out, to -30 dB both
     editor.refresh();
     CHECK (curve.describeRatio (0) == juce::String ("2.0:1"));
-    REQUIRE (curve.applyShape ("Expand under -24 dB")); // from -42 dB in, silence out, to -24 dB both
+    REQUIRE (curve.applyShape ("expand24")); // from -42 dB in, silence out, to -24 dB both
     editor.refresh();
     CHECK (curve.describeRatio (1) == juce::String ("1:2.0"));
-    REQUIRE (curve.applyShape ("Limit at 0 dB"));
+    REQUIRE (curve.applyShape ("limitAt0"));
     editor.refresh();
     CHECK (curve.describeRatio (1) == juce::String ("Limit"));
-    REQUIRE (curve.applyShape ("Gate under -40 dB"));
+    REQUIRE (curve.applyShape ("gate40"));
     editor.refresh();
     CHECK (curve.describeRatio (1) == juce::String ("Gate"));
-    REQUIRE (curve.applyShape ("Compress 4:1 over -18 dB"));
+    REQUIRE (curve.applyShape ("compress4To1"));
     editor.refresh();
 
     // Type Values...: "in, out" in decibels, exactly, one undo step named as a drag's; the curve's end its level out alone.
@@ -898,11 +898,11 @@ TEST_CASE ("The compressor's curve reads its bottom as the compressor plays it, 
     }
 
     // A gate's floor, along the bottom: silence, at its corner and where the floor ends.
-    REQUIRE (curve.applyShape ("Gate under -40 dB"));
+    REQUIRE (curve.applyShape ("gate40"));
     editor.refresh();
     CHECK (out (0) == juce::String ("silence"));
     CHECK (out (1) == juce::String ("silence"));
-    REQUIRE (curve.applyShape ("Compress 4:1 over -18 dB"));
+    REQUIRE (curve.applyShape ("compress4To1"));
     editor.refresh();
 
     // Typed at the point between: -60 is -60 dB, played as a level; -59.9 is -59.9 dB; silence is silence.

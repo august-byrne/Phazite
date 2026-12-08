@@ -1,0 +1,16 @@
+{
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "removeModulation": "Remove Modulation",
+    "turnModulatorOn": "Turn Modulator On",
+    "turnModulatorOff": "Turn Modulator Off",
+    "renameMacro": "Rename Macro",
+    "changeStep": "Change Step",
+    "changeModulation": "Change Modulation",
+    "modulate": "Modulate {{parameter}}",
+    "addModulator": "Add {{modulator}}",
+    "removeModulator": "Remove {{modulator}}",
+    "changeParameter": "Change {{parameter}}",
+    "changeModulator": "Change {{modulator}}"
+  }
+}

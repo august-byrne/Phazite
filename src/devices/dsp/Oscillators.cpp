@@ -20,6 +20,7 @@ const BandLimitedWaves& getBandLimitedWaves()
                 triangle[(size_t) h - 1] = { (float) (8.0 / (pi * pi * h * h)), 0.0f };
         }
 
+        // not user text: the waves' own names, which nothing shows
         return BandLimitedWaves { Wavetable::forOscillator ("Saw", saw), Wavetable::forOscillator ("Triangle", triangle) };
     }();
 

@@ -6,6 +6,7 @@
 #include "devices/dsp/NoteValues.h"
 #include "devices/dsp/SyncedLfo.h"
 #include "devices/motion/Motion.h"
+#include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 
 namespace phazite::ui
@@ -145,7 +146,7 @@ juce::String SweepPicture::getRateText() const
     {
         const auto index = devices::choice<int> (values, Motion::division, (int) std::size (devices::dsp::noteValueNames));
         const auto name = devices::dsp::noteValueNames[(size_t) index];
-        return juce::String (name.data(), name.size());
+        return phazite::toString (name);
     }
 
     return juce::String (values[Motion::rate], 2) + " Hz";

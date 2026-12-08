@@ -24,9 +24,10 @@ enum class Tool
 inline constexpr Tool allTools[] = { Tool::smart, Tool::draw,  Tool::paint,  Tool::slice, Tool::slip,
                                      Tool::mute,  Tool::erase, Tool::select, Tool::zoom };
 
-juce::String getToolName (Tool);      // "Draw", for menus and buttons
-juce::String getToolCommandID (Tool); // "tool.draw"
-juce::String describeTool (Tool);     // what it does, for the hint bar
+juce::String getToolName (Tool);        // "Draw", for menus and buttons
+juce::String getToolCommandName (Tool); // "Draw Tool", its command's
+juce::String getToolCommandID (Tool);   // "tool.draw"
+juce::String describeTool (Tool);       // what it does, for the hint bar
 
 //==============================================================================
 enum class ClipZone

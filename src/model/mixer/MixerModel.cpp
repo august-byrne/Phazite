@@ -24,12 +24,15 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-mixer.h>
 #include <algorithm>
 #include <optional>
 #include <vector>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::mixer;
+
 namespace
 {
     // A track of the playlist's (a track, a folder or a return); and one with sound of its own (not a folder).
@@ -475,7 +478,7 @@ void moveEffect (ProjectContext& context, DeviceID id, int places)
 
         if (target >= first && target < (int) devices.size() && id != getChainInstrument (*song, chain))
         {
-            const UndoStep step (*song, "Move Device");
+            const UndoStep step (*song, words::steps::moveDevice);
             moveInChain (*song, id, target);
         }
 
@@ -505,7 +508,7 @@ void replaceEffect (ProjectContext& context, DeviceID id, const DeviceType& type
     if (song == nullptr || type.isInstrument || ! holdsDevice (*song, id) || isInstrument (*song, id))
         return;
 
-    const UndoStep step (*song, "Replace " + getDeviceName (*song, id) + " with " + type.name);
+    const UndoStep step (*song, words::steps::replaceDevice (getDeviceName (*song, id), type.name));
     auto replacement = makeDevice (*song, type);
     const auto indexOf = [] (const std::vector<DeviceID>& devices, DeviceID device)
     { return (int) std::distance (devices.begin(), std::find (devices.begin(), devices.end(), device)); };
@@ -717,7 +720,7 @@ std::vector<OutputChoice> getOutputChoices (const ProjectContext& context, Track
 
     using Kind = OutputChoice::Kind;
     const auto current = getOutput (*song, id);
-    choices.push_back ({ {}, "Master", Kind::master, ! current.isValid() });
+    choices.push_back ({ {}, juce::String (words::outputs::master), Kind::master, ! current.isValid() });
 
     // The buses, in the playlist's order: not the channel itself, nor a folder inside it (a return is in none); then, under
     // them, every track but itself. Each greyed where its sound would come back to the channel (Mixer.h: getWhyNotOutput()):
@@ -752,7 +755,7 @@ void setOutput (ProjectContext& context, TrackID id, TrackID output)
     if (isBusOutput && isInFolder (*song, output, id))
         return;
 
-    const UndoStep step (*song, "Change Output");
+    const UndoStep step (*song, words::steps::changeOutput);
 
     // A return, or any channel into a track: its saved output, where it is.
     if (isReturnTrack (*song, id) || (output.isValid() && ! isBusOutput))

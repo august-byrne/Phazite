@@ -5,6 +5,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-equalizer.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -15,19 +16,33 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::equalizer;
+
     using BandType = Equalizer::BandType;
 
-    constexpr std::string_view bandTypes[] = { "Low Cut", "Low Shelf", "Bell", "Notch", "High Shelf", "High Cut" };
-    constexpr std::string_view slopes[] = { "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct" };
-    constexpr std::string_view placements[] = { "Stereo", "Mid", "Side", "Left", "Right" };
-    constexpr std::string_view phases[] = { "Minimum", "Linear" };
+    constexpr std::string_view bandTypes[] = { words::bandTypes::lowCut, words::bandTypes::lowShelf,  words::bandTypes::bell,
+                                               words::bandTypes::notch,  words::bandTypes::highShelf, words::bandTypes::highCut };
+    constexpr std::string_view bandTypeIDs[] = {
+        "Low Cut", "Low Shelf", "Bell", "Notch", "High Shelf", "High Cut"
+    }; // the names saved in projects
+    constexpr std::string_view slopes[] = { words::slopes::dbOct12, words::slopes::dbOct24, words::slopes::dbOct36,
+                                            words::slopes::dbOct48 };
+    constexpr std::string_view slopeIDs[] = { "12 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct" }; // the names saved in projects
+    constexpr std::string_view placements[] = { words::placements::stereo, words::placements::mid, words::placements::side,
+                                                words::placements::left, words::placements::right };
+    constexpr std::string_view placementIDs[] = { "Stereo", "Mid", "Side", "Left", "Right" }; // the names saved in projects
+    constexpr std::string_view phases[] = { words::phases::minimum, words::phases::linear };
+    constexpr std::string_view phaseIDs[] = { "Minimum", "Linear" }; // the names saved in projects
 
-    // Each field of a band, after its number from 1: saved in projects ("band1On") and shown ("Band 1 On").
-    constexpr std::string_view fields[] = { "On", "Type", "Frequency", "Gain", "Q", "Slope", "Placement", "Dynamic", "Threshold" };
-    static_assert (std::size (fields) == Equalizer::fieldsPerBand);
+    // Each field of a band, after its number from 1: its ID, saved in projects ("band1On"), and its name, shown ("Band 1 On").
+    constexpr std::string_view fieldIDs[] = { "On", "Type", "Frequency", "Gain", "Q", "Slope", "Placement", "Dynamic", "Threshold" };
+    constexpr std::string_view fieldNames[] = { words::fields::on,        words::fields::type,    words::fields::frequency,
+                                                words::fields::gain,      words::fields::q,       words::fields::slope,
+                                                words::fields::placement, words::fields::dynamic, words::fields::threshold };
+    static_assert (std::size (fieldIDs) == Equalizer::fieldsPerBand && std::size (fieldNames) == Equalizer::fieldsPerBand);
 
-    constexpr auto ids = makePartTexts<Equalizer::numBands> ("band", 1, "", fields);
-    constexpr auto names = makePartTexts<Equalizer::numBands> ("Band ", 1, " ", fields);
+    constexpr auto ids = makePartTexts<Equalizer::numBands> ("band", 1, "", fieldIDs);
+    constexpr auto names = makePartNames<Equalizer::numBands> (words::bandField_text, 1, fieldNames);
 
     // A new EQ: cuts off at the ends of the range, and the other bands flat across it.
     struct BandDefaults
@@ -58,32 +73,45 @@ namespace
             };
 
             set (Equalizer::on, { .defaultValue = d.on ? 1.0f : 0.0f, .unit = Unit::toggle });
-            set (Equalizer::type,
-                 { .minimum = 0.0f, .maximum = 5.0f, .defaultValue = (float) d.type, .unit = Unit::choice, .choices = bandTypes });
+            set (Equalizer::type, { .minimum = 0.0f,
+                                    .maximum = 5.0f,
+                                    .defaultValue = (float) d.type,
+                                    .unit = Unit::choice,
+                                    .choices = bandTypes,
+                                    .choiceIDs = bandTypeIDs });
             set (Equalizer::frequency,
                  { .minimum = 20.0f, .maximum = 20000.0f, .defaultValue = d.frequency, .unit = Unit::hertz, .scale = Scale::logarithmic });
             set (Equalizer::gain, { .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels });
             set (Equalizer::q, { .minimum = 0.1f, .maximum = 18.0f, .defaultValue = d.q, .midpoint = 1.0f });
-            set (Equalizer::slope, { .minimum = 0.0f, .maximum = 3.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = slopes });
+            set (
+                Equalizer::slope,
+                { .minimum = 0.0f, .maximum = 3.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = slopes, .choiceIDs = slopeIDs });
             set (Equalizer::placement, { .minimum = 0.0f,
                                          .maximum = 4.0f,
                                          .defaultValue = (float) Equalizer::Placement::stereo,
                                          .unit = Unit::choice,
-                                         .choices = placements });
+                                         .choices = placements,
+                                         .choiceIDs = placementIDs });
             set (Equalizer::dynamic, { .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels });
             set (Equalizer::threshold, { .minimum = -60.0f, .maximum = 0.0f, .defaultValue = -24.0f, .unit = Unit::decibels });
         }
 
-        made.set (Equalizer::outputParameter,
-                  { .id = "output", .name = "Output", .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels });
+        made.set (Equalizer::outputParameter, { .id = "output",
+                                                .name = words::parameters::output,
+                                                .minimum = -24.0f,
+                                                .maximum = 24.0f,
+                                                .defaultValue = 0.0f,
+                                                .unit = Unit::decibels });
         made.set (Equalizer::phaseParameter, { .id = "phase",
-                                               .name = "Phase",
+                                               .name = words::parameters::phase,
                                                .minimum = 0.0f,
                                                .maximum = 1.0f,
                                                .defaultValue = (float) Equalizer::Phase::minimum,
                                                .unit = Unit::choice,
-                                               .choices = phases });
-        made.set (Equalizer::mixParameter, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent });
+                                               .choices = phases,
+                                               .choiceIDs = phaseIDs });
+        made.set (Equalizer::mixParameter,
+                  { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 1.0f, .unit = Unit::percent });
         return made.make();
     }
 
@@ -172,7 +200,8 @@ namespace
 } // namespace
 
 const DeviceInfo Equalizer::info { .typeID = typeID,
-                                   .name = "EQ",
+                                   .presetFolder = "EQ",
+                                   .name = words::name,
                                    .kind = DeviceKind::effect,
                                    .family = DeviceFamily::tone,
                                    .parameters = parameters };

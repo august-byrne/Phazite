@@ -5,6 +5,7 @@
 #include "GraphDot.h"
 #include "devices/core/Values.h"
 #include "devices/delay/Delay.h"
+#include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <array>
@@ -53,7 +54,7 @@ namespace
     std::unique_ptr<Knob> makeKnob (devices::DeviceParameter shown)
     {
         const auto& parameter = getInfo (shown);
-        auto knob = std::make_unique<Knob> (juce::String (parameter.name.data(), parameter.name.size()), parameter.defaultValue);
+        auto knob = std::make_unique<Knob> (phazite::toString (parameter.name), parameter.defaultValue);
         showAsParameter (*knob, parameter);
         return knob;
     }
@@ -154,7 +155,7 @@ public:
                 const auto index = side == 0 ? Delay::note : Delay::noteRight;
                 const auto& choices = getInfo (index).choices;
                 const auto chosen = devices::choice<int> (parameters[(size_t) index].getValue(), (int) choices.size());
-                text = juce::String (choices[(size_t) chosen].data(), choices[(size_t) chosen].size()) + "  " + text;
+                text = phazite::toString (choices[(size_t) chosen]) + "  " + text;
             }
 
             return text;

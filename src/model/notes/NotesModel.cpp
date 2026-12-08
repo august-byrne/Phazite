@@ -11,6 +11,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-notes.h>
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -18,6 +19,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::notes;
+
 namespace
 {
     // A MIDI clip of the open project's song, or none.
@@ -225,21 +228,21 @@ void nudgeNotes (ProjectContext& context, const std::vector<NoteRef>& refs, Beat
 namespace
 {
 
-    const char* getUndoName (NoteProperty property)
+    text::Text getUndoName (NoteProperty property)
     {
         switch (property)
         {
             case NoteProperty::start:
-                return "Move Notes";
+                return words::steps::moveNotes;
             case NoteProperty::length:
-                return "Change Note Length";
+                return words::steps::changeNoteLength;
             case NoteProperty::pitch:
-                return "Transpose Notes";
+                return words::steps::transposeNotes;
             case NoteProperty::channel:
-                return "Change Channel";
+                return words::steps::changeChannel;
             case NoteProperty::velocity:
             default:
-                return "Change Velocity";
+                return words::steps::changeVelocity;
         }
     }
 
@@ -467,7 +470,7 @@ void VelocityWheel::change (const std::vector<NoteRef>& refs, int change)
     if (impl->trial == nullptr)
     {
         Trial::keepOpenTrial (*song);
-        impl->trial = std::make_unique<Trial> (*song, "Change Velocity", nullptr);
+        impl->trial = std::make_unique<Trial> (*song, words::steps::changeVelocity, nullptr);
         impl->of = song;
     }
 
@@ -477,7 +480,7 @@ void VelocityWheel::change (const std::vector<NoteRef>& refs, int change)
 void VelocityWheel::end()
 {
     if (impl->trial != nullptr)
-        impl->trial->keep ("Change Velocity");
+        impl->trial->keep (words::steps::changeVelocity);
 
     impl->trial = nullptr;
     impl->of = nullptr;
@@ -521,7 +524,7 @@ void deleteAllControlValues (ProjectContext& context, const std::vector<ClipID>&
     if (song == nullptr)
         return;
 
-    const UndoStep step (*song, "Delete " + lane.getShortName());
+    const UndoStep step (*song, words::steps::deleteLane (lane.getShortName()));
     deleteAllControlValues (*song, ids, lane);
 }
 
@@ -545,7 +548,7 @@ void useKeyOnEveryTrack (ProjectContext& context, const std::optional<Key>& key)
     if (song == nullptr)
         return;
 
-    const UndoStep step (*song, "Use This Key on Every Track");
+    const UndoStep step (*song, words::steps::useThisKeyOnEveryTrack);
     setTrackKeys (*song, getTrackIDs (*song), key);
 }
 

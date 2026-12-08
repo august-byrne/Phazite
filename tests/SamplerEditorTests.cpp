@@ -8,6 +8,7 @@
 #include "UiTestHelpers.h"
 #include "devices/sampler/FactorySamples.h"
 #include "devices/sampler/Sampler.h"
+#include "model/base/Utf8.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/DeviceHandle.h"
@@ -75,7 +76,7 @@ TEST_CASE ("The sampler's editor names its sound and has a titled control for ev
         CAPTURE (std::string (parameter.id));
         const auto* control = editor.findControlForTests (parameter.id);
         REQUIRE (control != nullptr);
-        CHECK (control->getTitle() == juce::String (parameter.name.data(), parameter.name.size()));
+        CHECK (control->getTitle() == phazite::toString (parameter.name));
     }
 }
 

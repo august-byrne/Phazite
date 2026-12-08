@@ -12,8 +12,14 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // A component with that ID that shows, depth first, inside within.
@@ -552,27 +558,28 @@ juce::Component* AppShell::findLessonTarget (const juce::String& target)
 //==============================================================================
 void AppShell::addCommands (CommandRegistry& registry)
 {
-    const auto add = [&registry] (const char* id, const char* name, const char* description, juce::StringArray synonyms,
+    const auto add = [&registry] (const char* id, text::Text name, text::Text description, juce::StringArray synonyms,
                                   std::function<void()> perform, std::function<bool()> isEnabled = {})
     {
         registry.add ({ .id = id,
                         .name = name,
-                        .category = "View",
+                        .category = categories::view,
                         .description = description,
                         .synonyms = std::move (synonyms),
                         .perform = std::move (perform),
                         .isEnabled = std::move (isEnabled) });
     };
 
-    add ("view.commandPalette", "Search Commands", "Finds and runs any command by name.", { "palette", "find", "run" },
-         [this] { showCommandPalette(); });
+    add ("view.commandPalette", words::commands::view::commandPalette::name, words::commands::view::commandPalette::description,
+         phazite::splitSynonyms (words::commands::view::commandPalette::synonyms), [this] { showCommandPalette(); });
 
     add (
-        "view.menus", "Open the Menus", "Opens the File menu in the title bar, for the arrow keys to move through the menus.",
-        { "menu bar", "file menu", "alt" }, [this] { titleBar.showMenus(); }, [this] { return titleBar.hasMenus(); });
+        "view.menus", words::commands::view::menus::name, words::commands::view::menus::description,
+        phazite::splitSynonyms (words::commands::view::menus::synonyms), [this] { titleBar.showMenus(); },
+        [this] { return titleBar.hasMenus(); });
 
-    add ("view.searchBrowser", "Search the Browser", "Shows the browser and puts the cursor in its search field.",
-         { "find", "sounds", "samples", "plugins" },
+    add ("view.searchBrowser", words::commands::view::searchBrowser::name, words::commands::view::searchBrowser::description,
+         phazite::splitSynonyms (words::commands::view::searchBrowser::synonyms),
          [this]
          {
              layout.revealBrowser();
@@ -583,84 +590,75 @@ void AppShell::addCommands (CommandRegistry& registry)
 
     // The versions' quick inputs, as the Versions view's branch button, its menus and the status bar's branch open them, and
     // Bounce Each Version, as Save Version's menu shows it.
-    registry.add (
-        { .id = "version.pickBranch",
-          .name = "Switch Branch...",
-          .category = "Versions",
-          .description = "Lists the project's branches to switch to, or creates a new one from the song as it is, named as you type.",
-          .synonyms = { "branch", "checkout", "git checkout", "switch", "idea", "new branch" },
-          .perform = [this] { showBranchPicker (BranchPicker::Mode::pick); },
-          .isEnabled = [this] { return getCurrentBranch (projectContext).has_value(); } });
+    registry.add ({ .id = "version.pickBranch",
+                    .name = words::commands::version::pickBranch::name,
+                    .category = categories::versions,
+                    .description = words::commands::version::pickBranch::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::version::pickBranch::synonyms),
+                    .perform = [this] { showBranchPicker (BranchPicker::Mode::pick); },
+                    .isEnabled = [this] { return getCurrentBranch (projectContext).has_value(); } });
 
     registry.add ({ .id = "version.renameBranch",
-                    .name = "Rename Branch...",
-                    .category = "Versions",
-                    .description = "Names the branch the song is on anew.",
-                    .synonyms = { "branch", "name", "rename", "title" },
+                    .name = words::commands::version::renameBranch::name,
+                    .category = categories::versions,
+                    .description = words::commands::version::renameBranch::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::version::renameBranch::synonyms),
                     .perform = [this] { showBranchPicker (BranchPicker::Mode::rename); },
                     .isEnabled = [this] { return canRenameBranch (projectContext); } });
 
     registry.add ({ .id = "version.mergeBranch",
-                    .name = "Merge Branch...",
-                    .category = "Versions",
-                    .description = "Lists the other branches, to merge one into the branch the song is on: what it changed shows in "
-                                   "the Versions view first, to take into the song whole, as one undo step.",
-                    .synonyms = { "merge", "combine", "join", "pull", "git merge", "branch" },
+                    .name = words::commands::version::mergeBranch::name,
+                    .category = categories::versions,
+                    .description = words::commands::version::mergeBranch::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::version::mergeBranch::synonyms),
                     .perform = [this] { showBranchPicker (BranchPicker::Mode::merge); },
                     .isEnabled = [this] { return canMergeAnyBranch (projectContext); } });
 
     registry.add ({ .id = "version.deleteBranch",
-                    .name = "Delete Branch...",
-                    .category = "Versions",
-                    .description = "Lists the other branches, to delete one, asking first when versions no other branch has, or "
-                                   "changes left on it, would go with it.",
-                    .synonyms = { "remove", "branch", "git branch -d", "clean up", "discard branch" },
+                    .name = words::commands::version::deleteBranch::name,
+                    .category = categories::versions,
+                    .description = words::commands::version::deleteBranch::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::version::deleteBranch::synonyms),
                     .perform = [this] { showBranchPicker (BranchPicker::Mode::remove); },
                     .isEnabled = [this] { return canDeleteAnyBranch (projectContext); } });
 
     registry.add ({ .id = "version.recover",
-                    .name = "Recover Lost Versions...",
-                    .category = "Versions",
-                    .description = "Lists the versions that left every branch in the last 30 days (undone, or on a branch "
-                                   "deleted, with the changes left on it), and those Verify History found, to bring one back "
-                                   "as a branch.",
-                    .synonyms = { "lost", "dangling", "orphaned", "reflog", "find commits", "lost commits", "undelete", "restore branch" },
+                    .name = words::commands::version::recover::name,
+                    .category = categories::versions,
+                    .description = words::commands::version::recover::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::version::recover::synonyms),
                     .perform = [this] { showBranchPicker (BranchPicker::Mode::recover); },
                     .isEnabled = [this] { return canRecoverLostVersions (projectContext); } });
 
     registry.add ({ .id = "version.editMessage",
-                    .name = "Rename Version...",
-                    .category = "Versions",
-                    .description = "Names the version selected in the history anew, and its note: its first line the name, the "
-                                   "lines after it the note. The version itself stays as it is.",
-                    .synonyms = { "edit commit message", "rename commit", "reword", "amend", "name", "note", "label", "tag" },
+                    .name = words::commands::version::editMessage::name,
+                    .category = categories::versions,
+                    .description = words::commands::version::editMessage::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::version::editMessage::synonyms),
                     .perform = [this] { showBranchPicker (BranchPicker::Mode::message); },
                     .isEnabled = [this] { return canEditSelectedMessage (projectContext); } });
 
     registry.add ({ .id = "version.bounceEach",
-                    .name = "Bounce Each Version",
-                    .category = "Versions",
-                    .description = "Bounces the song to audio as each version is saved, so that it can be played later against the "
-                                   "song.",
-                    .synonyms = { "bounce", "render", "audio", "with a bounce", "mixdown" },
+                    .name = words::commands::version::bounceEach::name,
+                    .category = categories::versions,
+                    .description = words::commands::version::bounceEach::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::version::bounceEach::synonyms),
                     .perform = [this] { toggleBounceEachVersion(); },
                     .isTicked = [this] { return settings.get (Settings::versionBounce); } });
 
     registry.add ({ .id = "version.showAutomatic",
-                    .name = "Show Automatic Saves",
-                    .category = "Versions",
-                    .description = "Lists the automatic saves in the history, between the versions: the song as it was at times "
-                                   "while it had changes, kept without asking. Off, the history lists the versions alone.",
-                    .synonyms = { "local history", "autosave", "auto save", "snapshots", "named versions only", "filter", "hide" },
+                    .name = words::commands::version::showAutomatic::name,
+                    .category = categories::versions,
+                    .description = words::commands::version::showAutomatic::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::version::showAutomatic::synonyms),
                     .perform = [this] { toggleShowAutomaticSaves(); },
                     .isTicked = [this] { return settings.get (Settings::versionShowAutomatic); } });
 
     registry.add ({ .id = "device.add",
-                    .name = "Add Instrument or Effect",
-                    .category = "Device",
-                    .description = "Finds an instrument or effect by name and adds it to the selected track, as FL Studio's plug-in "
-                                   "picker does.",
-                    .synonyms = { "plug-in picker", "plugin", "vst", "synth", "insert", "fx" },
+                    .name = words::commands::device::add::name,
+                    .category = categories::device,
+                    .description = words::commands::device::add::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::device::add::synonyms),
                     .perform = [this] { showPluginPicker(); },
                     .isEnabled = [this] { return projectContext.hasProject(); } });
 
@@ -668,23 +666,20 @@ void AppShell::addCommands (CommandRegistry& registry)
     // key runs while the mouse is down or over a card (ui/input/InputGate.cpp): it shows a card, which would take the mouse
     // from a drag, or take the place of the card that shows.
     registry.add ({ .id = "browser.getMore",
-                    .name = "Get More Plug-ins...",
-                    .category = "Browser",
-                    .description = "Lists free plug-ins under open licences to install from their makers' releases on GitHub, each "
-                                   "checked byte for byte, and removes or updates those installed.",
-                    .synonyms = { "download plug-ins", "install plug-ins", "free plugins", "vst", "vst3", "catalogue", "catalog",
-                                  "more instruments", "more effects", "synths" },
+                    .name = words::commands::browser::getMore::name,
+                    .category = categories::browser,
+                    .description = words::commands::browser::getMore::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::browser::getMore::synonyms),
                     .perform = [this] { showCatalogue(); } });
 
     browser.addCommands (registry); // saving presets, which the browser shows
     layout.addPanelCommands (registry, projectContext);
 
     registry.add ({ .id = "view.scrollContinuously",
-                    .name = "Scroll Continuously",
-                    .category = "View",
-                    .description = "While the song plays, keeps the playhead in the middle and scrolls the song under it, rather "
-                                   "than turning the page at the edge.",
-                    .synonyms = { "smooth scrolling", "stationary playhead", "centered playhead", "scroll in play", "follow" },
+                    .name = words::commands::view::scrollContinuously::name,
+                    .category = categories::view,
+                    .description = words::commands::view::scrollContinuously::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::scrollContinuously::synonyms),
                     .perform = [this] { setScrollingContinuously (! settings.get (Settings::scrollContinuously)); },
                     .isTicked = [this] { return settings.get (Settings::scrollContinuously); } });
 

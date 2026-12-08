@@ -10,6 +10,7 @@
 #include "internal/Swap.h"
 #include "internal/Wavetables.h"
 #include "model/arrangement/internal/Import.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/mixer/internal/Mixer.h"
@@ -18,8 +19,12 @@
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-devices.h>
+
 namespace phazite
 {
+namespace words = ::phazite::text::model::devices;
+
 struct DeviceHandle::Impl
 {
     juce::WeakReference<Song> song;
@@ -86,7 +91,7 @@ const devices::DeviceInfo* DeviceHandle::getInfo() const
 ParameterHandle DeviceHandle::getParameter (std::string_view id, const juce::String& undoName) const
 {
     if (auto* song = songOf (impl))
-        return makeParameterHandle (*song, { impl->id, juce::String (id.data(), id.size()) }, undoName);
+        return makeParameterHandle (*song, { impl->id, phazite::toString (id) }, undoName);
 
     return {};
 }
@@ -141,10 +146,8 @@ bool DeviceHandle::setPadSound (int pad, const juce::File& file, int layer) cons
 
     // Copied into the project in the background, the pad given it once it is (known bug 123).
     return bringFilesIntoProject (*song, { .files = { file },
-                                           .title = "Copying " + file.getFileName(),
-                                           .problem = file.getFileName()
-                                                      + " wasn't put on the pad: its drum sampler went before it was copied "
-                                                        "into the project.",
+                                           .title = words::copies::copying (file.getFileName()),
+                                           .problem = words::copies::notOnPad (file.getFileName()),
                                            .apply = [weak = impl->song, id = impl->id, pad, file, layer]
                                            {
                                                auto* s = weak.get();
@@ -214,10 +217,8 @@ bool DeviceHandle::setWavetableFile (int osc, const juce::File& file) const
 
     // Copied into the project in the background, the oscillator given it once it is (known bug 123).
     return bringFilesIntoProject (*song, { .files = { file },
-                                           .title = "Copying " + file.getFileName(),
-                                           .problem = file.getFileName()
-                                                      + " wasn't made a wavetable: its synth went before it was copied into "
-                                                        "the project.",
+                                           .title = words::copies::copying (file.getFileName()),
+                                           .problem = words::copies::notWavetable (file.getFileName()),
                                            .apply = [weak = impl->song, id = impl->id, osc, file]
                                            {
                                                auto* s = weak.get();
@@ -253,10 +254,8 @@ bool DeviceHandle::setSampleFile (const juce::File& file, std::optional<devices:
     // Copied into the project, and its root key found, in the background; the sampler given it once they are (known bug 123).
     auto settings = std::make_shared<std::optional<SampleSettings>>();
     return bringFilesIntoProject (*song, { .files = { file },
-                                           .title = "Copying " + file.getFileName(),
-                                           .problem = file.getFileName()
-                                                      + " wasn't put on the sampler: it went before the sound was copied into "
-                                                        "the project, or the sound can't be read.",
+                                           .title = words::copies::copying (file.getFileName()),
+                                           .problem = words::copies::notOnSampler (file.getFileName()),
                                            .prepare = [file, settings] { *settings = readSampleSettings (file); },
                                            .apply =
                                                [weak = impl->song, id = impl->id, file, settings, leaveInstrumentFor]
@@ -350,10 +349,8 @@ bool DeviceHandle::setImpulseFile (const juce::File& file) const
     // is; what was read is kept as the copy's, which the engine then plays without reading it again.
     auto sound = std::make_shared<std::shared_ptr<const devices::impulse::Sound>>();
     return bringFilesIntoProject (*song, { .files = { file },
-                                           .title = "Copying " + file.getFileName(),
-                                           .problem = file.getFileName()
-                                                      + " wasn't put on the reverb: it went before the sound was copied into "
-                                                        "the project, or the sound can't be read.",
+                                           .title = words::copies::copying (file.getFileName()),
+                                           .problem = words::copies::notOnReverb (file.getFileName()),
                                            .prepare = [file, sound] { *sound = decodeImpulseSound (file); },
                                            .apply =
                                                [weak = impl->song, id = impl->id, file, sound]

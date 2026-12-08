@@ -47,7 +47,8 @@ constexpr devices::ParameterInfo shape { .id = "shape",
                                          .maximum = 2.0f,
                                          .defaultValue = 1.0f,
                                          .unit = devices::Unit::choice,
-                                         .choices = shapes };
+                                         .choices = shapes,
+                                         .choiceIDs = shapes };
 
 constexpr devices::ParameterInfo bypass { .id = "bypass", .name = "Bypass", .unit = devices::Unit::toggle };
 

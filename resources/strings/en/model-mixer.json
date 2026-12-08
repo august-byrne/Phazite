@@ -1,0 +1,96 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "device": {
+      "group": {
+        "name": "Group into Container",
+        "description": "Groups the selected devices into a container, with eight macros that turn several knobs at once and chains that play side by side: effects, or a track's instrument with its effects.",
+        "synonyms": "rack, chain, fx chain, combine, macro, group devices, layer, instrument rack"
+      },
+      "ungroup": {
+        "name": "Ungroup Container",
+        "description": "Puts the devices of the selected container of one chain back in its place, without the container and its macros.",
+        "synonyms": "rack, chain, split, unpack"
+      }
+    },
+    "track": {
+      "freeze": {
+        "name": "Freeze Track",
+        "description": "Plays the selected track from a file of its sound up to its fader, so that its instrument and effects take no CPU; again to play it live. Changing what it froze unfreezes it.",
+        "synonyms": "unfreeze, render, cpu, commit, snowflake",
+        "unfreeze": "Unfreeze Track"
+      },
+      "bounceInPlace": {
+        "name": "Bounce in Place",
+        "description": "Renders the selected track through its instrument and effects onto a new audio track under it, and mutes the original.",
+        "synonyms": "render, bounce to new track, resample, print, audio, flatten, commit"
+      },
+      "addReturn": {
+        "name": "Add Return Track",
+        "description": "Adds a return track, for an effect such as a reverb that several tracks send to.",
+        "synonyms": "aux, bus, send, fx return, reverb"
+      }
+    },
+    "clip": {
+      "consolidate": {
+        "name": "Consolidate",
+        "description": "Joins the selected clips on each track, or what lies in the selected time range, into one clip: a MIDI clip of their notes, or one audio file of what the audio clips play, before the track's effects.",
+        "synonyms": "join, glue, merge clips, combine, render clips, flatten clips"
+      }
+    }
+  },
+  "outputs_note": "The Out menu: the master's choice, and why a channel can't play into a track or a bus, which the menu shows after the choice greyed: \"Kick (its sound goes into Drums)\".",
+  "outputs": {
+    "master": "Master",
+    "noSoundOfItsOwn": "it has no sound of its own",
+    "takesNoSound": "it can't take in another channel's sound",
+    "goesInto": "its sound goes into {{track}}"
+  },
+  "sidechains_note": "Why a track can't be a sidechain's source, which the source's menu shows after the choice greyed: \"Keys (its sound comes from Bass)\".",
+  "sidechains": {
+    "plainFolder": "a plain folder: mix it as a bus to listen to it",
+    "comesFrom": "its sound comes from {{track}}"
+  },
+  "renders_note": "Why a track can't be frozen or bounced: {{track}} is the track, {{channel}} the first of the channels that play into it, and the count how many do.",
+  "renders": {
+    "playingInto_one": "{{track}} has {{channel}} playing into it: send them elsewhere first.",
+    "playingInto_other": "{{track}} has {{channel}} and other channels playing into it: send them elsewhere first."
+  },
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "groupIntoContainer": "Group into Container",
+    "addContainer": "Add Container",
+    "addInstrumentContainer": "Add Instrument Container",
+    "ungroupContainer": "Ungroup Container",
+    "renameContainer": "Rename Container",
+    "addChain": "Add Chain",
+    "duplicateChain": "Duplicate Chain",
+    "removeChain": "Remove Chain",
+    "moveChain": "Move Chain",
+    "renameChain": "Rename Chain",
+    "splitContainer": "Split Container",
+    "changeKeyRange": "Change Key Range",
+    "changeVelocityRange": "Change Velocity Range",
+    "moveDevice": "Move Device",
+    "bounceInPlace": "Bounce in Place",
+    "consolidate": "Consolidate",
+    "changeMix": "Change Mix",
+    "turnDeviceOn": "Turn Device On",
+    "turnDeviceOff": "Turn Device Off",
+    "mixFolderAsBus": "Mix Folder as Bus",
+    "makeFolderPlain": "Make Folder Plain",
+    "changeSend": "Change Send",
+    "addSend": "Add Send",
+    "removeSend": "Remove Send",
+    "changeOutput": "Change Output",
+    "addDevice": "Add {{device}}",
+    "replaceInstrument": "Replace Instrument with {{device}}",
+    "removeDevice": "Remove {{device}}",
+    "addReturn": "Add {{device}} Return",
+    "replaceDevice": "Replace {{device}} with {{replacement}}",
+    "sidechainFrom": "Sidechain from {{track}}",
+    "turnSidechainOff": "Turn Sidechain Off",
+    "duckUnder": "Duck {{ducked}} Under {{key}}",
+    "duckUnder_note": "{{ducked}} is the track made quieter, {{key}} the track it ducks under."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "device": {
+      "savePreset": {
+        "name": "Save Device Preset...",
+        "description": "Saves the selected device's settings as a preset, to use again in any project: a container's with its devices and macros.",
+        "synonyms": "preset, save settings, patch, store, rack preset, fx chain"
+      }
+    },
+    "track": {
+      "savePreset": {
+        "name": "Save Track Preset...",
+        "description": "Saves the selected track's devices, mix and modulators as a preset, which makes a new track with them in any project. Dragging a track into the browser does too.",
+        "synonyms": "preset, template, channel strip, patch, store"
+      }
+    }
+  }
+}

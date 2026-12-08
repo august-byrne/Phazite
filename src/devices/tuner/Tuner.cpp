@@ -3,6 +3,7 @@
 #include "devices/core/ParameterTable.h"
 #include "devices/core/Values.h"
 
+#include <PhaziteText/devices-tuner.h>
 #include <algorithm>
 #include <cmath>
 
@@ -10,29 +11,32 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::tuner;
+
     // The IDs are saved in projects.
     constexpr auto parameters = makeParameterTable<Tuner::numParameters> ({
         { Tuner::reference,
           { .id = "reference",
-            .name = "Reference",
+            .name = words::parameters::reference,
             .minimum = 415.0f,
             .maximum = 466.0f,
             .defaultValue = 440.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic,
-            .help = "the A above middle C, which every note is named against: 440 Hz, or 415 Hz for baroque pitch" } },
+            .help = words::help::reference } },
         { Tuner::mute,
           { .id = "mute",
-            .name = "Mute",
+            .name = words::parameters::mute,
             .maximum = 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::toggle,
-            .help = "nothing comes out, to tune in silence" } },
+            .help = words::help::mute } },
     });
 } // namespace
 
 const DeviceInfo Tuner::info { .typeID = typeID,
-                               .name = "Tuner",
+                               .presetFolder = "Tuner",
+                               .name = words::name,
                                .kind = DeviceKind::effect,
                                .family = DeviceFamily::stereo,
                                .parameters = parameters };

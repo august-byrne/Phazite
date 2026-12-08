@@ -5,6 +5,8 @@
 #include "internal/Parameters.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/Json.h"
+#include "model/base/UnitText.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongHistory.h"
 #include "model/commands/internal/Undo.h"
@@ -13,13 +15,15 @@
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/plugins/internal/SandboxedInstance.h"
 
+#include <PhaziteText/units.h>
+
 #include <cmath>
-#include <cstring>
-#include <initializer_list>
 #include <limits>
 
 namespace phazite
 {
+namespace units = ::phazite::text::units;
+
 namespace
 {
     // A number as it may be typed ("-6", "+3.5", "0.300"); nothing for text that isn't one.
@@ -32,21 +36,6 @@ namespace
 
         // Typed, or a plug-in's text; four hundred digits are no number.
         return readFiniteDouble (t).has_value() ? std::optional (readFloat (t)) : std::nullopt;
-    }
-
-    // The text without the first of these endings that it has, trimmed, and whether it had one.
-    bool dropEnding (juce::String& text, std::initializer_list<const char*> endings)
-    {
-        for (const auto* ending : endings)
-        {
-            if (text.endsWith (ending))
-            {
-                text = text.dropLastCharacters ((int) std::strlen (ending)).trim();
-                return true;
-            }
-        }
-
-        return false;
     }
 
     // A value as getParameterText() writes it, or as it may be typed in the same units: a fader's decibels ("-6.00 dB",
@@ -63,9 +52,9 @@ namespace
             case ParameterSource::send:
             case ParameterSource::chainVolume:
             {
-                dropEnding (t, { "db" });
+                dropUnit (t, units::decibels_text);
 
-                if (t == "-inf" || t == "-infinity")
+                if (isTypedWord (t, units::infinity::below, units::infinity::belowTyped))
                     return 0.0f; // silence, the fader's foot
 
                 const auto decibels = readNumber (t);
@@ -75,12 +64,12 @@ namespace
             case ParameterSource::pan:
             case ParameterSource::chainPan:
             {
-                if (t == "centre" || t == "center" || t == "c")
+                if (isTypedWord (t, units::pan::center, units::pan::centerTyped))
                     return 0.0f;
 
-                const auto left = dropEnding (t, { "left", "l" });
-                const auto right = ! left && dropEnding (t, { "right", "r" });
-                const auto percent = dropEnding (t, { "%" });
+                const auto left = dropUnit (t, {}, units::pan::leftTyped);
+                const auto right = ! left && dropUnit (t, {}, units::pan::rightTyped);
+                const auto percent = dropUnit (t, units::percent_text);
                 const auto amount = readNumber (t);
 
                 if (! amount.has_value())
@@ -92,10 +81,10 @@ namespace
 
             case ParameterSource::crossover:
             {
-                const auto kilo = dropEnding (t, { "khz", "k" });
+                const auto kilo = dropUnit (t, units::kilohertz_text, units::kilohertzTyped);
 
                 if (! kilo)
-                    dropEnding (t, { "hz" });
+                    dropUnit (t, units::hertz_text);
 
                 const auto hertz = readNumber (t);
                 return hertz.has_value() ? std::optional (*hertz * (kilo ? 1000.0f : 1.0f)) : std::nullopt;
@@ -107,7 +96,7 @@ namespace
                 const auto& info = *parameter.info;
 
                 for (size_t i = 0; i < info.choices.size(); ++i)
-                    if (t == juce::String (info.choices[i].data(), info.choices[i].size()).toLowerCase())
+                    if (t == phazite::toString (info.choices[i]).toLowerCase())
                         return info.minimum + (float) i;
 
                 return readNumber (t);

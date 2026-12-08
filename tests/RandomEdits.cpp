@@ -12,6 +12,7 @@
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/ChordLaneValue.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
@@ -924,9 +925,10 @@ void RandomEdits::edit()
                 if (const auto* info =
                         findOwnDevice (phazite::test::copyDevice (song, device)[schema::deviceType].toString().toStdString()))
                 {
-                    const auto presets = getFactoryPresetsFolder()
-                                             .getChildFile (juce::String (info->name.data(), info->name.size()))
-                                             .findChildFiles (juce::File::findFiles, true, "*.phazitepreset");
+                    const auto presets =
+                        getFactoryPresetsFolder()
+                            .getChildFile (phazite::toString (info->presetFolder)) // its presets' folder, by its own literal
+                            .findChildFiles (juce::File::findFiles, true, "*.phazitepreset");
 
                     if (! presets.isEmpty())
                         tryPresetIn (song, device, presets[draw (presets.size())]);
@@ -939,7 +941,7 @@ void RandomEdits::edit()
             {
                 if (isDrumSampler (song, device))
                 {
-                    const auto names = devices::getFactoryDrumNames();
+                    const auto names = devices::getFactoryDrumIDs(); // the names a song keeps them by
                     const auto name = names[(size_t) draw ((int) names.size())];
                     const auto pad = 36 + draw (8);
                     setDeviceSound (song, device, schema::getPadSound (pad, 0), juce::String (name.data(), name.size()));

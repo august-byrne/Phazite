@@ -14,13 +14,19 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-mixer.h>
+#include <PhaziteText/units.h>
+
 namespace phazite
 {
+namespace words = ::phazite::text::model::mixer;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     juce::String describeFrequency (float hertz)
     {
-        return hertz < 1000.0f ? juce::String (juce::roundToInt (hertz)) + " Hz" : juce::String (hertz / 1000.0f, 2) + " kHz";
+        return hertz < 1000.0f ? units::hertz (juce::roundToInt (hertz)) : units::kilohertz (juce::String (hertz / 1000.0f, 2));
     }
 
     // What part of the sound a chain plays, as its container is split.
@@ -110,7 +116,7 @@ DeviceID groupIntoContainer (ProjectContext& context, const std::vector<DeviceID
     if (song == nullptr || ! canGroupIntoContainer (*song, ids))
         return {};
 
-    const UndoStep step (*song, "Group into Container");
+    const UndoStep step (*song, words::steps::groupIntoContainer);
     return groupIntoContainer (*song, ids);
 }
 
@@ -121,7 +127,7 @@ DeviceID addContainer (ProjectContext& context, TrackID channel)
     if (song == nullptr || (channel.isValid() && ! hasTrack (*song, channel)))
         return {};
 
-    const UndoStep step (*song, "Add Container");
+    const UndoStep step (*song, words::steps::addContainer);
     return addContainer (*song, channel);
 }
 
@@ -138,7 +144,7 @@ DeviceID addInstrumentContainer (ProjectContext& context, TrackID track)
     if (song == nullptr || ! canAddInstrumentContainer (context, track))
         return {};
 
-    const UndoStep step (*song, "Add Instrument Container");
+    const UndoStep step (*song, words::steps::addInstrumentContainer);
     return addInstrumentContainer (*song, track);
 }
 
@@ -152,7 +158,7 @@ void ungroupContainer (ProjectContext& context, DeviceID id)
 {
     if (auto* song = findSong (context); song != nullptr && isContainer (*song, id) && canUngroupContainer (*song, id))
     {
-        const UndoStep step (*song, "Ungroup Container");
+        const UndoStep step (*song, words::steps::ungroupContainer);
         ungroupContainer (*song, id);
     }
 }
@@ -201,7 +207,7 @@ void renameContainer (ProjectContext& context, DeviceID id, const juce::String& 
     if (song == nullptr || ! isContainer (*song, id) || trimmed.isEmpty() || trimmed == getDeviceName (*song, id))
         return;
 
-    const UndoStep step (*song, "Rename Container");
+    const UndoStep step (*song, words::steps::renameContainer);
     setContainerName (*song, id, trimmed);
 }
 
@@ -260,7 +266,7 @@ DeviceID addChain (ProjectContext& context, DeviceID container)
     if (song == nullptr || ! canAddChain (*song, container))
         return {};
 
-    const UndoStep step (*song, "Add Chain");
+    const UndoStep step (*song, words::steps::addChain);
     return addChain (*song, container);
 }
 
@@ -271,7 +277,7 @@ DeviceID duplicateChain (ProjectContext& context, DeviceID chain)
     if (song == nullptr || ! isChain (*song, chain) || ! canAddChain (*song, getChainContainer (*song, chain)))
         return {};
 
-    const UndoStep step (*song, "Duplicate Chain");
+    const UndoStep step (*song, words::steps::duplicateChain);
     return duplicateChain (*song, chain);
 }
 
@@ -295,7 +301,7 @@ void removeChain (ProjectContext& context, DeviceID chain)
 {
     if (auto* song = findSong (context); song != nullptr && canRemoveChain (*song, chain))
     {
-        const UndoStep step (*song, "Remove Chain");
+        const UndoStep step (*song, words::steps::removeChain);
         removeChain (*song, chain);
     }
 }
@@ -318,7 +324,7 @@ void moveChain (ProjectContext& context, DeviceID chain, int places)
 
     if (places != 0 && juce::isPositiveAndBelow (target, count))
     {
-        const UndoStep step (*song, "Move Chain");
+        const UndoStep step (*song, words::steps::moveChain);
         moveChain (*song, chain, target);
     }
 }
@@ -331,7 +337,7 @@ void renameChain (ProjectContext& context, DeviceID chain, const juce::String& n
     if (song == nullptr || ! isChain (*song, chain) || trimmed.isEmpty() || trimmed == getChainName (*song, chain))
         return;
 
-    const UndoStep step (*song, "Rename Chain");
+    const UndoStep step (*song, words::steps::renameChain);
     setChainName (*song, chain, trimmed);
 }
 
@@ -416,7 +422,7 @@ void setContainerSplit (ProjectContext& context, DeviceID container, ContainerSp
     if (song == nullptr || ! canSplit (*song, container, split) || getContainerSplit (*song, container) == split)
         return;
 
-    const UndoStep step (*song, "Split Container");
+    const UndoStep step (*song, words::steps::splitContainer);
     setContainerSplit (*song, container, split);
 }
 
@@ -441,7 +447,7 @@ void setChainKeys (ProjectContext& context, DeviceID chain, NoteRange keys)
 {
     if (auto* song = findSong (context); song != nullptr && isChain (*song, chain) && getChainKeys (*song, chain) != keys)
     {
-        const UndoStep step (*song, "Change Key Range");
+        const UndoStep step (*song, words::steps::changeKeyRange);
         setChainKeys (*song, chain, keys);
     }
 }
@@ -450,7 +456,7 @@ void setChainVelocities (ProjectContext& context, DeviceID chain, NoteRange velo
 {
     if (auto* song = findSong (context); song != nullptr && isChain (*song, chain) && getChainVelocities (*song, chain) != velocities)
     {
-        const UndoStep step (*song, "Change Velocity Range");
+        const UndoStep step (*song, words::steps::changeVelocityRange);
         setChainVelocities (*song, chain, velocities);
     }
 }
@@ -459,7 +465,7 @@ void addEffectToChain (ProjectContext& context, DeviceID chain, const DeviceType
 {
     if (auto* song = findSong (context); song != nullptr && isChain (*song, chain) && ! type.isInstrument)
     {
-        const UndoStep step (*song, "Add " + type.name);
+        const UndoStep step (*song, words::steps::addDevice (type.name));
         insertIntoChain (*song, chain, makeDevice (*song, type));
     }
 }
@@ -472,7 +478,8 @@ void chooseChainInstrument (ProjectContext& context, DeviceID chain, const Devic
         || ! isInstrumentContainer (*song, getChainContainer (*song, chain)))
         return;
 
-    const UndoStep step (*song, (getChainInstrument (*song, chain).isValid() ? "Replace Instrument with " : "Add ") + type.name);
+    const UndoStep step (*song, getChainInstrument (*song, chain).isValid() ? words::steps::replaceInstrument (type.name)
+                                                                            : words::steps::addDevice (type.name));
     insertIntoChain (*song, chain, makeDevice (*song, type));
 }
 
@@ -490,7 +497,7 @@ void moveEffectToChain (ProjectContext& context, DeviceID device, DeviceID chain
     if (findChainOf (*song, device) == chain && (index == at || index == at + 1 || (index < 0 && at == (int) devices.size() - 1)))
         return;
 
-    const UndoStep step (*song, "Move Device");
+    const UndoStep step (*song, words::steps::moveDevice);
 
     // In its own chain, to before the device at the index (after it when moving later, there being one fewer before it).
     if (findChainOf (*song, device) == chain)

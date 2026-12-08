@@ -2,8 +2,12 @@
 #include "UpdatePanel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::shell;
+
 namespace
 {
     constexpr int buttonWidth = 150; // as wide as "Download and Install" needs
@@ -19,9 +23,9 @@ namespace
 juce::String getUpdateCommandName (const Updates& updates)
 {
     if (const auto found = updates.getAvailable(); found.has_value() && isUpdateWaiting (updates))
-        return "Update to " + juce::String (appName) + " " + found->version + "...";
+        return words::commands::help::checkForUpdates::update (std::string_view (appName), found->version);
 
-    return "Check for Updates...";
+    return words::commands::help::checkForUpdates::name;
 }
 
 bool isUpdateWaiting (const Updates& updates)

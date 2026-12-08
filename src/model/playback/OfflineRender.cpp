@@ -10,8 +10,12 @@
 #include <cmath>
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include <PhaziteText/model-playback.h>
+
 namespace phazite
 {
+namespace words = ::phazite::text::model::playback;
+
 namespace
 {
     constexpr float silence = 0.000316f; // -70 dB, under which a tail's block is silent
@@ -72,14 +76,12 @@ OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendere
         setup.session->getPlugins().sync();
 
         if (const auto loading = setup.session->getPlugins().getLoading(); ! loading.isEmpty())
-            whyNot = loading.joinIntoString (", ") + (loading.size() == 1 ? " is" : " are")
-                     + " still loading. Render again once the project's plug-ins have loaded.";
+            whyNot = words::renders::pluginsLoading (loading.size(), loading.joinIntoString (", "));
 
         // So do the samplers' instruments, which load in the background as plug-ins do: one rendered before it arrived
         // played nothing.
         if (const auto instruments = setup.session->getInstruments().getLoading(); whyNot.isEmpty() && ! instruments.isEmpty())
-            whyNot = instruments.joinIntoString (", ") + (instruments.size() == 1 ? " is" : " are")
-                     + " still loading. Render again once the project's instruments have loaded.";
+            whyNot = words::renders::instrumentsLoading (instruments.size(), instruments.joinIntoString (", "));
 
         // One that couldn't be read plays silent, as a sound file that isn't there does: rendered, and said.
         notices = setup.session->getInstruments().describeFailed();

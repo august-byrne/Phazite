@@ -13,10 +13,15 @@
 #include "model/engine/internal/LiveInput.h"
 #include "model/playback/internal/PlaybackSession.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-transport.h>
 #include <utility>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::transport;
+namespace categories = ::phazite::text::model::commands::categories;
+
 bool canRecord (const Song& song)
 {
     const auto* session = findPlayingSession (song);
@@ -206,67 +211,62 @@ void stepTakes (const Selection& selection, int direction)
 void addRecordingCommands (CommandRegistry& registry, Selection& selection, AudioIO& audio)
 {
     registry.add ({ .id = "transport.record",
-                    .name = "Record",
-                    .category = "Transport",
-                    .description = "Records onto the armed tracks, from where playback starts: their audio inputs, and what you play on "
-                                   "MIDI onto the track it plays. Or stops recording.",
-                    .synonyms = { "rec", "take", "record midi", "record audio" },
+                    .name = words::commands::transport::record::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::record::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::record::synonyms),
                     .perform = withSong (selection, toggleRecording),
                     .isEnabled = ifSong (selection, canToggleRecording),
                     .isTicked = ifSong (selection, isRecording) });
 
     registry.add ({ .id = "transport.overdub",
-                    .name = "Overdub",
-                    .category = "Transport",
-                    .description = "Recording adds what you play to the clips already there; off, it takes their place.",
-                    .synonyms = { "merge recordings", "replace", "blend", "record mode" },
+                    .name = words::commands::transport::overdub::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::overdub::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::overdub::synonyms),
                     .perform = [&audio] { toggleOverdub (audio); },
                     .isTicked = [&audio] { return isOverdubOn (audio); } });
 
     registry.add ({ .id = "transport.quantizeRecordings",
-                    .name = "Quantize Recordings",
-                    .category = "Transport",
-                    .description = "Moves the notes you record to the nearest sixteenth as they go in.",
-                    .synonyms = { "input quantize", "record quantize", "snap recording", "timing" },
+                    .name = words::commands::transport::quantizeRecordings::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::quantizeRecordings::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::quantizeRecordings::synonyms),
                     .perform = [&audio] { toggleRecordQuantize (audio); },
                     .isTicked = [&audio] { return isRecordQuantizeOn (audio); } });
 
     registry.add ({ .id = "transport.punch",
-                    .name = "Punch In",
-                    .category = "Transport",
-                    .description = "Record keeps only what is played in the looped range, in place of what was there, cross-fading at its "
-                                   "edges. Loop a range to punch in.",
-                    .synonyms = { "punch in", "punch out", "auto punch", "replace a part", "drop in" },
+                    .name = words::commands::transport::punch::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::punch::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::punch::synonyms),
                     .perform = withSong (selection, togglePunch),
                     .isEnabled = ifSong (selection, canPunch),
                     .isTicked = ifSong (selection, isPunching) });
 
     registry.add ({ .id = "track.arm",
-                    .name = "Arm Track",
-                    .category = "Track",
-                    .description =
-                        "Arms the selected tracks to record their audio inputs when Record is pressed, or disarms them. Choose a "
-                        "track's input with a right-click on its arm button.",
-                    .synonyms = { "record enable", "rec arm", "arm", "record audio", "microphone", "input" },
+                    .name = words::commands::track::arm::name,
+                    .category = categories::track,
+                    .description = words::commands::track::arm::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::arm::synonyms),
                     .perform = [&selection] { toggleArmSelectedTracks (selection); },
                     .isEnabled = [&selection] { return canArmSelectedTracks (selection); },
                     .isTicked = [&selection] { return areSelectedTracksArmed (selection); } });
 
-    registry.add (
-        { .id = "clip.previousTake",
-          .name = "Previous Take",
-          .category = "Clip",
-          .description = "Plays the take recorded before the one the selected clips play, of those recorded round a looped range.",
-          .synonyms = { "take", "comp", "earlier take", "loop recording" },
-          .perform = [&selection] { stepTakes (selection, -1); },
-          .isEnabled = [&selection] { return canStepTakes (selection); },
-          .undoTarget = undoTargetOf (selection) });
+    registry.add ({ .id = "clip.previousTake",
+                    .name = words::commands::clip::previousTake::name,
+                    .category = categories::clip,
+                    .description = words::commands::clip::previousTake::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::clip::previousTake::synonyms),
+                    .perform = [&selection] { stepTakes (selection, -1); },
+                    .isEnabled = [&selection] { return canStepTakes (selection); },
+                    .undoTarget = undoTargetOf (selection) });
 
     registry.add ({ .id = "clip.nextTake",
-                    .name = "Next Take",
-                    .category = "Clip",
-                    .description = "Plays the take recorded after the one the selected clips play, of those recorded round a looped range.",
-                    .synonyms = { "take", "comp", "later take", "loop recording" },
+                    .name = words::commands::clip::nextTake::name,
+                    .category = categories::clip,
+                    .description = words::commands::clip::nextTake::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::clip::nextTake::synonyms),
                     .perform = [&selection] { stepTakes (selection, 1); },
                     .isEnabled = [&selection] { return canStepTakes (selection); },
                     .undoTarget = undoTargetOf (selection) });

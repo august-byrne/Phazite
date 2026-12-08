@@ -7,6 +7,7 @@
 #include "devices/dsp/Saturation.h"
 #include "devices/wavetable/FactoryWavetables.h"
 
+#include <PhaziteText/devices-synth.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -17,28 +18,62 @@ namespace phazite::devices
 {
 namespace
 {
-    constexpr std::string_view warps[] = { "None", "Sync", "Bend +", "Bend -", "Pulse Width", "Mirror", "FM", "Ring Mod" };
-    constexpr std::string_view subOctaves[] = { "-1 Octave", "-2 Octaves" };
-    constexpr std::string_view subShapes[] = { "Sine", "Triangle", "Saw", "Square" };
+    namespace words = ::phazite::text::devices::synth;
+
+    constexpr std::string_view warps[] = { words::warps::none,       words::warps::sync,   words::warps::bendPlus, words::warps::bendMinus,
+                                           words::warps::pulseWidth, words::warps::mirror, words::warps::fm,       words::warps::ringMod };
+    constexpr std::string_view warpIDs[] = {
+        "None", "Sync", "Bend +", "Bend -", "Pulse Width", "Mirror", "FM", "Ring Mod"
+    }; // the names saved in projects
+    constexpr std::string_view subOctaves[] = { words::subOctaves::minus1Octave, words::subOctaves::minus2Octaves };
+    constexpr std::string_view subOctaveIDs[] = { "-1 Octave", "-2 Octaves" }; // the names saved in projects
+    constexpr std::string_view subShapes[] = { words::subShapes::sine, words::subShapes::triangle, words::subShapes::saw,
+                                               words::subShapes::square };
+    constexpr std::string_view subShapeIDs[] = { "Sine", "Triangle", "Saw", "Square" }; // the names saved in projects
     constexpr std::string_view unisonCounts[] = { "1", "2", "3", "4", "5", "6", "7", "8" };
-    constexpr std::string_view unisonStacks[] = { "Off", "Octave", "Two Octaves", "Fifth", "Power Chord" };
-    constexpr std::string_view lfoShapes[] = { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random" };
-    constexpr std::string_view modSources[] = { "None",     "Envelope 2", "Envelope 3", "LFO 1",  "LFO 2",
-                                                "Velocity", "Note",       "Mod Wheel",  "Random", "Drift" };
+    constexpr std::string_view unisonStacks[] = { words::unisonStacks::off, words::unisonStacks::octave, words::unisonStacks::twoOctaves,
+                                                  words::unisonStacks::fifth, words::unisonStacks::powerChord };
+    constexpr std::string_view unisonStackIDs[] = { "Off", "Octave", "Two Octaves", "Fifth", "Power Chord" }; // the names saved in projects
+    constexpr std::string_view lfoShapes[] = { words::lfoShapes::sine,    words::lfoShapes::triangle, words::lfoShapes::sawUp,
+                                               words::lfoShapes::sawDown, words::lfoShapes::square,   words::lfoShapes::random };
+    constexpr std::string_view lfoShapeIDs[] = {
+        "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random"
+    }; // the names saved in projects
+    constexpr std::string_view modSources[] = { words::modSources::none, words::modSources::envelope2, words::modSources::envelope3,
+                                                words::modSources::lfo1, words::modSources::lfo2,      words::modSources::velocity,
+                                                words::modSources::note, words::modSources::modWheel,  words::modSources::random,
+                                                words::modSources::drift };
+    constexpr std::string_view modSourceIDs[] = {
+        "None", "Envelope 2", "Envelope 3", "LFO 1", "LFO 2", "Velocity", "Note", "Mod Wheel", "Random", "Drift"
+    }; // the names saved in projects
     constexpr std::string_view modTargets[] = {
+        words::modTargets::none,         words::modTargets::osc1Position, words::modTargets::osc1Warp,   words::modTargets::osc1Pitch,
+        words::modTargets::osc1Level,    words::modTargets::osc2Position, words::modTargets::osc2Warp,   words::modTargets::osc2Pitch,
+        words::modTargets::osc2Level,    words::modTargets::pitch,        words::modTargets::subLevel,   words::modTargets::noiseLevel,
+        words::modTargets::cutoff,       words::modTargets::resonance,    words::modTargets::volume,     words::modTargets::pan,
+        words::modTargets::unisonDetune, words::modTargets::mod1Amount,   words::modTargets::mod2Amount, words::modTargets::mod3Amount,
+        words::modTargets::mod4Amount,   words::modTargets::mod5Amount,   words::modTargets::mod6Amount, words::modTargets::mod7Amount,
+        words::modTargets::mod8Amount
+    };
+    constexpr std::string_view modTargetIDs[] = {
         "None",          "Osc 1 Position", "Osc 1 Warp",   "Osc 1 Pitch",  "Osc 1 Level",  "Osc 2 Position", "Osc 2 Warp",   "Osc 2 Pitch",
         "Osc 2 Level",   "Pitch",          "Sub Level",    "Noise Level",  "Cutoff",       "Resonance",      "Volume",       "Pan",
         "Unison Detune", "Mod 1 Amount",   "Mod 2 Amount", "Mod 3 Amount", "Mod 4 Amount", "Mod 5 Amount",   "Mod 6 Amount", "Mod 7 Amount",
         "Mod 8 Amount"
-    };
-    constexpr std::string_view voiceModes[] = { "Poly", "Mono" };
-    constexpr std::string_view glideModes[] = { "Always", "Legato" };
-    constexpr std::string_view phases[] = { "Reset", "Free" }; // the FM synth's
+    }; // the names saved in projects
+    constexpr std::string_view voiceModes[] = { words::voiceModes::poly, words::voiceModes::mono };
+    constexpr std::string_view voiceModeIDs[] = { "Poly", "Mono" }; // the names saved in projects
+    constexpr std::string_view glideModes[] = { words::glideModes::always, words::glideModes::legato };
+    constexpr std::string_view glideModeIDs[] = { "Always", "Legato" };                  // the names saved in projects
+    constexpr std::string_view phases[] = { words::phases::reset, words::phases::free }; // the FM synth's
+    constexpr std::string_view phaseIDs[] = { "Reset", "Free" };                         // the names saved in projects
     constexpr std::string_view qualities[] = { "1x", "2x", "4x" };
-    constexpr std::string_view characters[] = { "Clean", "Driven" }; // the Filter device's
+    constexpr std::string_view characters[] = { words::characters::clean, words::characters::driven }; // the Filter device's
+    constexpr std::string_view characterIDs[] = { "Clean", "Driven" };                                 // the names saved in projects
 
     // The note values an LFO in time with the song takes (devices/dsp/NoteValues.h).
     constexpr auto& divisions = dsp::noteValueNames;
+    constexpr auto& divisionIDs = dsp::noteValueIDs;
     constexpr auto& divisionLengths = dsp::noteValueLengths;
 
     // An envelope's time, from minimum to 10 s, with 300 ms halfway along its knob.
@@ -54,7 +89,7 @@ namespace
     }
 
     constexpr ParameterInfo makeChoice (std::string_view id, std::string_view name, std::span<const std::string_view> choices,
-                                        float defaultValue, std::string_view help = {})
+                                        std::span<const std::string_view> choiceIDs, float defaultValue, std::string_view help = {})
     {
         return { .id = id,
                  .name = name,
@@ -63,6 +98,7 @@ namespace
                  .defaultValue = defaultValue,
                  .unit = Unit::choice,
                  .choices = choices,
+                 .choiceIDs = choiceIDs,
                  .help = help };
     }
 
@@ -109,125 +145,140 @@ namespace
 
     // Each at its place in Synth::Parameter. The IDs are saved in projects.
     constexpr auto parameters = makeParameterTable<Synth::numParameters> ({
-        { Synth::osc1On, makeToggle ("osc1On", "Osc 1 On", 1.0f) },
-        { Synth::osc1Position, makePercent ("osc1Position", "Osc 1 Position", sawPosition) },
-        { Synth::osc1Pitch, makePitch ("osc1Pitch", "Osc 1 Pitch") },
-        { Synth::osc1Fine, makeFine ("osc1Fine", "Osc 1 Fine") },
-        { Synth::osc1Level, makePercent ("osc1Level", "Osc 1 Level", 0.75f) },
-        { Synth::osc1Warp, makeChoice ("osc1Warp", "Osc 1 Warp", warps, 0.0f) },
-        { Synth::osc1WarpAmount, makePercent ("osc1WarpAmount", "Osc 1 Warp Amount", 0.0f) },
-        { Synth::osc2On, makeToggle ("osc2On", "Osc 2 On", 0.0f) },
-        { Synth::osc2Position, makePercent ("osc2Position", "Osc 2 Position", sawPosition) },
-        { Synth::osc2Pitch, makePitch ("osc2Pitch", "Osc 2 Pitch") },
-        { Synth::osc2Fine, makeFine ("osc2Fine", "Osc 2 Fine") },
-        { Synth::osc2Level, makePercent ("osc2Level", "Osc 2 Level", 0.75f) },
-        { Synth::osc2Warp, makeChoice ("osc2Warp", "Osc 2 Warp", warps, 0.0f) },
-        { Synth::osc2WarpAmount, makePercent ("osc2WarpAmount", "Osc 2 Warp Amount", 0.0f) },
-        { Synth::subLevel, makePercent ("subLevel", "Sub Level", 0.0f) },
-        { Synth::subOctave, makeChoice ("subOctave", "Sub Octave", subOctaves, 0.0f) },
-        { Synth::subShape, makeChoice ("subShape", "Sub Shape", subShapes, 0.0f) },
-        { Synth::noiseLevel, makePercent ("noiseLevel", "Noise Level", 0.0f) },
-        { Synth::unisonVoices, makeChoice ("unisonVoices", "Unison Voices", unisonCounts, 0.0f) },
+        { Synth::osc1On, makeToggle ("osc1On", words::parameters::osc1On, 1.0f) },
+        { Synth::osc1Position, makePercent ("osc1Position", words::parameters::osc1Position, sawPosition) },
+        { Synth::osc1Pitch, makePitch ("osc1Pitch", words::parameters::osc1Pitch) },
+        { Synth::osc1Fine, makeFine ("osc1Fine", words::parameters::osc1Fine) },
+        { Synth::osc1Level, makePercent ("osc1Level", words::parameters::osc1Level, 0.75f) },
+        { Synth::osc1Warp, makeChoice ("osc1Warp", words::parameters::osc1Warp, warps, warpIDs, 0.0f) },
+        { Synth::osc1WarpAmount, makePercent ("osc1WarpAmount", words::parameters::osc1WarpAmount, 0.0f) },
+        { Synth::osc2On, makeToggle ("osc2On", words::parameters::osc2On, 0.0f) },
+        { Synth::osc2Position, makePercent ("osc2Position", words::parameters::osc2Position, sawPosition) },
+        { Synth::osc2Pitch, makePitch ("osc2Pitch", words::parameters::osc2Pitch) },
+        { Synth::osc2Fine, makeFine ("osc2Fine", words::parameters::osc2Fine) },
+        { Synth::osc2Level, makePercent ("osc2Level", words::parameters::osc2Level, 0.75f) },
+        { Synth::osc2Warp, makeChoice ("osc2Warp", words::parameters::osc2Warp, warps, warpIDs, 0.0f) },
+        { Synth::osc2WarpAmount, makePercent ("osc2WarpAmount", words::parameters::osc2WarpAmount, 0.0f) },
+        { Synth::subLevel, makePercent ("subLevel", words::parameters::subLevel, 0.0f) },
+        { Synth::subOctave, makeChoice ("subOctave", words::parameters::subOctave, subOctaves, subOctaveIDs, 0.0f) },
+        { Synth::subShape, makeChoice ("subShape", words::parameters::subShape, subShapes, subShapeIDs, 0.0f) },
+        { Synth::noiseLevel, makePercent ("noiseLevel", words::parameters::noiseLevel, 0.0f) },
+        { Synth::unisonVoices, makeChoice ("unisonVoices", words::parameters::unisonVoices, unisonCounts, unisonCounts, 0.0f) },
         { Synth::unisonDetune,
-          { .id = "unisonDetune", .name = "Unison Detune", .maximum = 100.0f, .defaultValue = 20.0f, .unit = Unit::cents } },
-        { Synth::unisonSpread, makePercent ("unisonSpread", "Unison Spread", 0.8f) },
-        { Synth::unisonPosition, makePercent ("unisonPosition", "Unison Position Spread", 0.0f) },
-        { Synth::unisonStack, makeChoice ("unisonStack", "Unison Stack", unisonStacks, 0.0f) },
+          { .id = "unisonDetune",
+            .name = words::parameters::unisonDetune,
+            .maximum = 100.0f,
+            .defaultValue = 20.0f,
+            .unit = Unit::cents } },
+        { Synth::unisonSpread, makePercent ("unisonSpread", words::parameters::unisonSpread, 0.8f) },
+        { Synth::unisonPosition, makePercent ("unisonPosition", words::parameters::unisonPosition, 0.0f) },
+        { Synth::unisonStack, makeChoice ("unisonStack", words::parameters::unisonStack, unisonStacks, unisonStackIDs, 0.0f) },
         { Synth::unisonDrift,
-          { .id = "unisonDrift", .name = "Unison Drift", .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents } },
-        { Synth::filterOn, makeToggle ("filterOn", "Filter On", 1.0f) },
-        { Synth::filterType, makeChoice ("filterType", "Filter Type", dsp::filterModeNames, 0.0f) },
+          { .id = "unisonDrift", .name = words::parameters::unisonDrift, .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents } },
+        { Synth::filterOn, makeToggle ("filterOn", words::parameters::filterOn, 1.0f) },
+        { Synth::filterType, makeChoice ("filterType", words::parameters::filterType, dsp::filterModeNames, dsp::filterModeIDs, 0.0f) },
         { Synth::cutoff,
           { .id = "cutoff",
-            .name = "Filter Cutoff",
+            .name = words::parameters::cutoff,
             .minimum = 20.0f,
             .maximum = 20000.0f,
             .defaultValue = 2500.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Synth::resonance, makePercent ("resonance", "Filter Resonance", 0.1f) },
-        { Synth::filterSlope, makeChoice ("filterSlope", "Filter Slope", dsp::filterSlopeNames, 1.0f) },
-        { Synth::drive, { .id = "drive", .name = "Filter Drive", .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
-        { Synth::filterCharacter, makeChoice ("filterCharacter", "Filter Character", characters, 0.0f) },
-        { Synth::keyTracking, makePercent ("keyTracking", "Filter Key Tracking", 0.5f) },
-        { Synth::env1Attack, makeTime ("env1Attack", "Envelope 1 Attack", 0.5f, 2.0f) }, // never instant, so a note doesn't click
-        { Synth::env1Decay, makeTime ("env1Decay", "Envelope 1 Decay", 0.0f, 300.0f) },
-        { Synth::env1Sustain, makePercent ("env1Sustain", "Envelope 1 Sustain", 0.8f) },
-        { Synth::env1Release, makeTime ("env1Release", "Envelope 1 Release", 0.5f, 200.0f) },
-        { Synth::env1AttackCurve, makeCurve ("env1AttackCurve", "Envelope 1 Attack Curve", dsp::Adsr::analogAttackCurve) },
-        { Synth::env1DecayCurve, makeCurve ("env1DecayCurve", "Envelope 1 Decay Curve", dsp::Adsr::analogSettleCurve) },
-        { Synth::env1ReleaseCurve, makeCurve ("env1ReleaseCurve", "Envelope 1 Release Curve", dsp::Adsr::analogSettleCurve) },
-        { Synth::env2Attack, makeTime ("env2Attack", "Envelope 2 Attack", 0.0f, 1.0f) },
-        { Synth::env2Decay, makeTime ("env2Decay", "Envelope 2 Decay", 0.0f, 400.0f) },
-        { Synth::env2Sustain, makePercent ("env2Sustain", "Envelope 2 Sustain", 0.2f) },
-        { Synth::env2Release, makeTime ("env2Release", "Envelope 2 Release", 0.0f, 300.0f) },
-        { Synth::env2AttackCurve, makeCurve ("env2AttackCurve", "Envelope 2 Attack Curve", dsp::Adsr::analogAttackCurve) },
-        { Synth::env2DecayCurve, makeCurve ("env2DecayCurve", "Envelope 2 Decay Curve", dsp::Adsr::analogSettleCurve) },
-        { Synth::env2ReleaseCurve, makeCurve ("env2ReleaseCurve", "Envelope 2 Release Curve", dsp::Adsr::analogSettleCurve) },
-        { Synth::env3Attack, makeTime ("env3Attack", "Envelope 3 Attack", 0.0f, 1.0f) },
-        { Synth::env3Decay, makeTime ("env3Decay", "Envelope 3 Decay", 0.0f, 800.0f) },
-        { Synth::env3Sustain, makePercent ("env3Sustain", "Envelope 3 Sustain", 0.0f) },
-        { Synth::env3Release, makeTime ("env3Release", "Envelope 3 Release", 0.0f, 300.0f) },
-        { Synth::env3AttackCurve, makeCurve ("env3AttackCurve", "Envelope 3 Attack Curve", dsp::Adsr::analogAttackCurve) },
-        { Synth::env3DecayCurve, makeCurve ("env3DecayCurve", "Envelope 3 Decay Curve", dsp::Adsr::analogSettleCurve) },
-        { Synth::env3ReleaseCurve, makeCurve ("env3ReleaseCurve", "Envelope 3 Release Curve", dsp::Adsr::analogSettleCurve) },
-        { Synth::lfo1Shape, makeChoice ("lfo1Shape", "LFO 1 Shape", lfoShapes, 0.0f) },
-        { Synth::lfo1Rate, makeRate ("lfo1Rate", "LFO 1 Rate", 2.0f) },
-        { Synth::lfo1Sync, makeToggle ("lfo1Sync", "LFO 1 Sync", 0.0f) },
-        { Synth::lfo1Division, makeChoice ("lfo1Division", "LFO 1 Division", divisions, quarterNote) },
-        { Synth::lfo1Retrigger, makeToggle ("lfo1Retrigger", "LFO 1 Retrigger", 1.0f) },
-        { Synth::lfo1FadeIn, makeTime ("lfo1FadeIn", "LFO 1 Fade In", 0.0f, 0.0f) },
-        { Synth::lfo2Shape, makeChoice ("lfo2Shape", "LFO 2 Shape", lfoShapes, 1.0f) },
-        { Synth::lfo2Rate, makeRate ("lfo2Rate", "LFO 2 Rate", 0.5f) },
-        { Synth::lfo2Sync, makeToggle ("lfo2Sync", "LFO 2 Sync", 0.0f) },
-        { Synth::lfo2Division, makeChoice ("lfo2Division", "LFO 2 Division", divisions, quarterNote) },
-        { Synth::lfo2Retrigger, makeToggle ("lfo2Retrigger", "LFO 2 Retrigger", 0.0f) },
-        { Synth::lfo2FadeIn, makeTime ("lfo2FadeIn", "LFO 2 Fade In", 0.0f, 0.0f) },
+        { Synth::resonance, makePercent ("resonance", words::parameters::resonance, 0.1f) },
+        { Synth::filterSlope,
+          makeChoice ("filterSlope", words::parameters::filterSlope, dsp::filterSlopeNames, dsp::filterSlopeIDs, 1.0f) },
+        { Synth::drive,
+          { .id = "drive", .name = words::parameters::drive, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+        { Synth::filterCharacter, makeChoice ("filterCharacter", words::parameters::filterCharacter, characters, characterIDs, 0.0f) },
+        { Synth::keyTracking, makePercent ("keyTracking", words::parameters::keyTracking, 0.5f) },
+        { Synth::env1Attack, makeTime ("env1Attack", words::parameters::env1Attack, 0.5f, 2.0f) }, // never instant, so a note doesn't click
+        { Synth::env1Decay, makeTime ("env1Decay", words::parameters::env1Decay, 0.0f, 300.0f) },
+        { Synth::env1Sustain, makePercent ("env1Sustain", words::parameters::env1Sustain, 0.8f) },
+        { Synth::env1Release, makeTime ("env1Release", words::parameters::env1Release, 0.5f, 200.0f) },
+        { Synth::env1AttackCurve, makeCurve ("env1AttackCurve", words::parameters::env1AttackCurve, dsp::Adsr::analogAttackCurve) },
+        { Synth::env1DecayCurve, makeCurve ("env1DecayCurve", words::parameters::env1DecayCurve, dsp::Adsr::analogSettleCurve) },
+        { Synth::env1ReleaseCurve, makeCurve ("env1ReleaseCurve", words::parameters::env1ReleaseCurve, dsp::Adsr::analogSettleCurve) },
+        { Synth::env2Attack, makeTime ("env2Attack", words::parameters::env2Attack, 0.0f, 1.0f) },
+        { Synth::env2Decay, makeTime ("env2Decay", words::parameters::env2Decay, 0.0f, 400.0f) },
+        { Synth::env2Sustain, makePercent ("env2Sustain", words::parameters::env2Sustain, 0.2f) },
+        { Synth::env2Release, makeTime ("env2Release", words::parameters::env2Release, 0.0f, 300.0f) },
+        { Synth::env2AttackCurve, makeCurve ("env2AttackCurve", words::parameters::env2AttackCurve, dsp::Adsr::analogAttackCurve) },
+        { Synth::env2DecayCurve, makeCurve ("env2DecayCurve", words::parameters::env2DecayCurve, dsp::Adsr::analogSettleCurve) },
+        { Synth::env2ReleaseCurve, makeCurve ("env2ReleaseCurve", words::parameters::env2ReleaseCurve, dsp::Adsr::analogSettleCurve) },
+        { Synth::env3Attack, makeTime ("env3Attack", words::parameters::env3Attack, 0.0f, 1.0f) },
+        { Synth::env3Decay, makeTime ("env3Decay", words::parameters::env3Decay, 0.0f, 800.0f) },
+        { Synth::env3Sustain, makePercent ("env3Sustain", words::parameters::env3Sustain, 0.0f) },
+        { Synth::env3Release, makeTime ("env3Release", words::parameters::env3Release, 0.0f, 300.0f) },
+        { Synth::env3AttackCurve, makeCurve ("env3AttackCurve", words::parameters::env3AttackCurve, dsp::Adsr::analogAttackCurve) },
+        { Synth::env3DecayCurve, makeCurve ("env3DecayCurve", words::parameters::env3DecayCurve, dsp::Adsr::analogSettleCurve) },
+        { Synth::env3ReleaseCurve, makeCurve ("env3ReleaseCurve", words::parameters::env3ReleaseCurve, dsp::Adsr::analogSettleCurve) },
+        { Synth::lfo1Shape, makeChoice ("lfo1Shape", words::parameters::lfo1Shape, lfoShapes, lfoShapeIDs, 0.0f) },
+        { Synth::lfo1Rate, makeRate ("lfo1Rate", words::parameters::lfo1Rate, 2.0f) },
+        { Synth::lfo1Sync, makeToggle ("lfo1Sync", words::parameters::lfo1Sync, 0.0f) },
+        { Synth::lfo1Division, makeChoice ("lfo1Division", words::parameters::lfo1Division, divisions, divisionIDs, quarterNote) },
+        { Synth::lfo1Retrigger, makeToggle ("lfo1Retrigger", words::parameters::lfo1Retrigger, 1.0f) },
+        { Synth::lfo1FadeIn, makeTime ("lfo1FadeIn", words::parameters::lfo1FadeIn, 0.0f, 0.0f) },
+        { Synth::lfo2Shape, makeChoice ("lfo2Shape", words::parameters::lfo2Shape, lfoShapes, lfoShapeIDs, 1.0f) },
+        { Synth::lfo2Rate, makeRate ("lfo2Rate", words::parameters::lfo2Rate, 0.5f) },
+        { Synth::lfo2Sync, makeToggle ("lfo2Sync", words::parameters::lfo2Sync, 0.0f) },
+        { Synth::lfo2Division, makeChoice ("lfo2Division", words::parameters::lfo2Division, divisions, divisionIDs, quarterNote) },
+        { Synth::lfo2Retrigger, makeToggle ("lfo2Retrigger", words::parameters::lfo2Retrigger, 0.0f) },
+        { Synth::lfo2FadeIn, makeTime ("lfo2FadeIn", words::parameters::lfo2FadeIn, 0.0f, 0.0f) },
         // A new synth's first slot opens its filter with each note, as a pluck does.
-        { Synth::mod1Source, makeChoice ("mod1Source", "Mod 1 Source", modSources, (float) Synth::ModSource::envelope2) },
-        { Synth::mod1Target, makeChoice ("mod1Target", "Mod 1 Target", modTargets, (float) Synth::ModTarget::cutoff) },
-        { Synth::mod1Amount, makePercent ("mod1Amount", "Mod 1 Amount", 0.25f, -1.0f) },
-        { Synth::mod2Source, makeChoice ("mod2Source", "Mod 2 Source", modSources, 0.0f) },
-        { Synth::mod2Target, makeChoice ("mod2Target", "Mod 2 Target", modTargets, 0.0f) },
-        { Synth::mod2Amount, makePercent ("mod2Amount", "Mod 2 Amount", 0.0f, -1.0f) },
-        { Synth::mod3Source, makeChoice ("mod3Source", "Mod 3 Source", modSources, 0.0f) },
-        { Synth::mod3Target, makeChoice ("mod3Target", "Mod 3 Target", modTargets, 0.0f) },
-        { Synth::mod3Amount, makePercent ("mod3Amount", "Mod 3 Amount", 0.0f, -1.0f) },
-        { Synth::mod4Source, makeChoice ("mod4Source", "Mod 4 Source", modSources, 0.0f) },
-        { Synth::mod4Target, makeChoice ("mod4Target", "Mod 4 Target", modTargets, 0.0f) },
-        { Synth::mod4Amount, makePercent ("mod4Amount", "Mod 4 Amount", 0.0f, -1.0f) },
-        { Synth::mod5Source, makeChoice ("mod5Source", "Mod 5 Source", modSources, 0.0f) },
-        { Synth::mod5Target, makeChoice ("mod5Target", "Mod 5 Target", modTargets, 0.0f) },
-        { Synth::mod5Amount, makePercent ("mod5Amount", "Mod 5 Amount", 0.0f, -1.0f) },
-        { Synth::mod6Source, makeChoice ("mod6Source", "Mod 6 Source", modSources, 0.0f) },
-        { Synth::mod6Target, makeChoice ("mod6Target", "Mod 6 Target", modTargets, 0.0f) },
-        { Synth::mod6Amount, makePercent ("mod6Amount", "Mod 6 Amount", 0.0f, -1.0f) },
-        { Synth::mod7Source, makeChoice ("mod7Source", "Mod 7 Source", modSources, 0.0f) },
-        { Synth::mod7Target, makeChoice ("mod7Target", "Mod 7 Target", modTargets, 0.0f) },
-        { Synth::mod7Amount, makePercent ("mod7Amount", "Mod 7 Amount", 0.0f, -1.0f) },
-        { Synth::mod8Source, makeChoice ("mod8Source", "Mod 8 Source", modSources, 0.0f) },
-        { Synth::mod8Target, makeChoice ("mod8Target", "Mod 8 Target", modTargets, 0.0f) },
-        { Synth::mod8Amount, makePercent ("mod8Amount", "Mod 8 Amount", 0.0f, -1.0f) },
-        { Synth::voiceMode, makeChoice ("voiceMode", "Voices", voiceModes, 0.0f) },
+        { Synth::mod1Source,
+          makeChoice ("mod1Source", words::parameters::mod1Source, modSources, modSourceIDs, (float) Synth::ModSource::envelope2) },
+        { Synth::mod1Target,
+          makeChoice ("mod1Target", words::parameters::mod1Target, modTargets, modTargetIDs, (float) Synth::ModTarget::cutoff) },
+        { Synth::mod1Amount, makePercent ("mod1Amount", words::parameters::mod1Amount, 0.25f, -1.0f) },
+        { Synth::mod2Source, makeChoice ("mod2Source", words::parameters::mod2Source, modSources, modSourceIDs, 0.0f) },
+        { Synth::mod2Target, makeChoice ("mod2Target", words::parameters::mod2Target, modTargets, modTargetIDs, 0.0f) },
+        { Synth::mod2Amount, makePercent ("mod2Amount", words::parameters::mod2Amount, 0.0f, -1.0f) },
+        { Synth::mod3Source, makeChoice ("mod3Source", words::parameters::mod3Source, modSources, modSourceIDs, 0.0f) },
+        { Synth::mod3Target, makeChoice ("mod3Target", words::parameters::mod3Target, modTargets, modTargetIDs, 0.0f) },
+        { Synth::mod3Amount, makePercent ("mod3Amount", words::parameters::mod3Amount, 0.0f, -1.0f) },
+        { Synth::mod4Source, makeChoice ("mod4Source", words::parameters::mod4Source, modSources, modSourceIDs, 0.0f) },
+        { Synth::mod4Target, makeChoice ("mod4Target", words::parameters::mod4Target, modTargets, modTargetIDs, 0.0f) },
+        { Synth::mod4Amount, makePercent ("mod4Amount", words::parameters::mod4Amount, 0.0f, -1.0f) },
+        { Synth::mod5Source, makeChoice ("mod5Source", words::parameters::mod5Source, modSources, modSourceIDs, 0.0f) },
+        { Synth::mod5Target, makeChoice ("mod5Target", words::parameters::mod5Target, modTargets, modTargetIDs, 0.0f) },
+        { Synth::mod5Amount, makePercent ("mod5Amount", words::parameters::mod5Amount, 0.0f, -1.0f) },
+        { Synth::mod6Source, makeChoice ("mod6Source", words::parameters::mod6Source, modSources, modSourceIDs, 0.0f) },
+        { Synth::mod6Target, makeChoice ("mod6Target", words::parameters::mod6Target, modTargets, modTargetIDs, 0.0f) },
+        { Synth::mod6Amount, makePercent ("mod6Amount", words::parameters::mod6Amount, 0.0f, -1.0f) },
+        { Synth::mod7Source, makeChoice ("mod7Source", words::parameters::mod7Source, modSources, modSourceIDs, 0.0f) },
+        { Synth::mod7Target, makeChoice ("mod7Target", words::parameters::mod7Target, modTargets, modTargetIDs, 0.0f) },
+        { Synth::mod7Amount, makePercent ("mod7Amount", words::parameters::mod7Amount, 0.0f, -1.0f) },
+        { Synth::mod8Source, makeChoice ("mod8Source", words::parameters::mod8Source, modSources, modSourceIDs, 0.0f) },
+        { Synth::mod8Target, makeChoice ("mod8Target", words::parameters::mod8Target, modTargets, modTargetIDs, 0.0f) },
+        { Synth::mod8Amount, makePercent ("mod8Amount", words::parameters::mod8Amount, 0.0f, -1.0f) },
+        { Synth::voiceMode, makeChoice ("voiceMode", words::parameters::voiceMode, voiceModes, voiceModeIDs, 0.0f) },
         { Synth::glide,
           { .id = "glide",
-            .name = "Glide",
+            .name = words::parameters::glide,
             .minimum = 0.0f,
             .maximum = 2000.0f,
             .defaultValue = 0.0f,
             .unit = Unit::milliseconds,
             .midpoint = 200.0f } },
-        { Synth::glideMode, makeChoice ("glideMode", "Glide Mode", glideModes, 0.0f) },
-        { Synth::phase,
-          makeChoice ("phase", "Phase", phases, 0.0f,
-                      "Reset starts every oscillator at the start of its wave at each note, so that a note sounds the same every "
-                      "time; Free lets the oscillators run on from where they were") },
+        { Synth::glideMode, makeChoice ("glideMode", words::parameters::glideMode, glideModes, glideModeIDs, 0.0f) },
+        { Synth::phase, makeChoice ("phase", words::parameters::phase, phases, phaseIDs, 0.0f, words::help::phase) },
         { Synth::bendRange,
-          { .id = "bendRange", .name = "Bend Range", .minimum = 0.0f, .maximum = 24.0f, .defaultValue = 2.0f, .unit = Unit::semitones } },
-        { Synth::velocity, makePercent ("velocity", "Velocity", 0.6f) },
+          { .id = "bendRange",
+            .name = words::parameters::bendRange,
+            .minimum = 0.0f,
+            .maximum = 24.0f,
+            .defaultValue = 2.0f,
+            .unit = Unit::semitones } },
+        { Synth::velocity, makePercent ("velocity", words::parameters::velocity, 0.6f) },
         { Synth::level,
-          { .id = "level", .name = "Level", .minimum = -36.0f, .maximum = 6.0f, .defaultValue = -6.0f, .unit = Unit::decibels } },
-        { Synth::quality, makeChoice ("quality", "Quality", qualities, 0.0f) },
+          { .id = "level",
+            .name = words::parameters::level,
+            .minimum = -36.0f,
+            .maximum = 6.0f,
+            .defaultValue = -6.0f,
+            .unit = Unit::decibels } },
+        { Synth::quality, makeChoice ("quality", words::parameters::quality, qualities, qualities, 0.0f) },
     });
 
     static_assert (std::size (qualities) == (size_t) Synth::numQualities);
@@ -611,7 +662,8 @@ void Synth::renderStep (const OscillatorRun& run, Reader& reader, float* out, in
 }
 
 const DeviceInfo Synth::info { .typeID = typeID,
-                               .name = "Synth",
+                               .presetFolder = "Synth",
+                               .name = words::name,
                                .kind = DeviceKind::instrument,
                                .family = DeviceFamily::instrument,
                                .parameters = parameters };

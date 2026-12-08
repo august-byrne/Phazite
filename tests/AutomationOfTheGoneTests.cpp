@@ -23,6 +23,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/Schema.h"
@@ -59,7 +60,7 @@ namespace dev = phazite::devices;
 
 juce::String toText (std::string_view text)
 {
-    return juce::String (text.data(), text.size());
+    return phazite::toString (text);
 }
 
 ParameterRef ofModulator (ModulatorID modulator, const juce::String& parameter)

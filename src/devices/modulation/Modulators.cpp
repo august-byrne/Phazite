@@ -5,6 +5,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
+#include <PhaziteText/devices-modulators.h>
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -14,6 +15,8 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::modulators;
+
     // How a cycle is timed: on from where it was (free), where the song is (with the transport), or from each note.
     enum Sync
     {
@@ -51,16 +54,50 @@ namespace
     }
 
     // What the parameters that pick one of several mean, each from 0 up.
-    constexpr std::string_view syncChoices[] = { "Free", "Transport", "Note" };
-    constexpr std::string_view rateTypeChoices[] = { "Hertz",  "4 Bars", "2 Bars", "1 Bar",  "1/2 T", "1/2",    "1/2 D", "1/4 T",
-                                                     "1/4",    "1/4 D",  "1/8 T",  "1/8",    "1/8 D", "1/16 T", "1/16",  "1/16 D",
-                                                     "1/32 T", "1/32",   "1/32 D", "1/64 T", "1/64",  "1/64 D" };
-    constexpr std::string_view waveChoices[] = { "Sine",         "Triangle",   "Saw Up",       "Saw Down", "Square", "4 Steps Up",
-                                                 "4 Steps Down", "8 Steps Up", "8 Steps Down", "Random",   "Noise" };
-    constexpr std::string_view polarityChoices[] = { "Unipolar", "Bipolar" };
-    constexpr std::string_view randomTypeChoices[] = { "Random", "Noise" };
-    constexpr std::string_view followsChoices[] = { "Pitch", "Velocity" };
-    constexpr std::string_view modeChoices[] = { "Absolute", "Relative" };
+    constexpr std::string_view syncChoices[] = { words::syncChoices::free, words::syncChoices::transport, words::syncChoices::note };
+    constexpr std::string_view syncChoiceIDs[] = { "Free", "Transport", "Note" }; // the names saved in projects
+    constexpr std::string_view rateTypeChoices[] = { words::rateTypeChoices::hertz,
+                                                     words::rateTypeChoices::bars4,
+                                                     words::rateTypeChoices::bars2,
+                                                     words::rateTypeChoices::bar1,
+                                                     "1/2 T",
+                                                     "1/2",
+                                                     "1/2 D",
+                                                     "1/4 T",
+                                                     "1/4",
+                                                     "1/4 D",
+                                                     "1/8 T",
+                                                     "1/8",
+                                                     "1/8 D",
+                                                     "1/16 T",
+                                                     "1/16",
+                                                     "1/16 D",
+                                                     "1/32 T",
+                                                     "1/32",
+                                                     "1/32 D",
+                                                     "1/64 T",
+                                                     "1/64",
+                                                     "1/64 D" };
+    constexpr std::string_view rateTypeChoiceIDs[] = {
+        "Hertz", "4 Bars", "2 Bars", "1 Bar", "1/2 T",  "1/2",    "1/2 D", "1/4 T",  "1/4",    "1/4 D", "1/8 T",
+        "1/8",   "1/8 D",  "1/16 T", "1/16",  "1/16 D", "1/32 T", "1/32",  "1/32 D", "1/64 T", "1/64",  "1/64 D"
+    }; // the names saved in projects
+    constexpr std::string_view waveChoices[] = {
+        words::waveChoices::sine,       words::waveChoices::triangle, words::waveChoices::sawUp,      words::waveChoices::sawDown,
+        words::waveChoices::square,     words::waveChoices::stepsUp4, words::waveChoices::stepsDown4, words::waveChoices::stepsUp8,
+        words::waveChoices::stepsDown8, words::waveChoices::random,   words::waveChoices::noise
+    };
+    constexpr std::string_view waveChoiceIDs[] = {
+        "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "4 Steps Up", "4 Steps Down", "8 Steps Up", "8 Steps Down", "Random", "Noise"
+    }; // the names saved in projects
+    constexpr std::string_view polarityChoices[] = { words::polarityChoices::unipolar, words::polarityChoices::bipolar };
+    constexpr std::string_view polarityChoiceIDs[] = { "Unipolar", "Bipolar" }; // the names saved in projects
+    constexpr std::string_view randomTypeChoices[] = { words::randomTypeChoices::random, words::randomTypeChoices::noise };
+    constexpr std::string_view randomTypeChoiceIDs[] = { "Random", "Noise" }; // the names saved in projects
+    constexpr std::string_view followsChoices[] = { words::followsChoices::pitch, words::followsChoices::velocity };
+    constexpr std::string_view followsChoiceIDs[] = { "Pitch", "Velocity" }; // the names saved in projects
+    constexpr std::string_view modeChoices[] = { words::modeChoices::absolute, words::modeChoices::relative };
+    constexpr std::string_view modeChoiceIDs[] = { "Absolute", "Relative" }; // the names saved in projects
 
     // Each kind's parameters, by their places in its table (each enum's count after its last).
     namespace lfo
@@ -170,33 +207,36 @@ namespace
     // What several kinds share: how a cycle is timed, and its rate, in hertz or in lengths of the song (getBars(),
     // getNoteBeats()).
     constexpr ParameterInfo syncParameter { .id = "syncType",
-                                            .name = "Sync",
+                                            .name = words::parameters::syncType,
                                             .minimum = 0.0f,
                                             .maximum = 2.0f,
                                             .defaultValue = 0.0f,
                                             .unit = Unit::choice,
-                                            .choices = syncChoices };
+                                            .choices = syncChoices,
+                                            .choiceIDs = syncChoiceIDs };
     constexpr ParameterInfo rateParameter { .id = "rate",
-                                            .name = "Rate",
+                                            .name = words::parameters::rate,
                                             .minimum = 0.01f,
                                             .maximum = 50.0f,
                                             .defaultValue = 1.0f,
                                             .unit = Unit::hertz,
                                             .scale = Scale::logarithmic };
     constexpr ParameterInfo rateTypeParameter { .id = "rateType",
-                                                .name = "Rate Type",
+                                                .name = words::parameters::rateType,
                                                 .minimum = 0.0f,
                                                 .maximum = 21.0f,
                                                 .defaultValue = 3.0f,
                                                 .unit = Unit::choice,
-                                                .choices = rateTypeChoices };
+                                                .choices = rateTypeChoices,
+                                                .choiceIDs = rateTypeChoiceIDs };
     constexpr ParameterInfo polarityParameter { .id = "bipolar",
-                                                .name = "Polarity",
+                                                .name = words::parameters::bipolar,
                                                 .minimum = 0.0f,
                                                 .maximum = 1.0f,
                                                 .defaultValue = 0.0f,
                                                 .unit = Unit::choice,
-                                                .choices = polarityChoices };
+                                                .choices = polarityChoices,
+                                                .choiceIDs = polarityChoiceIDs };
 
     // A plain number from 0 to 1 (or from minimum), as the depths, the levels and the times along an envelope are.
     constexpr ParameterInfo makeAmount (std::string_view id, std::string_view name, float defaultValue, float minimum = 0.0f,
@@ -223,7 +263,7 @@ namespace
     }
 
     constexpr ParameterInfo makeChoice (std::string_view id, std::string_view name, std::span<const std::string_view> choices,
-                                        float defaultValue)
+                                        std::span<const std::string_view> choiceIDs, float defaultValue)
     {
         return { .id = id,
                  .name = name,
@@ -231,7 +271,8 @@ namespace
                  .maximum = (float) choices.size() - 1.0f,
                  .defaultValue = defaultValue,
                  .unit = Unit::choice,
-                 .choices = choices };
+                 .choices = choices,
+                 .choiceIDs = choiceIDs };
     }
 
     // A whole number from minimum to maximum, with its midpoint (if any) halfway along its knob.
@@ -249,35 +290,35 @@ namespace
     }
 
     constexpr auto lfoParameters = makeParameterTable<lfo::numParameters> ({
-        { lfo::wave, makeChoice ("wave", "Wave", waveChoices, 0.0f) },
+        { lfo::wave, makeChoice ("wave", words::lfo::wave, waveChoices, waveChoiceIDs, 0.0f) },
         { lfo::syncType, syncParameter },
         { lfo::rate, rateParameter },
         { lfo::rateType, rateTypeParameter },
-        { lfo::depth, makeAmount ("depth", "Depth", 1.0f) },
+        { lfo::depth, makeAmount ("depth", words::lfo::depth, 1.0f) },
         { lfo::bipolar, polarityParameter },
-        { lfo::phase, makeAmount ("phase", "Phase", 0.0f) },
-        { lfo::offset, makeAmount ("offset", "Offset", 0.0f) },
+        { lfo::phase, makeAmount ("phase", words::lfo::phase, 0.0f) },
+        { lfo::offset, makeAmount ("offset", words::lfo::offset, 0.0f) },
     });
 
     constexpr auto followerParameters = makeParameterTable<follower::numParameters> ({
         { follower::gainDb,
           { .id = "gainDb",
-            .name = "Gain",
+            .name = words::follower::gainDb,
             .minimum = -20.0f,
             .maximum = 20.0f,
             .defaultValue = 0.0f,
             .unit = Unit::decibels,
             .step = 0.001f } },
-        { follower::attack, makeFollowerTime ("attack", "Attack", 1.0f, 100.0f) },
-        { follower::hold, makeFollowerTime ("hold", "Hold", 0.0f, 0.0f) },
-        { follower::release, makeFollowerTime ("release", "Release", 1.0f, 500.0f) },
-        { follower::depth, makeAmount ("depth", "Depth", 1.0f, -1.0f) },
-        { follower::offset, makeAmount ("offset", "Offset", 0.0f) },
-        { follower::lowPassEnabled, makeToggle ("lowPassEnabled", "Low Pass") },
-        { follower::highPassEnabled, makeToggle ("highPassEnabled", "High Pass") },
+        { follower::attack, makeFollowerTime ("attack", words::follower::attack, 1.0f, 100.0f) },
+        { follower::hold, makeFollowerTime ("hold", words::follower::hold, 0.0f, 0.0f) },
+        { follower::release, makeFollowerTime ("release", words::follower::release, 1.0f, 500.0f) },
+        { follower::depth, makeAmount ("depth", words::follower::depth, 1.0f, -1.0f) },
+        { follower::offset, makeAmount ("offset", words::follower::offset, 0.0f) },
+        { follower::lowPassEnabled, makeToggle ("lowPassEnabled", words::follower::lowPassEnabled) },
+        { follower::highPassEnabled, makeToggle ("highPassEnabled", words::follower::highPassEnabled) },
         { follower::lowPassFrequency,
           { .id = "lowPassFrequency",
-            .name = "Low Pass Frequency",
+            .name = words::follower::lowPassFrequency,
             .minimum = 20.0f,
             .maximum = 20000.0f,
             .defaultValue = 2000.0f,
@@ -285,7 +326,7 @@ namespace
             .scale = Scale::logarithmic } },
         { follower::highPassFrequency,
           { .id = "highPassFrequency",
-            .name = "High Pass Frequency",
+            .name = words::follower::highPassFrequency,
             .minimum = 20.0f,
             .maximum = 20000.0f,
             .defaultValue = 500.0f,
@@ -295,54 +336,54 @@ namespace
 
     constexpr auto stepsParameters = makeParameterTable<steps::numParameters> ({
         { steps::syncType, syncParameter },
-        { steps::numSteps, makeCount ("numSteps", "Steps", 2.0f, 64.0f, 16.0f, 31.0f) },
+        { steps::numSteps, makeCount ("numSteps", words::steps::numSteps, 2.0f, 64.0f, 16.0f, 31.0f) },
         { steps::rate, rateParameter },
         { steps::rateType, rateTypeParameter },
-        { steps::depth, makeAmount ("depth", "Depth", 1.0f, -1.0f) },
+        { steps::depth, makeAmount ("depth", words::steps::depth, 1.0f, -1.0f) },
     });
 
     constexpr auto randomParameters = makeParameterTable<randomSource::numParameters> ({
-        { randomSource::type, makeChoice ("type", "Type", randomTypeChoices, 0.0f) },
-        { randomSource::shape, makeAmount ("shape", "Shape", 0.0f) },
+        { randomSource::type, makeChoice ("type", words::random::type, randomTypeChoices, randomTypeChoiceIDs, 0.0f) },
+        { randomSource::shape, makeAmount ("shape", words::random::shape, 0.0f) },
         { randomSource::syncType, syncParameter },
         { randomSource::rate, rateParameter },
         { randomSource::rateType, rateTypeParameter },
-        { randomSource::depth, makeAmount ("depth", "Depth", 1.0f) },
-        { randomSource::stepDepth, makeAmount ("stepDepth", "Step Depth", 1.0f) },
-        { randomSource::smooth, makeAmount ("smooth", "Smooth", 0.0f) },
+        { randomSource::depth, makeAmount ("depth", words::random::depth, 1.0f) },
+        { randomSource::stepDepth, makeAmount ("stepDepth", words::random::stepDepth, 1.0f) },
+        { randomSource::smooth, makeAmount ("smooth", words::random::smooth, 0.0f) },
         { randomSource::bipolar, polarityParameter },
     });
 
     constexpr auto breakpointParameters = makeParameterTable<breakpoints::numParameters> ({
-        { breakpoints::numActivePoints, makeCount ("numActivePoints", "Points", 1.0f, 4.0f, 4.0f) },
+        { breakpoints::numActivePoints, makeCount ("numActivePoints", words::breakpoint::numActivePoints, 1.0f, 4.0f, 4.0f) },
         { breakpoints::syncType, syncParameter },
         { breakpoints::rate, rateParameter },
         { breakpoints::rateType, rateTypeParameter },
-        { breakpoints::depth, makeAmount ("depth", "Depth", 1.0f) },
+        { breakpoints::depth, makeAmount ("depth", words::breakpoint::depth, 1.0f) },
         { breakpoints::bipolar, polarityParameter },
-        { breakpoints::stageZeroValue, makeAmount ("stageZeroValue", "Start Level", 0.0f) },
-        { breakpoints::stageOneValue, makeAmount ("stageOneValue", "Point 1 Level", 1.0f) },
-        { breakpoints::stageOneTime, makeAmount ("stageOneTime", "Point 1 Time", 0.25f) },
-        { breakpoints::stageOneCurve, makeAmount ("stageOneCurve", "Point 1 Curve", 0.0f, -0.5f, 0.5f) },
-        { breakpoints::stageTwoValue, makeAmount ("stageTwoValue", "Point 2 Level", 0.5f) },
-        { breakpoints::stageTwoTime, makeAmount ("stageTwoTime", "Point 2 Time", 0.5f) },
-        { breakpoints::stageTwoCurve, makeAmount ("stageTwoCurve", "Point 2 Curve", 0.0f, -0.5f, 0.5f) },
-        { breakpoints::stageThreeValue, makeAmount ("stageThreeValue", "Point 3 Level", 0.5f) },
-        { breakpoints::stageThreeTime, makeAmount ("stageThreeTime", "Point 3 Time", 0.75f) },
-        { breakpoints::stageThreeCurve, makeAmount ("stageThreeCurve", "Point 3 Curve", 0.0f, -0.5f, 0.5f) },
-        { breakpoints::stageFourValue, makeAmount ("stageFourValue", "Point 4 Level", 0.0f) },
-        { breakpoints::stageFourTime, makeAmount ("stageFourTime", "Point 4 Time", 1.0f) },
-        { breakpoints::stageFourCurve, makeAmount ("stageFourCurve", "Point 4 Curve", 0.0f, -0.5f, 0.5f) },
+        { breakpoints::stageZeroValue, makeAmount ("stageZeroValue", words::breakpoint::stageZeroValue, 0.0f) },
+        { breakpoints::stageOneValue, makeAmount ("stageOneValue", words::breakpoint::stageOneValue, 1.0f) },
+        { breakpoints::stageOneTime, makeAmount ("stageOneTime", words::breakpoint::stageOneTime, 0.25f) },
+        { breakpoints::stageOneCurve, makeAmount ("stageOneCurve", words::breakpoint::stageOneCurve, 0.0f, -0.5f, 0.5f) },
+        { breakpoints::stageTwoValue, makeAmount ("stageTwoValue", words::breakpoint::stageTwoValue, 0.5f) },
+        { breakpoints::stageTwoTime, makeAmount ("stageTwoTime", words::breakpoint::stageTwoTime, 0.5f) },
+        { breakpoints::stageTwoCurve, makeAmount ("stageTwoCurve", words::breakpoint::stageTwoCurve, 0.0f, -0.5f, 0.5f) },
+        { breakpoints::stageThreeValue, makeAmount ("stageThreeValue", words::breakpoint::stageThreeValue, 0.5f) },
+        { breakpoints::stageThreeTime, makeAmount ("stageThreeTime", words::breakpoint::stageThreeTime, 0.75f) },
+        { breakpoints::stageThreeCurve, makeAmount ("stageThreeCurve", words::breakpoint::stageThreeCurve, 0.0f, -0.5f, 0.5f) },
+        { breakpoints::stageFourValue, makeAmount ("stageFourValue", words::breakpoint::stageFourValue, 0.0f) },
+        { breakpoints::stageFourTime, makeAmount ("stageFourTime", words::breakpoint::stageFourTime, 1.0f) },
+        { breakpoints::stageFourCurve, makeAmount ("stageFourCurve", words::breakpoint::stageFourCurve, 0.0f, -0.5f, 0.5f) },
     });
 
     // Each point's level, time and curve in turn after the start's level, as the envelope reads them.
     static_assert (breakpoints::stageFourCurve == breakpoints::stageZeroValue + 3 * 4);
 
     constexpr auto noteFollowerParameters = makeParameterTable<noteFollower::numParameters> ({
-        { noteFollower::type, makeChoice ("type", "Follows", followsChoices, 0.0f) },
-        { noteFollower::mode, makeChoice ("mode", "Mode", modeChoices, 0.0f) },
-        { noteFollower::relativeRoot, makeCount ("relativeRoot", "Root", 1.0f, 127.0f, 60.0f, 63.5f) },
-        { noteFollower::relativeSpread, makeCount ("relativeSpread", "Spread", 1.0f, 64.0f, 12.0f, 32.0f) },
+        { noteFollower::type, makeChoice ("type", words::noteFollower::type, followsChoices, followsChoiceIDs, 0.0f) },
+        { noteFollower::mode, makeChoice ("mode", words::noteFollower::mode, modeChoices, modeChoiceIDs, 0.0f) },
+        { noteFollower::relativeRoot, makeCount ("relativeRoot", words::noteFollower::relativeRoot, 1.0f, 127.0f, 60.0f, 63.5f) },
+        { noteFollower::relativeSpread, makeCount ("relativeSpread", words::noteFollower::relativeSpread, 1.0f, 64.0f, 12.0f, 32.0f) },
     });
 
     // The parameters that time a cycle, by kind.

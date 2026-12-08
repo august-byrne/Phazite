@@ -5,7 +5,8 @@
 // the kits of Phazite's drum presets (resources/presets/Drum Sampler/Kits), each sixteen sounds of its own in the same
 // order: the 808's sixteen voices, a house kit, a lo-fi kit as an old sampler plays it back, a punchy kit, the 909's, a
 // tight kit, a wide one in stereo, a trap kit, a rhythm box's (the CR-78's), hand percussion, 80s synthwave drums, and dark
-// synthwave's natural drums in rooms that aren't gated. Projects and presets keep a pad's factory sound by its name.
+// synthwave's natural drums in rooms that aren't gated. Projects and presets keep a pad's factory sound by its ID,
+// its English name.
 #pragma once
 
 #include "DrumSampler.h"
@@ -16,11 +17,14 @@
 
 namespace phazite::devices
 {
-// Every factory sound's name ("808 Kick"), in the order menus list them: the default kit's pads' sounds first.
+// Every factory sound's name as menus and pads show it ("808 Kick", from the strings table), in the order menus list them:
+// the default kit's pads' sounds first. And the names projects and presets keep them by, in the same order, which a
+// translation of the table doesn't change.
 std::span<const std::string_view> getFactoryDrumNames();
+std::span<const std::string_view> getFactoryDrumIDs();
 
-// The index of the factory sound with that name, or -1.
-int findFactoryDrum (std::string_view name);
+// The index of the factory sound kept by that name (an ID), or -1.
+int findFactoryDrum (std::string_view id);
 
 // A factory sound, its peak at -6 dB so that hits add up: made once, and then shared while anything holds it (the default
 // kit's for good, since every new sampler plays it); for an index that isn't one, the first. Not on the audio thread:

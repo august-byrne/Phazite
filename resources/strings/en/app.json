@@ -1,0 +1,189 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "app": {
+      "quit": {
+        "name": "Quit Phazite",
+        "description": "Closes Phazite. It asks first if the project has unsaved changes.",
+        "synonyms": "exit, close, leave"
+      }
+    },
+    "options": {
+      "settings": {
+        "name": "Settings",
+        "description": "Every preference Phazite keeps: the audio device, MIDI inputs, recording, the look, saving, and the keyboard shortcuts.",
+        "synonyms": "preferences, options, setup"
+      },
+      "audioSettings": {
+        "name": "Audio Settings",
+        "description": "Chooses the audio device (ASIO on Windows, for an audio interface), sample rate and buffer size.",
+        "synonyms": "device, asio, latency, buffer, sound card, interface, output"
+      },
+      "midiSettings": {
+        "name": "MIDI Settings",
+        "description": "Turns MIDI inputs and the computer keyboard on or off.",
+        "synonyms": "midi keyboard, controller, inputs, devices"
+      },
+      "scanPlugins": {
+        "name": "Scan for Plug-ins",
+        "description": "Finds your VST3 plug-ins. Scanning runs in a helper process, so a plug-in that crashes or hangs can't take Phazite down.",
+        "synonyms": "vst, vst3, plugins, instruments, effects"
+      },
+      "keyboardShortcuts": {
+        "name": "Keyboard Shortcuts",
+        "description": "Changes the keys of any command. Each keymap keeps its own changes.",
+        "synonyms": "keys, hotkeys, keymap, bindings, rebind"
+      },
+      "startupSound": {
+        "name": "Startup Sound",
+        "description": "Plays Phazite's sound once it has opened: a quick blip with echoes, at the browser's preview volume.",
+        "synonyms": "chime, jingle, launch sound, opening sound, intro, sound at start"
+      },
+      "updateCheck": {
+        "name": "Check for Updates When Phazite Opens",
+        "description": "Off until you turn it on. Each time Phazite opens, it then asks its releases on GitHub for one small file, to see whether a newer version is out.",
+        "synonyms": "update, automatic updates, auto update, new version, internet, privacy"
+      },
+      "keymap": {
+        "name": "Keymap: {{keymap}}",
+        "synonyms": "shortcuts, keys, keyboard, hotkeys"
+      },
+      "theme_note": "The themes' commands, by their IDs (options.theme.dark...), and the synonyms they share but Follow System's.",
+      "theme": {
+        "synonyms": "colours, colors, appearance, dark mode, accessibility",
+        "dark": {
+          "name": "Theme: Dark",
+          "description": "Light text on dark panels."
+        },
+        "light": {
+          "name": "Theme: Light",
+          "description": "Dark text on light panels."
+        },
+        "highContrast": {
+          "name": "Theme: High Contrast",
+          "description": "White and yellow on black, for the most contrast."
+        },
+        "followSystem": {
+          "name": "Theme: Follow System",
+          "description": "Dark or light as the operating system is set, changing when it does.",
+          "synonyms": "colours, colors, appearance, dark mode, light mode, automatic, os theme"
+        }
+      }
+    },
+    "chords": {
+      "progressions": {
+        "name": "Chord Progressions",
+        "description": "Common chord progressions, by mood and genre: play one in the song's key and tempo, then put it on the chord lane.",
+        "synonyms": "chords, progression, harmony, chord track, four chords, pop chords, ideas"
+      }
+    },
+    "input": {
+      "computerKeyboard": {
+        "name": "Play Notes with the Computer Keyboard",
+        "description": "Plays the selected track's instrument from the typing keyboard: the middle row of letters plays the white keys and the row above the black ones, by where the keys are, and the row below changes the octave and the velocity. Hold Shift for single-key shortcuts.",
+        "synonyms": "typing keyboard, qwerty, musical typing, piano, midi"
+      }
+    },
+    "view": {
+      "interfaceLarger": {
+        "name": "Larger Interface",
+        "description": "Makes everything in Phazite's windows bigger, up to twice the normal size.",
+        "synonyms": "zoom in, scale, bigger, text size, accessibility"
+      },
+      "interfaceSmaller": {
+        "name": "Smaller Interface",
+        "description": "Makes everything in Phazite's windows smaller, down to three quarters of the normal size.",
+        "synonyms": "zoom out, scale, text size"
+      },
+      "interfaceNormal": {
+        "name": "Normal Interface Size",
+        "description": "Shows Phazite at its normal size again.",
+        "synonyms": "zoom, reset, 100%, scale"
+      },
+      "fullScreen": {
+        "name": "Full Screen",
+        "description": "Fills the whole screen with Phazite's window, over the taskbar, or puts it back.",
+        "synonyms": "fullscreen, kiosk, whole screen, maximize window"
+      },
+      "hoverHelp": {
+        "name": "Hover Help",
+        "description": "Shows what a control does when the pointer rests on it. The hint bar at the window's foot shows it either way.",
+        "synonyms": "tooltips, help"
+      }
+    },
+    "help": {
+      "welcome": {
+        "name": "Welcome",
+        "description": "Opens the welcome window: the shortcuts of the app you know, the audio output with a test sound, and Phazite Sounds.",
+        "synonyms": "getting started, onboarding, setup, first run, start, coming from, test sound"
+      },
+      "phaziteSounds": {
+        "name": "Phazite Sounds",
+        "description": "Downloads Phazite Sounds, 85 free drums, loops and effects to start with, or installs them from a file.",
+        "synonyms": "samples, sample pack, sound pack, library, download, drums, loops, content"
+      },
+      "checkForUpdates": {
+        "name": "Check for Updates...",
+        "description": "Asks Phazite's releases on GitHub whether a newer version is out, and downloads and installs it if you want, once its SHA-256 is the release's.",
+        "synonyms": "update, upgrade, new version, latest version, release, download, install"
+      },
+      "about": {
+        "name": "About Phazite",
+        "description": "Phazite's version and license, and the licenses and notices of the code and fonts it is built with.",
+        "synonyms": "version, license, licence, credits, copyright, notices, third-party, open source, trademarks"
+      },
+      "example": {
+        "name": "Example Song: {{song}}",
+        "description": "{{about}} It opens as a new project, to play, change and save as your own.",
+        "synonyms": "example, demo, demo song, learn, template, song"
+      }
+    },
+    "project": {
+      "newCommand": {
+        "name": "New Project",
+        "description": "Starts a new project, which its first save names and puts in a folder of its own.",
+        "synonyms": "create, song"
+      },
+      "open": {
+        "name": "Open Project",
+        "description": "Opens a saved project.",
+        "synonyms": "load, song"
+      },
+      "openRecent": {
+        "name": "Open Recent Project",
+        "description": "Opens one of the projects you worked on last.",
+        "synonyms": "recent, last, history, load"
+      },
+      "saveAs": {
+        "name": "Save Project As",
+        "description": "Saves the project under a new name, in a folder of its own where you choose, and continues in it. The original keeps its last saved version.",
+        "synonyms": "copy, duplicate, rename, version"
+      },
+      "save": {
+        "name": "Save Project",
+        "description": "Saves the project; the previous version goes into its Backups folder. A new project's first save asks what to call it and where its folder goes.",
+        "synonyms": "store, write"
+      },
+      "autoSave": {
+        "name": "Auto Save",
+        "description": "Saves the project a moment after each change, so that its changes show in the Versions view as they are made; a new project once its first save puts it somewhere.",
+        "synonyms": "autosave, save automatically, keep saved"
+      },
+      "exportCommand": {
+        "name": "Export Song",
+        "description": "Renders the song to a WAV or FLAC file, or its stems to a file for each channel, in the project's Renders folder unless you choose another, and normalizes the song's loudness if you ask.",
+        "synonyms": "render, bounce, mixdown, wav, flac, audio file, loudness, lufs, stems, multitrack"
+      },
+      "cleanUpAudio": {
+        "name": "Clean Up Unused Audio...",
+        "description": "Lists the audio files in the project's folder that neither the song, nor its saved file or backups, nor a version, nor a branch plays, to move those you tick to the recycle bin.",
+        "synonyms": "unused, delete, free space, takes, recordings, tidy, purge"
+      },
+      "importDawProject": {
+        "name": "Import DAWproject...",
+        "description": "Opens a DAWproject file, from Bitwig Studio, Studio One, Cubase or another DAW, as a new project. One exported from a version of this project comes back as a branch from that version, with what changed.",
+        "synonyms": "dawproject, bitwig, studio one, cubase, open, import, collaborate"
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/fm/FmSynth.h"
+#include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
@@ -28,7 +29,7 @@ namespace
     juce::String getParameterName (devices::DeviceParameter parameter)
     {
         const auto name = FmSynth::info.parameters[(size_t) parameter.getIndex()].name;
-        return { name.data(), name.size() };
+        return phazite::toString (name);
     }
 
     // What each algorithm is good for, as the eight say it under their pictures.
@@ -48,7 +49,7 @@ namespace
     juce::String getAlgorithmName (int index)
     {
         const auto name = FmSynth::info.parameters[(size_t) FmSynth::algorithm].choices[(size_t) index];
-        return { name.data(), name.size() };
+        return phazite::toString (name);
     }
 
     // A carrier (heard) in the device's colour, a modulator in modulation's.
@@ -490,7 +491,7 @@ namespace
             for (int i = 0; i < (int) choices.size(); ++i)
             {
                 auto* button = buttons.add (new WaveButton (i));
-                button->setTitle (juce::String (choices[(size_t) i].data(), choices[(size_t) i].size()));
+                button->setTitle (phazite::toString (choices[(size_t) i]));
                 button->setTooltip (tooltips[i]);
                 button->onClick = [this, i]
                 {

@@ -26,6 +26,7 @@ namespace phazite
 class CommandRegistry;
 class ProjectContext;
 class RangeSelection;
+enum class SelectionVerb; // internal/Selection.h
 
 struct Clipboard
 {
@@ -62,7 +63,7 @@ bool canCopy (const Selection&, const RangeSelection&);
 void copySelection (Clipboard&, const Selection&, const RangeSelection&);
 
 // "Copy 3 Notes" or "Cut Range", as the menus and the undo step say; the verb alone while there is nothing to copy.
-juce::String describeCopy (const Selection&, const RangeSelection&, const juce::String& verb);
+juce::String describeCopy (const Selection&, const RangeSelection&, SelectionVerb);
 
 // Copies, then deletes what was copied as Delete does: the clips leave the automation under them, a range takes its own.
 void cutSelection (Clipboard&, Selection&, RangeSelection&);

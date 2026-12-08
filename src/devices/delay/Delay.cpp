@@ -5,6 +5,7 @@
 #include "devices/dsp/Math.h"
 #include "devices/dsp/NoteValues.h"
 
+#include <PhaziteText/devices-delay.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
@@ -14,73 +15,90 @@ namespace phazite::devices
 {
 namespace
 {
+    namespace words = ::phazite::text::devices::delay;
+
     // The note values a synced echo takes: the shared list's (NoteValues.h), from a 32nd note to a bar of the song's.
     constexpr int numNoteValues = 14;
     constexpr std::span<const std::string_view> noteValues { dsp::noteValueNames, (size_t) numNoteValues };
+    constexpr std::span<const std::string_view> noteValuesSaved { dsp::noteValueIDs, (size_t) numNoteValues };
     static_assert (dsp::noteValueLengths[numNoteValues - 1].bars > 0.0); // the last, a bar
 
-    constexpr std::string_view characters[] = { "Tape", "Clean" };
-    constexpr std::string_view transitions[] = { "Repitch", "Fade" };
+    constexpr std::string_view characters[] = { words::characters::tape, words::characters::clean };
+    constexpr std::string_view characterIDs[] = { "Tape", "Clean" }; // the names saved in projects
+    constexpr std::string_view transitions[] = { words::transitions::repitch, words::transitions::fade };
+    constexpr std::string_view transitionIDs[] = { "Repitch", "Fade" }; // the names saved in projects
 
     // The IDs are saved in projects.
     constexpr auto parameters = makeParameterTable<Delay::numParameters> ({
-        { Delay::sync, { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Delay::sync, { .id = "sync", .name = words::parameters::sync, .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
         { Delay::note,
           { .id = "note",
-            .name = "Note",
+            .name = words::parameters::note,
             .maximum = (float) numNoteValues - 1.0f,
             .defaultValue = 6.0f, // a dotted eighth
             .unit = Unit::choice,
-            .choices = noteValues } },
+            .choices = noteValues,
+            .choiceIDs = noteValuesSaved } },
         { Delay::time,
           { .id = "time",
-            .name = "Time",
+            .name = words::parameters::time,
             .minimum = 1.0f,
             .maximum = 2000.0f,
             .defaultValue = 375.0f,
             .unit = Unit::milliseconds,
             .midpoint = 250.0f } },
-        { Delay::link, { .id = "link", .name = "Link", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Delay::link, { .id = "link", .name = words::parameters::link, .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
         { Delay::noteRight,
           { .id = "noteRight",
-            .name = "Note Right",
+            .name = words::parameters::noteRight,
             .maximum = (float) numNoteValues - 1.0f,
             .defaultValue = 6.0f,
             .unit = Unit::choice,
-            .choices = noteValues } },
+            .choices = noteValues,
+            .choiceIDs = noteValuesSaved } },
         { Delay::timeRight,
           { .id = "timeRight",
-            .name = "Time Right",
+            .name = words::parameters::timeRight,
             .minimum = 1.0f,
             .maximum = 2000.0f,
             .defaultValue = 375.0f,
             .unit = Unit::milliseconds,
             .midpoint = 250.0f } },
-        { Delay::feedback, { .id = "feedback", .name = "Feedback", .maximum = 1.1f, .defaultValue = 0.35f, .unit = Unit::percent } },
-        { Delay::pingPong, { .id = "pingPong", .name = "Ping-Pong", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Delay::feedback,
+          { .id = "feedback", .name = words::parameters::feedback, .maximum = 1.1f, .defaultValue = 0.35f, .unit = Unit::percent } },
+        { Delay::pingPong,
+          { .id = "pingPong", .name = words::parameters::pingPong, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
         { Delay::character,
-          { .id = "character", .name = "Character", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = characters } },
+          { .id = "character",
+            .name = words::parameters::character,
+            .maximum = 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = characters,
+            .choiceIDs = characterIDs } },
         { Delay::modRate,
           { .id = "modRate",
-            .name = "Mod Rate",
+            .name = words::parameters::modRate,
             .minimum = 0.05f,
             .maximum = 10.0f,
             .defaultValue = 0.5f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Delay::modDepth, { .id = "modDepth", .name = "Mod Depth", .defaultValue = 0.0f, .unit = Unit::percent } },
-        { Delay::duck, { .id = "duck", .name = "Duck", .defaultValue = 0.0f, .unit = Unit::percent } },
-        { Delay::freeze, { .id = "freeze", .name = "Freeze", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Delay::modDepth, { .id = "modDepth", .name = words::parameters::modDepth, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Delay::duck, { .id = "duck", .name = words::parameters::duck, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Delay::freeze,
+          { .id = "freeze", .name = words::parameters::freeze, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
         { Delay::transition,
           { .id = "transition",
-            .name = "Transition",
+            .name = words::parameters::transition,
             .maximum = 1.0f,
             .defaultValue = 0.0f,
             .unit = Unit::choice,
-            .choices = transitions } },
+            .choices = transitions,
+            .choiceIDs = transitionIDs } },
         { Delay::lowCut,
           { .id = "lowCut",
-            .name = "Low Cut",
+            .name = words::parameters::lowCut,
             .minimum = 20.0f,
             .maximum = 2000.0f,
             .defaultValue = 100.0f,
@@ -88,13 +106,13 @@ namespace
             .scale = Scale::logarithmic } },
         { Delay::highCut,
           { .id = "highCut",
-            .name = "High Cut",
+            .name = words::parameters::highCut,
             .minimum = 1000.0f,
             .maximum = 20000.0f,
             .defaultValue = 8000.0f,
             .unit = Unit::hertz,
             .scale = Scale::logarithmic } },
-        { Delay::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 0.25f, .unit = Unit::percent } },
+        { Delay::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 0.25f, .unit = Unit::percent } },
     });
 
     constexpr double glideSeconds = 0.05;      // how long a change of time takes to glide (Repitch), about
@@ -136,7 +154,8 @@ namespace
 } // namespace
 
 const DeviceInfo Delay::info { .typeID = typeID,
-                               .name = "Delay",
+                               .presetFolder = "Delay",
+                               .name = words::name,
                                .kind = DeviceKind::effect,
                                .family = DeviceFamily::space,
                                .parameters = parameters };

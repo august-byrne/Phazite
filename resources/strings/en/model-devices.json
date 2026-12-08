@@ -1,0 +1,63 @@
+{
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "findRootKey": "Find Root Key",
+    "moveSlice": "Move Slice",
+    "addSlice": "Add Slice",
+    "removeSlice": "Remove Slice",
+    "slicesToClip": "Slices to Clip",
+    "copySoundsIntoTheProject": "Copy Sounds into the Project",
+    "changeMasterVolume": "Change Master Volume",
+    "changeVolume": "Change Volume",
+    "changePan": "Change Pan",
+    "changeSendLevel": "Change Send Level",
+    "changeParameter": "Change {{parameter}}",
+    "putSoundOn": "Put {{sound}} on {{pad}}",
+    "putSoundOn_note": "A sound file put on a pad or a pad's layer (pads).",
+    "resetPad": "Reset {{pad}}",
+    "clearPad": "Clear {{pad}}",
+    "givePadItsOwnTrack": "Give Pad {{pad}} Its Own Track",
+    "bringPadBack": "Bring Pad {{pad}} Back",
+    "putOnSampler": "Put {{sound}} on the Sampler",
+    "swapPad": "Swap Pad {{pad}}",
+    "swapPreset": "Swap Preset",
+    "putOnReverb": "Put {{sound}} on the Reverb",
+    "takeInstrumentOff": "Take the Instrument off the Sampler",
+    "addDevice": "Add {{device}}",
+    "addDevice_note": "A device added with what it holds, such as a sampler with an instrument: the device's or the instrument's name."
+  },
+  "pads_note": "A drum sampler's pad, by its note's number, and a layer of it, counted from 1.",
+  "pads": {
+    "ofPad": "Pad {{pad}}",
+    "ofLayer": "Pad {{pad}}'s Layer {{layer}}"
+  },
+  "copies_note": "A sound file copied into the project in the background, then given to what asked for it: the copy's title in the background work's list, and what went wrong when what asked for it was gone by then.",
+  "copies": {
+    "copying": "Copying {{file}}",
+    "notOnPad": "{{file}} wasn't put on the pad: its drum sampler went before it was copied into the project.",
+    "notWavetable": "{{file}} wasn't made a wavetable: its synth went before it was copied into the project.",
+    "notOnSampler": "{{file}} wasn't put on the sampler: it went before the sound was copied into the project, or the sound can't be read.",
+    "notOnReverb": "{{file}} wasn't put on the reverb: it went before the sound was copied into the project, or the sound can't be read."
+  },
+  "instruments_note": "A sampler's instrument (an SFZ file) loaded in the background: what its notice says when it couldn't be read or left recordings out.",
+  "instruments": {
+    "cantRead": "An instrument couldn't be read",
+    "cantReadWhy": "\"{{name}}\" couldn't be read: {{problem}}.",
+    "fileCantRead": "{{file}} couldn't be read: {{problem}}.",
+    "leftOut": "An instrument was loaded without some of its recordings",
+    "leftOutWhy": "\"{{name}}\" was loaded without {{left}} of its {{all}} recordings.",
+    "atPlace": "{{problem}} ({{place}})",
+    "atPlace_note": "A problem with where in the file it is: \"it includes itself (line 3 of drums.sfz)\".",
+    "atLine": "line {{line}}",
+    "atLineOf": "line {{line}} of {{file}}",
+    "problems": {
+      "tooLarge": "it is larger than Phazite reads",
+      "notText": "it isn't text",
+      "includeRefused": "it includes a file by a path Phazite doesn't follow",
+      "fileMissing": "the file isn't there",
+      "includeMissing": "the file it includes, {{file}}, isn't there",
+      "includeLoop": "a file it includes includes itself",
+      "includesTooDeep": "the files it includes include each other too deeply"
+    }
+  }
+}

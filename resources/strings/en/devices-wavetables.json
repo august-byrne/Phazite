@@ -1,0 +1,16 @@
+{
+  "basicShapes": "Basic Shapes",
+  "basicShapes_note": "Each is a wavetable that comes with the Synth, by the name its menu shows. Projects keep it by its English name, which this text doesn't change.",
+  "pulseWidth": "Pulse Width",
+  "sawBuild": "Saw Build",
+  "squareBuild": "Square Build",
+  "vowels": "Vowels",
+  "sync": "Sync",
+  "fm": "FM",
+  "fmHollow": "FM Hollow",
+  "fold": "Fold",
+  "digital": "Digital",
+  "comb": "Comb",
+  "growl": "Growl",
+  "spectra": "Spectra"
+}

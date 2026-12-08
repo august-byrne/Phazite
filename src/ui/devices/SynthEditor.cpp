@@ -5,6 +5,7 @@
 #include "devices/core/Values.h"
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/FactoryWavetables.h"
+#include "model/base/Utf8.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
@@ -166,7 +167,7 @@ public:
             return {};
 
         const auto name = Synth::info.parameters[(size_t) Synth::getParameter (osc, Synth::oscWarp)].choices[(size_t) warp];
-        return { name.data(), name.size() };
+        return phazite::toString (name);
     }
 
     void paint (juce::Graphics& g) override
@@ -412,7 +413,7 @@ public:
 
             // A slot can't move its own amount: shown in its list, but not to be chosen (the item IDs are the choices from 1).
             row->target.setItemEnabled ((int) Synth::getAmountTarget (slot) + 1, false);
-            row->amount = std::make_unique<Knob> (juce::String (amount.name.data(), amount.name.size()), amount.defaultValue);
+            row->amount = std::make_unique<Knob> (phazite::toString (amount.name), amount.defaultValue);
             showAsParameter (*row->amount, amount);
             row->amountAttachment = std::make_unique<ParameterAttachment> (*row->amount);
             row->amountAttachment->setParameter (getParameterOf (device, Synth::getModParameter (slot, Synth::modAmount)));
@@ -683,7 +684,7 @@ juce::PopupMenu SynthEditor::getTableMenu (int osc)
 
     for (int index = 0; index < (int) names.size(); ++index)
     {
-        const juce::String name (names[(size_t) index].data(), names[(size_t) index].size());
+        const auto name = phazite::toString (names[(size_t) index]);
         menu.addItem (name, true, ! fromFile && name == current,
                       [safe, osc, index]
                       {

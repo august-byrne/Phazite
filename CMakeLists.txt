@@ -422,6 +422,9 @@ target_sources(phazite_core PRIVATE
     src/model/base/TracksArea.cpp
     src/model/base/TracksOutside.cpp
     src/model/base/TracksValue.cpp
+    src/model/base/UnitText.cpp
+    src/model/base/UnitText.h
+    src/model/base/Utf8.h
     src/model/base/Visits.cpp
     src/model/base/WholeFile.cpp
     src/model/base/WholeFile.h
@@ -727,7 +730,9 @@ target_sources(phazite_core PRIVATE
     src/services/SoundPack.cpp
     src/services/SoundPack.h
     src/services/Updates.cpp
-    src/services/Updates.h)
+    src/services/Updates.h
+    src/text/Text.cpp
+    src/text/Text.h)
 
 # What each operating system has a file of its own for: a helper's process (src/sandbox/client/HelperProcess.h).
 # macOS has none yet (Phazite doesn't build there), so a build there fails to link it.
@@ -947,13 +952,87 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(phazite_core PUBLIC atomic)
 endif()
 
+# --- The strings table: the text the user reads, resources/strings/en/<area>.json (i18next's JSON format;
+# resources/strings/README.md), each area made into its header, PhaziteText/<area>.h in the build's folder, by
+# cmake/Strings.cmake: before anything that includes it compiles, and again whenever its file or the script changes, so that
+# a changed text compiles again only the files that show its area's. A file with a mistake fails the build there, naming the
+# file, the key and the mistake. Every area is listed here; a file in resources/strings/en that isn't, or an area named as
+# the start of another's (whose namespace would hold the other's), stops the configure. ---
+set(PHAZITE_STRINGS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources/strings/en")
+set(PHAZITE_TEXT_AREAS
+    lists
+    devices-age devices-chorus devices-compressor devices-curves devices-delay devices-drums devices-drumsampler
+    devices-dsp devices-equalizer devices-filter devices-flanger devices-fmsynth devices-limiter devices-modulators
+    devices-motion devices-multiband devices-phaser devices-reverb devices-sampler devices-samples devices-saturator
+    devices-stereo devices-synth devices-time devices-tuner devices-vocoder devices-wavetables
+    units
+    model-arrangement model-automation model-base model-chords model-commands model-devices model-engine model-examples
+    model-midi model-mixer model-modulation model-notes model-playback model-plugins model-presets model-project
+    model-transport model-versions
+    services engine sandbox host
+    ui-theme ui-components ui-input ui-devices ui-timeline ui-playlist ui-pianoroll ui-audioclip ui-mixer ui-browser ui-project
+    ui-versions ui-shell
+    app)
+set(_phazite_text_folder "${CMAKE_BINARY_DIR}/text")
+
+file(GLOB _phazite_text_files LIST_DIRECTORIES false RELATIVE "${PHAZITE_STRINGS_DIR}" "${PHAZITE_STRINGS_DIR}/*")
+
+foreach(_phazite_file IN LISTS _phazite_text_files)
+    string(REGEX REPLACE "\\.json$" "" _phazite_area "${_phazite_file}")
+
+    if(NOT _phazite_file MATCHES "\\.json$" OR NOT _phazite_area IN_LIST PHAZITE_TEXT_AREAS)
+        message(FATAL_ERROR "resources/strings/en/${_phazite_file} is no area of PHAZITE_TEXT_AREAS in CMakeLists.txt: list it there.")
+    endif()
+endforeach()
+
+foreach(_phazite_area IN LISTS PHAZITE_TEXT_AREAS)
+    foreach(_phazite_other IN LISTS PHAZITE_TEXT_AREAS)
+        string(FIND "${_phazite_other}" "${_phazite_area}-" _phazite_at)
+
+        if(_phazite_at EQUAL 0)
+            message(FATAL_ERROR "The area ${_phazite_area} is the start of the area ${_phazite_other}, whose texts would be in its "
+                                "namespace: name one of them otherwise.")
+        endif()
+    endforeach()
+endforeach()
+
+# Makes an area's header from its file, adding it to the list in the variable named.
+function(phazite_add_text_area area input headers)
+    set(_header "${_phazite_text_folder}/PhaziteText/${area}.h")
+    add_custom_command(OUTPUT "${_header}"
+        COMMAND "${CMAKE_COMMAND}" "-DAREA=${area}" "-DINPUT=${input}" "-DOUTPUT=${_header}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Strings.cmake"
+        DEPENDS "${input}" cmake/Strings.cmake
+        COMMENT "Making the text of ${area} from its strings"
+        VERBATIM)
+    set(${headers} ${${headers}} "${_header}" PARENT_SCOPE)
+endfunction()
+
+set(_phazite_text_headers "")
+
+foreach(_phazite_area IN LISTS PHAZITE_TEXT_AREAS)
+    phazite_add_text_area(${_phazite_area} "${PHAZITE_STRINGS_DIR}/${_phazite_area}.json" _phazite_text_headers)
+endforeach()
+
+add_custom_target(phazite_text DEPENDS ${_phazite_text_headers})
+
+# A target whose files include the strings table's headers (or src/text/Text.h, which src/text/Text.cpp's own includes): the
+# generated headers' folder on its include path, and the headers made before any of its files compiles.
+function(phazite_use_text target)
+    target_include_directories(${target} PRIVATE "${_phazite_text_folder}")
+    add_dependencies(${target} phazite_text)
+endfunction()
+
+phazite_use_text(phazite_core)
+
 # Links a target (an executable, phazite_ui or phazite_app) to phazite_core and gives it the module headers
 # and phazite_core's definitions (including JUCE's JUCE_MODULE_AVAILABLE_* ones), without compiling the
-# modules a second time.
+# modules a second time; and the strings table's headers, made before its files compile.
 function(phazite_use_core target)
     target_include_directories(${target} PRIVATE $<TARGET_PROPERTY:phazite_core,INCLUDE_DIRECTORIES>)
     target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:phazite_core,COMPILE_DEFINITIONS>)
     target_link_libraries(${target} PRIVATE phazite_core)
+    add_dependencies(${target} phazite_text)
 endfunction()
 
 # --- Precompiled headers: JUCE's module headers, read once for each library's own files rather than by every file again,
@@ -1776,6 +1855,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SamplerInstrumentTests.cpp
         tests/SamplerModelTests.cpp
         tests/SamplerTests.cpp
+        tests/SavedNamesTests.cpp
         tests/SamplingProfile.cpp
         tests/SamplingProfile.h
         tests/SandboxBenchmarks.cpp
@@ -1839,6 +1919,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/StatusBarTests.cpp
         tests/StereoTests.cpp
         tests/StretchTests.cpp
+        tests/StringsGeneratorTests.cpp
         tests/SwapTests.cpp
         tests/SynthEditorTests.cpp
         tests/SynthModelTests.cpp
@@ -1866,6 +1947,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestTracks.cpp
         tests/TestTracks.h
         tests/TextFieldReleaseTests.cpp
+        tests/TextTests.cpp
         tests/ThemeFileTests.cpp
         tests/TimeTests.cpp
         tests/TimelineEditorPartsTests.cpp
@@ -2041,9 +2123,17 @@ if(PHAZITE_BUILD_TESTS)
     # list of notices.
     target_compile_definitions(phazite_tests PRIVATE PHAZITE_NOTICES_DIR="${CMAKE_BINARY_DIR}/notices")
 
-    # The CMake that builds Phazite, which the tests run the design tokens' generator with (cmake/DesignTokens.cmake) on
-    # token files of their own (tests/DesignTokenGeneratorTests.cpp).
+    # The CMake that builds Phazite, which the tests run the design tokens' generator (cmake/DesignTokens.cmake) and the
+    # strings table's (cmake/Strings.cmake) with on files of their own (tests/DesignTokenGeneratorTests.cpp,
+    # tests/StringsGeneratorTests.cpp).
     target_compile_definitions(phazite_tests PRIVATE PHAZITE_CMAKE_COMMAND="${CMAKE_COMMAND}")
+
+    # The strings table's area of the tests' own (tests/strings/tests.json), which the tests of the table's support read
+    # (tests/TextTests.cpp), made as every area is.
+    set(_phazite_test_text_headers "")
+    phazite_add_text_area(tests "${CMAKE_CURRENT_SOURCE_DIR}/tests/strings/tests.json" _phazite_test_text_headers)
+    add_custom_target(phazite_test_text DEPENDS ${_phazite_test_text_headers})
+    add_dependencies(phazite_tests phazite_test_text)
 
     # A CTest test for each test file, which runs phazite_tests with that file's tests only, so that CTest can run them
     # side by side (the test presets run 4 at once; -j <n> changes that). Each test program has a temporary folder of its

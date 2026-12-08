@@ -1,0 +1,57 @@
+{
+  "name": "Multiband",
+  "parameters": {
+    "lowCut": "Low Cut",
+    "lowFrequency": "Low Frequency",
+    "highFrequency": "High Frequency",
+    "lowSlope": "Low Slope",
+    "highSlope": "High Slope",
+    "lmhDelay": "LMH Delay",
+    "lmhMix": "LMH Mix",
+    "midDrivesMaster": "Mid Drives Master",
+    "lowSolo": "Low Solo",
+    "midSolo": "Mid Solo",
+    "highSolo": "High Solo",
+    "keyLowCut": "Sidechain Low Cut",
+    "keyHighCut": "Sidechain High Cut"
+  },
+  "slopes": {
+    "db12": "12 dB",
+    "db24": "24 dB"
+  },
+  "modes": {
+    "on": "On",
+    "compOff": "Comp Off",
+    "muted": "Muted",
+    "off": "Off"
+  },
+  "detections": {
+    "peak": "Peak",
+    "rms": "RMS"
+  },
+  "bands": {
+    "low": "Low",
+    "mid": "Mid",
+    "high": "High",
+    "master": "Master"
+  },
+  "bandField": "{{band}} {{field}}",
+  "bandField_note": "A band's parameter: the band's name, then the field's (below) or its curve point's (\"Point 1 X\").",
+  "fields": {
+    "mode": "Mode",
+    "stereo": "Stereo",
+    "pre": "Pre",
+    "post": "Post",
+    "attack": "Attack",
+    "release": "Release",
+    "release2": "Release 2",
+    "sustain": "Sustain",
+    "curve": "Curve",
+    "releaseCurve": "Release Curve",
+    "detection": "Detection",
+    "saturation": "Saturation",
+    "ceiling": "Ceiling",
+    "key": "Sidechain",
+    "points": "Points"
+  }
+}

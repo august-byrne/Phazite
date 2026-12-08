@@ -9,11 +9,16 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-browser.h>
 #include <algorithm>
 #include <utility>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::browser;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     constexpr int iconSize = 16;
@@ -2687,20 +2692,18 @@ void Browser::chooseFolderToAdd()
 void Browser::addCommands (CommandRegistry& registry)
 {
     registry.add ({ .id = "device.savePreset",
-                    .name = "Save Device Preset...",
-                    .category = "Device",
-                    .description = "Saves the selected device's settings as a preset, to use again in any project: a container's with "
-                                   "its devices and macros.",
-                    .synonyms = { "preset", "save settings", "patch", "store", "rack preset", "fx chain" },
+                    .name = words::commands::device::savePreset::name,
+                    .category = categories::device,
+                    .description = words::commands::device::savePreset::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::device::savePreset::synonyms),
                     .perform = [this] { saveSelectedDevicePreset(); },
                     .isEnabled = [this] { return canSaveDevicePreset(); } });
 
     registry.add ({ .id = "track.savePreset",
-                    .name = "Save Track Preset...",
-                    .category = "Track",
-                    .description = "Saves the selected track's devices, mix and modulators as a preset, which makes a new track with "
-                                   "them in any project. Dragging a track into the browser does too.",
-                    .synonyms = { "preset", "template", "channel strip", "patch", "store" },
+                    .name = words::commands::track::savePreset::name,
+                    .category = categories::track,
+                    .description = words::commands::track::savePreset::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::savePreset::synonyms),
                     .perform = [this] { saveSelectedTrackPreset(); },
                     .isEnabled = [this] { return canSaveTrackPreset(); } });
 }

@@ -1,0 +1,29 @@
+{
+  "name": "Age",
+  "parameters": {
+    "medium": "Medium",
+    "wobble": "Wobble",
+    "wow": "Wow",
+    "wowRate": "Wow Rate",
+    "flutter": "Flutter",
+    "noise": "Noise",
+    "hiss": "Hiss",
+    "crackle": "Crackle",
+    "density": "Density",
+    "dropouts": "Dropouts",
+    "drive": "Drive",
+    "distortion": "Distortion",
+    "headBump": "Head Bump",
+    "stereo": "Stereo",
+    "width": "Width",
+    "bassMono": "Bass Mono",
+    "band": "Band",
+    "lowCut": "Low Cut",
+    "highCut": "High Cut",
+    "mix": "Mix"
+  },
+  "media": {
+    "record": "Record",
+    "tape": "Tape"
+  }
+}

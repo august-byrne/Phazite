@@ -1,0 +1,27 @@
+{
+  "name": "Saturator",
+  "parameters": {
+    "drive": "Drive",
+    "shape": "Shape",
+    "colour": "Colour",
+    "tone": "Tone",
+    "output": "Output",
+    "autoGain": "Auto Gain",
+    "band": "Band",
+    "bandLow": "From",
+    "bandHigh": "To",
+    "quality": "Quality",
+    "mix": "Mix"
+  },
+  "help": {
+    "bandHigh": "it plays an octave above From at least, whatever it is set to"
+  },
+  "shapes": {
+    "soft": "Soft",
+    "tape": "Tape",
+    "tube": "Tube",
+    "hard": "Hard",
+    "fold": "Fold",
+    "crush": "Crush"
+  }
+}

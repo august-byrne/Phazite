@@ -10,11 +10,16 @@
 #include "model/modulation/internal/Modulation.h"
 #include "model/plugins/internal/DeviceStore.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-mixer.h>
 #include <algorithm>
 #include <cmath>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::mixer;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // A value of a chain's as the song keeps it: to a ten-thousandth, none (0) where it is that within a ten-thousandth (as
@@ -902,11 +907,10 @@ void addContainerCommands (CommandRegistry& registry, Selection& selection)
 {
     registry.add (
         { .id = "device.group",
-          .name = "Group into Container",
-          .category = "Device",
-          .description = "Groups the selected devices into a container, with eight macros that turn several knobs at once "
-                         "and chains that play side by side: effects, or a track's instrument with its effects.",
-          .synonyms = { "rack", "chain", "fx chain", "combine", "macro", "group devices", "layer", "instrument rack" },
+          .name = words::commands::device::group::name,
+          .category = categories::device,
+          .description = words::commands::device::group::description,
+          .synonyms = phazite::splitSynonyms (words::commands::device::group::synonyms),
           .perform = [&selection] { groupSelectedDevices (selection); },
           .isEnabled = [&selection] { return canGroupSelectedDevices (selection); },
           .undoTarget = undoTargetOf (selection),
@@ -915,11 +919,10 @@ void addContainerCommands (CommandRegistry& registry, Selection& selection)
           { return doSelectedDevicesHoldPlugins (selection); } }); // shares Ctrl+G with grouping tracks: devices are selected on their own
 
     registry.add ({ .id = "device.ungroup",
-                    .name = "Ungroup Container",
-                    .category = "Device",
-                    .description = "Puts the devices of the selected container of one chain back in its place, without the "
-                                   "container and its macros.",
-                    .synonyms = { "rack", "chain", "split", "unpack" },
+                    .name = words::commands::device::ungroup::name,
+                    .category = categories::device,
+                    .description = words::commands::device::ungroup::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::device::ungroup::synonyms),
                     .perform = [&selection] { ungroupSelectedContainer (selection); },
                     .isEnabled = [&selection] { return canUngroupSelectedContainer (selection); },
                     .undoTarget = undoTargetOf (selection),

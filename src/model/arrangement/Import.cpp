@@ -15,6 +15,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-arrangement.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -24,6 +25,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::arrangement;
+
 namespace
 {
     // Whether a dropped file can go on a track (canTrackHold(): audio and notes don't share a track, and a return or a folder
@@ -673,7 +676,7 @@ std::vector<ClipID> addImportedFiles (Song& song, const std::vector<ImportedFile
             after = tracks.back();
 
     std::vector<ClipID> added;
-    const UndoStep step (song, files.size() > 1 ? "Add Files" : "Add File");
+    const UndoStep step (song, words::steps::addFile (files.size()));
 
     for (const auto& imported : files)
     {

@@ -1,0 +1,42 @@
+{
+  "name": "Compressor",
+  "parameters": {
+    "mode": "Mode",
+    "character": "Character",
+    "inputGain": "Input Gain",
+    "lookahead": "Look-Ahead",
+    "threshold": "Threshold",
+    "depth": "Depth",
+    "attack": "Attack",
+    "hold": "Hold",
+    "levelHold": "Level Hold",
+    "release": "Release",
+    "releaseCurve": "Release Curve",
+    "makeup": "Makeup",
+    "autoMakeup": "Auto Makeup",
+    "drive": "Drive",
+    "punch": "Punch",
+    "sustain": "Sustain",
+    "speed": "Speed",
+    "keyLowCut": "Sidechain Low Cut",
+    "keyHighCut": "Sidechain High Cut",
+    "points": "Points",
+    "mix": "Mix"
+  },
+  "help": {
+    "attack": "how fast the gain goes down: a compressor gripping, a gate closing",
+    "release": "how fast the gain comes back: a compressor letting go, a gate opening"
+  },
+  "modes": {
+    "compress": "Compress",
+    "duck": "Duck",
+    "transient": "Transient"
+  },
+  "characters": {
+    "clean": "Clean",
+    "vca": "VCA",
+    "fet": "FET",
+    "opto": "Opto",
+    "tube": "Tube"
+  }
+}

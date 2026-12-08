@@ -8,12 +8,15 @@
 #include "model/devices/internal/Parameters.h"
 #include "model/transport/internal/Playback.h"
 
+#include <PhaziteText/model-playback.h>
 #include <algorithm>
 #include <cmath>
 #include <optional>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::playback;
+
 namespace
 {
     constexpr float thinning = 0.002f; // a move within this much of the line, as a part of the control's travel, is left out
@@ -104,7 +107,7 @@ void AutomationWriter::playbackStarted()
                                        : session.getPlayer().getPlayedValue (ref, false).value_or (setByHand);
 
                 if (! step.has_value() && ! juce::exactlyEqual (value, setByHand))
-                    step.emplace (song, "Record Automation");
+                    step.emplace (song, words::steps::recordAutomation);
 
                 punchIn (ref, AutomationMode::write, false);
             }
@@ -132,7 +135,7 @@ void AutomationWriter::playbackStopped()
 
     // A step of its own; during a drag (Stop is a key that works while the mouse is down), once the drag has ended, so that
     // its Escape takes back the drag alone.
-    const RecordingStep step (song, "Record Automation");
+    const RecordingStep step (song, words::steps::recordAutomation);
 
     for (auto& pass : std::exchange (passes, {}))
         punchOut (std::move (pass), false);
@@ -149,7 +152,7 @@ void AutomationWriter::playheadJumped (BeatPosition to)
     std::optional<RecordingStep> step;
 
     if (! Gesture::isInProgress (song))
-        step.emplace (song, "Record Automation");
+        step.emplace (song, words::steps::recordAutomation);
 
     const auto heard = getHeard();
 
@@ -384,7 +387,7 @@ void AutomationWriter::writeWaitingAfterDrag()
                             if (waiting.empty())
                                 return;
 
-                            const RecordingStep step (song, "Record Automation");
+                            const RecordingStep step (song, words::steps::recordAutomation);
                             writeWaiting();
                         });
 }
@@ -400,7 +403,7 @@ void AutomationWriter::handleAsyncUpdate()
         return;
     }
 
-    const RecordingStep step (song, "Record Automation");
+    const RecordingStep step (song, words::steps::recordAutomation);
     writeWaiting();
 }
 
@@ -435,7 +438,7 @@ void AutomationWriter::pluginGestureChanged (const ParameterRef& parameter, bool
     }
 
     // Not a step of the control's drag under way, if there is one: its Escape would take it back.
-    const RecordingStep step (song, "Record Automation");
+    const RecordingStep step (song, words::steps::recordAutomation);
     gestureEnded (parameter, false);
 }
 
@@ -509,7 +512,7 @@ void AutomationWriter::gestureCancelled (const ParameterRef& parameter)
         }
         else
         {
-            const RecordingStep step (song, "Record Automation");
+            const RecordingStep step (song, words::steps::recordAutomation);
             writeWaiting();
         }
     }
@@ -571,7 +574,7 @@ void AutomationWriter::keepPassesValues()
             ! isSamePosition (toControlPosition (pass.travel, getValueSetByHand (song, pass.parameter)), writes))
         {
             if (! step.has_value())
-                step.emplace (song, "Record Automation");
+                step.emplace (song, words::steps::recordAutomation);
 
             const juce::ScopedValueSetter<bool> setting (settingValue, true);
             setValueSetByHand (song, pass.parameter, fromControlPosition (pass.travel, writes));

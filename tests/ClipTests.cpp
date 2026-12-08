@@ -468,7 +468,7 @@ TEST_CASE ("A time range is deleted, split, inserted and removed")
     e.addClip (0, 0.0, 8.0);
     e.addClip (1, 0.0, 8.0);
     e.range.set ({ beats (2.0), beats (4.0) }, { e.tracks[0] });
-    CHECK (phazite::describeSelection (e.selection, e.range, "Delete") == juce::String ("Delete Range"));
+    CHECK (phazite::describeSelection (e.selection, e.range, phazite::SelectionVerb::remove) == juce::String ("Delete Range"));
 
     // Delete: on the range's track only, where the clip is split around the hole.
     REQUIRE (e.registry.invoke ("edit.delete"));

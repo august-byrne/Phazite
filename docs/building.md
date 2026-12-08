@@ -109,6 +109,8 @@ Each build also makes the folder next to the app what the sources have now (`fon
 
 **The design tokens.** The window's colours and sizes are data, in `resources\design\*.tokens.json`: as it builds, the build makes them into C++ (`cmake\DesignTokens.cmake` writes `PhaziteDesignTokens.h` into the build folder's `design-tokens\`), only when a token file or the script changed, in a second or two. A mistake in a token file stops the build with a `CMake Error` that names the file, the token and what is wrong ([docs/designer-guide.md](designer-guide.md)).
 
+**The strings table.** The text the window shows is data too, in `resources\strings\en\<area>.json`: the build makes each area into a header (`cmake\Strings.cmake` writes `PhaziteText\<area>.h` into the build folder's `text\`), only when the area's file or the script changed, so that a changed text compiles again only the files that show that area's text. A mistake in a strings file stops the build with a `CMake Error` that names the file, the key and what is wrong, and a file in `resources\strings\en` that `PHAZITE_TEXT_AREAS` in `CMakeLists.txt` doesn't list stops the configure ([resources/strings/README.md](../resources/strings/README.md)).
+
 **The gallery.** `PhaziteGallery`, a program that shows the design tokens, the base controls and some of the window's pieces in each theme and at each scale, is built with the whole preset, or alone with `cmake --build --preset windows-debug --target PhaziteGallery`; start `build\windows-debug\PhaziteGallery_artefacts\Debug\PhaziteGallery.exe`. It reads the theme files from the repository's `resources\design` as they are saved. It is not installed, nor in the installer, and ctest starts it once in its smoke test (`PhaziteGallery --smoke-test`, `PhaziteGalleryStarts`).
 
 **Precompiled headers.** JUCE's headers are read once for each of Phazite's libraries rather than again for every file (CMake's precompiled headers, the `PHAZITE_PRECOMPILED_HEADERS` option, on by default): a full `windows-debug` build compiles in about a fifth of the time. CI builds without them, which shows that every file includes what it uses; to check that yourself, configure a folder with `-DPHAZITE_PRECOMPILED_HEADERS=OFF`.
@@ -218,11 +220,11 @@ CLANG_TIDY=clang-tidy sh tools/clang-tidy.sh build/linux-clang --since main  # w
 
 `--since` picks each `.cpp` that changed, uncommitted changes too, and for a header that changed the `.cpp` files of its name; a file that only includes a changed header waits for the nightly run.
 
-On Windows, the clang-tidy of VS Code's C/C++ extension reads an MSVC build's database, configured without precompiled headers (Git Bash, from the repository root; `phazite_data` and `phazite_design_tokens` make the headers the build generates):
+On Windows, the clang-tidy of VS Code's C/C++ extension reads an MSVC build's database, configured without precompiled headers (Git Bash, from the repository root; `phazite_data`, `phazite_design_tokens`, `phazite_text` and `phazite_test_text` make the headers the build generates):
 
 ```bash
 cmake --preset windows-debug -B build/windows-tidy -DPHAZITE_PRECOMPILED_HEADERS=OFF
-cmake --build build/windows-tidy --target phazite_data phazite_design_tokens
+cmake --build build/windows-tidy --target phazite_data phazite_design_tokens phazite_text phazite_test_text
 CLANG_TIDY="$(ls -d ~/.vscode/extensions/ms-vscode.cpptools-*-win32-x64 | tail -n 1)/LLVM/bin/clang-tidy.exe" sh tools/clang-tidy.sh build/windows-tidy
 ```
 

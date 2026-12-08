@@ -5,6 +5,7 @@
 #include "GraphDot.h"
 #include "devices/core/Values.h"
 #include "devices/filter/FilterEffect.h"
+#include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
@@ -121,7 +122,7 @@ public:
     juce::String getReadout() const
     {
         const auto type =
-            juce::String (getInfo (FilterEffect::filterType).choices[devices::choice<size_t> (values, FilterEffect::filterType)].data());
+            phazite::toString (getInfo (FilterEffect::filterType).choices[devices::choice<size_t> (values, FilterEffect::filterType)]);
         const auto mix = values[FilterEffect::mix];
         const auto showsMix = mix < 0.995f && ! FilterEffect::getResponse (values, 1000.0, getSampleRate()).has_value();
         return type + (FilterEffect::isDriven (values) ? "  Driven  " : "  ") + graph::formatFrequency (values[FilterEffect::cutoff])

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The IDs and names of the parameters of a part a device has several of (an EQ's bands, a drum sampler's pads), made as the
-// program compiles, so that they have the static storage a ParameterInfo's views of them need: each a prefix, the part's
-// number, a separator and its field's own text ("band1On" and "Band 1 On", "pad36Level" and "Pad 36 Level"). The IDs are
-// saved in projects.
+// program compiles, so that they have the static storage a ParameterInfo's views of them need: an ID a prefix, the part's
+// number, a separator and its field's own ID ("band1On", "pad36Level"), saved in projects; a name a text of the strings
+// table with the part's number and its field's name put in ("Pad {{number}} {{field}}": "Pad 36 Level").
 #pragma once
 
 #include <array>
 #include <cstddef>
+#include <initializer_list>
 #include <string_view>
 
 namespace phazite::devices
@@ -81,6 +82,95 @@ consteval auto makePartTexts (std::string_view prefix, int firstNumber, std::str
             text.append (fields[field]);
         }
     }
+
+    return made;
+}
+
+//==============================================================================
+// A part put into a text of the table as the program compiles: a text, or a number of 0 or more.
+struct FixedPart
+{
+    std::string_view name;
+    std::string_view text {};
+    int number = -1;
+};
+
+// A text of the strings table with parts ("Pad {{number}} {{field}}", src/text/README.md) split once at its parts: the
+// texts between them, and the name of each part, in order. One with more parts than it holds, or a {{ without its }},
+// doesn't compile.
+struct FixedPattern
+{
+    static constexpr std::size_t maxParts = 4;
+    std::string_view between[maxParts + 1] {};
+    std::string_view parts[maxParts] {};
+    std::size_t numParts = 0;
+
+    consteval explicit FixedPattern (std::string_view pattern)
+    {
+        for (;;)
+        {
+            const auto open = pattern.find ("{{");
+
+            if (open == std::string_view::npos)
+            {
+                between[numParts] = pattern;
+                return;
+            }
+
+            const auto close = pattern.find ("}}", open + 2);
+
+            if (close == std::string_view::npos || numParts == maxParts)
+                textCantBeMade();
+
+            between[numParts] = pattern.substr (0, open);
+            parts[numParts++] = pattern.substr (open + 2, close - open - 2);
+            pattern = pattern.substr (close + 2);
+        }
+    }
+
+    // The text with each part put in, from those given by name. A part the pattern names but isn't given doesn't compile.
+    consteval FixedText fill (std::initializer_list<FixedPart> given) const
+    {
+        FixedText made;
+
+        for (std::size_t i = 0; i <= numParts; ++i)
+        {
+            made.append (between[i]);
+
+            if (i == numParts)
+                break;
+
+            const FixedPart* found = nullptr;
+
+            for (const auto& part : given)
+                if (part.name == parts[i])
+                    found = &part;
+
+            if (found == nullptr)
+                textCantBeMade();
+            else if (found->number >= 0)
+                made.append (found->number);
+            else
+                made.append (found->text);
+        }
+
+        return made;
+    }
+};
+
+// The names of numParts parts, numbered from firstNumber, each with every field in order, from a text of the table that
+// puts in a part's {{number}} and its {{field}} ("Pad {{number}} {{field}}"): part p's field f at p * numFields + f, as
+// makePartTexts() lays them out. Made as the program compiles, only.
+template <int numParts, std::size_t numFields>
+consteval auto makePartNames (std::string_view pattern, int firstNumber, const std::string_view (&fields)[numFields])
+{
+    const FixedPattern split { pattern };
+    std::array<FixedText, (std::size_t) numParts * numFields> made {};
+
+    for (int part = 0; part < numParts; ++part)
+        for (std::size_t field = 0; field < numFields; ++field)
+            made[(std::size_t) part * numFields + field] =
+                split.fill ({ { .name = "number", .number = firstNumber + part }, { .name = "field", .text = fields[field] } });
 
     return made;
 }

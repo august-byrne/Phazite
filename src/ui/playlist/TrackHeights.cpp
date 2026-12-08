@@ -3,8 +3,14 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/project/ProjectContext.h"
 
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/ui-playlist.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::playlist;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // The selected tracks, or all of the playlist's if none is selected.
@@ -63,23 +69,21 @@ void addTrackViewCommands (CommandRegistry& registry, ProjectContext& context)
     const auto hasProject = [&context] { return context.hasProject(); };
 
     registry.add ({ .id = "track.taller",
-                    .name = "Taller Tracks",
-                    .category = "Track",
-                    .description = "Makes the selected tracks taller, or all tracks if none is selected.",
-                    .synonyms = { "height", "bigger", "vertical zoom", "expand" },
+                    .name = words::commands::track::taller::name,
+                    .category = categories::track,
+                    .description = words::commands::track::taller::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::taller::synonyms),
                     .perform = [&context] { resizeTracks (context, getSelectedTracksOrAll (context), TrackHeight::step); },
                     .isEnabled = hasProject,
                     .repeatsWhileHeld = true });
 
-    registry.add (
-        { .id = "track.shorter",
-          .name = "Shorter Tracks",
-          .category = "Track",
-          .description =
-              "Makes the selected tracks shorter, or all tracks if none is selected. Past the shortest, a track collapses to its name.",
-          .synonyms = { "height", "smaller", "vertical zoom", "compact" },
-          .perform = [&context] { resizeTracks (context, getSelectedTracksOrAll (context), -TrackHeight::step); },
-          .isEnabled = hasProject,
-          .repeatsWhileHeld = true });
+    registry.add ({ .id = "track.shorter",
+                    .name = words::commands::track::shorter::name,
+                    .category = categories::track,
+                    .description = words::commands::track::shorter::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::shorter::synonyms),
+                    .perform = [&context] { resizeTracks (context, getSelectedTracksOrAll (context), -TrackHeight::step); },
+                    .isEnabled = hasProject,
+                    .repeatsWhileHeld = true });
 }
 } // namespace phazite::ui

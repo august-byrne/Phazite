@@ -3,6 +3,7 @@
 #include "internal/Modulation.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/Utf8.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/ParameterHandle.h"
 #include "model/devices/internal/Parameters.h"
@@ -11,6 +12,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-modulation.h>
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -18,13 +20,10 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::modulation;
+
 namespace
 {
-    juce::String toString (std::string_view text)
-    {
-        return juce::String (text.data(), text.size());
-    }
-
     // What plays a modulator or a macro while Phazite's engine plays the song, or nullptr.
     engine::ModulatorNode* findPlayedModulator (const Song& song, ModulatorID id)
     {
@@ -66,8 +65,9 @@ namespace
     // "Modulate Cutoff", or "Change Modulation" for one there is.
     void modulateAsStep (Song& song, ModulatorID modulator, const ParameterRef& parameter, float amount)
     {
-        const UndoStep step (song, isModulating (song, modulator, parameter) ? juce::String ("Change Modulation")
-                                                                             : "Modulate " + getParameterName (song, parameter));
+        const UndoStep step (song, isModulating (song, modulator, parameter)
+                                       ? juce::String (words::steps::changeModulation)
+                                       : juce::String (words::steps::modulate (getParameterName (song, parameter))));
         setModulation (song, modulator, parameter, amount);
     }
 
@@ -75,7 +75,7 @@ namespace
     {
         if (isModulating (song, modulator, parameter))
         {
-            const UndoStep step (song, "Remove Modulation");
+            const UndoStep step (song, words::steps::removeModulation);
             removeModulation (song, modulator, parameter);
         }
     }
@@ -139,7 +139,7 @@ ModulatorID addModulator (ProjectContext& context, TrackID id, ModulatorType typ
     if (song == nullptr || ! id.isValid() || ! hasTrack (*song, id))
         return {};
 
-    const UndoStep step (*song, "Add " + getModulatorTypeName (type));
+    const UndoStep step (*song, words::steps::addModulator (getModulatorTypeName (type)));
     return addModulator (*song, id, type);
 }
 
@@ -149,7 +149,7 @@ void removeModulator (ProjectContext& context, ModulatorID id)
     if (auto* song = findSong (context);
         song != nullptr && getModulatorTrack (*song, id).isValid() && ! getModulatorContainer (*song, id).isValid())
     {
-        const UndoStep step (*song, "Remove " + getModulatorName (*song, id));
+        const UndoStep step (*song, words::steps::removeModulator (getModulatorName (*song, id)));
         removeModulator (*song, id);
     }
 }
@@ -167,7 +167,7 @@ void setModulatorOn (ProjectContext& context, ModulatorID id, bool on)
         if (const auto value = getModulatorValue (*song, id); ! value.has_value() || value->isMacro() || isModulatorOn (*value) == on)
             return;
 
-        const UndoStep step (*song, on ? "Turn Modulator On" : "Turn Modulator Off");
+        const UndoStep step (*song, on ? words::steps::turnModulatorOn : words::steps::turnModulatorOff);
         setModulatorOn (*song, id, on);
     }
 }
@@ -207,14 +207,14 @@ ParameterHandle getModulatorParameter (ProjectContext& context, ModulatorID id, 
             return {};
 
         const auto& info = devices::getModulatorParameters (*kind)[(size_t) index];
-        return makeParameterHandle (*song, getRef (id, parameterID), "Change " + toString (info.name), false);
+        return makeParameterHandle (*song, getRef (id, parameterID), words::steps::changeParameter (toString (info.name)), false);
     }
 
     if (parameterID != getMacroParameterID (id))
         return {};
 
     // A macro's value is automated as a device's parameter is; a modulator's parameters aren't.
-    return makeParameterHandle (*song, getRef (id, parameterID), "Change " + getModulatorName (*song, id));
+    return makeParameterHandle (*song, getRef (id, parameterID), words::steps::changeModulator (getModulatorName (*song, id)));
 }
 
 void renameMacro (ProjectContext& context, ModulatorID id, const juce::String& name)
@@ -225,7 +225,7 @@ void renameMacro (ProjectContext& context, ModulatorID id, const juce::String& n
     if (! value.has_value() || ! value->isMacro() || name.trim().isEmpty() || name.trim() == value->name)
         return;
 
-    const UndoStep step (*song, "Rename Macro");
+    const UndoStep step (*song, words::steps::renameMacro);
     renameMacro (*song, id, name);
 }
 
@@ -283,7 +283,7 @@ void setStep (ProjectContext& context, ModulatorID id, int index, float value)
     if (const auto sequencer = song != nullptr ? findSequencer (*song, id) : std::nullopt;
         sequencer.has_value() && juce::isPositiveAndBelow (index, getNumSteps (*sequencer)))
     {
-        const UndoStep step (*song, "Change Step");
+        const UndoStep step (*song, words::steps::changeStep);
         setModulatorStep (*song, id, index, value);
     }
 }
@@ -368,7 +368,7 @@ ModulatorID modulateWithNew (const ParameterHandle& handle, ModulatorType type, 
 
     auto& song = *target->first;
     const auto& ref = target->second;
-    const UndoStep step (song, "Modulate " + getParameterName (song, ref));
+    const UndoStep step (song, words::steps::modulate (getParameterName (song, ref)));
     const auto added = addModulator (song, track, type);
 
     if (! added.isValid() || ! canModulate (song, added, ref))
@@ -398,7 +398,7 @@ struct ModulationDrag::Impl
           modulator (m),
           parameter (p),
           startAmount (amount),
-          gesture (s, "Change Modulation")
+          gesture (s, words::steps::changeModulation)
     {
     }
 

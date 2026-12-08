@@ -433,8 +433,8 @@ std::optional<PresetShelf> BrowserModel::getShelf (const LibraryItem& item)
     if (! item.device.has_value())
         return std::nullopt;
 
-    // Its folder among the presets, as getPresetFolderName() names a device's in the song: by its name, a plug-in's among
-    // the plug-ins'.
+    // Its folder among the presets, as getPresetFolderName() names a device's in the song: by its type's own
+    // folder, a plug-in's among the plug-ins'.
     return PresetShelf::ofDevice (getPresetFolderName (*item.device), item.device->name);
 }
 

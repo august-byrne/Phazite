@@ -20,6 +20,7 @@ flowchart TD
     host["src/host<br/>the helper program, PhaziteHost"]
     gallery["src/gallery<br/>the design tokens' gallery, PhaziteGallery"]
     devices["src/devices<br/>the devices' DSP"]
+    text["src/text<br/>the text a user reads"]
 
     app --> ui
     app --> services
@@ -37,10 +38,12 @@ flowchart TD
     sandbox --> devices
     model --> devices
     host --> devices
+    devices --> text
 ```
 
-Every layer may include `src/devices/`; the diagram leaves out the arrows from `src/app/`, `src/gallery/`, `src/ui/` and
-`src/services/` to it.
+Every layer may include `src/devices/`, and every layer `src/text/`, the bottom one; the diagram leaves out the arrows
+from `src/app/`, `src/gallery/`, `src/ui/` and `src/services/` to `src/devices/`, and from every other layer to
+`src/text/`.
 
 | Layer | May include | Built into |
 |---|---|---|
@@ -52,7 +55,8 @@ Every layer may include `src/devices/`; the diagram leaves out the arrows from `
 | `src/sandbox/` | `devices/` | `phazite_core` |
 | `src/host/` | `sandbox/`, `devices/` | `phazite_host`, and the `PhaziteHost` program |
 | `src/gallery/` | `ui/` and what it may: `services/`, `model/` (not its `internal/` headers), `devices/` | the `PhaziteGallery` program, which is never installed |
-| `src/devices/` | nothing of the others | `phazite_core` |
+| `src/devices/` | `text/` | `phazite_core` |
+| `src/text/` | nothing of the others, and no JUCE | `phazite_core` |
 
 `phazite_core` compiles JUCE once for every program: only it links JUCE's module targets.
 
@@ -80,6 +84,9 @@ Every layer may include `src/devices/`; the diagram leaves out the arrows from `
   headers), and nothing includes it.
 - **`src/devices/`** is the DSP of Phazite's own instruments and effects, the modulators and the stretcher, written so
   that it could run on another engine.
+- **`src/text/`** is the support code of the strings table, the text a user reads (`resources/strings/`): a text of
+  the table as a constant, a sentence with its parts put in, a plural, a list joined. The build makes each area of the
+  table into a header beside it (`PhaziteText/<area>.h`), which every layer may include.
 
 ## How the song becomes sound
 
@@ -140,6 +147,11 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   not an edit.
 - **Every name saved in a project is defined once**, in `src/model/base/internal/Schema.h`, and Phazite saves its own
   values, never a library's enum numbers, so that a library's update can't change what a saved project means.
+- **The text a user reads is in the strings table**, `resources/strings/en/<area>.json` (i18next's JSON format), which
+  the build makes into a header an area (`cmake/Strings.cmake`), so that a writer changes a text in one place, a sentence
+  is whole for a translator, and a second language could be laid over the English later without a call site changing.
+  Names saved in files, IDs, keys and logs stay literals: a word both shown and saved is two things, a text where it
+  shows and a literal where it is saved. `tools/check-architecture.sh`'s `user-text` rule counts the literals left.
 - **Settings go through `phazite::Settings`**, which lists every key once, with its default.
 - **Colours, sizes, corner radii and fonts come from the design tokens**, so that a theme, or a designer, can change
   them in one place. The tokens are data (`resources/design/*.tokens.json`, in the Design Tokens Community Group's

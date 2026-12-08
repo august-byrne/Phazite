@@ -18,6 +18,7 @@
 #include "model/devices/internal/Parameters.h"
 #include "model/plugins/internal/PluginInstances.h"
 
+#include <PhaziteText/model-mixer.h>
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -27,6 +28,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::mixer;
+
 namespace
 {
     bool contains (const std::vector<TrackID>& tracks, TrackID track)
@@ -435,9 +438,9 @@ std::vector<SidechainChoice> describeTracksToListenTo (const Song& song, TrackID
         auto choice = describe (song, track);
 
         if (! hasSoundOfItsOwn (*value))
-            choice.whyNot = "a plain folder: mix it as a bus to listen to it";
+            choice.whyNot = words::sidechains::plainFolder;
         else if (contains (fed, track))
-            choice.whyNot = "its sound comes from " + getTrackName (song, listener);
+            choice.whyNot = words::sidechains::comesFrom (getTrackName (song, listener));
 
         choices.push_back (choice);
     }
@@ -461,7 +464,8 @@ void setSidechainSource (Song& song, DeviceID id, TrackID source)
     if (findDevice (song, id) == nullptr)
         return;
 
-    const UndoStep step (song, source.isValid() ? "Sidechain from " + getTrackName (song, source) : juce::String ("Turn Sidechain Off"));
+    const UndoStep step (song, source.isValid() ? juce::String (words::steps::sidechainFrom (getTrackName (song, source)))
+                                                : juce::String (words::steps::turnSidechainOff));
     setDeviceFields (song, id, [source] (DeviceValue& value) { value.sidechain = source; });
 
     if (source.isValid())
@@ -476,7 +480,7 @@ DeviceID duckUnder (Song& song, TrackID ducked, TrackID key)
     if (ducked == key || ! isSongTrack (song, ducked) || ! hasSoundOfItsOwn (song, key) || contains (getTracksFedBy (song, ducked), key))
         return {};
 
-    const UndoStep step (song, "Duck " + getTrackName (song, ducked) + " Under " + getTrackName (song, key));
+    const UndoStep step (song, words::steps::duckUnder (getTrackName (song, ducked), getTrackName (song, key)));
     const auto compressor = insertDevice (song, ducked, makeOwnDevice (song, devices::Compressor::typeID));
 
     if (compressor.isValid())

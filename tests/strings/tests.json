@@ -1,0 +1,16 @@
+{
+  "plain": "Plain",
+  "plain_note": "A text with no parts, for the tests of the strings table's support (tests/TextTests.cpp).",
+  "accented": "Café → 90°",
+  "folder": "Phazite couldn't make the folder {{path}}.",
+  "between": "From {{start}} to {{end}}, {{start}} again",
+  "newer_one": "'{{name}}' has {{count}} newer version",
+  "newer_other": "'{{name}}' has {{count}} newer versions",
+  "newer_note": "{{count}} versions on a branch named {{name}}, with the verb agreeing.",
+  "gone_one": "The track was deleted",
+  "gone_other": "The tracks were deleted",
+  "group": {
+    "inner": "Inner",
+    "inner_note": "A text in a group, a namespace in C++."
+  }
+}

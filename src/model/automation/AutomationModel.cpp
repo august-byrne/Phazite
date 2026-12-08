@@ -14,11 +14,16 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-automation.h>
+#include <PhaziteText/model-commands.h>
 #include <cmath>
 #include <numeric>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::automation;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // How a lane shows a parameter's values: a pan as a pan (a container's chain's too); a fader's volume, a folder's VCA,
@@ -109,7 +114,7 @@ namespace
         {
             std::vector<int> indices (points.size());
             std::iota (indices.begin(), indices.end(), 0);
-            const UndoStep step (song, "Delete Automation");
+            const UndoStep step (song, words::steps::deleteAutomation);
             deletePoints (song, parameter, indices);
         }
 
@@ -195,7 +200,7 @@ ParameterHandle getParameter (ProjectContext& context, const ParameterRef& param
     if (song == nullptr || ! locateParameter (*song, parameter).has_value())
         return {};
 
-    return makeParameterHandle (*song, parameter, "Change " + getParameterName (*song, parameter));
+    return makeParameterHandle (*song, parameter, words::steps::changeParameter (getParameterName (*song, parameter)));
 }
 
 TrackID getMasterTrack (const ProjectContext& context)
@@ -290,7 +295,7 @@ int addAutomationPoint (ProjectContext& context, const ParameterRef& parameter, 
     if (song == nullptr || ! locateParameter (*song, parameter).has_value())
         return -1;
 
-    const UndoStep step (*song, "Add Automation Point");
+    const UndoStep step (*song, words::steps::addAutomationPoint);
     return addPoint (*song, parameter, point);
 }
 
@@ -306,7 +311,7 @@ BeatDuration moveAutomationPoints (ProjectContext& context, const ParameterRef& 
     if (song == nullptr || ! locateParameter (*song, parameter).has_value())
         return {};
 
-    const UndoStep step (*song, "Move Automation Points");
+    const UndoStep step (*song, words::steps::moveAutomationPoints);
     return movePoints (*song, parameter, indices, distance, positionChange);
 }
 
@@ -317,7 +322,7 @@ void setAutomationCurve (ProjectContext& context, const ParameterRef& parameter,
 
     if (auto* song = findSong (context); song != nullptr && locateParameter (*song, parameter).has_value())
     {
-        const UndoStep step (*song, "Bend Automation");
+        const UndoStep step (*song, words::steps::bendAutomation);
         setCurve (*song, parameter, index, bend);
     }
 }
@@ -332,7 +337,7 @@ void setAutomationPointPositions (ProjectContext& context, const ParameterRef& p
     if (song == nullptr || ! locateParameter (*song, parameter).has_value())
         return;
 
-    const UndoStep step (*song, "Set Automation Value");
+    const UndoStep step (*song, words::steps::setAutomationValue);
     setPointPositions (*song, parameter, indices, position); // the curve read once, however many points
 }
 
@@ -343,7 +348,7 @@ void setAutomationCurves (ProjectContext& context, const ParameterRef& parameter
 
     if (auto* song = findSong (context); song != nullptr && locateParameter (*song, parameter).has_value())
     {
-        const UndoStep step (*song, "Bend Automation");
+        const UndoStep step (*song, words::steps::bendAutomation);
         setCurves (*song, parameter, indices, bend); // the curve read once, however many points
     }
 }
@@ -352,7 +357,7 @@ void deleteAutomationPoints (ProjectContext& context, const ParameterRef& parame
 {
     if (auto* song = findSong (context); song != nullptr && locateParameter (*song, parameter).has_value())
     {
-        const UndoStep step (*song, "Delete Automation Points");
+        const UndoStep step (*song, words::steps::deleteAutomationPoints);
         deletePoints (*song, parameter, indices);
     }
 }
@@ -362,7 +367,7 @@ void replaceAutomationPoints (ProjectContext& context, const ParameterRef& param
 {
     if (auto* song = findSong (context); song != nullptr && locateParameter (*song, parameter).has_value())
     {
-        const UndoStep step (*song, "Draw Automation");
+        const UndoStep step (*song, words::steps::drawAutomation);
         replacePoints (*song, parameter, range, points);
     }
 }
@@ -428,9 +433,9 @@ juce::String describeAutomateLastTouched (const ProjectContext& context)
 {
     if (const auto parameter = getLastTouchedParameter (context))
         if (const auto target = getAutomationTarget (context, *parameter))
-            return "Automate " + target->name;
+            return words::commands::automation::automateLastTouched::forParameter (target->name);
 
-    return "Automate Last Touched Parameter";
+    return words::commands::automation::automateLastTouched::name;
 }
 
 bool areTracksSelected (const ProjectContext& context)
@@ -487,7 +492,7 @@ void moveSelectedAutomationPoints (ProjectContext& context, BeatDuration distanc
 
     if (song != nullptr && selected.has_value() && locateParameter (*song, selected->parameter).has_value())
     {
-        const UndoStep step (*song, "Move Automation Points");
+        const UndoStep step (*song, words::steps::moveAutomationPoints);
         movePoints (*song, selected->parameter, selected->indices, distance, partOfTravel);
     }
 }
@@ -512,30 +517,29 @@ void addAutomationCommands (CommandRegistry& registry, ProjectContext& context)
     const auto undoTarget = [&context] { return context.getSongHistory(); };
 
     registry.add ({ .id = "automation.automateLastTouched",
-                    .name = "Automate Last Touched Parameter",
-                    .category = "Automation",
-                    .description = "Shows a lane for the parameter you changed last, in a device's window too, under its track.",
-                    .synonyms = { "last tweaked", "automate", "automation lane", "envelope" },
+                    .name = words::commands::automation::automateLastTouched::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::automateLastTouched::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::automateLastTouched::synonyms),
                     .perform = [&context] { automateLastTouched (context); },
                     .isEnabled = [&context] { return canAutomateLastTouched (context); },
                     .currentName = [&context] { return describeAutomateLastTouched (context); },
                     .overPlugins = true });
 
     registry.add ({ .id = "automation.showLanes",
-                    .name = "Show Automation",
-                    .category = "Automation",
-                    .description = "Expands the selected tracks' automation lanes, or collapses them to thin rows while one shows "
-                                   "expanded. A track without lanes gets one for its volume.",
-                    .synonyms = { "automation lanes", "envelopes", "collapse automation", "expand automation" },
+                    .name = words::commands::automation::showLanes::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::showLanes::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::showLanes::synonyms),
                     .perform = [&context] { toggleAutomationLanes (context); },
                     .isEnabled = [&context] { return areTracksSelected (context); },
                     .isTicked = [&context] { return areAutomationLanesExpanded (context); } });
 
     registry.add ({ .id = "automation.raisePoints",
-                    .name = "Raise Automation Points",
-                    .category = "Automation",
-                    .description = "Raises the selected automation points by a hundredth of their control's travel.",
-                    .synonyms = { "up", "increase" },
+                    .name = words::commands::automation::raisePoints::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::raisePoints::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::raisePoints::synonyms),
                     .perform = [&context] { moveSelectedAutomationPoints (context, {}, 0.01f); },
                     .isEnabled = [&context] { return hasSelectedAutomationPoints (context); },
                     .undoTarget = undoTarget,
@@ -543,10 +547,10 @@ void addAutomationCommands (CommandRegistry& registry, ProjectContext& context)
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "automation.lowerPoints",
-                    .name = "Lower Automation Points",
-                    .category = "Automation",
-                    .description = "Lowers the selected automation points by a hundredth of their control's travel.",
-                    .synonyms = { "down", "decrease" },
+                    .name = words::commands::automation::lowerPoints::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::lowerPoints::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::lowerPoints::synonyms),
                     .perform = [&context] { moveSelectedAutomationPoints (context, {}, -0.01f); },
                     .isEnabled = [&context] { return hasSelectedAutomationPoints (context); },
                     .undoTarget = undoTarget,
@@ -554,10 +558,10 @@ void addAutomationCommands (CommandRegistry& registry, ProjectContext& context)
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "automation.raisePointsMore",
-                    .name = "Raise Automation Points More",
-                    .category = "Automation",
-                    .description = "Raises the selected automation points by a tenth of their control's travel.",
-                    .synonyms = { "up", "increase" },
+                    .name = words::commands::automation::raisePointsMore::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::raisePointsMore::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::raisePointsMore::synonyms),
                     .perform = [&context] { moveSelectedAutomationPoints (context, {}, 0.1f); },
                     .isEnabled = [&context] { return hasSelectedAutomationPoints (context); },
                     .undoTarget = undoTarget,
@@ -565,10 +569,10 @@ void addAutomationCommands (CommandRegistry& registry, ProjectContext& context)
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "automation.lowerPointsMore",
-                    .name = "Lower Automation Points More",
-                    .category = "Automation",
-                    .description = "Lowers the selected automation points by a tenth of their control's travel.",
-                    .synonyms = { "down", "decrease" },
+                    .name = words::commands::automation::lowerPointsMore::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::lowerPointsMore::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::lowerPointsMore::synonyms),
                     .perform = [&context] { moveSelectedAutomationPoints (context, {}, -0.1f); },
                     .isEnabled = [&context] { return hasSelectedAutomationPoints (context); },
                     .undoTarget = undoTarget,
@@ -576,39 +580,37 @@ void addAutomationCommands (CommandRegistry& registry, ProjectContext& context)
                     .repeatsWhileHeld = true });
 
     registry.add ({ .id = "automation.read",
-                    .name = "Read Automation",
-                    .category = "Automation",
-                    .description = "The selected tracks play their automation; a control moved by hand goes back to its lane.",
-                    .synonyms = { "automation mode", "play automation" },
+                    .name = words::commands::automation::read::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::read::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::read::synonyms),
                     .perform = [&context] { setAutomationModeOfSelection (context, AutomationMode::read); },
                     .isEnabled = [&context] { return areTracksSelected (context); },
                     .isTicked = [&context] { return isAutomationModeOfSelection (context, AutomationMode::read); } });
 
     registry.add ({ .id = "automation.touch",
-                    .name = "Touch Automation",
-                    .category = "Automation",
-                    .description = "While the song plays, the selected tracks' controls write their automation while you hold them.",
-                    .synonyms = { "automation mode", "record automation", "write automation" },
+                    .name = words::commands::automation::touch::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::touch::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::touch::synonyms),
                     .perform = [&context] { setAutomationModeOfSelection (context, AutomationMode::touch); },
                     .isEnabled = [&context] { return areTracksSelected (context); },
                     .isTicked = [&context] { return isAutomationModeOfSelection (context, AutomationMode::touch); } });
 
     registry.add ({ .id = "automation.latch",
-                    .name = "Latch Automation",
-                    .category = "Automation",
-                    .description = "While the song plays, the selected tracks' controls write their automation from your first move "
-                                   "until playback stops.",
-                    .synonyms = { "automation mode", "record automation", "write automation" },
+                    .name = words::commands::automation::latch::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::latch::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::latch::synonyms),
                     .perform = [&context] { setAutomationModeOfSelection (context, AutomationMode::latch); },
                     .isEnabled = [&context] { return areTracksSelected (context); },
                     .isTicked = [&context] { return isAutomationModeOfSelection (context, AutomationMode::latch); } });
 
     registry.add ({ .id = "automation.write",
-                    .name = "Write Automation",
-                    .category = "Automation",
-                    .description = "From when the song plays, the selected tracks' automated controls overwrite their lanes until you "
-                                   "let go of them; then the tracks latch.",
-                    .synonyms = { "automation mode", "record automation", "overwrite automation" },
+                    .name = words::commands::automation::write::name,
+                    .category = categories::automation,
+                    .description = words::commands::automation::write::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::automation::write::synonyms),
                     .perform = [&context] { setAutomationModeOfSelection (context, AutomationMode::write); },
                     .isEnabled = [&context] { return areTracksSelected (context); },
                     .isTicked = [&context] { return isAutomationModeOfSelection (context, AutomationMode::write); } });

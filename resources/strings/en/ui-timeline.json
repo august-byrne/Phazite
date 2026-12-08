@@ -1,0 +1,146 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "view": {
+      "zoomIn": {
+        "name": "Zoom In",
+        "description": "Shows less of the song, in more detail.",
+        "synonyms": "magnify, closer, horizontal zoom"
+      },
+      "zoomOut": {
+        "name": "Zoom Out",
+        "description": "Shows more of the song, in less detail.",
+        "synonyms": "further, horizontal zoom"
+      },
+      "zoomToFit": {
+        "name": "Zoom to Fit",
+        "description": "Shows the whole song in the playlist, or all the notes in the piano roll.",
+        "synonyms": "show all, overview, whole song"
+      },
+      "zoomToSelection": {
+        "name": "Zoom to Selection",
+        "description": "Shows the selected clips, notes or time range, filling the editor.",
+        "synonyms": "zoom selected, frame, focus, show selection"
+      },
+      "zoomBack": {
+        "name": "Zoom Back",
+        "description": "Goes back to how the editor was zoomed before Zoom to Selection or Zoom to Fit.",
+        "synonyms": "previous zoom, undo zoom, zoom previous"
+      },
+      "centreOnPlayhead": {
+        "name": "Center on Playhead",
+        "description": "Scrolls so that the playhead is in the middle.",
+        "synonyms": "find playhead, scroll to playhead, where am i"
+      },
+      "followPlayback": {
+        "name": "Follow Playback",
+        "description": "While playing, turns the page when the playhead reaches the right edge.",
+        "synonyms": "auto scroll, scroll, page"
+      }
+    },
+    "grid": {
+      "snap": {
+        "name": "Snap to Grid",
+        "description": "Lines up what you move or place with the grid. Hold Alt to place things freely.",
+        "synonyms": "magnet, quantize, align"
+      },
+      "adaptive": {
+        "name": "Adaptive Grid",
+        "description": "Makes the grid finer as you zoom in and coarser as you zoom out, or keeps it one size.",
+        "synonyms": "zoom adaptive, fixed grid, auto"
+      },
+      "finer": {
+        "name": "Finer Grid",
+        "description": "Makes the grid's steps smaller.",
+        "synonyms": "narrow grid, smaller grid, more lines"
+      },
+      "coarser": {
+        "name": "Coarser Grid",
+        "description": "Makes the grid's steps larger.",
+        "synonyms": "widen grid, larger grid, fewer lines"
+      },
+      "triplets": {
+        "name": "Triplet Grid",
+        "description": "Divides beats into three instead of two.",
+        "synonyms": "triplets, swing, thirds"
+      }
+    },
+    "edit": {
+      "nudgeLeft": {
+        "name": "Nudge Left",
+        "description": "Moves the selected clips, notes or time range a step of the grid earlier.",
+        "synonyms": "move left, earlier, shift"
+      },
+      "nudgeRight": {
+        "name": "Nudge Right",
+        "description": "Moves the selected clips, notes or time range a step of the grid later.",
+        "synonyms": "move right, later, shift"
+      },
+      "quantize": {
+        "name": "Quantize",
+        "description": "Moves the starts of the selected clips or notes to the nearest line of the grid.",
+        "synonyms": "snap, align, grid, timing"
+      }
+    },
+    "tool_note": "The tools of the time line's editors: each one's command (a tool's name, which its button shows, and the command's name with \"Tool\" after it, but the Smart Tool's), the sentence that describes it, and its synonyms, after those every tool has.",
+    "tool": {
+      "every": {
+        "synonyms": "tool, pointer, mode"
+      },
+      "draw": {
+        "tool": "Draw",
+        "description": "Click to place a copy of the last clip you used; on a track with an instrument and no clip used yet, a new MIDI clip.",
+        "synonyms": "pencil, place, stamp",
+        "name": "Draw Tool"
+      },
+      "paint": {
+        "tool": "Paint",
+        "description": "Drag to place copies of the last clip you used, one after another.",
+        "synonyms": "brush, repeat, fill",
+        "name": "Paint Tool"
+      },
+      "slice": {
+        "tool": "Slice",
+        "description": "Click a clip to split it there. Hold Alt to split off the grid.",
+        "synonyms": "cut, knife, split, scissors",
+        "name": "Slice Tool"
+      },
+      "slip": {
+        "tool": "Slip",
+        "description": "Drag a clip to move what is inside it, leaving the clip where it is.",
+        "synonyms": "slide, content, offset",
+        "name": "Slip Tool"
+      },
+      "mute": {
+        "tool": "Mute",
+        "description": "Click a clip to mute or unmute it; drag to do it to several.",
+        "synonyms": "silence, deactivate",
+        "name": "Mute Tool"
+      },
+      "deleteCommand": {
+        "tool": "Delete",
+        "description": "Click a clip to delete it; drag over clips to delete them all.",
+        "synonyms": "eraser, remove, delete",
+        "name": "Delete Tool"
+      },
+      "select": {
+        "tool": "Select",
+        "description": "Drag to select the clips in a rectangle; with Ctrl, add them to the selection.",
+        "synonyms": "marquee, box, rectangle, lasso",
+        "name": "Select Tool"
+      },
+      "zoom": {
+        "tool": "Zoom",
+        "description": "Click to zoom in, Alt-click to zoom out, or drag across the time to zoom to.",
+        "synonyms": "magnify, magnifier",
+        "name": "Zoom Tool"
+      },
+      "smart": {
+        "tool": "Smart Tool",
+        "description": "Where you drag a clip decides what happens: its edges trim it, its lower half moves it (Ctrl copies), and its upper half selects a time range. Audio clips also fade from their top corners, and crossfade where they meet.",
+        "synonyms": "arrow, default, normal",
+        "name": "Smart Tool"
+      }
+    }
+  }
+}

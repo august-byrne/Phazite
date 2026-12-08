@@ -21,6 +21,8 @@
 #include "ui/shell/UpdatePanel.h"
 #include "ui/theme/Icons.h"
 
+#include <PhaziteText/app.h>
+#include <PhaziteText/model-commands.h>
 #include <juce_audio_utils/juce_audio_utils.h> // PluginListComponent
 
 #include <array>
@@ -28,6 +30,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::app;
+namespace categories = ::phazite::text::model::commands::categories;
+
 namespace
 {
     // Interface sizes, on top of the operating system's display scaling (ui/shell/SettingsPanel.h, whose Interface Size picks one).
@@ -575,77 +580,71 @@ void MainWindow::addCommands()
     shell->addCommands (registry);
 
     registry.add ({ .id = "app.quit",
-                    .name = "Quit Phazite",
-                    .category = "App",
-                    .description = "Closes Phazite. It asks first if the project has unsaved changes.",
-                    .synonyms = { "exit", "close", "leave" },
+                    .name = words::commands::app::quit::name,
+                    .category = categories::app,
+                    .description = words::commands::app::quit::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::app::quit::synonyms),
                     .perform = [this] { requestQuit(); } });
 
     registry.add ({ .id = "options.settings",
-                    .name = "Settings",
-                    .category = "Options",
-                    .description =
-                        "Every preference Phazite keeps: the audio device, MIDI inputs, recording, the look, saving, and the keyboard "
-                        "shortcuts.",
-                    .synonyms = { "preferences", "options", "setup" },
+                    .name = words::commands::options::settings::name,
+                    .category = categories::options,
+                    .description = words::commands::options::settings::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::settings::synonyms),
                     .perform = [this] { showSettings (std::nullopt); } });
 
     registry.add ({ .id = "options.audioSettings",
-                    .name = "Audio Settings",
-                    .category = "Options",
-                    .description = "Chooses the audio device (ASIO on Windows, for an audio interface), sample rate and buffer size.",
-                    .synonyms = { "device", "asio", "latency", "buffer", "sound card", "interface", "output" },
+                    .name = words::commands::options::audioSettings::name,
+                    .category = categories::options,
+                    .description = words::commands::options::audioSettings::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::audioSettings::synonyms),
                     .perform = [this] { showSettings (juce::String (ui::SettingsPanel::audio)); } });
 
     registry.add ({ .id = "options.midiSettings",
-                    .name = "MIDI Settings",
-                    .category = "Options",
-                    .description = "Turns MIDI inputs and the computer keyboard on or off.",
-                    .synonyms = { "midi keyboard", "controller", "inputs", "devices" },
+                    .name = words::commands::options::midiSettings::name,
+                    .category = categories::options,
+                    .description = words::commands::options::midiSettings::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::midiSettings::synonyms),
                     .perform = [this] { showSettings (juce::String (ui::SettingsPanel::midi)); } });
 
     registry.add ({ .id = "chords.progressions",
-                    .name = "Chord Progressions",
-                    .category = "Chords",
-                    .description = "Common chord progressions, by mood and genre: play one in the song's key and tempo, then put "
-                                   "it on the chord lane.",
-                    .synonyms = { "chords", "progression", "harmony", "chord track", "four chords", "pop chords", "ideas" },
+                    .name = words::commands::chords::progressions::name,
+                    .category = categories::chords,
+                    .description = words::commands::chords::progressions::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::chords::progressions::synonyms),
                     .perform = [this] { showProgressions(); },
                     .isEnabled = [this] { return session.getContext().hasProject(); } });
 
     registry.add ({ .id = "input.computerKeyboard",
-                    .name = "Play Notes with the Computer Keyboard",
-                    .category = "Input",
-                    .description = "Plays the selected track's instrument from the typing keyboard: the middle row of letters "
-                                   "plays the white keys and the row above the black ones, by where the keys are, and the row "
-                                   "below changes the octave and the velocity. Hold Shift for single-key shortcuts.",
-                    .synonyms = { "typing keyboard", "qwerty", "musical typing", "piano", "midi" },
+                    .name = words::commands::input::computerKeyboard::name,
+                    .category = categories::input,
+                    .description = words::commands::input::computerKeyboard::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::input::computerKeyboard::synonyms),
                     .perform = [this] { computerKeyboard.setEnabled (! computerKeyboard.isEnabled()); },
                     .isTicked = [this] { return computerKeyboard.isEnabled(); } });
 
     registry.add ({ .id = "options.scanPlugins",
-                    .name = "Scan for Plug-ins",
-                    .category = "Options",
-                    .description = "Finds your VST3 plug-ins. Scanning runs in a helper process, so a plug-in that crashes or hangs can't "
-                                   "take Phazite down.",
-                    .synonyms = { "vst", "vst3", "plugins", "instruments", "effects" },
+                    .name = words::commands::options::scanPlugins::name,
+                    .category = categories::options,
+                    .description = words::commands::options::scanPlugins::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::scanPlugins::synonyms),
                     .perform = [this] { showPluginList(); } });
 
     registry.add ({ .id = "options.keyboardShortcuts",
-                    .name = "Keyboard Shortcuts",
-                    .category = "Options",
-                    .description = "Changes the keys of any command. Each keymap keeps its own changes.",
-                    .synonyms = { "keys", "hotkeys", "keymap", "bindings", "rebind" },
+                    .name = words::commands::options::keyboardShortcuts::name,
+                    .category = categories::options,
+                    .description = words::commands::options::keyboardShortcuts::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::keyboardShortcuts::synonyms),
                     .perform = [this] { showSettings (juce::String (ui::SettingsPanel::shortcuts)); } });
 
     for (const auto& keymap : ui::Keymap::getBuiltIn())
     {
         const auto name = keymap.name;
         registry.add ({ .id = "options.keymap." + name.removeCharacters (" ").toLowerCase(),
-                        .name = "Keymap: " + name,
-                        .category = "Options",
+                        .name = words::commands::options::keymap::name (name),
+                        .category = categories::options,
                         .description = keymap.description,
-                        .synonyms = { "shortcuts", "keys", "keyboard", "hotkeys" },
+                        .synonyms = phazite::splitSynonyms (words::commands::options::keymap::synonyms),
                         .perform = [this, name] { setKeymap (name); },
                         .isTicked = [this, name] { return commands.getKeymap().name == name; } });
     }
@@ -653,125 +652,121 @@ void MainWindow::addCommands()
     struct ThemeChoice
     {
         ui::ThemeName theme;
-        const char* name;
-        const char* description;
+        const char* id;
+        text::Text name;
+        text::Text description;
     };
 
     for (const auto& choice :
-         { ThemeChoice { ui::ThemeName::dark, "Dark", "Light text on dark panels." },
-           ThemeChoice { ui::ThemeName::light, "Light", "Dark text on light panels." },
-           ThemeChoice { ui::ThemeName::highContrast, "High Contrast", "White and yellow on black, for the most contrast." } })
+         { ThemeChoice { ui::ThemeName::dark, "options.theme.dark", words::commands::options::theme::dark::name,
+                         words::commands::options::theme::dark::description },
+           ThemeChoice { ui::ThemeName::light, "options.theme.light", words::commands::options::theme::light::name,
+                         words::commands::options::theme::light::description },
+           ThemeChoice { ui::ThemeName::highContrast, "options.theme.highcontrast", words::commands::options::theme::highContrast::name,
+                         words::commands::options::theme::highContrast::description } })
     {
         const auto theme = choice.theme;
-        registry.add ({ .id = "options.theme." + juce::String (choice.name).removeCharacters (" ").toLowerCase(),
-                        .name = "Theme: " + juce::String (choice.name),
-                        .category = "Options",
+        registry.add ({ .id = choice.id,
+                        .name = choice.name,
+                        .category = categories::options,
                         .description = choice.description,
-                        .synonyms = { "colours", "colors", "appearance", "dark mode", "accessibility" },
+                        .synonyms = phazite::splitSynonyms (words::commands::options::theme::synonyms),
                         .perform = [this, theme] { setTheme (theme); },
                         .isTicked = [this, theme] { return ! followsSystemTheme && lookAndFeel.getTheme() == theme; } });
     }
 
     registry.add ({ .id = "options.theme.followsystem",
-                    .name = "Theme: Follow System",
-                    .category = "Options",
-                    .description = "Dark or light as the operating system is set, changing when it does.",
-                    .synonyms = { "colours", "colors", "appearance", "dark mode", "light mode", "automatic", "os theme" },
+                    .name = words::commands::options::theme::followSystem::name,
+                    .category = categories::options,
+                    .description = words::commands::options::theme::followSystem::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::theme::followSystem::synonyms),
                     .perform = [this] { followSystemTheme(); },
                     .isTicked = [this] { return followsSystemTheme; } });
 
     registry.add ({ .id = "options.startupSound",
-                    .name = "Startup Sound",
-                    .category = "Options",
-                    .description = "Plays Phazite's sound once it has opened: a quick blip with echoes, at the browser's preview "
-                                   "volume.",
-                    .synonyms = { "chime", "jingle", "launch sound", "opening sound", "intro", "sound at start" },
+                    .name = words::commands::options::startupSound::name,
+                    .category = categories::options,
+                    .description = words::commands::options::startupSound::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::startupSound::synonyms),
                     .perform = [this] { setStartupSound (! services.settings.get (Settings::startupSound)); },
                     .isTicked = [this] { return services.settings.get (Settings::startupSound); } });
 
     registry.add ({ .id = "view.interfaceLarger",
-                    .name = "Larger Interface",
-                    .category = "View",
-                    .description = "Makes everything in Phazite's windows bigger, up to twice the normal size.",
-                    .synonyms = { "zoom in", "scale", "bigger", "text size", "accessibility" },
+                    .name = words::commands::view::interfaceLarger::name,
+                    .category = categories::view,
+                    .description = words::commands::view::interfaceLarger::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::interfaceLarger::synonyms),
                     .perform = [this] { stepInterfaceScale (1); },
                     .isEnabled = [] { return juce::Desktop::getInstance().getGlobalScaleFactor() < interfaceScales.back() - 0.01f; } });
 
     registry.add ({ .id = "view.interfaceSmaller",
-                    .name = "Smaller Interface",
-                    .category = "View",
-                    .description = "Makes everything in Phazite's windows smaller, down to three quarters of the normal size.",
-                    .synonyms = { "zoom out", "scale", "text size" },
+                    .name = words::commands::view::interfaceSmaller::name,
+                    .category = categories::view,
+                    .description = words::commands::view::interfaceSmaller::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::interfaceSmaller::synonyms),
                     .perform = [this] { stepInterfaceScale (-1); },
                     .isEnabled = [] { return juce::Desktop::getInstance().getGlobalScaleFactor() > interfaceScales.front() + 0.01f; } });
 
     registry.add ({ .id = "view.interfaceNormal",
-                    .name = "Normal Interface Size",
-                    .category = "View",
-                    .description = "Shows Phazite at its normal size again.",
-                    .synonyms = { "zoom", "reset", "100%", "scale" },
+                    .name = words::commands::view::interfaceNormal::name,
+                    .category = categories::view,
+                    .description = words::commands::view::interfaceNormal::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::interfaceNormal::synonyms),
                     .perform = [this] { setInterfaceScale (1.0f); } });
 
     registry.add ({ .id = "view.fullScreen",
-                    .name = "Full Screen",
-                    .category = "View",
-                    .description = "Fills the whole screen with Phazite's window, over the taskbar, or puts it back.",
-                    .synonyms = { "fullscreen", "kiosk", "whole screen", "maximize window" },
+                    .name = words::commands::view::fullScreen::name,
+                    .category = categories::view,
+                    .description = words::commands::view::fullScreen::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::fullScreen::synonyms),
                     .perform = [this] { setFullScreenMode (! isFullScreenMode()); },
                     .isTicked = [this] { return isFullScreenMode(); } });
 
     registry.add ({ .id = "view.hoverHelp",
-                    .name = "Hover Help",
-                    .category = "View",
-                    .description = "Shows what a control does when the pointer rests on it. The hint bar at the window's foot shows it "
-                                   "either way.",
-                    .synonyms = { "tooltips", "help" },
+                    .name = words::commands::view::hoverHelp::name,
+                    .category = categories::view,
+                    .description = words::commands::view::hoverHelp::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::hoverHelp::synonyms),
                     .perform = [this] { setHoverHelp (tipsInside == nullptr); },
                     .isTicked = [this] { return tipsInside != nullptr; } });
 
     registry.add ({ .id = "help.welcome",
-                    .name = "Welcome",
-                    .category = "Help",
-                    .description = "Opens the welcome window: the shortcuts of the app you know, the audio output with a test sound, "
-                                   "and Phazite Sounds.",
-                    .synonyms = { "getting started", "onboarding", "setup", "first run", "start", "coming from", "test sound" },
+                    .name = words::commands::help::welcome::name,
+                    .category = categories::help,
+                    .description = words::commands::help::welcome::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::help::welcome::synonyms),
                     .perform = [this] { showWelcome (ui::WelcomePanel::comingFrom); } });
 
-    registry.add (
-        { .id = "help.phaziteSounds",
-          .name = "Phazite Sounds",
-          .category = "Help",
-          .description = "Downloads Phazite Sounds, 85 free drums, loops and effects to start with, or installs them from a file.",
-          .synonyms = { "samples", "sample pack", "sound pack", "library", "download", "drums", "loops", "content" },
-          .perform = [this] { showWelcome (ui::WelcomePanel::sounds); } });
+    registry.add ({ .id = "help.phaziteSounds",
+                    .name = words::commands::help::phaziteSounds::name,
+                    .category = categories::help,
+                    .description = words::commands::help::phaziteSounds::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::help::phaziteSounds::synonyms),
+                    .perform = [this] { showWelcome (ui::WelcomePanel::sounds); } });
 
     // Updates, asked of Phazite's releases on GitHub only when the user asks, or turned on (services/Updates.h).
     registry.add ({ .id = "help.checkForUpdates",
-                    .name = "Check for Updates...",
-                    .category = "Help",
-                    .description = "Asks Phazite's releases on GitHub whether a newer version is out, and downloads and installs it if you "
-                                   "want, once its SHA-256 is the release's.",
-                    .synonyms = { "update", "upgrade", "new version", "latest version", "release", "download", "install" },
+                    .name = words::commands::help::checkForUpdates::name,
+                    .category = categories::help,
+                    .description = words::commands::help::checkForUpdates::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::help::checkForUpdates::synonyms),
                     .perform = [this] { showUpdates(); },
                     .currentName = [this] { return ui::getUpdateCommandName (services.updates); } });
 
     registry.add ({ .id = "options.updateCheck",
-                    .name = "Check for Updates When Phazite Opens",
-                    .category = "Options",
-                    .description =
-                        "Off until you turn it on. Each time Phazite opens, it then asks its releases on GitHub for one small file, "
-                        "to see whether a newer version is out.",
-                    .synonyms = { "update", "automatic updates", "auto update", "new version", "internet", "privacy" },
+                    .name = words::commands::options::updateCheck::name,
+                    .category = categories::options,
+                    .description = words::commands::options::updateCheck::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::updateCheck::synonyms),
                     .perform = [this] { services.updates.setChecksAtStart (! services.updates.checksAtStart()); },
                     .isTicked = [this] { return services.updates.checksAtStart(); } });
 
-    registry.add (
-        { .id = "help.about",
-          .name = "About Phazite",
-          .category = "Help",
-          .description = "Phazite's version and license, and the licenses and notices of the code and fonts it is built with.",
-          .synonyms = { "version", "license", "licence", "credits", "copyright", "notices", "third-party", "open source", "trademarks" },
-          .perform = [this] { showAbout(); } });
+    registry.add ({ .id = "help.about",
+                    .name = words::commands::help::about::name,
+                    .category = categories::help,
+                    .description = words::commands::help::about::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::help::about::synonyms),
+                    .perform = [this] { showAbout(); } });
 }
 
 //==============================================================================
