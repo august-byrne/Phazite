@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DynamicsCurve.h"
 #include "devices/core/Values.h"
-#include "devices/dsp/FastMath.h"
 #include "devices/dsp/Math.h"
 
 #include <PhaziteText/devices-curves.h>
@@ -306,8 +305,9 @@ bool Gains::update (std::span<const float> curve) noexcept
 
 float Gains::getDecibels (float level) const noexcept
 {
-    // Every sample a compressor hears a new level: its decibels by the fast maths, within 1.2e-5 dB.
-    const auto decibels = dsp::fastGainToDecibels (level);
+    // Every sample a compressor hears a new level: its decibels by the C library's log10, which measured cheaper here than
+    // dsp/FastMath.h's (the Multiband 7 % dearer with the fast one, the Compressor no cheaper: 2026-12-09).
+    const auto decibels = dsp::gainToDecibels (level);
 
     if (decibels >= endDecibels)
         return juce::jlimit (quietest, loudest, lastDecibels - decibels);

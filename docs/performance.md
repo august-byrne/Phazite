@@ -30,7 +30,7 @@ the run of 2026-11-16.
 
 | Target | Met? |
 |---|---|
-| Audio: no dropouts at a buffer of 128 samples (about 3 ms) with a typical electronic project, 20 to 40 tracks and a dozen third-party synths, on a mid-range laptop | On the PC above, 20 tracks of synths with their effects with room to spare (16 % of a block on four threads; 40 tracks and the third-party synths not measured). At 128 samples, 100 busy tracks of Phazite's own devices take 61 to 64 % of a block on four threads on average and miss some as an audio device asks for them (5 to 33 blocks of 7,500 over their length), play on eight with room (40 %; one block of 22,500 over in three runs), and can't play on one; at 512 samples on four, 57 % (none over in two runs of three). The devices take 97 % of that time (the song of 100 tracks below, 2026-12-08). Not measured on a laptop |
+| Audio: no dropouts at a buffer of 128 samples (about 3 ms) with a typical electronic project, 20 to 40 tracks and a dozen third-party synths, on a mid-range laptop | On the PC above, 20 tracks of synths with their effects with room to spare (16 % of a block on four threads; 40 tracks and the third-party synths not measured). At 128 samples, 100 busy tracks of Phazite's own devices take 52 to 54 % of a block on four threads on average as an audio device asks for them, and with Render Ahead (on by default) the block it waits for 4 to 5 %, none over its length in nine runs (without it, 0 to 2 blocks of 7,500 over); on eight threads 34 to 37 % (7 to 8 % with Render Ahead); one thread plays about 55 of them; at 512 samples on four, 47 % (none over in nine runs). The devices take 97 % of that time (the song of 100 tracks below, 2026-12-09). Not measured on a laptop |
 | UI: 60 frames a second scrolling and zooming the playlist and the piano roll with 100 tracks or more | Yes: a wheel notch or a zoom takes under 0.7 ms of the message thread and the playlist's paint after it under 1.4 ms; a clip's move 2.4 ms, and its paint 3.2 ms |
 | UI: near-zero CPU at rest, only what changed repainted | Nothing repaints at rest. The CPU is low, not zero: about 1 % of a core goes to the views' own timers |
 | Startup: under 3 seconds to a project that plays, on an SSD, with the plug-in scan in the background | What Phazite does itself takes under 0.2 s. The whole start, with the process and the audio device, is not timed |
@@ -69,45 +69,58 @@ instruments hold their notes. The figure is the share of one core's time.
 
 | Device, and what it plays | % of a core | From |
 |---|---|---|
-| Synth: 1 note / 8 notes / 8 notes with full unison | 0.27 / 1.95 / 6.61 | 2026-12-01 |
-| Synth: 8 notes, full unison, stacked and drifting | 6.54 | 2026-12-01 |
-| Synth, idle | 0.054 | 2026-12-07 |
-| Synth: 1 note at 2x / at 4x | 0.92 / 1.57 | 2026-12-07 |
-| Synth: 16 notes at 1x / 2x / 4x | 4.92 / 8.70 / 18.9 | 2026-12-07 |
-| Synth: 1 note Driven at 1x / 2x / 4x; 16 notes Driven | 0.94 / 1.45 / 3.27; 10.7 | 2026-12-07 |
-| Drum Sampler: 4 pads every 16th / idle | 0.410 / 0.009 | 2026-12-07 |
-| Sampler: 1 note / 8 notes / 16 notes filtered, looping | 0.096 / 4.36 / 11.8 | 2026-12-01 |
-| Sampler, idle | 0.03 | 2026-12-01 |
-| FM: 1 note / 8 notes / 16 notes filtered, held | 0.91 / 6.00 / 12.5 | 2026-12-07 |
-| FM: 8 notes held, with Spread, against the same without it in that run | 10.9 against 5.2 | 2026-12-01 |
-| FM, idle | 0.03 | 2026-12-01 |
-| EQ | 0.04 | 2026-12-01 |
-| EQ, linear phase, eight bands on | 0.90 | 2026-12-01 |
-| Filter | 0.13 | 2026-12-01 |
-| Compressor | 0.45 | 2026-12-01 |
-| Multiband: sound in / every band saturating / silence in | 0.98 / 2.64 / 1.14 | 2026-12-07 |
-| Limiter | 0.33 | 2026-12-01 |
-| Saturator / its Band from 1 to 8 kHz, Tube with Colour | 1.42 / 2.13 | 2026-12-07 |
-| Age, a record: stopped / playing, everything on / silence in, stopped; a tape, playing, everything on | 1.96 / 1.48 / 0.015; 1.82 | 2026-12-07 |
-| Delay | 0.23 | 2026-12-01 |
-| Reverb: room / plate / room with silence in | 0.90 / 0.41 / 0.89 | 2026-12-01 |
-| Reverb: hall | 1.41 | 2026-12-01 |
-| Stereo, spreading | 0.37 | 2026-12-07 |
-| Motion, phaser, six notches (then the Phaser) | 0.49 | 2026-12-01 |
-| Motion, flanger (then the Flanger) | 0.18 | 2026-12-01 |
-| Motion, chorus (then the Chorus): three voices with Shimmer / eight voices spread | 0.38 / 0.75 | 2026-12-01 |
-| Time: Half Speed / Stutter, a new slice each beat, pitched / Tape Stop | 0.33 / 0.54 / 0.054 | 2026-12-07 |
-| Tuner | 0.007 | 2026-12-07 |
-| Vocoder, 40 bands | 3.25 | 2026-12-01 |
+| Synth: 1 note / 8 notes / 8 notes with full unison | 0.23 / 1.73 / 6.71 | 2026-12-09 |
+| Synth: 8 notes, full unison, stacked and drifting | 6.04 | 2026-12-09 |
+| Synth, idle | 0.035 | 2026-12-09 |
+| Synth: 1 note at 2x / at 4x | 0.57 / 1.15 | 2026-12-09 |
+| Synth: 16 notes at 1x / 2x / 4x | 3.31 / 6.45 / 13.0 | 2026-12-09 |
+| Synth: 1 note Driven at 1x / 2x / 4x; 16 notes Driven | 0.55 / 1.22 / 2.41; 8.30 | 2026-12-09 |
+| Drum Sampler: 4 pads every 16th / idle | 0.338 / 0.005 | 2026-12-09 |
+| Sampler: 1 note / 8 notes / 16 notes filtered, looping | 0.103 / 4.36 / 12.0 | 2026-12-09 |
+| Sampler, idle | 0.035 | 2026-12-09 |
+| FM: 1 note / 8 notes / 16 notes filtered, held | 0.62 / 5.15 / 11.4 | 2026-12-09 |
+| FM: 8 notes held, with Spread, against the same without it in that run | 10.6 against 5.15 | 2026-12-09 |
+| FM, idle | 0.028 | 2026-12-09 |
+| EQ | 0.04 | 2026-12-09 |
+| EQ, linear phase, eight bands on | 0.88 | 2026-12-09 |
+| Filter | 0.13 | 2026-12-09 |
+| Compressor | 0.27 | 2026-12-09 |
+| Multiband: sound in / every band saturating / silence in | 0.97 / 2.42 / 0.79 | 2026-12-09 |
+| Limiter | 0.34 | 2026-12-09 |
+| Saturator / its Band from 1 to 8 kHz, Tube with Colour | 0.73 / 1.84 | 2026-12-09 |
+| Age, a record: stopped / playing, everything on / silence in, stopped; a tape, playing, everything on | 1.34 / 1.44 / 0.012; 1.74 | 2026-12-09 |
+| Delay | 0.23 | 2026-12-09 |
+| Reverb: room / plate / room with silence in | 0.88 / 0.40 / 0.89 | 2026-12-09 |
+| Reverb: hall | 1.37 | 2026-12-09 |
+| Stereo, spreading | 0.29 | 2026-12-09 |
+| Motion, phaser, six notches (then the Phaser) | 0.49 | 2026-12-09 |
+| Motion, flanger (then the Flanger) | 0.18 | 2026-12-09 |
+| Motion, chorus (then the Chorus): three voices with Shimmer / eight voices spread | 0.38 / 0.76 | 2026-12-09 |
+| Time: Half Speed / Stutter, a new slice each beat, pitched / Tape Stop | 0.32 / 0.52 / 0.054 | 2026-12-09 |
+| Tuner | 0.007 | 2026-12-09 |
+| Vocoder, 40 bands | 3.22 | 2026-12-09 |
 
 Since 2026-12-07 this table and the benchmark gate give each block the song's place where the last block ended; before,
 every block was given the song's start, so a device that follows the song's place (the linear-phase EQ, Motion's control
 grid, the Synth, the Sampler, the FM synth, Time) took each block as a jump and did the work a jump makes. A figure from
 before then holds that work: compare it with a later one only for a device that doesn't follow the song's place, or run
-both builds side by side. The rows dated 2026-12-07 are one run that day (each part started once no other build or test
-was running on the machine, which other agents shared), where it differed from the row before by more than a fifth.
-Most rose, which the change of harness can't make, as it only takes work away: they are that day's machine as much as
-the devices, so measure a device beside `main` before reading a change into them.
+both builds side by side. The run of 2026-12-07 (one run, each part started once no other build or test was running on
+the machine, which other agents shared) had most devices dearer than before, which the change of harness can't make, as
+it only takes work away: that day's machine as much as the devices, so measure a device beside `main` before reading a
+change into it.
+
+The table is the run of 2026-12-09: the build that ends the performance round (S7.2's Compressor, Saturator and Synth,
+and the plan by depth) and the build before it (`4623f5ba`), each from `windows-profile`, run in turns three times with
+nothing else running on the PC, the mean of the three. Against the build before: the Compressor 40 % cheaper (0.45 to
+0.27), the Saturator 35 % (1.13 to 0.73; its Band with Tube 4 %), the Synth 12 to 18 % with notes playing (16 notes
+3.90 to 3.31, at 4x 15.8 to 13.0), the FM synth 1 to 3 %; every other device within 3 %, or a few thousandths of a core
+where it is idle, but three. The Multiband was 7.6 % dearer, the Drum Sampler 5.9 % and the Limiter 2.5 %, though the
+round changed nothing the last two play. The Multiband's levels' decibels went through the fast maths of
+`dsp/FastMath.h`, and the C library's `log10f` measured cheaper there: the test program with each, run in turns four
+times, gave the Multiband 1.03 to 1.10 with the fast maths and 0.96 to 0.98 without, and the Compressor 0.27 to 0.28
+either way, so the curves' decibels are the C library's again (the Multiband's row is that build's). The Limiter, whose
+code neither touches, was 0.35 against 0.34 in those turns: a change in one file moves another device's figure by a
+few percent through where the linker puts its code, so read a change under 5 % only beside the build before.
 
 The run of 2026-12-01 is the median of three on a quiet machine, taken to check the layer audit's work on the devices
 (their parameters' tables and readers, the shared glides and voice pools, what a device says of resting after each
@@ -816,6 +829,31 @@ percentile was 63 %). On four at 512 samples none ran over in two runs; the thir
 too, and 18 ran over. On four threads at 128 samples the worst blocks take about twice the mean, so a check of no
 block over its length needs the mean under half a block.
 
+Measured again on 2026-12-09, after the performance round (the Compressor, the Saturator and the Synth cheaper, the plan
+by depth) and with Render Ahead (S7.11: the workers make the sound of the tracks nobody plays ahead of the audio
+device's block, into a ring the block reads, `docs/design/engine.md`). The build before the round (`4623f5ba`, which
+has no Render Ahead) three times and the round's build nine times, with Render Ahead off and on in each turn, in turns,
+with nothing else running on the PC. The mean of a block as an audio device asks for them, the range of the runs'
+means, then the blocks over their length in each run (of 7,500 at 128 samples, of 1,875 at 512):
+
+| Blocks of | Threads | Before the round | Render Ahead off | Render Ahead on |
+|---|---|---|---|---|
+| 128 samples | 4 | 61.5 to 62.6 %; 8, 31 and 7 over | 52.5 to 54.0 %; 0 to 2 over in seven runs | 4.3 to 5.2 %; none over |
+| 128 samples | 8 | 38.8 to 39.3 %; none over | 34.2 to 37.0 %; one over in two runs of nine | 7.1 to 7.9 %; none over |
+| 512 samples | 4 | 57.0 to 58.5 %; 4, 0 and 0 over | 47.2 to 47.7 %; none over | 3.3 to 3.9 %; none over |
+| 512 samples | 8 | 34.2 to 34.5 %; none over | 28.7 to 29.2 %; none over | 4.1 to 4.2 %; none over |
+
+Two of the nine runs at 128 samples on four threads with Render Ahead off were disturbed by something else on the PC
+(the worst block 21 times its length) and ran over 84 and 245 times; the row leaves them out. With Render Ahead on, the
+block the audio device waits for reads what the workers made between blocks, so its share is the audio thread's own:
+its 99th percentile 8 to 11 % at 128 samples on four threads, its worst block 62 %. The work is not less: played back
+to back, where there is no time between blocks to make sound ahead, a block takes 52 to 57 % with it on against 50 to
+52 % off (128 samples, four threads; 51 to 55 against 46 to 47 % at 512), the rings' copies and the workers'
+predictions. With the first synth played live (from the keyboard, so that its track plays at the block's time and the
+rest ahead), three runs: 6.5 to 6.6 % of a block, its 99th percentile 12 %, none over; with Render Ahead off 53.0 to
+53.3 %, and 5, 0 and 1 over. One thread, back to back, takes 1.83 times a block of 128 samples (2.2 before the round)
+and 1.73 times a block of 512 (2.1).
+
 Where the time goes: the 100 tracks played on one thread in blocks of 128 samples while a sampling profiler takes the
 playing thread's stack 500 times a second (`Benchmark: where a song of 100 tracks' time goes`, the same build, 20,512
 samples inside the engine's block). The share of the song's time inside each device's `process()`, with what it calls,
@@ -839,6 +877,14 @@ synth's operators' loop (`runOperators()`) 7.0 % (18.5 % with what it calls), th
 (`dsp::SincReader::read()`) 5.7 %, the filters 4.9 %, and the C library's `powf`, `log`, `floorf` and `log10f`
 9.8 % together, called from the compressors' decibels, the Synth's control step and the FM synth's phases among
 others.
+
+The same profile of the round's build (2026-12-09, 20,499 samples inside the engine's block; the song 1.83 blocks of
+128 samples on one thread): the FM synth 27.6 % of the song's time (2.0 % of a block each), the Synth 19.3 % (1.4 %),
+the Compressor 18.0 % (0.30 %), the Saturator 13.1 % (0.73 %), the Sampler 8.6 % (0.63 %), the EQ 2.8 %, Motion
+2.0 % and the Drum Sampler 1.3 %. The sine 9.0 % of its own, the FM synth's operators' loop 8.5 % (21.0 % with what it
+calls), the Sampler's reader 6.6 %, the filters 4.4 %; of the C library, `log` 2.6 % and `floorf` 2.3 %, `powf` and
+`log10f` under 1 % each (that profile's compressors' curves read their levels' decibels with the fast maths, since put
+back to `log10f`: [the devices' table](#benchmark-each-devices-cpu-latency-and-time-to-sound)).
 
 A save's parts, by temporary timers on the 40-track song of "saving and opening a big project" (2026-11-16, 1,353 KB):
 the song written as text 17 ms, the file written and flushed to the disk 33 ms (`writeWholeFile()`), the copy kept to
@@ -875,20 +921,25 @@ every track's height changed, 4.3 ms (before the review it read every device of 
 reads them); on a quiet machine on 2026-11-16, 1.54 ms.
 
 What it says of scale:
-- **One thread can't play 100 busy tracks:** it takes about 2.2 times each block's length at 128 samples and 2.1
-  times at 512 (2026-12-08; the devices' song cost less on 2026-11-16, 1.7 times).
-- **Four threads use about five eighths of each block at 128 samples and miss some:** 61 to 64 % on average, the 99th
-  percentile 80 to 90 %, and as an audio device asks for the blocks 5 to 33 of 7,500 took longer than their length
-  (2026-12-08). So 100 busy tracks are past what four threads play at 128 samples without a dropout; at 512 samples
-  they play (56 to 58 %, no block over 86 %). About 45 such tracks are what one thread plays.
-- **Eight threads play it about 6 times as fast as one** (2026-12-08: 36 to 39 % of a block of 128 samples against 219
-  to 225 %, and 3.5 times on four), with no block over its length in two runs of three and one block in the third.
-- **Scheduling has little left to give:** four threads' best is about 55 % of a block of 128 samples, and tasks taken
-  in the plan's order stand 6 to 8 points from it. A scheduler that takes a task only once what it takes in is done was
-  built and measured on 2026-12-08 and was 4 to 12 % slower (its rows above), so tasks are still taken in the plan's
-  order, which places the strips by depth since 2026-12-09 (those that take nothing in first: no change measured on this
-  song, whose returns already came after every track); taking a depth's longest strips first was built and measured the
-  same day and lowered nothing. More room on four threads comes from what a track costs.
+- **One thread can't play 100 busy tracks:** it takes about 1.8 times each block's length at 128 samples and 1.7
+  times at 512 (2026-12-09; 2.2 and 2.1 before the performance round, 2026-12-08). About 55 such tracks are what one
+  thread plays.
+- **Four threads use about half of each block at 128 samples:** 52.5 to 54 % on average as an audio device asks for
+  the blocks, and without Render Ahead 0 to 2 blocks of 7,500 still run over their length in a run (2026-12-09; 61 to
+  64 % and 5 to 33 over before the performance round). At 512 samples they play (47 %, none over in nine runs).
+- **Render Ahead takes the tracks nobody plays off the audio device's deadline** (S7.11, on by default, 2026-12-09):
+  the block it waits for takes 4 to 5 % of its length on four threads at 128 samples, 7 to 8 % on eight, none over in
+  nine runs of each, and 6.5 % with a synth played live. It saves no work (played back to back the blocks take a few
+  points more), so a song that is past what the threads make in real time is past it still; it removes the misses that
+  come from a block's work landing on its own deadline.
+- **Eight threads play it 5.5 to 6 times as fast as one** (2026-12-09: 31 to 33 % of a block of 128 samples back to
+  back against 183 %, and 3.6 times on four), with one block over its length in two runs of nine without Render Ahead.
+- **Scheduling has little left to give:** four threads' best is about 46 % of a block of 128 samples, and tasks taken
+  in the plan's order stand about 4 points from it (2026-12-09). A scheduler that takes a task only once what it takes
+  in is done was built and measured on 2026-12-08 and was 4 to 12 % slower (its rows above), so tasks are still taken
+  in the plan's order, which places the strips by depth since 2026-12-09 (those that take nothing in first: no change
+  measured on this song, whose returns already came after every track); taking a depth's longest strips first was
+  built and measured the same day and lowered nothing. More room on four threads comes from what a track costs.
 - **An edit compiles what it changed** (2026-11-16): at 100 tracks a note added or each step of a drag takes about
   1.5 ms of the message thread, where it took 40 ms, more than two frames, compiling the whole song.
 

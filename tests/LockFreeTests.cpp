@@ -2280,9 +2280,18 @@ TEST_CASE ("The prediction published raced: each worker reads one whole, never t
 
     published.write (make (0));
     std::thread first (readWhole), second (readWhole);
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds (phazite::test::hangTimeout);
 
     for (std::uint32_t n = 1; n <= writes; ++n)
+    {
+        // Now and then, the readers given the time to read: unpaced, the writer could be done before either started, as
+        // the race of the workers' readers below once was (windows-release, 2026-12-09).
+        if (n % 1000 == 0)
+            for (const auto before = reads.load(); reads.load() == before && std::chrono::steady_clock::now() < until;)
+                std::this_thread::yield();
+
         published.write (make (n));
+    }
 
     done = true;
     first.join();
@@ -2336,9 +2345,16 @@ TEST_CASE ("What the workers read for their ahead blocks raced: nothing is let g
     // chunk is.
     std::uint64_t counted = 0;
     std::vector<std::pair<int, std::uint64_t>> waiting;
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds (phazite::test::hangTimeout);
 
     for (int n = 1; n <= gives; ++n)
     {
+        // Now and then, the workers given the time to enter, as the audio device's period gives them: unpaced, the audio
+        // thread could hand everything before any worker started (windows-release, 2026-12-09), and nothing would be raced.
+        if (n % 64 == 0)
+            for (const auto before = entered.load(); entered.load() == before && std::chrono::steady_clock::now() < until;)
+                std::this_thread::yield();
+
         auto* const old = current.exchange (&handed[(size_t) n]);
 
         if (n % 2 == 0)

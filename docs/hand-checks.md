@@ -609,6 +609,18 @@ says so.
 | RA10 | Put a container with two chains on a track nobody plays and drag one chain's volume while the song plays | The first move may come a moment late; the rest of the drag follows the mouse at once | |
 | RA11 | In RA1's busy song, put a compressor plug-in that shows its gain reduction on many of the tracks and play at 128 samples; then turn a knob in one compressor's window | No dropouts, as in RA1 (a plug-in's meter moving doesn't make its track play live, which would bring the dropouts back); the turn is heard as RA7 says | |
 
+### The Compressor, the Saturator and the Synth made cheaper (S7.2), 2026-12-09
+
+Each plays as it did before, within the golden renders' 0.05 dB (the Saturator and the Synth to the bit); these check
+that no step of theirs went missing where a control moves.
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| CS1 | On a drum loop, a Compressor in Compress mode: try each Character (Clean, VCA, FET, Opto, Tube) with Drive at 0 and above 0, and drag Threshold, Attack, Release and Makeup while it plays | It grips and lets go as before; the drags are smooth, with no zipper noise or clicks; Drive above 0 colours, at 0 it doesn't | |
+| CS2 | The same Compressor in Duck mode with a kick as its sidechain, then in Transient mode with Punch and Sustain turned while it plays | The duck follows the kick as before; Punch and Sustain change the hits smoothly | |
+| CS3 | A Saturator on a bass: each Shape (Soft, Tape, Tube, Hard, Fold, Crush), Drive and Color dragged while it plays, then Band on from 1 to 8 kHz, and each Quality | Each shape sounds as before; the drags are smooth; changing Quality or turning Band on and off makes no click | |
+| CS4 | A Synth: hold a chord and sweep the cutoff with a 24 dB filter and some resonance, bend the pitch, move Pan, and play with glide on | The sweep and the bend are smooth (no steps or zipper), the pan moves evenly, the glide slides as before | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).
