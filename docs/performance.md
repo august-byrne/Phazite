@@ -30,7 +30,7 @@ the run of 2026-11-16.
 
 | Target | Met? |
 |---|---|
-| Audio: no dropouts at a buffer of 128 samples (about 3 ms) with a typical electronic project, 20 to 40 tracks and a dozen third-party synths, on a mid-range laptop | On the PC above, 20 tracks of synths with their effects with room to spare (16 % of a block on four threads; 40 tracks and the third-party synths not measured). At 128 samples, 100 busy tracks of Phazite's own devices take 61 to 64 % of a block on four threads on average and miss some as an audio device asks for them (5 to 33 blocks of 7,500 over their length), play on eight with room (40 %), and can't play on one (the song of 100 tracks below, 2026-12-08). Not measured on a laptop |
+| Audio: no dropouts at a buffer of 128 samples (about 3 ms) with a typical electronic project, 20 to 40 tracks and a dozen third-party synths, on a mid-range laptop | On the PC above, 20 tracks of synths with their effects with room to spare (16 % of a block on four threads; 40 tracks and the third-party synths not measured). At 128 samples, 100 busy tracks of Phazite's own devices take 61 to 64 % of a block on four threads on average and miss some as an audio device asks for them (5 to 33 blocks of 7,500 over their length), play on eight with room (40 %; one block of 22,500 over in three runs), and can't play on one; at 512 samples on four, 57 % (none over in two runs of three). The devices take 97 % of that time (the song of 100 tracks below, 2026-12-08). Not measured on a laptop |
 | UI: 60 frames a second scrolling and zooming the playlist and the piano roll with 100 tracks or more | Yes: a wheel notch or a zoom takes under 0.7 ms of the message thread and the playlist's paint after it under 1.4 ms; a clip's move 2.4 ms, and its paint 3.2 ms |
 | UI: near-zero CPU at rest, only what changed repainted | Nothing repaints at rest. The CPU is low, not zero: about 1 % of a core goes to the views' own timers |
 | Startup: under 3 seconds to a project that plays, on an SSD, with the plug-in scan in the background | What Phazite does itself takes under 0.2 s. The whole start, with the process and the audio device, is not timed |
@@ -796,6 +796,49 @@ that takes a bus early spins only for the last of its tracks, and the count and 
 more than that. One thread needs about 2.2 times a block of 128 samples for the 100 tracks, so four threads' best is
 about 55 % of a block; the plan's order stands 6 to 8 points from it, and neither scheduler has room to spare there.
 Room at four threads is a matter of what a track costs, not of scheduling. The plan's order stays.
+
+Measured again on 2026-12-08 against the step's check as the owner set it: no block over its length as an audio
+device asks for them, at 128 samples on eight threads and at 512 samples on four. The same benchmark
+(`timeEngineBlocksLive()`, the plan's order, `windows-profile`) played 7,500 blocks of 128 samples or 1,875 of 512,
+each at its time, in three runs with nothing else running on the PC. The mean / 99th percentile / most of a block,
+each run's, back to back and at their times, then how many took longer than the block and how many ended after the
+next was due:
+
+| Blocks of | Threads | Back to back | At their times | Over the block's length | Ended after the next was due |
+|---|---|---|---|---|---|
+| 128 samples | 4 | 63.5 / 98.3 / 131.0, 62.8 / 96.9 / 143.0 and 61.2 / 97.7 / 131.5 % | 61.7 / 81.8 / 114.9, 61.6 / 82.1 / 135.0 and 61.7 / 80.6 / 122.2 % | 5, 8 and 9 of 7,500 | 10, 10 and 14 |
+| 128 samples | 8 | 36.2 / 45.4 / 58.0, 36.6 / 46.2 / 53.0 and 36.3 / 45.0 / 60.8 % | 41.5 / 63.0 / 126.0, 40.0 / 51.8 / 68.6 and 40.4 / 54.2 / 77.0 % | 1, 0 and 0 of 7,500 | 1, 0 and 0 |
+| 512 samples | 4 | 55.9 / 74.5 / 80.1, 56.0 / 68.8 / 74.4 and 61.9 / 94.6 / 123.9 % | 57.1 / 72.8 / 90.0, 57.2 / 72.5 / 82.7 and 64.7 / 99.6 / 119.0 % | 0, 0 and 18 of 1,875 | 0, 0 and 26 |
+| 512 samples | 8 | 33.1 / 40.5 / 42.5, 33.1 / 40.3 / 44.1 and 39.0 / 63.3 / 91.2 % | 35.0 / 47.6 / 57.8, 34.6 / 45.2 / 56.8 and 37.9 / 56.8 / 72.1 % | none | none |
+
+Not met yet. On eight threads at 128 samples one block of 22,500 ran over (126 % of the block, in a run whose 99th
+percentile was 63 %). On four at 512 samples none ran over in two runs; the third was slower throughout, back to back
+too, and 18 ran over. On four threads at 128 samples the worst blocks take about twice the mean, so a check of no
+block over its length needs the mean under half a block.
+
+Where the time goes: the 100 tracks played on one thread in blocks of 128 samples while a sampling profiler takes the
+playing thread's stack 500 times a second (`Benchmark: where a song of 100 tracks' time goes`, the same build, 20,512
+samples inside the engine's block). The share of the song's time inside each device's `process()`, with what it calls,
+and that share for one of them, as a share of a block of 128 samples (the song needs 2.2 blocks on one thread):
+
+| Device | How many | Share of the song's time | One of them, of a block |
+|---|---|---|---|
+| FM synth | 25 | 23.7 % | 2.1 % |
+| Compressor | 110 (each track's and each bus's) | 22.7 % | 0.45 % |
+| Synth | 25 | 17.4 % | 1.5 % |
+| Saturator | 33 | 17.2 % | 1.1 % |
+| Sampler | 25 | 7.3 % | 0.64 % |
+| EQ | 100 | 2.3 % | 0.05 % |
+| Motion | 20 | 1.8 % | 0.20 % |
+| Drum Sampler | 25 | 1.0 % | 0.09 % |
+| Reverb and Delay, the returns | 1 each | 0.5 and 0.2 % | 1.1 and 0.4 % |
+
+The engine's own work, outside the devices (mixing, sends, faders, meters, taking the strips), is about 3 % of the
+song's time. The steps with the most time of their own: the oscillators' sine (`dsp::sineOfPhase()`) 8.5 %, the FM
+synth's operators' loop (`runOperators()`) 7.0 % (18.5 % with what it calls), the Sampler's reader
+(`dsp::SincReader::read()`) 5.7 %, the filters 4.9 %, and the C library's `powf`, `log`, `floorf` and `log10f`
+9.8 % together, called from the compressors' decibels, the Synth's control step and the FM synth's phases among
+others.
 
 A save's parts, by temporary timers on the 40-track song of "saving and opening a big project" (2026-11-16, 1,353 KB):
 the song written as text 17 ms, the file written and flushed to the disk 33 ms (`writeWholeFile()`), the copy kept to

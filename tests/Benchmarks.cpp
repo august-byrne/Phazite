@@ -1792,16 +1792,15 @@ TEST_CASE ("Benchmark: a song of 100 tracks, its blocks at 128 and 512 samples, 
 
 namespace
 {
-// A song's blocks of 128 samples, at 48 kHz, played on so many threads both ways: back to back on the calling thread (10
+// A song's blocks of so many samples, at 48 kHz, played on so many threads both ways: back to back on the calling thread (10
 // seconds of the song) and as an audio device asks for them (timeEngineBlocksLive(): on a thread at the priority of the
 // engine's workers, each block at its time, 20 seconds). Each block's time as a share of its length, mean / 99th
 // percentile / most; and of those at their times, how many took longer than the block's length, and how many ended after
 // the next block was due (which counts those a late one made late too). Spinning until each block's time keeps that
 // thread's core clocked up, and nothing else runs on the message thread meanwhile (no window, no timers): the figures at
 // their times are kinder than what an audio device's thread meets.
-juce::String timeBlocksBothWays (phazite::Song& song, int numThreads)
+juce::String timeBlocksBothWays (phazite::Song& song, int block, int numThreads)
 {
-    static constexpr int block = 128;
     const auto length = block / benchRate;
     auto& engine = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine();
     phazite::test::EnginePlayback device (phazite::test::EnginePlayback::Input::silence, phazite::test::EnginePlayback::Timing::realTime,
@@ -1822,9 +1821,9 @@ juce::String timeBlocksBothWays (phazite::Song& song, int numThreads)
 
     const auto over =
         std::count_if (atTheirTimes.times.begin(), atTheirTimes.times.end(), [length] (double time) { return time > length; });
-    return "| " + juce::String (numThreads) + " | " + shares (backToBack) + " | " + shares (atTheirTimes.times) + " | "
-           + juce::String ((int) over) + " of " + juce::String ((int) atTheirTimes.times.size()) + " | " + juce::String (atTheirTimes.late)
-           + " |\n";
+    return "| " + juce::String (block) + " | " + juce::String (numThreads) + " | " + shares (backToBack) + " | "
+           + shares (atTheirTimes.times) + " | " + juce::String ((int) over) + " of " + juce::String ((int) atTheirTimes.times.size())
+           + " | " + juce::String (atTheirTimes.late) + " |\n";
 }
 
 const char* const bothWaysHeader =
@@ -1832,22 +1831,24 @@ const char* const bothWaysHeader =
     "| Over the block's length | Ended after the next was due |\n|---|---|---|---|---|---|\n";
 } // namespace
 
-TEST_CASE ("Benchmark: a song of 100 tracks as an audio device plays it, blocks of 128 samples at their times"
+TEST_CASE ("Benchmark: a song of 100 tracks as an audio device plays it, blocks of 128 and 512 samples at their times"
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
-    // Whether 100 busy tracks play at 128 samples on four threads, and on eight, with room to spare: the benchmark song of
-    // 100 tracks (as above), its blocks played back to back and as an audio device asks for them (timeBlocksBothWays()).
+    // Whether 100 busy tracks play at 128 samples on eight threads, and at 512 on four, with no block over its length (and
+    // how close four threads come at 128): the benchmark song of 100 tracks (as above), its blocks played back to back and
+    // as an audio device asks for them (timeBlocksBothWays()).
     phazite::test::TestSong s;
     phazite::test::buildBenchmarkSong (s, 100, 64.0);
     auto* open = phazite::findSong (s.context);
     REQUIRE (open != nullptr);
     auto& engine = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine();
     const auto threads = engine.getNumThreads();
-    juce::String report ("\n| 100 tracks, blocks of 128 samples");
+    juce::String report ("\n| 100 tracks, blocks of (samples)");
     report << bothWaysHeader;
 
-    for (const auto numThreads : { 4, 8 })
-        report << timeBlocksBothWays (*open, numThreads);
+    for (const auto block : { 128, 512 })
+        for (const auto numThreads : { 4, 8 })
+            report << timeBlocksBothWays (*open, block, numThreads);
 
     engine.setNumThreads (threads);
     MESSAGE (report);
@@ -1864,13 +1865,92 @@ TEST_CASE ("Benchmark: a key track ducking 40 others, blocks of 128 samples at t
     REQUIRE (open != nullptr);
     auto& engine = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine();
     const auto threads = engine.getNumThreads();
-    juce::String report ("\n| A key and 40 tracks it ducks, blocks of 128 samples");
+    juce::String report ("\n| A key and 40 tracks it ducks, blocks of (samples)");
     report << bothWaysHeader;
 
     for (const auto numThreads : { 4, 8 })
-        report << timeBlocksBothWays (*open, numThreads);
+        report << timeBlocksBothWays (*open, 128, numThreads);
 
     engine.setNumThreads (threads);
+    MESSAGE (report);
+}
+
+TEST_CASE ("Benchmark: where a song of 100 tracks' time goes, by device and by step, on one thread" * doctest::test_suite ("benchmark")
+           * doctest::skip())
+{
+    // The benchmark song of 100 tracks (as above) playing in blocks of 128 samples on one thread, which a SamplingProfile
+    // samples every half millisecond until 20,500 of its samples fall inside the engine's block (Engine::process()), after
+    // 200 blocks to warm up: each device's process() with what it calls (its whole cost), and the steps that take the most of
+    // their own time, devices' and the engine's alike. On one thread every strip plays on the calling thread, so the profile
+    // holds the whole block, and what threads spend waiting for each other is none of it.
+    if (! phazite::test::SamplingProfile::canSample())
+    {
+        MESSAGE ("No samples are taken in this build (only on Windows on x64, without AddressSanitizer): nothing measured.");
+        return;
+    }
+
+    phazite::test::TestSong s;
+    phazite::test::buildBenchmarkSong (s, 100, 64.0);
+    auto* open = phazite::findSong (s.context);
+    REQUIRE (open != nullptr);
+    auto& engine = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine();
+    const auto threads = engine.getNumThreads();
+    constexpr int block = 128, wanted = 20500, room = 60000;
+    phazite::test::EnginePlayback device (phazite::test::EnginePlayback::Input::silence, phazite::test::EnginePlayback::Timing::realTime,
+                                          benchRate, block);
+    engine.setNumThreads (1);
+    phazite::playOrStop (*open);
+    phazite::test::timeEngineBlocks (200, block);
+
+    juce::AudioBuffer<float> output (2, block), input (2, block);
+    input.clear();
+    const float* inputs[] = { input.getReadPointer (0), input.getReadPointer (1) };
+    float* outputs[] = { output.getWritePointer (0), output.getWritePointer (1) };
+    phazite::test::SamplingProfile profile (room, 500.0);
+    profile.start();
+    const auto started = std::chrono::steady_clock::now();
+
+    while (profile.getSamplesMarked() < wanted && profile.getSamplesTaken() < room)
+    {
+        profile.markInside (true);
+        engine.process (inputs, 2, outputs, 2, block);
+        profile.markInside (false);
+
+        if (std::chrono::duration<double> (std::chrono::steady_clock::now() - started).count() * 1000.0 > phazite::test::hangTimeout)
+            break;
+    }
+
+    profile.stop();
+    phazite::stopAndReturn (*open);
+    engine.setNumThreads (threads);
+    const auto result = profile.resolve ("phazite::engine::Engine::process");
+    CHECK (result.inside >= 20000);
+
+    juce::String report;
+    report << "\n"
+           << result.samples << " samples, " << result.inside << " inside the engine's block.\n\n"
+           << "| A process() of the devices, with what it calls (a part's, such as a filter's, is inside its device's too) | Inside "
+              "|\n|---|---|\n";
+
+    for (const auto& step : result.steps)
+        if (juce::String (step.name).startsWith ("phazite::devices::") && juce::String (step.name).endsWith ("::process"))
+            report << "| " << stepName (step.name) << " | " << juce::String (shareOf (step.inside, result.inside), 1) << " % |\n";
+
+    report << "\n| Step (1 % or more of its own) | Self | Inside |\n|---|---|---|\n";
+
+    for (const auto& step : result.steps)
+        if (shareOf (step.self, result.inside) >= 1.0)
+            report << "| " << stepName (step.name) << " | " << juce::String (shareOf (step.self, result.inside), 1) << " % | "
+                   << juce::String (shareOf (step.inside, result.inside), 1) << " % |\n";
+
+    report << "\n| The engine's own steps (phazite::engine::), 2 % or more inside | Self | Inside |\n|---|---|---|\n";
+
+    for (const auto& step : result.steps)
+        if (juce::String (step.name).startsWith ("phazite::engine::") && shareOf (step.inside, result.inside) >= 2.0)
+            report << "| " << juce::String (step.name).replace ("phazite::engine::", "") << " | "
+                   << juce::String (shareOf (step.self, result.inside), 1) << " % | "
+                   << juce::String (shareOf (step.inside, result.inside), 1) << " % |\n";
+
     MESSAGE (report);
 }
 

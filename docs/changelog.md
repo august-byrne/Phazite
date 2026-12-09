@@ -17,7 +17,9 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   100 tracks, and a key track that 40 others duck to). A scheduler that takes a strip only once what it takes in is
   done was built and measured against the engine's on a quiet PC, and left out: 4 to 12 % slower, with twice the
   blocks over their length on four threads ([performance.md](performance.md)). What a user gets: nothing changes.
-  The Reverb's Impulse space, measured on the quiet PC too, takes 4.1 to 4.3 % of a core for a 4 s response.
+  The Reverb's Impulse space, measured on the quiet PC too, takes 4.1 to 4.3 % of a core for a 4 s response. The
+  owner set the step's check: 100 busy tracks at 128 samples on eight threads and at 512 on four, with no block over
+  its length; not met yet. A benchmark shows where the 100 tracks' time goes: 97 % in the devices.
 - **One word for one thing, in the shell, the browser, the project view and the app** (2026-12-08): the rest of
   the strings table says a thing one way too. What a user reads changed: "Minimize", "Maximize", "license"
   and "canceled" in American spelling; the question after a crash answers with **Restore Changes**, **Discard
