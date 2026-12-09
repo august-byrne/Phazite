@@ -14,6 +14,7 @@
 #include "devices/drums/DrumSampler.h"
 #include "devices/dsp/ClearedSamples.h"
 #include "devices/dsp/NoteValues.h"
+#include "devices/dynamics/Compressor.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/filter/FilterEffect.h"
 #include "devices/motion/Motion.h"
@@ -4113,6 +4114,112 @@ TEST_CASE ("Two tracks deleted one after the other while the song plays each fad
             CHECK (findLargestStep (whole, 0) <= 2.0f * editedLevel / (fade + 1.0f) * 1.01f);
             CHECK (findLargestStep (whole, 1) <= findLargestStep (without, 1) + steadyLevel / (fade + 1.0f) * 1.01f);
         });
+}
+
+TEST_CASE ("The plan's strips go in order of depth, each after all it takes in, each adding up its inputs in the order it did")
+{
+    // A drum sampler with a pad on a track of its own, a bus inside a bus, a second bus, a return two tracks send to, and a
+    // compressor that listens to a track in the inner bus: a channel that takes nothing in is at depth 0, any other one
+    // past the deepest it takes in, so that the threads take every track before a bus that waits for them.
+    TestSong song;
+    auto& state = *phazite::findSong (song.context);
+    const auto drums = song.firstTrack;
+    song.rename (drums, "Drums");
+    const auto sampler = song.setInstrument (drums, phazite::devices::DrumSampler::typeID);
+    const auto pad = phazite::givePadItsOwnTrack (state, sampler, 36);
+    REQUIRE (pad.isValid());
+    const auto inner1 = song.addTrack ("Inner 1");
+    const auto inner2 = song.addTrack ("Inner 2");
+    const auto outer1 = song.addTrack ("Outer 1");
+    const auto second1 = song.addTrack ("Second 1");
+    const auto second2 = song.addTrack ("Second 2");
+    const auto inner = song.addBus ("Inner", { inner1, inner2 });
+    const auto outer = song.addBus ("Outer", { inner, outer1 });
+    const auto second = song.addBus ("Second", { second1, second2 });
+    const auto reverb = song.addReturn (second1, phazite::devices::Equalizer::typeID, -6.0f);
+    song.addSend (outer1, reverb, -6.0f);
+    phazite::setSidechainSource (song.context, song.addEffect (second2, phazite::devices::Compressor::typeID), inner1);
+    phazite::test::dispatchPendingMessages();
+
+    phazite::SongPlayer player (state);
+    const auto plan = player.compile (48000.0, 256, phazite::SongPlayer::Live {});
+    REQUIRE (plan != nullptr);
+    const auto& strips = plan->strips;
+    REQUIRE (strips.size() == 12);
+    CHECK (strips.back().id == 0);
+
+    // What each takes in, by its place, and its depth.
+    std::vector<int> depths;
+
+    for (size_t i = 0; i < strips.size(); ++i)
+    {
+        auto depth = 0;
+        const auto takeIn = [&] (int from)
+        {
+            CHECK (from < (int) i);
+
+            if (from >= 0 && from < (int) i)
+                depth = std::max (depth, depths[(size_t) from] + 1);
+        };
+
+        for (const auto& input : strips[i].inputs)
+            takeIn (input.strip);
+
+        for (const auto& device : strips[i].devices)
+            if (device.sidechain >= 0)
+                takeIn (device.sidechain);
+
+        depths.push_back (depth);
+    }
+
+    for (size_t i = 1; i + 1 < strips.size(); ++i)
+        CHECK (depths[i - 1] <= depths[i]);
+
+    // Each depth in the order the channels are placed in, each after what it takes in (the tracks' order, depth first): the
+    // tracks first, then the pad's track, the inner bus, the track with the sidechain and the return, then the outer bus and
+    // the second, then the master.
+    const auto id = [] (phazite::TrackID track) { return (std::int64_t) track.getRaw(); };
+    std::vector<std::int64_t> order;
+
+    for (const auto& strip : strips)
+        order.push_back (strip.id);
+
+    CHECK (order
+           == std::vector<std::int64_t> { id (drums), id (inner1), id (inner2), id (outer1), id (second1), id (pad), id (inner),
+                                          id (second2), id (reverb), id (outer), id (second), 0 });
+
+    // Each adds up what it takes in in the order it did before the strips were placed by depth (the order they were placed
+    // in, depth first), so that its sum is the same to the last bit: the outer bus its inner bus before its track, the master
+    // the pad's track before the return and the buses.
+    const auto inputsOf = [&strips] (std::int64_t of)
+    {
+        std::vector<std::int64_t> ids;
+
+        for (const auto& strip : strips)
+            if (strip.id == of)
+                for (const auto& input : strip.inputs)
+                    ids.push_back (strips[(size_t) input.strip].id);
+
+        return ids;
+    };
+
+    CHECK (inputsOf (id (pad)) == std::vector<std::int64_t> { id (drums) });
+    CHECK (inputsOf (id (inner)) == std::vector<std::int64_t> { id (inner1), id (inner2) });
+    CHECK (inputsOf (id (outer)) == std::vector<std::int64_t> { id (inner), id (outer1) });
+    CHECK (inputsOf (id (second)) == std::vector<std::int64_t> { id (second1), id (second2) });
+    CHECK (inputsOf (id (reverb)) == std::vector<std::int64_t> { id (outer1), id (second1) });
+    CHECK (inputsOf (0) == std::vector<std::int64_t> { id (drums), id (pad), id (outer), id (second), id (reverb) });
+
+    // The compressor listens to the inner bus's first track.
+    std::vector<std::int64_t> heard;
+
+    for (const auto& strip : strips)
+        if (strip.id == id (second2))
+            for (const auto& device : strip.devices)
+                if (device.sidechain >= 0)
+                    heard.push_back (strips[(size_t) device.sidechain].id);
+
+    CHECK (heard == std::vector<std::int64_t> { id (inner1) });
 }
 
 TEST_CASE ("A render leaves out what it can't hear: a muted track that feeds nothing heard")

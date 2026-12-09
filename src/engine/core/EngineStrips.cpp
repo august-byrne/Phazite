@@ -116,10 +116,10 @@ void Engine::playStrips (const Plan& plan, int offset, int numSamples) noexcept
     findControlPoints (plan, span.gridSample, numSamples);
 
     // Each strip a task, in the plan's order, on the audio thread and the workers; each waits for what it takes in, done
-    // in tasks before it, and adds it up in the plan's order, so that the sound is the same to the last bit on one thread
-    // or many. Before them, a task for each instrument handed its blocks early (a plug-in in its helper), which then plays
-    // beside the others while the strips before its own play. A track and the master alone can't play side by side: the
-    // audio thread plays them without waking anyone.
+    // in tasks before it, and adds it up in its inputs' order (Plan::Strip::inputs), so that the sound is the same to the
+    // last bit on one thread or many. Before them, a task for each instrument handed its blocks early (a plug-in in its
+    // helper), which then plays beside the others while the strips before its own play. A track and the master alone
+    // can't play side by side: the audio thread plays them without waking anyone.
     if (plan.strips.size() <= 2)
     {
         for (size_t i = 0; i < plan.strips.size(); ++i)

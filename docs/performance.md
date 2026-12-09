@@ -885,8 +885,10 @@ What it says of scale:
   to 225 %, and 3.5 times on four), with no block over its length in two runs of three and one block in the third.
 - **Scheduling has little left to give:** four threads' best is about 55 % of a block of 128 samples, and tasks taken
   in the plan's order stand 6 to 8 points from it. A scheduler that takes a task only once what it takes in is done was
-  built and measured on 2026-12-08 and was 4 to 12 % slower (its rows above), so a thread that takes a bus right after
-  its tracks and spins for them stays: more room on four threads comes from what a track costs.
+  built and measured on 2026-12-08 and was 4 to 12 % slower (its rows above), so tasks are still taken in the plan's
+  order, which places the strips by depth since 2026-12-09 (those that take nothing in first: no change measured on this
+  song, whose returns already came after every track); taking a depth's longest strips first was built and measured the
+  same day and lowered nothing. More room on four threads comes from what a track costs.
 - **An edit compiles what it changed** (2026-11-16): at 100 tracks a note added or each step of a drag takes about
   1.5 ms of the message thread, where it took 40 ms, more than two frames, compiling the whole song.
 

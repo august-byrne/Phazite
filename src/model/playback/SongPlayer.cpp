@@ -706,106 +706,118 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
     // The song's modulators and macros, read once for every channel's (addModulation()).
     const auto songModulation = getModulationValue (song);
 
+    // The strips in order of depth (engine::Plan::strips), each depth in the channels' order. Each adds up what it takes in
+    // in the channels' order, whatever their places, so that its sum is the same to the last bit however the strips are
+    // placed.
+    auto deepest = 0;
+
     for (const auto& channel : channels)
-    {
-        engine::Plan::Strip strip;
-        strip.id = channel.id;
-        strip.state = getStrip (strip.id);
+        deepest = std::max (deepest, channel.depth);
 
-        // A bus adds up its tracks; a return what is sent to it.
-        std::vector<engine::Plan::Input> inputs;
-        const auto isReturn = channel.value.isReturn();
-
-        for (const auto& other : channels)
+    for (auto depth = 0; depth <= deepest; ++depth)
+        for (const auto& channel : channels)
         {
-            if (! places.contains (other.id) || channel.refuses (other.id))
+            if (channel.depth != depth)
                 continue;
 
-            if (! isReturn)
-            {
-                if (other.output == channel.id)
-                    inputs.push_back ({ places[other.id], nullptr });
+            engine::Plan::Strip strip;
+            strip.id = channel.id;
+            strip.state = getStrip (strip.id);
 
-                continue;
-            }
+            // A bus adds up its tracks; a return what is sent to it.
+            std::vector<engine::Plan::Input> inputs;
+            const auto isReturn = channel.value.isReturn();
 
-            for (const auto& send : other.sends)
+            for (const auto& other : channels)
             {
-                if ((std::int64_t) send.to.getRaw() == channel.id)
+                if (! places.contains (other.id) || channel.refuses (other.id))
+                    continue;
+
+                if (! isReturn)
                 {
-                    // After the fader, the track's sound before its mute: the send's cut says whether it sends
-                    // (updateAudibility()), so that a track soloed out still sends to a return that is soloed. Its level
-                    // follows its automation and its track's modulators (addModulation(), as the track was compiled).
-                    const auto beforeFader = send.preFader;
-                    const auto sendID = (std::int64_t) send.id.getRaw();
-                    const auto modulation = sendModulation.find (sendID);
-                    inputs.push_back ({ places[other.id], nullptr, beforeFader, getSendLevel (send), nullptr, ! beforeFader,
-                                        findCurve ((std::uint64_t) sendID, schema::sendLevelParameter),
-                                        modulation != sendModulation.end() ? modulation->second : std::vector<engine::Plan::Route>() });
-                    plan->strips[(size_t) places[other.id]].feedsBeforeFader |= beforeFader;
-                    plan->strips[(size_t) places[other.id]].feedsBeforeMute |= ! beforeFader;
+                    if (other.output == channel.id)
+                        inputs.push_back ({ places[other.id], nullptr });
+
+                    continue;
+                }
+
+                for (const auto& send : other.sends)
+                {
+                    if ((std::int64_t) send.to.getRaw() == channel.id)
+                    {
+                        // After the fader, the track's sound before its mute: the send's cut says whether it sends
+                        // (updateAudibility()), so that a track soloed out still sends to a return that is soloed. Its level
+                        // follows its automation and its track's modulators (addModulation(), as the track was compiled).
+                        const auto beforeFader = send.preFader;
+                        const auto sendID = (std::int64_t) send.id.getRaw();
+                        const auto modulation = sendModulation.find (sendID);
+                        inputs.push_back ({ places[other.id], nullptr, beforeFader, getSendLevel (send), nullptr, ! beforeFader,
+                                            findCurve ((std::uint64_t) sendID, schema::sendLevelParameter),
+                                            modulation != sendModulation.end() ? modulation->second : std::vector<engine::Plan::Route>() });
+                        plan->strips[(size_t) places[other.id]].feedsBeforeFader |= beforeFader;
+                        plan->strips[(size_t) places[other.id]].feedsBeforeMute |= ! beforeFader;
+                    }
                 }
             }
-        }
 
-        // A pad track adds up its sampler's pad, as the sampler plays it into an output of its own (whose track plays while it
-        // is muted, as every track does), so that the pad follows its own track's mute.
-        if (channel.pad >= 0 && places.contains (channel.padSource) && ! channel.refuses (channel.padSource))
-            if (const auto output = partOutputs.find ({ channel.padDevice, channel.pad });
-                output != partOutputs.end() && usedPartOutputs.contains (output->first))
-                inputs.push_back ({ places[channel.padSource], nullptr, false, nullptr, output->second });
+            // A pad track adds up its sampler's pad, as the sampler plays it into an output of its own (whose track plays while it
+            // is muted, as every track does), so that the pad follows its own track's mute.
+            if (channel.pad >= 0 && places.contains (channel.padSource) && ! channel.refuses (channel.padSource))
+                if (const auto output = partOutputs.find ({ channel.padDevice, channel.pad });
+                    output != partOutputs.end() && usedPartOutputs.contains (output->first))
+                    inputs.push_back ({ places[channel.padSource], nullptr, false, nullptr, output->second });
 
-        // A bus or a return adds them up before its devices; a track others play into (Schema.h: trackOutput), after its own
-        // sound (its instrument's or its instrument container's, its clips', what it hears live) and before its effects, its
-        // own sound held back to meet the latest of them (Plan::Strip::inputsAt, ownSoundDelay: keyed by the strip's ID and
-        // ownSound, which no other path has, and never a path that comes or goes, as a device's own sound held back isn't).
-        const auto addsAfterOwnSound =
-            channel.value.holdsClips()
-            && std::any_of (inputs.begin(), inputs.end(), [] (const engine::Plan::Input& input) { return input.part == nullptr; });
-        std::function<void()> ownSoundDone;
+            // A bus or a return adds them up before its devices; a track others play into (Schema.h: trackOutput), after its own
+            // sound (its instrument's or its instrument container's, its clips', what it hears live) and before its effects, its
+            // own sound held back to meet the latest of them (Plan::Strip::inputsAt, ownSoundDelay: keyed by the strip's ID and
+            // ownSound, which no other path has, and never a path that comes or goes, as a device's own sound held back isn't).
+            const auto addsAfterOwnSound =
+                channel.value.holdsClips()
+                && std::any_of (inputs.begin(), inputs.end(), [] (const engine::Plan::Input& input) { return input.part == nullptr; });
+            std::function<void()> ownSoundDone;
 
-        if (addsAfterOwnSound)
-        {
-            ownSoundDone = [this, &plan, &strip, &inputs]
+            if (addsAfterOwnSound)
             {
-                const auto ownLatency = strip.latency;
-                strip.inputsAt = (int) strip.devices.size();
-                addInputs (*plan, strip, std::move (inputs));
-                strip.ownSoundDelay = getDelay ({ strip.id, ownSound }, strip.latency - ownLatency, std::nullopt, {}, false);
-            };
-        }
-        else
-        {
-            addInputs (*plan, strip, std::move (inputs));
-        }
-
-        // A frozen track plays its frozen file, through the devices after its freeze point; any other its clips.
-        auto frozen = false;
-
-        if (channel.value.holdsClips())
-        {
-            frozen = addFrozenFile (strip, channel.value);
-
-            if (! frozen)
-            {
-                strip.notes = getNotes (channel.value);
-                addAudio (strip, channel.value, clipTempo);
+                ownSoundDone = [this, &plan, &strip, &inputs]
+                {
+                    const auto ownLatency = strip.latency;
+                    strip.inputsAt = (int) strip.devices.size();
+                    addInputs (*plan, strip, std::move (inputs));
+                    strip.ownSoundDelay = getDelay ({ strip.id, ownSound }, strip.latency - ownLatency, std::nullopt, {}, false);
+                };
             }
+            else
+            {
+                addInputs (*plan, strip, std::move (inputs));
+            }
+
+            // A frozen track plays its frozen file, through the devices after its freeze point; any other its clips.
+            auto frozen = false;
+
+            if (channel.value.holdsClips())
+            {
+                frozen = addFrozenFile (strip, channel.value);
+
+                if (! frozen)
+                {
+                    strip.notes = getNotes (channel.value);
+                    addAudio (strip, channel.value, clipTempo);
+                }
+            }
+
+            const auto* only = of.has_value() && channel.id == of->channel && of->devices.has_value() ? &*of->devices : nullptr;
+            const auto deviceIDs = addDevices (*plan, places, channel, strip, channel.value, frozen, only, ownSoundDone);
+
+            if (live.has_value() && ! strip.hasInstrument && channel.value.holdsClips())
+                strip.inputChannels = getHeardInput (channel.value);
+
+            addFaderAutomation (strip, channel.value, false);
+            addModulation (strip, songModulation, channel.value, deviceIDs);
+            tellWhatMoves (strip);
+            setChannelFrom (songTracks, channel.value);
+            places[channel.id] = (int) plan->strips.size();
+            plan->strips.push_back (std::move (strip));
         }
-
-        const auto* only = of.has_value() && channel.id == of->channel && of->devices.has_value() ? &*of->devices : nullptr;
-        const auto deviceIDs = addDevices (*plan, places, channel, strip, channel.value, frozen, only, ownSoundDone);
-
-        if (live.has_value() && ! strip.hasInstrument && channel.value.holdsClips())
-            strip.inputChannels = getHeardInput (channel.value);
-
-        addFaderAutomation (strip, channel.value, false);
-        addModulation (strip, songModulation, channel.value, deviceIDs);
-        tellWhatMoves (strip);
-        setChannelFrom (songTracks, channel.value);
-        places[channel.id] = (int) plan->strips.size();
-        plan->strips.push_back (std::move (strip));
-    }
 
     // A file this plan found changed after it kept the audio of a track that plays it, or made it from what it trusted of
     // the file (a later track's clips changed, and asked about it again): that track's audio made again, so that every
@@ -1495,6 +1507,11 @@ std::vector<SongPlayer::ChannelInfo> SongPlayer::getChannels (const SongTracks& 
             else if (marks[need] == 0)
                 visitNext (indices[need], visitNext);
         }
+
+        // Its depth, from what it takes in, each placed before it now.
+        for (const auto need : info.needs)
+            if (indices.contains (need) && ! info.refuses (need))
+                info.depth = std::max (info.depth, infos[indices[need]].depth + 1);
 
         marks[info.id] = 2;
         ordered.push_back (info);

@@ -351,6 +351,14 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   Classic mode cuts (`tests/SamplerInstrumentEditorTests.cpp`). To fix: a narrower layout for the Pitch, Voice and
   Filter columns, or one more page at that width, as the other editors have (`DeviceLayout.h`), then drop the
   allowance.
+- **280. A frozen track can drop out of the track it plays into when a device it no longer plays listens to that track**
+  (2026-12-09, found in the review of the plan's order by depth; read, not reproduced; older than it). A plan finds
+  loops from what each channel needs (`SongPlayer::getChannels()`, `src/model/playback/SongPlayer.cpp`), and every
+  device's sidechain is a need, those before a frozen track's freeze point too, which its frozen file plays in their
+  place (`addDevices()` skips them). So with track A frozen and playing into track Z, and a compressor before A's
+  freeze point keyed from Z, the two look like a loop, and when A comes first in the tracks' order Z refuses A: A's
+  sound is missing from Z, live and in an export. To fix: count as needs only the sidechains the plan plays (not a
+  frozen device's, nor one inside a container that is off), as `addDevices()` and `addContainer()` decide.
 
 ## Notes and clips
 

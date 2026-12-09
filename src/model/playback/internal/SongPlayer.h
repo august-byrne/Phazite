@@ -587,11 +587,17 @@ private:
         int pad = -1;
         std::int64_t padSource = 0; // the track the sampler is on
 
+        // 0 for one that needs nothing (none of its needs among the channels, or each refused), else one past the deepest of
+        // what it needs. What it takes in is among what it needs (a sidechain on a device that doesn't play is a need too), so
+        // it comes after all it takes in.
+        int depth = 0;
+
         bool refuses (std::int64_t other) const { return refused.contains (other); }
     };
 
-    // In an order in which each comes after what it takes in, each track's sends from the song's sends given (the compile's
-    // one reading of the sends' area: SendsValue.h, getSendsValue()).
+    // In an order in which each comes after what it takes in (the tracks' order, each after what it needs), each with its
+    // depth, and each track's sends from the song's sends given (the compile's one reading of the sends' area: SendsValue.h,
+    // getSendsValue()).
     std::vector<ChannelInfo> getChannels (const SongTracks&, const SongSends&) const;
     void addInputs (engine::Plan&, engine::Plan::Strip&, std::vector<engine::Plan::Input>);
     // One for every path (none for a render's that needs none): reading a strip's tap, or with a ring of its own. One that

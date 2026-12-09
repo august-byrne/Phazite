@@ -151,6 +151,9 @@ struct Plan
         // to plan for one loaded instrument: another instrument in its place, or a plug-in loaded again after a crash, has
         // another, and is sent the programs the chase finds as new (StripState::programsSent). 0 for none.
         std::uint64_t instrument = 0;
+
+        // What it adds up, in the order it adds them: the model keeps that order whatever the order of the strips, so that
+        // each sum is the same to the last bit however the strips are placed.
         std::vector<Input> inputs;
 
         // Where what it adds up comes in among its devices: before its device of this index, -1 before them all, as a bus's
@@ -206,8 +209,10 @@ struct Plan
         bool startsEarly = false;
     };
 
-    // In the order they play: each after the strips it adds up, those that send to it and those its devices' sidechains
-    // listen to. The master last, whose sound goes out; none in a plan of the transport alone.
+    // In the order they play, by depth: first those that take nothing in, then those that take in only those (the strips
+    // they add up, those that send to them and those their devices' sidechains listen to), and so on, so that each comes
+    // after all it takes in, and the engine's threads take every track before a bus that waits for it. The master last,
+    // whose sound goes out; none in a plan of the transport alone.
     std::vector<Strip> strips;
 
     // The strips whose instruments are handed their blocks early, in their order: the engine's, as it is given the plan.

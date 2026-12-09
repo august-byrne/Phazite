@@ -282,7 +282,10 @@ r8brain-free-src and Phazite's devices only.
   song, its grid of control steps, a noise that starts with the song), so that each meets the sound that belongs
   there; a strip's modulators are not moved so, but an automated macro's curve is, for each target it moves.
 - **Worker threads** help play each block, each strip a task, at the audio thread's priority. They take the strips in
-  the plan's order, and one that takes a strip before what it takes in is done spins for it.
+  the plan's order, and one that takes a strip before what it takes in is done spins for it. The plan places its strips
+  by depth (those that take nothing in first, then those that take in only those, and so on, the master last), so that
+  each strip comes after all it takes in, and a thread rarely reaches one before what feeds it has been taken; each
+  strip adds up what it takes in in the same order whatever its place, so the sound is the same to the bit.
 - **Audio files** are read ahead of where they play by a reading thread, so the audio thread never waits for the
   disk: ahead of where they play, of where playback will start and of the loop's start, a version's bounce compared
   with the song too. A jump into a part of a long file not read yet can't be read ahead of: as other DAWs do, playback
@@ -342,7 +345,8 @@ Planned (roadmap step S7.11; the owner, 2026-12-08). Not built yet; this is the 
 - **The transport.** At Play and after a jump every track starts live and the workers build its lead in the time
   they have spare, so the first moments are played as now. The loop's wrap is known ahead and rendered across. A
   change to where the song goes next (a locate, the loop moved over the sound already made, a tempo change) makes
-  the tracks start again from there, as a jump does, under the jump's fade.
+  the tracks start again from there, as a jump does, under the jump's fade. Stop reaches a track played ahead where
+  its sound already made ends, up to the lead after the playhead: its notes end there and ring on, as at any stop.
 - **The device meters** of a track played ahead (a compressor's reduction, an analyzer) show its sound when it is
   made, up to the lead before it is heard.
 - **One switch.** Settings' Render Ahead, on by default; off, every track plays in the audio device's block, as it

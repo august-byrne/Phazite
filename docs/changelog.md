@@ -12,6 +12,11 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **S7.2 (part): the plan's strips placed by depth** (2026-12-09): the engine's threads take the strips that take
+  nothing in first, then those that take in only those, the master last; each strip adds up what it takes in in the
+  order it did, so the sound is the same to the bit. No change measured on the song of 100 tracks, whose returns
+  already came after every track. A depth's longest strips first, and a floor of Phazite's own for the FM synth, were
+  built, measured and not kept. What a user gets: nothing changes yet; it is the order a later scheduler starts from.
 - **S7.2 (part): the Compressor 38 % cheaper** (2026-12-09): the device that took 23 % of the song of 100 tracks'
   time works out its filters' and followers' coefficients only when what they come from moves, plays its samples in
   passes over stretches of 64, and skips the drive's steps where there is no drive; its conversions between gains and
