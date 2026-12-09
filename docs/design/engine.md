@@ -29,6 +29,7 @@ between them, which compiles the song into what plays. The layers and where the 
 | The song as immutable values, an area for each part, in one undo history | Built | Roadmap step S5.20: `src/model/base/internal/SongValues.h`; the song holds no `juce::ValueTree`, and a file's tree is its form alone |
 | Other stretch modes (slices at the hits, re-pitch) | Planned | No roadmap step |
 | Tracks pre-rendered in the background | Planned | After v1; no roadmap step |
+| Render-ahead: tracks nobody plays or touches played a little ahead on the worker threads | Planned | Roadmap step S7.11 ([Render-ahead](#render-ahead)) |
 
 ## The song
 
@@ -311,6 +312,43 @@ Exports, stems, freezes, bounces and consolidations play the song, or a part of 
 own, through the same engine. The result is the same to the last bit however many threads play it. While the open
 song renders, the render has the song's plug-ins and playback stops.
 
+### Render-ahead
+
+Planned (roadmap step S7.11; the owner, 2026-12-08). Not built yet; this is the design.
+
+- **What plays ahead.** The devices of a track that nobody is playing, recording, monitoring or touching play ahead
+  of the audio device: on the worker threads, between the audio device's blocks, in bigger blocks than the device's
+  (about 10 ms), keeping each such track's sound after its devices ready about 40 ms ahead of the playhead (the lead,
+  set by measuring). The audio device's block reads that sound where the playhead is and plays the rest live as it
+  does now: every channel's fader, pan, mute, solo and meter, the sends, the buses, the returns, the master, the
+  metronome and the tracks that play live. So a block that runs long borrows from the quiet ones: what can make a
+  dropout is the song's mean, not its worst block, and a plug-in in its helper makes one round trip for each bigger
+  block, not one for each of the device's.
+- **A track's devices only go forward.** A track renders ahead by playing its devices' next block early, and goes
+  live by no longer doing so: the audio device's block plays its devices from where they are once the playhead
+  reaches the sound already made. Nothing is ever played twice or taken back, so a track moves between live and
+  ahead without a seam, and a song sounds the same to the bit with render-ahead on or off (the devices sound the same
+  at any block size). Where a track's lead has run out (the workers were late), the audio device's block plays its
+  devices itself, as now.
+- **What plays live, by itself:** the tracks live MIDI or the computer keyboard plays, armed or monitored tracks,
+  tracks with a live input, and a track for a few seconds after a value of one of its devices, modulators or macros
+  is set by hand (a knob turned, a value typed, a MIDI-learned controller moved, automation written). Only the first
+  move of a knob on a track that was ahead is heard late, by at most the lead; the rest come at once. In its first
+  version a track that takes something in from another strip (a sidechain, the tracks that play into it, a drum
+  sampler's pad) plays live, and so does a drum sampler whose pads play on tracks of their own.
+- **Faders and the like always answer at once.** A track's fader, pan, mute, solo and sends play in the audio
+  device's block, after the sound made ahead: unmute is heard at once, as now. An edit that changes what a track plays
+  (a note moved, a device added) reaches its sound within the lead.
+- **The transport.** At Play and after a jump every track starts live and the workers build its lead in the time
+  they have spare, so the first moments are played as now. The loop's wrap is known ahead and rendered across. A
+  change to where the song goes next (a locate, the loop moved over the sound already made, a tempo change) makes
+  the tracks start again from there, as a jump does, under the jump's fade.
+- **The device meters** of a track played ahead (a compressor's reduction, an analyzer) show its sound when it is
+  made, up to the lead before it is heard.
+- **One switch.** Settings' Render Ahead, on by default; off, every track plays in the audio device's block, as it
+  does now, for the stage, where every knob must answer at once. It has no levels: Phazite sets the lead.
+- **Renders don't render ahead:** they play as fast as they can already.
+
 ## Devices
 
 Phazite's own instruments and effects are engine-neutral DSP: each knows only how it is described and what it does
@@ -408,6 +446,8 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
 
 - Other stretch modes, such as slicing drums at their hits or re-pitching: Planned.
 - Tracks that aren't being edited pre-rendered in the background: Planned, after v1.
+- Render-ahead, the devices of the tracks nobody plays or touches played a little ahead: Planned, roadmap step
+  S7.11 ([Render-ahead](#render-ahead)).
 - A scheduler that takes a strip's task only once what it takes in is done (a graph of tasks, a list of the ready
   ones): Declined for now. Built and measured on 2026-12-08, it was 4 to 12 % slower on the song of 100 tracks than
   strips taken in the plan's order ([performance.md](../performance.md)).

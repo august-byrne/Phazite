@@ -175,6 +175,7 @@ send to returns, and any track or bus as a channel's output) on 2026-12-07.
 | S7.8 | M | Time-signature changes along the song | A change added at a bar moves the bar lines, the metronome and the count-in |
 | S7.9 | L | Clips, notes and automation points reachable by a screen reader | Narrator reads the note under the keyboard's cursor |
 | S7.10 | L | Linked tracks: the tracks of a folder edited as one, so that a move, a trim, a split or a deletion of one track's clip is made to the others' at the same place | A split on one of four linked drum tracks splits all four, as one undo step |
+| S7.11 | XL | Render-ahead: the devices of the tracks nobody is playing, recording or touching play a little ahead of the audio device on the worker threads, in bigger blocks, and the audio device's block plays the rest: the tracks played live, every fader, pan, mute, solo and send, the buses, the returns and the master. A track goes live by itself while it is played, armed or monitored or one of its controls moves, and back a few seconds after; one setting turns render-ahead off, for the stage (the owner, 2026-12-08; [design/engine.md](design/engine.md#render-ahead)) | The song of 100 tracks, a synth on one of its tracks played live, plays at 128 samples on four threads with no block over its length as an audio device asks for them; it sounds the same to the bit with render-ahead on and off; a knob turned on a track nobody plays is heard within the lead's time, and its next moves at once |
 
 ### Stage 8. Release
 
