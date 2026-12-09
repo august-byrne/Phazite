@@ -155,6 +155,7 @@ private:
     std::array<float, parameterCount> shownCurve {}; // the values the table was made from
     bool hasTable = false;
     float lastGain = 1.0f;      // the amplitude the curve puts out at the axes' end
+    float lastDecibels = 0.0f;  // and in decibels
     float endDecibels = 12.0f;  // the axes' end
     float stepDecibels = 0.25f; // between the table's entries
     float span = 0.0f;

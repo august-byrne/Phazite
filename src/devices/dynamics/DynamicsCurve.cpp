@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DynamicsCurve.h"
 #include "devices/core/Values.h"
+#include "devices/dsp/FastMath.h"
 #include "devices/dsp/Math.h"
 
 #include <PhaziteText/devices-curves.h>
@@ -299,15 +300,17 @@ bool Gains::update (std::span<const float> curve) noexcept
     const auto [lowest, highest] = std::minmax_element (gains.begin(), gains.end());
     span = *highest - *lowest;
     lastGain = fromAxis (getAt (curve, 1.0f));
+    lastDecibels = dsp::gainToDecibels (lastGain);
     return true;
 }
 
 float Gains::getDecibels (float level) const noexcept
 {
-    const auto decibels = dsp::gainToDecibels (level);
+    // Every sample a compressor hears a new level: its decibels by the fast maths, within 1.2e-5 dB.
+    const auto decibels = dsp::fastGainToDecibels (level);
 
     if (decibels >= endDecibels)
-        return juce::jlimit (quietest, loudest, dsp::gainToDecibels (lastGain) - decibels);
+        return juce::jlimit (quietest, loudest, lastDecibels - decibels);
 
     // Whatever it is asked, it reads inside its table: what is no level at all (not a number) as silence.
     const auto along = decibels > lowestDecibels ? (decibels - lowestDecibels) / stepDecibels : 0.0f;

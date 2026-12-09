@@ -66,6 +66,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <limits>
 #include <vector>
 
 namespace phazite::devices
@@ -246,9 +247,25 @@ private:
     void startDrive (Compressing&) noexcept;
     float hear (const Compressing&, int sample, std::array<float, 2>& key) noexcept;
     float reduce (const Compressing&, float level) noexcept;
-    Turned turnGains (const Compressing&, float amount) noexcept;
+    float turnGain (const Compressing&, float amount) noexcept;
+    Turned turnGains (const Compressing&, float gain, float makeupNow, float amount) noexcept;
     void moveDrive (const Compressing&) noexcept;
-    void playChannels (const Compressing&, int sample, const Turned&, const std::array<float, 2>& key) noexcept;
+    void playChannels (const Compressing&, int sample, float input, const Turned&, const std::array<float, 2>& key) noexcept;
+    void playUndriven (const Compressing&, int start, int length) noexcept;
+
+    // A stretch of a block's samples, a step at a time over all of them, each step's results kept for the next: so that a
+    // sample's work needn't wait for the one before it to be through every step, and the processor works on several at once
+    // (each step's own state goes on from sample to sample as before, so what plays is the same to the bit).
+    static constexpr int stretchLength = 64;
+
+    struct Stretch
+    {
+        std::array<float, stretchLength> inputs {}, levels {}, amounts {}, gains {}, makeups {};
+        std::array<float, stretchLength> curves {}, ducks {}, keyShares {}; // the gains turned by, and how much of the key plays
+        std::array<std::array<float, 2>, stretchLength> keys {};
+    };
+
+    Stretch stretch;
 
     void duck (const ProcessContext&);
 
@@ -441,6 +458,25 @@ private:
 
     // Fills the gains' delays with none (unity), as a reset leaves them.
     void clearGainDelays() noexcept;
+
+    // What a block works out from its values, worked out again only as those values change (a block's work each time
+    // otherwise, though nothing moved): the key's cuts, Compress's attack and release, Transient's followers' times; and the
+    // drive's DC blocker, from the rate alone, as it is prepared. Each from the value it was last worked out for (not a
+    // number: none yet), the same as worked out again.
+    struct Worked
+    {
+        static constexpr float none = std::numeric_limits<float>::quiet_NaN();
+        float lowCutAt = none, highCutAt = none, attackAt = none, releaseAt = none, speedAt = none;
+        dsp::FilterCoefficients lowCut {};
+        std::array<dsp::FilterCoefficients, 2> highCut {};
+    };
+
+    Worked worked;
+    dsp::FilterCoefficients driveDcBlocker {};
+    const dsp::FilterCoefficients& getLowCut (float frequency) noexcept;
+    const std::array<dsp::FilterCoefficients, 2>& getHighCut (float frequency) noexcept;
+    void setReductionTimes (float attackMilliseconds, float releaseMilliseconds) noexcept;
+    void setFollowerTimes (float speedMilliseconds) noexcept;
 
     // The latency for a mode and a Look-Ahead (in milliseconds) set by hand.
     int getLatencyFor (Mode, float lookaheadMilliseconds) const noexcept;

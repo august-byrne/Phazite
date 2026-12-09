@@ -12,6 +12,11 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **S7.2 (part): the Compressor 38 % cheaper** (2026-12-09): the device that took 23 % of the song of 100 tracks'
+  time works out its filters' and followers' coefficients only when what they come from moves, plays its samples in
+  passes over stretches of 64, and skips the drive's steps where there is no drive; its conversions between gains and
+  decibels use fast maths of Phazite's own (`src/devices/dsp/FastMath.h`), within 1.2e-5 dB. What a user gets: more
+  compressors before a block runs late; the sound is the same within the golden renders' 0.05 dB.
 - **S7.2 (part): the scheduler measured** (2026-12-08): a benchmark plays the engine's blocks as an audio device asks
   for them, each at its time on a thread at the workers' priority, and counts the blocks that ran over (the song of
   100 tracks, and a key track that 40 others duck to). A scheduler that takes a strip only once what it takes in is

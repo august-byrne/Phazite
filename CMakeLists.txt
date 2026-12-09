@@ -165,6 +165,7 @@ target_sources(phazite_core PRIVATE
     src/devices/dsp/DcBlocker.h
     src/devices/dsp/DelayLine.h
     src/devices/dsp/Envelopes.h
+    src/devices/dsp/FastMath.h
     src/devices/dsp/Fft.cpp
     src/devices/dsp/Fft.h
     src/devices/dsp/Filters.cpp
@@ -1735,6 +1736,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ExampleSongTests.cpp
         tests/ExportTests.cpp
         tests/FactoryPresetTests.cpp
+        tests/FastMathTests.cpp
         tests/FilterTests.cpp
         tests/FmEditorTests.cpp
         tests/FmSynthTests.cpp

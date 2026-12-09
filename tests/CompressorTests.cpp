@@ -2746,3 +2746,107 @@ TEST_CASE ("The compressor's tail covers its gain's way back, and is a gate's, a
     CHECK (tailOf (slow) == doctest::Approx (Compressor::maxTailSeconds));
     CHECK (tailOf (getTransientValues (0.5f, 0.5f)) == doctest::Approx (4.09).epsilon (0.01));
 }
+
+namespace
+{
+// Plays a fresh compressor through phases, each so many blocks with its values, and returns what comes out of both channels
+// in a row. The sound comes in from a block on, silence before it: noise in bursts over a low tone, louder than the default
+// curve's corner, with highs for a high cut to take out and hits for Transient to shape.
+std::vector<float> playPhases (const std::vector<std::pair<std::vector<float>, int>>& phases, int soundFromBlock)
+{
+    Compressor compressor;
+    compressor.takeValuesBeforePrepare (phases.front().first);
+    compressor.prepare (testRate, testBlockSize);
+    juce::Random random (11);
+    juce::AudioBuffer<float> buffer (2, testBlockSize);
+    std::vector<float> played;
+    int block = 0;
+
+    for (const auto& [values, blocks] : phases)
+    {
+        for (int b = 0; b < blocks; ++b, ++block)
+        {
+            for (int i = 0; i < testBlockSize; ++i)
+            {
+                const auto t = block * testBlockSize + i;
+                const auto burst = std::exp (-(float) (t % 6000) / 900.0f) * 0.8f;
+                const auto noise = random.nextFloat() * 2.0f - 1.0f;
+                const auto sound = block >= soundFromBlock ? burst * noise + 0.1f * std::sin (0.03f * (float) t) : 0.0f;
+                buffer.setSample (0, i, sound);
+                buffer.setSample (1, i, 0.7f * sound);
+            }
+
+            float* channels[] = { buffer.getWritePointer (0), buffer.getWritePointer (1) };
+            devices::ProcessContext context;
+            context.channels = channels;
+            context.numChannels = 2;
+            context.numSamples = testBlockSize;
+            context.parameters = values;
+            compressor.process (context);
+
+            for (int channel = 0; channel < 2; ++channel)
+                for (int i = 0; i < testBlockSize; ++i)
+                    played.push_back (buffer.getSample (channel, i));
+        }
+    }
+
+    return played;
+}
+
+bool areSame (const std::vector<float>& a, const std::vector<float>& b)
+{
+    return a.size() == b.size() && std::equal (a.begin(), a.end(), b.begin(), [] (float x, float y) { return juce::exactlyEqual (x, y); });
+}
+
+std::vector<float> with (std::vector<float> values, int parameter, float value)
+{
+    values[(size_t) parameter] = value;
+    return values;
+}
+} // namespace
+
+// What the compressor works out once and keeps (its filters' coefficients, its followers' and its reduction's times) is
+// worked out again whenever what it comes from changes, even while it isn't used: a compressor that plays as another that
+// was set so from the start, to the bit, and unlike one that kept the old value.
+TEST_CASE ("The key's high cut set while the compressor hears nothing, or while it is off, plays as one set so from the start")
+{
+    // Silence while it is set at first and while it is off: nothing differs in what it holds but how it is set.
+    const auto defaults = getDefaults();
+    const auto at = [&] (float hertz) { return with (defaults, Compressor::keyHighCut, hertz); };
+    const auto off = at (20000.0f);
+    const auto moved = playPhases ({ { at (200.0f), 20 }, { off, 20 }, { at (8000.0f), 200 } }, 40);
+    const auto setSo = playPhases ({ { at (8000.0f), 20 }, { off, 20 }, { at (8000.0f), 200 } }, 40);
+    const auto kept = playPhases ({ { at (200.0f), 20 }, { off, 20 }, { at (200.0f), 200 } }, 40);
+    CHECK (areSame (moved, setSo));
+    CHECK (! areSame (moved, kept));
+}
+
+TEST_CASE ("Transient's Speed set while the compressor compresses plays as one set so from the start")
+{
+    // Speed is Transient's alone: Compress plays alike at any. Transient punches and holds back what follows, for Speed to
+    // matter.
+    const auto shaping = with (with (getDefaults(), Compressor::punch, 0.6f), Compressor::sustain, -0.4f);
+    const auto speedAt = [&] (float milliseconds, Compressor::Mode mode)
+    { return with (with (shaping, Compressor::speed, milliseconds), Compressor::mode, (float) mode); };
+    const auto compress = Compressor::Mode::compress, transient = Compressor::Mode::transient;
+    const auto moved =
+        playPhases ({ { speedAt (5.0f, compress), 40 }, { speedAt (40.0f, compress), 40 }, { speedAt (40.0f, transient), 200 } }, 0);
+    const auto setSo = playPhases ({ { speedAt (40.0f, compress), 80 }, { speedAt (40.0f, transient), 200 } }, 0);
+    const auto kept = playPhases ({ { speedAt (5.0f, compress), 80 }, { speedAt (5.0f, transient), 200 } }, 0);
+    CHECK (areSame (moved, setSo));
+    CHECK (! areSame (moved, kept));
+}
+
+TEST_CASE ("The Opto character after its release was moved under another character plays as one set so from the start")
+{
+    // Silence under VCA, which turns nothing down then at any release: what it holds is the same, however it was set.
+    const auto releaseAt = [] (float milliseconds, Compressor::Character character)
+    { return with (with (getDefaults(), Compressor::release, milliseconds), Compressor::character, (float) character); };
+    const auto vca = Compressor::Character::vca, opto = Compressor::Character::opto;
+    const auto moved =
+        playPhases ({ { releaseAt (50.0f, vca), 20 }, { releaseAt (600.0f, vca), 20 }, { releaseAt (600.0f, opto), 200 } }, 40);
+    const auto setSo = playPhases ({ { releaseAt (600.0f, vca), 40 }, { releaseAt (600.0f, opto), 200 } }, 40);
+    const auto kept = playPhases ({ { releaseAt (50.0f, vca), 40 }, { releaseAt (50.0f, opto), 200 } }, 40);
+    CHECK (areSame (moved, setSo));
+    CHECK (! areSame (moved, kept));
+}

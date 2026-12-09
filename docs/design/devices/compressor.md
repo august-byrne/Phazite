@@ -84,7 +84,8 @@ under it, which come out with the gain the curve gives just over -60 dB: unchang
 Compression's, the default's), silent under a gate's floor, 15 dB louder under Lift under -30 dB's. By its shape alone
 the curve compresses or expands, downward or upward, limits or gates; there is no threshold, ratio or knee to set. The
 compressor reads the gain for a level from a table with an entry every quarter of a decibel from -120 dB up, made again
-only when the curve changes. The curve, its editor and its shapes are the [Multiband](multiband.md)'s too.
+only when the curve changes; the level it hears, and the gains it works out, go to and from decibels every sample by fast
+maths, within 1.2e-5 dB of the exact values. The curve, its editor and its shapes are the [Multiband](multiband.md)'s too.
 
 The shapes are exact on these axes: Compress 2:1 over -12 dB and 4:1 over -18 dB are straight lines from their
 thresholds; the gates are a floor of silence under their level with a 1 dB edge up to it; Expand under -24 dB is 1:2

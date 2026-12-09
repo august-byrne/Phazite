@@ -898,6 +898,175 @@ TEST_CASE ("Benchmark: where the instruments' time goes, by step" * doctest::tes
     MESSAGE (report);
 }
 
+namespace
+{
+// A few seconds of a mix to compress: the Synth's chords (its defaults: a saw through its filter) and the Drum Sampler's
+// default kit (a kick on each beat, a snare on two and four, a hat each eighth), at 120 bpm, made in blocks of 128 samples.
+juce::AudioBuffer<float> makeChordsAndDrums (double rate, int seconds)
+{
+    constexpr int block = 128;
+    const auto length = (int) (seconds * rate);
+    const auto eighth = (int) std::lround (rate * 0.25); // 120 bpm
+    juce::AudioBuffer<float> mix (2, length), part (2, block);
+    mix.clear();
+    dev::Synth synth;
+    dev::DrumSampler drums;
+    const auto synthValues = defaultsOf (dev::Synth::info);
+    const auto drumValues = defaultsOf (dev::DrumSampler::info);
+    synth.prepare (rate, block);
+    drums.prepare (rate, block);
+    constexpr int chords[4][3] = { { 48, 52, 55 }, { 45, 48, 52 }, { 41, 45, 48 }, { 43, 47, 50 } }; // C, Am, F, G
+
+    for (int start = 0; start < length; start += block)
+    {
+        const auto numSamples = std::min (block, length - start);
+        std::vector<dev::NoteEvent> chordNotes, drumHits;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            if ((start + i) % eighth != 0)
+                continue;
+
+            const auto step = (start + i) / eighth; // eighths from the start
+            drumHits.push_back ({ dev::NoteEvent::Type::noteOn, i, 42, 0.6f });
+
+            if (step % 2 == 0)
+                drumHits.push_back ({ dev::NoteEvent::Type::noteOn, i, 36, 0.9f });
+
+            if (step % 4 == 2)
+                drumHits.push_back ({ dev::NoteEvent::Type::noteOn, i, 38, 0.8f });
+
+            // A chord every two beats, the one before let go.
+            if (step % 4 == 0)
+            {
+                const auto* chord = chords[(step / 4) % 4];
+                const auto* before = chords[(step / 4 + 3) % 4];
+
+                for (int k = 0; k < 3 && step > 0; ++k)
+                    chordNotes.push_back ({ dev::NoteEvent::Type::noteOff, i, before[k], 0.0f });
+
+                for (int k = 0; k < 3; ++k)
+                    chordNotes.push_back ({ dev::NoteEvent::Type::noteOn, i, chord[k], 0.7f });
+            }
+        }
+
+        const auto play =
+            [&] (dev::Processor& device, const std::vector<float>& values, const std::vector<dev::NoteEvent>& events, float level)
+        {
+            part.clear();
+            const dev::ProcessContext context { .channels = part.getArrayOfWritePointers(),
+                                                .numChannels = 2,
+                                                .numSamples = numSamples,
+                                                .events = events,
+                                                .parameters = values,
+                                                .beat = start * 2.0 / rate,
+                                                .bars = start * 2.0 / rate / 4.0,
+                                                .songSample = start,
+                                                .isPlaying = true };
+            device.process (context);
+
+            for (int channel = 0; channel < 2; ++channel)
+                mix.addFrom (channel, start, part, channel, 0, numSamples, level);
+        };
+
+        play (synth, synthValues, chordNotes, 0.3f);
+        play (drums, drumValues, drumHits, 0.7f);
+    }
+
+    return mix;
+}
+} // namespace
+
+TEST_CASE ("Benchmark: where a compressor's time goes, by step" * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // One Compressor at its defaults, as the song of 100 tracks puts one on each track and each bus (Compress, Clean, the
+    // 4:1 curve over -18 dB, no Look-Ahead, Hold or Drive), playing four seconds of chords and drums in a loop, in blocks of
+    // 128 samples at 48 kHz, with the copy of what came in for its mix as its runner gives it; a SamplingProfile samples
+    // this thread every half millisecond until 20,500 of its samples fall inside process(), after 200 blocks to warm up.
+    if (! phazite::test::SamplingProfile::canSample())
+    {
+        MESSAGE ("No samples are taken in this build (only on Windows on x64, without AddressSanitizer): nothing measured.");
+        return;
+    }
+
+    constexpr int block = 128, wanted = 20500, room = 60000, warmUp = 200;
+    const auto source = makeChordsAndDrums (benchRate, 4);
+    const auto length = source.getNumSamples();
+    const auto values = defaultsOf (dev::Compressor::info);
+    dev::Compressor compressor;
+    compressor.takeValuesBeforePrepare (values);
+    compressor.prepare (benchRate, block);
+    juce::AudioBuffer<float> buffer (2, block), dry (2, block);
+    phazite::test::SamplingProfile profile (room, 500.0);
+    auto started = std::chrono::steady_clock::now();
+    juce::String failure;
+    auto at = 0;
+
+    for (int b = 0; profile.getSamplesMarked() < wanted && profile.getSamplesTaken() < room; ++b)
+    {
+        if (b == warmUp)
+        {
+            profile.start();
+            started = std::chrono::steady_clock::now();
+        }
+        else if (b > warmUp)
+        {
+            const auto seconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - started).count();
+
+            if (seconds > 1.0 && profile.getSamplesTaken() == 0)
+            {
+                failure = "no sample was taken in a second: the playing thread could not be held (OpenThread, SuspendThread or "
+                          "GetThreadContext failed)";
+                break;
+            }
+
+            if (seconds * 1000.0 > phazite::test::hangTimeout)
+            {
+                failure = "only " + juce::String (profile.getSamplesMarked()) + " of " + juce::String (wanted)
+                          + " samples fell inside process() within the hang limit";
+                break;
+            }
+        }
+
+        const auto numSamples = std::min (block, length - at);
+
+        for (int channel = 0; channel < 2; ++channel)
+        {
+            buffer.copyFrom (channel, 0, source, channel, at, numSamples);
+            dry.copyFrom (channel, 0, source, channel, at, numSamples);
+        }
+
+        const dev::ProcessContext context { .channels = buffer.getArrayOfWritePointers(),
+                                            .numChannels = 2,
+                                            .numSamples = numSamples,
+                                            .dry = dry.getArrayOfWritePointers(),
+                                            .parameters = values };
+        profile.markInside (true);
+        compressor.process (context);
+        profile.markInside (false);
+        at = (at + numSamples) % length;
+    }
+
+    profile.stop();
+
+    if (failure.isNotEmpty())
+        FAIL_CHECK (failure);
+
+    const auto result = profile.resolve ("phazite::devices::Compressor::process");
+    CHECK (result.inside >= 20000);
+    juce::String report;
+    report << "\n"
+           << result.samples << " samples, " << result.inside << " inside process(), " << result.outside
+           << " outside it (the harness).\n\n| Step (1 % or more of its own) | Self | Inside |\n|---|---|---|\n";
+
+    for (const auto& step : result.steps)
+        if (shareOf (step.self, result.inside) >= 1.0)
+            report << "| " << stepName (step.name) << " | " << juce::String (shareOf (step.self, result.inside), 1) << " % | "
+                   << juce::String (shareOf (step.inside, result.inside), 1) << " % |\n";
+
+    MESSAGE (report);
+}
+
 TEST_CASE ("Benchmark: each device's reset, as Play and a jump reset every device in the block that starts or lands"
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
