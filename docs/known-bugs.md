@@ -359,6 +359,18 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   freeze point keyed from Z, the two look like a loop, and when A comes first in the tracks' order Z refuses A: A's
   sound is missing from Z, live and in an export. To fix: count as needs only the sidechains the plan plays (not a
   frozen device's, nor one inside a container that is off), as `addDevices()` and `addContainer()` decide.
+- **281. Render-ahead: a worker on the plan before can play a track's modulators while its fader reads them** (2026-12-09,
+  found by render-ahead's builder in its second fix round and confirmed by the review; read, not reproduced; render-ahead
+  is off, and nothing in the app turns it on before roadmap step S7.11's part B). An edit that gives track T's fader, pan or
+  a send's level a route from one of T's modulators makes T live (`mayPlayAhead` false), but a plan switch doesn't raise
+  the prediction's number, and the empty prediction is published only at the end of the part that takes the new plan. So
+  a worker still holding the prediction before can take T's claim the moment the block lets go of it
+  (`src/engine/core/EngineAhead.cpp`, `tryClaim (AheadSound::Claim::worker)`) and play T's modulators
+  (`ModulatorNode::play()`, `keepPlayed()`) while the block's `getFaderModulation()` (`EngineStrips.cpp`) reads their
+  values outside the claim: a data race, and for a block or two the fader reads points ahead of where it plays. To fix: an
+  atomic flag on `StripState`, set under the block's claim while the plan it plays has `! mayPlayAhead` for the track and
+  cleared when the track may play ahead again; a worker checks it right after `tryClaim`, with `isPrepared()`, and lets go
+  if it is set. Fix before part B.
 
 ## Notes and clips
 

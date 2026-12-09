@@ -2,10 +2,45 @@
 #include "Strip.h"
 
 #include <algorithm>
+#include <bitset>
 #include <utility>
 
 namespace phazite::engine
 {
+namespace
+{
+    // A value that a later one of the same kind supersedes, numbered: a controller's, the bend's, the channel's pressure
+    // and a note's, each on its channel; -1 for any other event.
+    constexpr int valueKeys = 16 * 128 + 16 + 16 + 16 * 128;
+
+    int getValueKey (const devices::NoteEvent& event) noexcept
+    {
+        using Type = devices::NoteEvent::Type;
+        const auto channel = (int) event.channel, number = std::clamp (event.number, 0, 127);
+
+        switch (event.type)
+        {
+            case Type::controller:
+                return channel * 128 + number;
+            case Type::pitchBend:
+                return 16 * 128 + channel;
+            case Type::channelPressure:
+                return 16 * 128 + 16 + channel;
+            case Type::aftertouch:
+                return 16 * 128 + 32 + channel * 128 + number;
+            case Type::noteOn:
+            case Type::noteOff:
+            case Type::allNotesOff:
+            case Type::portamentoOn:
+            case Type::slide:
+            case Type::programChange:
+                break;
+        }
+
+        return -1;
+    }
+} // namespace
+
 void StripState::prepare (double sampleRate, int maximumBlockSize)
 {
     buffer.setSize (4, maximumBlockSize);
@@ -16,6 +51,7 @@ void StripState::prepare (double sampleRate, int maximumBlockSize)
     beforeMute.clear();
     scratch.setSize (2, 9 * maximumBlockSize + 16);
     noteStarts.allocate (events.size());
+    lateEvents.allocate (events.size()); // here, not as render-ahead is turned on: the audio thread walks it in every block
     volumeModulation.assign ((size_t) (maximumBlockSize / controlPointSpacing + 3), 0.0f);
     panModulation.assign (volumeModulation.size(), 0.0f);
     sendGains.assign ((size_t) maximumBlockSize, 0.0f);
@@ -26,6 +62,85 @@ void StripState::prepare (double sampleRate, int maximumBlockSize)
     sounding.reset();
     mustChase = true;
     numEvents = 0;
+}
+
+void StripState::prepareAhead (double sampleRate, int maximumBlockSize)
+{
+    if (ahead.isPrepared())
+        return;
+
+    // Its devices play an ahead block in pieces as long as its own buffer's, which every device was prepared for; the ring
+    // keeps the lead and more (AheadSound::prepare()).
+    aheadBuffer.setSize (4, buffer.getNumSamples());
+    aheadBuffer.clear();
+    aheadPoints.assign ((size_t) (buffer.getNumSamples() / controlPointSpacing + 3), {});
+    ahead.prepare (sampleRate, maximumBlockSize);
+}
+
+void StripState::dropAhead()
+{
+    if (ahead.isPrepared())
+        ahead.retire();
+
+    ahead.drop();
+    aheadBuffer = juce::AudioBuffer<float>();
+    std::vector<ModulatorNode::Point>().swap (aheadPoints);
+}
+
+void StripState::addLateEvent (devices::NoteEvent event) noexcept
+{
+    using Type = devices::NoteEvent::Type;
+    const auto starts = [] (const devices::NoteEvent& each) { return each.type == Type::noteOn || each.type == Type::portamentoOn; };
+
+    if (lateEvents.push_back (event) || starts (event))
+        return;
+
+    // Full (as many as a block's events: DeviceRunner::maximumEvents, which only a flood played into the track within the
+    // time its sound is made ahead reaches). The latest note's start taken out for it (its end, if it came, ends nothing,
+    // as an instrument takes it).
+    for (auto* each = lateEvents.end(); each != lateEvents.begin();)
+    {
+        --each;
+
+        if (starts (*each))
+        {
+            lateEvents.erase (each, each + 1);
+            lateEvents.push_back (event);
+            return;
+        }
+    }
+
+    // Else the earliest value that a later one of the same controller supersedes, among them or the one that comes; else,
+    // for one that ends a note or is no value, the earliest value. A value that supersedes none and finds no room is
+    // dropped itself; a note's end is dropped only when the list holds no value at all (all ends and events that are no
+    // values: more than DeviceRunner::maximumEvents of them within the lead).
+    const devices::NoteEvent* superseded = nullptr;
+    std::bitset<valueKeys> later;
+
+    if (const auto key = getValueKey (event); key >= 0)
+        later.set ((size_t) key);
+
+    for (auto* each = lateEvents.end(); each != lateEvents.begin();)
+    {
+        --each;
+
+        if (const auto key = getValueKey (*each); key >= 0)
+        {
+            if (later.test ((size_t) key))
+                superseded = each;
+
+            later.set ((size_t) key);
+        }
+    }
+
+    if (superseded == nullptr && getValueKey (event) < 0)
+        superseded = std::find_if (lateEvents.begin(), lateEvents.end(), [] (const auto& each) { return getValueKey (each) >= 0; });
+
+    if (superseded != nullptr && superseded != lateEvents.end())
+    {
+        lateEvents.erase (superseded, superseded + 1);
+        lateEvents.push_back (event);
+    }
 }
 
 void StripState::addEvent (devices::NoteEvent event) noexcept

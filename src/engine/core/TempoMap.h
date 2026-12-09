@@ -73,6 +73,10 @@ public:
     // Whether the tempo is the same all the way through a range of beats.
     bool isSteadyBetween (double fromBeat, double toBeat) const noexcept;
 
+    // Whether another maps every beat to the same sample, and has the same time signatures: a song played on either is
+    // where it is in both.
+    bool isSameAs (const TempoMap&) const noexcept;
+
 private:
     // A stretch of the song with one time signature, over which the tempo is a straight line in beats, flat or not: where
     // it starts, in beats and samples, its tempo there and how much it changes a beat, and how many samples a beat lasts at

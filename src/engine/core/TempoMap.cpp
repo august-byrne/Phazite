@@ -2,6 +2,8 @@
 #include "TempoMap.h"
 #include "engine/automation/Curve.h"
 
+#include <juce_core/juce_core.h>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -263,6 +265,31 @@ bool TempoMap::isSteadyBetween (double fromBeat, double toBeat) const noexcept
             || (to > from && std::abs (segment.bpmPerBeat) >= flat))
             return false;
     }
+
+    return true;
+}
+
+bool TempoMap::isSameAs (const TempoMap& other) const noexcept
+{
+    const auto same = [] (double a, double b) { return juce::exactlyEqual (a, b); };
+
+    if (! same (sampleRate, other.sampleRate) || segments.size() != other.segments.size() || signatures.size() != other.signatures.size())
+        return false;
+
+    for (size_t i = 0; i < segments.size(); ++i)
+    {
+        const auto& a = segments[i];
+        const auto& b = other.segments[i];
+
+        if (! same (a.beat, b.beat) || ! same (a.sample, b.sample) || ! same (a.bpm, b.bpm) || ! same (a.bpmPerBeat, b.bpmPerBeat)
+            || ! same (a.scale, b.scale))
+            return false;
+    }
+
+    for (size_t i = 0; i < signatures.size(); ++i)
+        if (! same (signatures[i].beat, other.signatures[i].beat) || signatures[i].numerator != other.signatures[i].numerator
+            || signatures[i].denominator != other.signatures[i].denominator)
+            return false;
 
     return true;
 }

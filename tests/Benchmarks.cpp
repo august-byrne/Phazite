@@ -1973,8 +1973,8 @@ TEST_CASE ("Benchmark: a song of 100 tracks, its blocks at 128 and 512 samples, 
 
     auto& engine = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine();
     const auto threads = engine.getNumThreads();
-    juce::String report ("\n| 100 tracks, 48 kHz | Threads | Stopped: mean / 99th percentile / most | Playing: mean / 99th percentile / "
-                         "most |\n|---|---|---|---|\n");
+    juce::String report ("\n| 100 tracks, 48 kHz | Threads | Render ahead | Stopped: mean / 99th percentile / most | Playing: mean / 99th "
+                         "percentile / most |\n|---|---|---|---|---|\n");
 
     const auto shares = [] (const std::vector<double>& times, int block)
     {
@@ -1992,18 +1992,26 @@ TEST_CASE ("Benchmark: a song of 100 tracks, its blocks at 128 and 512 samples, 
 
         for (const auto numThreads : { 1, 4, 8 })
         {
-            engine.setNumThreads (numThreads);
-            phazite::test::timeEngineBlocks (100, block);
-            const auto stopped = phazite::test::timeEngineBlocks (count, block);
-            phazite::playOrStop (song);
-            phazite::test::timeEngineBlocks (100, block);
-            const auto playing = phazite::test::timeEngineBlocks (count, block);
-            phazite::stopAndReturn (song);
-            report << "| Blocks of " << block << " samples (" << milliseconds (block * 1000.0 / benchRate) << ") | " << numThreads << " | "
-                   << shares (stopped, block) << " | " << shares (playing, block) << " |\n";
+            // Render ahead off and on in turns, three of each, so that what the machine does meanwhile falls on both alike;
+            // on one thread no worker plays ahead, so it is measured off alone.
+            for (int turn = 0; turn < (numThreads == 1 ? 1 : 6); ++turn)
+            {
+                const auto ahead = turn % 2 == 1;
+                engine.setNumThreads (numThreads); // while no block plays
+                engine.setRenderAhead (ahead);
+                phazite::test::timeEngineBlocks (100, block);
+                const auto stopped = phazite::test::timeEngineBlocks (count, block);
+                phazite::playOrStop (song);
+                phazite::test::timeEngineBlocks (100, block);
+                const auto playing = phazite::test::timeEngineBlocks (count, block);
+                phazite::stopAndReturn (song);
+                report << "| Blocks of " << block << " samples (" << milliseconds (block * 1000.0 / benchRate) << ") | " << numThreads
+                       << " | " << (ahead ? "on" : "off") << " | " << shares (stopped, block) << " | " << shares (playing, block) << " |\n";
+            }
         }
     }
 
+    engine.setRenderAhead (false);
     engine.setNumThreads (threads);
 
     // The message thread's work.
@@ -2081,18 +2089,20 @@ namespace
 // the next block was due (which counts those a late one made late too). Spinning until each block's time keeps that
 // thread's core clocked up, and nothing else runs on the message thread meanwhile (no window, no timers): the figures at
 // their times are kinder than what an audio device's thread meets.
-juce::String timeBlocksBothWays (phazite::Song& song, int block, int numThreads)
+juce::String timeBlocksBothWays (phazite::Song& song, int block, int numThreads, std::optional<bool> renderAhead = std::nullopt)
 {
     const auto length = block / benchRate;
     auto& engine = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine();
     phazite::test::EnginePlayback device (phazite::test::EnginePlayback::Input::silence, phazite::test::EnginePlayback::Timing::realTime,
                                           benchRate, block);
     engine.setNumThreads (numThreads);
+    engine.setRenderAhead (renderAhead.value_or (false));
     phazite::playOrStop (song);
     phazite::test::timeEngineBlocks (100, block);
     const auto backToBack = phazite::test::timeEngineBlocks ((int) (10.0 * benchRate / block), block);
     const auto atTheirTimes = phazite::test::timeEngineBlocksLive ((int) (20.0 * benchRate / block), block, benchRate);
     phazite::stopAndReturn (song);
+    engine.setRenderAhead (false);
 
     const auto shares = [length] (const std::vector<double>& times)
     {
@@ -2103,7 +2113,8 @@ juce::String timeBlocksBothWays (phazite::Song& song, int block, int numThreads)
 
     const auto over =
         std::count_if (atTheirTimes.times.begin(), atTheirTimes.times.end(), [length] (double time) { return time > length; });
-    return "| " + juce::String (block) + " | " + juce::String (numThreads) + " | " + shares (backToBack) + " | "
+    const auto ahead = renderAhead.has_value() ? juce::String (*renderAhead ? ", on" : ", off") : juce::String();
+    return "| " + juce::String (block) + ahead + " | " + juce::String (numThreads) + " | " + shares (backToBack) + " | "
            + shares (atTheirTimes.times) + " | " + juce::String ((int) over) + " of " + juce::String ((int) atTheirTimes.times.size())
            + " | " + juce::String (atTheirTimes.late) + " |\n";
 }
@@ -2125,12 +2136,14 @@ TEST_CASE ("Benchmark: a song of 100 tracks as an audio device plays it, blocks 
     REQUIRE (open != nullptr);
     auto& engine = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine();
     const auto threads = engine.getNumThreads();
-    juce::String report ("\n| 100 tracks, blocks of (samples)");
+    juce::String report ("\n| 100 tracks, blocks of (samples), render ahead");
     report << bothWaysHeader;
 
+    // Render ahead off and on in turns, three of each, so that what the machine does meanwhile falls on both alike.
     for (const auto block : { 128, 512 })
         for (const auto numThreads : { 4, 8 })
-            report << timeBlocksBothWays (*open, block, numThreads);
+            for (int turn = 0; turn < 6; ++turn)
+                report << timeBlocksBothWays (*open, block, numThreads, turn % 2 == 1);
 
     engine.setNumThreads (threads);
     MESSAGE (report);

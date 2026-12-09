@@ -4,7 +4,8 @@
 // What it replaces is freed on the message thread, never on the audio thread, once the audio thread has finished a
 // block since it was replaced: the next time something is given, or with the handover. The audio thread can keep playing
 // what it played for longer, past what was given since (the engine's fade across a plan whose delay compensation changed):
-// it says so in each block (Block::keep()), and what it keeps isn't freed until it keeps something else.
+// it says so in each block (Block::keep()), and what it keeps isn't freed until it keeps something else. So
+// too what it hands on to other threads (keepForReaders()).
 #pragma once
 
 #include "devices/core/Retiring.h"
@@ -29,7 +30,9 @@ public:
         // it keeps. The count first: a keep in a block it counts is seen.
         const auto finished = blocksFinished.load();
         const auto* const keeps = kept.load();
-        replaced.freePassed (finished, [keeps] (const std::unique_ptr<T>& old) { return old.get() == keeps; });
+        const auto* const keepsForReaders = keptForReaders.load();
+        replaced.freePassed (finished, [keeps, keepsForReaders] (const std::unique_ptr<T>& old)
+                             { return old.get() == keeps || old.get() == keepsForReaders; });
 
         playing.store (next.get());
 
@@ -50,8 +53,14 @@ public:
     void freeReplaced()
     {
         kept.store (nullptr);
+        keptForReaders.store (nullptr);
         replaced.freeAll();
     }
+
+    // Audio thread: what other threads the audio thread hands it to may still read, past the blocks that play it (the
+    // engine's workers, which play tracks ahead: engine/core/RenderAhead.h), kept until it says another, or nothing; said of
+    // what a block keeps or kept before (Block::keep()), which is not freed meanwhile. Real-time safe.
+    void keepForReaders (const T* read) noexcept { keptForReaders.store (read); }
 
     // The audio thread's hold on what it plays in a block: what was given last as the block starts, until the block ends
     // (as it goes out of scope, however the block ends). Real-time safe.
@@ -83,7 +92,8 @@ public:
 private:
     // Sequentially consistent, so that the message thread's count after it gave something new can't be taken before it.
     std::atomic<T*> playing { nullptr };
-    std::atomic<const T*> kept { nullptr }; // what the audio thread said it plays, in its latest block
+    std::atomic<const T*> kept { nullptr };           // what the audio thread said it plays, in its latest block
+    std::atomic<const T*> keptForReaders { nullptr }; // what it said other threads may still read
     std::atomic<std::uint64_t> blocksFinished { 0 };
     static_assert (std::atomic<std::uint64_t>::is_always_lock_free);
 

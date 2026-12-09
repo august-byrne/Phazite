@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <utility>
+#include <vector>
 
 namespace phazite::engine
 {
@@ -36,13 +38,34 @@ namespace
 Engine::Engine()
 {
     prepare (sampleRate, maximumBlockSize);
+    workers.setIdleWork (&Engine::playAheadWork, this);
 }
 
-Engine::~Engine() = default;
+Engine::~Engine()
+{
+    // The workers gone first, which may be playing ahead: what they read goes after them; then their idle work, which no
+    // worker reads any more.
+    workers.setNumThreads (1);
+    workers.setIdleWork (nullptr, nullptr);
+}
 
 void Engine::prepare (double rate, int blockSize)
 {
     jassert (rate > 0.0 && blockSize > 0);
+
+    // Nothing made ahead is heard after this: a device that starts again starts its tracks from where their devices are.
+    stopAheadWork();
+    partFromPrediction();
+    numberSincePrepared = aheadNumber;
+    predictedPlan = nullptr;
+    offerWaits = false;
+
+    // Off, no ring is kept: what was made isn't heard, and no worker reads (stopAheadWork()).
+    if (const auto* plan = plans.get(); plan != nullptr && ! renderAhead.load())
+        for (const auto& strip : plan->strips)
+            if (strip.state != nullptr && (strip.state->ahead.isPrepared() || strip.state->ahead.isRetired()))
+                strip.state->dropAhead();
+
     sampleRate = rate;
     maximumBlockSize = std::max (1, blockSize);
     metronome.prepare (sampleRate);
@@ -70,7 +93,6 @@ void Engine::prepare (double rate, int blockSize)
     }
 
     controlPoints.assign ((size_t) (maximumBlockSize / controlPointSpacing + 3), {});
-    numControlPoints = 0;
     loudness.prepare (sampleRate, maximumBlockSize);
     lastBlockStart = 0; // a device that starts again: no gap
 }
@@ -78,7 +100,10 @@ void Engine::prepare (double rate, int blockSize)
 void Engine::setPlan (std::unique_ptr<Plan> plan)
 {
     if (plan != nullptr)
+    {
         findEarlyStarts (*plan);
+        findWhatPlaysAhead (*plan, maximumBlockSize, renderAhead.load());
+    }
 
     plans.give (std::move (plan));
 
@@ -87,6 +112,7 @@ void Engine::setPlan (std::unique_ptr<Plan> plan)
     // that, whose block may have taken the plan replaced, is seen as not idle, and that plan waits for its blocks as usual.
     if (idle.load())
     {
+        stopAheadWork();
         plans.freeReplaced();
         drops.fetch_add (1, std::memory_order_release);
     }
@@ -111,12 +137,175 @@ void Engine::findEarlyStarts (Plan& plan)
     }
 }
 
+void Engine::findWhatPlaysAhead (Plan& plan, int maximumBlockSize, bool prepareRings)
+{
+    // The tracks whose own sound needs nothing played in the audio device's block (Plan::Strip::mayPlayAhead), each with
+    // its ring if the switch is on, made once (StripState::prepareAhead()), as long as the most the audio device reads at
+    // once. Not those whose modulators their fader, their pan or a send's level from them follows, which their channel and
+    // the strips they send to read as played (Plan::modulatorsHeard), listed strip by strip.
+    std::vector<std::pair<size_t, int>> heard;
+
+    for (size_t i = 0; i < plan.strips.size(); ++i)
+    {
+        for (const auto& route : plan.strips[i].volumeModulation)
+            heard.emplace_back (i, route.source);
+
+        for (const auto& route : plan.strips[i].panModulation)
+            heard.emplace_back (i, route.source);
+    }
+
+    for (const auto& strip : plan.strips)
+        for (const auto& input : strip.inputs)
+            if (input.strip >= 0 && (size_t) input.strip < plan.strips.size())
+                for (const auto& route : input.levelModulation)
+                    heard.emplace_back ((size_t) input.strip, route.source);
+
+    if (! heard.empty())
+    {
+        std::stable_sort (heard.begin(), heard.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+        auto list = std::make_shared<std::vector<int>>();
+        list->reserve (heard.size());
+
+        for (const auto& [index, source] : heard)
+        {
+            auto& strip = plan.strips[index];
+
+            if (strip.heardCount == 0)
+                strip.heardFrom = (int) list->size();
+
+            ++strip.heardCount;
+            list->push_back (source);
+        }
+
+        plan.modulatorsHeard = std::move (list);
+    }
+
+    const auto rate = plan.tempo.getSampleRate();
+    const auto longest = plan.maximumBlockSize > 0 ? plan.maximumBlockSize : maximumBlockSize;
+
+    for (auto& strip : plan.strips)
+    {
+        const auto takesSomethingIn = [&strip]
+        {
+            for (const auto& device : strip.devices)
+                if (device.sidechain >= 0 || device.inputDelay != nullptr || ! device.parts.empty() || ! device.partOutputs.empty())
+                    return true;
+
+            return ! strip.inputs.empty() || strip.inputsAt >= 0 || strip.ownSoundDelay != nullptr || ! strip.inputChannels.empty();
+        };
+        const auto listens = [&strip]
+        {
+            for (const auto& modulator : strip.modulators)
+                if (modulator->getKind() == devices::ModulatorKind::envelopeFollower)
+                    return true;
+
+            return false;
+        };
+
+        strip.playsAlone = strip.holdsClips && strip.state != nullptr && ! takesSomethingIn();
+        strip.mayPlayAhead = strip.playsAlone && ! listens() && strip.heardCount == 0;
+
+        // A ring retired since render-ahead was turned off let go of (AheadSound::retire()), which no thread reads any more.
+        if (strip.state != nullptr && strip.state->ahead.isRetired())
+            strip.state->dropAhead();
+
+        if (strip.mayPlayAhead && prepareRings)
+            strip.state->prepareAhead (rate, longest);
+    }
+}
+
+void Engine::setRenderAhead (bool shouldPlayAhead)
+{
+    // On: the tracks that may play ahead in the plan given last get their rings now, which the audio thread reads only once
+    // each is whole (AheadSound::isPrepared()); those of the plans given after, as each is given. Off: each track plays out
+    // what was made, and its ring is retired as it is (playOwnSoundOrAhead()) and let go of with the next plan given or as
+    // the engine is prepared.
+    renderAhead.store (shouldPlayAhead);
+
+    if (auto* plan = plans.get(); plan != nullptr && shouldPlayAhead)
+        for (const auto& strip : plan->strips)
+            if (strip.mayPlayAhead)
+                strip.state->prepareAhead (plan->tempo.getSampleRate(),
+                                           plan->maximumBlockSize > 0 ? plan->maximumBlockSize : maximumBlockSize);
+}
+
+void Engine::startAgainWhereRealigned (const Plan& played, const Plan* given) noexcept
+{
+    // A track's own paths: its containers' chains, each lined up with the others by its delay, which a leave fades out (a
+    // chain gone: its delay marked with a departure past the plan played's, PlanSwitch::Leaving) and a new plan lines up
+    // anew (another delay in its place, of another length); and its devices' latencies, by which each device plays the
+    // song's place late (getDeviceBlock()). Every chain of a live plan has a delay, delayed or not, which a plan that moves
+    // none of them keeps: those of the tracks whose own paths stay as they are play on what was made. Those of a track in
+    // the plan given are told apart from the plan played's by a sum of its devices' latencies kept in its state as the plan
+    // played's are looked at (the audio thread's, which no worker reads), and by its chains' delays in the plan played.
+    const auto getAlignment = [] (const Plan::Strip& strip)
+    {
+        std::uint64_t sum = 1;
+
+        for (const auto& device : strip.devices)
+            sum = sum * 1000003u + (std::uint64_t) device.latency;
+
+        return sum;
+    };
+    const auto losesChain = [&played] (const Plan::Strip& strip)
+    {
+        for (const auto& container : strip.containers)
+            for (const auto& chain : container.chains)
+                if (chain.delay != nullptr && chain.delay->getDeparture() > played.departures)
+                    return true;
+
+        return false;
+    };
+    const auto movesChain = [] (const Plan::Strip& before, const Plan::Strip& after)
+    {
+        const auto lengthOf = [] (const Plan::Container::Chain& chain) { return chain.delay != nullptr ? chain.delay->getLength() : 0; };
+
+        for (const auto& container : after.containers)
+            for (const auto& chain : container.chains)
+                for (const auto& wasContainer : before.containers)
+                    for (const auto& was : wasContainer.chains)
+                        if (was.id == chain.id && lengthOf (was) != lengthOf (chain))
+                            return true;
+
+        return false;
+    };
+
+    for (const auto& strip : played.strips)
+    {
+        if (strip.state == nullptr || ! strip.state->ahead.isPrepared())
+            continue;
+
+        strip.state->aheadAlignment = getAlignment (strip);
+
+        if (losesChain (strip))
+            strip.state->ahead.startAgain();
+    }
+
+    if (given == nullptr || given == &played)
+        return;
+
+    for (const auto& strip : given->strips)
+    {
+        if (strip.state == nullptr || ! strip.state->ahead.isPrepared())
+            continue;
+
+        auto moves = strip.state->aheadAlignment != getAlignment (strip);
+
+        for (size_t i = 0; ! moves && ! strip.containers.empty() && i < played.strips.size(); ++i)
+            moves = played.strips[i].id == strip.id && movesChain (played.strips[i], strip);
+
+        if (moves)
+            strip.state->ahead.startAgain();
+    }
+}
+
 void Engine::dropPlans()
 {
     // The plan it played goes too, which the audio thread may still point at (it is called while a device plays the
     // engine, once two blocks have played none): counted, so that the audio thread never looks at it again
     // (choosePlan()), writing nothing of the audio thread's here.
     plans.give (nullptr);
+    stopAheadWork();
     plans.freeReplaced();
     drops.fetch_add (1, std::memory_order_release);
 }
@@ -133,6 +322,8 @@ const Plan* Engine::choosePlan (const Plan* given) noexcept
     {
         dropsSeen = dropped;
         transport.plan = nullptr;
+        predictedPlan = nullptr;
+        partFromPrediction();
         planSwitch.reset();
     }
 
@@ -228,6 +419,12 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
         const Handover<Plan>::Block held { plans };
         const auto* plan = choosePlan (held.get());
         held.keep (plan);
+
+        // A plan realigned, or paths that leave (the plan played kept while they fade out): what was made ahead under the
+        // plan played of a track whose own paths fade or move is played again from here; the others play on, as nothing is
+        // made ahead while the plan is kept (Prediction::playing).
+        if (const auto keeping = planSwitch.isKeeping(); keeping != std::exchange (switchKept, keeping) && keeping && plan != nullptr)
+            startAgainWhereRealigned (*plan, held.get());
         const auto longest =
             plan != nullptr && plan->maximumBlockSize > 0 ? std::min (maximumBlockSize, plan->maximumBlockSize) : maximumBlockSize;
         const auto length = planSwitch.limitPart (std::min (numSamples - done, longest));
@@ -250,6 +447,10 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
             // A new plan, perhaps of another tempo or rate: the playhead stays on its beat.
             if (transport.plan != plan)
             {
+                // One whose tempo map or loop changes where the song goes over what may have been made ahead: played again.
+                if (transport.plan != nullptr && transport.playing && changesWhatIsMade (*transport.plan, *plan))
+                    partFromPrediction();
+
                 transport.sample = std::llround (plan->tempo.toSamples (transport.beat));
                 transport.plan = plan;
                 planSwitch.setPlayed (*plan);
@@ -343,6 +544,7 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
                         {
                             if (transport.sample >= loopEnd)
                             {
+                                partFromPrediction();
                                 transport.sample = loopStart;
                                 ++loopRounds;
                                 transport.notesOff = true;
@@ -418,6 +620,9 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
                                             : 0.0;
             publishPlayhead (startBeat, beatsPerSecond, startMilliseconds + (done + jumpedAt) * 1000.0 / sampleRate,
                              (length - jumpedAt) * 1000.0 / sampleRate, startRound, loopRounds != startRound);
+
+            // What the workers play ahead from the part's end.
+            publishPrediction (plan, clock + done + length);
         }
         else
         {
@@ -427,6 +632,7 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
             // notes don't wait to sound as one burst when one comes, but what lets go does; and the transport is taken
             // as last asked when one comes.
             liveInput.dropWithoutPlan();
+            publishPrediction (nullptr, clock + done + length);
         }
 
         // The clicks that start in it, or ring on into it.
@@ -462,9 +668,21 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
 
     lastBlockStart = startTicks;
     lastBlockLength.store (numSamples, std::memory_order_relaxed);
-    blocksPlayed.fetch_add (1, std::memory_order_seq_cst); // sequentially consistent, as audio/AudioFile.cpp lets go of chunks by it
     clock += numSamples;
     publishedClock.store (clock, std::memory_order_release);
+
+    // Nothing made ahead is read before here from now on; and the workers, woken, play ahead from here (render-ahead).
+    aheadPlayhead.store (clock, std::memory_order_release);
+
+    if (renderAhead.load (std::memory_order_relaxed))
+        workers.wake();
+
+    // A block played counts once every worker that read what was handed them for their ahead blocks before the block before
+    // has left (AheadReaders), so that what is let go of by the count (an audio file's chunks, audio/AudioFile.cpp; the
+    // plans the host keeps) no ahead block reads either; with none reading, every block. Sequentially consistent, as
+    // audio/AudioFile.cpp lets go of chunks by it.
+    if (aheadReaders.tryMoveOn())
+        blocksPlayed.fetch_add (1, std::memory_order_seq_cst);
 }
 
 void Engine::playSpan (const Plan& plan, float* const* outputs, int numOutputs, int offset, int numSamples) noexcept

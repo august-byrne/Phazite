@@ -86,9 +86,22 @@ void Engine::playStrips (const Plan& plan, int offset, int numSamples) noexcept
         span.barsPerSample = (plan.tempo.getBarsAt (endBeat) - span.bars) / numSamples;
     }
 
-    span.gridSample = transport.playing ? transport.sample : clock + partStart + offset;
+    span.clock = clock + partStart + offset;
+    span.gridSample = transport.playing ? transport.sample : span.clock;
     span.pass = ++passes;
     span.flush = transport.flush;
+    span.playing = transport.playing;
+    span.playhead = transport.sample;
+    span.notesOff = transport.notesOff;
+    span.chase = transport.chase;
+    span.endsAtLoop = endsAtLoop;
+    span.isRendering = rendering || playingAsRender;
+    span.preparesPlaying = transport.playing && ! jump.pending;
+    span.expectedPlaces = std::span (expectedPlaces.data(), numExpectedPlaces);
+    span.live = liveInput.getEvents();
+    span.inputs = partInputs.data();
+    span.numInputs = numPartInputs;
+    span.sampleRate = sampleRate;
 
     // Paths that leave fade out alone (PlanSwitch.h), each from the first stretch it is heard to leave in.
     span.leaving = planSwitch.getLeaving();
@@ -113,7 +126,8 @@ void Engine::playStrips (const Plan& plan, int offset, int numSamples) noexcept
         span.audioSample = stopFade.sample;
         span.cut = { stopFade.end, fadeLength, true };
     }
-    findControlPoints (plan, span.gridSample, numSamples);
+    span.points = std::span (controlPoints.data(), (size_t) findControlPoints (plan, span.gridSample, numSamples, transport.playing,
+                                                                               getPlaceSample (plan), sampleRate, controlPoints));
 
     // Each strip a task, in the plan's order, on the audio thread and the workers; each waits for what it takes in, done
     // in tasks before it, and adds it up in its inputs' order (Plan::Strip::inputs), so that the sound is the same to the
@@ -150,6 +164,32 @@ void Engine::startStrip (const Span& span, size_t index) noexcept
     const auto& strip = span.plan->strips[index];
     auto& state = *strip.state;
 
+    // A track whose sound may be made ahead is handed its block early only where its devices play from (its claim then
+    // held until its own task has played it: playOwnSoundOrAhead()), and as the stretch is: not where its sound was made
+    // ahead (seen without its claim, as only the audio thread moves what is made back), nor after a stop that its own
+    // task plays otherwise.
+    state.handedEarly = true;
+
+    if (auto& ahead = state.ahead; ahead.isPrepared())
+    {
+        state.handedEarly = ahead.getMadeTo() <= span.clock;
+
+        if (state.handedEarly)
+        {
+            ahead.claimForBlock();
+            state.handedEarly = ahead.getMadeTo() <= span.clock && ! needsSpanOfItsOwn (span, strip);
+
+            if (! state.handedEarly)
+                ahead.release();
+        }
+
+        if (! state.handedEarly)
+        {
+            state.startedPass.store (span.pass, std::memory_order_release);
+            return;
+        }
+    }
+
     if (span.flush)
         flushStrip (strip);
 
@@ -178,9 +218,16 @@ void Engine::takeEvents (const Span& span, const Plan::Strip& strip) noexcept
         state.programsForgotten = forgotten;
     }
 
-    addNotes (strip, *span.plan, span.numSamples);
+    addNotes (span, strip);
 
-    for (const auto& live : liveInput.getEvents())
+    // What was played live into it while its sound was made ahead, at the start of what its devices play next
+    // (playOwnSoundOrAhead()).
+    for (const auto& late : state.lateEvents)
+        state.addEvent (late);
+
+    state.lateEvents.clear();
+
+    for (const auto& live : span.live)
     {
         if (live.track == strip.id && live.event.sample >= span.offset && live.event.sample < span.offset + span.numSamples)
         {
@@ -197,7 +244,7 @@ void Engine::takeEvents (const Span& span, const Plan::Strip& strip) noexcept
         if (const auto& event = state.events[(size_t) i]; event.type == devices::NoteEvent::Type::programChange)
             state.programsSent[event.channel] = (std::int8_t) std::clamp (event.number, 0, 127);
 
-    playModulators (strip);
+    playModulators (span, strip);
 }
 
 void Engine::resetContainers (const Plan::Strip& strip) noexcept
@@ -221,16 +268,7 @@ void Engine::flushStrip (const Plan::Strip& strip) noexcept
     // Nothing it heard before rings on: its devices start from silence (a plug-in as its helper is handed its next block),
     // and so do the delays that line up what it adds and listens to (and what a device holds back for its sidechain), and
     // its containers' dry sound.
-    for (const auto& device : strip.devices)
-    {
-        device.node->getRunner().reset();
-
-        if (device.sidechainDelay != nullptr)
-            device.sidechainDelay->reset();
-
-        if (device.inputDelay != nullptr)
-            device.inputDelay->reset();
-    }
+    flushOwnSound (strip);
 
     for (const auto& input : strip.inputs)
         if (input.delay != nullptr)
@@ -242,6 +280,20 @@ void Engine::flushStrip (const Plan::Strip& strip) noexcept
     // What it writes into its taps, which the paths from it read: from silence too.
     for (const auto& tap : strip.taps)
         tap.ring->reset();
+}
+
+void Engine::flushOwnSound (const Plan::Strip& strip) noexcept
+{
+    for (const auto& device : strip.devices)
+    {
+        device.node->getRunner().reset();
+
+        if (device.sidechainDelay != nullptr)
+            device.sidechainDelay->reset();
+
+        if (device.inputDelay != nullptr)
+            device.inputDelay->reset();
+    }
 
     resetContainers (strip);
 }
@@ -258,8 +310,8 @@ DeviceRunner::Block Engine::getDeviceBlock (const Span& span, const Plan::Strip&
     block.timeSignatureDenominator = span.timeSignature.denominator;
     block.barLength = span.timeSignature.getBarLength();
     block.barStart = span.barStart;
-    block.isPlaying = transport.playing;
-    block.isRendering = rendering || playingAsRender;
+    block.isPlaying = span.playing;
+    block.isRendering = span.isRendering;
     block.beatsPerSample = span.beatsPerSample;
     block.barsPerSample = span.barsPerSample;
     block.sample = span.gridSample;
@@ -270,10 +322,10 @@ DeviceRunner::Block Engine::getDeviceBlock (const Span& span, const Plan::Strip&
     // place itself (an LFO in time with the song, its grid of control steps, a noise that starts with the song), so that
     // each meets the sound that belongs there whatever stands before the device. Without it, a latency added before a
     // device moved what it played against its sound (until 2026-11-18 only its automation was moved).
-    if (transport.playing && device.latency > 0)
+    if (span.playing && device.latency > 0)
     {
         const auto& tempo = span.plan->tempo;
-        const auto sample = transport.sample - device.latency;
+        const auto sample = span.playhead - device.latency;
         const auto beat = tempo.toBeats ((double) sample);
         const auto timeSignature = tempo.getTimeSignatureAt (beat);
         block.songSample = sample;
@@ -291,12 +343,12 @@ DeviceRunner::Block Engine::getDeviceBlock (const Span& span, const Plan::Strip&
     // its own automation (ModulatorNode::getValuesLate()).
     if (auto* modulation = device.modulation.get())
     {
-        const auto reading = transport.playing ? ModulatorNode::Reading { block.automationBeat, block.beatsPerSample, span.gridSample }
-                                               : ModulatorNode::Reading {};
+        const auto reading = span.playing ? ModulatorNode::Reading { block.automationBeat, block.beatsPerSample, span.gridSample }
+                                          : ModulatorNode::Reading {};
         const auto* curves = strip.modulatorCurves.get();
         const auto* late = modulation->late.get();
         const auto room = late != nullptr && ! modulation->sources.empty() ? late->size() / modulation->sources.size() : 0;
-        const std::span<const ModulatorNode::Point> points (controlPoints.data(), (size_t) numControlPoints);
+        const auto points = span.points;
 
         for (size_t source = 0; source < modulation->sources.size() && source < strip.modulators.size(); ++source)
         {
@@ -386,7 +438,7 @@ void Engine::playContainer (const Span& span, const Plan::Strip& strip, const Pl
         // An automated macro's curve as played at the song's place here, not late: the crossover reads its own automation
         // there too (span.beat below), so the two stay together.
         if (container.split == Split::bands && ! chain.crossoverModulation.empty())
-            parts[c].crossoverModulation = getFaderModulation (strip, chain.crossoverModulation, state.crossoverModulation);
+            parts[c].crossoverModulation = getFaderModulation (span, strip, chain.crossoverModulation, state.crossoverModulation, false);
 
         if (container.instrument)
         {
@@ -430,11 +482,10 @@ void Engine::playContainer (const Span& span, const Plan::Strip& strip, const Pl
         automation.sample = span.gridSample;
         automation.beat =
             chain.volume != nullptr || chain.pan != nullptr
-                ? (transport.playing && chain.latency > 0 ? span.plan->tempo.toBeats ((double) (transport.sample - chain.latency))
-                                                          : span.beat)
+                ? (span.playing && chain.latency > 0 ? span.plan->tempo.toBeats ((double) (span.playhead - chain.latency)) : span.beat)
                 : span.beat;
-        automation.volumeModulation = getFaderModulation (strip, chain.volumeModulation, state.volumeModulation, &span, chain.latency);
-        automation.panModulation = getFaderModulation (strip, chain.panModulation, state.panModulation, &span, chain.latency);
+        automation.volumeModulation = getFaderModulation (span, strip, chain.volumeModulation, state.volumeModulation, true, chain.latency);
+        automation.panModulation = getFaderModulation (span, strip, chain.panModulation, state.panModulation, true, chain.latency);
         fader.process (sides, 2, numSamples, automation);
         const auto [startGain, endGain] = span.getPathGains (chain.delay.get(), { 1.0f, 1.0f });
         (chain.delay != nullptr ? *chain.delay : noDelay).addDelayed (sides, channels, numSamples, startGain, endGain);
@@ -458,8 +509,8 @@ void Engine::playStrip (const Span& span, size_t index) noexcept
 
     const auto beat = span.beat, beatsPerSample = span.beatsPerSample;
     const auto gridSample = span.gridSample;
-    const auto getAutomationBeat = [this, &plan, beat] (int latency)
-    { return transport.playing && latency > 0 ? plan.tempo.toBeats ((double) (transport.sample - latency)) : beat; };
+    const auto getAutomationBeat = [&span, &plan, beat] (int latency)
+    { return span.playing && latency > 0 ? plan.tempo.toBeats ((double) (span.playhead - latency)) : beat; };
 
     // What it takes in, done first: what it adds up, and what its devices' sidechains listen to; and its instrument's
     // block handed over early, in a task before.
@@ -474,174 +525,440 @@ void Engine::playStrip (const Span& span, size_t index) noexcept
             waitFor (plan.strips[(size_t) device.sidechain].state->donePass);
 
     const auto startedEarly = span.startsEarly && strip.startsEarly;
+    auto& state = *strip.state;
 
     if (startedEarly)
-        waitFor (strip.state->startedPass);
-    else if (span.flush)
-        flushStrip (strip); // flushed as its instrument was handed its block, if it was
+        waitFor (state.startedPass);
 
+    // Its own sound: made ahead, or played here (render-ahead: playOwnSoundOrAhead()); as it plays it otherwise, flushed as
+    // its instrument was handed its block, if it was.
+    if (state.ahead.isPrepared())
     {
-        auto& state = *strip.state;
-        float* channels[] = { state.buffer.getWritePointer (0, offset), state.buffer.getWritePointer (1, offset) };
-        juce::FloatVectorOperations::clear (channels[0], numSamples);
-        juce::FloatVectorOperations::clear (channels[1], numSamples);
-
-        // What it adds up, each lined up with the others: strips after their faders, or before them (sends), at their sends'
-        // levels, which follow their automation as late as what they send comes in, and their tracks' modulators. Before its
-        // devices (a bus's, a return's), or, a track others play into, after its own sound, which waits for them first
-        // (Plan::Strip::inputsAt, ownSoundDelay): through the buffer's third and fourth channels, as a device's input waits
-        // for its sidechain (playDevice()).
-        const auto addInputs = [&]
-        {
-            // A track others play into, kept heard under a solo only as it carries theirs: its own sound cut (or heard again)
-            // here, ahead of what comes in, fading as a mute does (Channel::cutOwnSound()).
-            if (strip.inputsAt >= 0)
-                state.getChannel().cutOwnSound (channels, 2, numSamples);
-
-            if (strip.ownSoundDelay != nullptr)
-            {
-                float* held[] = { state.buffer.getWritePointer (2, offset), state.buffer.getWritePointer (3, offset) };
-                const float* came[] = { held[0], held[1] };
-
-                for (int channel = 0; channel < 2; ++channel)
-                {
-                    juce::FloatVectorOperations::copy (held[channel], channels[channel], numSamples);
-                    juce::FloatVectorOperations::clear (channels[channel], numSamples);
-                }
-
-                const auto [startGain, endGain] = span.getPathGains (strip.ownSoundDelay.get(), { 1.0f, 1.0f });
-                strip.ownSoundDelay->addDelayed (came, channels, numSamples, startGain, endGain);
-            }
-
-            for (const auto& input : strip.inputs)
-                addSum (span, strip, input, channels);
-        };
-
-        if (strip.inputsAt < 0)
-            addInputs();
-
-        // Its events and modulators, unless they were taken as its instrument was handed its block.
-        if (! startedEarly)
-            takeEvents (span, strip);
-
-        // What it plays, muted (or soloed out) too: its channel silences what comes out, and its instrument and effects play
-        // on, as in Ableton Live and most DAWs, so that a note held, a reverb's tail and a delay's echoes are heard at once as
-        // it is heard again (known bug 78: it stopped playing, and the notes it held stayed silent until its next).
-        {
-            // Its audio clips play into it before its effects, beside its instrument (after it, which plays into a cleared
-            // buffer).
-            const auto playAudio = [&]
-            {
-                if (span.playsAudio)
-                    for (const auto& region : strip.audio)
-                        region.play (channels, span.audioSample, numSamples, sampleRate, rendering || playingAsRender, state.scratch,
-                                     span.cut);
-            };
-
-            auto audioPlayed = false;
-
-            if (! strip.hasInstrument)
-            {
-                addInput (strip, channels, offset, numSamples);
-                playAudio();
-                audioPlayed = true;
-            }
-
-            // Its devices in their order, a container's chains side by side in buffers of their own; its instrument (or its
-            // instrument container) first, given its notes, and its audio clips after it; what it adds up where it comes in.
-            const auto instrumentContainer = hasInstrumentContainer (strip);
-            auto container = strip.containers.begin();
-            auto inputsAdded = strip.inputsAt < 0;
-
-            for (size_t i = 0;;)
-            {
-                const auto atInstrumentContainer =
-                    container != strip.containers.end() && container->first == (int) i && container->instrument;
-
-                if (! inputsAdded && (int) i >= strip.inputsAt && ! atInstrumentContainer) // which plays from silence
-                {
-                    addInputs();
-                    inputsAdded = true;
-                }
-
-                if (container != strip.containers.end() && container->first == (int) i)
-                {
-                    playContainer (span, strip, *container, channels);
-                    i += (size_t) container->count;
-                    ++container;
-                }
-                else if (i < strip.devices.size())
-                {
-                    const auto isInstrument = i == 0 && strip.hasInstrument && ! instrumentContainer;
-                    playDevice (span, strip, i, state.buffer,
-                                isInstrument ? std::span (state.events.data(), (size_t) state.numEvents) : std::span<devices::NoteEvent>());
-                    ++i;
-                }
-                else
-                {
-                    break;
-                }
-
-                if (! audioPlayed)
-                {
-                    playAudio();
-                    audioPlayed = true;
-                }
-            }
-
-            if (! audioPlayed)
-                playAudio();
-
-            if (! inputsAdded)
-                addInputs();
-
-            // Those of files at another rate made ready, a little a block, for where they play from next without playing
-            // on to there (known bug 85: the loop's wrap started every one's resampler from nothing, in one block); while
-            // a jump fades out, for where it lands first, and where it lands, held there until they are (Landing).
-            for (const auto& region : strip.audio)
-                region.prepare (transport.sample + numSamples, transport.playing && ! jump.pending,
-                                std::span (expectedPlaces.data(), numExpectedPlaces), sampleRate, numSamples);
-        }
-
-        // What it sends before its fader, muted too (its sends' cuts say whether each sends: SendLevel).
-        if (strip.feedsBeforeFader)
-            for (int channel = 0; channel < 2; ++channel)
-                juce::FloatVectorOperations::copy (state.beforeFader.getWritePointer (channel, offset), channels[channel], numSamples);
-
-        Channel::Automation faderAutomation;
-        faderAutomation.volume = strip.volume.get();
-        faderAutomation.pan = strip.pan.get();
-        faderAutomation.beatsPerSample = beatsPerSample;
-        faderAutomation.sample = gridSample;
-        faderAutomation.beat = strip.volume != nullptr || strip.pan != nullptr ? getAutomationBeat (strip.latency) : beat;
-        faderAutomation.volumeModulation = getFaderModulation (strip, strip.volumeModulation, state.volumeModulation, &span, strip.latency);
-        faderAutomation.panModulation = getFaderModulation (strip, strip.panModulation, state.panModulation, &span, strip.latency);
-        // Its sound before its mute, for a sidechain (which hears a muted track, as its design says) and for its sends after
-        // the fader (whose cut says whether they send: SendLevel).
-        float* beforeMute[] = { state.beforeMute.getWritePointer (0, offset), state.beforeMute.getWritePointer (1, offset) };
-        const auto keepsBeforeMute = strip.feedsSidechain || strip.feedsBeforeMute;
-        state.getChannel().process (channels, 2, numSamples, faderAutomation, keepsBeforeMute ? beforeMute : nullptr);
-
-        // What comes out of it at each tap, into the tap's ring, for the paths from there, which read it once this pass is
-        // done (each waits for it): once, however many paths read it.
-        for (const auto& tap : strip.taps)
-        {
-            using Point = Plan::Strip::TapPoint;
-            const auto& from = tap.point == Point::beforeFader  ? state.beforeFader
-                               : tap.point == Point::beforeMute ? state.beforeMute
-                                                                : state.buffer;
-            const float* sides[] = { tap.part != nullptr ? tap.part->getChannel (0) + offset : from.getReadPointer (0, offset),
-                                     tap.part != nullptr ? tap.part->getChannel (1) + offset : from.getReadPointer (1, offset) };
-            tap.ring->start();
-            tap.ring->write (sides, numSamples);
-        }
-
-        // An envelope follower listens to its track after the fader, for the next block.
-        for (const auto& modulator : strip.modulators)
-            modulator->listen (channels, 2, numSamples);
-
-        state.donePass.store (span.pass, std::memory_order_release);
+        playOwnSoundOrAhead (span, strip, startedEarly && state.handedEarly);
     }
+    else
+    {
+        if (! startedEarly && span.flush)
+            flushStrip (strip);
+
+        playOwnSound (span, strip, state.buffer, ! startedEarly);
+    }
+
+    float* channels[] = { state.buffer.getWritePointer (0, offset), state.buffer.getWritePointer (1, offset) };
+
+    // What it sends before its fader, muted too (its sends' cuts say whether each sends: SendLevel).
+    if (strip.feedsBeforeFader)
+        for (int channel = 0; channel < 2; ++channel)
+            juce::FloatVectorOperations::copy (state.beforeFader.getWritePointer (channel, offset), channels[channel], numSamples);
+
+    Channel::Automation faderAutomation;
+    faderAutomation.volume = strip.volume.get();
+    faderAutomation.pan = strip.pan.get();
+    faderAutomation.beatsPerSample = beatsPerSample;
+    faderAutomation.sample = gridSample;
+    faderAutomation.beat = strip.volume != nullptr || strip.pan != nullptr ? getAutomationBeat (strip.latency) : beat;
+    faderAutomation.volumeModulation =
+        getFaderModulation (span, strip, strip.volumeModulation, state.volumeModulation, true, strip.latency);
+    faderAutomation.panModulation = getFaderModulation (span, strip, strip.panModulation, state.panModulation, true, strip.latency);
+    // Its sound before its mute, for a sidechain (which hears a muted track, as its design says) and for its sends after
+    // the fader (whose cut says whether they send: SendLevel).
+    float* beforeMute[] = { state.beforeMute.getWritePointer (0, offset), state.beforeMute.getWritePointer (1, offset) };
+    const auto keepsBeforeMute = strip.feedsSidechain || strip.feedsBeforeMute;
+    state.getChannel().process (channels, 2, numSamples, faderAutomation, keepsBeforeMute ? beforeMute : nullptr);
+
+    // What comes out of it at each tap, into the tap's ring, for the paths from there, which read it once this pass is
+    // done (each waits for it): once, however many paths read it.
+    for (const auto& tap : strip.taps)
+    {
+        using Point = Plan::Strip::TapPoint;
+        const auto& from = tap.point == Point::beforeFader  ? state.beforeFader
+                           : tap.point == Point::beforeMute ? state.beforeMute
+                                                            : state.buffer;
+        const float* sides[] = { tap.part != nullptr ? tap.part->getChannel (0) + offset : from.getReadPointer (0, offset),
+                                 tap.part != nullptr ? tap.part->getChannel (1) + offset : from.getReadPointer (1, offset) };
+        tap.ring->start();
+        tap.ring->write (sides, numSamples);
+    }
+
+    // An envelope follower listens to its track after the fader, for the next block.
+    for (const auto& modulator : strip.modulators)
+        modulator->listen (channels, 2, numSamples);
+
+    state.donePass.store (span.pass, std::memory_order_release);
+}
+
+void Engine::playOwnSound (const Span& span, const Plan::Strip& strip, juce::AudioBuffer<float>& buffer, bool takesEvents) noexcept
+{
+    auto& state = *strip.state;
+    const auto offset = span.offset, numSamples = span.numSamples;
+    float* channels[] = { buffer.getWritePointer (0, offset), buffer.getWritePointer (1, offset) };
+    juce::FloatVectorOperations::clear (channels[0], numSamples);
+    juce::FloatVectorOperations::clear (channels[1], numSamples);
+
+    if (strip.inputsAt < 0)
+        addInputs (span, strip, buffer);
+
+    // Its events and modulators, unless they were taken as its instrument was handed its block.
+    if (takesEvents)
+        takeEvents (span, strip);
+
+    // What it plays, muted (or soloed out) too: its channel silences what comes out, and its instrument and effects play
+    // on, as in Ableton Live and most DAWs, so that a note held, a reverb's tail and a delay's echoes are heard at once as
+    // it is heard again (known bug 78: it stopped playing, and the notes it held stayed silent until its next).
+    // Its audio clips play into it before its effects, beside its instrument (after it, which plays into a cleared
+    // buffer).
+    const auto playAudio = [&]
+    {
+        if (span.playsAudio)
+            for (const auto& region : strip.audio)
+                region.play (channels, span.audioSample, numSamples, span.sampleRate, span.isRendering, state.scratch, span.cut);
+    };
+
+    auto audioPlayed = false;
+
+    if (! strip.hasInstrument)
+    {
+        addInput (span, strip, channels);
+        playAudio();
+        audioPlayed = true;
+    }
+
+    // Its devices in their order, a container's chains side by side in buffers of their own; its instrument (or its
+    // instrument container) first, given its notes, and its audio clips after it; what it adds up where it comes in.
+    const auto instrumentContainer = hasInstrumentContainer (strip);
+    auto container = strip.containers.begin();
+    auto inputsAdded = strip.inputsAt < 0;
+
+    for (size_t i = 0;;)
+    {
+        const auto atInstrumentContainer = container != strip.containers.end() && container->first == (int) i && container->instrument;
+
+        if (! inputsAdded && (int) i >= strip.inputsAt && ! atInstrumentContainer) // which plays from silence
+        {
+            addInputs (span, strip, buffer);
+            inputsAdded = true;
+        }
+
+        if (container != strip.containers.end() && container->first == (int) i)
+        {
+            playContainer (span, strip, *container, channels);
+            i += (size_t) container->count;
+            ++container;
+        }
+        else if (i < strip.devices.size())
+        {
+            const auto isInstrument = i == 0 && strip.hasInstrument && ! instrumentContainer;
+            playDevice (span, strip, i, buffer,
+                        isInstrument ? std::span (state.events.data(), (size_t) state.numEvents) : std::span<devices::NoteEvent>());
+            ++i;
+        }
+        else
+        {
+            break;
+        }
+
+        if (! audioPlayed)
+        {
+            playAudio();
+            audioPlayed = true;
+        }
+    }
+
+    if (! audioPlayed)
+        playAudio();
+
+    if (! inputsAdded)
+        addInputs (span, strip, buffer);
+
+    // Those of files at another rate made ready, a little a block, for where they play from next without playing on to
+    // there (known bug 85: the loop's wrap started every one's resampler from nothing, in one block); while a jump fades
+    // out, for where it lands first, and where it lands, held there until they are (Landing).
+    for (const auto& region : strip.audio)
+        region.prepare (span.playhead + numSamples, span.preparesPlaying, span.expectedPlaces, span.sampleRate, numSamples);
+}
+
+void Engine::playOwnSoundOrAhead (const Span& span, const Plan::Strip& strip, bool handedEarly) noexcept
+{
+    auto& state = *strip.state;
+    auto& ahead = state.ahead;
+    const auto numSamples = span.numSamples;
+
+    // The whole stretch made as it plays, and nothing played live into it: read, its claim not taken.
+    if (! handedEarly && readsMadeAlone (span, strip))
+    {
+        float* into[] = { state.buffer.getWritePointer (0, span.offset), state.buffer.getWritePointer (1, span.offset) };
+        ahead.read (span.clock, into, numSamples);
+        return;
+    }
+
+    // Else its claim, so that no worker plays its devices meanwhile (held already if its instrument was handed its block
+    // early, which it was only where nothing was made ahead: startStrip()); a worker's piece waited for.
+    if (! handedEarly)
+        ahead.claimForBlock();
+
+    const auto made = (int) std::clamp<std::int64_t> (ahead.getMadeTo() - span.clock, 0, numSamples);
+    const auto startsAgain = ahead.takeStartAgain();
+    auto keepsMade = false;
+
+    if (made > 0
+        && (ahead.getMadeUnder() != aheadNumber || span.flush || startsAgain || ! strip.playsAlone
+            || (! strip.mayPlayAhead && hearsModulatorPlayedAhead (span, strip))))
+    {
+        // Made ahead where the song went otherwise than it plays (a start, a jump, the loop or the tempo changed over it),
+        // with its own paths as a plan switch fades them out or lines them up anew, or in a plan before one that gives it
+        // what it takes in (or reads a modulator played ahead whose values over the stretch weren't kept): its devices
+        // start again here from silence, as at a jump, the notes sounding there starting, what was made fading out over
+        // the start of what they play. Not
+        // after a start or a jump, which flush every strip and fade what goes out, nor what was made before the engine was
+        // last prepared (a device that started again, perhaps at another rate), which fade nothing.
+        const auto fresh = span.flush || (std::int32_t) (ahead.getMadeUnder() - numberSincePrepared) < 0;
+        const auto fade = fresh ? 0 : std::min (made, fadeLength);
+        float* old[] = { state.aheadBuffer.getWritePointer (0), state.aheadBuffer.getWritePointer (1) };
+
+        if (fade > 0)
+            ahead.read (span.clock, old, fade);
+
+        if (fresh)
+            flushStrip (strip);
+        else
+            flushOwnSound (strip);
+
+        state.lateEvents.clear(); // the notes it played end
+        ahead.played = {};
+        ahead.stopFade = {};
+        auto again = span;
+        again.notesOff = again.chase = true;
+        playOwnSoundLive (again, strip, true);
+
+        for (int channel = 0; channel < 2; ++channel)
+        {
+            auto* sound = state.buffer.getWritePointer (channel, span.offset);
+
+            for (int i = 0; i < fade; ++i)
+            {
+                const auto gain = (float) (i + 1) / (float) (fade + 1);
+                sound[i] = sound[i] * gain + old[channel][i] * (1.0f - gain);
+            }
+        }
+    }
+    else if (made > 0)
+    {
+        // What was made, as far as it goes; what is played live into it meanwhile taken by its devices as they play next, at
+        // their start (late by as much as its sound is made ahead); and the rest played here, from where its devices are.
+        // In a plan in which it doesn't play ahead, the modulators its fader, its pan and its sends read played for the
+        // stretch first, as they would be with its devices, and those played ahead read as they kept what they played there.
+        if (! strip.mayPlayAhead)
+            playHeardModulators (span, strip);
+
+        float* into[] = { state.buffer.getWritePointer (0, span.offset), state.buffer.getWritePointer (1, span.offset) };
+        ahead.read (span.clock, into, made);
+
+        for (const auto& live : span.live)
+        {
+            if (live.track == strip.id && live.event.sample >= span.offset && live.event.sample < span.offset + made)
+            {
+                auto event = live.event;
+                event.sample = 0;
+                state.addLateEvent (event);
+            }
+        }
+
+        keepsMade = made == numSamples;
+
+        if (! keepsMade)
+            playOwnSoundLive (skipInSpan (span, strip, made), strip, true);
+    }
+    else
+    {
+        if (span.flush && ! handedEarly)
+            flushStrip (strip);
+
+        playOwnSoundLive (span, strip, ! handedEarly);
+    }
+
+    // Its devices played as far as the stretch's end, under the prediction the audio thread plays by now; or what was made
+    // reaches past it.
+    if (! keepsMade)
+        ahead.setMadeTo (span.clock + numSamples, aheadNumber);
+
+    // Render-ahead off, and nothing it made still to be heard (nor its audio clips' fade after a stop that what was made
+    // played past): it plays as a track without a ring from the next stretch on, taking no claim.
+    if (made == 0 && ! renderAhead.load (std::memory_order_relaxed) && ! (ahead.played.ahead && ahead.stopFade.sample < ahead.stopFade.end))
+        ahead.retire();
+
+    ahead.release();
+}
+
+void Engine::playOwnSoundLive (const Span& span, const Plan::Strip& strip, bool takesEvents) noexcept
+{
+    auto& state = *strip.state;
+    auto& ahead = state.ahead;
+    auto& played = ahead.played;
+
+    if (! needsSpanOfItsOwn (span, strip))
+    {
+        playOwnSound (span, strip, state.buffer, takesEvents);
+    }
+    else
+    {
+        // Stopped since its devices last played as the song played: its notes end here, where its sound made then ends;
+        // and where that was made ahead, its audio clips fade out from where they played to (the song's stop, before it,
+        // they played past).
+        auto own = span;
+
+        if (played.playing)
+        {
+            own.notesOff = true;
+            played.playing = false;
+            ahead.stopFade = {};
+
+            if (played.ahead)
+                ahead.stopFade = { played.songSample, played.songSample + fadeLength };
+        }
+
+        if (played.ahead)
+        {
+            auto& fade = ahead.stopFade;
+            own.playsAudio = fade.sample < fade.end;
+            own.audioSample = fade.sample;
+            own.cut = { fade.end, fadeLength, true };
+            fade.sample = std::min (fade.end, fade.sample + span.numSamples);
+        }
+
+        playOwnSound (own, strip, state.buffer, takesEvents);
+    }
+
+    if (span.playing)
+        played = { true, false, span.playhead + span.numSamples };
+}
+
+bool Engine::needsSpanOfItsOwn (const Span& span, const Plan::Strip& strip) noexcept
+{
+    // Stopped since its devices last played as the song played; or after a stop that its sound made ahead played past,
+    // while its audio clips fade out from there, or the song's do from where it stopped.
+    const auto& ahead = strip.state->ahead;
+    return ! span.playing
+           && (ahead.played.playing || (ahead.played.ahead && (span.playsAudio || ahead.stopFade.sample < ahead.stopFade.end)));
+}
+
+bool Engine::readsMadeAlone (const Span& span, const Plan::Strip& strip) const noexcept
+{
+    // Only the audio thread moves what is made back or numbers it (AheadSound::setMadeTo()), and a worker writes no nearer
+    // than the ring's room past where the audio device reads: what is made of the stretch stays as it is read.
+    const auto& ahead = strip.state->ahead;
+
+    if (! strip.mayPlayAhead || span.flush || ahead.isToStartAgain() || ahead.getMadeUnder() != aheadNumber
+        || ahead.getMadeTo() < span.clock + span.numSamples)
+        return false;
+
+    for (const auto& live : span.live)
+        if (live.track == strip.id && live.event.sample >= span.offset && live.event.sample < span.offset + span.numSamples)
+            return false;
+
+    return true;
+}
+
+bool Engine::hearsModulatorPlayedAhead (const Span& span, const Plan::Strip& strip) noexcept
+{
+    // Played past the stretch's start, and what it played over the stretch not kept (ModulatorNode::holds()).
+    for (const auto source : span.plan->getModulatorsHeard (strip))
+        if (source >= 0 && (size_t) source < strip.modulators.size())
+            if (const auto& modulator = *strip.modulators[(size_t) source];
+                modulator.playedTo > span.clock && ! modulator.holds (span.points))
+                return true;
+
+    return false;
+}
+
+void Engine::playHeardModulators (const Span& span, const Plan::Strip& strip) noexcept
+{
+    // Those not played into the stretch (one played ahead is read as it kept them: hearsModulatorPlayedAhead()), each on
+    // the stretch's points, held there for its devices if they play the rest of it (playModulators()). Given no notes:
+    // a modulator new to the track hears its notes from where its devices play them.
+    const auto end = span.clock + span.numSamples;
+    const auto* curves = strip.modulatorCurves.get();
+
+    for (size_t i = 0; i < strip.modulators.size(); ++i)
+    {
+        auto& modulator = *strip.modulators[i];
+
+        if (modulator.playedTo > span.clock)
+            continue;
+
+        modulator.play (span.points, {}, controlPointSpacing / span.sampleRate,
+                        curves != nullptr && i < curves->size() ? (*curves)[i].get() : nullptr);
+        modulator.playedTo = modulator.heldTo = end;
+        modulator.keepPlayed();
+    }
+}
+
+Engine::Span Engine::skipInSpan (const Span& span, const Plan::Strip& strip, int samples) noexcept
+{
+    // Where the song is so many samples on, as playStrips() places a stretch, on control points of the strip's own; the
+    // notes sounding chased where the stretch started, not again.
+    const auto& plan = *span.plan;
+    auto rest = span;
+    rest.offset += samples;
+    rest.numSamples -= samples;
+    rest.clock += samples;
+    rest.gridSample += samples;
+    rest.chase = false;
+
+    if (rest.playsAudio)
+        rest.audioSample += samples;
+
+    if (span.playing)
+    {
+        rest.songSample += samples;
+        rest.playhead += samples;
+        rest.beat = plan.tempo.toBeats ((double) rest.songSample);
+        rest.tempo = plan.tempo.getTempoAt (rest.beat);
+        rest.timeSignature = plan.tempo.getTimeSignatureAt (rest.beat);
+        rest.bars = plan.tempo.getBarsAt (rest.beat);
+        rest.barStart = plan.tempo.getBarStart (rest.beat);
+        const auto endBeat = plan.tempo.toBeats ((double) (rest.playhead + rest.numSamples));
+        rest.beatsPerSample = (endBeat - rest.beat) / rest.numSamples;
+        rest.barsPerSample = (plan.tempo.getBarsAt (endBeat) - rest.bars) / rest.numSamples;
+    }
+
+    auto& points = strip.state->aheadPoints;
+    rest.points = std::span (points.data(), (size_t) findControlPoints (plan, rest.gridSample, rest.numSamples, rest.playing,
+                                                                        rest.songSample, rest.sampleRate, points));
+    return rest;
+}
+
+void Engine::addInputs (const Span& span, const Plan::Strip& strip, juce::AudioBuffer<float>& buffer) noexcept
+{
+    // What it adds up, each lined up with the others: strips after their faders, or before them (sends), at their sends'
+    // levels, which follow their automation as late as what they send comes in, and their tracks' modulators. Before its
+    // devices (a bus's, a return's), or, a track others play into, after its own sound, which waits for them first
+    // (Plan::Strip::inputsAt, ownSoundDelay): through the buffer's third and fourth channels, as a device's input waits for
+    // its sidechain (playDevice()).
+    const auto offset = span.offset, numSamples = span.numSamples;
+    float* channels[] = { buffer.getWritePointer (0, offset), buffer.getWritePointer (1, offset) };
+
+    // A track others play into, kept heard under a solo only as it carries theirs: its own sound cut (or heard again) here,
+    // ahead of what comes in, fading as a mute does (Channel::cutOwnSound()).
+    if (strip.inputsAt >= 0)
+        strip.state->getChannel().cutOwnSound (channels, 2, numSamples);
+
+    if (strip.ownSoundDelay != nullptr)
+    {
+        float* held[] = { buffer.getWritePointer (2, offset), buffer.getWritePointer (3, offset) };
+        const float* came[] = { held[0], held[1] };
+
+        for (int channel = 0; channel < 2; ++channel)
+        {
+            juce::FloatVectorOperations::copy (held[channel], channels[channel], numSamples);
+            juce::FloatVectorOperations::clear (channels[channel], numSamples);
+        }
+
+        const auto [startGain, endGain] = span.getPathGains (strip.ownSoundDelay.get(), { 1.0f, 1.0f });
+        strip.ownSoundDelay->addDelayed (came, channels, numSamples, startGain, endGain);
+    }
+
+    for (const auto& input : strip.inputs)
+        addSum (span, strip, input, channels);
 }
 
 void Engine::addSum (const Span& span, const Plan::Strip& strip, const Plan::Input& input, float* const* channels) noexcept
@@ -671,11 +988,11 @@ void Engine::addSum (const Span& span, const Plan::Strip& strip, const Plan::Inp
             automation.curve = input.levelCurve.get();
             automation.beatsPerSample = span.beatsPerSample;
             automation.sample = span.gridSample;
-            automation.beat = input.levelCurve != nullptr && transport.playing && input.latency > 0
-                                  ? plan.tempo.toBeats ((double) (transport.sample - input.latency))
+            automation.beat = input.levelCurve != nullptr && span.playing && input.latency > 0
+                                  ? plan.tempo.toBeats ((double) (span.playhead - input.latency))
                                   : span.beat;
-            automation.modulation = getFaderModulation (sender, input.levelModulation, state.sendModulation, &span, input.latency);
-            automation.easeSamples = (int) (SendLevel::easeSeconds * sampleRate);
+            automation.modulation = getFaderModulation (span, sender, input.levelModulation, state.sendModulation, true, input.latency);
+            automation.easeSamples = (int) (SendLevel::easeSeconds * span.sampleRate);
         }
 
         level = input.level->moveOn (automation, fits ? std::span (state.sendGains.data(), (size_t) numSamples) : std::span<float>());
@@ -686,42 +1003,45 @@ void Engine::addSum (const Span& span, const Plan::Strip& strip, const Plan::Inp
         .addDelayed (sides, channels, numSamples, startGain, endGain, level.followed ? state.sendGains.data() : nullptr);
 }
 
-void Engine::addInput (const Plan::Strip& strip, float* const* channels, int offset, int numSamples) noexcept
+void Engine::addInput (const Span& span, const Plan::Strip& strip, float* const* channels) noexcept
 {
     // The inputs it hears: one on both sides, or a pair.
     for (size_t side = 0; side < 2 && ! strip.inputChannels.empty(); ++side)
     {
         const auto channel = strip.inputChannels[std::min (side, strip.inputChannels.size() - 1)];
 
-        if (channel >= 0 && channel < numPartInputs && partInputs[(size_t) channel] != nullptr)
-            juce::FloatVectorOperations::add (channels[side], partInputs[(size_t) channel] + offset, numSamples);
+        if (channel >= 0 && channel < span.numInputs && span.inputs[(size_t) channel] != nullptr)
+            juce::FloatVectorOperations::add (channels[side], span.inputs[(size_t) channel] + span.offset, span.numSamples);
     }
 }
 
-void Engine::findControlPoints (const Plan& plan, std::int64_t gridSample, int numSamples) noexcept
+int Engine::findControlPoints (const Plan& plan, std::int64_t gridSample, int numSamples, bool playing, std::int64_t placeSample,
+                               double rate, std::span<ModulatorNode::Point> room) noexcept
 {
     // From the one at or before the block's start to the one at or after its end, each where the song is: while it plays,
     // on the song's samples; stopped, on time's, all at the playhead, or where the song stopped while that place is held
     // (numbered apart from the song's, so that none is taken for one given before).
     constexpr std::int64_t stoppedPoints = std::int64_t (1) << 52;
-    const auto stoppedAt = (double) getPlaceSample (plan);
+    const auto stoppedAt = (double) placeSample;
     const auto since = (int) (((gridSample % controlPointSpacing) + controlPointSpacing) % controlPointSpacing);
     const auto first = (gridSample - since) / controlPointSpacing;
-    numControlPoints = std::min ((int) controlPoints.size(), (since + numSamples + controlPointSpacing - 1) / controlPointSpacing + 1);
+    const auto count = std::min ((int) room.size(), (since + numSamples + controlPointSpacing - 1) / controlPointSpacing + 1);
 
-    for (int k = 0; k < numControlPoints; ++k)
+    for (int k = 0; k < count; ++k)
     {
-        auto& point = controlPoints[(size_t) k];
-        point.index = first + k + (transport.playing ? 0 : stoppedPoints);
+        auto& point = room[(size_t) k];
+        point.index = first + k + (playing ? 0 : stoppedPoints);
         point.sample = std::max (0, k * controlPointSpacing - since);
-        const auto songSample = transport.playing ? (double) (gridSample - since + k * controlPointSpacing) : stoppedAt;
+        const auto songSample = playing ? (double) (gridSample - since + k * controlPointSpacing) : stoppedAt;
         const auto beat = plan.tempo.toBeats (songSample);
-        point.place = { songSample / sampleRate, beat, plan.tempo.getTempoAt (beat), plan.tempo.getBarLength (beat),
+        point.place = { songSample / rate, beat, plan.tempo.getTempoAt (beat), plan.tempo.getBarLength (beat),
                         plan.tempo.getBarsAt (beat) };
     }
+
+    return count;
 }
 
-void Engine::playModulators (const Plan::Strip& strip) noexcept
+void Engine::playModulators (const Span& span, const Plan::Strip& strip) noexcept
 {
     // Its modulators, on the block's control points, each after the notes its instrument starts before the point.
     if (strip.modulators.empty())
@@ -735,33 +1055,48 @@ void Engine::playModulators (const Plan::Strip& strip) noexcept
             event.type == devices::NoteEvent::Type::noteOn || event.type == devices::NoteEvent::Type::portamentoOn)
             state.noteStarts.push_back ({ event.sample, event.number, juce::roundToInt (event.value * 127.0f) });
 
-    const std::span<const ModulatorNode::Point> points (controlPoints.data(), (size_t) numControlPoints);
-
-    // A macro's automation too (Plan::Strip::modulatorCurves, one for each, or none).
+    // A macro's automation too (Plan::Strip::modulatorCurves, one for each, or none). Not one played for the whole stretch
+    // already, as the rest of a stretch whose start was made ahead plays (playHeardModulators()). A track whose sound may
+    // be made ahead keeps, for each, the clock it played to and the values it played (ModulatorNode::keepPlayed()); one
+    // without a ring, nothing.
     const auto* curves = strip.modulatorCurves.get();
+    const auto end = span.clock + span.numSamples;
+    const auto keeps = state.ahead.isPrepared();
 
     for (size_t i = 0; i < strip.modulators.size(); ++i)
-        strip.modulators[i]->play (points, state.noteStarts, controlPointSpacing / sampleRate,
-                                   curves != nullptr && i < curves->size() ? (*curves)[i].get() : nullptr);
+    {
+        auto& modulator = *strip.modulators[i];
+
+        if (modulator.heldTo >= end)
+            continue;
+
+        modulator.play (span.points, state.noteStarts, controlPointSpacing / span.sampleRate,
+                        curves != nullptr && i < curves->size() ? (*curves)[i].get() : nullptr);
+
+        if (keeps)
+        {
+            modulator.playedTo = end;
+            modulator.keepPlayed();
+        }
+    }
 }
 
-std::span<const float> Engine::getFaderModulation (const Plan::Strip& strip, const std::vector<Plan::Route>& routes,
-                                                   std::vector<float>& offsets, const Span* span, int latency) noexcept
+std::span<const float> Engine::getFaderModulation (const Span& span, const Plan::Strip& strip, const std::vector<Plan::Route>& routes,
+                                                   std::vector<float>& offsets, bool late, int latency) noexcept
 {
     // Each modulator's value by its amount, added up on each of the block's control points; an automated macro's curve read
     // where what it turns reads its own automation (playStrip()'s getAutomationBeat(), a chain's beat in playContainer()).
     if (routes.empty())
         return {};
 
-    const auto count = std::min ((size_t) numControlPoints, offsets.size());
+    const auto count = std::min (span.points.size(), offsets.size());
     std::fill_n (offsets.begin(), count, 0.0f);
-    const std::span<const ModulatorNode::Point> points (controlPoints.data(), (size_t) numControlPoints);
     const auto* curves = strip.modulatorCurves.get();
     ModulatorNode::Reading reading;
 
-    if (curves != nullptr && span != nullptr && transport.playing)
-        reading = { latency > 0 ? span->plan->tempo.toBeats ((double) (transport.sample - latency)) : span->beat, span->beatsPerSample,
-                    span->gridSample };
+    if (curves != nullptr && late && span.playing)
+        reading = { latency > 0 ? span.plan->tempo.toBeats ((double) (span.playhead - latency)) : span.beat, span.beatsPerSample,
+                    span.gridSample };
 
     for (const auto& route : routes)
     {
@@ -770,22 +1105,24 @@ std::span<const float> Engine::getFaderModulation (const Plan::Strip& strip, con
         if (! modulator.isOn())
             continue;
 
-        const auto values = modulator.getValues();
+        const auto values = modulator.getValues (span.points);
         const auto* curve = curves != nullptr && (size_t) route.source < curves->size() ? (*curves)[(size_t) route.source].get() : nullptr;
 
         for (size_t k = 0; k < count && k < values.size(); ++k)
-            offsets[k] += route.amount * (curve != nullptr ? modulator.getValueLate (curve, points, reading, k) : values[k]);
+            offsets[k] += route.amount * (curve != nullptr ? modulator.getValueLate (curve, span.points, reading, k) : values[k]);
     }
 
     return { offsets.data(), count };
 }
 
-void Engine::addNotes (const Plan::Strip& strip, const Plan& plan, int numSamples) noexcept
+void Engine::addNotes (const Span& span, const Plan::Strip& strip) noexcept
 {
     using Type = devices::NoteEvent::Type;
     auto& state = *strip.state;
+    const auto& plan = *span.plan;
+    const auto numSamples = span.numSamples;
 
-    if (transport.notesOff)
+    if (span.notesOff)
     {
         state.addEvent ({ Type::allNotesOff, 0, 0, 0.0f });
         state.sounding.reset();
@@ -793,7 +1130,7 @@ void Engine::addNotes (const Plan::Strip& strip, const Plan& plan, int numSample
 
     const auto* notes = strip.notes.get();
 
-    if (! transport.playing)
+    if (! span.playing)
         return;
 
     // A note sounding, by its key there (channel x 128 + pitch), ends at a sample.
@@ -816,7 +1153,7 @@ void Engine::addNotes (const Plan::Strip& strip, const Plan& plan, int numSample
         return;
     }
 
-    const auto from = (double) transport.sample;
+    const auto from = (double) span.playhead;
     const auto fromBeat = plan.tempo.toBeats (from);
 
     // As far as the stretch goes, and where it ends at the loop's end, no further than the loop's end in beats: the loop's
@@ -824,7 +1161,7 @@ void Engine::addNotes (const Plan::Strip& strip, const Plan& plan, int numSample
     // next bar's, which the loop never plays.
     auto toBeat = plan.tempo.toBeats (from + numSamples);
 
-    if (endsAtLoop && plan.loop.has_value())
+    if (span.endsAtLoop && plan.loop.has_value())
         toBeat = std::min (toBeat, plan.loop->end);
 
     // The notes sounding here: those that started before it and end after its first sample. A note that ends where the
@@ -855,7 +1192,7 @@ void Engine::addNotes (const Plan::Strip& strip, const Plan& plan, int numSample
         state.mustChase = true;
     }
 
-    if (transport.chase || state.mustChase)
+    if (span.chase || state.mustChase)
     {
         state.nextEvent = notes->findEvent (fromBeat);
 
@@ -872,7 +1209,7 @@ void Engine::addNotes (const Plan::Strip& strip, const Plan& plan, int numSample
         // program change, nothing, so that the instrument keeps the program it has. Not where the song changed as it played
         // (a new sequence): its controllers are as they were. A search through its changes for each one the track changes,
         // nothing allocated.
-        const auto chasesControls = transport.chase;
+        const auto chasesControls = span.chase;
 
         if (chasesControls)
         {
@@ -948,11 +1285,11 @@ void Engine::addNotes (const Plan::Strip& strip, const Plan& plan, int numSample
     for (; state.nextEvent < events.size() && events[state.nextEvent].beat < toBeat; ++state.nextEvent)
     {
         const auto& event = events[state.nextEvent];
-        const auto at = std::llround (plan.tempo.toSamples (event.beat)) - transport.sample;
+        const auto at = std::llround (plan.tempo.toSamples (event.beat)) - span.playhead;
 
         // Its beat is in this stretch's last half sample, and its sample, the nearest, the next stretch's first: the next
         // plays it there, so that it is on the same sample wherever a block ends. At the loop's end there is no next.
-        if (at >= numSamples && ! endsAtLoop)
+        if (at >= numSamples && ! span.endsAtLoop)
             break;
 
         const auto sample = (int) std::clamp<std::int64_t> (at, 0, numSamples - 1);
@@ -960,7 +1297,7 @@ void Engine::addNotes (const Plan::Strip& strip, const Plan& plan, int numSample
         // A slide's length, in beats in the sequence, as the instrument takes it: in seconds at the song's tempo.
         const auto value =
             event.type == Type::slide
-                ? (float) ((plan.tempo.toSamples (event.beat + (double) event.value) - plan.tempo.toSamples (event.beat)) / sampleRate)
+                ? (float) ((plan.tempo.toSamples (event.beat + (double) event.value) - plan.tempo.toSamples (event.beat)) / span.sampleRate)
                 : event.value;
         state.addEvent ({ event.type, sample, event.number, value, event.channel });
 
@@ -971,7 +1308,7 @@ void Engine::addNotes (const Plan::Strip& strip, const Plan& plan, int numSample
     }
 
     // The loop's end: what sounds ends on its last sample (a track with nothing sounding has none to look for).
-    if (endsAtLoop && state.sounding.any())
+    if (span.endsAtLoop && state.sounding.any())
     {
         for (size_t key = 0; key < state.sounding.size(); ++key)
             if (state.sounding[key])

@@ -29,7 +29,7 @@ between them, which compiles the song into what plays. The layers and where the 
 | The song as immutable values, an area for each part, in one undo history | Built | Roadmap step S5.20: `src/model/base/internal/SongValues.h`; the song holds no `juce::ValueTree`, and a file's tree is its form alone |
 | Other stretch modes (slices at the hits, re-pitch) | Planned | No roadmap step |
 | Tracks pre-rendered in the background | Planned | After v1; no roadmap step |
-| Render-ahead: tracks nobody plays or touches played a little ahead on the worker threads | Planned | Roadmap step S7.11 ([Render-ahead](#render-ahead)) |
+| Render-ahead: tracks nobody plays or touches played a little ahead on the worker threads | Built in part, off | Roadmap step S7.11 ([Render-ahead](#render-ahead)): the engine side (part A) built; the setting and the tracks that play live by themselves (part B) planned |
 
 ## The song
 
@@ -317,7 +317,10 @@ song renders, the render has the song's plug-ins and playback stops.
 
 ### Render-ahead
 
-Planned (roadmap step S7.11; the owner, 2026-12-08). Not built yet; this is the design.
+Roadmap step S7.11 (the owner, 2026-12-08). Part A, the engine side, is built (2026-12-09:
+`src/engine/core/EngineAhead.cpp`, `RenderAhead.h`, `src/engine/nodes/AheadSound.h`; `tests/RenderAheadTests.cpp`)
+and off: nothing turns it on until part B's setting, with what plays live by itself. Below, the design, then how part
+A builds it.
 
 - **What plays ahead.** The devices of a track that nobody is playing, recording, monitoring or touching play ahead
   of the audio device: on the worker threads, between the audio device's blocks, in bigger blocks than the device's
@@ -352,6 +355,44 @@ Planned (roadmap step S7.11; the owner, 2026-12-08). Not built yet; this is the 
 - **One switch.** Settings' Render Ahead, on by default; off, every track plays in the audio device's block, as it
   does now, for the stage, where every knob must answer at once. It has no levels: Phazite sets the lead.
 - **Renders don't render ahead:** they play as fast as they can already.
+
+As part A builds it:
+
+- **Off costs nothing.** A render's engine (an export, a freeze, a clip's render, the golden renders) never turns it
+  on. Off, no track has a ring, the plans are made for the audio device's blocks as before, and the audio device's
+  block takes no claim and writes nothing for the workers per track or per stretch (a track's modulators keep neither
+  the clock they played to nor their values): it plays as it did before render-ahead. Turned on, the tracks that may
+  play ahead get their rings. Turned off again, each track plays out what was made, then plays as a track without a
+  ring, taking no claim, and its ring is let go of with the next plan or as the engine is prepared: off is the same
+  whether it was on before or not.
+- **The lead.** The workers keep each track's sound made to the lead (2048 samples at 48 kHz, about 43 ms) and up to
+  an ahead block more (512 samples), made in pieces as long as the audio device's longest block.
+- **The audio device's block never waits for a worker when what it needs is made:** a stretch made whole, with
+  nothing played live into the track in it, is read without the track's claim. Where it must play the track itself
+  while a worker plays it, it asks for the claim and the worker lets go after its piece: the wait is no longer than the
+  track takes to play such a block, and a plug-in in its helper that hangs is waited for no longer than its deadline
+  for one, as with render-ahead off. A new plan doesn't wait for the workers either: they are offered nothing for
+  about two of the audio device's blocks while those that read the plan before leave, which is kept for them meanwhile.
+- **Which edits start a track again** (its devices from silence where the audio device's next block plays it, what was
+  made fading out over 3 ms, but at a start or a jump, which fade every track themselves): a start, a jump, the loop
+  moved before the playhead (all tracks); a tempo map or a loop that changes where the song goes over what was made (all
+  tracks, crossfaded over the 3 ms: the master's fade would dip the tracks that play live too); a plan switch that fades
+  out or lines up a track's own paths anew (a chain of its container removed, a chain's delay of another length, a
+  device's latency changed while playing: that track alone); a plan that gives a track what it takes in (a sidechain,
+  the tracks that play into it, an input, a pad's track), or makes it read a modulator played ahead whose values over
+  the stretch it no longer holds (that track alone). Every other edit plays out what was made: a track deleted, a send
+  removed, a track moved to another bus change no bit of the others, their containers' chains included (every chain of
+  a live plan has a delay, which a plan that moves none of them keeps); and a track that stops playing ahead (an LFO
+  put on its fader, a new one or its own that was played ahead) plays out what was made, then its devices, with no
+  seam. Its fader reads what a modulator played ahead kept of the points it played, as far ahead as the ring holds;
+  where the loop went round within them, the values played at the same place in the round after, which differ only
+  for a modulator that runs free. A device restarted (another rate or block size) drops what was made, fading nothing.
+
+- **What the design accepts until part B.** Notes played live into a track that plays ahead, and values set by hand
+  on its devices, come up to the lead plus an ahead block late (about 53 ms at 48 kHz); part B plays such a track
+  live. A modulator that runs free (not with the transport) is ahead after Play, a jump or a start again by as much as
+  was made, as it would be after any jump. A modulator new to a track whose sound was made hears its notes from where
+  its devices play them.
 
 ## Devices
 
@@ -450,8 +491,8 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
 
 - Other stretch modes, such as slicing drums at their hits or re-pitching: Planned.
 - Tracks that aren't being edited pre-rendered in the background: Planned, after v1.
-- Render-ahead, the devices of the tracks nobody plays or touches played a little ahead: Planned, roadmap step
-  S7.11 ([Render-ahead](#render-ahead)).
+- Render-ahead's setting, and the tracks that play live by themselves (part B): Planned, roadmap step S7.11
+  ([Render-ahead](#render-ahead)); the engine side (part A) is built, and off until then.
 - A scheduler that takes a strip's task only once what it takes in is done (a graph of tasks, a list of the ready
   ones): Declined for now. Built and measured on 2026-12-08, it was 4 to 12 % slower on the song of 100 tracks than
   strips taken in the plan's order ([performance.md](../performance.md)).

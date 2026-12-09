@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace phazite::engine
@@ -207,6 +208,25 @@ struct Plan
         // Whether its instrument is handed its blocks early (devices::DeviceTraits::startsEarly, without a sidechain), its
         // notes and modulators taken first: the engine's, as it is given the plan.
         bool startsEarly = false;
+
+        // Whether it is a track that holds clips (not a folder, a bus, a return or the master).
+        bool holdsClips = false;
+
+        // Whether its devices may play ahead of the audio device (render-ahead, Engine.h): the engine's, as it is given the
+        // plan (Engine::findWhatPlaysAhead()). A track that holds clips whose own sound needs nothing played in the audio
+        // device's block: it takes nothing in from another strip (no inputs, no device with a sidechain or held back for one),
+        // hears none of the audio device's inputs, plays no device's part into an output of its own (a drum sampler's pads on
+        // tracks of their own), has no modulator that listens to its sound (an envelope follower), and its modulators move
+        // neither its fader, its pan nor its sends' levels (which its channel and the strips it sends to read as played).
+        bool mayPlayAhead = false;
+
+        // The engine's too: whether its own sound is its alone, a track that holds clips and takes nothing in (as for
+        // mayPlayAhead), so that what was made of it ahead under a plan before is still what it plays in this one, where it
+        // may not play ahead (a modulator on its fader added); and the places among its modulators of those that its fader,
+        // its pan or its sends' levels read as they are played (which a stretch whose sound was made plays here), from so far
+        // among the plan's (getModulatorsHeard()).
+        bool playsAlone = false;
+        int heardFrom = 0, heardCount = 0;
     };
 
     // In the order they play, by depth: first those that take nothing in, then those that take in only those (the strips
@@ -217,6 +237,19 @@ struct Plan
 
     // The strips whose instruments are handed their blocks early, in their order: the engine's, as it is given the plan.
     std::vector<int> earlyStrips;
+
+    // The places among their strips' modulators of those that the strips' faders, pans and sends' levels read, one strip
+    // after another (Strip::heardFrom): the engine's, as it is given the plan, and none where none is read. Kept here, not in
+    // each strip, so that a plan's strips cost nothing more to make or move.
+    std::shared_ptr<const std::vector<int>> modulatorsHeard;
+
+    std::span<const int> getModulatorsHeard (const Strip& strip) const noexcept
+    {
+        if (modulatorsHeard == nullptr || strip.heardCount == 0)
+            return {};
+
+        return std::span (*modulatorsHeard).subspan ((size_t) strip.heardFrom, (size_t) strip.heardCount);
+    }
 
     // A version's bounce heard against the song, after the master (Comparison.h): its whole file from the version's start,
     // where each of the song's beats is in it (the version's tempo map, at the plan's rate), and which of the two is heard.

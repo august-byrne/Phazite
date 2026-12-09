@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ModulatorNode.h"
 #include "engine/automation/Curve.h"
+#include "engine/nodes/AheadSound.h"
 
 #include <algorithm>
 #include <cmath>
@@ -63,6 +64,9 @@ void ModulatorNode::prepare (double rate, int maximumBlockSize, std::uint32_t se
     sampleRate = rate;
     values.assign ((size_t) (maximumBlockSize / controlPointSpacing + 3), 0.0f);
     numValues = 0;
+    pastRoom = (std::int64_t) (AheadSound::getRoom (rate, maximumBlockSize) / controlPointSpacing) + 2 * (std::int64_t) values.size();
+    past.assign ((size_t) (2 * pastRoom), 0.0f);
+    pastFrom = pastTo = 0;
     lastIndex = noPoint;
     macroStarted = false;
     sinceHistory = 0.0;
@@ -108,6 +112,8 @@ void ModulatorNode::play (std::span<const Point> points, std::span<const NoteSta
 
     if (numValues == 0)
         return;
+
+    firstIndex = points.front().index;
 
     if (modulator.has_value())
     {
@@ -186,10 +192,16 @@ void ModulatorNode::play (std::span<const Point> points, std::span<const NoteSta
 float ModulatorNode::getValueLate (const Curve* automation, std::span<const Point> points, const Reading& reading,
                                    size_t point) const noexcept
 {
-    const auto index = std::min (point, (size_t) std::max (0, numValues - 1));
+    // The reader's point, and its value among those played (getValues()).
+    const auto played = getValues (points);
+
+    if (played.empty())
+        return values.empty() ? 0.0f : values.front();
+
+    const auto index = std::min (point, played.size() - 1);
 
     if (automation == nullptr || ! playedAutomation || reading.beatsPerSample <= 0.0 || index >= points.size())
-        return values[index];
+        return played[index];
 
     // The point's samples from the block's start (while the song plays, the grid's point numbers its samples; the first
     // can be before the block), by the same sum as the target's own curve.
@@ -200,13 +212,50 @@ float ModulatorNode::getValueLate (const Curve* automation, std::span<const Poin
 std::span<const float> ModulatorNode::getValuesLate (const Curve* automation, std::span<const Point> points, const Reading& reading,
                                                      std::span<float> room) const noexcept
 {
-    if (automation == nullptr || ! playedAutomation || reading.beatsPerSample <= 0.0 || room.size() < (size_t) numValues)
-        return getValues();
+    const auto played = getValues (points);
 
-    for (size_t i = 0; i < (size_t) numValues; ++i)
+    if (automation == nullptr || ! playedAutomation || reading.beatsPerSample <= 0.0 || room.size() < played.size())
+        return played;
+
+    for (size_t i = 0; i < played.size(); ++i)
         room[i] = getValueLate (automation, points, reading, i);
 
-    return room.first ((size_t) numValues);
+    return room.first (played.size());
+}
+
+size_t ModulatorNode::getOffset (std::span<const Point> points) const noexcept
+{
+    if (points.empty() || numValues == 0)
+        return 0;
+
+    return (size_t) std::clamp<std::int64_t> (points.front().index - firstIndex, 0, numValues - 1);
+}
+
+void ModulatorNode::keepPlayed() noexcept
+{
+    if (pastRoom <= 0 || numValues == 0)
+        return;
+
+    // Going on from those kept where its points start among them or right after them; else starting them anew (a jump,
+    // the song started or stopped).
+    if (firstIndex < pastFrom || firstIndex > pastTo)
+        pastFrom = firstIndex;
+
+    for (int i = 0; i < numValues; ++i)
+    {
+        const auto slot = getPastSlot (firstIndex + i);
+        past[slot] = past[slot + (size_t) pastRoom] = values[(size_t) i];
+    }
+
+    pastTo = firstIndex + numValues;
+    pastFrom = std::max (pastFrom, pastTo - pastRoom);
+}
+
+bool ModulatorNode::holds (std::span<const Point> points) const noexcept
+{
+    // Kept as it last played, and the points one after another among those kept.
+    return ! points.empty() && pastRoom > 0 && numValues > 0 && pastTo == firstIndex + numValues && points.front().index >= pastFrom
+           && points.back().index < pastTo && points.back().index - points.front().index + 1 == (std::int64_t) points.size();
 }
 
 std::vector<float> ModulatorNode::getHistory (double seconds) const

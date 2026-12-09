@@ -21,6 +21,7 @@
 #include "PlanSwitch.h"
 #include "PlayheadClock.h"
 #include "Recording.h"
+#include "RenderAhead.h"
 #include "Workers.h"
 #include "engine/nodes/LoudnessMeter.h"
 #include "engine/transport/Metronome.h"
@@ -211,6 +212,24 @@ public:
     // compensation), which a render plays ahead of so that its sound starts on time.
     static int getOutputLatency (const Plan&) noexcept;
 
+    // Render-ahead (docs/design/engine.md): the devices of the tracks that may play ahead (Plan::Strip::mayPlayAhead) are
+    // played ahead of the audio device by the workers, between its blocks, in ahead blocks, keeping each such track's sound
+    // after its devices the lead ahead of the playhead, and up to an ahead block more (AheadSound.h); the audio device's
+    // block reads it where the playhead is and plays the rest as it would. Ahead, the song plays on as the audio thread
+    // predicts it (Prediction, RenderAhead.h): where what it plays leaves that (a start, a jump, the loop moved before the
+    // playhead, a tempo map or a loop that changes what is made), what was made from there is dropped and the track plays
+    // its devices again from silence there, crossfaded from what was made; so too a track whose own paths a new plan fades
+    // out or lines up anew (a container's chains), or that the new plan gives what it takes in. A stop or a new plan plays
+    // out what was made, a track that doesn't play ahead in it too. Message thread; off unless set (a render's engine never
+    // plays ahead): off, no track has a ring (StripState::prepareAhead()) or pays for one, and what was made plays out.
+    void setRenderAhead (bool shouldPlayAhead);
+    bool isRenderingAhead() const noexcept { return renderAhead.load(); }
+
+    // For tests, on the thread that calls process() and between its blocks, with render-ahead on: a track's devices played
+    // ahead as a worker plays them, by so many samples at most (as far as its ring has room, and as the prediction lets
+    // them); how many were.
+    int playAheadForTest (std::int64_t track, int numSamples) noexcept;
+
 private:
     double sampleRate = 44100.0;
     int maximumBlockSize = 512;
@@ -361,6 +380,7 @@ private:
         int offset = 0, numSamples = 0;
         double beat = 0.0, tempo = 120.0, beatsPerSample = 0.0;
         double bars = 0.0, barsPerSample = 0.0, barStart = 0.0;
+        std::int64_t clock = 0; // the engine's clock at its first sample
         std::int64_t songSample = 0, gridSample = 0;
         TempoMap::TimeSignature timeSignature {};
         std::uint64_t pass = 0;
@@ -374,6 +394,24 @@ private:
 
         // While paths leave (PlanSwitch.h): which, and how each path's gains for the stretch fade out if it leaves.
         PlanSwitch::Leaving leaving {};
+
+        // What else a strip reads as it plays the stretch, of the transport and of the engine: everything, so that a strip's
+        // own sound (playOwnSound()) plays from its span alone, whenever and on whichever thread it is played. Whether the
+        // song plays, and where the playhead is in samples (what a device's latency and the audio clips' readiness count
+        // from); whether every track's notes stop, those sounding start (and the controllers are chased), and the stretch
+        // ends at the loop's end; whether it plays as a render does; the audio clips made ready as the song plays on (not
+        // while a jump fades out), and where else they play from next; the control points; what is played live into the
+        // tracks in it; the audio device's inputs; the engine's rate.
+        bool playing = false;
+        std::int64_t playhead = 0;
+        bool notesOff = false, chase = false, endsAtLoop = false;
+        bool isRendering = false, preparesPlaying = false;
+        std::span<const std::int64_t> expectedPlaces {};
+        std::span<const ModulatorNode::Point> points {};
+        std::span<const LiveInput::Event> live {};
+        const float* const* inputs = nullptr;
+        int numInputs = 0;
+        double sampleRate = 44100.0;
 
         std::pair<float, float> getPathGains (Delay* delay, std::pair<float, float> gains) const noexcept
         {
@@ -389,7 +427,13 @@ private:
     void takeEvents (const Span&, const Plan::Strip&) noexcept; // its instrument's notes and live notes, then its modulators
     static void flushStrip (const Plan::Strip&) noexcept;       // its devices reset, and the delays that line it up
     static void resetContainers (const Plan::Strip&) noexcept;  // nothing its containers kept, nor their chains
-    DeviceRunner::Block getDeviceBlock (const Span&, const Plan::Strip&, size_t device) noexcept; // without its notes
+    static DeviceRunner::Block getDeviceBlock (const Span&, const Plan::Strip&, size_t device) noexcept; // without its notes
+
+    // A strip's own sound in a stretch, into a buffer from the span's offset: its events and modulators (unless they were
+    // taken as its instrument was handed its block early), its audio clips, its devices and containers, what it adds up and
+    // hears where it comes in, and its audio clips made ready for where they play next. Everything it reads is its span's.
+    void playOwnSound (const Span&, const Plan::Strip&, juce::AudioBuffer<float>&, bool takesEvents) noexcept;
+    void addInputs (const Span&, const Plan::Strip&, juce::AudioBuffer<float>&) noexcept; // where they come in among its devices
 
     // A strip's device played in a buffer (its strip's or its chain's), given its notes (an instrument's); and a container's
     // chains, side by side, each on its part of what the strip's buffer holds, added up into it. Whether a strip's first
@@ -398,25 +442,28 @@ private:
                      std::span<devices::NoteEvent> notes) noexcept;
     void playContainer (const Span&, const Plan::Strip&, const Plan::Container&, float* const* channels) noexcept;
     static bool hasInstrumentContainer (const Plan::Strip&) noexcept;
-    void addInput (const Plan::Strip&, float* const* channels, int offset, int numSamples) noexcept;
+    static void addInput (const Span&, const Plan::Strip&, float* const* channels) noexcept;
     void addSum (const Span&, const Plan::Strip&, const Plan::Input&, float* const* channels) noexcept; // one it adds up
-    void addNotes (const Plan::Strip&, const Plan&, int numSamples) noexcept;
+    static void addNotes (const Span&, const Plan::Strip&) noexcept;
 
     // The control points of a stretch of a block that modulators play on (ModulatorNode.h), the samples counted since the
     // engine started (its clock) numbering them while the song is stopped; each strip's modulators on them, and what they
     // move its fader by on each.
     std::vector<ModulatorNode::Point> controlPoints;
-    int numControlPoints = 0;
     std::int64_t clock = 0;
     int partStart = 0;   // where the part of the block played starts in it (a block longer than a plan takes plays in parts)
     Delay noDelay { 0 }; // joins what needs no delay, at a gain
     LoudnessMeter loudness;
-    void findControlPoints (const Plan&, std::int64_t gridSample, int numSamples) noexcept;
-    void playModulators (const Plan::Strip&) noexcept;
+
+    // From the one at or before a stretch's first sample on its grid (the song's while it plays, time's while it is stopped)
+    // to the one at or after its end, into the room given: how many. Stopped, each is where the song is (placeSample).
+    static int findControlPoints (const Plan&, std::int64_t gridSample, int numSamples, bool playing, std::int64_t placeSample,
+                                  double sampleRate, std::span<ModulatorNode::Point> room) noexcept;
+    static void playModulators (const Span&, const Plan::Strip&) noexcept;
     // A fader's, a send's or a chain's, in a span: an automated macro read where what it turns reads its own automation, so
-    // many samples late (ModulatorNode::Reading), as a device's is (getDeviceBlock()); without a span, its values as played.
-    std::span<const float> getFaderModulation (const Plan::Strip&, const std::vector<Plan::Route>&, std::vector<float>& offsets,
-                                               const Span* span = nullptr, int latency = 0) noexcept;
+    // many samples late (ModulatorNode::Reading), as a device's is (getDeviceBlock()); or (late false) its values as played.
+    static std::span<const float> getFaderModulation (const Span&, const Plan::Strip&, const std::vector<Plan::Route>&,
+                                                      std::vector<float>& offsets, bool late, int latency = 0) noexcept;
     bool endsAtLoop = false; // the stretch played ends at the loop's end
 
     // What is played live into tracks' instruments (LiveInput.h): from any thread, taken into each part at its sample.
@@ -443,6 +490,63 @@ private:
     void publishPlayhead (double beat, double beatsPerSecond, double startMilliseconds, double lengthMilliseconds, std::uint32_t round,
                           bool wentRound) noexcept;
     std::uint32_t loopRounds = 0; // the audio thread's: the times the playhead went round the loop, where it did
+
+    // Render-ahead (setRenderAhead()). The switch; the song's future as the audio thread predicts it, published at the end
+    // of each part it plays with a plan while the switch is on, and whether the workers may read it (not while the message
+    // thread lets go of what it names: stopAheadWork()); who reads it (a plan, or an audio file's chunk, is let go of only
+    // once none can read it: AheadReaders); the engine's clock after the audio device's last block, which nothing made
+    // ahead may be read before. The audio thread's: the number of its prediction, raised where what it plays leaves it
+    // (partFromPrediction()), and the first since the engine was last prepared (what was made before is never heard); the
+    // plan it offers the workers (none while the switch is off), and while it waits to offer another (until those that may
+    // have read the one before have left, two rounds of the readers on from the round it stopped offering it in, the
+    // workers are offered none: the plan before is kept for them meanwhile, Handover::keepForReaders()).
+    std::atomic<bool> renderAhead { false };
+    Published<Prediction> prediction;
+    std::atomic<bool> aheadAllowed { false };
+    AheadReaders aheadReaders;
+    std::atomic<std::int64_t> aheadPlayhead { 0 };
+    std::uint32_t aheadNumber = 1, numberSincePrepared = 1;
+    const Plan* predictedPlan = nullptr;
+    bool offerWaits = false;
+    std::uint32_t offerWaitsFrom = 0;
+    bool switchKept = false; // whether the plan switch kept the plan played in the last part (PlanSwitch::isKeeping())
+
+    // Plan::Strip::mayPlayAhead and playsAlone, and the rings of those that may play ahead if the switch is on.
+    static void findWhatPlaysAhead (Plan&, int maximumBlockSize, bool prepareRings);
+    void stopAheadWork() noexcept;                        // message thread: until no worker reads what was handed them
+    void partFromPrediction() noexcept { ++aheadNumber; } // sound made ahead from here on is not heard
+    void publishPrediction (const Plan*, std::int64_t at) noexcept;
+    bool changesWhatIsMade (const Plan& played, const Plan& next) const noexcept; // the tempo map, the loop over what is made
+    static bool playAheadWork (void* engine) noexcept;                            // a worker between jobs (Workers::IdleTask)
+    bool playAhead() noexcept;                                                    // one ahead block of the track with the shortest lead
+    // Its claim's holder: how many it made; a worker's, between jobs, stopped for one given (Workers::getGeneration()).
+    int playAheadOf (const Prediction&, const Plan::Strip&, int most, bool givesWayToJobs = false) noexcept;
+    Span makeAheadSpan (const Prediction&, const Plan::Strip&, std::int64_t at, int most) noexcept;
+
+    // As a plan switch starts to keep the plan played (PlanSwitch.h): the tracks that play ahead whose own paths it fades
+    // out or lines up anew (a container's chain gone, a chain's delay of another length, a device's latency changed),
+    // started again where the audio device's next block of each plays (AheadSound::startAgain()); the others play on.
+    static void startAgainWhereRealigned (const Plan& played, const Plan* given) noexcept;
+
+    // The audio device's block of a track whose sound may be made ahead (its state has a ring): what is made read, and
+    // what isn't played as playOwnSound() plays it, from where its devices are; started again where what was made is
+    // dropped; after a stop, its notes ended and its audio clips faded out where its sound made ahead ends.
+    void playOwnSoundOrAhead (const Span&, const Plan::Strip&, bool handedEarly) noexcept;
+    void playOwnSoundLive (const Span&, const Plan::Strip&, bool takesEvents) noexcept; // from where its devices are
+    static bool needsSpanOfItsOwn (const Span&, const Plan::Strip&) noexcept;
+    static Span skipInSpan (const Span&, const Plan::Strip&, int samples) noexcept; // the rest of it, after so many samples
+    static void flushOwnSound (const Plan::Strip&) noexcept;                        // its devices and containers, and the delays among them
+
+    // Whether the whole stretch of a track that plays ahead was made under the prediction played, for nothing played live
+    // into it: then read without its claim, as no worker writes where the audio device reads, nor anyone else what tells it.
+    bool readsMadeAlone (const Span&, const Plan::Strip&) const noexcept;
+
+    // A track that doesn't play ahead in this plan, whose sound was made: whether a modulator its fader, its pan or its
+    // sends read was played ahead into the stretch and didn't keep its values there (ModulatorNode::holds(): the track then
+    // starts again; one that kept them is read as it played them); and those that weren't played for the stretch, as they
+    // would be with its devices (but given no notes), held for its devices.
+    static bool hearsModulatorPlayedAhead (const Span&, const Plan::Strip&) noexcept;
+    static void playHeardModulators (const Span&, const Plan::Strip&) noexcept;
 
     Engine (const Engine&) = delete;
     Engine& operator= (const Engine&) = delete;

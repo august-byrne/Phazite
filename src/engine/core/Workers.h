@@ -42,6 +42,20 @@ public:
     // done. Real-time safe.
     void run (int numTasks, Task, void* context) noexcept;
 
+    // What a live worker does between jobs (never a render's): it calls the task again for as long as it says it did
+    // something, looking for the next job first each time, which always comes first; and once it says it did nothing,
+    // spins for the next job and sleeps as it would. Message thread, or nullptr for none, while no worker runs: before they
+    // start, or once they are stopped (setNumThreads (1)), as a worker reads the task and its context one after the other.
+    using IdleTask = bool (*) (void* context) noexcept;
+    void setIdleWork (IdleTask, void* context) noexcept;
+
+    // Audio thread: the workers woken, as a job does, for their idle work. Real-time safe.
+    void wake() noexcept;
+
+    // Any thread: a count that moves on as each job is given and as the workers are woken, which idle work that sees it
+    // move on stops for, to look for the job first. Real-time safe.
+    std::uint32_t getGeneration() const noexcept { return generation.load (std::memory_order_acquire); }
+
 private:
     class Worker;
     std::vector<std::unique_ptr<Worker>> threads;
@@ -58,6 +72,8 @@ private:
     std::atomic<std::uint64_t> next { 0 };
     std::atomic<std::uint32_t> generation { 0 };
     std::atomic<bool> quitting { false };
+    std::atomic<IdleTask> idleTask { nullptr };
+    std::atomic<void*> idleContext { nullptr };
     static_assert (std::atomic<std::uint64_t>::is_always_lock_free);
 
     void takeTasks() noexcept;

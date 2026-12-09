@@ -275,6 +275,7 @@ target_sources(phazite_core PRIVATE
     src/engine/automation/Curve.cpp
     src/engine/automation/Curve.h
     src/engine/core/Engine.cpp
+    src/engine/core/EngineAhead.cpp
     src/engine/core/Engine.h
     src/engine/core/EnginePlayhead.cpp
     src/engine/core/EngineStrips.cpp
@@ -291,12 +292,15 @@ target_sources(phazite_core PRIVATE
     src/engine/core/PlayheadClock.h
     src/engine/core/Recording.cpp
     src/engine/core/Recording.h
+    src/engine/core/RenderAhead.h
     src/engine/core/TempoMap.cpp
     src/engine/core/TempoMap.h
     src/engine/core/Workers.cpp
     src/engine/core/Workers.h
     src/engine/modulation/ModulatorNode.cpp
     src/engine/modulation/ModulatorNode.h
+    src/engine/nodes/AheadSound.cpp
+    src/engine/nodes/AheadSound.h
     src/engine/nodes/Channel.cpp
     src/engine/nodes/Channel.h
     src/engine/nodes/Comparison.cpp
@@ -1858,6 +1862,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ReferenceSplitter.cpp
         tests/ReferenceSplitter.h
         tests/ReferencesTests.cpp
+        tests/RenderAheadTests.cpp
         tests/RenderHarness.cpp
         tests/RenderHarness.h
         tests/RecordingFileTests.cpp

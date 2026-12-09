@@ -12,6 +12,14 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **S7.11 (part A): render-ahead in the engine, off** (2026-12-09): with `Engine::setRenderAhead()` on, the worker
+  threads play the devices of the tracks nobody plays live between the audio device's blocks, up to about 40 ms ahead,
+  and a block takes what they made; faders, pans, mutes, solos and sends stay at the block's time. The sound is the
+  same to the bit on and off but for what the design names (a free LFO's phase, a track started again with a crossfade
+  where a tempo change or a loop lands on what was made). On the song of 100 tracks at 128 samples on four threads,
+  blocks asked for at their times took 4 % of their length on average instead of 57 %, and none of 7,500 ran over
+  (off: 6 to 8); back to back, as an export plays, it costs about 4 points more, so renders play with it off, where it
+  costs nothing. What a user gets: nothing yet; part B gives the setting and makes a played track live by itself.
 - **S7.2 (part): the Saturator 38 % cheaper, and the Synth's control step half as dear** (2026-12-09): the Saturator
   plays one shape alone in passes over runs of samples, and copies its controls through a stretch where nothing moves;
   the Synth's control step keeps what it worked out (the cutoff, the filter's coefficients, the pitch, the pan) where

@@ -186,6 +186,34 @@ measured, 2026-12-07).
   the same way, and is told once. The guarded scenario plays chords of long stereo recordings read from disk, held by
   the pedal and let go, with the instrument put on and taken off while it plays.
 
+**29. Tracks' devices played ahead by the workers** (source, 2026-12-09: render-ahead, `Engine::setRenderAhead()`, off unless asked for).
+- **What:** with render-ahead on, the engine's workers play the devices of the tracks that may play ahead
+  (`Plan::Strip::mayPlayAhead`) between the audio device's blocks, up to a lead past where it plays, into a ring each
+  track keeps (`src/engine/nodes/AheadSound.h`), and the audio device's block reads what they made. Three things meet
+  on the audio thread there: what the workers read of the plan, a track's devices played by two threads, and a block that
+  needs a track a worker is playing.
+- **Action:** with render-ahead off (as exports play) the plans prepare no rings and the engine offers the workers
+  nothing, so it costs nothing (turned off, a track plays out what was made, then the block that holds its claim retires
+  its ring, which no thread reads from then on, and the message thread lets go of it with the next plan); the plans keep
+  the device's own longest block either way. The rings, the workers' buffers and their control points are made as a plan
+  is prepared, or as render-ahead is turned on, on the message thread, so nothing allocates ahead. What the workers read
+  of the song's future is the audio thread's prediction, published at the end of each part without a lock
+  (`src/engine/core/RenderAhead.h`, a sequence count over a copy). The audio thread never waits for the workers to leave
+  a plan: when the plan it offers changes, it offers nothing for two rounds of the readers' count (`AheadReaders`), by
+  which time every worker that read the plan before has left it, while that plan is kept from being freed for them
+  (`Handover::keepForReaders()`); the engine's count of blocks, which lets the message thread free what was replaced,
+  moves on only when no worker reads, and only the message thread (`prepare()`, a plan given while the device is idle,
+  the plans dropped) waits for the readers. A block reads what a worker has made of a track with no claim at all, when
+  it is made past the block's end under the same prediction and nothing live is played into the track there. Otherwise
+  one thread at a time plays a track's devices, by a claim on its ring: a worker takes it only if nobody holds it, plays
+  in pieces no longer than the device's longest block, and plays no further piece once the block wants the track
+  (`AheadSound::claimForBlock()`), once the track is to start again, or once a job is given or the workers are woken for
+  a block. So the block spins (finding 24's pause, never a yield) for one piece of one track's devices at most, no
+  longer than that track's own block would take; a plug-in in a helper that hangs holds it no longer than its deadline
+  for that piece (`SandboxedInstance::getDeadlineNanoseconds()`), as a block played live waits with render-ahead off.
+  The guarded scenario plays two tracks of Phazite's synth ahead and one of audio live, with a note added, the tempo
+  changed and the loop moved while it plays.
+
 ## Next
 
 - **CI:** check the AddressSanitizer and ThreadSanitizer runs after every push that touches playback.

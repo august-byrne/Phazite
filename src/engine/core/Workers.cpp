@@ -44,6 +44,12 @@ private:
     Workers& workers;
     const Use use;
 
+    bool doesIdleWork() noexcept
+    {
+        auto* const work = workers.idleTask.load (std::memory_order_acquire);
+        return use == Use::live && work != nullptr && work (workers.idleContext.load (std::memory_order_acquire));
+    }
+
     void run() override
     {
         // As the audio thread plays (Engine::process()): numbers too small to hear are zero, so that what dies away (a
@@ -61,8 +67,13 @@ private:
 
         while (! threadShouldExit() && ! workers.quitting.load (std::memory_order_acquire))
         {
-            // The next job: spun for a moment, then slept for.
+            // The next job; or, while there is none, its idle work, a piece at a time (Workers::setIdleWork()); then the
+            // next job spun for a moment, and slept for.
             auto now = workers.generation.load (std::memory_order_acquire);
+
+            if (now == seen && doesIdleWork())
+                continue;
+
             const auto spinUntil = std::chrono::steady_clock::now() + spinTime;
 
             while (now == seen && std::chrono::steady_clock::now() < spinUntil)
@@ -111,6 +122,22 @@ void Workers::setNumThreads (int count, Use newUse)
 
     for (size_t i = 0; i < wanted; ++i)
         threads.push_back (std::make_unique<Worker> (*this, use));
+}
+
+void Workers::setIdleWork (IdleTask newTask, void* newContext) noexcept
+{
+    idleTask.store (nullptr, std::memory_order_release);
+    idleContext.store (newContext, std::memory_order_release);
+    idleTask.store (newTask, std::memory_order_release);
+}
+
+void Workers::wake() noexcept
+{
+    if (threads.empty())
+        return;
+
+    generation.fetch_add (1, std::memory_order_acq_rel);
+    generation.notify_all();
 }
 
 void Workers::run (int count, Task newTask, void* newContext) noexcept

@@ -30,6 +30,8 @@
 #include "engine/core/EventQueue.h"
 #include "engine/core/Handover.h"
 #include "engine/core/PlayheadClock.h"
+#include "engine/core/RenderAhead.h"
+#include "engine/nodes/AheadSound.h"
 #include "engine/nodes/DeviceNode.h"
 #include "model/base/internal/Immer.h"
 #include "model/base/internal/Schema.h"
@@ -2110,4 +2112,255 @@ TEST_CASE ("A device's programs forgotten raced: the audio thread's counts never
     audio.join();
     CHECK (wentBack.load() == 0);
     CHECK (lastSeen == times);
+}
+
+TEST_CASE ("A track's sound made ahead raced: the audio device's blocks read only what workers made, whole, where it plays, "
+           "as the prediction parts and the switch flips")
+{
+    // Two workers make a track's sound ahead into its ring (engine/nodes/AheadSound.h), each holding its claim, as far as the
+    // lead past where the audio device reads, while the audio thread's blocks read what is made where the playhead is and
+    // play the rest themselves, under the number of the prediction they play by, raised now and then (what was made under
+    // the one before is not read); and render-ahead is switched off and on meanwhile. Each sample made is its clock's
+    // number, so that one torn, written over before it was read, or read before it was made shows.
+    engine::AheadSound ahead;
+    constexpr double rate = 48000.0;
+    constexpr int block = 128, blocks = 20000;
+    ahead.prepare (rate, block);
+    const auto lead = engine::AheadSound::getLead (rate), aheadBlock = engine::AheadSound::getBlockSize (rate);
+    const auto valueAt = [] (std::int64_t clock) { return (float) (clock % 1000003); }; // whole numbers, exact as floats
+
+    std::atomic<std::int64_t> playhead { 0 };
+    std::atomic<std::uint32_t> predicted { 1 };
+    std::atomic<bool> playsAhead { true }, done { false };
+    std::atomic<int> inside { 0 }, together { 0 }, wrong { 0 };
+    std::atomic<std::int64_t> made { 0 };
+
+    const auto work = [&]
+    {
+        std::vector<float> left ((size_t) aheadBlock), right ((size_t) aheadBlock);
+
+        while (! done.load())
+        {
+            if (! playsAhead.load() || ! ahead.tryClaim (engine::AheadSound::Claim::worker))
+            {
+                std::this_thread::yield();
+                continue;
+            }
+
+            if (inside.fetch_add (1) != 0)
+                ++together;
+
+            const auto from = ahead.getMadeTo();
+            const auto now = playhead.load();
+            auto count = 0;
+
+            if (ahead.getMadeUnder() == predicted.load() && from >= now)
+                count = (int) std::clamp<std::int64_t> (std::min (now + ahead.getCapacity() - from, now + lead - from), 0, aheadBlock);
+
+            for (int i = 0; i < count; ++i)
+                left[(size_t) i] = right[(size_t) i] = valueAt (from + i);
+
+            if (count > 0)
+            {
+                const float* sides[] = { left.data(), right.data() };
+                ahead.write (sides, count);
+                made += count;
+            }
+
+            inside.fetch_sub (1);
+            ahead.release();
+
+            if (count == 0)
+                std::this_thread::yield();
+        }
+    };
+
+    std::thread first (work), second (work);
+
+    // The audio thread: a block after another, each reading what is made under the prediction it plays by and playing the
+    // rest itself (made, as its devices then are, up to the block's end).
+    std::array<float, block> left {}, right {};
+    std::uint32_t number = 1;
+    std::int64_t read = 0;
+
+    for (int b = 0; b < blocks; ++b)
+    {
+        const auto from = (std::int64_t) b * block;
+
+        if (b % 1000 == 999)
+            predicted.store (++number);
+
+        if (b % 3000 == 1500)
+            playsAhead.store (! playsAhead.load());
+
+        ahead.claimForBlock();
+
+        if (inside.fetch_add (1) != 0)
+            ++together;
+
+        const auto count = (int) std::clamp<std::int64_t> (ahead.getMadeTo() - from, 0, block);
+        const auto current = ahead.getMadeUnder() == number;
+
+        if (count > 0 && current)
+        {
+            float* into[] = { left.data(), right.data() };
+            ahead.read (from, into, count);
+            read += count;
+
+            for (int i = 0; i < count; ++i)
+                if (! juce::exactlyEqual (left[(size_t) i], valueAt (from + i))
+                    || ! juce::exactlyEqual (right[(size_t) i], valueAt (from + i)))
+                    ++wrong;
+        }
+
+        if (count < block || ! current)
+            ahead.setMadeTo (from + block, number);
+
+        inside.fetch_sub (1);
+        ahead.release();
+        playhead.store (from + block);
+    }
+
+    done = true;
+    first.join();
+    second.join();
+    CHECK (wrong.load() == 0);
+    CHECK (together.load() == 0);
+    CHECK (read > 0);
+    CHECK (made.load() >= read);
+}
+
+TEST_CASE ("The prediction published raced: each worker reads one whole, never two written in part")
+{
+    // The audio thread writes the song's future as it predicts it at the end of each part (engine/core/RenderAhead.h) while
+    // workers read it; every field of each is worked out from its number, so that one read in part shows.
+    engine::Published<engine::Prediction> published;
+    constexpr std::uint32_t writes = 200000;
+    std::atomic<bool> done { false };
+    std::atomic<int> torn { 0 }, reads { 0 };
+
+    const auto make = [] (std::uint32_t n)
+    {
+        engine::Prediction prediction;
+        prediction.number = n;
+        prediction.playing = (n & 1) != 0;
+        prediction.sampleRate = 1000.0 + n;
+        prediction.clock = (std::int64_t) n * 3;
+        prediction.sample = (std::int64_t) n * 5;
+        prediction.loopStart = (std::int64_t) n * 7;
+        prediction.loopEnd = (std::int64_t) n * 11;
+        prediction.cutEnd = (std::int64_t) n * 13;
+        prediction.cutLength = (int) (n % 1000);
+        return prediction;
+    };
+
+    const auto readWhole = [&]
+    {
+        while (! done.load())
+        {
+            const auto seen = published.read();
+            const auto expected = make (seen.number);
+
+            if (seen.playing != expected.playing || ! juce::exactlyEqual (seen.sampleRate, expected.sampleRate)
+                || seen.clock != expected.clock || seen.sample != expected.sample || seen.loopStart != expected.loopStart
+                || seen.loopEnd != expected.loopEnd || seen.cutEnd != expected.cutEnd || seen.cutLength != expected.cutLength)
+                ++torn;
+
+            ++reads;
+        }
+    };
+
+    published.write (make (0));
+    std::thread first (readWhole), second (readWhole);
+
+    for (std::uint32_t n = 1; n <= writes; ++n)
+        published.write (make (n));
+
+    done = true;
+    first.join();
+    second.join();
+    CHECK (torn.load() == 0);
+    CHECK (reads.load() > 0);
+    CHECK (published.read().number == writes);
+}
+
+TEST_CASE ("What the workers read for their ahead blocks raced: nothing is let go of while one that read it is still inside")
+{
+    // The audio thread hands the workers what they read (a plan, an audio file's chunks) and lets go of it once they can't be
+    // reading it (engine/core/RenderAhead.h: AheadReaders): after a drain where it hands another (a plan), or after two counts
+    // of its blocks (an audio file's chunks, by Engine::getBlocksPlayed()). Each thing handed is marked freed as it would be,
+    // and a worker that finds what it read freed while it is inside counts it.
+    struct Handed
+    {
+        std::atomic<bool> freed { false };
+    };
+
+    constexpr int gives = 20000;
+    std::vector<Handed> handed ((size_t) gives + 1);
+    std::atomic<Handed*> current { &handed[0] };
+    engine::AheadReaders readers;
+    std::atomic<bool> done { false };
+    std::atomic<int> freedWhileRead { 0 }, entered { 0 };
+
+    const auto work = [&]
+    {
+        while (! done.load())
+        {
+            std::uint32_t ticket = 0;
+
+            if (! readers.enter (ticket))
+                continue;
+
+            ++entered;
+            const auto* held = current.load();
+
+            for (int i = 0; i < 20; ++i)
+                if (held->freed.load())
+                    ++freedWhileRead;
+
+            readers.leave (ticket);
+        }
+    };
+
+    std::thread first (work), second (work), third (work);
+
+    // Half handed at once and freed after a drain, as a plan is; the other half let go of and freed after two counts, as a
+    // chunk is.
+    std::uint64_t counted = 0;
+    std::vector<std::pair<int, std::uint64_t>> waiting;
+
+    for (int n = 1; n <= gives; ++n)
+    {
+        auto* const old = current.exchange (&handed[(size_t) n]);
+
+        if (n % 2 == 0)
+        {
+            readers.drain();
+            old->freed = true;
+        }
+        else
+        {
+            waiting.push_back ({ n - 1, counted });
+        }
+
+        if (readers.tryMoveOn())
+            ++counted;
+
+        std::erase_if (waiting,
+                       [&] (const std::pair<int, std::uint64_t>& each)
+                       {
+                           if (counted < each.second + 2)
+                               return false;
+
+                           handed[(size_t) each.first].freed = true;
+                           return true;
+                       });
+    }
+
+    done = true;
+    first.join();
+    second.join();
+    third.join();
+    CHECK (freedWhileRead.load() == 0);
+    CHECK (entered.load() > 0);
 }

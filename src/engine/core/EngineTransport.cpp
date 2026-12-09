@@ -121,6 +121,7 @@ void Engine::startTransport (const Plan& plan, bool countIn) noexcept
     transport.chase = true;
     transport.flush = true;
     transport.playing = true;
+    partFromPrediction();         // what was made ahead before is not what plays now
     transport.holdsPlace = false; // what plays goes where the song plays from
     stopFade = {};
 }
@@ -164,6 +165,7 @@ void Engine::takeJump (const Plan& plan, double beat, std::uint32_t count, std::
     {
         transport.notesOff = true;
         transport.flush = true;
+        partFromPrediction(); // what was made ahead of the playhead is not where it lands
 
         if (jump.pending)
             fadingIn = fadeLength;
@@ -198,10 +200,24 @@ void Engine::takeJump (const Plan& plan, double beat, std::uint32_t count, std::
 
 bool Engine::needsPreparingAt (const Plan& plan, std::int64_t songSample) const noexcept
 {
+    // (A track whose sound may be made ahead, its claim held while it is looked at: a worker may be playing its clips.)
     for (const auto& strip : plan.strips)
-        for (const auto& region : strip.audio)
-            if (region.needsPreparing (songSample, sampleRate))
-                return true;
+    {
+        auto& ahead = strip.state->ahead;
+        const auto claims = ahead.isPrepared() && ! strip.audio.empty();
+
+        if (claims)
+            ahead.claimForBlock();
+
+        const auto needs = std::any_of (strip.audio.begin(), strip.audio.end(), [this, songSample] (const AudioRegion& region)
+                                        { return region.needsPreparing (songSample, sampleRate); });
+
+        if (claims)
+            ahead.release();
+
+        if (needs)
+            return true;
+    }
 
     return false;
 }
@@ -212,8 +228,19 @@ void Engine::prepareLanding (const Plan& plan, int numSamples) noexcept
     const std::int64_t places[] = { transport.sample };
 
     for (const auto& strip : plan.strips)
+    {
+        auto& ahead = strip.state->ahead;
+        const auto claims = ahead.isPrepared() && ! strip.audio.empty();
+
+        if (claims)
+            ahead.claimForBlock();
+
         for (const auto& region : strip.audio)
             region.prepare (transport.sample, false, places, sampleRate, numSamples);
+
+        if (claims)
+            ahead.release();
+    }
 }
 
 void Engine::expectAudio (const Plan& plan) noexcept

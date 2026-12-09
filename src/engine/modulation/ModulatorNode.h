@@ -71,6 +71,35 @@ public:
                const Curve* automation = nullptr) noexcept;
     std::span<const float> getValues() const noexcept { return { values.data(), (size_t) numValues }; }
 
+    // Its values from the first of the points given on, found among those it played by their numbers: what reads it over
+    // a stretch that starts after the one it was played over (the rest of a stretch whose start was made ahead) reads the
+    // values of its own points; and over one it was played past (made ahead), those it kept of them (keepPlayed()).
+    // Points that start where it played from, or before, but not kept, read its values from the first.
+    std::span<const float> getValues (std::span<const Point> points) const noexcept
+    {
+        if (! points.empty() && points.front().index < firstIndex && holds (points))
+            return { past.data() + getPastSlot (points.front().index), points.size() };
+
+        const auto offset = getOffset (points);
+        return { values.data() + offset, (size_t) numValues - offset };
+    }
+
+    // The engine's, for a track whose sound may be made ahead (its state has a ring), after each play(): its values kept by
+    // their points' numbers, going on from those kept before where its points do (the next stretch, or one that goes back
+    // within them, as the rest of a stretch whose start was made ahead does), as many as the ring holds ahead of where the
+    // audio device reads (AheadSound::getRoom()); and whether it holds a stretch's points, kept since it last played them.
+    // So what reads it over a stretch it was played past, where its track no longer plays ahead (its fader, which follows
+    // it from then on), reads what it played there. A loop gone round within them keeps the values played at the same
+    // place in the round after: the same, but for a modulator that runs free.
+    void keepPlayed() noexcept;
+    bool holds (std::span<const Point>) const noexcept;
+
+    // The engine's: the clock (the samples the engine has played since it started) it was played to last, by whichever
+    // thread played its track; and, where it was played for a whole stretch before the stretch's devices played (a track
+    // whose sound was made ahead in a plan in which it doesn't play ahead: Engine::playOwnSoundOrAhead()), the clock its
+    // values hold to, before which they don't play it again.
+    std::int64_t playedTo = 0, heldTo = 0;
+
     // Where what a modulator moves reads its own automation in a block, while the song plays: at its beat as the block
     // starts (the song's, less the latency before it), plus a control point's samples from the block's start times the
     // block's beats per sample, the sum a device (DeviceRunner), a fader (Channel), a send (SendLevel) and a chain work out
@@ -113,6 +142,14 @@ private:
     static constexpr std::int64_t noPoint = std::numeric_limits<std::int64_t>::min() / 2;
     std::int64_t lastIndex = noPoint;
     std::array<float, 2> lastValues {};
+    std::int64_t firstIndex = 0; // the number of the first point it played last
+    size_t getOffset (std::span<const Point>) const noexcept;
+
+    // Its values kept (keepPlayed()): a ring of so many points, twice over, so that any stretch of them reads in one piece;
+    // and the numbers of the points it holds, from the first to after the last.
+    std::vector<float> past;
+    std::int64_t pastRoom = 0, pastFrom = 0, pastTo = 0;
+    size_t getPastSlot (std::int64_t index) const noexcept { return (size_t) (((index % pastRoom) + pastRoom) % pastRoom); }
     float lastMacro = 0.0f;
     bool macroStarted = false, playedAutomation = false; // a macro's values in this block its curve's
 

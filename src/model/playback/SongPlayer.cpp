@@ -811,6 +811,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
             if (live.has_value() && ! strip.hasInstrument && channel.value.holdsClips())
                 strip.inputChannels = getHeardInput (channel.value);
 
+            strip.holdsClips = channel.value.holdsClips();
             addFaderAutomation (strip, channel.value, false);
             addModulation (strip, songModulation, channel.value, deviceIDs);
             tellWhatMoves (strip);
@@ -981,6 +982,10 @@ std::shared_ptr<engine::DeviceNode> SongPlayer::getDevice (const DeviceValue& de
     if (info == nullptr)
         return nullptr;
 
+    // Its node found by its ID, as a plug-in's is (getPluginDevice()): the same node in each plan, on the same track. A
+    // device moves only within its track (moveDevices()). One moved to another track keeping its ID would play there in the
+    // new plan while a worker may still play the track it left ahead under the plan before (render-ahead,
+    // engine/core/Engine.h): two threads in one node at once. It would need a node of its own on its new track.
     const auto id = getDeviceKey (deviceState);
     auto& node = devices[id];
     used.insert (id);

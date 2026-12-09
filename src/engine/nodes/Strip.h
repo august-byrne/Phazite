@@ -5,6 +5,7 @@
 // compensation), and a send's level. (A container's chains, and its mix of their sound with what came in: Container.h.)
 #pragma once
 
+#include "AheadSound.h"
 #include "Channel.h"
 #include "DeviceRunner.h"
 #include "NoteSequence.h"
@@ -77,8 +78,35 @@ public:
     std::vector<float> sendGains, sendModulation;
 
     // The engine's pass it has played last (Engine.h), which the strips that take it in wait for; and for one whose
-    // instrument is handed its blocks early, the pass whose block it was last handed, which the strip's own task waits for.
+    // instrument is handed its blocks early, the pass whose block it was last handed, which the strip's own task waits for,
+    // and whether it was handed it there (not where its sound was made ahead past the stretch).
     std::atomic<std::uint64_t> donePass { 0 }, startedPass { 0 };
+    bool handedEarly = false;
+
+    // A track's sound played ahead of the audio device (render-ahead: engine/core/Engine.h): its ring, its clock and its
+    // claim; and for what plays it ahead, made with a plan in which it may play ahead (prepareAhead(), once), a buffer its
+    // devices play an ahead block in and the control points of a stretch of its own. And what is played live into it while
+    // its sound is made ahead, which the next block of its devices takes at its start (the claim's holder's): made with the
+    // rest of its state (prepare()), as the audio thread walks it in every block.
+    AheadSound ahead;
+    juce::AudioBuffer<float> aheadBuffer;
+    std::vector<ModulatorNode::Point> aheadPoints;
+    FixedList<devices::NoteEvent> lateEvents;
+    void prepareAhead (double sampleRate, int maximumBlockSize);
+
+    // Message thread: its ring and what plays it ahead let go of, once the ring is retired (AheadSound::retire()), or while
+    // no block plays and no worker reads (Engine::prepare()).
+    void dropAhead();
+
+    // One played live into it while its sound is made ahead, for its devices' next block: where they come faster than they
+    // are taken (as many as a block's events: DeviceRunner::maximumEvents), a note's start makes room for one that ends a
+    // note or changes a controller, and is dropped itself first; then a controller's value that a later one supersedes, and
+    // for a note's end any value: so that no note is left sounding. Real-time safe.
+    void addLateEvent (devices::NoteEvent) noexcept;
+
+    // The audio thread's, as a plan switch starts to keep the plan played: a sum of its devices' latencies in that plan,
+    // which the one given is compared with (Engine::startAgainWhereRealigned()).
+    std::uint64_t aheadAlignment = 0;
 
 private:
     Channel channel;

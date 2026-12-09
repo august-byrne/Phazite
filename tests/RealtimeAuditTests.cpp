@@ -46,6 +46,7 @@
 #include "devices/wavetable/FactoryWavetables.h"
 #include "engine/core/Recording.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/TimelineModel.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -3546,5 +3547,48 @@ TEST_SUITE ("realtime-audit")
 #else
         CHECK (m.assertions == 0); // no assertions in this build
 #endif
+    }
+
+    TEST_CASE ("Real-time audit: render-ahead on: two tracks of Phazite's synth and one of audio played ahead by the workers, "
+               "edited while they play, the tempo and the loop changed over what was made")
+    {
+        // The workers play the tracks ahead between the audio device's blocks (engine/core/Engine.h: setRenderAhead()), and
+        // the blocks read what they made; an edit's plan plays out what was made, a tempo or a loop changed over it starts
+        // the tracks again there. Neither the audio thread nor the workers allocate meanwhile.
+        TestSong song;
+        const auto second = song.addTrack ("Second");
+        const auto audio = song.addTrack ("Audio");
+        std::vector<phazite::ClipID> clips;
+
+        for (const auto& track : { song.firstTrack, second })
+        {
+            song.setInstrument (track, phazite::devices::Synth::typeID);
+            song.addEffect (track, track == second ? phazite::devices::Reverb::typeID : phazite::devices::Delay::typeID);
+            clips.push_back (song.addMidiClip (track, 0.0, 16.0));
+
+            for (int beat = 0; beat < 16; ++beat)
+                song.addChord (clips.back(), { 48 + (beat % 2) * 5, 52, 55, 59 }, beat, 0.75);
+        }
+
+        addTone (song, audio);
+        auto& engine = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine();
+        engine.setRenderAhead (true);
+
+        const auto m = playProjectAndMeasure (
+            song.context, Playing { .edits = {
+                                        { 20, "a note added", [&] { song.addNote (clips[0], 72, 2.0, 0.5); } },
+                                        { 50, "the tempo changed", [&] { song.setTempo (132.0); } },
+                                        { 80, "the loop set over what plays",
+                                          [&]
+                                          {
+                                              phazite::loopRange (song.context, { phazite::BeatPosition::fromBeats (0.5),
+                                                                                  phazite::BeatPosition::fromBeats (3.0) });
+                                          } },
+                                        { 110, "a note added again", [&] { song.addNote (clips[1], 67, 1.0, 0.5); } },
+                                    } });
+        engine.setRenderAhead (false);
+        report ("Render-ahead on, edited while it plays", m);
+        CHECK (m.peakLevel > 0.01f);
+        checkSteadyPlaybackDoesNotAllocate (m);
     }
 }
