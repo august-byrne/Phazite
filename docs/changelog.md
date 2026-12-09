@@ -12,6 +12,12 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **S7.2 (part): the scheduler measured** (2026-12-08): a benchmark plays the engine's blocks as an audio device asks
+  for them, each at its time on a thread at the workers' priority, and counts the blocks that ran over (the song of
+  100 tracks, and a key track that 40 others duck to). A scheduler that takes a strip only once what it takes in is
+  done was built and measured against the engine's on a quiet PC, and left out: 4 to 12 % slower, with twice the
+  blocks over their length on four threads ([performance.md](performance.md)). What a user gets: nothing changes.
+  The Reverb's Impulse space, measured on the quiet PC too, takes 4.1 to 4.3 % of a core for a 4 s response.
 - **One word for one thing, in the shell, the browser, the project view and the app** (2026-12-08): the rest of
   the strings table says a thing one way too. What a user reads changed: "Minimize", "Maximize", "license"
   and "canceled" in American spelling; the question after a crash answers with **Restore Changes**, **Discard

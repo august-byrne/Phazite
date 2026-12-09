@@ -30,7 +30,7 @@ the run of 2026-11-16.
 
 | Target | Met? |
 |---|---|
-| Audio: no dropouts at a buffer of 128 samples (about 3 ms) with a typical electronic project, 20 to 40 tracks and a dozen third-party synths, on a mid-range laptop | On the PC above, with room to spare. At 128 samples, 100 busy tracks of Phazite's own devices play on four threads (47 % of a block on average, 92 % at most), and not on one (the song of 100 tracks below). Not measured on a laptop |
+| Audio: no dropouts at a buffer of 128 samples (about 3 ms) with a typical electronic project, 20 to 40 tracks and a dozen third-party synths, on a mid-range laptop | On the PC above, 20 tracks of synths with their effects with room to spare (16 % of a block on four threads; 40 tracks and the third-party synths not measured). At 128 samples, 100 busy tracks of Phazite's own devices take 61 to 64 % of a block on four threads on average and miss some as an audio device asks for them (5 to 33 blocks of 7,500 over their length), play on eight with room (40 %), and can't play on one (the song of 100 tracks below, 2026-12-08). Not measured on a laptop |
 | UI: 60 frames a second scrolling and zooming the playlist and the piano roll with 100 tracks or more | Yes: a wheel notch or a zoom takes under 0.7 ms of the message thread and the playlist's paint after it under 1.4 ms; a clip's move 2.4 ms, and its paint 3.2 ms |
 | UI: near-zero CPU at rest, only what changed repainted | Nothing repaints at rest. The CPU is low, not zero: about 1 % of a core goes to the views' own timers |
 | Startup: under 3 seconds to a project that plays, on an SSD, with the plug-in scan in the background | What Phazite does itself takes under 0.2 s. The whole start, with the process and the audio device, is not timed |
@@ -470,22 +470,27 @@ throughout, the same for both):
 
 A Reverse swell of 4 s on both sides, its convolution laid out for the longest response (10 s: 128 taps played directly,
 then stages of partitions of 64 to 8,192 samples, `src/devices/dsp/StagedConvolution.h`), noise in, 20 s timed per
-block after 4 s of warm-up; and the time the reverb's own thread takes to make the response. The targets (2026-12-07):
-under 10 % of a core, and its worst block no more than three times its mean, both of which the benchmark checks in
-`windows-profile`.
+block after 4 s of warm-up; and the time the reverb's own thread takes to make the response. The targets: under 10 %
+of a core, and the block that only one in a thousand is slower than no more than three times the mean, both of which
+the benchmark checks in `windows-profile` (2026-12-08; the second was first set for the worst block of the run, which
+is also what the system takes from the thread: below).
 
 | 4 s stereo response, 48 kHz, blocks of 128 | % of a core | Worst block against the mean | Response made | From |
 |---|---|---|---|---|
 | `windows-debug`, another build running on the PC | 20.1 | 4.4 | 54.7 ms | 2026-12-07 |
 | `windows-profile`, transforms split from 4,096 points, measured beside other builds (2 ninja, 2 test programs, 4 compilers), three runs | 5.21 to 5.36 | 3.25 to 3.49 | 10.3 to 14.5 ms | 2026-12-07 |
 | `windows-profile`, transforms split from 2,048 points, measured beside other builds (7 or 8 Debug test programs, at most 1 ninja), five runs | 5.88 to 6.43 | 2.23, 2.94, 5.30, 6.18, 45.4 | 11.7 to 15.0 ms | 2026-12-07 |
+| `windows-profile`, as it is, on a quiet machine, three runs | 4.09 to 4.28 | 2.57, 2.96 and 3.62 | 8.8 to 9.9 ms | 2026-12-08 |
 
 With the transforms split from 2,048 points, the block that only one in a thousand is slower than took 1.88 to 2.26
 times the mean in four runs and 3.10 in the one whose worst block was 45 times it: the worst blocks over three times
-the mean are what the other programs took from the thread, so the target for the worst block is still unchecked on a
-quiet machine. In its own units of work (the transforms', the products' and the copies', `tests/ConvolutionTests.cpp`),
-which no other program on the machine can disturb, its largest block of 128 carries 1.15 times the mean (1.41 when the
-transforms were split from 4,096 points, where the stage of 1,024-sample partitions did its 2,048-point transforms whole).
+the mean are what the other programs took from the thread. On a quiet machine (2026-12-08) the block one in a
+thousand is slower than took 2.17 to 2.35 times the mean in three runs, and the worst of each run's 7,500 blocks 2.57,
+2.96 and 3.62 times it: a mean block is 0.11 ms, so 0.4 ms once in 20 s, which a thread at the normal priority loses to
+the system now and then; the benchmark checks the block one in a thousand is slower than. In its own units of work
+(the transforms', the products' and the copies', `tests/ConvolutionTests.cpp`), which no other program on the machine
+can disturb, its largest block of 128 carries 1.15 times the mean (1.41 when the transforms were split from 4,096
+points, where the stage of 1,024-sample partitions did its 2,048-point transforms whole).
 
 ### Benchmark: a sound made ready for the sampler as it loads, a minute of it in stereo
 
@@ -731,6 +736,67 @@ The engine's blocks cost what they did: its jobs in files of their own changed n
 sample. A plan costs about 0.05 ms more (4 %): it finds what changed from the song's values (the difference of the
 clips' and the notes' areas, each device's value compared) where the listeners' marks told it.
 
+Measured again on 2026-12-08, for a scheduler that was built and not taken (S7.2). The engine's threads take a block's
+strips in the plan's order, and one that takes a strip before what it takes in is done spins for it. The scheduler
+measured against it takes a strip's task only once those of what it takes in are done: a graph of tasks made with the
+plan, a count on each task of what it still waits for, and a lock-free list of the tasks that are ready, which a
+thread that ends a task adds to; no thread spins for another's task, and a worker stays in a block until its last task
+is taken. The sound is the same to the bit. The two builds, each from `windows-profile`, the scheduler their only
+difference, run in turn three times with nothing else running on the PC (no other build or test process before any
+run). The mean of a playing block / its 99th percentile, each run's, then the most of all three:
+
+| Playing, blocks of | Threads | In the plan's order: mean / 99th percentile | Once ready: mean / 99th percentile | Most: the plan's order / once ready |
+|---|---|---|---|---|
+| 128 samples | 1 | 224.6 / 275.2, 220.0 / 265.1 and 218.6 / 256.3 % | 221.3 / 266.3, 218.7 / 256.5 and 218.8 / 259.1 % | 435 / 344 % |
+| 128 samples | 4 | 61.0 / 83.5, 62.1 / 84.5 and 63.6 / 88.1 % | 64.7 / 86.4, 65.9 / 101.3 and 64.5 / 88.8 % | 114 / 122 % |
+| 128 samples | 8 | 38.8 / 49.2, 36.8 / 46.3 and 35.9 / 44.7 % | 43.2 / 57.3, 41.2 / 55.1 and 40.9 / 55.2 % | 61 / 70 % |
+| 512 samples | 1 | 209.8 / 242.7, 210.5 / 240.7 and 211.3 / 244.0 % | 209.4 / 236.1, 210.0 / 238.6 and 210.2 / 242.2 % | 299 / 297 % |
+| 512 samples | 4 | 58.2 / 74.7, 56.4 / 70.0 and 55.6 / 69.7 % | 60.7 / 78.6, 60.8 / 78.0 and 59.9 / 79.8 % | 86 / 97 % |
+| 512 samples | 8 | 33.0 / 40.6, 32.8 / 39.4 and 33.0 / 41.2 % | 36.0 / 47.3, 36.2 / 47.2 and 35.9 / 46.9 % | 49 / 51 % |
+
+On one thread neither scheduler runs (a block's tasks play in order on the audio thread), so that row shows what varies
+from one run to the next: under 3 %.
+
+The same two builds, the same three turns, the song of 100 tracks and a song of a key track that 40 others duck to
+(`buildDuckedSong()`: the key a synth with an EQ and a reverb, the 40 each a synth, an EQ and a compressor that listens
+to the key, so that at a block's start the key alone can play and the 40 become ready together after it), as an audio
+device asks for their blocks (`timeEngineBlocksLive()`: 7,500 blocks of 128 samples, each at its time, on a thread at
+the workers' priority). The mean / 99th percentile / most of a block, then how many took longer than the block's
+length and how many ended after the next was due:
+
+| Song | Threads | In the plan's order | Once ready |
+|---|---|---|---|
+| 100 tracks | 4 | 62.6 / 89.7 / 121.4 %, 33, 61; 62.4 / 80.3 / 108.4 %, 9, 15; 62.6 / 83.4 / 113.7 %, 5, 6 | 63.6 / 95.9 / 113.6 %, 41, 66; 63.7 / 86.1 / 117.1 %, 16, 35; 63.6 / 85.4 / 116.1 %, 33, 46 |
+| 100 tracks | 8 | 39.5 / 52.9 / 70.0 %, 0, 0; 40.4 / 54.5 / 131.4 %, 1, 1; 40.5 / 54.7 / 79.7 %, 0, 0 | 40.3 / 52.9 / 64.4 %, 0, 0; 40.9 / 54.0 / 64.8 %, 0, 0; 40.9 / 53.4 / 65.7 %, 0, 0 |
+| A key and 40 tracks it ducks | 4 | 23.7 / 41.0 / 61.0 %; 23.6 / 40.8 / 63.5 %; 23.7 / 40.6 / 55.5 %; none over | 23.4 / 39.6 / 63.1 %; 23.6 / 40.4 / 66.5 %; 23.8 / 40.4 / 75.1 %; none over |
+| A key and 40 tracks it ducks | 8 | 17.7 / 31.1 / 42.5 %; 17.5 / 31.1 / 44.1 %; 16.8 / 29.5 / 50.4 %; none over | 17.4 / 30.7 / 39.9 %; 17.0 / 30.2 / 46.3 %; 16.2 / 27.1 / 32.7 %; none over |
+
+These figures are a little kind: the benchmark's thread spins until each block is due, which keeps its core clocked
+up, and nothing runs on the message thread meanwhile.
+
+The whole process's CPU while blocks come one each block's length (% of a core, four threads / one), the same turns:
+
+| Song of 20 tracks | In the plan's order | Once ready |
+|---|---|---|
+| Empty | 2.0 / 2.0, 6.6 / 3.5 and 6.6 / 1.6 | 5.5 / 2.7, 4.3 / 3.1 and 4.7 / 0.8 |
+| Each a synth, an EQ, a compressor and a reverb, chords | 63.6 / 67.6, 59.8 / 64.0 and 74.6 / 59.8 | 55.1 / 64.0, 73.4 / 61.7 and 68.7 / 62.9 |
+| The same, every track muted | 80.8 / 63.7, 72.2 / 64.0 and 59.7 / 60.9 | 65.2 / 62.9, 77.3 / 62.1 and 73.4 / 63.3 |
+| Each a drum sampler, a beat | 5.9 / 5.1, 3.9 / 4.3 and 2.0 / 2.0 | 10.9 / 3.1, 9.8 / 3.9 and 7.8 / 5.1 |
+| Each a plug-in synth in a helper (Phazite's process alone) | 5.5 / 5.5, 4.7 / 5.1 and 16.4 / 6.6 | 14.5 / 5.5, 9.4 / 7.8 and 10.2 / 5.5 |
+
+What the series shows. Taking tasks once they are ready is slower than taking them in the plan's order on every row
+of the 100 tracks played back to back: by 4.5 % at 128 samples on four threads (65.0 % of a block against 62.2 %, the
+three runs' means), by 12 % on eight (41.8 against 37.2 %), and by 7 and 9 % at 512 samples. As an audio device asks
+for the blocks, it ran over the block's length about twice as often on four threads (90 blocks of 22,500 against 47),
+was level on eight and on the ducked song (within a point), and its worst block on eight threads was shorter (64 to
+66 % against 70 to 131 %). It costs the process about 6 points of a core more while 20 drum samplers play on four
+threads; the other rows of the process's CPU differ less between the builds than between two runs of one. So the spin
+it removes was never the cost: in these songs a block starts with more strips ready than there are threads, a thread
+that takes a bus early spins only for the last of its tracks, and the count and the list that every thread shares cost
+more than that. One thread needs about 2.2 times a block of 128 samples for the 100 tracks, so four threads' best is
+about 55 % of a block; the plan's order stands 6 to 8 points from it, and neither scheduler has room to spare there.
+Room at four threads is a matter of what a track costs, not of scheduling. The plan's order stays.
+
 A save's parts, by temporary timers on the 40-track song of "saving and opening a big project" (2026-11-16, 1,353 KB):
 the song written as text 17 ms, the file written and flushed to the disk 33 ms (`writeWholeFile()`), the copy kept to
 compare with 2.5 to 4.8 ms, the backup 1.6 to 2.5 ms, the plug-ins' states stored 1.1 to 1.4 ms. The known-bugs round
@@ -766,12 +832,18 @@ every track's height changed, 4.3 ms (before the review it read every device of 
 reads them); on a quiet machine on 2026-11-16, 1.54 ms.
 
 What it says of scale:
-- **One thread can't play 100 busy tracks:** it takes about 1.7 times each block's length, at either block size.
-- **Four threads use under half of each block,** and the worst block of the run took 92 % of its length at 128
-  samples. So the limit is near 100 busy tracks on four threads at 128 samples, and near 50 on one.
-- **Eight threads play it about 6.2 times as fast as one** (2026-12-01: 37 % of a block of 128 samples against 232 %,
-  and 3.7 times on four), so a thread that takes a bus right after its tracks and spins for them costs little at
-  eight: the workers' one count of tasks holds, and counting each strip's unfinished inputs instead is not needed.
+- **One thread can't play 100 busy tracks:** it takes about 2.2 times each block's length at 128 samples and 2.1
+  times at 512 (2026-12-08; the devices' song cost less on 2026-11-16, 1.7 times).
+- **Four threads use about five eighths of each block at 128 samples and miss some:** 61 to 64 % on average, the 99th
+  percentile 80 to 90 %, and as an audio device asks for the blocks 5 to 33 of 7,500 took longer than their length
+  (2026-12-08). So 100 busy tracks are past what four threads play at 128 samples without a dropout; at 512 samples
+  they play (56 to 58 %, no block over 86 %). About 45 such tracks are what one thread plays.
+- **Eight threads play it about 6 times as fast as one** (2026-12-08: 36 to 39 % of a block of 128 samples against 219
+  to 225 %, and 3.5 times on four), with no block over its length in two runs of three and one block in the third.
+- **Scheduling has little left to give:** four threads' best is about 55 % of a block of 128 samples, and tasks taken
+  in the plan's order stand 6 to 8 points from it. A scheduler that takes a task only once what it takes in is done was
+  built and measured on 2026-12-08 and was 4 to 12 % slower (its rows above), so a thread that takes a bus right after
+  its tracks and spins for them stays: more room on four threads comes from what a track costs.
 - **An edit compiles what it changed** (2026-11-16): at 100 tracks a note added or each step of a drag takes about
   1.5 ms of the message thread, where it took 40 ms, more than two frames, compiling the whole song.
 

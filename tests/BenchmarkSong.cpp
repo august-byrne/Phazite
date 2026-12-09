@@ -2,6 +2,7 @@
 #include "BenchmarkSong.h"
 #include "TestClips.h"
 #include "UiTestHelpers.h"
+#include "devices/core/AudioThreads.h"
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/dynamics/Compressor.h"
@@ -22,6 +23,7 @@
 #include <array>
 #include <chrono>
 #include <numeric>
+#include <utility>
 
 namespace phazite::test
 {
@@ -157,6 +159,37 @@ BenchmarkSong buildBenchmarkSong (TestSong& s, int numTracks, double lengthBeats
     return built;
 }
 
+BenchmarkSong buildDuckedSong (TestSong& s, int numDucked, double lengthBeats)
+{
+    auto* open = findSong (s.context);
+    REQUIRE (open != nullptr);
+    auto& song = *open;
+    setTempo (song, 120.0);
+
+    BenchmarkSong built;
+    built.lengthBeats = lengthBeats;
+    const auto key = s.firstTrack;
+    built.tracks.push_back (key);
+    built.instruments.push_back (s.setInstrument (key, dev::Synth::typeID));
+    s.addEffect (key, dev::Equalizer::typeID);
+    s.addEffect (key, dev::Reverb::typeID);
+    built.clips.push_back (addPart (song, key, Part::chords, lengthBeats, 0));
+
+    for (int i = 0; i < numDucked; ++i)
+    {
+        const auto track = s.addTrack ("Ducked " + juce::String (i + 1));
+        built.tracks.push_back (track);
+        built.instruments.push_back (s.setInstrument (track, dev::Synth::typeID));
+        s.addEffect (track, dev::Equalizer::typeID);
+        setSidechainSource (s.context, s.addEffect (track, dev::Compressor::typeID), key);
+        built.clips.push_back (addPart (song, track, Part::chords, lengthBeats, i % 12));
+    }
+
+    song.getHistory().clear();
+    dispatchPendingMessages();
+    return built;
+}
+
 std::vector<double> timeEngineBlocks (int count, int blockSize)
 {
     dispatchPendingMessages();
@@ -176,6 +209,67 @@ std::vector<double> timeEngineBlocks (int count, int blockSize)
     }
 
     return times;
+}
+
+namespace
+{
+    // The audio device's thread, as the benchmark plays it: the priority of the engine's workers, and its blocks asked for
+    // at their times.
+    class LiveBlocks final : public juce::Thread
+    {
+    public:
+        LiveBlocks (int countToPlay, int size, double sampleRate)
+            : juce::Thread ("Benchmark audio device"),
+              count (countToPlay),
+              blockSize (size),
+              period (std::chrono::duration_cast<std::chrono::steady_clock::duration> (std::chrono::duration<double> (size / sampleRate))),
+              output (2, size),
+              input (2, size)
+        {
+            input.clear();
+            played.times.reserve ((size_t) count);
+        }
+
+        ~LiveBlocks() override { stopThread (-1); }
+
+        LiveBlockTimes played;
+
+    private:
+        const int count, blockSize;
+        const std::chrono::steady_clock::duration period;
+        juce::AudioBuffer<float> output, input;
+
+        void run() override
+        {
+            const juce::ScopedNoDenormals noDenormals;
+            const dev::ProAudioTask proAudio;
+            auto& engine = getPlaybackHost (getEngineContext()).getEngine();
+            const float* inputs[] = { input.getReadPointer (0), input.getReadPointer (1) };
+            float* outputs[] = { output.getWritePointer (0), output.getWritePointer (1) };
+            auto due = std::chrono::steady_clock::now();
+
+            for (int block = 0; block < count; ++block, due += period)
+            {
+                while (std::chrono::steady_clock::now() < due)
+                    dev::pauseInSpin();
+
+                const auto start = std::chrono::steady_clock::now();
+                engine.process (inputs, 2, outputs, 2, blockSize);
+                const auto end = std::chrono::steady_clock::now();
+                played.times.push_back (std::chrono::duration<double> (end - start).count());
+                played.late += end > due + period ? 1 : 0;
+            }
+        }
+    };
+} // namespace
+
+LiveBlockTimes timeEngineBlocksLive (int count, int blockSize, double sampleRate)
+{
+    dispatchPendingMessages();
+    LiveBlocks device (count, blockSize, sampleRate);
+    dev::startAudioThread (device);
+    device.waitForThreadToExit (-1);
+    return std::move (device.played);
 }
 
 double percentileOf (std::vector<double> times, double fraction)

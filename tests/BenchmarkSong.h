@@ -31,10 +31,27 @@ struct BenchmarkSong
 // clears its undo history.
 BenchmarkSong buildBenchmarkSong (TestSong&, int numTracks, double lengthBeats = 64.0);
 
+// A key track that ducks so many others, as a kick keys a compressor on each: the key (the first track) a Synth playing
+// chords through an EQ and a reverb, the tracks it ducks each a Synth playing chords through an EQ and a compressor that
+// listens to the key. At a block's start the key alone can play; the others become ready together after it.
+BenchmarkSong buildDuckedSong (TestSong&, int numDucked, double lengthBeats = 64.0);
+
 // Plays so many blocks of what Phazite's engine plays now (the open project, on a device an EnginePlayback opened, at its
 // block size) one after another on the calling thread, as the audio device's thread would, and returns how long each
 // took, in seconds.
 std::vector<double> timeEngineBlocks (int count, int blockSize);
+
+// Plays so many blocks of it as an audio device asks for them: on a thread of its own at the priority of the engine's
+// workers (devices/core/AudioThreads.h), each block started at its time, one block's length after the one before (at
+// once if that time has passed), spinning until then; how long each took, in seconds, and how many ended after their
+// time was up (the block after it due), a dropout.
+struct LiveBlockTimes
+{
+    std::vector<double> times;
+    int late = 0;
+};
+
+LiveBlockTimes timeEngineBlocksLive (int count, int blockSize, double sampleRate);
 
 // A percentile of times (0.5 for the median, 1 for the most), and their mean.
 double percentileOf (std::vector<double> times, double fraction);

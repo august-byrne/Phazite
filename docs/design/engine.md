@@ -280,7 +280,8 @@ r8brain-free-src and Phazite's devices only.
   place less that latency, for its automation and for what it counts from the place itself (an LFO in time with the
   song, its grid of control steps, a noise that starts with the song), so that each meets the sound that belongs
   there; a strip's modulators are not moved so, but an automated macro's curve is, for each target it moves.
-- **Worker threads** help play each block, each strip a task, at the audio thread's priority.
+- **Worker threads** help play each block, each strip a task, at the audio thread's priority. They take the strips in
+  the plan's order, and one that takes a strip before what it takes in is done spins for it.
 - **Audio files** are read ahead of where they play by a reading thread, so the audio thread never waits for the
   disk: ahead of where they play, of where playback will start and of the loop's start, a version's bounce compared
   with the song too. A jump into a part of a long file not read yet can't be read ahead of: as other DAWs do, playback
@@ -407,6 +408,9 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
 
 - Other stretch modes, such as slicing drums at their hits or re-pitching: Planned.
 - Tracks that aren't being edited pre-rendered in the background: Planned, after v1.
+- A scheduler that takes a strip's task only once what it takes in is done (a graph of tasks, a list of the ready
+  ones): Declined for now. Built and measured on 2026-12-08, it was 4 to 12 % slower on the song of 100 tracks than
+  strips taken in the plan's order ([performance.md](../performance.md)).
 - Audio Units and CLAP in the helper: Planned, after v1 ([plugin-hosting.md](plugin-hosting.md)).
 
 ## In the code
