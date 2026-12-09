@@ -419,6 +419,13 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
         // part does.
         const Handover<Plan>::Block held { plans };
         const auto* plan = choosePlan (held.get());
+
+        // A new plan whose tempo map or loop changes where the song goes over what may have been made ahead (played again
+        // below): worked out from the plan played before while it is still kept, as the part before kept it. Once this
+        // part keeps another, the handover may free it (thread sanitizer, 2026-12-09).
+        const auto changesMade = plan != nullptr && transport.plan != nullptr && transport.plan != plan && transport.playing
+                                 && juce::exactlyEqual (plan->tempo.getSampleRate(), sampleRate)
+                                 && changesWhatIsMade (*transport.plan, *plan);
         held.keep (plan);
 
         // A plan realigned, or paths that leave (the plan played kept while they fade out): what was made ahead under the
@@ -449,7 +456,7 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
             if (transport.plan != plan)
             {
                 // One whose tempo map or loop changes where the song goes over what may have been made ahead: played again.
-                if (transport.plan != nullptr && transport.playing && changesWhatIsMade (*transport.plan, *plan))
+                if (changesMade)
                     partFromPrediction();
 
                 transport.sample = std::llround (plan->tempo.toSamples (transport.beat));

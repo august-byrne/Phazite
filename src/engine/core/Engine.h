@@ -528,9 +528,11 @@ private:
     void stopAheadWork() noexcept;                        // message thread: until no worker reads what was handed them
     void partFromPrediction() noexcept { ++aheadNumber; } // sound made ahead from here on is not heard
     void publishPrediction (const Plan*, std::int64_t at) noexcept;
-    bool changesWhatIsMade (const Plan& played, const Plan& next) const noexcept; // the tempo map, the loop over what is made
-    static bool playAheadWork (void* engine) noexcept;                            // a worker between jobs (Workers::IdleTask)
-    bool playAhead() noexcept;                                                    // one ahead block of the track with the shortest lead
+    // The tempo map, or the loop over what is made: called with the plan played before only while a block still keeps it
+    // (before Handover::Block::keep() names the next), as the handover may free it after.
+    bool changesWhatIsMade (const Plan& played, const Plan& next) const noexcept;
+    static bool playAheadWork (void* engine) noexcept; // a worker between jobs (Workers::IdleTask)
+    bool playAhead() noexcept;                         // one ahead block of the track with the shortest lead
     // Its claim's holder: how many it made; a worker's, between jobs, stopped for one given (Workers::getGeneration()).
     int playAheadOf (const Prediction&, const Plan::Strip&, int most, bool givesWayToJobs = false) noexcept;
     Span makeAheadSpan (const Prediction&, const Plan::Strip&, std::int64_t at, int most) noexcept;
