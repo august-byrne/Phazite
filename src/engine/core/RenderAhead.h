@@ -104,8 +104,10 @@ public:
             devices::pauseInSpin();
         }
 
+        // T is trivially copyable (asserted above); GCC's class-memaccess names a type with default member initialisers
+        // non-trivial all the same, and the cast to void* says the copy is meant.
         T value;
-        std::memcpy (&value, words.data(), sizeof (T));
+        std::memcpy (static_cast<void*> (&value), words.data(), sizeof (T));
         return value;
     }
 

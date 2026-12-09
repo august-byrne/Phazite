@@ -2182,6 +2182,7 @@ TEST_CASE ("A track's sound made ahead raced: the audio device's blocks read onl
     std::array<float, block> left {}, right {};
     std::uint32_t number = 1;
     std::int64_t read = 0;
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds (phazite::test::hangTimeout);
 
     for (int b = 0; b < blocks; ++b)
     {
@@ -2192,6 +2193,13 @@ TEST_CASE ("A track's sound made ahead raced: the audio device's blocks read onl
 
         if (b % 3000 == 1500)
             playsAhead.store (! playsAhead.load());
+
+        // Now and then, the workers given the time to make this block first, as a device's period gives them: unpaced, the
+        // audio thread could play every block itself before a worker started (linux-clang, 2026-12-09), reading nothing.
+        if (b % 16 == 0)
+            while (playsAhead.load() && ahead.getMadeUnder() == number && ahead.getMadeTo() < from + block
+                   && std::chrono::steady_clock::now() < until)
+                std::this_thread::yield();
 
         ahead.claimForBlock();
 

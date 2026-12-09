@@ -88,7 +88,7 @@ void AheadSound::write (const float* const* sides, int numSamples) noexcept
         const auto at = (int) ((from + done) % room);
         const auto part = std::min (numSamples - done, room - at);
 
-        for (int channel = 0; channel < 2; ++channel)
+        for (size_t channel = 0; channel < channels.size(); ++channel)
             juce::FloatVectorOperations::copy (channels[channel] + at, sides[channel] + done, part);
 
         done += part;
@@ -111,7 +111,7 @@ void AheadSound::read (std::int64_t clock, float* const* into, int numSamples) c
         const auto at = (int) ((clock + done) % room);
         const auto part = std::min (numSamples - done, room - at);
 
-        for (int channel = 0; channel < 2; ++channel)
+        for (size_t channel = 0; channel < channels.size(); ++channel)
             juce::FloatVectorOperations::copy (into[channel] + done, channels[channel] + at, part);
 
         done += part;
