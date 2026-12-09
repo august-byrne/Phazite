@@ -1362,7 +1362,15 @@ TEST_CASE ("A pack just installed makes the open project's samplers that name it
     }
 
     const auto info = [&s] (phazite::DeviceID id) { return phazite::makeDeviceHandle (s, id).getInstrumentInfo(); };
-    REQUIRE (phazite::test::runTimersUntil ([&] { return info (first).state == phazite::InstrumentInfo::State::failed; }));
+    // Each sampler's read ends on its own: wait for both, not the first alone (once on CI's linux-clang, 2026-12-09, the second
+    // was still reading).
+    REQUIRE (phazite::test::runTimersUntil (
+        [&]
+        {
+            return info (first).state == phazite::InstrumentInfo::State::failed
+                   && info (second).state == phazite::InstrumentInfo::State::failed;
+        }));
+    CHECK (info (first).problem == phazite::sfz::Problem::fileMissing);
     CHECK (info (second).problem == phazite::sfz::Problem::fileMissing);
 
     // Another pack, or none: nothing read.
