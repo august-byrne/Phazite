@@ -975,32 +975,17 @@ juce::AudioBuffer<float> makeChordsAndDrums (double rate, int seconds)
 
     return mix;
 }
-} // namespace
 
-TEST_CASE ("Benchmark: where a compressor's time goes, by step" * doctest::test_suite ("benchmark") * doctest::skip())
+// A device's blocks played on this thread one after another (playBlock (b) plays the b-th), which a SamplingProfile samples
+// every half millisecond until 20,500 of its samples fall inside them, after 200 blocks to warm up; and the table of its
+// steps, those with 1 % or more of the time inside `within` as their own, and with alsoInside, 3 % or more with what they
+// call.
+juce::String profileBlocks (std::string_view within, const std::function<void (int)>& playBlock, bool alsoInside = true)
 {
-    // One Compressor at its defaults, as the song of 100 tracks puts one on each track and each bus (Compress, Clean, the
-    // 4:1 curve over -18 dB, no Look-Ahead, Hold or Drive), playing four seconds of chords and drums in a loop, in blocks of
-    // 128 samples at 48 kHz, with the copy of what came in for its mix as its runner gives it; a SamplingProfile samples
-    // this thread every half millisecond until 20,500 of its samples fall inside process(), after 200 blocks to warm up.
-    if (! phazite::test::SamplingProfile::canSample())
-    {
-        MESSAGE ("No samples are taken in this build (only on Windows on x64, without AddressSanitizer): nothing measured.");
-        return;
-    }
-
-    constexpr int block = 128, wanted = 20500, room = 60000, warmUp = 200;
-    const auto source = makeChordsAndDrums (benchRate, 4);
-    const auto length = source.getNumSamples();
-    const auto values = defaultsOf (dev::Compressor::info);
-    dev::Compressor compressor;
-    compressor.takeValuesBeforePrepare (values);
-    compressor.prepare (benchRate, block);
-    juce::AudioBuffer<float> buffer (2, block), dry (2, block);
+    constexpr int wanted = 20500, room = 60000, warmUp = 200;
     phazite::test::SamplingProfile profile (room, 500.0);
     auto started = std::chrono::steady_clock::now();
     juce::String failure;
-    auto at = 0;
 
     for (int b = 0; profile.getSamplesMarked() < wanted && profile.getSamplesTaken() < room; ++b)
     {
@@ -1028,23 +1013,9 @@ TEST_CASE ("Benchmark: where a compressor's time goes, by step" * doctest::test_
             }
         }
 
-        const auto numSamples = std::min (block, length - at);
-
-        for (int channel = 0; channel < 2; ++channel)
-        {
-            buffer.copyFrom (channel, 0, source, channel, at, numSamples);
-            dry.copyFrom (channel, 0, source, channel, at, numSamples);
-        }
-
-        const dev::ProcessContext context { .channels = buffer.getArrayOfWritePointers(),
-                                            .numChannels = 2,
-                                            .numSamples = numSamples,
-                                            .dry = dry.getArrayOfWritePointers(),
-                                            .parameters = values };
         profile.markInside (true);
-        compressor.process (context);
+        playBlock (b);
         profile.markInside (false);
-        at = (at + numSamples) % length;
     }
 
     profile.stop();
@@ -1052,17 +1023,159 @@ TEST_CASE ("Benchmark: where a compressor's time goes, by step" * doctest::test_
     if (failure.isNotEmpty())
         FAIL_CHECK (failure);
 
-    const auto result = profile.resolve ("phazite::devices::Compressor::process");
+    const auto result = profile.resolve (within);
     CHECK (result.inside >= 20000);
     juce::String report;
     report << "\n"
            << result.samples << " samples, " << result.inside << " inside process(), " << result.outside
-           << " outside it (the harness).\n\n| Step (1 % or more of its own) | Self | Inside |\n|---|---|---|\n";
+           << " outside it (the harness).\n\n| Step (1 % or more of its own" << (alsoInside ? ", or 3 % inside" : "")
+           << ") | Self | Inside |\n|---|---|---|\n";
 
     for (const auto& step : result.steps)
-        if (shareOf (step.self, result.inside) >= 1.0)
+        if (shareOf (step.self, result.inside) >= 1.0 || (alsoInside && shareOf (step.inside, result.inside) >= 3.0))
             report << "| " << stepName (step.name) << " | " << juce::String (shareOf (step.self, result.inside), 1) << " % | "
                    << juce::String (shareOf (step.inside, result.inside), 1) << " % |\n";
+
+    return report;
+}
+} // namespace
+
+TEST_CASE ("Benchmark: where a compressor's time goes, by step" * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // One Compressor at its defaults, as the song of 100 tracks puts one on each track and each bus (Compress, Clean, the
+    // 4:1 curve over -18 dB, no Look-Ahead, Hold or Drive), playing four seconds of chords and drums in a loop, in blocks of
+    // 128 samples at 48 kHz, with the copy of what came in for its mix as its runner gives it; a SamplingProfile samples
+    // this thread every half millisecond until 20,500 of its samples fall inside process(), after 200 blocks to warm up.
+    if (! phazite::test::SamplingProfile::canSample())
+    {
+        MESSAGE ("No samples are taken in this build (only on Windows on x64, without AddressSanitizer): nothing measured.");
+        return;
+    }
+
+    constexpr int block = 128;
+    const auto source = makeChordsAndDrums (benchRate, 4);
+    const auto length = source.getNumSamples();
+    const auto values = defaultsOf (dev::Compressor::info);
+    dev::Compressor compressor;
+    compressor.takeValuesBeforePrepare (values);
+    compressor.prepare (benchRate, block);
+    juce::AudioBuffer<float> buffer (2, block), dry (2, block);
+    auto at = 0;
+
+    const auto report = profileBlocks (
+        "phazite::devices::Compressor::process",
+        [&] (int)
+        {
+            const auto numSamples = std::min (block, length - at);
+
+            for (int channel = 0; channel < 2; ++channel)
+            {
+                buffer.copyFrom (channel, 0, source, channel, at, numSamples);
+                dry.copyFrom (channel, 0, source, channel, at, numSamples);
+            }
+
+            const dev::ProcessContext context { .channels = buffer.getArrayOfWritePointers(),
+                                                .numChannels = 2,
+                                                .numSamples = numSamples,
+                                                .dry = dry.getArrayOfWritePointers(),
+                                                .parameters = values };
+            compressor.process (context);
+            at = (at + numSamples) % length;
+        },
+        false);
+
+    MESSAGE (report);
+}
+
+TEST_CASE ("Benchmark: where a saturator's time goes, by step" * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // One Saturator as the song of 100 tracks puts one on every third track: at its defaults (Soft, a drive of 6 dB, Colour 0,
+    // Tone 0, Auto Gain on, no Band, 2x, the mix all its own), playing four seconds of chords and drums in a loop, in blocks
+    // of 128 samples at 48 kHz, with the copy of what came in for its mix as its runner gives it.
+    if (! phazite::test::SamplingProfile::canSample())
+    {
+        MESSAGE ("No samples are taken in this build (only on Windows on x64, without AddressSanitizer): nothing measured.");
+        return;
+    }
+
+    constexpr int block = 128;
+    const auto source = makeChordsAndDrums (benchRate, 4);
+    const auto length = source.getNumSamples();
+    const auto values = defaultsOf (dev::Saturator::info);
+    dev::Saturator saturator;
+    saturator.takeValuesBeforePrepare (values);
+    saturator.prepare (benchRate, block);
+    juce::AudioBuffer<float> buffer (2, block), dry (2, block);
+    auto at = 0;
+
+    const auto report = profileBlocks ("phazite::devices::Saturator::process",
+                                       [&] (int)
+                                       {
+                                           const auto numSamples = std::min (block, length - at);
+
+                                           for (int channel = 0; channel < 2; ++channel)
+                                           {
+                                               buffer.copyFrom (channel, 0, source, channel, at, numSamples);
+                                               dry.copyFrom (channel, 0, source, channel, at, numSamples);
+                                           }
+
+                                           const dev::ProcessContext context { .channels = buffer.getArrayOfWritePointers(),
+                                                                               .numChannels = 2,
+                                                                               .numSamples = numSamples,
+                                                                               .dry = dry.getArrayOfWritePointers(),
+                                                                               .parameters = values };
+                                           saturator.process (context);
+                                           at = (at + numSamples) % length;
+                                       });
+
+    MESSAGE (report);
+}
+
+TEST_CASE ("Benchmark: where a Synth's time goes, by step" * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // One Synth at its defaults (Osc 1 alone, a saw, no unison, the filter Clean, low-pass 24 dB, Envelope 2 to the cutoff by
+    // 25 %), as the devices' benchmark plays it (16 notes, every third key from 48, velocity 0.8, blocks of 128 samples at
+    // 48 kHz), but let go of and played again every second: Envelope 2 moves the cutoff through its decay (400 ms) and as it
+    // settles on its sustain, then holds it still until the next second.
+    if (! phazite::test::SamplingProfile::canSample())
+    {
+        MESSAGE ("No samples are taken in this build (only on Windows on x64, without AddressSanitizer): nothing measured.");
+        return;
+    }
+
+    constexpr int block = 128;
+    const auto values = defaultsOf (dev::Synth::info);
+    auto synth = std::make_unique<dev::Synth>(); // too big for the stack
+    synth->takeValuesBeforePrepare (values);
+    synth->prepare (benchRate, block);
+    juce::AudioBuffer<float> buffer (2, block);
+    std::vector<dev::NoteEvent> again, first;
+
+    for (int n = 0; n < 16; ++n)
+    {
+        again.push_back ({ dev::NoteEvent::Type::noteOff, 0, 48 + n * 3, 0.0f });
+        first.push_back ({ dev::NoteEvent::Type::noteOn, 0, 48 + n * 3, 0.8f });
+    }
+
+    for (const auto& on : first)
+        again.push_back (on);
+
+    const auto blocksASecond = (int) (benchRate / block);
+
+    const auto report = profileBlocks ("phazite::devices::Synth::process",
+                                       [&] (int b)
+                                       {
+                                           buffer.clear();
+                                           const auto events = b == 0                   ? std::span<const dev::NoteEvent> (first)
+                                                               : b % blocksASecond == 0 ? std::span<const dev::NoteEvent> (again)
+                                                                                        : std::span<const dev::NoteEvent>();
+                                           const dev::ProcessContext context { .channels = buffer.getArrayOfWritePointers(),
+                                                                               .numChannels = 2,
+                                                                               .numSamples = block,
+                                                                               .events = events,
+                                                                               .parameters = values };
+                                           synth->process (context);
+                                       });
 
     MESSAGE (report);
 }

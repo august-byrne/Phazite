@@ -130,6 +130,7 @@ private:
         std::array<std::vector<float>, 2> steepness, back, straightGain, dcShare; // each slot's
 
         void allocate (int length);
+        void copyFirst (int length) noexcept; // each sample of a stretch made the first's
     };
 
     // Where the band's edges move in a stretch: the sample, the edges from there on, and whether an edge comes in from nothing
@@ -299,6 +300,10 @@ private:
     // Each plays or works out at most so many samples, stopping after one where a fade has finished; returns how many.
     int play (float* const* channels, float* const* dry, int numChannels, int most, std::span<const float> values, bool usesDry);
     int workOutControls (int length, std::span<const float> values, const Targets&);
+
+    // Whether, after a stretch's first sample, nothing its controls are worked out from moves: every glide at its target, no
+    // fade under way, the band's edges where they go and faded all the way in or out.
+    bool isStill (const Targets&, float wantedBand, float wantedListen, const std::array<bool, 2>& lopsided) const noexcept;
     float getJoinCornerAfter (float corner) const noexcept; // a joining DC blocker's corner a sample on
     bool canSwapSlots (float targetBias) const noexcept;    // the fade to a new shape done, and its DC blocker joined or unheard
     void playPath (Path&, float* const* channels, float* const* dry, int numChannels, int length, bool usesDry);
@@ -322,6 +327,19 @@ private:
     void followFades (Path&, int sample, const PathSample&) noexcept;
     void playAtCurveRate (Path&, int sample, const PathSample&) noexcept;
     static void delayToLatency (Path&, float* const* channels, float* const* dry, int numChannels, int length, bool usesDry) noexcept;
+
+    // The common stretch played in passes over runs of samples rather than a sample at a time, for the same samples: one
+    // shape alone, no band, no copy for the mix, its working point still and no Quality handing over. The curve's
+    // integrals first, then the averaging, then what goes on from sample to sample (the DC blocker and the tone), both
+    // channels side by side, so that the processor works on several samples at once rather than waiting on each.
+    bool canPlayInPasses (const Path&, const PathSample&, int length) const noexcept;
+    void playInPasses (Path&, const PathSample&, int length) noexcept;
+    template <typename Curve>
+    void playCurveInPasses (Path&, const PathSample&, int from, int to) noexcept;
+    static constexpr int passLength = 256; // samples at the curve's rate in each run
+    std::array<float, passLength> passInputs {};
+    std::array<double, passLength> passIntegrals {};
+    std::array<std::array<float, passLength>, 2> passCurved {}; // each channel's
 
     bool isLopsided (int index, float targetBias) const noexcept; // a slot's curve, which leaves an offset
     void updateSlopes (int index, float atBias) noexcept;

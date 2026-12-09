@@ -6,8 +6,11 @@
 
 #include <PhaziteText/devices-saturator.h>
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <initializer_list>
 #include <limits>
+#include <type_traits>
 
 namespace phazite::devices
 {
@@ -280,6 +283,18 @@ void Saturator::Controls::allocate (int length)
     for (auto* each : { &steepness, &back, &straightGain, &dcShare })
         for (auto& slotValues : *each)
             slotValues.assign ((size_t) length, 1.0f);
+}
+
+void Saturator::Controls::copyFirst (int length) noexcept
+{
+    const auto copy = [length] (std::vector<float>& each) { std::fill (each.begin() + 1, each.begin() + length, each.front()); };
+
+    for (auto* each : { &drive, &output, &bias, &slotFade, &bandShare, &lowShare, &highShare, &listen, &qualityFade, &tilt })
+        copy (*each);
+
+    for (auto* each : { &steepness, &back, &straightGain, &dcShare })
+        for (auto& slotValues : *each)
+            copy (slotValues);
 }
 
 void Saturator::Edge::snap() noexcept
@@ -883,6 +898,9 @@ bool Saturator::canSwapSlots (float targetBias) const noexcept
     return ! joining || ! heard;
 }
 
+// What each sample of the stretch plays by (Controls), until a fade or a slot needs a stretch of its own. Where nothing moves
+// after the stretch's first sample (isStill()), the rest copy it: anything new that moves from sample to sample is one more
+// thing isStill() must find at rest, or the copies would hold it still.
 int Saturator::workOutControls (int length, std::span<const float> values, const Targets& targets)
 {
     const auto targetBias = targets.bias;
@@ -1004,10 +1022,30 @@ int Saturator::workOutControls (int length, std::span<const float> values, const
             // waiting for them starts on the next, whatever the blocks.
             if (canSwapSlots (targetBias) || (next >= 0 && qualityFade >= 1.0f))
                 return i + 1;
+
+            // Where nothing moves from here on, every later sample of the stretch works out what this one did: it is copied.
+            if (i == 0 && isStill (targets, wantedBand, wantedListen, lopsided))
+            {
+                controls.copyFirst (length);
+                return length;
+            }
         }
     }
 
     return length;
+}
+
+bool Saturator::isStill (const Targets& targets, float wantedBand, float wantedListen, const std::array<bool, 2>& lopsided) const noexcept
+{
+    // An edge that stays: at its place, and faded all the way in or out.
+    const auto stays = [] (const Edge& edge)
+    { return ! edge.starts && juce::exactlyEqual (edge.frequency, edge.target) && (edge.on ? edge.amount >= 1.0f : edge.amount <= 0.0f); };
+
+    return driveDecibels.isAt (targets.decibels) && autoShare.isAt (targets.autoShare) && outputGain.isAt (targets.output)
+           && bias.isAt (targets.bias) && tilt.isAt (targets.tilt) && ! slotFading && ! joining && next < 0
+           && juce::exactlyEqual (bandShare, wantedBand) && juce::exactlyEqual (listenShare, wantedListen)
+           && juce::exactlyEqual (dcShares[0], lopsided[0] ? 1.0f : 0.0f) && juce::exactlyEqual (dcShares[1], lopsided[1] ? 1.0f : 0.0f)
+           && (! splitting || (stays (low) && stays (high)));
 }
 
 // What a path plays a sample of the sound's rate by, at the curve's rate: the stretch's slots and band, its samples at the
@@ -1097,7 +1135,9 @@ forcedinline void Saturator::followFades (Path& path, int i, const PathSample& n
 }
 
 // A sample of the sound's rate, at the curve's rate: each of its samples there through the band, the curve and the tone, on
-// each channel, and the copy of what came in the same way.
+// each channel, and the copy of what came in the same way. playCurveInPasses() plays the common stretch through the same
+// sums in passes: a change to what a sample goes through here is made there too, or the two no longer play the same samples
+// (the saturator's hashes in tests/SaturatorTests.cpp tell).
 forcedinline void Saturator::playAtCurveRate (Path& path, int i, const PathSample& now) noexcept
 {
     const auto factor = now.factor;
@@ -1290,6 +1330,149 @@ void Saturator::delayToLatency (Path& path, float* const* channels, float* const
     }
 }
 
+bool Saturator::canPlayInPasses (const Path& path, const PathSample& now, int length) const noexcept
+{
+    if (now.both || now.split || now.usesDry || handOverAt >= 0)
+        return false;
+
+    // The working point where it has rested: followFades() and playAtCurveRate() play its curve beside the sound while it
+    // moves and for a moment after.
+    const auto point = path.lastBias;
+
+    for (size_t i = 0; i < (size_t) length; ++i)
+        if (! juce::exactlyEqual (controls.bias[i], point))
+            return false;
+
+    return now.playingShape == Shape::crush || path.restedFor[(size_t) now.playing] >= 2 * dsp::AntialiasedCurve::delay;
+}
+
+void Saturator::playInPasses (Path& path, const PathSample& now, int length) noexcept
+{
+    const auto total = length * now.factor;
+
+    for (int from = 0; from < total; from += passLength)
+    {
+        const auto to = std::min (total, from + passLength);
+
+        switch (now.playingShape)
+        {
+            case Shape::tape:
+                playCurveInPasses<dsp::TapeCurve> (path, now, from, to);
+                break;
+            case Shape::tube:
+                playCurveInPasses<dsp::TubeCurve> (path, now, from, to);
+                break;
+            case Shape::hard:
+                playCurveInPasses<dsp::HardCurve> (path, now, from, to);
+                break;
+            case Shape::fold:
+                playCurveInPasses<dsp::FoldCurve> (path, now, from, to);
+                break;
+            case Shape::crush:
+                playCurveInPasses<dsp::CrushCurve> (path, now, from, to);
+                break;
+            case Shape::soft:
+                playCurveInPasses<dsp::SoftCurve> (path, now, from, to);
+                break;
+        }
+    }
+}
+
+// The samples from `from` to `to` at the curve's rate, each through what playAtCurveRate() plays it through where only the
+// playing slot plays, without the band and the copy for the mix: the same sums in the same order on each sample, so the
+// same samples. A change to what a sample goes through in playAtCurveRate() is made here too.
+template <typename Curve>
+void Saturator::playCurveInPasses (Path& path, const PathSample& now, int from, int to) noexcept
+{
+    constexpr auto crushes = std::is_same_v<Curve, dsp::CrushCurve>;
+    const auto shift = std::countr_zero ((unsigned) now.factor); // a sample at the curve's rate to the sound's
+    const auto playing = (size_t) now.playing;
+    const auto point = path.lastBias;
+    const auto pointLevel = path.pointLevels[playing];
+    const auto count = to - from;
+    const auto& steepness = controls.steepness[playing];
+
+    for (int c = 0; c < now.numChannels; ++c)
+    {
+        const auto* samples = now.fast[(size_t) c];
+        auto& curve = path.channels[(size_t) c].curves[playing];
+        auto& curved = passCurved[(size_t) c];
+
+        // Into the curve, and its integral there: no sample waits for another.
+        for (int n = 0; n < count; ++n)
+        {
+            const auto j = from + n;
+            const auto gain = controls.drive[(size_t) (j >> shift)];
+            float input = 0.0f;
+
+            if constexpr (crushes)
+            {
+                const auto step = gain / crushLevels;
+                input = samples[j] / step;
+            }
+            else
+            {
+                input = samples[j] * gain + point;
+            }
+
+            passInputs[(size_t) n] = input;
+            passIntegrals[(size_t) n] = Curve::integral ((double) input);
+        }
+
+        // The averaging, from one sample to the next.
+        for (int n = 0; n < count; ++n)
+        {
+            const auto at = (size_t) ((from + n) >> shift);
+            const auto played = curve.processIntegral ((double) passInputs[(size_t) n], passIntegrals[(size_t) n], Curve {});
+
+            if constexpr (crushes)
+                curved[(size_t) n] = played * (controls.drive[at] / crushLevels);
+            else
+                curved[(size_t) n] = (played - pointLevel) * steepness[at];
+        }
+    }
+
+    // The DC blocker, the drive taken back off, the tone and the output, both channels side by side.
+    const auto& dcShare = controls.dcShare[playing];
+    const auto& back = controls.back[playing];
+    constexpr auto around = 0.0f; // what is outside the band: none
+    auto paddedAt = path.paddedAt;
+
+    for (int n = 0; n < count; ++n)
+    {
+        const auto j = from + n;
+        const auto at = (size_t) (j >> shift);
+        const auto out = controls.output[at], heard = 1.0f - controls.listen[at], blocked = dcShare[at];
+        path.setTilt (controls.tilt[at]); // worked out again where it moved
+        ++paddedAt;
+
+        for (int c = 0; c < now.numChannels; ++c)
+        {
+            auto& state = path.channels[(size_t) c];
+            const auto playingY = passCurved[(size_t) c][(size_t) n];
+            const auto playingBlocked = state.offsets[playing].process (playingY, path.offsetFilter);
+            auto y = playingY;
+
+            if (blocked > 0.0f)
+                y += blocked * (playingBlocked - y);
+
+            auto sound = y * back[at];
+            sound = state.highTilt.process (state.lowTilt.process (sound, path.lowTilt), path.highTilt);
+            auto value = sound * out + heard * around;
+
+            if (path.padding > 0)
+            {
+                state.padded[paddedAt & 7u] = value;
+                value = state.padded[(paddedAt - (unsigned) path.padding) & 7u];
+            }
+
+            now.fast[(size_t) c][j] = value;
+        }
+    }
+
+    path.paddedAt = paddedAt;
+}
+
 void Saturator::playPath (Path& path, float* const* channels, float* const* dry, int numChannels, int length, bool usesDry)
 {
     juce::dsp::AudioBlock<float> audio (channels, (size_t) numChannels, (size_t) length);
@@ -1328,8 +1511,20 @@ void Saturator::playPath (Path& path, float* const* channels, float* const* dry,
     }
 
     auto stepIndex = 0;
+    const auto inPasses = canPlayInPasses (path, now, length);
 
-    for (int i = 0; i < length; ++i)
+    if (inPasses)
+    {
+        // What the loop below would do at its samples, done first: the band's edges move (where the band is out, they set
+        // what nothing plays), and a joining DC blocker goes as no shape is beside the one playing (followFades()).
+        while (stepIndex < numSteps)
+            path.setStep (steps[(size_t) stepIndex++]);
+
+        path.joins = false;
+        playInPasses (path, now, length);
+    }
+
+    for (int i = 0; i < length && ! inPasses; ++i)
     {
         while (stepIndex < numSteps && steps[(size_t) stepIndex].at == i)
             path.setStep (steps[(size_t) stepIndex++]);

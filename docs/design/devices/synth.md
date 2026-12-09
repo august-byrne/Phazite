@@ -262,7 +262,11 @@ what it plays doesn't depend on how the samples come in blocks, nor on how a pas
 loop's second pass and after a sleep it plays what a render plays. Where the grid cuts a step short, Envelopes 2 and 3,
 the LFOs and both drifts move on only when that keeps them nearer the samples played, so that they keep their pace, and
 a comb's delay set at a step of one sample glides over the next step rather than jumping. The oscillators, the filter
-and Envelope 1 run at every sample.
+and Envelope 1 run at every sample. What a step works out from the same numbers as before is kept rather
+than worked out again: from the voice's own step before, the cutoff, the Q, the filter's coefficients, the Driven loop's,
+an oscillator's pitch, sync's ratio and the pan's gains; from the step of whichever voice stepped last, the unison's
+ratios, which every voice shares. Each is kept with every number and the rate it comes from, so a held note with nothing
+moving costs less at each step and plays the same.
 
 **Glides between steps.** What a step works out for the oscillators, the sub, the filter and the voice's gains goes there
 in a straight line, sample by sample, from where it was, over the step (after a step of one sample, over the next one

@@ -263,6 +263,11 @@ TEST_CASE ("Butterworth sections in a row give a flat slope, -3 dB at the cutoff
     CHECK (dsp::getButterworthQ (4, 0) == doctest::Approx (0.5411961));
     CHECK (dsp::getButterworthQ (4, 1) == doctest::Approx (1.3065630));
 
+    // The constants the 24 dB filters take are the function's numbers: to the bit as MSVC's C library works them out,
+    // within a last bit or two of another library's cos(), which the constants don't follow.
+    CHECK (std::abs (dsp::fourthOrderButterworthQs[0] / dsp::getButterworthQ (4, 0) - 1.0) < 1.0e-15);
+    CHECK (std::abs (dsp::fourthOrderButterworthQs[1] / dsp::getButterworthQ (4, 1) - 1.0) < 1.0e-15);
+
     for (const auto order : { 2, 4, 6, 8 })
     {
         CAPTURE (order);

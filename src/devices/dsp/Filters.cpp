@@ -96,12 +96,23 @@ namespace
 // bilinear transform, prewarped to the cutoff.
 FilterCoefficients makeFilter (FilterShape shape, double frequency, double sampleRate, double q, double gainDecibels)
 {
+    return makeFilterAt (shape, getFilterTangent (frequency, sampleRate), q, gainDecibels);
+}
+
+double getFilterTangent (double frequency, double sampleRate) noexcept
+{
     // tan() grows without bound at the Nyquist frequency.
     frequency = std::clamp (frequency, 1.0, 0.49 * sampleRate);
+    return std::tan (juce::MathConstants<double>::pi * frequency / sampleRate);
+}
+
+FilterCoefficients makeFilterAt (FilterShape shape, double tangent, double q, double gainDecibels)
+{
     q = std::max (q, 0.025);
-    const auto a = std::pow (10.0, gainDecibels / 40.0); // the square root of the gain
+    // The square root of the gain: 1 at 0 dB, as pow() gives it there too, without the call.
+    const auto a = juce::exactlyEqual (gainDecibels, 0.0) ? 1.0 : std::pow (10.0, gainDecibels / 40.0);
     const auto p = getPrototype (shape, q, a);
-    auto g = std::tan (juce::MathConstants<double>::pi * frequency / sampleRate);
+    auto g = tangent;
 
     if (shape == FilterShape::lowShelf)
         g /= std::sqrt (a);

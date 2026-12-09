@@ -4086,3 +4086,63 @@ TEST_CASE ("The synth's Driven filter at no Drive leaves a voice of two oscillat
     MESSAGE ("two saws in unison peak at " << peakOf (clean, 9600, 48000) << "; Driven's harmonics at most " << mostOff
                                            << " dB off Clean's");
 }
+
+TEST_CASE ("A note played after a change of Quality has the pitch it has on a synth at that Quality from the start")
+{
+    // What a voice keeps of its pitch from one control step to the next is kept with the rate it was worked out at: a note on
+    // a voice that played at another Quality before plays its own pitch, as on a synth set to the new Quality from the start.
+    // The first oscillator alone, on its table's first frame, the same note before the change and after it.
+    const auto at = [] (Synth::Quality quality)
+    {
+        auto values = getPlainValues (0.0f);
+        values[Synth::quality] = (float) quality;
+        return values;
+    };
+
+    constexpr int note = 69, length = 24064; // the second part from a block's start, the first note gone by then
+    const std::vector before { noteOn (0, note), noteOff (9600, note) };
+    const std::vector after { noteOn (4800, note) };
+
+    for (const auto quality : { Synth::Quality::twice, Synth::Quality::fourTimes })
+    {
+        CAPTURE (Synth::getFactor (quality));
+        auto changed = makeSynth();
+        play (*changed, at (Synth::Quality::once), length, before);
+        const auto played = play (*changed, at (quality), length, after);
+        auto fromTheStart = makeSynth();
+        play (*fromTheStart, at (quality), length, before);
+        const auto expected = play (*fromTheStart, at (quality), length, after);
+
+        const auto frequency = measureFrequency (played.left, 12000, (size_t) length);
+        CAPTURE (frequency);
+        CHECK (frequency == doctest::Approx (measureFrequency (expected.left, 12000, (size_t) length)).epsilon (0.001));
+        CHECK (frequency == doctest::Approx (noteFrequency (note)).epsilon (0.005));
+    }
+}
+
+TEST_CASE ("The synth's filter type changed under a held note takes the type at once, with the cutoff held")
+{
+    // A low note held on the 24 dB low-pass at 300 Hz, its cutoff still; at a block's start the type becomes high-pass. What
+    // the filter worked out for the step before is kept only for the same type: the note's fundamental, far under the
+    // cutoff, falls away.
+    auto values = getPlainValues (0.0f);
+    values[Synth::filterOn] = 1.0f;
+    values[Synth::filterType] = (float) devices::dsp::FilterMode::lowPass;
+    values[Synth::filterSlope] = 1.0f; // 24 dB
+    values[Synth::cutoff] = 300.0f;
+    values[Synth::resonance] = 0.0f;
+    constexpr int note = 36, length = 24064;
+    const auto fundamental = noteFrequency (note); // 65 Hz, under 150 Hz
+
+    auto synth = makeSynth();
+    const auto lowPassed = play (*synth, values, length, { noteOn (0, note) });
+    values[Synth::filterType] = (float) devices::dsp::FilterMode::highPass;
+    const auto highPassed = play (*synth, values, length, {});
+
+    const auto before = measureLevelAt (lowPassed.left, 12000, (size_t) length, fundamental);
+    const auto afterwards = measureLevelAt (highPassed.left, 4800, (size_t) length, fundamental);
+    CAPTURE (before);
+    CAPTURE (afterwards);
+    CHECK (before > 0.05);
+    CHECK (afterwards < 0.1 * before); // 29 dB down, measured
+}

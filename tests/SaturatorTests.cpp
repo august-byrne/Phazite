@@ -11,7 +11,10 @@
 
 #include <juce_dsp/juce_dsp.h>
 
+#include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -1032,4 +1035,98 @@ TEST_CASE ("The saturator plays the same samples in blocks of any size, with its
 
         CHECK (worst < 1.0e-5f);
     }
+}
+
+TEST_CASE ("The saturator plays the same samples in blocks of any size without its Band, its Colour, Output and Auto Gain moving")
+{
+    // Without the Band each shape plays alone in passes where its settings let it (Saturator::playCurveInPasses()), and sample
+    // by sample where its working point moves: blocks of 32 and of 4096 cut the stretches in different places, so a sample
+    // played the one way here and the other way there meets itself, to the bit.
+    constexpr int segment = 4096, length = 12 * segment; // the values change where both block sizes start a block
+    juce::Random random (5);
+    std::vector<float> noise ((size_t) length);
+
+    for (auto& sample : noise)
+        sample = 0.5f * (random.nextFloat() - 0.5f);
+
+    const auto valuesAt = [] (int t)
+    {
+        const auto k = t / segment;
+        return with ({ { "shape", (float) (k < 6 ? Shape::tube : Shape::soft) },
+                       { "colour", k < 4 ? 0.0f : (k < 8 ? 0.6f : 0.3f) }, // resting long enough for its glide to end
+                       { "output", k % 2 == 0 ? -6.0f : 3.0f },
+                       { "autoGain", k % 4 < 2 ? 1.0f : 0.0f },
+                       { "drive", 12.0f + 2.0f * (float) (k % 5) },
+                       { "tone", k % 2 == 0 ? 0.3f : -0.2f } });
+    };
+
+    const auto playIn = [&] (int blockSize)
+    {
+        Saturator saturator;
+        saturator.prepare (rate, blockSize);
+        return play (saturator, length, blockSize, [&] (int t) { return std::pair { noise[(size_t) t], -noise[(size_t) t] }; }, valuesAt);
+    };
+
+    const auto reference = playIn (32);
+    const auto played = playIn (4096);
+    auto worst = 0.0f;
+
+    for (size_t i = 0; i < reference.left.size(); ++i)
+        worst = std::max ({ worst, std::abs (played.left[i] - reference.left[i]), std::abs (played.right[i] - reference.right[i]) });
+
+    CHECK_FALSE (worst > 0.0f); // to the bit
+}
+
+TEST_CASE ("The saturator plays what it played before, to the bit, as its shapes play in passes and sample by sample")
+{
+    // Each shape in turn, Crush among them, with Colour moved and held, and Drive, Tone, Output and Auto Gain moving: where its
+    // working point rests, a shape plays in passes (Saturator::playCurveInPasses()), and where it moves, sample by sample
+    // (playAtCurveRate()), so a change to one that the other doesn't share changes these hashes. Taken with MSVC: another
+    // compiler's maths library rounds its logarithms and powers its own way, so the hashes are this one's.
+    constexpr int segment = 8000, length = 6 * segment, blockSize = 128;
+    juce::Random random (11);
+    std::vector<float> left ((size_t) length), right ((size_t) length);
+
+    for (int t = 0; t < length; ++t)
+    {
+        const auto burst = (t % 6000) < 900 ? (random.nextFloat() - 0.5f) * (1.0f - (float) (t % 6000) / 900.0f) : 0.0f;
+        left[(size_t) t] = 0.3f * (float) std::sin (twoPi * 110.0 * t / rate) + 0.2f * (float) std::sin (twoPi * 1375.0 * t / rate) + burst;
+        right[(size_t) t] =
+            0.3f * (float) std::sin (twoPi * 165.0 * t / rate) + 0.1f * (float) std::sin (twoPi * 5250.0 * t / rate) - burst;
+    }
+
+    const Shape shapes[] = { Shape::soft, Shape::tape, Shape::tube, Shape::hard, Shape::fold, Shape::crush };
+    const auto valuesAt = [&shapes] (int t)
+    {
+        const auto into = t % segment;
+        // Colour turned up over the first 2,000 samples, held, then back to nothing at 5,000.
+        const auto colour = into < 2000 ? 0.5f * (float) into / 2000.0f : (into < 5000 ? 0.5f : 0.0f);
+        return with ({ { "shape", (float) shapes[(size_t) (t / segment)] },
+                       { "colour", colour },
+                       { "drive", 6.0f + 6.0f * (float) std::sin (t * 0.0002) },
+                       { "tone", 0.5f * (float) std::sin (t * 0.00013) },
+                       { "output", -3.0f + 3.0f * (float) std::sin (t * 0.00017) },
+                       { "autoGain", (t / 12000) % 2 == 0 ? 1.0f : 0.0f } });
+    };
+
+    Saturator saturator;
+    saturator.prepare (rate, blockSize);
+    const auto played =
+        play (saturator, length, blockSize, [&] (int t) { return std::pair { left[(size_t) t], right[(size_t) t] }; }, valuesAt);
+    auto hash = (std::uint64_t) 14695981039346656037ull;
+
+    for (const auto* side : { &played.left, &played.right })
+    {
+        for (const auto sample : *side)
+        {
+            hash ^= (std::uint64_t) std::bit_cast<std::uint32_t> (sample);
+            hash *= (std::uint64_t) 1099511628211ull;
+        }
+    }
+
+    INFO ("hash " << hash);
+    CHECK (getRms (played.left, 0, length) > 0.01);
+#if JUCE_MSVC
+    CHECK (hash == 9370934689602440443ull);
+#endif
 }

@@ -48,6 +48,15 @@ half-band filters take away what is left above the sound's band, so they don't f
 dulls the top octave, so a short linear-phase filter after it makes that up: what a curve leaves straight comes out
 level to 20 kHz. See [dsp-audit.md](../../archive/dsp-audit.md).
 
+One shape playing alone, with no Band, no copy for the mix, its working point at rest and no change of Quality under
+way, the curve plays a run of up to 256 samples at a time, in passes: every sample's input and antiderivative first,
+then the curve's averages, then the high-pass and the tone sample by sample. Drive, Output, Tone, Auto Gain and the
+high-pass's share glide inside the passes. Each sample's sums are the ones it would make alone, so the sound is the same
+bit for bit; the passes only let the processor work on several samples at once. A working point that moves (Color
+turning), a fade between two shapes, the Band, the copy for the mix and a change of Quality play sample by sample. And
+where nothing that sets a sample's controls moves (every glide arrived, no fade under way), the controls worked out for
+a stretch's first sample serve the rest of it.
+
 ### Color
 
 Color moves where the curve works: the driven sample goes into the curve at `x + 0.7 * Color`, what the curve makes of

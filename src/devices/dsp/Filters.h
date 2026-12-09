@@ -5,6 +5,7 @@
 // analog second-order section, so getMagnitude() gives its response exactly, for drawing an EQ's curve and for tests.
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <complex>
 
@@ -34,6 +35,11 @@ struct FilterCoefficients
 // bell and the shelves only.
 FilterCoefficients makeFilter (FilterShape, double frequency, double sampleRate, double q, double gainDecibels = 0.0);
 
+// makeFilter() in two parts, for sections that share a frequency: the tangent that sets their integrators' gain, and the
+// coefficients from it. The same coefficients as makeFilter()'s.
+double getFilterTangent (double frequency, double sampleRate) noexcept;
+FilterCoefficients makeFilterAt (FilterShape, double tangent, double q, double gainDecibels = 0.0);
+
 // The same analog section matched rather than bilinear (M. Vicanek, "Matched Second Order Digital Filters", 2016): its
 // poles where the analog section's map to (z = e^(s T)), and its zeros chosen so that its gain is the analog section's at
 // 0 Hz, at the Nyquist frequency and at its own frequency. The bilinear transform squeezes the whole analog response
@@ -54,6 +60,11 @@ std::complex<double> getResponse (const FilterCoefficients&, double frequency, d
 // The Q of each second-order section of a Butterworth filter of an even order (2, 4, 6 or 8), whose sections in a
 // row give a maximally flat slope of 6 dB per octave per order, -3 dB at the cutoff. Section must be below order / 2.
 double getButterworthQ (int order, int section);
+
+// A fourth-order Butterworth's two sections' Qs, getButterworthQ (4, 0) and (4, 1) as MSVC's C library works them out
+// (tests/DspTests.cpp checks them), as constants for what takes them at every control step: the 24 dB filters' sections,
+// the same numbers in every build.
+inline constexpr std::array<double, 2> fourthOrderButterworthQs { 0.54119610014619701, 1.3065629648763764 };
 
 //==============================================================================
 // One channel of the filter. Real-time safe; reset() it when the sound it holds should go.

@@ -11,7 +11,9 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <utility>
 
 namespace phazite::devices
@@ -703,6 +705,23 @@ namespace
         std::array<bool, Synth::numModSlots> wanders {}; // the slots that play the Drift source
         float outputGain = 1.0f, bent = 0.0f;
     };
+
+    // Whether two numbers are the same to the bit (0 and -0 not; a NaN as itself): what a function works out the same from.
+    bool sameBits (float a, float b) noexcept
+    {
+        return std::bit_cast<std::uint32_t> (a) == std::bit_cast<std::uint32_t> (b);
+    }
+
+    bool sameBits (double a, double b) noexcept
+    {
+        return std::bit_cast<std::uint64_t> (a) == std::bit_cast<std::uint64_t> (b);
+    }
+
+    bool sameBits (const dsp::FilterSettings& a, const dsp::FilterSettings& b) noexcept
+    {
+        return a.mode == b.mode && a.steep == b.steep && sameBits (a.frequency, b.frequency) && sameBits (a.resonance, b.resonance)
+               && sameBits (a.q, b.q);
+    }
 
     bool isAmountTarget (Synth::ModTarget target) noexcept
     {
@@ -1627,7 +1646,8 @@ forcedinline void Synth::placeReaders (OscillatorRun& run, const VoiceStep& step
     const auto* table = run.table;
     const auto stackLength = settings.stack.size();
     const auto lastFrame = table->getNumFrames() - 1;
-    const auto bendPlace = Wavetable::findBend (run.bend); // once an oscillator: its readers share its bend
+    const auto bends = run.warp == Warp::bendUp || run.warp == Warp::bendDown;
+    const auto bendPlace = bends ? Wavetable::findBend (run.bend) : Wavetable::Bend {}; // once an oscillator: its readers share it
 
     for (int u = 0; u < settings.unison; ++u)
     {
@@ -1708,7 +1728,13 @@ forcedinline void Synth::setOscillator (Voice& voice, int osc, const VoiceStep& 
     // Sync's modulation reaches past the knob's end, to 16 times (maxSyncAmount).
     run.warpAmount = std::clamp (settings.warpAmount[(size_t) osc] + moveOf (moves, targetOf (ModTarget::osc1Warp)), 0.0f,
                                  run.warp == Warp::sync ? maxSyncAmount : 1.0f);
-    run.syncRatio = std::exp2 (3.0f * run.warpAmount);
+    if (! run.hasSyncRatio || ! sameBits (run.syncRatioFor, run.warpAmount))
+    {
+        run.hasSyncRatio = true;
+        run.syncRatioFor = run.warpAmount;
+        run.syncRatio = std::exp2 (3.0f * run.warpAmount);
+    }
+
     run.bend = run.warp == Warp::bendUp ? 1.0f + 7.0f * run.warpAmount : 1.0f / (1.0f + 7.0f * run.warpAmount);
     run.pulseWidth = 1.0f - 0.95f * run.warpAmount;
 
@@ -1724,7 +1750,15 @@ forcedinline void Synth::setOscillator (Voice& voice, int osc, const VoiceStep& 
 
     // Each unison voice's pitch, then the level that its fastest allows: for each step of the stack its
     // own, so that the voices on the note keep the harmonics those above it can't play.
-    const auto oscillatorIncrement = dsp::noteToFrequency (semitones) / sampleRate;
+    if (! run.hasIncrement || ! sameBits (run.incrementFor, semitones) || ! sameBits (run.incrementRate, sampleRate))
+    {
+        run.hasIncrement = true;
+        run.incrementFor = semitones;
+        run.incrementRate = sampleRate;
+        run.keptIncrement = dsp::noteToFrequency (semitones) / sampleRate;
+    }
+
+    const auto oscillatorIncrement = run.keptIncrement;
     const auto drifting = settings.drift > 0.0f;
     const auto stackLength = settings.stack.size();
     std::array<double, maxStackSteps> fastest {};
@@ -1764,12 +1798,30 @@ forcedinline void Synth::setOscillators (Voice& voice, const VoiceStep& step)
 
     // Each unison voice's pitch as a ratio of its oscillator's, the same for both (docs/archive/performance-audit.md, A4):
     // its place in the detune, and the step of the stack it takes in its turn.
-    std::array<double, maxUnison> unisonRatios {};
+    // Worked out again only where one of those moved (KeptRatios).
+    auto& kept = keptRatios;
     const auto stackLength = settings.stack.size();
+    auto same = kept.has && sameBits (kept.detune, detune) && kept.unison == settings.unison && kept.stack == settings.stack.data()
+                && kept.stackLength == stackLength;
 
-    for (int u = 0; u < settings.unison; ++u)
-        unisonRatios[(size_t) u] =
-            std::exp2 (((double) (settings.places[(size_t) u] * detune) * 0.01 + (double) settings.stack[(size_t) u % stackLength]) / 12.0);
+    for (size_t u = 0; same && u < (size_t) settings.unison; ++u)
+        same = sameBits (kept.places[u], settings.places[u]);
+
+    if (! same)
+    {
+        kept.has = true;
+        kept.detune = detune;
+        kept.unison = settings.unison;
+        kept.places = settings.places;
+        kept.stack = settings.stack.data();
+        kept.stackLength = stackLength;
+
+        for (int u = 0; u < settings.unison; ++u)
+            kept.ratios[(size_t) u] = std::exp2 (
+                ((double) (settings.places[(size_t) u] * detune) * 0.01 + (double) settings.stack[(size_t) u % stackLength]) / 12.0);
+    }
+
+    const auto& unisonRatios = kept.ratios;
 
     // The unison's drift: each voice of each oscillator a little further on its own way.
     const auto drifting = settings.drift > 0.0f;
@@ -1837,9 +1889,22 @@ forcedinline void Synth::setDrivenLoop (Voice& voice, const VoiceStep& step, dou
                 ceiling.reset();
         }
 
-        const auto loop =
-            dsp::makeDriven ({ .mode = settings.filterMode, .frequency = frequency, .resonance = filterResonance, .steep = settings.steep },
-                             sampleRate, dsp::getSynthResonanceQ);
+        // Worked out again only where its settings or the rate moved (KeptFilter).
+        const dsp::FilterSettings loopSettings { .mode = settings.filterMode,
+                                                 .frequency = frequency,
+                                                 .resonance = filterResonance,
+                                                 .steep = settings.steep };
+        auto& kept = voice.keptFilter;
+
+        if (! kept.hasLoop || ! sameBits (kept.loopFor, loopSettings) || ! sameBits (kept.loopRate, sampleRate))
+        {
+            kept.hasLoop = true;
+            kept.loopFor = loopSettings;
+            kept.loopRate = sampleRate;
+            kept.loop = dsp::makeDriven (loopSettings, sampleRate, dsp::getSynthResonanceQ);
+        }
+
+        const auto& loop = kept.loop;
         // Another type or slope (another mix, front or damping for a loud sound) goes there at once, as the
         // Clean sections do; a section in front that comes back (12 dB to 24 dB) from rest.
         const auto& was = voice.drivenGlide.target;
@@ -1877,17 +1942,46 @@ forcedinline void Synth::setFilter (Voice& voice, const VoiceStep& step)
 
     if (settings.filterOn)
     {
-        // The same filter on both sides; a comb's delay glides to its new length over the step.
+        // The same filter on both sides; a comb's delay glides to its new length over the step. Each part worked out again
+        // only where what it comes from moved (KeptFilter).
+        auto& kept = voice.keptFilter;
+        const auto limit = step.block.nyquistLimit;
         const auto moved = settings.keyTracking * (voice.pitch - 60.0f) + cutoffRange * moveOf (moves, ModTarget::cutoff);
-        const auto frequency =
-            std::clamp ((double) settings.cutoff * std::exp2 ((double) moved / 12.0), lowestCutoff, step.block.nyquistLimit);
+
+        if (! kept.hasCutoff || ! sameBits (kept.knob, settings.cutoff) || ! sameBits (kept.moved, moved) || ! sameBits (kept.limit, limit))
+        {
+            kept.hasCutoff = true;
+            kept.knob = settings.cutoff;
+            kept.moved = moved;
+            kept.limit = limit;
+            kept.cutoff = std::clamp ((double) settings.cutoff * std::exp2 ((double) moved / 12.0), lowestCutoff, limit);
+        }
+
+        const auto frequency = kept.cutoff;
         const auto filterResonance = settings.resonance + moveOf (moves, ModTarget::resonance);
-        const auto coefficients = dsp::makeMultimode ({ .mode = settings.filterMode,
-                                                        .frequency = frequency,
-                                                        .resonance = filterResonance,
-                                                        .steep = settings.steep,
-                                                        .q = dsp::getSynthResonanceQ (filterResonance) },
-                                                      sampleRate);
+
+        if (! kept.hasQ || ! sameBits (kept.resonance, filterResonance))
+        {
+            kept.hasQ = true;
+            kept.resonance = filterResonance;
+            kept.q = dsp::getSynthResonanceQ (filterResonance);
+        }
+
+        const dsp::FilterSettings filterSettings { .mode = settings.filterMode,
+                                                   .frequency = frequency,
+                                                   .resonance = filterResonance,
+                                                   .steep = settings.steep,
+                                                   .q = kept.q };
+
+        if (! kept.hasSections || ! sameBits (kept.sectionsFor, filterSettings) || ! sameBits (kept.sectionsRate, sampleRate))
+        {
+            kept.hasSections = true;
+            kept.sectionsFor = filterSettings;
+            kept.sectionsRate = sampleRate;
+            kept.sections = dsp::makeMultimode (filterSettings, sampleRate);
+        }
+
+        const auto& coefficients = kept.sections;
 
         // Glided to over the step, and after a step of one sample (the grid cut it short), over the next one too:
         // a comb's delay by each side, the sections' coefficients by both together (FilterGlide); at once as the
@@ -1908,10 +2002,23 @@ forcedinline void Synth::setFilter (Voice& voice, const VoiceStep& step)
             if (settings.sources[slot] == ModSource::velocity && settings.targets[slot] == ModTarget::cutoff)
                 byVelocity += voice.velocity * step.amounts[slot];
 
-        voice.cutoffCentre =
-            (float) std::clamp ((double) settings.cutoff
-                                    * std::exp2 ((double) (settings.keyTracking * (voice.pitch - 60.0f) + cutoffRange * byVelocity) / 12.0),
-                                lowestCutoff, step.block.nyquistLimit);
+        if (! kept.hasCentre || ! sameBits (kept.centreKnob, settings.cutoff) || ! sameBits (kept.centreTracking, settings.keyTracking)
+            || ! sameBits (kept.centrePitch, voice.pitch) || ! sameBits (kept.centreVelocity, byVelocity)
+            || ! sameBits (kept.centreLimit, limit))
+        {
+            kept.hasCentre = true;
+            kept.centreKnob = settings.cutoff;
+            kept.centreTracking = settings.keyTracking;
+            kept.centrePitch = voice.pitch;
+            kept.centreVelocity = byVelocity;
+            kept.centreLimit = limit;
+            kept.centre = (float) std::clamp (
+                (double) settings.cutoff
+                    * std::exp2 ((double) (settings.keyTracking * (voice.pitch - 60.0f) + cutoffRange * byVelocity) / 12.0),
+                lowestCutoff, limit);
+        }
+
+        voice.cutoffCentre = kept.centre;
 
         setDrivenLoop (voice, step, frequency, filterResonance, wasFiltering);
     }
@@ -1968,8 +2075,17 @@ forcedinline void Synth::setControlStep (Voice& voice, const Block& block, int u
     // Its volume and pan.
     const auto volume = std::clamp (1.0f + moveOf (step.moves, ModTarget::volume), 0.0f, 2.0f);
     const auto angle = 0.78539816f * (1.0f + std::clamp (moveOf (step.moves, ModTarget::pan), -1.0f, 1.0f));
-    step.setLine (voice.gainLeft, volume * 1.41421356f * std::cos (angle), step.starts);
-    step.setLine (voice.gainRight, volume * 1.41421356f * std::sin (angle), step.starts);
+
+    if (! voice.hasPan || ! sameBits (voice.panAngle, angle))
+    {
+        voice.hasPan = true;
+        voice.panAngle = angle;
+        voice.panLeft = std::cos (angle);
+        voice.panRight = std::sin (angle);
+    }
+
+    step.setLine (voice.gainLeft, volume * 1.41421356f * voice.panLeft, step.starts);
+    step.setLine (voice.gainRight, volume * 1.41421356f * voice.panRight, step.starts);
 }
 
 // The oscillators without FM: each unison voice's run of each oscillator through the stretch (renderStep()), mixed onto

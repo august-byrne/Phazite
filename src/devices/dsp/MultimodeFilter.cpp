@@ -119,9 +119,9 @@ MultimodeCoefficients makeMultimode (const FilterSettings& settings, double samp
             // 24 dB: low-pass and high-pass as a fourth-order Butterworth's two sections, the second carrying the resonance
             // (-3 dB at the cutoff without it); band-pass and notch as two alike, narrower and deeper.
             const auto plain = settings.mode == FilterMode::bandPass || settings.mode == FilterMode::notch;
-            c.sections[0] = makeFilter (shape, frequency, sampleRate, plain ? settings.q : getButterworthQ (4, 0));
-            c.sections[1] =
-                makeFilter (shape, frequency, sampleRate, plain ? settings.q : getButterworthQ (4, 1) * std::pow (2.0, amount * 4.0));
+            const auto tangent = getFilterTangent (frequency, sampleRate); // the same for both
+            c.sections[0] = makeFilterAt (shape, tangent, plain ? settings.q : fourthOrderButterworthQs[0]);
+            c.sections[1] = makeFilterAt (shape, tangent, plain ? settings.q : fourthOrderButterworthQs[1] * std::pow (2.0, amount * 4.0));
             c.numSections = 2;
             break;
         }

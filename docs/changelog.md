@@ -12,6 +12,12 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **S7.2 (part): the Saturator 38 % cheaper, and the Synth's control step half as dear** (2026-12-09): the Saturator
+  plays one shape alone in passes over runs of samples, and copies its controls through a stretch where nothing moves;
+  the Synth's control step keeps what it worked out (the cutoff, the filter's coefficients, the pitch, the pan) where
+  nothing it comes from moved, and a 24 dB filter's two sections share one tangent. Both play the same to the bit. What
+  a user gets: more of them before a block runs late; in the song of 100 tracks the Saturator costs about a third less,
+  the Synth, whose patches there move what a step works out, about 2 % less.
 - **S7.2 (part): the plan's strips placed by depth** (2026-12-09): the engine's threads take the strips that take
   nothing in first, then those that take in only those, the master last; each strip adds up what it takes in in the
   order it did, so the sound is the same to the bit. No change measured on the song of 100 tracks, whose returns

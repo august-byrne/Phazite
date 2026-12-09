@@ -550,6 +550,34 @@ private:
                     // modulation's amount
         std::array<Reader, maxUnison> readers {};
         std::array<Wander, maxUnison> wanders {};
+
+        // What the control step worked out last from values that may not have moved since, with them: a step where they
+        // didn't takes it as it is, the same number as worked out again. The increment of its pitch, at the rate the voices
+        // play at, and sync's ratio from the warp amount.
+        bool hasIncrement = false, hasSyncRatio = false;
+        double incrementFor = 0.0, incrementRate = 0.0, keptIncrement = 0.0;
+        float syncRatioFor = 0.0f;
+    };
+
+    // What a voice's control step worked out last for its filter, with what it worked it out from: a step where none of that
+    // moved (a note held with nothing modulating its cutoff) takes it as it is rather than working it out again, the same
+    // numbers either way. The cutoff (from the knob, what moves it and the highest the rate allows), the Q (from the
+    // resonance), the Clean sections and the Driven loop (from their settings and the rate), and the cutoff the editor
+    // centres on (from the knob, the key tracking, the pitch and the velocity's slots).
+    struct KeptFilter
+    {
+        bool hasCutoff = false, hasQ = false, hasSections = false, hasLoop = false, hasCentre = false;
+        float knob = 0.0f, moved = 0.0f;
+        double limit = 0.0, cutoff = 0.0;
+        float resonance = 0.0f;
+        double q = 0.0;
+        dsp::FilterSettings sectionsFor {}, loopFor {};
+        double sectionsRate = 0.0, loopRate = 0.0;
+        dsp::MultimodeCoefficients sections {};
+        dsp::DrivenCoefficients loop {};
+        float centreKnob = 0.0f, centreTracking = 0.0f, centrePitch = 0.0f, centreVelocity = 0.0f;
+        double centreLimit = 0.0;
+        float centre = 0.0f;
     };
 
     struct Voice
@@ -595,6 +623,11 @@ private:
         float driveGain = 1.0f;
         float cutoffNow = 0.0f;    // its filter's frequency, as it was last set
         float cutoffCentre = 0.0f; // the same from its key tracking and its velocity's slots alone
+        KeptFilter keptFilter;
+
+        // Its pan's angle and the gains on each side it gives, worked out again only where the angle moved.
+        bool hasPan = false;
+        float panAngle = 0.0f, panLeft = 0.0f, panRight = 0.0f;
     };
 
     double deviceRate = 44100.0; // the rate it is prepared at, which its output has
@@ -643,6 +676,21 @@ private:
     // Worked out from seconds as it is prepared, so that it keeps at any rate: how far the drive fades in a sample as
     // it comes on or off, and how far a change of Character crossfades.
     float driveFadeStep = 1.0f / 32.0f, drivenFadeStep = 1.0f / 441.0f;
+
+    // The unison voices' pitch ratios, as the last control step worked them out (setOscillators()), with what they come
+    // from: the detune, the unison's places and its stack. The same for every voice while nothing modulates the detune.
+    struct KeptRatios
+    {
+        bool has = false;
+        float detune = 0.0f;
+        int unison = 0;
+        std::array<float, maxUnison> places {};
+        const float* stack = nullptr;
+        size_t stackLength = 0;
+        std::array<double, maxUnison> ratios {};
+    };
+
+    KeptRatios keptRatios; // the audio thread's
 
     // A new note takes a free voice, or else the one ringing out longest (let go of by its key and the pedal), or else the
     // oldest; a copy of a voice taken fades out where nothing does, or where the quietest did (VoicePool.h).

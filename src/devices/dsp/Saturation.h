@@ -150,8 +150,15 @@ public:
     float process (float input, const Curve& curve) noexcept
     {
         const auto x = (double) input;
-        const auto integral = curve.integral (x);
+        return processIntegral (x, curve.integral (x), curve);
+    }
 
+    // process() in two parts, for a run of samples: the curve's integral at each input first (none depends on another, so
+    // that the processor can work on several at once), then each input with its integral through the averaging, in turn.
+    // The same sums as process(), so the same samples.
+    template <typename Curve>
+    float processIntegral (double x, double integral, const Curve& curve) noexcept
+    {
         if (! started)
         {
             last = x;
