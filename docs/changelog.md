@@ -84,14 +84,14 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   The model now tells the window three things it compared shown texts for (a mixer's control, an automatic save,
   the short reason a branch can't be switched to), and a new chain's number is found without reading the names'
   digits, the same numbers as before.
-- **4.10 (part): the Grand Piano and its pack** (2026-12-08): the Grand Piano preset plays Phazite Grand Piano (226
+- **4.10: the Grand Piano and its pack** (2026-12-08): the Grand Piano preset plays Phazite Grand Piano (226
   public-domain recordings and a CC0 SFZ, 77 MB), a pack that picking the preset from the browser, a strip, the
   playlist, Swap or a device's Presets menu offers to download on a card the size of its question. Once the pack is
   in, the preset goes where it was picked as one undo step, and only then counts as used. A project whose pack is
   missing says so once, and the Project view offers the pack. Packs list as folders under Sounds, their instruments'
   recordings never among the sounds. The instrument's view shows what it keeps in memory and what its files take on
-  disk, the notes cut short and the recordings that couldn't be read. The step stays open until the pack's release
-  is published in the sounds' repository: until then the download answers that the pack isn't there.
+  disk, the notes cut short and the recordings that couldn't be read. The pack is released in the sounds' repository
+  (`grand-piano-v1`, with the recipe that makes it from its source), so the download works, and step 4.10 is done.
 - **The model keeps no `juce::ValueTree`** (2026-12-08): the last of JUCE's trees are out of the model, the engine,
   the sandbox and the devices, and a rule of the architecture check keeps them out (`model-juce-trees`, at none).
   The elements a merge and a clash still work on are the model's own tree, the versions' records are written by a
