@@ -196,12 +196,19 @@ void AudioIO::setLiveMidi (engine::Engine* engine, std::int64_t track)
 {
     liveTrack.store (track);
     liveEngine.store (engine);
+
+    // The engine plays that track live by itself, never ahead, so that what is played into it is heard at once.
+    if (engine != nullptr)
+        engine->setLiveTrack (track);
 }
 
 void AudioIO::stopLiveMidi (const engine::Engine& engine)
 {
-    auto* expected = const_cast<engine::Engine*> (&engine);
-    liveEngine.compare_exchange_strong (expected, nullptr);
+    auto* const playing = const_cast<engine::Engine*> (&engine);
+    auto* expected = playing;
+
+    if (liveEngine.compare_exchange_strong (expected, nullptr))
+        playing->setLiveTrack (0);
 
     // A call that took the engine before finishes before the engine may go: the count goes up before the engine is read.
     while (playingLive.load() > 0)

@@ -590,6 +590,25 @@ These need an internet connection.
 | TM10 | Change a project, end Phazite from the Task Manager, start it again; then save a project to a folder that refuses the write and close it | The question's buttons read **Restore Changes**, **Discard Changes** and **Open Last Saved Version**, and each does that; the failed save's message is two paragraphs, what went wrong first ("... The reason: ..."), then the question | |
 | TM11 | A new project with no tracks: read the mixer's and the playlist's empty texts | They name the menus as they are ("Add > Add Track", "Help > Example Songs"): say if "Add > Add Track" reads badly | |
 
+### Render Ahead (S7.11), 2026-12-09
+
+Render Ahead is in Settings, Audio, and on at first. Each row is done with it on, and again with it off where the row
+says so.
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| RA1 | Open a busy song (many tracks of synths and effects), set the buffer to 128 samples and play it with Render Ahead on, then off | On, it plays without dropouts or crackles where off it drops out (or the CPU meter in the status bar reads far lower on) | |
+| RA2 | Play from the start, from the middle, and again right after opening the project | No click and nothing missing at the start; it sounds as with Render Ahead off | |
+| RA3 | While it plays, click in the ruler to jump, several times, into the middle of held notes and of a reverb's tail | What plays right after each jump is that place's sound, as with Render Ahead off | |
+| RA4 | Set a loop of two bars over a busy part and let it go round several times | The wrap is seamless, every time | |
+| RA5 | Change the tempo while it plays (type a new one; drag a tempo point in the tempo lane) | The song follows at once without a glitch; a held note may start again, softly | |
+| RA6 | Hold a chord on the computer keyboard or a MIDI keyboard and press Stop, then do the same on a track playing a clip's long notes | The notes end as they do with Render Ahead off | |
+| RA7 | Select a track nobody is playing and turn a knob of its synth or of an effect on it, once, then several times, while the song plays | The first turn is heard a moment late (under 0.07 s at a buffer of 256), the next turns at once; two seconds after the last, nothing changes in the sound | |
+| RA8 | Play notes on the computer keyboard (or a MIDI keyboard) on the selected instrument track; then select another track while holding a note | No delay added to what you play; the held note ends at once when you let go, on the track it was played on | |
+| RA9 | Arm a track with an audio input and monitor it; sing or play into it | What comes in is heard at once, with no added delay | |
+| RA10 | Put a container with two chains on a track nobody plays and drag one chain's volume while the song plays | The first move may come a moment late; the rest of the drag follows the mouse at once | |
+| RA11 | In RA1's busy song, put a compressor plug-in that shows its gain reduction on many of the tracks and play at 128 samples; then turn a knob in one compressor's window | No dropouts, as in RA1 (a plug-in's meter moving doesn't make its track play live, which would bring the dropouts back); the turn is heard as RA7 says | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

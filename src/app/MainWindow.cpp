@@ -698,6 +698,14 @@ void MainWindow::addCommands()
                     .perform = [this] { setStartupSound (! services.settings.get (Settings::startupSound)); },
                     .isTicked = [this] { return services.settings.get (Settings::startupSound); } });
 
+    registry.add ({ .id = "options.renderAhead",
+                    .name = words::commands::options::renderAhead::name,
+                    .category = categories::options,
+                    .description = words::commands::options::renderAhead::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::renderAhead::synonyms),
+                    .perform = [this] { setRenderAhead (! services.settings.get (Settings::renderAhead)); },
+                    .isTicked = [this] { return services.settings.get (Settings::renderAhead); } });
+
     registry.add ({ .id = "view.interfaceLarger",
                     .name = words::commands::view::interfaceLarger::name,
                     .category = categories::view,
@@ -1249,6 +1257,11 @@ void MainWindow::setFullScreenMode (bool on)
 #if ! JUCE_MAC
     shell->getTitleBar().setLogoShown (! on);
 #endif
+}
+
+void MainWindow::setRenderAhead (bool on)
+{
+    services.settings.set (Settings::renderAhead, on); // which the services set on the engine (AppServices::followRenderAhead())
 }
 
 void MainWindow::setStartupSound (bool on)

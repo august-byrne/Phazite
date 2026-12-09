@@ -225,6 +225,16 @@ public:
     void setRenderAhead (bool shouldPlayAhead);
     bool isRenderingAhead() const noexcept { return renderAhead.load(); }
 
+    // With render-ahead on, a track that may play ahead plays live by itself (its devices in the audio device's blocks, as
+    // if it couldn't) while live MIDI and the computer keyboard go to it (any thread: the track they go to, 0 for none),
+    // while it holds notes played live into it and for a while after one was, and for a while after a value of it was set
+    // by hand (StripState::countMoveByHand()), so that what is played and turned is heard at once: it goes live by playing
+    // out what was made, so that only the first of it comes late, by what was made at most (the lead, two ahead blocks and
+    // the audio device's block: AheadSound::getRoom()), and back to playing ahead after, with no seam
+    // (playsLiveByItself()).
+    void setLiveTrack (std::int64_t track) noexcept { liveTrack.store (track, std::memory_order_relaxed); }
+    static constexpr double liveSecondsAfterHand = 2.0;
+
     // For tests, on the thread that calls process() and between its blocks, with render-ahead on: a track's devices played
     // ahead as a worker plays them, by so many samples at most (as far as its ring has room, and as the prediction lets
     // them); how many were.
@@ -509,7 +519,9 @@ private:
     const Plan* predictedPlan = nullptr;
     bool offerWaits = false;
     std::uint32_t offerWaitsFrom = 0;
-    bool switchKept = false; // whether the plan switch kept the plan played in the last part (PlanSwitch::isKeeping())
+    bool switchKept = false;                   // whether the plan switch kept the plan played in the last part (PlanSwitch::isKeeping())
+    std::atomic<std::int64_t> liveTrack { 0 }; // setLiveTrack()
+    static_assert (std::atomic<std::int64_t>::is_always_lock_free);
 
     // Plan::Strip::mayPlayAhead and playsAlone, and the rings of those that may play ahead if the switch is on.
     static void findWhatPlaysAhead (Plan&, int maximumBlockSize, bool prepareRings);
@@ -540,6 +552,15 @@ private:
     // Whether the whole stretch of a track that plays ahead was made under the prediction played, for nothing played live
     // into it: then read without its claim, as no worker writes where the audio device reads, nor anyone else what tells it.
     bool readsMadeAlone (const Span&, const Plan::Strip&) const noexcept;
+
+    // The block's: whether a track that may play ahead plays live by itself now (setLiveTrack()), its stamp moved on by what
+    // was set by hand (its count, StripState::getMovesByHand(), against the one it saw last) or played live into it since it
+    // last looked; and what it says to the workers, playsHere, then the count it saw. A worker's, before it plays a track
+    // ahead: whether a value of it was set by hand since the block last looked, the block plays it here
+    // (StripState::playsHere), or it is the track live MIDI goes to.
+    bool playsLiveByItself (const Span&, const Plan::Strip&, std::uint32_t moves) noexcept;
+    static void tellWorkers (StripState&, bool playsHere, std::uint32_t moves) noexcept;
+    bool playsHereForWorkers (const Plan::Strip&) const noexcept;
 
     // A track that doesn't play ahead in this plan, whose sound was made: whether a modulator its fader, its pan or its
     // sends read was played ahead into the stretch and didn't keep its values there (ModulatorNode::holds(): the track then

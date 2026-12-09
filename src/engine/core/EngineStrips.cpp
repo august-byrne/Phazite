@@ -682,19 +682,28 @@ void Engine::playOwnSoundOrAhead (const Span& span, const Plan::Strip& strip, bo
     auto& state = *strip.state;
     auto& ahead = state.ahead;
     const auto numSamples = span.numSamples;
+    const auto moves = state.getMovesByHand();
+    const auto livesByItself = playsLiveByItself (span, strip, moves);
 
-    // The whole stretch made as it plays, and nothing played live into it: read, its claim not taken.
+    // The whole stretch made as it plays, and nothing played live into it: read, its claim not taken (in a plan in which
+    // it may play ahead, where no worker plays it while it plays live by itself only as a worker reads it now).
     if (! handedEarly && readsMadeAlone (span, strip))
     {
+        tellWorkers (state, livesByItself, moves);
         float* into[] = { state.buffer.getWritePointer (0, span.offset), state.buffer.getWritePointer (1, span.offset) };
         ahead.read (span.clock, into, numSamples);
         return;
     }
 
     // Else its claim, so that no worker plays its devices meanwhile (held already if its instrument was handed its block
-    // early, which it was only where nothing was made ahead: startStrip()); a worker's piece waited for.
+    // early, which it was only where nothing was made ahead: startStrip()); a worker's piece waited for. Whether its
+    // devices play here from now on is set under it, so that a worker that takes the claim after it sees it, one on the
+    // plan before too, and lets go (playAheadOf()): from here on its modulators are played here and read by its fader,
+    // outside the claim.
     if (! handedEarly)
         ahead.claimForBlock();
+
+    tellWorkers (state, ! strip.mayPlayAhead || livesByItself, moves);
 
     const auto made = (int) std::clamp<std::int64_t> (ahead.getMadeTo() - span.clock, 0, numSamples);
     const auto startsAgain = ahead.takeStartAgain();
@@ -856,6 +865,40 @@ bool Engine::readsMadeAlone (const Span& span, const Plan::Strip& strip) const n
             return false;
 
     return true;
+}
+
+bool Engine::playsLiveByItself (const Span& span, const Plan::Strip& strip, std::uint32_t moves) noexcept
+{
+    // For a while after a value set by hand (its count moved; the first look finds nothing), or a note played live into
+    // it, from this stretch on; while it holds notes played live into it (or their pedal), so that their ends are heard at
+    // once, whichever track live MIDI went to meanwhile; and while live MIDI goes to it.
+    auto& state = *strip.state;
+    auto stamped = state.movesKnown && moves != state.movesSeen.load (std::memory_order_relaxed);
+    state.movesKnown = true;
+
+    for (const auto& played : span.live)
+        if (played.track == strip.id && played.event.sample >= span.offset && played.event.sample < span.offset + span.numSamples)
+            stamped = true;
+
+    if (stamped)
+        state.liveUntil = span.clock + (std::int64_t) std::ceil (liveSecondsAfterHand * span.sampleRate);
+
+    return strip.id == liveTrack.load (std::memory_order_relaxed) || span.clock < state.liveUntil || liveInput.holdsLive (strip.id);
+}
+
+void Engine::tellWorkers (StripState& state, bool playsHere, std::uint32_t moves) noexcept
+{
+    state.playsHere.store (playsHere, std::memory_order_relaxed);
+    state.movesSeen.store (moves, std::memory_order_release); // after playsHere: a worker that reads this reads that as new
+}
+
+bool Engine::playsHereForWorkers (const Plan::Strip& strip) const noexcept
+{
+    // The count the block saw first, then what it said with it (tellWorkers()).
+    const auto& state = *strip.state;
+    const auto seen = state.movesSeen.load (std::memory_order_acquire);
+    return state.getMovesByHand() != seen || state.playsHere.load (std::memory_order_relaxed)
+           || strip.id == liveTrack.load (std::memory_order_relaxed);
 }
 
 bool Engine::hearsModulatorPlayedAhead (const Span& span, const Plan::Strip& strip) noexcept

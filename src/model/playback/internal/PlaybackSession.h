@@ -26,6 +26,7 @@
 #include <juce_events/juce_events.h>
 #include <memory>
 #include <optional>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -204,6 +205,11 @@ private:
 
     TrackID liveTrack;
     bool liveTrackRecords = true;
+
+    // The plug-ins' parameters their own windows hold in a gesture now, by their devices' IDs and the parameters': a value
+    // a plug-in tells within one is set by hand, and its track plays live for a while; one it tells outside any (a meter, a
+    // value it moves itself as it plays) isn't (valueSetByHand()).
+    std::set<std::pair<std::uint64_t, juce::String>> pluginGestures;
     bool midiLearning = false, linksToFollow = true; // linksToFollow: the links changed since the tap was told them
 
     // What follows the links' changes at the next turn of the message loop (followMidiLinks()), apart from the session's own

@@ -1282,6 +1282,9 @@ void SettingsPanel::addAudioRows()
         updateAudio();
     };
     a.controlPanel->setControl (std::move (panelButton), panelWidth);
+
+    // Render Ahead, as its command switches it.
+    addSwitch (audio, "options.renderAhead", Settings::renderAhead);
 }
 
 void SettingsPanel::updateAudio()

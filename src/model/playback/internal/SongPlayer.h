@@ -170,6 +170,14 @@ public:
     // while it is written by hand.
     void takeValueSetByHand (const ParameterRef&, float value);
 
+    // A value of an item set by hand (a device, a container, a chain, a modulator or a macro, by its ID), counted for the
+    // track the plan compiled last plays it on (engine::StripState::countMoveByHand()), which plays live for a while, never
+    // ahead, so that the next moves are heard at once; nothing for another item (a fader, a send: the audio device's
+    // block plays those). What the song tells changed of those items counts too (takeDevice(), takeStoreEntry() for a
+    // chain's switches and an Undo's or a Redo's plug-in value, takeModulator(), setWriting()); a plug-in's value its own
+    // window or its process set the session counts only within the window's gesture (PlaybackSession.h).
+    void countMoveByHand (std::int64_t item);
+
     // A sound file found written again in its place (model/engine/AudioFiles.h: FileIdentityListener), as its playback session
     // hears it: the next plan loads again the sounds of each of Phazite's own devices whose sounds name the file (a sampler's
     // sound, a drum sampler's pads', a synth's oscillators' tables), which read it as it is now, the device playing its sound
@@ -247,6 +255,11 @@ private:
     std::map<std::int64_t, std::shared_ptr<engine::ChainState>> chains; // each container's chain's, by its ID
     std::set<std::pair<std::int64_t, std::int64_t>> usedDelays;         // every path's, those that need no delay too
     std::set<std::int64_t> usedSends, usedContainers, usedChains;
+
+    // Each device's, container's, chain's, modulator's and macro's track, by its ID, as the plan compiled last placed it
+    // (countMoveByHand()): its track's state, kept from plan to plan by the track's ID (strips), holds the count, so that a
+    // device moved to another track counts on the track it plays on until the plan that moves it, and on the other after.
+    std::map<std::int64_t, std::int64_t> itemTracks;
 
     // How long each path's delay was in the plan compiled last, by the same keys (0 for none), and the plans' delay
     // compensation, numbered (engine::Plan::alignment), which moves on when a path changes its delay.

@@ -70,7 +70,8 @@ public:
     void setRecordingCorrection (double milliseconds);
 
     // Where live MIDI goes: an engine and a track in it, by its raw ID, or none; set by the session of the project the
-    // engine plays (model/playback/internal/PlaybackSession.h), and let go of by it before its engine goes.
+    // engine plays (model/playback/internal/PlaybackSession.h), and let go of by it before its engine goes. The engine is told
+    // the track, which it plays live by itself, never ahead (engine::Engine::setLiveTrack()).
     void setLiveMidi (engine::Engine*, std::int64_t track);
     void stopLiveMidi (const engine::Engine&); // if it goes to that engine
 

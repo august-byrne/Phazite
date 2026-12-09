@@ -186,7 +186,7 @@ measured, 2026-12-07).
   the same way, and is told once. The guarded scenario plays chords of long stereo recordings read from disk, held by
   the pedal and let go, with the instrument put on and taken off while it plays.
 
-**29. Tracks' devices played ahead by the workers** (source, 2026-12-09: render-ahead, `Engine::setRenderAhead()`, off unless asked for).
+**29. Tracks' devices played ahead by the workers** (source, 2026-12-09: render-ahead, `Engine::setRenderAhead()`, on in the app unless its setting is off, `Settings::renderAhead`; off in renders and in the tests' engine unless a test turns it on).
 - **What:** with render-ahead on, the engine's workers play the devices of the tracks that may play ahead
   (`Plan::Strip::mayPlayAhead`) between the audio device's blocks, up to a lead past where it plays, into a ring each
   track keeps (`src/engine/nodes/AheadSound.h`), and the audio device's block reads what they made. Three things meet
@@ -211,6 +211,15 @@ measured, 2026-12-07).
   a block. So the block spins (finding 24's pause, never a yield) for one piece of one track's devices at most, no
   longer than that track's own block would take; a plug-in in a helper that hangs holds it no longer than its deadline
   for that piece (`SandboxedInstance::getDeadlineNanoseconds()`), as a block played live waits with render-ahead off.
+  A track that plays live by itself (the track live MIDI goes to, one notes were played live into or a value set by
+  hand on in the last 2 seconds) or no longer may play ahead is played by the block, which says so under the track's
+  claim (`StripState::playsHere`, an atomic), then the count of values set by hand it saw (stored with release after
+  it); a worker reads that count right after it takes the claim (with acquire), then the track's count (one atomic the
+  message thread adds to, once for the track whatever was set), `playsHere` and the track live MIDI goes to, and lets
+  go: so no worker still on the plan before plays a track's modulators while the block reads them for its fader
+  outside the claim (it was known bug 281). Nothing of it locks or allocates: the block works the 2 seconds out on the
+  engine's clock and looks through the live notes held (16 at most), and the message thread counts a change with one
+  atomic add.
   The guarded scenario plays two tracks of Phazite's synth ahead and one of audio live, with a note added, the tempo
   changed and the loop moved while it plays.
 

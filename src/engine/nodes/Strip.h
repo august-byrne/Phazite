@@ -108,8 +108,32 @@ public:
     // which the one given is compared with (Engine::startAgainWhereRealigned()).
     std::uint64_t aheadAlignment = 0;
 
+    // Whether its devices play in the audio device's blocks, and no worker plays them ahead: in a plan in which it may not
+    // play ahead, or while it plays live by itself (Engine::playsLiveByItself()). Set by the block, under its claim where
+    // the plan doesn't let it play ahead, so that a worker that takes the claim after it, still on the plan before, sees
+    // it and lets go (Engine::playAheadOf()) rather than play its devices and modulators while the block reads them for
+    // its fader.
+    std::atomic<bool> playsHere { false };
+
+    // Message thread: a value of the track set by hand, whatever set it (one of its devices' parameters or switches, one of
+    // its modulators or macros, its containers' mixes, its chains' faders, crossovers, mutes and solos, a parameter written
+    // by touch), counted once for the track, which plays live for a while after (Engine::playsLiveByItself()). Any thread:
+    // how many so far. One count for the track, which the state keeps from plan to plan, so that the block and a worker
+    // read one value for it, whatever it holds.
+    void countMoveByHand() noexcept { movesByHand.fetch_add (1, std::memory_order_relaxed); }
+    std::uint32_t getMovesByHand() const noexcept { return movesByHand.load (std::memory_order_relaxed); }
+
+    // The count of values set by hand as the block last looked, which a worker compares the count with before it plays the
+    // track ahead: stored after playsHere, with release, and read before it, with acquire, so that a worker that sees the
+    // block's look sees what the block said with it. Whether the block has looked yet (the first look finds nothing moved);
+    // and the engine's clock until which it plays live after a value set by hand or a note played live into it, the block's.
+    std::atomic<std::uint32_t> movesSeen { 0 };
+    bool movesKnown = false;
+    std::int64_t liveUntil = 0;
+
 private:
     Channel channel;
+    std::atomic<std::uint32_t> movesByHand { 0 };
 };
 
 // What came out of a strip at a point (its output, its sound before its fader or before its mute, a device's part), or

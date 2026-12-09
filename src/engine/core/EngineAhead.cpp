@@ -154,7 +154,8 @@ bool Engine::playAhead() noexcept
                 const auto madeTo = ahead.getMadeTo();
 
                 if (ahead.getClaim() == AheadSound::Claim::none && madeTo < earliest && madeTo >= next.clock
-                    && ahead.getMadeUnder() == next.number && ! ahead.isWanted() && ! ahead.isToStartAgain())
+                    && ahead.getMadeUnder() == next.number && ! ahead.isWanted() && ! ahead.isToStartAgain()
+                    && ! playsHereForWorkers (strip))
                 {
                     chosen = &strip;
                     earliest = madeTo;
@@ -184,12 +185,14 @@ int Engine::playAheadOf (const Prediction& next, const Plan::Strip& strip, int m
     // made to, as far as its ring has room past where the audio device reads; in pieces as long as its buffer, the longest
     // block the audio device plays (StripState::prepareAhead()), the next not played once the audio thread wants the claim
     // (AheadSound::claimForBlock()) or is to start it again, nor, between jobs, once a job is given or the workers woken
-    // after a block (a block's tasks wait for a worker's piece at most, and the next ahead block is chosen anew).
+    // after a block (a block's tasks wait for a worker's piece at most, and the next ahead block is chosen anew). Not where
+    // the block plays its devices, as it said under the claim this one took after it (StripState::playsHere), nor while it plays
+    // live by itself.
     auto& state = *strip.state;
     auto& ahead = state.ahead;
     auto at = ahead.getMadeTo();
 
-    if (! ahead.isPrepared() || ahead.getMadeUnder() != next.number || at < next.clock)
+    if (! ahead.isPrepared() || playsHereForWorkers (strip) || ahead.getMadeUnder() != next.number || at < next.clock)
         return 0;
 
     const auto room = aheadPlayhead.load (std::memory_order_acquire) + ahead.getCapacity() - at;

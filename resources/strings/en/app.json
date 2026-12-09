@@ -34,6 +34,11 @@
         "description": "Changes the keys of any command. Each keymap keeps its own changes.",
         "synonyms": "keys, hotkeys, keymap, bindings, rebind"
       },
+      "renderAhead": {
+        "name": "Render Ahead",
+        "description": "Plays the tracks nobody is playing a little ahead of time, so that a busy song plays without dropouts at a short buffer; the first turn of a knob on such a track comes a moment late, so turn it off on stage, where every knob must answer at once.",
+        "synonyms": "performance, cpu, dropouts, crackles, buffer, latency, prerender, anticipative, live, stage"
+      },
       "startupSound": {
         "name": "Startup Sound",
         "description": "Plays Phazite's sound once it has opened: a quick blip with echoes, at the browser's preview volume.",

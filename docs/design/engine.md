@@ -29,7 +29,7 @@ between them, which compiles the song into what plays. The layers and where the 
 | The song as immutable values, an area for each part, in one undo history | Built | Roadmap step S5.20: `src/model/base/internal/SongValues.h`; the song holds no `juce::ValueTree`, and a file's tree is its form alone |
 | Other stretch modes (slices at the hits, re-pitch) | Planned | No roadmap step |
 | Tracks pre-rendered in the background | Planned | After v1; no roadmap step |
-| Render-ahead: tracks nobody plays or touches played a little ahead on the worker threads | Built in part, off | Roadmap step S7.11 ([Render-ahead](#render-ahead)): the engine side (part A) built; the setting and the tracks that play live by themselves (part B) planned |
+| Render-ahead: tracks nobody plays or touches played a little ahead on the worker threads | Built, on | Roadmap step S7.11 ([Render-ahead](#render-ahead)): the engine side, the tracks that play live by themselves and the setting, on by default |
 
 ## The song
 
@@ -317,10 +317,10 @@ song renders, the render has the song's plug-ins and playback stops.
 
 ### Render-ahead
 
-Roadmap step S7.11 (the owner, 2026-12-08). Part A, the engine side, is built (2026-12-09:
-`src/engine/core/EngineAhead.cpp`, `RenderAhead.h`, `src/engine/nodes/AheadSound.h`; `tests/RenderAheadTests.cpp`)
-and off: nothing turns it on until part B's setting, with what plays live by itself. Below, the design, then how part
-A builds it.
+Roadmap step S7.11 (the owner, 2026-12-08). Built (2026-12-09): the engine side (part A:
+`src/engine/core/EngineAhead.cpp`, `RenderAhead.h`, `src/engine/nodes/AheadSound.h`), the tracks that play live by
+themselves and the setting, on by default (part B: `Engine::playsLiveByItself()`, `Settings::renderAhead`,
+`AppServices::followRenderAhead()`); `tests/RenderAheadTests.cpp`. Below, the design, then how it is built.
 
 - **What plays ahead.** The devices of a track that nobody is playing, recording, monitoring or touching play ahead
   of the audio device: on the worker threads, between the audio device's blocks, in bigger blocks than the device's
@@ -356,7 +356,7 @@ A builds it.
   does now, for the stage, where every knob must answer at once. It has no levels: Phazite sets the lead.
 - **Renders don't render ahead:** they play as fast as they can already.
 
-As part A builds it:
+As it is built:
 
 - **Off costs nothing.** A render's engine (an export, a freeze, a clip's render, the golden renders) never turns it
   on. Off, no track has a ring, the plans are made for the audio device's blocks as before, and the audio device's
@@ -388,11 +388,40 @@ As part A builds it:
   where the loop went round within them, the values played at the same place in the round after, which differ only
   for a modulator that runs free. A device restarted (another rate or block size) drops what was made, fading nothing.
 
-- **What the design accepts until part B.** Notes played live into a track that plays ahead, and values set by hand
-  on its devices, come up to the lead plus an ahead block late (about 53 ms at 48 kHz); part B plays such a track
-  live. A modulator that runs free (not with the transport) is ahead after Play, a jump or a start again by as much as
-  was made, as it would be after any jump. A modulator new to a track whose sound was made hears its notes from where
-  its devices play them.
+- **What plays live by itself, and how.** A track plays live while live MIDI and the computer keyboard go to it (the
+  engine is told the track, a value it reads: `Engine::setLiveTrack()`, from `AudioIO::setLiveMidi()`; no plan), for
+  2 seconds after the last note or controller played live into it (any track: a MIDI link's, the piano roll's guide
+  notes), while it holds a note or a pedal played live into it (so that a note held as the selection moves to another
+  track ends at once there: `LiveInput::holdsLive()`), and for 2 seconds after a value of it set by hand changed: a
+  device's parameter or switch, a modulator's or a macro's value, a container's mix, a chain's volume, pan, crossover,
+  mute or solo, a parameter written by hand (automation's touch, latch and write), whatever set it (a knob, a typed
+  value, MIDI learn, an undo). The model counts each once for the track (`StripState::countMoveByHand()`,
+  `SongPlayer::countMoveByHand()`, which finds the item's track as the plan compiled last placed it), as the song tells
+  it changed and as a control sets it; a plan's own setting of the values counts nothing. A plug-in's value counts only
+  when a control set it or when the plug-in told it within a gesture of its own window (`PlaybackSession`): what a
+  plug-in tells of itself as it plays (a meter, a value it moves itself, a program of its own) keeps no track live. An
+  armed track doesn't play ahead in its plan (`Plan::Strip::armed`: arming makes a plan already, for its input);
+  monitored tracks and those with a live input take something in, so never did. The audio device's block works the 2
+  seconds out on the engine's clock and says, under the track's claim, whether it plays the track here
+  (`StripState::playsHere`), then the count it saw (`movesSeen`, stored with release after `playsHere`); a worker reads
+  that count first (with acquire), the track's count, `playsHere` and the track live MIDI goes to, three loads and one
+  for a track, before it plays the track ahead and again once it holds the claim, so that a knob is seen by the next
+  worker at once, not at the next block. The track goes live by playing out what was made, so only the first move
+  is late, by what was made at most (the lead, two ahead blocks and the audio device's block: 3,328 samples at 48 kHz
+  in blocks of 256, about 69 ms; the test measured the first turn of a knob 3,077 samples late); its next moves are
+  heard at once, and it goes back to playing ahead with no seam, the same to the bit as if it had stayed live.
+- **The setting.** `Settings::renderAhead`, on by default, is the settings' Audio group's Render Ahead switch (the
+  command `options.renderAhead`); the app's services set it on the engine as they start and as it changes
+  (`AppServices::followRenderAhead()`). A render's engine never plays ahead, and the tests' engine only where a test
+  turns it on. Nothing per plug-in: no measurement asked for it.
+- **What differs from the design.** "A few seconds" after a value set by hand is 2 seconds, and a note played live
+  counts as such a value. A plug-in's value told outside a gesture of its window doesn't count, so a plug-in that turns
+  its parameters from its window without a gesture is heard late on every move, by what was made at most.
+  Live MIDI follows the selected instrument track (`followSelectedTrack()`), so in the app that track always plays
+  live. The first move of a knob can be late by what was made, up to two ahead blocks and a block
+  more than the lead. A modulator that runs free (not with the transport) is ahead after Play, a jump or a start again
+  by as much as was made, as it would be after any jump. A modulator new to a track whose sound was made hears its
+  notes from where its devices play them.
 
 ## Devices
 
@@ -491,8 +520,6 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
 
 - Other stretch modes, such as slicing drums at their hits or re-pitching: Planned.
 - Tracks that aren't being edited pre-rendered in the background: Planned, after v1.
-- Render-ahead's setting, and the tracks that play live by themselves (part B): Planned, roadmap step S7.11
-  ([Render-ahead](#render-ahead)); the engine side (part A) is built, and off until then.
 - A scheduler that takes a strip's task only once what it takes in is done (a graph of tasks, a list of the ready
   ones): Declined for now. Built and measured on 2026-12-08, it was 4 to 12 % slower on the song of 100 tracks than
   strips taken in the plan's order ([performance.md](../performance.md)).

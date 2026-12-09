@@ -209,15 +209,18 @@ struct Plan
         // notes and modulators taken first: the engine's, as it is given the plan.
         bool startsEarly = false;
 
-        // Whether it is a track that holds clips (not a folder, a bus, a return or the master).
+        // Whether it is a track that holds clips (not a folder, a bus, a return or the master); and whether it is armed to
+        // record, when it plays live (never ahead), as what is played into it is heard at once.
         bool holdsClips = false;
+        bool armed = false;
 
         // Whether its devices may play ahead of the audio device (render-ahead, Engine.h): the engine's, as it is given the
         // plan (Engine::findWhatPlaysAhead()). A track that holds clips whose own sound needs nothing played in the audio
         // device's block: it takes nothing in from another strip (no inputs, no device with a sidechain or held back for one),
         // hears none of the audio device's inputs, plays no device's part into an output of its own (a drum sampler's pads on
         // tracks of their own), has no modulator that listens to its sound (an envelope follower), and its modulators move
-        // neither its fader, its pan nor its sends' levels (which its channel and the strips it sends to read as played).
+        // neither its fader, its pan nor its sends' levels (which its channel and the strips it sends to read as played); and it
+        // isn't armed.
         bool mayPlayAhead = false;
 
         // The engine's too: whether its own sound is its alone, a track that holds clips and takes nothing in (as for

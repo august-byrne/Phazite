@@ -142,7 +142,8 @@ void Engine::findWhatPlaysAhead (Plan& plan, int maximumBlockSize, bool prepareR
     // The tracks whose own sound needs nothing played in the audio device's block (Plan::Strip::mayPlayAhead), each with
     // its ring if the switch is on, made once (StripState::prepareAhead()), as long as the most the audio device reads at
     // once. Not those whose modulators their fader, their pan or a send's level from them follows, which their channel and
-    // the strips they send to read as played (Plan::modulatorsHeard), listed strip by strip.
+    // the strips they send to read as played (Plan::modulatorsHeard), listed strip by strip;
+    // nor one armed to record.
     std::vector<std::pair<size_t, int>> heard;
 
     for (size_t i = 0; i < plan.strips.size(); ++i)
@@ -203,7 +204,7 @@ void Engine::findWhatPlaysAhead (Plan& plan, int maximumBlockSize, bool prepareR
         };
 
         strip.playsAlone = strip.holdsClips && strip.state != nullptr && ! takesSomethingIn();
-        strip.mayPlayAhead = strip.playsAlone && ! listens() && strip.heardCount == 0;
+        strip.mayPlayAhead = strip.playsAlone && ! listens() && strip.heardCount == 0 && ! strip.armed;
 
         // A ring retired since render-ahead was turned off let go of (AheadSound::retire()), which no thread reads any more.
         if (strip.state != nullptr && strip.state->ahead.isRetired())

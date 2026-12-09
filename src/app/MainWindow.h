@@ -164,6 +164,7 @@ private:
     bool isFullScreenMode() const;           // the window fills the screen ("view.fullScreen")
     void setFullScreenMode (bool);
     void setStartupSound (bool); // whether Phazite plays its sound once it has opened ("options.startupSound")
+    void setRenderAhead (bool);  // whether the engine plays the tracks nobody plays ahead ("options.renderAhead")
     void setKeymap (const juce::String& name);
     void updateTitle();
 

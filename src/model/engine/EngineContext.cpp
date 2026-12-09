@@ -111,6 +111,16 @@ bool EngineContext::isLowLatency() const
     return impl->playback.isLowLatency();
 }
 
+void EngineContext::setRenderAhead (bool on)
+{
+    impl->playback.getEngine().setRenderAhead (on);
+}
+
+bool EngineContext::isRenderingAhead() const
+{
+    return impl->playback.getEngine().isRenderingAhead();
+}
+
 double EngineContext::getRecordingCorrection() const
 {
     return impl->audio.getRecordingCorrection();

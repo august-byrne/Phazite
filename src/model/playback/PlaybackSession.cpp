@@ -5,6 +5,7 @@
 #include "model/base/internal/SongHistory.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/ParameterRef.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/transport/internal/AudioRecorder.h"
@@ -286,6 +287,12 @@ void PlaybackSession::valueSetByHand (const ParameterRef& parameter, float value
     if (byPlugin)
         player.takeValueSetByHand (parameter, value);
 
+    // Its track plays live for a while: for a value a control set, and for one a plug-in told within its window's gesture
+    // alone, so that what a plug-in tells of itself as it plays (a meter, a value it moves by itself, a program of its own
+    // loaded) keeps no track from playing ahead.
+    if (! byPlugin || pluginGestures.contains ({ parameter.device.getRaw(), parameter.parameter }))
+        player.countMoveByHand ((std::int64_t) parameter.device.getRaw());
+
     writer.parameterChanged (parameter, value);
 }
 
@@ -296,6 +303,18 @@ void PlaybackSession::valueSetByProgram (const ParameterRef& parameter, float va
 
 void PlaybackSession::pluginGestureChanged (const ParameterRef& parameter, bool starting)
 {
+    const std::pair key (parameter.device.getRaw(), parameter.parameter);
+
+    if (starting)
+    {
+        pluginGestures.insert (key);
+        player.countMoveByHand ((std::int64_t) parameter.device.getRaw()); // grabbed: a move may follow at once
+    }
+    else
+    {
+        pluginGestures.erase (key);
+    }
+
     writer.pluginGestureChanged (parameter, starting);
 }
 

@@ -1663,7 +1663,8 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     REQUIRE (shell.getModal() == card);
 
     // The main window's own preferences have rows here.
-    for (const auto* title : { "Theme", "Interface Size", "Hover Help", "Startup Sound", "Check for Updates When Phazite Opens" })
+    for (const auto* title :
+         { "Theme", "Interface Size", "Hover Help", "Startup Sound", "Check for Updates When Phazite Opens", "Render Ahead" })
     {
         INFO (title);
         CHECK (panel->findRow (title) != nullptr);
@@ -1673,7 +1674,7 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     // finds it.
     for (const auto* id : { "transport.overdub", "transport.quantizeRecordings", "transport.countIn", "view.hoverHelp", "help.guide",
                             "view.scrollContinuously", "project.autoSave", "version.bounceEach", "version.showAutomatic",
-                            "options.startupSound", "options.updateCheck" })
+                            "options.startupSound", "options.updateCheck", "options.renderAhead" })
     {
         INFO (id);
         const auto* command = screen.registry.find (id);
@@ -1786,6 +1787,45 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     REQUIRE (shell.getModal() != nullptr);
     CHECK (dynamic_cast<phazite::ui::SettingsPanel*> (&shell.getModal()->getContent()) != nullptr);
     shell.closeModal();
+}
+
+TEST_CASE ("Render Ahead, the Audio settings' switch, is on at first and sets the engine as the app's services follow it, off once "
+           "they go")
+{
+    auto& engine = phazite::test::getEngineContext();
+    {
+        MainScreen screen;
+        screen.services.followRenderAhead(); // as the app's do once they open the audio device
+        CHECK (engine.isRenderingAhead());
+        REQUIRE (screen.registry.invoke ("options.audioSettings"));
+        dispatchPendingMessages();
+        REQUIRE (screen.window->getShell().getModal() != nullptr);
+        auto* panel = dynamic_cast<phazite::ui::SettingsPanel*> (&screen.window->getShell().getModal()->getContent());
+        REQUIRE (panel != nullptr);
+        auto* row = panel->findRow ("Render Ahead");
+        REQUIRE (row != nullptr);
+        CHECK (row->group == phazite::ui::SettingsPanel::audio);
+        CHECK (row->getDescriptionText().contains ("turn it off on stage"));
+        auto* button = dynamic_cast<juce::Button*> (row->getControl());
+        REQUIRE (button != nullptr);
+        CHECK (button->getToggleState());
+        CHECK_FALSE (row->isModified());
+
+        // Switched off by its tick box: the setting, and the engine with it; Reset Setting puts both back.
+        button->setToggleState (false, juce::sendNotificationSync);
+        dispatchPendingMessages();
+        CHECK_FALSE (screen.services.settings.get (phazite::Settings::renderAhead));
+        CHECK_FALSE (screen.registry.find ("options.renderAhead")->isTicked());
+        CHECK_FALSE (engine.isRenderingAhead());
+        CHECK (row->isModified());
+        CHECK (phazite::test::runMenuItem (row->getMenu(), { "Reset Setting" }));
+        dispatchPendingMessages();
+        CHECK (screen.services.settings.get (phazite::Settings::renderAhead));
+        CHECK (engine.isRenderingAhead());
+        CHECK (button->getToggleState());
+    }
+
+    CHECK_FALSE (engine.isRenderingAhead()); // the services gone, as the tests' engine is every test's
 }
 
 TEST_CASE ("A value typed into a plug-in's control holds the main window, from a control in it or in a panel in a window of its own")

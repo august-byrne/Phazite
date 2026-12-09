@@ -263,12 +263,17 @@ namespace
     };
 } // namespace
 
-LiveBlockTimes timeEngineBlocksLive (int count, int blockSize, double sampleRate)
+LiveBlockTimes timeEngineBlocksLive (int count, int blockSize, double sampleRate, const std::function<void (int)>& meanwhile)
 {
     dispatchPendingMessages();
     LiveBlocks device (count, blockSize, sampleRate);
     dev::startAudioThread (device);
-    device.waitForThreadToExit (-1);
+
+    if (meanwhile == nullptr)
+        device.waitForThreadToExit (-1);
+    else
+        for (int times = 0; ! device.waitForThreadToExit (20); ++times)
+            meanwhile (times);
     return std::move (device.played);
 }
 

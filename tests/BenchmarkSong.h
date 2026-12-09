@@ -13,6 +13,7 @@
 
 #include "TestSong.h"
 
+#include <functional>
 #include <vector>
 
 namespace phazite::test
@@ -44,14 +45,15 @@ std::vector<double> timeEngineBlocks (int count, int blockSize);
 // Plays so many blocks of it as an audio device asks for them: on a thread of its own at the priority of the engine's
 // workers (devices/core/AudioThreads.h), each block started at its time, one block's length after the one before (at
 // once if that time has passed), spinning until then; how long each took, in seconds, and how many ended after their
-// time was up (the block after it due), a dropout.
+// time was up (the block after it due), a dropout. Meanwhile, if given, what the calling thread does about every 20 ms
+// until they are played, told how many times it did so before: what is played live as the song plays.
 struct LiveBlockTimes
 {
     std::vector<double> times;
     int late = 0;
 };
 
-LiveBlockTimes timeEngineBlocksLive (int count, int blockSize, double sampleRate);
+LiveBlockTimes timeEngineBlocksLive (int count, int blockSize, double sampleRate, const std::function<void (int)>& meanwhile = {});
 
 // A percentile of times (0.5 for the median, 1 for the most), and their mean.
 double percentileOf (std::vector<double> times, double fraction);

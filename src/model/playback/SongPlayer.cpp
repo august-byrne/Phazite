@@ -15,6 +15,7 @@
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Immer.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/base/internal/TrackSwitchesValue.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/base/internal/TracksValue.h"
@@ -812,6 +813,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
                 strip.inputChannels = getHeardInput (channel.value);
 
             strip.holdsClips = channel.value.holdsClips();
+            strip.armed = armed.contains (channel.value.id);
             addFaderAutomation (strip, channel.value, false);
             addModulation (strip, songModulation, channel.value, deviceIDs);
             tellWhatMoves (strip);
@@ -952,6 +954,13 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
     std::erase_if (sendLevels, [this] (const auto& level) { return usedSends.count (level.first) == 0; });
     std::erase_if (containers, [this] (const auto& container) { return usedContainers.count (container.first) == 0; });
     std::erase_if (chains, [this] (const auto& chain) { return usedChains.count (chain.first) == 0; });
+    std::erase_if (itemTracks,
+                   [this] (const auto& item)
+                   {
+                       const auto id = item.first;
+                       return ! used.contains (id) && ! usedModulators.contains (id) && ! usedContainers.contains (id)
+                              && ! usedChains.contains (id);
+                   });
     std::erase_if (partOutputs, [this] (const auto& output) { return ! usedPartOutputs.contains (output.first); });
     return plan;
 }
@@ -1232,6 +1241,7 @@ std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std:
         strip.latency += latency;
         strip.devices.push_back (std::move (device));
         ids.push_back ((std::int64_t) id);
+        itemTracks[(std::int64_t) id] = strip.id;
     };
 
     forEachOnChannel (all, channelState,
@@ -1316,6 +1326,7 @@ void SongPlayer::addContainer (engine::Plan::Strip& strip, const DeviceValue& co
         chain.latency = strip.latency;
         latest = std::max (latest, strip.latency - latencyBefore);
         chain.state = getChain (chainState, all);
+        itemTracks[chain.id] = strip.id;
         chain.volume = findCurve ((std::uint64_t) chain.id, schema::chainVolumeParameter);
         chain.pan = findCurve ((std::uint64_t) chain.id, schema::chainPanParameter);
         chain.crossover = findCurve ((std::uint64_t) chain.id, schema::crossoverParameter);
@@ -1340,6 +1351,7 @@ void SongPlayer::addContainer (engine::Plan::Strip& strip, const DeviceValue& co
     kept->setMix (containerState.mix);
     container.state = kept;
     usedContainers.insert (id);
+    itemTracks[id] = strip.id;
 
     // Its chains, each by its ID, which what is heard is worked out over.
     auto& listed = containerChains[id];
@@ -1948,6 +1960,7 @@ void SongPlayer::addModulation (engine::Plan::Strip& strip, const SongModulation
             if (const auto* value = modulation.find (id))
             {
                 strip.modulators.push_back (getModulator (*value));
+                itemTracks[(std::int64_t) id.getRaw()] = strip.id;
                 sources.push_back (value);
 
                 // A macro with its value's automation: the curve of its one parameter, named by its ID (as its handle names
@@ -2117,6 +2130,13 @@ void SongPlayer::takeValueSetByHand (const ParameterRef& parameter, float value)
 
     if (const auto index = findParameter (*node, parameter.parameter); index >= 0)
         node->setValue (index, value);
+}
+
+void SongPlayer::countMoveByHand (std::int64_t item)
+{
+    if (const auto track = itemTracks.find (item); track != itemTracks.end())
+        if (auto* strip = findStrip (track->second))
+            strip->countMoveByHand();
 }
 
 engine::ModulatorNode* SongPlayer::findModulator (std::int64_t id) const
@@ -2578,7 +2598,10 @@ void SongPlayer::updateAudibility()
 void SongPlayer::takeModulator (ModulatorID id, const ModulatorValue& value)
 {
     if (auto* node = findModulator ((std::int64_t) id.getRaw()))
+    {
         setModulatorValues (*node, value);
+        countMoveByHand ((std::int64_t) id.getRaw());
+    }
 }
 
 void SongPlayer::takeSendLevel (DeviceID id, float decibels)
@@ -2604,6 +2627,11 @@ bool SongPlayer::takeStoreEntry (const SongValues::DeviceStoreChange& change)
                 if (const auto index = findParameter (*node, change.parameter); index >= 0)
                     node->setValue (index, *change.valueToGive);
 
+            // An Undo's or a Redo's, set by hand; one set by a control the session counts as it is told it, and one the
+            // plug-in told only within its window's gesture (PlaybackSession::valueSetByHand()).
+            if (song.getHistory().isMoving())
+                countMoveByHand ((std::int64_t) change.item.getRaw());
+
             return true;
         }
 
@@ -2615,6 +2643,7 @@ bool SongPlayer::takeStoreEntry (const SongValues::DeviceStoreChange& change)
                 if (std::find (listed.begin(), listed.end(), (std::int64_t) change.item.getRaw()) != listed.end())
                     updateChainAudibility (container);
 
+            countMoveByHand ((std::int64_t) change.item.getRaw());
             return true;
         }
 
@@ -2661,7 +2690,10 @@ SongPlayer::DeviceTaken SongPlayer::takeDevice (const SongValues::DeviceChange& 
         else
         {
             if (node != nullptr && was.off != now.off)
+            {
                 node->setOn (! now.off);
+                countMoveByHand (id);
+            }
 
             taken.needsPlan = true;
         }
@@ -2673,7 +2705,10 @@ SongPlayer::DeviceTaken SongPlayer::takeDevice (const SongValues::DeviceChange& 
         if (now.form == Form::container)
         {
             if (const auto found = containers.find (id); found != containers.end())
+            {
                 found->second->setMix (now.mix);
+                countMoveByHand (id);
+            }
 
             taken.atOnce = true;
         }
@@ -2696,6 +2731,7 @@ SongPlayer::DeviceTaken SongPlayer::takeDevice (const SongValues::DeviceChange& 
                 [&set] (const auto& entry) { set (entry.first); }, [&set] (const auto& entry, const auto&) { set (entry.first); });
 
             taken.changesLatency = changesLatency (*node, readValuesSetByHand (*node));
+            countMoveByHand (id);
         }
 
         taken.atOnce = taken.atOnce || ! taken.changesLatency; // one that waits for its plan was taken at once in part only
@@ -2719,7 +2755,10 @@ SongPlayer::DeviceTaken SongPlayer::takeDevice (const SongValues::DeviceChange& 
     if (change.has (Change::chainFader) || change.has (Change::chainRange))
     {
         if (const auto found = chains.find (id); found != chains.end())
+        {
             setChainValues (*found->second, now, all);
+            countMoveByHand (id);
+        }
 
         taken.atOnce = true;
     }
@@ -3184,6 +3223,7 @@ std::optional<float> SongPlayer::getPlayedValue (const ParameterRef& parameter, 
 void SongPlayer::setWriting (const ParameterRef& parameter, bool isWriting)
 {
     const auto id = (std::int64_t) parameter.device.getRaw();
+    countMoveByHand (id); // written by touch: set by hand
 
     if (auto* node = findDevice (id))
     {

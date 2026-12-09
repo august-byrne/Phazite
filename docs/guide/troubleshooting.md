@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: What to do when there's no sound, notes come out late, a plug-in is missing or crashed, or Phazite closed unexpectedly.
+description: What to do when there's no sound, notes come out late, a busy song drops out, a plug-in is missing or crashed, or Phazite closed unexpectedly.
 sidebar:
   order: 14
 ---
@@ -15,6 +15,11 @@ sidebar:
 - **Bluetooth** headphones and speakers add about 150 to 250 ms between a key and its sound, which no driver reports: fine for listening, too slow for playing. Phazite says so in Audio Settings and in the status bar. Plug in wired headphones or an audio interface to play in time.
 - With an audio interface, choose its ASIO® driver in Audio Settings: it comes out sooner than Windows' own.
 - **Low Latency**, in the status bar beside the CPU, takes away what adds a delay while you play: devices that look ahead are bypassed, delay compensation is off and the buffer shrinks. Turn it off again to mix.
+
+## Clicks and dropouts in a busy song
+
+- **Render Ahead**, in Audio Settings, is on at first: the tracks nobody is playing are played a little ahead of the audio device, so that a busy song plays at a short buffer without dropouts. A track you play, arm or monitor plays at once, and so does one whose knob you turned in the last two seconds; only the first turn of a knob on a track nobody plays is heard a moment late: by less than a tenth of a second at a buffer of 1024 samples or shorter, by up to about an eighth of a second at 2048. On stage, where every knob must answer at once, turn it off.
+- A larger buffer, in Audio Settings, gives every block more time, at the cost of delay.
 
 ## A plug-in is missing
 

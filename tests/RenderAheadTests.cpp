@@ -10,7 +10,13 @@
 // lets go of the rings, and a device started again fades in nothing made before; live notes into a track played ahead
 // are heard and end, and a flood of them keeps their ends; off, nothing is prepared; a block waits for one piece of a slow
 // track at most (and, as a benchmark gate, keeps its time as live does); and an audio clip, a container, a plug-in in its
-// helper and four workers with an edit every eight blocks play alike both ways.
+// helper and four workers with an edit every eight blocks play alike both ways. A track plays live by itself, never
+// ahead: a knob turned on a track nobody plays is heard within what was made, its next moves at once, and the track
+// plays ahead again 2 s after with no seam, and so does a chain's volume in a container; a modulator's value, a macro's
+// and a parameter written by touch make the track live; a plug-in's own value told as it plays keeps it ahead, one in its
+// window's gesture makes it live; the track live MIDI goes to, one played live into, one that holds a note played live
+// into it after live MIDI went elsewhere and an armed one play live; and a worker still on the plan before lets go of a
+// track that no longer plays ahead, rather than play its modulators while the block reads them.
 #include "BenchmarkSong.h"
 #include "EnginePlayback.h"
 #include "InstrumentFiles.h"
@@ -18,6 +24,7 @@
 #include "SandboxedPlugins.h"
 #include "TestDevices.h"
 #include "TestHelpers.h"
+#include "TestPlugin.h"
 #include "TestSong.h"
 #include "devices/delay/Delay.h"
 #include "devices/reverb/Reverb.h"
@@ -29,11 +36,14 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/internal/EngineContext.h"
+#include "model/engine/internal/LiveInput.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/playback/internal/PlaybackHost.h"
+#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/RecordingModel.h"
 #include "model/transport/TransportModel.h"
 
 #include <algorithm>
@@ -43,6 +53,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -98,7 +109,7 @@ struct AheadSong
         lead = song.firstTrack;
         leadSynth = song.setInstrument (lead, phazite::devices::Synth::typeID);
         song.addEffect (lead, phazite::devices::Delay::typeID);
-        const auto melody = song.addMidiClip (lead, 0.0, 8.0);
+        melody = song.addMidiClip (lead, 0.0, 8.0);
 
         for (int i = 0; i < 16; ++i)
             song.addNote (melody, 60 + (i * 5) % 12, i * 0.5, 0.4, 70 + i);
@@ -130,6 +141,7 @@ struct AheadSong
 
     TestSong song;
     TrackID lead, pad, bass;
+    phazite::ClipID melody;
     phazite::ModulatorID leadLfo;
     phazite::DeviceID leadSynth;
 };
@@ -757,10 +769,10 @@ TEST_CASE ("A device started again while tracks play ahead fades nothing in from
 {
     // What was made before the engine was prepared again is never heard: the tracks play on from silence where their
     // devices are, as at a start, with nothing of it faded in (Engine::prepare()). So what the lead made before differs
-    // (its synth's cutoff turned down after it was made far ahead, or before it was made), and what plays from there
-    // doesn't.
+    // (a note added to it after it was made far ahead, heard where what was made ends, or before it was made, heard where
+    // it starts: a knob turned would make it play live for a while), and what plays from there doesn't.
     const PlaybackCondition condition { "48 kHz in blocks of 256", 48000, 256, 120 };
-    const auto turnedAt = 90, aheadAgainAt = 95, startedAt = 100;
+    const auto addedAt = 90, aheadAgainAt = 95, startedAt = 100;
     std::int64_t madeAhead = 0;
     const auto play = [&] (bool madeBefore)
     {
@@ -769,8 +781,8 @@ TEST_CASE ("A device started again while tracks play ahead fades nothing in from
         return playBlocks (ahead.song, condition, 200,
                            [&] (int block)
                            {
-                               if (block == turnedAt)
-                                   ahead.song.setParameter (ahead.leadSynth, "cutoff", 300.0f);
+                               if (block == addedAt)
+                                   ahead.song.addNote (ahead.melody, 84, 1.0, 0.5, 100);
 
                                if (block == startedAt)
                                {
@@ -1110,4 +1122,467 @@ TEST_CASE ("Guard: four workers playing ahead as they find the time, with an edi
                EnginePlayback::Timing::realTime, 4)
            == -1);
     CHECK (mostAhead > 256);
+}
+
+namespace
+{
+// A track's strip in the plan given last, or none.
+const engine::Plan::Strip* findStrip (TrackID track)
+{
+    if (const auto* plan = getEngine().getPlan(); plan != nullptr)
+        for (const auto& strip : plan->strips)
+            if (strip.id == getStripID (track))
+                return &strip;
+
+    return nullptr;
+}
+
+// What the master's Test Hook calls in the middle of each block, for as long as it lasts.
+class HookedBlocks
+{
+public:
+    explicit HookedBlocks (std::function<void()> call) { phazite::test::TestHook::onBlock = std::move (call); }
+    ~HookedBlocks() { phazite::test::TestHook::onBlock = nullptr; }
+
+private:
+    JUCE_DECLARE_NON_COPYABLE (HookedBlocks)
+};
+} // namespace
+
+TEST_CASE ("A worker still on the plan before lets go of a track that no longer plays ahead, rather than play its modulators "
+           "while the block reads them for its fader")
+{
+    // The lead's own LFO put on its fader: the block that plays the new plan first plays the lead (its devices' sound made
+    // ahead, read), then its fader reads the LFO outside the lead's claim, while the prediction the workers read is still
+    // the one before, in which the lead plays ahead, until the end of the block's part. A worker that takes the lead's claim
+    // then (the master's Test Hook, in the middle of that block) finds it played here and plays nothing of it.
+    const PlaybackCondition condition { "48 kHz in blocks of 256", 48000, 256, 120 };
+    AheadSong ahead (120.0);
+    phazite::test::addTestDevice (*phazite::findSong (ahead.song.context), TrackID(), phazite::test::TestHook::typeID);
+    const RenderingAhead switched (true);
+    auto blocksHere = 0, madeHere = 0;
+    const HookedBlocks hooked (
+        [&]
+        {
+            if (const auto* strip = findStrip (ahead.lead); strip != nullptr && ! strip->mayPlayAhead)
+            {
+                ++blocksHere;
+                madeHere += getEngine().playAheadForTest (getStripID (ahead.lead), 1 << 20);
+            }
+        });
+
+    playBlocks (ahead.song, condition, 140,
+                [&] (int block)
+                {
+                    if (block == 100)
+                        ahead.song.modulate (ahead.leadLfo, ahead.song.getVolumeParameter (ahead.lead), 0.5f);
+
+                    if (block < 100)
+                        playAhead (ahead.lead, 1 << 20);
+                });
+
+    CHECK (blocksHere > 30);
+    CHECK (madeHere == 0);
+}
+
+TEST_CASE ("A knob turned on a track nobody plays is heard within what was made ahead and its next moves at once: the track "
+           "plays live for a while, then ahead again, with no seam")
+{
+    // The lead's cutoff turned once (at block 100) and again (at 200), the lead played ahead as far as it goes before each
+    // block; the same with the lead never played ahead after the first turn, which only the lead's going back to playing
+    // ahead could make differ.
+    const PlaybackCondition condition { "48 kHz in blocks of 256", 48000, 256, 120 };
+    const auto blocks = 800, firstAt = 100, nextAt = 200, liveAt = 400, aheadAt = 750;
+    std::int64_t madeWhileLive = 0, madeAfter = 0;
+    const auto play = [&] (int turns, bool aheadAfterFirst)
+    {
+        AheadSong ahead (120.0);
+        const RenderingAhead switched (true);
+        return playBlocks (ahead.song, condition, blocks,
+                           [&] (int block)
+                           {
+                               if (turns >= 1 && block == firstAt)
+                                   ahead.song.setParameter (ahead.leadSynth, "cutoff", 300.0f);
+
+                               if (turns >= 2 && block == nextAt)
+                                   ahead.song.setParameter (ahead.leadSynth, "cutoff", 2000.0f);
+
+                               if (block == liveAt)
+                                   madeWhileLive = getMadeTo (ahead.lead) - getEngine().getClock();
+
+                               if (block == aheadAt)
+                                   madeAfter = getMadeTo (ahead.lead) - getEngine().getClock();
+
+                               if (block < firstAt || aheadAfterFirst)
+                               {
+                                   playAhead (ahead.lead, 1 << 20);
+                                   playAhead (ahead.pad, 1 << 20);
+                               }
+                           });
+    };
+
+    const auto untouched = play (0, true);
+    const auto once = play (1, true);
+    const auto twice = play (2, true);
+    CHECK (madeWhileLive <= 0);              // live: nothing made ahead 2 s after the knob last moved
+    CHECK (madeAfter > condition.blockSize); // and ahead again after
+    const auto aheadNever = play (2, false);
+
+    // The first turn heard where what was made before it ends, within the room made ahead; the next at once.
+    const auto from = firstAt * condition.blockSize;
+    const auto heard = findFirstDifference (untouched, once);
+    const auto late = heard - from;
+    MESSAGE ("The first turn is heard " << late << " samples late, the room made ahead being "
+                                        << engine::AheadSound::getRoom (condition.getSampleRate(), condition.blockSize));
+    CHECK (heard >= from);
+    CHECK (late <= engine::AheadSound::getRoom (condition.getSampleRate(), condition.blockSize));
+    const auto next = findFirstDifference (once, twice);
+    CHECK (next >= nextAt * condition.blockSize);
+    CHECK (next < nextAt * condition.blockSize + condition.blockSize);
+
+    // Back to playing ahead with no seam: the same to the bit as never played ahead again.
+    CHECK (findFirstDifference (twice, aheadNever) == -1);
+}
+
+TEST_CASE ("The track live MIDI goes to plays live, never ahead, and so does one notes are played live into, for a while")
+{
+    const PlaybackCondition condition { "48 kHz in blocks of 256", 48000, 256, 120 };
+    AheadSong ahead (120.0);
+    auto& song = *phazite::findSong (ahead.song.context);
+    const RenderingAhead switched (true);
+    std::int64_t leadMost = 0, padWhileLive = 0, padAfter = 0;
+    using Type = phazite::devices::NoteEvent::Type;
+    const auto playedAt = 50, liveAt = 200, aheadAt = 500;
+
+    playBlocks (ahead.song, condition, 520,
+                [&] (int block)
+                {
+                    // Live MIDI to the lead, as the model sends it once the song plays.
+                    if (block == 1)
+                        REQUIRE (phazite::setLiveMidiTrack (song, ahead.lead));
+
+                    if (block == playedAt)
+                        getEngine().playLive (getStripID (ahead.pad), { Type::noteOn, 0, 72, 0.8f });
+
+                    if (block == playedAt + 20)
+                        getEngine().playLive (getStripID (ahead.pad), { Type::noteOff, 0, 72, 0.0f });
+
+                    if (block > 20)
+                        leadMost = std::max (leadMost, getMadeTo (ahead.lead) - getEngine().getClock());
+
+                    if (block == liveAt)
+                        padWhileLive = getMadeTo (ahead.pad) - getEngine().getClock();
+
+                    if (block == aheadAt)
+                        padAfter = getMadeTo (ahead.pad) - getEngine().getClock();
+
+                    playAhead (ahead.lead, 1 << 20);
+                    playAhead (ahead.pad, 1 << 20);
+                });
+
+    CHECK (leadMost <= 0);
+    CHECK (padWhileLive <= 0);              // 2 s after the last note played into it
+    CHECK (padAfter > condition.blockSize); // then ahead again
+}
+
+TEST_CASE ("An armed track plays live, never ahead, and may play ahead again once disarmed")
+{
+    const PlaybackCondition condition { "48 kHz in blocks of 256", 48000, 256, 120 };
+    TestSong song;
+    const auto track = song.firstTrack;
+    song.addEffect (track, phazite::devices::Delay::typeID);
+    phazite::setTrackInput (song.context, track, "1");
+    phazite::setInputMonitoring (song.context, track, phazite::InputMonitoring::never);
+    const RenderingAhead switched (true);
+    const auto mayPlayAhead = [&]
+    {
+        const auto* strip = findStrip (track);
+        return strip != nullptr && strip->mayPlayAhead;
+    };
+    const auto isArmed = [&]
+    {
+        const auto* strip = findStrip (track);
+        return strip != nullptr && strip->armed;
+    };
+    bool before = false, armed = false, armedAhead = true, after = false;
+
+    playBlocks (song, condition, 60,
+                [&] (int block)
+                {
+                    if (block == 10)
+                        before = mayPlayAhead();
+
+                    if (block == 20)
+                    {
+                        phazite::setArmed (song.context, track, true);
+                        REQUIRE (phazite::isArmed (song.context, track));
+                    }
+
+                    if (block == 30)
+                    {
+                        armed = isArmed();
+                        armedAhead = mayPlayAhead();
+                        phazite::setArmed (song.context, track, false);
+                    }
+
+                    if (block == 40)
+                        after = mayPlayAhead() && ! isArmed();
+                });
+
+    CHECK (before);
+    CHECK (armed);
+    CHECK_FALSE (armedAhead);
+    CHECK (after);
+}
+
+TEST_CASE ("A chain's volume dragged in a container on a track nobody plays: its next moves are heard at once")
+{
+    // A container's own controls never reach a device: the track counts them as values set by hand all the same.
+    const PlaybackCondition condition { "48 kHz in blocks of 256", 48000, 256, 120 };
+    const auto firstAt = 100, nextAt = 200;
+    const auto play = [&] (int moves)
+    {
+        AheadSong ahead (120.0);
+        auto& context = ahead.song.context;
+        const auto delay = phazite::getEffects (context, ahead.lead).back().id;
+        const auto container = phazite::groupIntoContainer (context, { delay });
+        REQUIRE (container.isValid());
+        const auto chains = phazite::getChains (context, container);
+        REQUIRE (! chains.empty());
+        auto volume = phazite::getChainVolume (context, chains.front().id);
+        REQUIRE (volume.exists());
+        const RenderingAhead switched (true);
+        return playBlocks (ahead.song, condition, 260,
+                           [&] (int block)
+                           {
+                               if (moves >= 1 && block == firstAt)
+                                   volume.setValue (0.4f);
+
+                               if (moves >= 2 && block == nextAt)
+                                   volume.setValue (0.2f);
+
+                               playAhead (ahead.lead, 1 << 20);
+                               playAhead (ahead.pad, 1 << 20);
+                           });
+    };
+
+    const auto once = play (1);
+    const auto twice = play (2);
+    const auto next = findFirstDifference (once, twice);
+    CHECK (next >= nextAt * condition.blockSize);
+    CHECK (next < nextAt * condition.blockSize + condition.blockSize);
+}
+
+namespace
+{
+// The lead of a song played ahead as far as it goes before each block, with something of it set before block 100, once
+// the song was made as the test wants it: how far ahead of the playhead its sound was made at block 90, before, and at
+// block 150, after (nothing, or less, while it plays live).
+std::pair<std::int64_t, std::int64_t> findMadeAhead (const std::function<void (AheadSong&)>& prepare,
+                                                     const std::function<void (AheadSong&)>& move)
+{
+    const PlaybackCondition condition { "48 kHz in blocks of 256", 48000, 256, 120 };
+    AheadSong ahead (120.0);
+    prepare (ahead);
+    const RenderingAhead switched (true);
+    std::int64_t before = 0, after = 0;
+
+    playBlocks (ahead.song, condition, 160,
+                [&] (int block)
+                {
+                    if (block == 90)
+                        before = getMadeTo (ahead.lead) - getEngine().getClock();
+
+                    if (block == 100)
+                        move (ahead);
+
+                    if (block == 150)
+                        after = getMadeTo (ahead.lead) - getEngine().getClock();
+
+                    playAhead (ahead.lead, 1 << 20);
+                });
+
+    return { before, after };
+}
+} // namespace
+
+TEST_CASE ("A modulator's value, a macro's and a parameter written by touch, each set by hand, make the track play live")
+{
+    phazite::ModulatorID macro;
+    const auto nothing = [] (AheadSong&) {};
+
+    SUBCASE ("A modulator's value")
+    {
+        const auto [before, after] =
+            findMadeAhead (nothing, [] (AheadSong& ahead) { ahead.song.setModulatorParameter (ahead.leadLfo, "phase", 0.5f); });
+        CHECK (before > 256);
+        CHECK (after <= 0);
+    }
+
+    SUBCASE ("A macro's value")
+    {
+        const auto [before, after] = findMadeAhead (
+            [&macro] (AheadSong& ahead)
+            {
+                macro = ahead.song.addModulator (ahead.lead, phazite::ModulatorType::macro);
+                ahead.song.modulate (macro, { ahead.leadSynth, "resonance" }, 0.3f);
+            },
+            [&macro] (AheadSong& ahead) { ahead.song.setMacroValue (macro, 0.8f); });
+        CHECK (before > 256);
+        CHECK (after <= 0);
+    }
+
+    SUBCASE ("A parameter written by touch")
+    {
+        const auto [before, after] = findMadeAhead (nothing,
+                                                    [] (AheadSong& ahead)
+                                                    {
+                                                        auto* session = phazite::getSession (ahead.song.context);
+                                                        REQUIRE (session != nullptr);
+                                                        session->getPlayer().setWriting ({ ahead.leadSynth, "cutoff" }, true);
+                                                    });
+        CHECK (before > 256);
+        CHECK (after <= 0);
+    }
+}
+
+TEST_CASE ("A plug-in's value it tells of itself as the song plays keeps its track playing ahead")
+{
+    // Its Gain set as its own window sets it, outside any gesture, as a plug-in tells a meter or a value it moves itself.
+    phazite::test::TestPlugin testPlugin;
+    phazite::DeviceID plugin;
+    const auto [before, after] = findMadeAhead (
+        [&plugin] (AheadSong& ahead)
+        {
+            plugin = phazite::test::TestPlugin::add (*phazite::findSong (ahead.song.context), ahead.lead);
+            ahead.song.waitForPlugins();
+        },
+        [&plugin] (AheadSong& ahead) { phazite::test::TestPlugin::setGain (*phazite::findSong (ahead.song.context), plugin, 0.5f); });
+    CHECK (before > 256);
+    CHECK (after > 256);
+}
+
+TEST_CASE ("A plug-in's value set in its own window's gesture makes its track play live")
+{
+    // The stand-in synth turns its Level itself in a gesture held while its note 127 is, as a control of its window would.
+    phazite::test::SandboxedPlugins sandboxed;
+    const PlaybackCondition condition { "48 kHz in blocks of 256", 48000, 256, 120 };
+    TestSong song;
+    song.setTempo (120.0);
+    const auto track = song.firstTrack;
+    const auto name = phazite::test::TestPlugins::getDescription (phazite::test::TestPlugins::Kind::synth).name;
+
+    for (const auto& type : phazite::getDeviceTypes (song.context))
+        if (! type.isBuiltIn && type.name == name)
+            phazite::chooseInstrument (song.context, track, type);
+
+    REQUIRE (phazite::getInstrument (song.context, track).has_value());
+    const auto clip = song.addMidiClip (track, 0.0, 16.0);
+
+    for (int i = 0; i < 16; ++i)
+        song.addNote (clip, 57 + (i * 7) % 12, i * 0.5, 0.4);
+
+    song.addNote (clip, 127, 2.0, 1.0); // at 1 s, block 187
+    const auto& model = *phazite::findSong (song.context);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&model] { return phazite::getPluginsLoading (model).isEmpty(); }));
+
+    // Its gestures counted as they come, so that the test ends once the gesture has: a parameter goes in no gesture.
+    const auto instrument = phazite::getInstrument (song.context, track);
+    REQUIRE (instrument.has_value());
+    auto* instance = phazite::findPluginInstance (model, instrument->id);
+    REQUIRE (instance != nullptr);
+    auto held = 0;
+    const auto listening = instance->onGesture;
+    instance->onGesture = [&held, listening] (int parameter, bool starting)
+    {
+        held += starting ? 1 : -1;
+
+        if (listening != nullptr)
+            listening (parameter, starting);
+    };
+
+    const RenderingAhead switched (true);
+    std::int64_t before = 0, after = 0;
+    auto told = false;
+
+    playBlocks (song, condition, 300,
+                [&] (int block)
+                {
+                    if (block == 150)
+                        before = getMadeTo (track) - getEngine().getClock();
+
+                    // Once the helper has told the gesture, which it plays ahead of the playhead.
+                    if (block == 200)
+                        told = phazite::test::dispatchMessagesUntil ([&track] { return findState (track)->getMovesByHand() > 0; });
+
+                    if (block == 240)
+                        after = getMadeTo (track) - getEngine().getClock();
+
+                    playAhead (track, 1 << 20);
+                });
+
+    CHECK (phazite::test::dispatchMessagesUntil ([&held] { return held == 0; }));
+    instance->onGesture = listening;
+    CHECK (before > condition.blockSize);
+    CHECK (told);
+    CHECK (after <= 0);
+}
+
+TEST_CASE ("A track that holds a note played live into it plays live until the note ends, whichever track live MIDI went to "
+           "meanwhile")
+{
+    // Live MIDI to a track whose sound is only what is played live into it, a note held there past the 2 s a note played
+    // live keeps it live; then live MIDI moved to another track a block before the held notes are let go of (as the
+    // selection moves, a block may come between the two), against the same notes let go of with live MIDI still on the
+    // track: the note ends where it ends, within the block its end comes in (a live note is placed in its block by when it
+    // came, in real time), not when what was made ahead meanwhile runs out.
+    const PlaybackCondition condition { "48 kHz in blocks of 256", 48000, 256, 120 };
+    const auto playedAt = 20, movedAt = 420, blocks = 560;
+    using Type = phazite::devices::NoteEvent::Type;
+    const auto play = [&] (bool moved)
+    {
+        TestSong song;
+        song.setTempo (120.0);
+        const auto held = song.firstTrack;
+        song.setInstrument (held, phazite::devices::Synth::typeID);
+        song.addMidiClip (held, 0.0, 64.0); // nothing in it: what sounds is played live
+        const auto other = song.addTrack ("Other");
+        song.setInstrument (other, phazite::devices::Synth::typeID);
+        song.addMidiClip (other, 0.0, 64.0);
+        auto& model = *phazite::findSong (song.context);
+        const RenderingAhead switched (true);
+        return playBlocks (song, condition, blocks,
+                           [&] (int block)
+                           {
+                               if (block == 1)
+                                   REQUIRE (phazite::setLiveMidiTrack (model, held));
+
+                               if (block == playedAt)
+                                   getEngine().playLive (getStripID (held), { Type::noteOn, 0, 72, 0.8f });
+
+                               if (moved && block == movedAt)
+                                   getEngine().setLiveTrack (getStripID (other));
+
+                               if (block == movedAt + 1)
+                                   getEngine().endLive (getStripID (held));
+
+                               playAhead (held, 1 << 20);
+                           });
+    };
+
+    // The last sample of the note's release.
+    const auto findEnd = [] (const juce::AudioBuffer<float>& audio)
+    {
+        for (int i = audio.getNumSamples(); --i >= 0;)
+            if (std::abs (audio.getSample (0, i)) > 1.0e-3f || std::abs (audio.getSample (1, i)) > 1.0e-3f)
+                return i;
+
+        return -1;
+    };
+
+    const auto stayed = findEnd (play (false));
+    const auto moved = findEnd (play (true));
+    REQUIRE (stayed > (movedAt + 1) * condition.blockSize);
+    REQUIRE (stayed < blocks * condition.blockSize - condition.blockSize);
+    CHECK (std::abs (moved - stayed) <= 2 * condition.blockSize);
 }

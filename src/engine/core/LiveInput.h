@@ -95,6 +95,10 @@ public:
     // The audio thread: those taken into the part played, each at its sample.
     std::span<const Event> getEvents() const noexcept { return { events.data(), (size_t) numEvents }; }
 
+    // The audio thread, as a part plays, after it was taken: whether any source holds a note or a pedal live on a track, as
+    // the part took them (those of a track past what it follows aren't known).
+    bool holdsLive (std::int64_t track) const noexcept;
+
 private:
     double rate = 44100.0;
 

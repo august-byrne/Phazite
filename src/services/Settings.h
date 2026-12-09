@@ -157,6 +157,9 @@ public:
     static constexpr BoolSetting recordQuantize { "phaziteRecordQuantize", false, SaveTiming::now };
     static constexpr BoolSetting recordCountIn { "phaziteRecordCountIn", false, SaveTiming::now };
     static constexpr NumberSetting recordingCorrection { "phaziteRecordingCorrection", 0.0, SaveTiming::soon, { -100.0, 100.0 } };
+    // Render Ahead, in the Audio group: the engine plays the tracks nobody plays ahead of the audio device (EngineContext.h:
+    // setRenderAhead()), on unless it is turned off; the app's engine follows it (app/AppServices.h: followRenderAhead()).
+    static constexpr BoolSetting renderAhead { "phaziteRenderAhead", true, SaveTiming::now };
     static constexpr BoolSetting guide { "phaziteGuide", true, SaveTiming::now };
     static constexpr ListSetting guideStepsDone { "phaziteGuideStepsDone", SaveTiming::now }; // the guide's steps, by name
     static constexpr ListSetting lessonsDone { "phaziteLessonsDone", SaveTiming::now };       // the lessons finished, by id

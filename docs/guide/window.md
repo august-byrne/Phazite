@@ -81,7 +81,7 @@ for Updates...**.
 
 **Settings** opens in a card over the window, which dims behind it. It is one page of every preference Phazite keeps,
 grouped: **Audio** (the driver, the output and input devices, their channels, the sample rate, the buffer size with the
-delay it makes, a test sound), **MIDI** (each MIDI input, and the computer keyboard), **Recording**, **Appearance** (the
+delay it makes, a test sound, and **Render Ahead**), **MIDI** (each MIDI input, and the computer keyboard), **Recording**, **Appearance** (the
 theme and the interface's size), **Help**, **Editing** (how far Undo goes back, scrolling while the song plays), **Files**
 (Auto Save), **Versions** and **Updates**. Type in the search at the top to see only the settings with those words; the
 list at the left counts what each group has left, and a click there scrolls to a group. Drag the line beside that list

@@ -89,6 +89,13 @@ public:
     // Whether the Low Latency switch is on (the command transport.lowLatency; model/playback/internal/PlaybackHost.h).
     bool isLowLatency() const;
 
+    // Render-ahead: whether the engine plays the devices of the tracks nobody plays ahead of the audio device, between its
+    // blocks, so that a busy song plays at a short buffer, a knob turned on such a track heard a moment late the first time
+    // (engine/core/Engine.h: setRenderAhead()). Off until set (the app's settings turn it on: Settings::renderAhead); a
+    // render's engine never plays ahead.
+    void setRenderAhead (bool);
+    bool isRenderingAhead() const;
+
     // The correction for recordings, in milliseconds (model/transport/internal/AudioRecorder.h): how much earlier what the
     // audio inputs record goes than the delays their driver reports put it, for a driver that reports them wrongly; 0 at
     // first, and best left so.

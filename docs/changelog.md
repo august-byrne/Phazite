@@ -12,6 +12,15 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **S7.11: Render Ahead, on by default** (2026-12-09): the tracks nobody is playing are played a little ahead of the
+  audio device on the worker threads, so that a busy song plays at a short buffer without dropouts; a switch in the
+  Audio settings turns it off, for the stage. A track plays at once by itself while live MIDI or the computer keyboard
+  goes to it (the selected instrument track), while it holds a note played live, while it is armed, monitored or has
+  a live input, and for 2 seconds after a value of it was set by hand (a knob, a typed value, MIDI learn, automation
+  written by touch, an undo, a container's or a chain's control, a plug-in's knob turned in its window); only the first
+  turn of a knob on a track nobody plays comes late, by about 70 ms at most at a buffer of 256 samples. Faders, pans,
+  mutes, solos and sends always answer at once. On the song of 100 tracks with a synth played live, at 128 samples on
+  four threads, no block of 7,500 ran over its length with it on, against 5 to 9 with it off. Known bug 281 fixed.
 - **S7.11 (part A): render-ahead in the engine, off** (2026-12-09): with `Engine::setRenderAhead()` on, the worker
   threads play the devices of the tracks nobody plays live between the audio device's blocks, up to about 40 ms ahead,
   and a block takes what they made; faders, pans, mutes, solos and sends stay at the block's time. The sound is the

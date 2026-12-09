@@ -75,6 +75,13 @@ struct AppServices
     void openAudioDevices();
     struct DeviceSettings;
     std::unique_ptr<DeviceSettings> deviceSettings;
+
+    // Render-ahead as the settings keep it (Settings::renderAhead), set on the engine context now and as it changes there,
+    // and off again once the services go: the app's, which openAudioDevices() starts; tests start it themselves, as their
+    // engine context is every test's.
+    void followRenderAhead();
+    struct RenderAheadFollower;
+    std::unique_ptr<RenderAheadFollower> renderAheadFollower;
     ~AppServices();
 
     JUCE_DECLARE_NON_COPYABLE (AppServices)

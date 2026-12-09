@@ -135,6 +135,15 @@ bool LiveInput::isHeld (std::int64_t track, int key) const noexcept
     return false;
 }
 
+bool LiveInput::holdsLive (std::int64_t track) const noexcept
+{
+    for (int i = 0; i < numHolds; ++i)
+        if (const auto& hold = holds[(size_t) i]; hold.track == track && (hold.numNotes > 0 || hold.pedalsDown != 0))
+            return true;
+
+    return false;
+}
+
 void LiveInput::add (Event live, std::int64_t loopStart, std::int64_t loopEnd) noexcept
 {
     using Type = devices::NoteEvent::Type;

@@ -2,7 +2,7 @@
 // Devices made for tests, which songs hold and Phazite's engine plays as its own (registered as such:
 // model/devices/internal/Devices.h): an effect (a gain), an instrument that plays the velocity of the note it holds, one
 // that plays its frequency as a level (on a logarithmic travel), an effect with latency and a mix (a delay), an effect
-// of any latency, an effect that plays its sidechain, and one that takes a share of the time.
+// of any latency, an effect that plays its sidechain, one that takes a share of the time, and one that calls a test.
 #pragma once
 
 #include "TestDeviceValues.h"
@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -369,6 +370,30 @@ struct TestBusy final : devices::Processor
     double sampleRate = 44100.0;
 };
 
+// Leaves the sound as it is, and calls what a test gives it each time it plays a block, on the thread that plays it: for
+// what a test does in the middle of the audio device's block, once the strips before its own have played (on the master,
+// once every track has). The test gives it before the song plays and takes it back after.
+struct TestHook final : devices::Processor
+{
+    static constexpr const char* typeID = "phaziteTestHook";
+    static constexpr devices::DeviceInfo info { .typeID = typeID,
+                                                .name = "Test Hook",
+                                                .kind = devices::DeviceKind::effect,
+                                                .family = devices::DeviceFamily::instrument };
+    static inline std::function<void()> onBlock;
+
+    void prepare (double, int) override {}
+    void reset() override {}
+
+    devices::Played process (const devices::ProcessContext&) override
+    {
+        if (onBlock != nullptr)
+            onBlock();
+
+        return devices::neverRests;
+    }
+};
+
 // Registers them as devices songs can hold, once.
 inline void registerTestDevices()
 {
@@ -384,6 +409,7 @@ inline void registerTestDevices()
         add (TestBusy::info, []() -> std::unique_ptr<devices::Processor> { return std::make_unique<TestBusy>(); });
         add (TestLatency::info, []() -> std::unique_ptr<devices::Processor> { return std::make_unique<TestLatency>(); });
         add (TestPlace::info, []() -> std::unique_ptr<devices::Processor> { return std::make_unique<TestPlace>(); });
+        add (TestHook::info, []() -> std::unique_ptr<devices::Processor> { return std::make_unique<TestHook>(); });
         return true;
     }();
 }

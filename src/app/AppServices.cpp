@@ -125,6 +125,34 @@ struct AppServices::UndoDepth final : private Settings::Listener
     }
 };
 
+struct AppServices::RenderAheadFollower final : private Settings::Listener
+{
+    RenderAheadFollower (Settings& s, EngineContext& e)
+        : settings (s),
+          engine (e)
+    {
+        apply();
+        settings.addListener (this);
+    }
+
+    ~RenderAheadFollower() override
+    {
+        settings.removeListener (this);
+        engine.setRenderAhead (false);
+    }
+
+    Settings& settings;
+    EngineContext& engine;
+
+    void apply() { engine.setRenderAhead (settings.get (Settings::renderAhead)); }
+
+    void settingChanged (const juce::String& key) override
+    {
+        if (key == Settings::renderAhead.key)
+            apply();
+    }
+};
+
 struct AppServices::PacksFollower final : private SoundPacks::Listener
 {
     PacksFollower (SoundPacks& p, Library& l)
@@ -195,6 +223,14 @@ void AppServices::openAudioDevices()
 {
     if (deviceSettings == nullptr)
         deviceSettings = std::make_unique<DeviceSettings> (getAudioIO (engineContext), settings);
+
+    followRenderAhead();
+}
+
+void AppServices::followRenderAhead()
+{
+    if (renderAheadFollower == nullptr)
+        renderAheadFollower = std::make_unique<RenderAheadFollower> (settings, engineContext);
 }
 
 AppServices::~AppServices()
