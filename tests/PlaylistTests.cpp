@@ -2840,16 +2840,40 @@ TEST_CASE ("A clip shows a tag with its name only where that isn't its track's o
         return nullptr;
     };
 
-    // Where its name's tag goes, at its top left, and its marks', at its top right: whether the tag's colour, opaque, shows
-    // there, or the clip see-through. (Inside each tag's edge, beside what is drawn on it.)
-    const auto tagShows = [&screen] (const phazite::ui::ClipComponent& shown, bool atRight)
+    // Where its name's tag goes, at its top left: whether the tag's colour, opaque, shows there, or the clip see-through
+    // (inside the tag's edge, beside what is drawn on it). At its top right, whether its marks show: a pixel of their icon's
+    // slot drawn in their ink, well apart from the box they sit on, the clip's own fill made opaque, which shows as the clip
+    // does where there is none (these clips hold no notes).
+    const auto tagShows = [&screen] (const phazite::ui::ClipComponent& shown)
     {
         const auto area = screen.playlist.getLocalArea (&shown, shown.getLocalBounds());
-        const auto x = atRight ? area.getRight() - 1 - phazite::ui::ClipLabelTint::margin - 2 * phazite::ui::ClipLabelTint::iconGap
-                                     - phazite::ui::ClipLabelTint::iconSize + 1
-                               : area.getX() + phazite::ui::ClipLabelTint::margin + 1;
+        const auto x = area.getX() + phazite::ui::ClipLabelTint::margin + 1;
         const auto y = area.getY() + phazite::ui::ClipLabelTint::margin + phazite::ui::ClipLabelTint::height / 2;
         return screen.window.paintEverything().getPixelAt (x, y) == shown.getColour();
+    };
+
+    const auto marksShow = [&screen] (const phazite::ui::ClipComponent& shown)
+    {
+        namespace ClipLabelTint = phazite::ui::ClipLabelTint;
+        const auto area = screen.playlist.getLocalArea (&shown, shown.getLocalBounds());
+        const auto box =
+            phazite::ui::getPalette (shown).background.overlaidWith (shown.getColour().withAlpha (phazite::ui::ClipTint::body));
+        const auto slot =
+            juce::Rectangle<int> (area.getRight() - 1 - ClipLabelTint::margin - ClipLabelTint::iconGap - ClipLabelTint::iconSize,
+                                  area.getY() + ClipLabelTint::margin + (ClipLabelTint::height - ClipLabelTint::iconSize) / 2,
+                                  ClipLabelTint::iconSize, ClipLabelTint::iconSize);
+        const auto image = screen.window.paintEverything();
+        auto farthest = 0;
+
+        for (auto y = slot.getY(); y < slot.getBottom(); ++y)
+            for (auto x = slot.getX(); x < slot.getRight(); ++x)
+            {
+                const auto pixel = image.getPixelAt (x, y);
+                farthest = std::max (farthest, std::abs (pixel.getRed() - box.getRed()) + std::abs (pixel.getGreen() - box.getGreen())
+                                                   + std::abs (pixel.getBlue() - box.getBlue()));
+            }
+
+        return farthest > 60;
     };
 
     // Called after its track: no name over it, which screen readers still read, as they read that it is an alias. The link
@@ -2861,9 +2885,9 @@ TEST_CASE ("A clip shows a tag with its name only where that isn't its track's o
     CHECK (shown->getLabel().isEmpty());
     CHECK (shown->getTitle() == juce::String ("Keys"));
     CHECK (shown->getDescription().contains ("alias"));
-    CHECK_FALSE (tagShows (*shown, false));
-    CHECK (tagShows (*shown, true));
-    CHECK_FALSE (tagShows (*other, true));
+    CHECK_FALSE (tagShows (*shown));
+    CHECK (marksShow (*shown));
+    CHECK_FALSE (marksShow (*other));
 
     // A name of its own like its track's, but for its capitals and a tempo, as a sample's file name often is: no tag either,
     // though screen readers read it (2026-11-07, the owner: "Shaker" over the track, "Shaker 85bmp" over its clips).
@@ -2871,7 +2895,7 @@ TEST_CASE ("A clip shows a tag with its name only where that isn't its track's o
     phazite::test::dispatchPendingMessages();
     CHECK (shown->getLabel().isEmpty());
     CHECK (shown->getTitle() == juce::String ("keys_120bpm"));
-    CHECK_FALSE (tagShows (*shown, false));
+    CHECK_FALSE (tagShows (*shown));
 
     // A name of its own: on it and its alias.
     phazite::renameClips (screen.context, { clip }, "Verse");
@@ -2879,14 +2903,14 @@ TEST_CASE ("A clip shows a tag with its name only where that isn't its track's o
     CHECK (shown->getLabel() == juce::String ("Verse"));
     REQUIRE (componentOf (aliases[0]) != nullptr);
     CHECK (componentOf (aliases[0])->getLabel() == juce::String ("Verse"));
-    CHECK (tagShows (*shown, false));
+    CHECK (tagShows (*shown));
 
     // Made unique, the link goes; called after its track again, so does the name.
     phazite::makeClipsUnique (song, { clip });
     phazite::renameClips (screen.context, { clip }, {});
     phazite::test::dispatchPendingMessages();
     CHECK (shown->getLabel().isEmpty());
-    CHECK_FALSE (tagShows (*shown, true));
+    CHECK_FALSE (marksShow (*shown));
 }
 
 TEST_CASE ("A muted clip is drawn faint, all of it: its row shows through it more than through a clip that plays")

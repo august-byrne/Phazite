@@ -178,13 +178,15 @@ struct StatusBar::Item : public juce::Button
         const auto pill =
             getLocalBounds().toFloat().withSizeKeepingCentre ((float) getWidth() - (float) Space::xs, (float) Shell::statusItemHeight);
 
-        // Switched on (Low Latency): on the accent, as a button switched on is, so that it shows from afar.
+        // Switched on (Low Latency): washed in its edge, as a switch that is on is (isDrawnAsSwitch()), so that it shows from afar.
         const auto on = getToggleState();
 
         if (on)
         {
-            g.setColour (p.accent);
+            g.setColour (p.switchedOn);
             g.fillRoundedRectangle (pill, cornerRadius);
+            g.setColour (p.switchedOnEdge);
+            g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
         }
 
         // As VS Code's status bar items: a rounded pill under the pointer, as tall as the items, a little in from its sides.
@@ -195,7 +197,7 @@ struct StatusBar::Item : public juce::Button
         }
 
         auto area = getLocalBounds().reduced (Space::s, 0);
-        const auto ink = on                              ? p.textOnAccent
+        const auto ink = on                              ? p.switchedOnInk
                          : emphasis == Emphasis::warning ? p.warning
                          : emphasis == Emphasis::normal  ? p.text
                                                          : p.textMuted;

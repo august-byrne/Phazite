@@ -280,9 +280,9 @@ juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel)
 
     switch (channel->kind)
     {
-        case ChannelKind::bus:
+        case ChannelKind::bus: // its Bus switch says what it is, and its tooltip what that does
         case ChannelKind::plainFolder:
-            return describeKind (channel->kind);
+            return {};
         case ChannelKind::returnTrack: // a return says which tracks send to it
             return channel->senders.isEmpty() ? juce::String (words::channelStrip::input::returnFromNothing)
                                               : juce::String (words::channelStrip::input::returnFrom (text::joinList (channel->senders)));

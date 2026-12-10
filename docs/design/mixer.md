@@ -50,16 +50,17 @@ plug-in's own window opens too.
 
 A strip reads as the sound goes.
 
-1. **The name,** and under it what the channel is and what feeds it: "Bus: mixes its tracks", "Return, from Lead,
-   Pad", or, for a track others play into, "Track, from Lead, Pad". At the name's right, the track's switch for mute and solo, and its arm switch while it records audio. A
-   folder has its **Bus** switch here.
+1. **The name,** and under it what feeds the channel: "Return, from Lead, Pad", or, for a track others play into,
+   "Track, from Lead, Pad". At the name's right, the track's switch for mute and solo, and its arm switch while it
+   records audio. A folder has its **Bus** switch here, lit while it is a bus, and no line under its name: the switch
+   says what it is, and its tooltip what that does.
 2. **The instrument** (tracks only): the device that turns the track's notes into sound, in a slot of its own above
    the effects. A track with notes and no instrument asks for one ("Choose instrument", tinted). Its menu lists
    instruments only. It has no on/off switch: the track's switch mutes it, and Freeze takes its CPU away while keeping
    its sound.
 3. **Effects,** each a slot of one line: its on/off switch and its name. The slots list the chain; the Devices view
    has the controls.
-4. **Sends:** a knob for every return the track or bus can send to, off until first turned. Turning it makes the send, after
+4. **Sends:** a knob for every return the track or bus can send to, under the return's name, off until first turned. Turning it makes the send, after
    the fader, in the same undo step; once it is there it has a Pre/Post switch.
 5. **Where the sound goes:** "Out: Master", the bus the channel is in, or the track it plays into.
 6. **Pan, fader and meter.** The fader is as tall in every strip, however many devices and sends are above it; those

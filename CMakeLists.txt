@@ -788,8 +788,6 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/check.svg
         resources/icons/lucide/chevron-down.svg
         resources/icons/lucide/chevron-right.svg
-        resources/icons/lucide/chevrons-down-up.svg
-        resources/icons/lucide/chevrons-up-down.svg
         resources/icons/lucide/circle.svg
         resources/icons/lucide/clipboard-list.svg
         resources/icons/lucide/circle-x.svg
@@ -801,6 +799,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/ellipsis.svg
         resources/icons/lucide/eraser.svg
         resources/icons/lucide/file-music.svg
+        resources/icons/lucide/fold-vertical.svg
         resources/icons/lucide/folder-open.svg
         resources/icons/lucide/folder-plus.svg
         resources/icons/lucide/folder.svg
@@ -842,6 +841,8 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/square.svg
         resources/icons/lucide/star.svg
         resources/icons/lucide/undo-2.svg
+        resources/icons/lucide/unfold-vertical.svg
+        resources/icons/lucide/volume-2.svg
         resources/icons/lucide/volume-x.svg
         resources/icons/lucide/x.svg
         resources/icons/lucide/zap.svg

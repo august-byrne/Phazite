@@ -1906,10 +1906,29 @@ TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist
         return *phazite::test::findAll<phazite::ui::ChannelStrip> (mixer).getFirst();
     };
 
+    // How many rows at the top of a header its outline takes (TrackHeader::paintOverChildren()), in its ink, black or white,
+    // which its tint never is: a selected track's 2, the shown one's 1, another's none.
+    const auto outlineRows = [&header] (TrackID track)
+    {
+        auto& shown = header (track);
+        const auto image = shown.createComponentSnapshot (shown.getLocalBounds());
+        const auto x = shown.getWidth() / 2;
+        const auto ink = image.getPixelAt (x, 0);
+        auto rows = 0;
+
+        if (ink == juce::Colours::black || ink == juce::Colours::white)
+            while (rows < 4 && image.getPixelAt (x, rows) == ink)
+                ++rows;
+
+        return rows;
+    };
+
     // Selected, the track is lit as a selected one is, not as the one shown.
     CHECK (phazite::getShownChannel (context) == std::optional (first));
     CHECK_FALSE (header (first).isLitAsShown());
     CHECK_FALSE (strip (first).isLitAsShown());
+    CHECK (outlineRows (first) == 2);
+    CHECK (outlineRows (second) == 0);
 
     // Its effect selected, as a click on its name in the Devices view does: the track isn't selected any more, and stays lit.
     selection.selectOnly (effects[0].id);
@@ -1920,6 +1939,8 @@ TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist
     CHECK (strip (first).isLitAsShown());
     CHECK_FALSE (header (second).isLitAsShown());
     CHECK_FALSE (strip (second).isLitAsShown());
+    CHECK (outlineRows (first) == 1);
+    CHECK (outlineRows (second) == 0);
 
     // A clip of another track selected: that track's devices show, and it is the one lit.
     const auto clip = screen.addMidiClip (1, 0.0, 4.0);
@@ -1930,6 +1951,8 @@ TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist
     CHECK (strip (second).isLitAsShown());
     CHECK_FALSE (header (first).isLitAsShown());
     CHECK_FALSE (strip (first).isLitAsShown());
+    CHECK (outlineRows (second) == 1);
+    CHECK (outlineRows (first) == 0);
 
     // That track selected: lit as selected again.
     selection.selectOnly (second);

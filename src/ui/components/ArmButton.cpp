@@ -174,7 +174,8 @@ void ArmButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
         g.fillRoundedRectangle (getLocalBounds().toFloat(), cornerRadius);
     }
 
-    // Lit: a red dot, as record buttons are; off: its outline.
+    // Lit: a red dot, as record buttons are; off: its outline with a dot inside, the record sign, so that it isn't the hollow
+    // ring of a muted track's light beside it (TrackSwitch.h).
     if (getToggleState())
     {
         g.setColour (p.danger);
@@ -184,6 +185,7 @@ void ArmButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
     {
         g.setColour (isHighlighted ? p.text : p.textMuted);
         g.drawEllipse (dot.reduced (ArmTint::outline / 2.0f), ArmTint::outline);
+        g.fillEllipse (dot.withSizeKeepingCentre (size * ArmTint::inner, size * ArmTint::inner));
     }
 }
 

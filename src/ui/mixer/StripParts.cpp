@@ -195,7 +195,7 @@ namespace strip
 
         if (nameButton != nullptr)
         {
-            nameButton->setButtonText (words::stripParts::send::toReturn (target.name));
+            nameButton->setButtonText (target.name); // the sends' own row says they are sends: the name alone fits
             nameButton->setTitle (words::stripParts::send::returnTitle (target.name));
         }
     }

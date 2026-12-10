@@ -157,7 +157,8 @@ shows them one under another in the track's row:
   apart from a tempo or a key that only one of the two names gives ("Shaker 82 BPM" over a track called "Shaker").
   "Shaker 2", another tempo or another key still shows.
 - The tag stays at the playlist's left edge while its clip scrolls past it.
-- At the top right, a **link** marks an alias and a **metronome** a sample that follows the tempo.
+- At the top right, a **link** marks an alias and a **metronome** a sample that follows the tempo, quieter than the name:
+  on the clip's own fill, not a tag of its full colour, which stood out over every linked clip.
 - A clip without a name of its own is called after its track: renaming the track renames it, a clip moved to another
   track takes that track's name, and the project saves no name for it. The inspector's **Name** gives it one (and
   names an alias's copies with it); emptied, the clip is called after its track again.
@@ -169,7 +170,11 @@ shows them one under another in the track's row:
 
 A track's header shows its colour strip, its name, its arm switch, its one switch for mute and solo
 ([mixer.md](mixer.md#mute-and-solo)), and down its right edge how loud it plays now. It has no volume or pan: the
-mixer and the inspector have them.
+mixer and the inspector have them. The header is tinted with the track's colour, more while it is selected; a selected
+track's header is outlined 2 px in its text's colour, and the track whose devices the lower panel shows, when it isn't
+selected, 1 px, so that whose devices show below tells at a glance in every colour. The arm switch is the record sign
+while off, a ring with a dot inside, and a red dot while armed, so that it isn't the hollow ring of a muted track's
+light beside it.
 
 | Gesture or command | Does |
 | --- | --- |
@@ -180,7 +185,7 @@ mixer and the inspector have them.
 | Click the colour strip | Opens the colour menu |
 | Rename (F2 or Ctrl+R) | Renames the track |
 | Double-click a header; Collapse Track (U); drag the bottom edge up past the smallest height | Collapses the track to a thin row with its name, or opens it again |
-| Collapse All (the button beside Track; Alt+U) | Makes every track, folder and automation lane a thin row; when all are, opens them all |
+| Collapse All (the button beside Track, two chevrons folding onto a line; Alt+U) | Makes every track, folder and automation lane a thin row; when all are, opens them all |
 | Drag a header's bottom edge; Taller Tracks (Alt+=), Shorter Tracks (Alt+-) | Sets the track's height |
 | Pin Track | Keeps the selected tracks in a band at the top while the others scroll |
 | Focus Mode | Makes every track small but the selected ones and the folders they are in |

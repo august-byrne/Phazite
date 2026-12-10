@@ -642,6 +642,20 @@ that no step of theirs went missing where a control moves.
 | KB15 | In a project, change the sample of a clip whose audio was stretched (so its render is made again) and export at once | The export plays the clip, never a silence where it is | |
 | KB16 | Change the settings of several VST3 plug-ins you use (instruments and effects, from several makers), save, close and open the project again | Each comes back with its settings | |
 
+## The window's polish of 2026-12-10
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| UP1 | Switch on Snap, Loop, the metronome and the computer keyboard, and Low Latency in the status bar, in the dark, the light and the high-contrast theme; then pick a tool in the playlist's row | Each switch that is on is washed in blue in a thin blue edge, its icon blue (in high contrast a faint yellow wash in a yellow edge, its icon yellow), and reads from across the room; the chosen tool is still filled solid, so a switch and a choice look different | |
+| UP2 | Hover and press a switch that is on (Snap) in each theme | Its icon stays as clear under the pointer and while pressed | |
+| UP3 | Click a track's header, then click a clip on another track; try it on a sky-blue and a blue track side by side | The clicked track's header has a thick outline; after the clip's click its own track's header has a thin one (its devices show below) and the first has none; which track's devices show below is plain without reading names | |
+| UP4 | Make eight tracks, one of each colour, in the dark and the light theme | Every header's colour is told apart from its neighbours at a glance, sky blue from blue too | |
+| UP5 | Look at a track's arm switch next to a muted track's light | Off, the arm switch is a ring with a dot in it, not the muted light's hollow ring; armed, a red dot | |
+| UP6 | In the mixer, look at a bus's strip and at a strip's sends to a return named "Reverb" | The bus strip has its Bus switch and no "Bus: mixes its tracks" under its name; the send reads "Reverb" on one line, without an arrow | |
+| UP7 | Make aliases of a clip (Ctrl+Shift+drag) on a blue track | The link mark at each clip's top right is quiet, on the clip's own see-through colour, not a bright badge | |
+| UP8 | Look at the top bar's right end in the light theme, with the song stopped | A speaker before the master's meter; the silent meter shows its outline | |
+| UP9 | Look at Collapse All beside the playlist's Track button, collapse and expand | Two chevrons folding onto a line, and unfolding from it; neither reads as a close button | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

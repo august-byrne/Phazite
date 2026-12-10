@@ -87,9 +87,9 @@ namespace strip
     // Whether a channel sends to returns: a track, a bus or a return; not a plain folder, with no sound of its own.
     bool sendsFrom (const std::optional<Channel>&);
 
-    // What kind of channel it is, in the words a strip, the inspector and the Devices view show it in: "Track", "Bus: mixes its
-    // tracks", "Folder: scales its tracks" or "Return: shares its effects", each whole in the Devices view's column. (A strip says what feeds a return in its place,
-    // and what feeds a track.)
+    // What kind of channel it is, in the words the inspector and the Devices view show it in: "Track", "Bus: mixes its tracks",
+    // "Folder: scales its tracks" or "Return: shares its effects", each whole in the Devices view's column. (A strip says
+    // nothing of it: what feeds a return or a track, and a folder's Bus switch, say it there.)
     juce::String describeKind (ChannelKind);
 
     // A channel's send to a return (MixerModel.h: SendTarget): its level, off until first turned, which makes the send

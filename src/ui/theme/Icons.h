@@ -25,8 +25,8 @@ enum class Icon
     metronome,
     expanded,    // a chevron pointing down: something open that can fold
     folded,      // pointing right: folded
-    collapseAll, // two chevrons pointing together: every row made a thin one
-    expandAll,   // pointing apart: every row at its full height
+    collapseAll, // two chevrons folding onto a line: every row made a thin one (two chevrons pointing together read as an x)
+    expandAll,   // unfolding from it: every row at its full height
     // The playlist's tools
     smartTool,
     draw,
@@ -58,6 +58,7 @@ enum class Icon
     normalize,  // an audio clip's gain set so that its loudest peak plays at the level Normalize sets: an arrow up to a line
     reverse,    // an audio clip played backwards: two arrowheads pointing back
     ghost,      // the piano roll's ghost notes: the other tracks' notes, faint behind the clip's
+    volume,     // the master's volume in the top bar: a speaker
     // The lower panel's corner (ui/shell/PanelLayout.h), with detach and close
     maximizePanel,
     restorePanels,
@@ -145,6 +146,7 @@ public:
 
     // An accented button is a view's main one, in the accent color, as Save Version is.
     void setAccented (bool);
+    bool isAccented() const { return accented; }
 
     // A button that asks for attention while it is off (Follow, paused by a scroll) is washed in the warning colour, as the
     // piano roll's instrument button is while the track has none.

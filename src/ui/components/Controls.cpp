@@ -1427,6 +1427,11 @@ void LevelMeter::paint (juce::Graphics& g)
     g.setColour (p.background);
     g.fillRoundedRectangle (area, cornerRadius);
 
+    // In the control border, as a field is: in the light theme its trough is all but the surface's white, and a silent meter
+    // showed nothing (the top bar's master meter).
+    g.setColour (p.controlBorder);
+    g.drawRoundedRectangle (area.reduced (0.5f), cornerRadius, 1.0f);
+
     const bool vertical = getHeight() > getWidth();
     area.reduce (1.0f, 1.0f);
     const auto gap = 1.0f;

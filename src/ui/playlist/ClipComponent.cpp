@@ -345,14 +345,18 @@ void ClipComponent::paintTags (juce::Graphics& g, juce::Rectangle<int> shape)
         g.fillRoundedRectangle (box, ClipLabelTint::corner);
     };
 
-    // At the right, its marks: an alias's link, and the metronome of a sample that stretches with the tempo.
+    // At the right, its marks: an alias's link, and the metronome of a sample that stretches with the tempo. Quieter than its
+    // name: on the clip's own see-through fill made opaque rather than a tag of its full colour, which stood out over every
+    // linked clip as a badge, their icons a little muted.
+    const auto markBox = getPalette (*this).background.overlaidWith (tag.withAlpha (ClipTint::body));
+    const auto markInk = getInkFor (markBox).withAlpha (ClipLabelTint::markAlpha);
     std::vector<juce::Drawable*> marks;
 
     if (info.linked)
-        marks.push_back (getMark (aliasMark, aliasMarkColour, Icon::alias, ink));
+        marks.push_back (getMark (aliasMark, aliasMarkColour, Icon::alias, markInk));
 
     if (info.followsTempo)
-        marks.push_back (getMark (tempoMark, tempoMarkColour, Icon::metronome, ink));
+        marks.push_back (getMark (tempoMark, tempoMarkColour, Icon::metronome, markInk));
 
     std::erase (marks, nullptr);
     const auto iconSize = (float) ClipLabelTint::iconSize, iconGap = (float) ClipLabelTint::iconGap;
@@ -361,7 +365,8 @@ void ClipComponent::paintTags (juce::Graphics& g, juce::Rectangle<int> shape)
     if (! marks.empty() && marksWidth <= area.getWidth())
     {
         auto box = area.removeFromRight (marksWidth);
-        fillTag (box);
+        g.setColour (markBox);
+        g.fillRoundedRectangle (box, ClipLabelTint::corner);
         box.removeFromLeft (iconGap);
 
         for (auto* mark : marks)

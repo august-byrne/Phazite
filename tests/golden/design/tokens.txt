@@ -2,6 +2,7 @@
 # each theme's palette, device families' and changes' colours (as juce::Colour takes them, AARRGGBB). A change here is a
 # change to how Phazite looks: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.
 ArmTint::dot float 0.55
+ArmTint::inner float 0.4
 ArmTint::outline float 1.5
 AudioClipTint::bendPerHalfHeight float 1
 AudioClipTint::bendRadius float 5
@@ -39,6 +40,7 @@ ClipLabelTint::iconGap int 2
 ClipLabelTint::iconSize int 12
 ClipLabelTint::inset int 4
 ClipLabelTint::margin int 2
+ClipLabelTint::markAlpha float 0.7
 ClipLabelTint::minimumClipHeight int 24
 ClipTint::body float 0.5
 ClipTint::corner float 3
@@ -381,6 +383,7 @@ Shell::transportCompareWidth int 44
 Shell::transportGap int 4
 Shell::transportGroupGap int 12
 Shell::transportKeyboardWidth int 76
+Shell::transportMasterIconSize int 16
 Shell::transportMeterHeight int 12
 Shell::transportMeterWidth int 64
 Shell::transportPositionWidth int 84
@@ -473,11 +476,13 @@ TrackStrip::hitWidth int 16
 TrackStrip::hoverWash float 0.35
 TrackStrip::indent int 12
 TrackStrip::width int 8
-TrackTint::header float 0.3
+TrackTint::header float 0.4
 TrackTint::selectedHeader float 0.5
+TrackTint::selectedOutline float 2
 TrackTint::selectedRow float 0.06
 TrackTint::selectedStrip float 0.15
-TrackTint::shownHeader float 0.4
+TrackTint::shownHeader float 0.45
+TrackTint::shownOutline float 1
 TrackTint::shownStrip float 0.07
 VelocityTint::ball float 6
 VelocityTint::stem float 2
@@ -554,6 +559,9 @@ theme dark palette.settingsFieldBorder ff333536
 theme dark palette.soloed fff7c948
 theme dark palette.surface ff191a1b
 theme dark palette.surfaceRaised ff202122
+theme dark palette.switchedOn 333994bc
+theme dark palette.switchedOnEdge ff297aa0
+theme dark palette.switchedOnInk ff7cc0df
 theme dark palette.text ffbfbfbf
 theme dark palette.textBright ffededed
 theme dark palette.textMuted ff8c8c8c
@@ -601,6 +609,9 @@ theme highContrast palette.settingsFieldBorder ffffffff
 theme highContrast palette.soloed ffffe14d
 theme highContrast palette.surface ff000000
 theme highContrast palette.surfaceRaised ff1a1a1a
+theme highContrast palette.switchedOn 1fffd400
+theme highContrast palette.switchedOnEdge ffffd400
+theme highContrast palette.switchedOnInk ffffd400
 theme highContrast palette.text ffffffff
 theme highContrast palette.textBright ffffffff
 theme highContrast palette.textMuted ffe6e6e6
@@ -648,6 +659,9 @@ theme light palette.settingsFieldBorder ffcecece
 theme light palette.soloed ffb07d00
 theme light palette.surface fffafafd
 theme light palette.surfaceRaised fff0f0f3
+theme light palette.switchedOn 1f0069cc
+theme light palette.switchedOnEdge ff0069cc
+theme light palette.switchedOnInk ff00509c
 theme light palette.text ff202020
 theme light palette.textBright ff202020
 theme light palette.textMuted ff606060

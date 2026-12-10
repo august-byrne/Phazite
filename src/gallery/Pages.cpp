@@ -555,7 +555,8 @@ namespace
         { ui::Icon::effect, "effect" }, { ui::Icon::preview, "preview" }, { ui::Icon::download, "download" },
         { ui::Icon::close, "close" }, { ui::Icon::frozen, "frozen" }, { ui::Icon::lowLatency, "lowLatency" },
         { ui::Icon::alias, "alias" }, { ui::Icon::normalize, "normalize" }, { ui::Icon::reverse, "reverse" },
-        { ui::Icon::ghost, "ghost" }, { ui::Icon::maximizePanel, "maximizePanel" }, { ui::Icon::restorePanels, "restorePanels" },
+        { ui::Icon::ghost, "ghost" }, { ui::Icon::volume, "volume" }, { ui::Icon::maximizePanel, "maximizePanel" },
+        { ui::Icon::restorePanels, "restorePanels" },
         { ui::Icon::library, "library" }, { ui::Icon::project, "project" }, { ui::Icon::versions, "versions" },
         { ui::Icon::settings, "settings" }, { ui::Icon::reload, "reload" }, { ui::Icon::check, "check" },
         { ui::Icon::moreActions, "moreActions" }, { ui::Icon::song, "song" }, { ui::Icon::menu, "menu" },
@@ -654,9 +655,20 @@ namespace
         ControlsPage()
         {
             // Buttons: their states under the pointer and pressed set by hand (the pointer, moving over one, takes it back).
+            // On, a button that switches something on is washed in blue in its edge, and one chosen of a group filled in the
+            // accent (ui::isDrawnAsSwitch()).
             addButtonRow ("Button", [] { return std::make_unique<juce::TextButton> ("Bounce"); }, true);
+            addButtonRow (
+                "Button, one of a group",
+                []
+                {
+                    auto button = std::make_unique<juce::TextButton> ("Draw");
+                    button->setRadioGroupId (1);
+                    return button;
+                },
+                true);
             addButtonRow ("Tick box", [] { return std::make_unique<juce::ToggleButton> ("Loop"); }, true);
-            addButtonRow ("Icon button", [] { return std::make_unique<ui::IconButton> ("Play", ui::Icon::play); }, false);
+            addButtonRow ("Icon button", [] { return std::make_unique<ui::IconButton> ("Snap", ui::Icon::magnet); }, true);
             addButtonRow (
                 "Quiet icon button",
                 []

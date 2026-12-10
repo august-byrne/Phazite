@@ -8,6 +8,24 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The window's polish of 2026-12-10
+
+The owner asked for the fixes of an audit of the window's design, the device editors left for a redesign of their own.
+Whether a person has seen each is in the hand checks UP1 to UP9.
+
+- **Switches and choices look different:** a switch that is on (Snap, Loop, the metronome, the computer keyboard, Low
+  Latency, a mixer's Bus) is washed in blue in a thin blue edge with a blue icon, as VS Code's Modern themes draw a
+  toggled option; the chosen tool and the main buttons stay filled.
+- **Whose devices show below tells at a glance:** a selected track's header is outlined, and the one the lower panel
+  shows more thinly; the headers' tint is stronger, so that the eight track colours stay apart there, sky blue and
+  blue too.
+- **The arm switch is the record sign while off,** no longer the same hollow ring as a muted track's light.
+- **The mixer says nothing twice:** a bus's strip lost its "Bus: mixes its tracks" line beside its Bus switch, and a
+  send says the return's name on one line, without an arrow; a button one line tall keeps its text on one line.
+- **Quieter clip marks, a labelled master, a clearer Collapse All:** a clip's link and tempo marks sit on its own
+  fill; a speaker comes before the master's meter, which has an outline in the light theme; Collapse All folds onto a
+  line rather than looking like a close button.
+
 ## The known bugs' round of 2026-12-09
 
 The owner asked for the known bugs that matter to a user and need no answer of theirs to be fixed. Each has a test

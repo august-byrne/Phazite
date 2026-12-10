@@ -16,7 +16,8 @@ tempo lane while the song changes tempo, the chord lane while the song has chord
 ## Tracks
 
 A track's header shows its colour, its name, its arm switch, its one switch for mute and solo, and down its right edge
-a strip that shows how loud it plays now. Volume and pan are in the [mixer](mixer.md) and the inspector.
+a strip that shows how loud it plays now. Volume and pan are in the [mixer](mixer.md) and the inspector. A selected
+track's header has a thick outline; the track whose devices show in the lower panel has a thin one.
 
 | To | Do |
 |---|---|

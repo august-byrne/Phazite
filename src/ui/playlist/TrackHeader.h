@@ -71,6 +71,7 @@ public:
     PeakBar& getPeakBar() noexcept { return peak; }
 
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override; // the outline of a selected track, or of the one shown below
     void resized() override;
     void lookAndFeelChanged() override { updateColours(); } // the theme's colors
     void mouseMove (const juce::MouseEvent&) override;

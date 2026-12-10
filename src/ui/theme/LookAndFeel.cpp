@@ -321,7 +321,26 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
     // focus outline outside the button.
     const auto fillArea = focused ? bounds.reduced (ButtonTint::focusGap) : bounds;
 
-    if (clear)
+    if (isDrawnAsSwitch (button))
+    {
+        // A switch that is on: its wash, the hover's or the selection's over it under the pointer, and its edge, which the
+        // focus outline takes the place of.
+        g.setColour (p.switchedOn.withMultipliedAlpha (enabledAlpha));
+        g.fillPath (getButtonShape (button, fillArea));
+
+        if (button.isEnabled() && (isDown || isHighlighted))
+        {
+            g.setColour (isDown ? p.selected : p.hover);
+            g.fillPath (getButtonShape (button, fillArea));
+        }
+
+        if (! focused)
+        {
+            g.setColour (p.switchedOnEdge.withMultipliedAlpha (enabledAlpha));
+            g.strokePath (getButtonShape (button, bounds.reduced (0.5f)), juce::PathStrokeType (1.0f));
+        }
+    }
+    else if (clear)
     {
         if (button.isEnabled() && (isDown || isHighlighted))
         {
@@ -363,6 +382,28 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
 juce::Font LookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
 {
     return juce::FontOptions (juce::jmin (TextSize::body, (float) buttonHeight * 0.6f));
+}
+
+void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool)
+{
+    const auto font = getTextButtonFont (button, button.getHeight());
+    const auto ink = isDrawnAsSwitch (button) ? palette.switchedOnInk
+                                              : button.findColour (button.getToggleState() ? juce::TextButton::textColourOnId
+                                                                                           : juce::TextButton::textColourOffId);
+    g.setFont (font);
+    g.setColour (ink.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
+
+    // The margins JUCE's own gives (LookAndFeel_V2::drawButtonText()), narrower where the button joins another.
+    const auto yIndent = juce::jmin (4, button.proportionOfHeight (0.3f));
+    const auto cornerSize = juce::jmin (button.getHeight(), button.getWidth()) / 2;
+    const auto fontHeight = juce::roundToInt (font.getHeight() * 0.6f);
+    const auto leftIndent = juce::jmin (fontHeight, 2 + cornerSize / (button.isConnectedOnLeft() ? 4 : 2));
+    const auto rightIndent = juce::jmin (fontHeight, 2 + cornerSize / (button.isConnectedOnRight() ? 4 : 2));
+    const auto area = button.getLocalBounds().withTrimmedLeft (leftIndent).withTrimmedRight (rightIndent).reduced (0, yIndent);
+    const auto lines = juce::jmax (1, (int) ((float) area.getHeight() / font.getHeight()));
+
+    if (! area.isEmpty())
+        g.drawFittedText (button.getButtonText(), area, juce::Justification::centred, lines);
 }
 
 void LookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button, bool isHighlighted, bool isDown)
@@ -868,6 +909,20 @@ void setShownFocused (juce::Component& component)
     component.repaint();
 }
 
+bool isDrawnAsSwitch (const juce::Button& button)
+{
+    if (! button.getToggleState() || button.getRadioGroupId() != 0)
+        return false;
+
+    if (dynamic_cast<const juce::TextButton*> (&button) != nullptr && button.getConnectedEdgeFlags() != 0)
+        return false;
+
+    if (const auto* iconButton = dynamic_cast<const IconButton*> (&button); iconButton != nullptr && iconButton->isAccented())
+        return false;
+
+    return button.findColour (juce::TextButton::buttonOnColourId) == getPalette (button).accent;
+}
+
 juce::Font LookAndFeel::getTabButtonFont (juce::TabBarButton&, float)
 {
     return barTab.getFont();
@@ -908,6 +963,9 @@ namespace
         &Palette::hover,
         &Palette::selected,
         &Palette::selectedInactive,
+        &Palette::switchedOn,
+        &Palette::switchedOnEdge,
+        &Palette::switchedOnInk,
         &Palette::scrollThumb,
         &Palette::indentGuide,
         &Palette::warning,

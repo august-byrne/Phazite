@@ -2,9 +2,48 @@
 #include "TestHelpers.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
+
 using namespace phazite::ui;
+
+namespace
+{
+// A colour in CIE 1976 L*a*b*, from sRGB (D65).
+std::array<double, 3> toLab (juce::Colour colour)
+{
+    const auto linear = [] (juce::uint8 value)
+    {
+        const auto v = value / 255.0;
+        return v <= 0.04045 ? v / 12.92 : std::pow ((v + 0.055) / 1.055, 2.4);
+    };
+    const auto r = linear (colour.getRed()), g = linear (colour.getGreen()), b = linear (colour.getBlue());
+    const auto f = [] (double t) { return t > 216.0 / 24389.0 ? std::cbrt (t) : (24389.0 / 27.0 * t + 16.0) / 116.0; };
+    const auto x = f ((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+    const auto y = f (0.2126 * r + 0.7152 * g + 0.0722 * b);
+    const auto z = f ((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+    return { 116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z) };
+}
+
+// How far apart two colours look (ΔE*ab): about 2.3 is the least an eye tells apart side by side.
+double getColourDistance (juce::Colour a, juce::Colour b)
+{
+    const auto labA = toLab (a), labB = toLab (b);
+    return std::hypot (labA[0] - labB[0], labA[1] - labB[1], labA[2] - labB[2]);
+}
+
+// Whether two colours are the same but for a step of rounding in each channel, as a blend drawn is.
+bool isAbout (juce::Colour a, juce::Colour b)
+{
+    return std::abs (a.getRed() - b.getRed()) <= 2 && std::abs (a.getGreen() - b.getGreen()) <= 2
+           && std::abs (a.getBlue() - b.getBlue()) <= 2;
+}
+} // namespace
 
 TEST_CASE ("The contrast ratio matches WCAG's reference values")
 {
@@ -63,6 +102,16 @@ TEST_CASE ("Every theme meets WCAG 2.2's contrast for text and controls")
         CHECK (getContrastRatio (p.playing, p.background) >= 3.0);
         CHECK (getContrastRatio (p.soloed, p.background) >= 3.0);
 
+        // A switch that is on (isDrawnAsSwitch()): its text and icon on its wash, and under the pointer, where it is on any of
+        // the window's surfaces; its edge, a part of a control.
+        for (const auto& behind : { p.background, p.surface, p.surfaceRaised })
+        {
+            const auto wash = behind.overlaidWith (p.switchedOn);
+            CHECK (getContrastRatio (p.switchedOnInk, wash) >= 4.5);
+            CHECK (getContrastRatio (p.switchedOnInk, wash.overlaidWith (p.hover)) >= 4.5);
+            CHECK (getContrastRatio (p.switchedOnEdge, behind) >= 3.0);
+        }
+
         // Each kind of device's colour, its knobs' arcs and graphs on panels and on graphs' backgrounds, and apart from the
         // modulation colour that rings its knobs and from the others.
         const DeviceFamily families[] = { DeviceFamily::dynamics, DeviceFamily::tone,   DeviceFamily::drive, DeviceFamily::space,
@@ -113,6 +162,142 @@ TEST_CASE ("Track names and handles stay readable on their headers, in every the
             }
         }
     }
+}
+
+TEST_CASE ("The track colours stay apart on their headers, in every theme")
+{
+    // Each two at least 10 apart in CIELAB, which tells them at a glance: at 0.3 of the colour, sky blue and blue were 9 apart
+    // in the dark theme, 8 in the light one.
+    const auto& colours = phazite::getTrackColours();
+
+    for (auto theme : { ThemeName::dark, ThemeName::light, ThemeName::highContrast })
+    {
+        const auto p = getPalette (theme);
+
+        for (size_t i = 0; i < colours.size(); ++i)
+        {
+            for (auto j = i + 1; j < colours.size(); ++j)
+            {
+                CAPTURE ((int) theme);
+                CAPTURE (colours[i].name);
+                CAPTURE (colours[j].name);
+                const auto distance = getColourDistance (p.surface.interpolatedWith (colours[i].colour, TrackTint::header),
+                                                         p.surface.interpolatedWith (colours[j].colour, TrackTint::header));
+                CAPTURE (distance);
+                CHECK (distance >= 10.0);
+            }
+        }
+    }
+}
+
+TEST_CASE ("A switch that is on is washed in blue in its edge; the main button, a choice of a group and Record stay filled")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    const auto& p = lookAndFeel.getPalette();
+    juce::TextButton snap ("Snap"), tool ("Draw"), choice ("Sine");
+    IconButton metronome ("Metronome", Icon::metronome), record ("Record", Icon::record), save ("Save", Icon::check);
+    juce::Button* const buttons[] = { &snap, &tool, &choice, &metronome, &record, &save };
+
+    for (auto* button : buttons)
+    {
+        button->setLookAndFeel (&lookAndFeel);
+        button->setBounds (0, 0, 60, 24);
+    }
+
+    const juce::ScopeGuard noLook { [&buttons]
+                                    {
+                                        for (auto* button : buttons)
+                                            button->setLookAndFeel (nullptr);
+                                    } };
+
+    tool.setRadioGroupId (1);                                        // one of the tools
+    choice.setConnectedEdges (juce::Button::ConnectedOnRight);       // a segmented choice
+    metronome.setConnectedEdges (juce::Button::ConnectedOnRight);    // joined to its options' arrow, still a switch
+    record.setColour (juce::TextButton::buttonOnColourId, p.danger); // as the top bar's
+    save.setAccented (true);
+
+    CHECK_FALSE (isDrawnAsSwitch (snap)); // off
+
+    for (auto* button : buttons)
+        button->setToggleState (true, juce::dontSendNotification);
+
+    CHECK (isDrawnAsSwitch (snap));
+    CHECK (isDrawnAsSwitch (metronome));
+    CHECK_FALSE (isDrawnAsSwitch (tool));
+    CHECK_FALSE (isDrawnAsSwitch (choice));
+    CHECK_FALSE (isDrawnAsSwitch (record));
+    CHECK_FALSE (isDrawnAsSwitch (save));
+
+    // Painted: inside, the wash over the surface behind it; at its edge, the edge's colour; a choice filled in the accent.
+    const auto paintOnSurface = [&p] (juce::Component& button)
+    {
+        juce::Image image (juce::Image::ARGB, button.getWidth(), button.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        g.fillAll (p.surface);
+        button.paintEntireComponent (g, false);
+        return image;
+    };
+
+    const auto snapImage = paintOnSurface (snap), choiceImage = paintOnSurface (choice);
+    const auto y = snap.getHeight() / 2;
+    CHECK (isAbout (snapImage.getPixelAt (2, y), p.surface.overlaidWith (p.switchedOn)));
+    CHECK (isAbout (snapImage.getPixelAt (0, y), p.switchedOnEdge));
+    CHECK (isAbout (choiceImage.getPixelAt (2, y), p.accent));
+
+    // Its text, and an IconButton's icon, in the switch's ink: the pixel inside it that stands out most from the wash is nearer
+    // that blue than the text's colour or the one on the accent.
+    const auto distance = [] (juce::Colour a, juce::Colour b)
+    { return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()); };
+    const auto inkOf = [&p, &distance] (const juce::Image& image)
+    {
+        const auto wash = p.surface.overlaidWith (p.switchedOn);
+        auto ink = wash;
+
+        for (auto row = 3; row < image.getHeight() - 3; ++row)
+            for (auto column = 3; column < image.getWidth() - 3; ++column)
+                if (const auto pixel = image.getPixelAt (column, row); distance (pixel, wash) > distance (ink, wash))
+                    ink = pixel;
+
+        return ink;
+    };
+    const auto isSwitchInk = [&p, &distance] (juce::Colour ink)
+    {
+        return distance (ink, p.switchedOnInk) < distance (ink, p.text) && distance (ink, p.switchedOnInk) < distance (ink, p.textOnAccent);
+    };
+
+    CHECK (isSwitchInk (inkOf (snapImage)));
+    CHECK (isSwitchInk (inkOf (paintOnSurface (metronome))));
+}
+
+TEST_CASE ("A text button's text stays on one line where the button is one line tall, cut short rather than broken in two")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    const auto& p = lookAndFeel.getPalette();
+    juce::TextButton button ("Reverb Return Bus");
+    button.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&button] { button.setLookAndFeel (nullptr); } };
+    button.setBounds (0, 0, 60, 24);
+
+    juce::Image image (juce::Image::ARGB, button.getWidth(), button.getHeight(), true, juce::SoftwareImageType());
+    {
+        juce::Graphics g (image);
+        g.fillAll (p.surface);
+        button.paintEntireComponent (g, false);
+    }
+
+    // The rows the text marks, inside the button's border: no more than one line's.
+    auto top = button.getHeight(), bottom = -1;
+
+    for (auto row = 2; row < button.getHeight() - 2; ++row)
+        for (auto column = 3; column < button.getWidth() - 3; ++column)
+            if (! isAbout (image.getPixelAt (column, row), p.surface))
+            {
+                top = std::min (top, row);
+                bottom = std::max (bottom, row);
+            }
+
+    REQUIRE (bottom >= top);
+    CHECK (bottom - top + 1 <= (int) std::ceil (TextSize::body) + 2);
 }
 
 TEST_CASE ("A tab bar's tabs as VS Code's panels': a pill inset from each tab's ends, filled behind the one in front, as tall as its token")

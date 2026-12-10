@@ -90,7 +90,8 @@ the groups a larger one, every button with an icon as wide.
 - A/B, which plays the last version's bounce in place of the song and the song again, with what is heard beside it
   ([../versions.md](versions.md)). It shows only while there is a version to compare with: the bar holds nothing that
   can't be used.
-- At the right, the master level and volume; then the computer keyboard's switch.
+- At the right, the master level and volume, after a speaker that says they are what is heard; then the computer
+  keyboard's switch.
 
 A key belongs to a track, so the piano roll shows it and the transport bar does not. Low Latency is a state of the
 audio engine that is set once and left, so it is in the status bar, beside how busy the engine is, as Logic keeps it
@@ -280,7 +281,7 @@ where their actions are.
 | Right | "Stretching 2 clips" with a progress bar, while clips are rendered in the background | |
 | Right | The song's delay compensation, while it has some | Opens the audio settings |
 | Right | The audio output's sample rate and delay ("48 kHz · 10 ms"; a Bluetooth output's in the warning colour) | Opens the audio settings |
-| Right | Low Latency, lit in the accent colour while it is on | Turns it on or off |
+| Right | Low Latency, washed in blue while it is on, as a switch that is on is | Turns it on or off |
 | Right | How busy the engine is (CPU), in the warning colour near its limit | |
 
 Each item says more under the pointer. In a narrow window the items leave the hints room, what is selected going
@@ -391,7 +392,7 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   ([../designer-guide.md](../designer-guide.md)). There are three themes, dark, light and high-contrast, and **Theme:
   Follow System** takes the dark or the light one as the operating system is set and changes with it. Tracks take
   their colours from an eight-colour palette that colour-blind users can tell apart. A track's header and every clip
-  on it are in its colour.
+  on it are in its colour; the header is tinted enough that the eight stay apart there too.
 - **Words:** the text the window shows goes in the strings table (`resources/strings/`, in i18next's JSON format; moved
   area by area, as the status above says), one file an area, made into C++ as Phazite builds, so that a writer changes a
   text in one place and a sentence stays whole for a translator. Only English is written; the table is built so that
@@ -411,6 +412,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - **Switches in a column:** in a list of devices each switch is in the same place, whatever the name's length and
   whatever else the row shows (a mixer slot's reduction meter goes between its name and its switch); in a title, the
   switch comes first, before the name (a modulator's editor).
+- **Switches and choices:** a button that switches something on (Snap, Loop, the metronome, the computer keyboard, a
+  mixer's Bus) is washed in blue in a thin blue edge while it is on, its icon and text blue (yellow in the high-contrast theme), as VS Code's Modern themes
+  draw a toggled option; the one chosen of a group (a tool, one of a row of modes) is filled in the accent, as the main
+  button is. A button's text stays on one line where the button is one line tall: squeezed a little, else cut short with an ellipsis.
 - **Spacing:** a 4-pixel grid, standard control heights and consistent padding.
 - **One on/off switch:** whatever switches on and off has the track's switch, a round light filled green when on and a
   hollow ring when off: an effect, a modulator, an EQ band, a part of an instrument (which dims while it is off). A

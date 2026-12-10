@@ -68,7 +68,7 @@ public:
         std::optional<Channel> channel; // nothing once it is gone
         ParameterRef volume, pan;       // what its fader and its pan knob work (none: a plain folder's pan)
         bool choosesOutput = false;     // a track, a bus or a return that chooses where its sound goes
-        juce::String input;             // what the channel is and what feeds it (describeInput())
+        juce::String input;             // what feeds the channel (describeInput()); nothing for a folder, whose Bus switch says it
         std::optional<MuteSolo> muteSolo;
         std::vector<DeviceSlot> instrument, effects;
         std::vector<SendTarget> sends; // a slot for each return it can send to

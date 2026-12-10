@@ -309,6 +309,25 @@ void TrackHeader::paint (juce::Graphics& g)
     g.fillRect (area.removeFromBottom (1));
 }
 
+void TrackHeader::paintOverChildren (juce::Graphics& g)
+{
+    // A selected track's header outlined in its ink, and one whose devices the lower panel shows more thinly, so that whose
+    // devices show below tells at a glance in every track colour: the tints alone are a shade apart. Inside the strips and the
+    // peak bar, over the name.
+    const auto outline = selected ? TrackTint::selectedOutline : shownBelow ? TrackTint::shownOutline : 0.0f;
+
+    if (outline <= 0.0f)
+        return;
+
+    const auto area = getLocalBounds()
+                          .withTrimmedLeft (getTrackStripsWidth (row))
+                          .withTrimmedRight (peak.isVisible() ? PeakBarTint::width : 0)
+                          .withTrimmedBottom (1)
+                          .toFloat();
+    g.setColour (getInkFor (getBackground()));
+    g.drawRect (area, outline);
+}
+
 void TrackHeader::resized()
 {
     // Along the right edge, as tall as the row (above its border), how loud it plays now, as FL Studio shows it: on every row

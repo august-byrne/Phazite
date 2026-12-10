@@ -101,6 +101,8 @@ private:
     double fieldValueAtDrag = 0.0;
     void updatePosition (std::optional<double> frameMilliseconds = {});
     bool isEditing (const NumberField&) const; // dragged or typed in: what it shows is what is being set
+    TintedIcon masterIcon { Icon::volume };    // before the master's meter: what is heard
+    juce::Rectangle<int> masterIconArea;
     LevelMeter masterMeter;
     Fader masterVolume;
     ParameterAttachment masterVolumeAttachment { masterVolume };

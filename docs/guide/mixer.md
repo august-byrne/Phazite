@@ -13,13 +13,14 @@ effects show in the lower panel's **Devices** tab (**F6**).
 
 A strip reads in the order the sound goes:
 
-1. **The name,** and under it what the channel is and what feeds it. Beside the name are the track's switch for mute
-   and solo and, while it records, its arm switch. A folder has its **Bus** switch here.
+1. **The name,** and under it what feeds the channel: the tracks that send to a return or play into a track,
+   or the input an armed track records. Beside the name are the track's switch for mute and solo and, while it records,
+   its arm switch. A folder has its **Bus** switch here, lit while it is a bus.
 2. **The instrument** (tracks only), in a slot of its own above the effects. A track with notes and no instrument says
    **Choose instrument**, tinted, so you can see why it makes no sound.
 3. **The effects,** each one line: its on/off switch and its name. **+ Effect** adds one. Drag an effect's name up or
    down to move it in the chain.
-4. **The sends:** a knob for every return the track or bus can send to. **+ Send** makes a new return with a send to it.
+4. **The sends:** a knob for every return the track or bus can send to, under the return's name. **+ Send** makes a new return with a send to it.
 5. **Out:** where the sound goes, "Out: Master", the bus the channel is in, or the track it plays into.
 6. **Pan, the fader and the meter.**
 7. **A CPU bar** along the bottom: how much of each block's time the strip's devices take, while the song plays.

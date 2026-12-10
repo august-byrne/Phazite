@@ -547,7 +547,11 @@ void TopBar::lookAndFeelChanged()
 void TopBar::paint (juce::Graphics& g)
 {
     // On the window's frame, under the title bar, as one with it: the panels' cards begin under it.
-    g.fillAll (getPalette (*this).surface);
+    const auto& p = getPalette (*this);
+    g.fillAll (p.surface);
+
+    // Before the master's meter and volume, a speaker, that they are what is heard: the bar said nothing of whose they were.
+    masterIcon.draw (g, masterIconArea.toFloat(), p.textMuted);
 }
 
 void TopBar::resized()
@@ -555,7 +559,8 @@ void TopBar::resized()
     // Along its top, under the title bar's controls, with the room under them that Shell::transportBarHeight keeps: groups of
     // controls Shell::transportGroupGap apart, the controls in a group Shell::transportGap apart, a button and its options
     // arrow joined as one control. From the left: play, record and capture; the loop and the metronome; the tempo and the
-    // time signature; where the playhead is; A/B. From the right: the computer keyboard; the master's volume and meter.
+    // time signature; where the playhead is; A/B. From the right: the computer keyboard; the master's volume and meter, after a
+    // speaker.
     using Shell::transportGap, Shell::transportGroupGap;
     const auto button = Shell::transportButtonWidth, arrow = Shell::transportArrowWidth;
     auto area = getLocalBounds().reduced (Space::s, 0).removeFromTop (controlHeight);
@@ -583,6 +588,9 @@ void TopBar::resized()
     area.removeFromRight (transportGap);
     masterMeter.setBounds (
         area.removeFromRight (Shell::transportMeterWidth).withSizeKeepingCentre (Shell::transportMeterWidth, Shell::transportMeterHeight));
+    area.removeFromRight (transportGap);
+    masterIconArea = area.removeFromRight (Shell::transportMasterIconSize)
+                         .withSizeKeepingCentre (Shell::transportMasterIconSize, Shell::transportMasterIconSize);
     area.removeFromRight (transportGroupGap); // the least room before the master's group
 
     // Where the playhead is, while there is room for it before what compares versions: in a narrow window the time goes

@@ -232,7 +232,7 @@ TEST_CASE ("The status bar shows the song's delay compensation, while it has som
     phazite::getPlaybackHost (phazite::test::getEngineContext()).setLowLatency (false);
 }
 
-TEST_CASE ("Low Latency is a switch beside the CPU, lit in the accent while it is on, which a click turns on and off")
+TEST_CASE ("Low Latency is a switch beside the CPU, washed in blue in a blue edge while it is on, which a click turns on and off")
 {
     // The owner, 2026-11-19, of the transport bar: "the elements that live here might also need a sanity check". Low Latency is a
     // state of the audio engine that is set once and left, as Logic keeps it out of its default control bar: it moved here.
@@ -256,11 +256,13 @@ TEST_CASE ("Low Latency is a switch beside the CPU, lit in the accent while it i
     REQUIRE (cpu != nullptr);
     CHECK (lowLatency.getRight() == cpu->getX());
 
-    // A click turns it on, as its command does; lit in the accent meanwhile. Another turns it off.
+    // A click turns it on, as its command does; meanwhile its pill edged in the switch's blue, as a switch that is on is
+    // (isDrawnAsSwitch()). Another turns it off.
     const auto litAt = [&lowLatency]
     {
         const auto image = lowLatency.createComponentSnapshot (lowLatency.getLocalBounds());
-        return image.getPixelAt (phazite::ui::Space::xs, lowLatency.getHeight() / 2) == phazite::ui::getPalette (lowLatency).accent;
+        const auto pillLeft = phazite::ui::Space::xs / 2;
+        return image.getPixelAt (pillLeft, lowLatency.getHeight() / 2) == phazite::ui::getPalette (lowLatency).switchedOnEdge;
     };
 
     CHECK_FALSE (litAt());

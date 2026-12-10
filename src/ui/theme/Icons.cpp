@@ -47,9 +47,9 @@ namespace
             case Icon::folded:
                 return "chevron-right.svg";
             case Icon::collapseAll:
-                return "chevrons-down-up.svg";
+                return "fold-vertical.svg";
             case Icon::expandAll:
-                return "chevrons-up-down.svg";
+                return "unfold-vertical.svg";
             case Icon::smartTool:
                 return "mouse-pointer-2.svg";
             case Icon::draw:
@@ -112,6 +112,8 @@ namespace
                 return "rewind.svg";
             case Icon::ghost:
                 return "ghost.svg";
+            case Icon::volume:
+                return "volume-2.svg";
             case Icon::maximizePanel:
                 return "maximize-2.svg";
             case Icon::restorePanels:
@@ -456,7 +458,8 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
             g, *this, findColour (on ? juce::TextButton::buttonOnColourId : juce::TextButton::buttonColourId), isHighlighted, isDown);
     }
 
-    const auto colour = (on ? p.textOnAccent : toolbar ? p.textMuted : p.text).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f);
+    const auto ink = isDrawnAsSwitch (*this) ? p.switchedOnInk : on ? p.textOnAccent : toolbar ? p.textMuted : p.text;
+    const auto colour = ink.withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f);
     const auto label = getButtonText();
     const auto font = juce::Font (juce::FontOptions (TextSize::body));
     const auto gap = label.isEmpty() ? 0.0f : (float) Space::s;

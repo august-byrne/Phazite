@@ -81,11 +81,17 @@ public:
     juce::Label* createSliderTextBox (juce::Slider&) override;
     juce::Slider::SliderLayout getSliderLayout (juce::Slider&) override;
 
-    // Buttons as VS Code's (ButtonTint): one filled in the accent while it is on (or its colour is the accent, the main one),
-    // else clear in a border; the hover wash under the pointer; the focus outline, the fill inside it.
+    // Buttons as VS Code's (ButtonTint): the main one filled in the accent, and one chosen of a group; a switch that is on
+    // washed in blue in its edge (isDrawnAsSwitch()); else clear in a border; the hover wash under the pointer; the focus
+    // outline, the fill inside it.
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour& backgroundColour, bool isHighlighted,
                                bool isDown) override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
+
+    // A text button's text, on as many lines as its height holds (one, on a button of the usual height), squeezed a little
+    // where that makes it fit (JUCE's way, to 70 % of its width) and else cut short with an ellipsis; JUCE's own breaks it onto
+    // two lines that a short button cuts through ("→ Reverb" on a mixer's send). A switch that is on in its ink (switchedOnInk).
+    void drawButtonText (juce::Graphics&, juce::TextButton&, bool isHighlighted, bool isDown) override;
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool isHighlighted, bool isDown) override;
     void drawTickBox (juce::Graphics&, juce::Component&, float x, float y, float width, float height, bool ticked, bool isEnabled,
                       bool isHighlighted, bool isDown) override;
@@ -208,6 +214,13 @@ bool isTabInUse (const juce::TabBarButton&);
 // marks one control of each kind, beside the others' states, and nothing in Phazite's window is marked.
 bool isDrawnFocused (const juce::Component&, bool trueIfChildIsFocused = false);
 void setShownFocused (juce::Component&);
+
+// Whether a button that is on draws as a switch (a wash of blue in its edge, its text and icon blue: switchedOn,
+// switchedOnEdge, switchedOnInk), as VS Code's Modern themes draw a toggled option (Match Case), rather than filled in the
+// accent: Snap, Loop, the metronome, the computer keyboard. What stays filled: one chosen of a group (a radio group's, as the
+// tools are, or a text button joined to others, a segmented choice), and a button whose on colour isn't the accent (Record's
+// red, an EQ band's colour), and the main one (IconButton::setAccented()).
+bool isDrawnAsSwitch (const juce::Button&);
 
 // A row of a list as VS Code's lists draw theirs: under the pointer, the hover wash; selected, the selection's wash (or, where
 // the keyboard isn't in the list, the inactive selection's), rounded and inset from the list's sides (ListRow). The colour its

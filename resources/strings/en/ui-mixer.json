@@ -481,8 +481,6 @@
       "sendTo": "Send to {{target}}",
       "pre": "Pre",
       "post": "Post",
-      "toReturn_note": "The send's name in a slot: an arrow and the return's name.",
-      "toReturn": "→ {{target}}",
       "returnTitle": "{{target}} return",
       "removeSend": "Remove Send"
     },
