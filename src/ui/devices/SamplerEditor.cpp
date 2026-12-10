@@ -8,6 +8,7 @@
 #include "devices/sampler/FactorySamples.h"
 #include "devices/sampler/SampleAnalysis.h"
 #include "devices/sampler/Sampler.h"
+#include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "text/Text.h"
@@ -34,6 +35,7 @@ namespace
     constexpr int sliceStripHeight = 14;   // under the drawing, in Slice mode: a click there adds a slice
     constexpr int smallestWaveHeight = 56; // the drawing's least, and the height it wants
     constexpr int waveHeight = 120;
+    constexpr int smallestWrappedWaveHeight = 32; // its least where the mode's controls wrap into two rows (a third of the dock)
     constexpr int sampleWidth = 540, smallestSampleWidth = 400; // the Sample part's, wide enough for Slice mode's controls
     constexpr double snapSeconds = 0.01; // how far a marker looks for a zero crossing to snap to: half a cycle of a low 808
     constexpr float flagSize = 7.0f;     // a marker's flag at its top
@@ -478,7 +480,7 @@ public:
     void filesDropped (const juce::StringArray& files, int, int) override
     {
         setDropping (false);
-        editor.dropFile (juce::File (files[0]));
+        editor.dropFile (getRealPath (juce::File (files[0])));
     }
 
 private:
@@ -790,8 +792,16 @@ public:
             addChildComponent (each);
     }
 
-    int getPreferredHeight() const { return controlHeight + Space::xs + waveHeight + Space::xs + getControlsHeight(); }
-    int getMinimumHeight() const { return controlHeight + Space::xs + smallestWaveHeight + Space::xs + getControlsHeight(); }
+    // At its own width, and at a narrower one, where the mode's controls can wrap into more rows, leaving the drawing less.
+    int getPreferredHeight() const { return getPreferredHeight (getPreferredWidth()); }
+    int getMinimumHeight() const { return getMinimumHeight (getPreferredWidth()); }
+    int getPreferredHeight (int width) const { return controlHeight + Space::xs + waveHeight + Space::xs + getControlsHeight (width); }
+
+    int getMinimumHeight (int width) const
+    {
+        const auto wraps = getControlsHeight (width) > getControlsHeight (getPreferredWidth());
+        return controlHeight + Space::xs + (wraps ? smallestWrappedWaveHeight : smallestWaveHeight) + Space::xs + getControlsHeight (width);
+    }
 
     int getPreferredWidth() const
     {
@@ -846,7 +856,7 @@ public:
         area.removeFromTop (Space::xs);
         instrument.setBounds (area);
 
-        const auto below = getControlsHeight();
+        const auto below = getControlsHeight (getWidth());
 
         for (auto* each : controls)
             each->setBounds (area.withTop (area.getBottom() - below));
@@ -865,12 +875,13 @@ private:
     ParameterSwitch& reverse;
     std::array<ParameterControls*, numControls> controls;
 
-    int getControlsHeight() const
+    // The tallest mode's, at a width, so that the drawing doesn't move as the mode changes.
+    int getControlsHeight (int width) const
     {
         auto tallest = 0;
 
         for (auto* each : controls)
-            tallest = std::max (tallest, each->getPreferredHeight());
+            tallest = std::max (tallest, each->getHeightForWidth (width));
 
         return tallest;
     }
@@ -896,11 +907,15 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                     words::samplerEditor::texts::cutsTheSoundInto, words::samplerEditor::texts::playsAnInstrumentOf }));
     addControl (Sampler::mode, modes);
 
-    // Each mode's controls in one row: Classic's markers and loop, One-Shot's markers, playback and fades (each with how far
-    // a note's start is random, beside its Start), and Slice's way to
-    // slice, with the knob that way has (none by hand), its playback, fades, choke and play-through.
+    // Each mode's controls in one row (two at a third of the dock, the drawing smaller): Classic's markers and loop,
+    // One-Shot's markers, playback and fades (each with how far a note's start is random, beside its Start), and Slice's
+    // way to slice, with the knob that way has (none by hand), its playback, fades, choke and play-through.
     const auto row = [this] (const std::vector<ParameterEntry>& parameters) -> ParameterControls&
-    { return makeControls (parameters, (int) parameters.size()); };
+    {
+        auto& made = makeControls (parameters, (int) parameters.size());
+        made.wrapWhereNarrow();
+        return made;
+    };
 
     const std::vector<ParameterEntry> sliceEnd { { Sampler::playback, words::samplerEditor::texts::playback },
                                                  { Sampler::fadeIn, words::samplerEditor::texts::fadeIn },
@@ -955,7 +970,9 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                 .height = part.getPreferredHeight(),
                                 .minimumHeight = part.getMinimumHeight(),
                                 .grows = true,
-                                .minimumWidth = std::max (smallestSampleWidth, part.getPreferredWidth()) };
+                                .minimumWidth = std::max (smallestSampleWidth, part.getPreferredWidth()),
+                                .heightsAt = [&part] (int width) -> DeviceLayout::Part::Heights
+                                { return { part.getPreferredHeight (width), part.getMinimumHeight (width) }; } };
 
     // How it plays: its pitch, and its voices.
     const auto pitch = makeControlsPart (words::samplerEditor::texts::pitch, { Sampler::root, Sampler::transpose, Sampler::fine }, 3);
@@ -1190,7 +1207,7 @@ void SamplerEditor::chooseInstrument()
     chooser = std::make_unique<juce::FileChooser> (instrumentChooserTitle,
                                                    current != juce::File() ? current.getParentDirectory() : juce::File(), "*.sfz");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                          [put] (const juce::FileChooser& chosen) { put (chosen.getResult()); });
+                          [put] (const juce::FileChooser& chosen) { put (getRealPath (chosen.getResult())); });
 }
 
 void SamplerEditor::chooseFile()
@@ -1202,7 +1219,7 @@ void SamplerEditor::chooseFile()
                           [safe = juce::Component::SafePointer<SamplerEditor> (this)] (const juce::FileChooser& chosen)
                           {
                               if (safe != nullptr && chosen.getResult() != juce::File())
-                                  safe->dropFile (chosen.getResult());
+                                  safe->dropFile (getRealPath (chosen.getResult()));
                           });
 }
 

@@ -8,7 +8,11 @@
 
 #include <PhaziteText/ui-devices.h>
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
+#include <numeric>
+#include <utility>
 
 namespace phazite::ui
 {
@@ -333,32 +337,144 @@ void ParameterControls::refresh()
     }
 }
 
+void ParameterControls::wrapWhereNarrow (bool shouldWrap)
+{
+    if (std::exchange (wraps, shouldWrap) != shouldWrap)
+        resized();
+}
+
+int ParameterControls::getColumnsAt (int width, bool wrapping) const
+{
+    // Its own, where their knobs fit side by side or it doesn't wrap; else as many as fit, one at least.
+    const auto knob = size == Size::large ? knobSize : compactKnobSize;
+    const auto shown = std::max (1, std::min (columns, (int) controls.size()));
+    return ! wrapping || shown * knob <= width ? columns : std::clamp (width / knob, 1, shown);
+}
+
+std::vector<int> ParameterControls::getWidthsAt (int width, int numColumns) const
+{
+    const auto knob = size == Size::large ? knobSize : compactKnobSize;
+    std::vector<int> widths ((size_t) numColumns, 0);
+
+    for (size_t i = 0; i < controls.size(); ++i)
+        widths[i % (size_t) numColumns] = std::max (widths[i % (size_t) numColumns], getWidthOf (*controls[i]));
+
+    const auto wanted = std::accumulate (widths.begin(), widths.end(), 0);
+
+    // Spread across the width given, if wider than the grid.
+    if (width >= wanted)
+    {
+        for (auto& each : widths)
+            each += (width - wanted) / std::max (1, numColumns);
+
+        return widths;
+    }
+
+    // Narrowed alike, if narrower, each column that holds a control at least a knob wide.
+    const auto held = std::min (numColumns, (int) controls.size());
+
+    for (int c = 0; c < numColumns; ++c)
+        widths[(size_t) c] = c < held ? std::max (knob, widths[(size_t) c] * width / std::max (1, wanted)) : 0;
+
+    // How far past the width a control is drawn, as resized() places it: a knob or a switch in the middle of its column, a
+    // list as wide as its column but Space::s.
+    const auto drawnPast = [this, &widths, held, numColumns, knob, width]
+    {
+        auto x = 0, past = std::numeric_limits<int>::min();
+
+        for (int c = 0; c < held; ++c)
+        {
+            const auto columnWidth = widths[(size_t) c];
+            auto inside = columnWidth; // the least space a control of the column leaves at its right
+
+            for (auto i = (size_t) c; i < controls.size(); i += (size_t) numColumns)
+            {
+                const auto& control = *controls[i];
+                const auto drawn = control.box != nullptr ? columnWidth - Space::s : control.toggle != nullptr ? controlHeight : knob;
+                inside = std::min (inside, (columnWidth - drawn) - (columnWidth - drawn) / 2);
+            }
+
+            x += columnWidth;
+            past = std::max (past, x - inside - width);
+        }
+
+        return past;
+    };
+
+    // Where one is, columns give way further, a pixel at a time from the widest: first those of switches alone, down to a
+    // switch and a gap, then those wider than a knob (the lists'), down to a knob's width. A layout whose controls are all
+    // drawn inside stays as it is.
+    std::vector<bool> switchesAlone ((size_t) held, true);
+
+    for (size_t i = 0; i < controls.size(); ++i)
+        if (controls[i]->toggle == nullptr)
+            switchesAlone[i % (size_t) numColumns] = false;
+
+    const auto findWidest = [&widths, &switchesAlone, held, knob] (bool switches)
+    {
+        auto widest = -1;
+
+        for (int c = 0; c < held; ++c)
+        {
+            const auto least = switchesAlone[(size_t) c] ? controlHeight + Space::s : knob;
+
+            if ((! switches || switchesAlone[(size_t) c]) && widths[(size_t) c] > least
+                && (widest < 0 || widths[(size_t) c] > widths[(size_t) widest]))
+                widest = c;
+        }
+
+        return widest;
+    };
+
+    while (drawnPast() > 0)
+    {
+        auto widest = findWidest (true);
+
+        if (widest < 0)
+            widest = findWidest (false);
+
+        if (widest < 0)
+            break;
+
+        --widths[(size_t) widest];
+    }
+
+    return widths;
+}
+
+int ParameterControls::getHeightForWidth (int width, bool wrapping) const
+{
+    const auto numColumns = getColumnsAt (width, wrapping);
+    return ((int) controls.size() + numColumns - 1) / numColumns * getCellHeight (size);
+}
+
+int ParameterControls::getHeightForWidth (int width) const
+{
+    return getHeightForWidth (width, wraps);
+}
+
+int ParameterControls::getHeightWhereWrapped (int width) const
+{
+    return getHeightForWidth (width, true);
+}
+
 void ParameterControls::resized()
 {
     const auto knob = size == Size::large ? knobSize : compactKnobSize;
     const auto cellHeight = getCellHeight (size);
-    std::vector<int> widths ((size_t) columns, 0);
-
-    for (size_t i = 0; i < controls.size(); ++i)
-        widths[i % (size_t) columns] = std::max (widths[i % (size_t) columns], getWidthOf (*controls[i]));
-
-    // Spread across the width given, if wider than the grid; narrowed alike, if narrower, each column at least a knob wide.
-    const auto spare = std::max (0, getWidth() - preferredWidth) / std::max (1, columns);
-
-    if (getWidth() < preferredWidth)
-        for (auto& width : widths)
-            width = std::max (knob, width * getWidth() / std::max (1, preferredWidth));
+    const auto numColumns = getColumnsAt (getWidth(), wraps);
+    const auto widths = getWidthsAt (getWidth(), numColumns);
 
     for (size_t i = 0; i < controls.size(); ++i)
     {
         auto& control = *controls[i];
-        const auto column = (int) (i % (size_t) columns), row = (int) (i / (size_t) columns);
+        const auto column = (int) (i % (size_t) numColumns), row = (int) (i / (size_t) numColumns);
         auto x = 0;
 
         for (int c = 0; c < column; ++c)
-            x += widths[(size_t) c] + spare;
+            x += widths[(size_t) c];
 
-        auto cell = juce::Rectangle<int> (x, row * cellHeight, widths[(size_t) column] + spare, cellHeight);
+        auto cell = juce::Rectangle<int> (x, row * cellHeight, widths[(size_t) column], cellHeight);
         auto top = cell.removeFromTop (knob);
 
         if (control.knob != nullptr)
@@ -368,10 +484,13 @@ void ParameterControls::resized()
         else
             control.box->setBounds (top.withSizeKeepingCentre (cell.getWidth() - Space::s, controlHeight));
 
-        control.name->setBounds (cell.removeFromTop (labelHeight));
+        // A name or a value as wide as its column, but no further than the grid's edge where its column reaches past it: its
+        // words centred, and squeezed where they must be, in what is left.
+        const auto label = [this] (juce::Rectangle<int> area) { return area.withRight (std::min (area.getRight(), getWidth())); };
+        control.name->setBounds (label (cell.removeFromTop (labelHeight)));
 
         if (control.value != nullptr)
-            control.value->setBounds (cell.removeFromTop (labelHeight));
+            control.value->setBounds (label (cell.removeFromTop (labelHeight)));
     }
 }
 

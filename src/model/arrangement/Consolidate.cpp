@@ -138,12 +138,19 @@ std::vector<ClipID> consolidatePart (Song& song, const ConsolidatePart& part, co
     const auto allFollow =
         std::all_of (audioClips.begin(), audioClips.end(), [] (const ClipValue& clip) { return clip.sound.tempo > 0.0; });
 
-    // Everything there goes, and the joined clips take its place.
+    // Everything there goes, and the joined clips take its place. Each goes back as given (addClipAsGiven()), not asking
+    // whether the track can hold it: it is of a kind the range held, and Consolidate doesn't change what kinds a track holds.
+    // A track a song opened from a file holds both kinds on (the rule, canTrackHold(), is the edits'), or one with an
+    // instrument and audio, keeps both, where the rule would refuse the second joined clip, or the first beside the other
+    // kind left outside the range.
     clearClipsIn (song, part.track, part.range);
 
     if (part.midi)
     {
-        if (const auto clip = insertMidiClip (song, part.track, part.range, nullptr, midiName); clip.isValid())
+        auto joinedNotes = makeMidiClip (song, midiName, part.range);
+        joinedNotes.track = part.track;
+
+        if (const auto clip = addClipAsGiven (song, joinedNotes); clip.isValid())
         {
             for (auto& note : notes)
                 note.clip = clip;
@@ -160,7 +167,7 @@ std::vector<ClipID> consolidatePart (Song& song, const ConsolidatePart& part, co
         auto joined = makeAudioClip (song, audioName, renderedAudio, part.range.getStart(), { 0.0, seconds });
         joined.track = part.track;
 
-        if (const auto clip = addClip (song, joined); clip.isValid())
+        if (const auto clip = addClipAsGiven (song, joined); clip.isValid())
         {
             // At the tempo it was rendered at, it follows the song's as the clips it joins did.
             if (allFollow && getTempoMap (song).isSteadyBetween (part.range.getStart().inBeats(), part.range.getEnd().inBeats()))

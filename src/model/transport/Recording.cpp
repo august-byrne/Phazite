@@ -147,15 +147,17 @@ namespace
         return session != nullptr ? &session->getRecorder() : nullptr;
     }
 
-    // The selected tracks that can record audio and have an input, which arming arms.
+    // The selected tracks with an input that can record audio, which arming arms, or are armed for it still (given notes or
+    // an instrument while armed), which it disarms.
     std::vector<TrackID> getArmableTracks (const Selection& selection)
     {
         std::vector<TrackID> tracks;
 
-        if (auto* song = selection.getSong(); song != nullptr && findRecorder (selection) != nullptr)
-            for (const auto id : selection.getTracks())
-                if (canRecordAudio (*song, id) && ! getInputChannels (getTrackInput (*song, id)).empty())
-                    tracks.push_back (id);
+        if (auto* song = selection.getSong(); song != nullptr)
+            if (const auto* recorder = findRecorder (selection))
+                for (const auto id : selection.getTracks())
+                    if ((canRecordAudio (*song, id) || recorder->isArmed (id)) && ! getInputChannels (getTrackInput (*song, id)).empty())
+                        tracks.push_back (id);
 
         return tracks;
     }
@@ -191,7 +193,11 @@ void toggleArmSelectedTracks (const Selection& selection)
     if (auto* recorder = findRecorder (selection))
         toggleAll (
             getArmableTracks (selection), [recorder] (TrackID track) { return recorder->isArmed (track); },
-            [recorder] (TrackID track, bool on) { recorder->setArmed (track, on); });
+            [recorder, &selection] (TrackID track, bool on)
+            {
+                if (! on || canRecordAudio (*selection.getSong(), track)) // none armed that can't record
+                    recorder->setArmed (track, on);
+            });
 }
 
 bool canStepTakes (const Selection& selection)

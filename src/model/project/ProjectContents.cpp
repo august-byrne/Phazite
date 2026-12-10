@@ -62,6 +62,8 @@ namespace
             case PluginInstances::Status::crashed:
             case PluginInstances::Status::crashedWhileLoading:
                 return PluginState::crashed;
+            case PluginInstances::Status::failedToLoad:
+                return PluginState::didntLoad;
             case PluginInstances::Status::missing:
                 return PluginState::missing;
             case PluginInstances::Status::off:
@@ -466,7 +468,8 @@ std::vector<ProjectPlugin> getProjectPlugins (const ProjectContext& context)
                                  .maker = device.plugin.maker,
                                  .format = device.plugin.format,
                                  .isInstrument = device.plugin.instrument,
-                                 .state = toState (getPluginStatus (*song, device.id)) });
+                                 .state = toState (getPluginStatus (*song, device.id)),
+                                 .why = getPluginError (*song, device.id) });
         }
     }
 

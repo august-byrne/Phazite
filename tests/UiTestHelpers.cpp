@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "UiTestHelpers.h"
+#include "ui/devices/DeviceLayout.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 // juce_events' own function, declared the same way in juce_MessageManager.cpp, whose dispatch loops call it
@@ -361,6 +363,76 @@ void checkChildrenApart (juce::Component& parent)
             CHECK_FALSE (shown[i]->getBounds().intersects (shown[j]->getBounds()));
         }
     }
+}
+
+juce::StringArray findCutControls (juce::Component& within)
+{
+    juce::StringArray cut;
+
+    for (auto* control : findAll<juce::Component> (within))
+    {
+        const auto isControl = control->getWantsKeyboardFocus() || dynamic_cast<juce::Button*> (control) != nullptr
+                               || dynamic_cast<juce::Slider*> (control) != nullptr || dynamic_cast<juce::ComboBox*> (control) != nullptr
+                               || dynamic_cast<juce::TextEditor*> (control) != nullptr || dynamic_cast<juce::Label*> (control) != nullptr;
+
+        if (! control->isShowing() || ! isControl || control == &within
+            || dynamic_cast<juce::ComboBox*> (control->getParentComponent()) != nullptr)
+            continue;
+
+        // Whole inside each component that holds it, up to within.
+        auto whole = true;
+
+        for (auto* holder = control->getParentComponent(); holder != nullptr && whole; holder = holder->getParentComponent())
+        {
+            whole = holder->getLocalBounds().contains (holder->getLocalArea (control, control->getLocalBounds()));
+
+            if (holder == &within)
+                break;
+        }
+
+        if (! whole)
+        {
+            const auto* label = dynamic_cast<juce::Label*> (control);
+            cut.add (control->getTitle().isNotEmpty() ? control->getTitle()
+                     : label != nullptr               ? label->getText().quoted()
+                                                      : juce::String ("(untitled)"));
+        }
+    }
+
+    return cut;
+}
+
+juce::StringArray findCutOnEveryPage (juce::Component& editor, ui::DeviceLayout& layout)
+{
+    juce::StringArray cut;
+    const auto shownPage = layout.getShownPage();
+
+    for (int page = 0; page < std::max (1, layout.getNumPages()); ++page)
+    {
+        layout.showPage (page);
+        cut.addArray (findCutControls (editor));
+
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+        {
+            const auto shown = layout.getShownPart (column);
+            auto* content = layout.getContent (column, shown);
+
+            if (! layout.usesTabs (column) || content == nullptr || ! content->isShowing())
+                continue;
+
+            for (int part = 0; part < layout.getNumParts (column); ++part)
+            {
+                layout.showPart (column, part);
+                cut.addArray (findCutControls (editor));
+            }
+
+            layout.showPart (column, shown);
+        }
+    }
+
+    layout.showPage (shownPage);
+    cut.removeDuplicates (false);
+    return cut;
 }
 
 //==============================================================================

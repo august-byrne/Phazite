@@ -681,7 +681,7 @@ namespace
                             notes = groups;
             }
 
-            [[maybe_unused]] const auto added = addClip (song, value, value.isMidi() ? &notes : nullptr);
+            [[maybe_unused]] const auto added = addClipAsGiven (song, value, value.isMidi() ? &notes : nullptr);
             jassert (added == value.id); // the song had no clip of its ID
             ++writes;
         }

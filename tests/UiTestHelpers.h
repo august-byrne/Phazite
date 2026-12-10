@@ -12,6 +12,11 @@
 #include <thread>
 #include <vector>
 
+namespace phazite::ui
+{
+class DeviceLayout;
+} // namespace phazite::ui
+
 namespace phazite::test
 {
 // Delivers the messages that are waiting (AsyncUpdater callbacks, change messages, posted calls) and what they post in
@@ -113,6 +118,15 @@ juce::Array<ComponentType*> findAll (juce::Component& root)
 
 // Checks that a component's visible children are inside it and don't overlap.
 void checkChildrenApart (juce::Component&);
+
+// The controls showing in a component (whatever takes the keyboard, and every button, knob, list, text and label) that
+// aren't whole inside each component that holds them, up to that one, by their titles: a label without one by its words in
+// quotes, a list's own text not at all (the list counts), anything else without one as "(untitled)".
+juce::StringArray findCutControls (juce::Component&);
+
+// The same in a device's editor, its layout's pages each shown in turn and, on each, each part of a column under tabs (a
+// side tab's too): each title once. The page and the parts shown before show again after.
+juce::StringArray findCutOnEveryPage (juce::Component& editor, ui::DeviceLayout&);
 
 // While it lives, JUCE has a display, as a screen gives, where the machine has none (Linux CI's), for what JUCE places
 // or scales by its display: a drag's image let go, which a test mouse's release fades out through a copy that JUCE's

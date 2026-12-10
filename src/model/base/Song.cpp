@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Song.h"
+#include "RealPath.h"
 #include "internal/SongHistory.h"
 #include "internal/SongValues.h"
 
@@ -64,8 +65,7 @@ juce::File Song::getCacheFolder() const
 
     if (ownCacheFolder == juce::File())
     {
-        ownCacheFolder =
-            juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Phazite").getNonexistentChildFile ("Song", {}, false);
+        ownCacheFolder = getTemporaryFolder().getChildFile ("Phazite").getNonexistentChildFile ("Song", {}, false);
         ownCacheFolder.createDirectory();
     }
 

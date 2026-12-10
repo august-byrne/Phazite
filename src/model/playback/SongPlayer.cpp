@@ -1093,11 +1093,12 @@ std::shared_ptr<engine::DeviceNode> SongPlayer::getPluginDevice (const DeviceVal
     const auto* playing = node != nullptr ? dynamic_cast<const SandboxedProcessor*> (&node->getRunner().getProcessor()) : nullptr;
 
     // Made anew for another instance, and for a latency the plug-in changed (its look-ahead set longer in its own window): its
-    // runner takes it as it is prepared, for its strip's and its mix's delays.
-    if (playing == nullptr || &playing->getInstance() != sandboxed.get()
+    // runner takes it as it is prepared, for its strip's and its mix's delays. A render's prepares the plug-in for the
+    // render's rate, apart from the live one (SandboxedProcessor.h).
+    if (playing == nullptr || &playing->getInstance() != sandboxed.get() || playing->isForRender() == compilingLive
         || playing->getLatencySamples() != node->getRunner().getLatencySamples())
     {
-        auto processor = std::make_unique<SandboxedProcessor> (sandboxed);
+        auto processor = std::make_unique<SandboxedProcessor> (sandboxed, ! compilingLive);
         const auto* made = processor.get();
         node = std::make_shared<engine::DeviceNode> (made->getInfo(), std::move (processor));
         node->getRunner().prepare (preparedRate, preparedBlockSize);

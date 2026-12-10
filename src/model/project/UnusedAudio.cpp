@@ -5,6 +5,7 @@
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/arrangement/internal/Import.h"
+#include "model/base/RealPath.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
@@ -122,14 +123,53 @@ namespace
         return true;
     }
 
+    // The files the paths name, each by its real path (getRealPath(): every link on the way to a file followed, so that a
+    // clip naming its file through a link in the Audio folder, which the walk below doesn't go through, compares equal with
+    // the file where the link leads, Audio/Link/C4.wav with Audio/Samples/C4.wav; known bug 272).
     std::set<juce::File> resolveAll (const juce::File& projectFile, const juce::StringArray& paths)
     {
         std::set<juce::File> used;
 
         for (const auto& path : paths)
-            used.insert (resolve (projectFile.getParentDirectory(), path));
+            used.insert (getRealPath (resolve (projectFile.getParentDirectory(), path)));
 
         return used;
+    }
+
+    // The files in a folder and its folders, as deep as they go, walked here rather than by JUCE's recursive listing, which
+    // follows links, and its listing without them, which on Windows doesn't go into a folder the cloud keeps either (JUCE
+    // workaround W35, docs/juce-workarounds.md). Never through a link (a junction or a symbolic link: isLinkElsewhere()),
+    // which leads out of the folder, or to another of its own folders, where a file the song plays shows under another name
+    // that it doesn't play (known bug 272): a link is left out, a link to a file too, and what it leads to is found only by
+    // its own path, if the walk reaches it (and is compared with what the song plays by its real path: getRealPath()). False
+    // if told to stop between two entries.
+    bool addFilesWithin (const juce::File& folder, juce::Array<juce::File>& files, const std::function<bool()>& shouldStop)
+    {
+        std::vector<juce::File> folders { folder };
+
+        while (! folders.empty())
+        {
+            const auto visiting = folders.back();
+            folders.pop_back();
+
+            for (const auto& entry : juce::RangedDirectoryIterator (visiting, false, "*", juce::File::findFilesAndDirectories))
+            {
+                if (shouldStop != nullptr && shouldStop())
+                    return false;
+
+                const auto file = entry.getFile();
+
+                if (file.isSymbolicLink() && isLinkElsewhere (file, true, file.getLinkedTarget()))
+                    continue;
+
+                if (entry.isDirectory())
+                    folders.push_back (file);
+                else
+                    files.add (file);
+            }
+        }
+
+        return true;
     }
 
     // A look, on any thread: none where it was told to stop first.
@@ -163,17 +203,10 @@ namespace
         const auto folder = look.projectFile.getParentDirectory();
         juce::Array<juce::File> files;
 
-        // The folders' files one at a time, so that it stops between two of them.
+        // The folders' files one at a time, so that it stops between two of them, and none through a link.
         for (const auto* subfolder : { "Audio", "Generated" }) // not user text: folders' names
-        {
-            for (const auto& entry : juce::RangedDirectoryIterator (folder.getChildFile (subfolder), true, "*", juce::File::findFiles))
-            {
-                if (shouldStop != nullptr && shouldStop())
-                    return std::nullopt;
-
-                files.add (entry.getFile());
-            }
-        }
+            if (! addFilesWithin (folder.getChildFile (subfolder), files, shouldStop))
+                return std::nullopt;
 
         // An instrument's recordings are no project's audio, which a sampler names through the instrument alone
         // (SamplerInstruments.h): never offered. Those its SFZ file names, found as its load finds them; and, for one in a
@@ -216,7 +249,7 @@ namespace
         };
 
         for (const auto& file : files)
-            if (getFileKind (file) == FileKind::audio && used.count (file) == 0 && ! isInInstrument (file))
+            if (getFileKind (file) == FileKind::audio && used.count (getRealPath (file)) == 0 && ! isInInstrument (file))
                 found.files.push_back ({ file, file.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), file.getSize() });
 
         std::sort (found.files.begin(), found.files.end(),
@@ -365,7 +398,7 @@ void UnusedAudioFinder::deleteUnused (ProjectContext& projectContext, const juce
                     if (before != nullptr)
                         before (file);
 
-                    if (used.count (file) == 0 && file.existsAsFile()
+                    if (used.count (getRealPath (file)) == 0 && file.existsAsFile()
                         && (removal == Removal::toRecycleBin ? file.moveToTrash() : file.deleteFile()))
                         ++count;
 

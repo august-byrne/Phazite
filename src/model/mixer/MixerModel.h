@@ -132,6 +132,12 @@ struct DeviceSlot
     bool crashed = false;
     bool loading = false;
 
+    // A plug-in whose load ended without it for another reason than a crash or its not being installed here (its helper
+    // didn't start, it took too long): it plays nothing until it is reloaded, as a crashed one, which its slot shows it as,
+    // with why it didn't load (its load's words).
+    bool didntLoad = false;
+    juce::String whyNotLoaded {};
+
     // It can listen to another track (a sidechain): the one it hears, if any, with its name and colour (none for Phazite's
     // compressor while it shapes transients, its key kept for when it compresses or ducks: internal/Sidechain.h,
     // hearsSidechain()). A container has none of its own: its sidechain is the first that one of its devices hears.
@@ -171,6 +177,12 @@ void removeDevice (ProjectContext&, DeviceID);
 // "Replace Reverb with Delay": an effect taken out for a new one of another type, in its place among its channel's
 // effects or its container's devices, as one undo step. (A track's instrument is replaced by chooseInstrument().)
 void replaceEffect (ProjectContext&, DeviceID, const DeviceType&);
+
+// Remove and Replace as a device's menu does them: once the plug-ins that said they changed have given their states
+// (ProjectContext::withPluginStates()), where the device that goes is a plug-in or a container that holds one, so that an
+// Undo brings it back as it played; at once otherwise.
+void removeDeviceWithPluginStates (ProjectContext&, DeviceID);
+void replaceEffectWithPluginStates (ProjectContext&, DeviceID, const DeviceType&);
 // A device's window (DeviceSlot::opensWindow, popsOut), shown, or brought to the front if it shows; and whether it shows
 // (its close button puts it back into the Devices view). Nothing for a device without one. A plug-in's shows once its
 // editor is made, which its helper is asked for without waiting (known bug 166), once the plug-in has loaded if it still
@@ -179,10 +191,11 @@ void showDeviceWindow (ProjectContext&, DeviceID);
 bool isDeviceWindowOpen (const ProjectContext&, DeviceID);
 bool isDeviceWindowOpening (const ProjectContext&, DeviceID);
 
-// A crashed plug-in (DeviceSlot::crashed) loaded again, in a new helper, from the state it last had, as it was: not an
-// undo step, as nothing of the song changes. In the background (known bug 166): the device shows it loading meanwhile, and
-// then is called on the message thread once it has reloaded (nothing) or failed (why). Nothing is called for a device that
-// isn't crashed, or that goes (or whose project closes) first.
+// A crashed plug-in (DeviceSlot::crashed) loaded again, in a new helper, from the state it last had, as it was, or one that
+// didn't load (DeviceSlot::didntLoad) loaded again from the song: not an undo step, as nothing of the song changes. In the
+// background (known bug 166): the device shows it loading meanwhile, and then is called on the message thread once it has
+// reloaded (nothing) or failed (why). Nothing is called for a device that is neither, or that goes (or whose project
+// closes) first.
 void reloadDevice (ProjectContext&, DeviceID, std::function<void (std::optional<juce::String> problem)> then);
 
 // Whether its last reload opened it from the settings the project holds, rather than from those it had as it crashed: it
@@ -202,6 +215,7 @@ std::optional<TrackID> getDeviceChannel (const ProjectContext&, DeviceID);
 // anything was.
 std::vector<DeviceType> getDeviceTypes (const ProjectContext&);
 void chooseInstrument (ProjectContext&, TrackID, const DeviceType&);
+void chooseInstrumentWithPluginStates (ProjectContext&, TrackID, const DeviceType&); // the same, as Remove waits
 void addEffect (ProjectContext&, TrackID, const DeviceType&);
 TrackID addReturnWith (ProjectContext&, TrackID sender, const DeviceType&);
 bool addDeviceTo (ProjectContext&, TrackID, const DeviceType&);

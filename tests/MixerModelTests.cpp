@@ -206,6 +206,8 @@ TEST_CASE ("A channel, a device's slot and a send's knob read twice of an unchan
     CHECK (differs (slot, [] (Slot& s) { s.windowOpen = ! s.windowOpen; }));
     CHECK (differs (slot, [] (Slot& s) { s.frozen = ! s.frozen; }));
     CHECK (differs (slot, [] (Slot& s) { s.crashed = ! s.crashed; }));
+    CHECK (differs (slot, [] (Slot& s) { s.didntLoad = ! s.didntLoad; }));
+    CHECK (differs (slot, [] (Slot& s) { s.whyNotLoaded = "Took too long"; }));
     CHECK (differs (slot, [] (Slot& s) { s.loading = ! s.loading; }));
     CHECK (differs (slot, [] (Slot& s) { s.hasSidechain = ! s.hasSidechain; }));
     CHECK (differs (slot, [] (Slot& s) { s.sidechain.track = {}; }));

@@ -454,7 +454,8 @@ TEST_CASE ("An audio clip pastes with its file and the part of it it plays")
     Song song;
     const phazite::test::TemporaryFolder temp;
     const auto file = phazite::test::writeSound (temp.folder.getChildFile ("Take.wav"), 4.0);
-    const auto take = phazite::test::addAudioClip (song.getSong(), song.tracks[0], "Take", file, 6.0, 1.5, 0.5); // beats 12 to 15
+    const auto own = phazite::ensureTracks (song.getSong(), 3).back();                                // audio and notes don't share a track
+    const auto take = phazite::test::addAudioClip (song.getSong(), own, "Take", file, 6.0, 1.5, 0.5); // beats 12 to 15
     REQUIRE (take.isValid());
     song.getSong().getHistory().clear();
 
@@ -474,7 +475,7 @@ TEST_CASE ("An audio clip pastes with its file and the part of it it plays")
     CHECK (song.rangeOf (pasted.front()).getLength().inBeats() == doctest::Approx (song.rangeOf (take).getLength().inBeats()));
     CHECK (phazite::getFileTimeAt (song.getSong(), pasted.front(), at (21.0))
            == doctest::Approx (phazite::getFileTimeAt (song.getSong(), take, at (13.0))));
-    CHECK (song.clipsOf (0).size() == 2); // the one copied stays
+    CHECK (phazite::getClips (song.getSong(), own).size() == 1); // the one copied stays
     phazite::test::checkSong (song.getSong());
 }
 

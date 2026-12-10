@@ -84,6 +84,11 @@
 #                             src/model/base/internal/Immer.h, the one file that includes immer's headers itself.
 #   juce-undo                 juce::UndoManager or juce::UndoableAction named anywhere in src/: the song's undo
 #                             history is Phazite's own (SongHistory, src/model/base/internal/SongHistory.h).
+#   juce-xml-reads            JUCE's readers of XML named in src/ outside src/devices/core/OutsideXml.cpp
+#                             (juce::parseXML, juce::parseXMLIfTagMatches, juce::XmlDocument and so its parse() and
+#                             getDocumentElement(), getXmlFromBinary, ValueTree::fromXml): XML from outside Phazite is
+#                             read through devices::parseOutsideXml(), which refuses a text holding a character
+#                             reference left open or a document type, which JUCE's reader reads past the end of.
 #   model-juce-trees          lines in src/model, src/engine, src/sandbox and src/devices that name ValueTree (as a
 #                             word: juce::ValueTree, a comment's too) or juce_data_structures (its include): the song
 #                             and what plays it hold no JUCE tree; the model's own tree is ElementTree
@@ -201,7 +206,7 @@ function setup(    i, n, s, parts) {
     ruleNames = "upward-includes model-window-includes model-window-references model-undo-steps"
     ruleNames = ruleNames " model-include-loops ui-internal-includes ui-undo-steps flat-files unresolved-includes"
     ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model juce-undo model-juce-trees"
-    ruleNames = ruleNames " user-text utf8-views"
+    ruleNames = ruleNames " user-text utf8-views juce-xml-reads"
     nrules = split(ruleNames, rules, " ")
     for (i = 1; i <= nrules; i++) known[rules[i]] = 1
 
@@ -226,6 +231,7 @@ function setup(    i, n, s, parts) {
     reInclude = "^[[:blank:]]*#[[:blank:]]*(include|import)[[:blank:]]*[<" DQ "]"
     reModelUndo = W "(beginStep|renameStep|noteMoveByHand|undoStep|redoStep|takeBackOpenStep|keepLastSteps|dropRedoStepsPast)" W
     reJuceUndo = W "juce::(UndoManager|UndoableAction)" W
+    reJuceXml = W "(juce::(parseXML|parseXMLIfTagMatches|XmlDocument)|getXmlFromBinary|ValueTree::fromXml)" W
     reUiUndo = W "(" undo_functions ")" W
     reTracktionName = W "(te|tracktion|tracktion_engine|tracktion_graph|tracktion_core)::"
     # A namespace that names Tracktion: namespace te = ..., namespace x = tracktion..., using namespace
@@ -308,6 +314,8 @@ function setup(    i, n, s, parts) {
     instead["immer-outside-model"] = "keep the song" q "s values inside the model (src/model/base/internal/ValueArea.h): add a model function that takes and returns Phazite" q "s own types (IDs, plain values, handles) for what the layer above needs."
     what["juce-undo"] = "juce::UndoManager or juce::UndoableAction named in src/"
     instead["juce-undo"] = "the song" q "s undo history is Phazite" q "s own: SongHistory (src/model/base/internal/SongHistory.h), moved by the undo code (src/model/commands/internal/Undo.h)."
+    what["juce-xml-reads"] = "JUCE" q "s readers of XML (juce::parseXML, parseXMLIfTagMatches, XmlDocument, getXmlFromBinary, ValueTree::fromXml) named in src/ outside src/devices/core/OutsideXml.cpp"
+    instead["juce-xml-reads"] = "read XML from outside Phazite with devices::parseOutsideXml() (src/devices/core/OutsideXml.h), which refuses a text JUCE" q "s reader would read past the end of; Phazite" q "s own files with its own reader (src/model/base/internal/XmlReader.h)."
     what["model-juce-trees"] = "lines in src/model, src/engine, src/sandbox and src/devices that name ValueTree or juce_data_structures, comments too"
     instead["model-juce-trees"] = "the song is values (src/model/base/internal/SongValues.h), written into any sink (ElementSink.h) and read through any view (ElementView.h); an element changed in place is the model" q "s own tree (ElementView.h: ElementTree). The tests keep their juce::ValueTree in tests/TreeForm.h. This budget stays 0."
     what["user-text"] = "string literals in src/ (but src/gallery) with two letters in a row that aren" q "t plainly a name in code, a path or an ID, nor what code names, saves or logs"
@@ -480,6 +488,7 @@ function treeLine(line,    path, lineno, text, s, n) {
     hitLine("tracktion", path, lineno, text, n)
     if (index(s, "Thread")) hitLine("thread-kills", path, lineno, text, count(s, reThreadKill))
     if (index(path, "src/") == 1 && index(s, "juce::Undo")) hitLine("juce-undo", path, lineno, text, count(s, reJuceUndo))
+    if (index(path, "src/") == 1 && path != "src/devices/core/OutsideXml.cpp" && (index(s, "parseXML") || index(s, "XmlDocument") || index(s, "getXmlFromBinary") || index(s, "fromXml"))) hitLine("juce-xml-reads", path, lineno, text, count(s, reJuceXml))
     if (index(path, "src/") == 1 && index(s, ".data()")) hitLine("utf8-views", path, lineno, text, utf8Views(s))
     if ((curLayer == "model" || curLayer == "engine" || curLayer == "sandbox" || curLayer == "devices") && (index(text, "ValueTree") || index(text, "juce_data_structures")))
         hitLine("model-juce-trees", path, lineno, text, juceTrees(text))
@@ -1221,7 +1230,9 @@ AWK
 # a string, a comment, a call whose arguments go on to the next line, or a variable that isn't const.
 # immer-outside-model counts 3: in src/ui, src/engine and src/Fixture.cpp (in no layer), but none in src/model, a
 # comment, a string, tests/ or tools/. juce-undo counts 1: in src/model/a/Fixture.h, but none in a comment, a string or
-# tests/. model-juce-trees counts 6: 3 in src/model/a/Fixture.h (a juce::ValueTree, a comment that names one, the include of
+# tests/. juce-xml-reads counts 5: in src/host/x/Host.cpp (parseXML, XmlDocument, parseXMLIfTagMatches, getXmlFromBinary
+# and ValueTree::fromXml, but no XmlElement), but none in a comment, tests/ or src/devices/core/OutsideXml.cpp, the one
+# function that may call JUCE's reader. model-juce-trees counts 6: 3 in src/model/a/Fixture.h (a juce::ValueTree, a comment that names one, the include of
 # juce_data_structures, each line once, but no XmlElement, ValueTreeSynchroniser or ValueTrees), 1 in src/engine/x/Eng.cpp,
 # 1 in src/devices/x/Dsp.cpp (in a comment) and 1 in src/sandbox/x/Shm.h, but none in src/services or tests/. ui-undo-steps counts 3 (src/ui/Fixture.cpp, src/app/Fixture.cpp and src/gallery/Fixture.cpp), and none in
 # getSongHistory() or the UI's own beginStep; model-undo-steps counts 3, in src/model/a/Fixture.h, but none in the undo
@@ -1378,6 +1389,9 @@ src/host/x/Host.cpp:1:#include "sandbox/x/Shm.h"
 src/host/x/Host.cpp:2:#include "model/b/One.h"
 src/host/x/Host.cpp:3:te::Engine* e; juce::Component* c;
 src/host/x/Host.cpp:4:thread.killThread(); juce::ThreadPool pool; juce::ThreadPoolJob* job; auto s = "stopThread (1)";
+src/host/x/Host.cpp:5:auto x = juce::parseXML (t); juce::XmlDocument d (t); // juce::parseXML
+src/host/x/Host.cpp:6:auto y = juce::parseXMLIfTagMatches (t, tag); auto z = AudioProcessor::getXmlFromBinary (b, n); auto v = juce::ValueTree::fromXml (t); juce::XmlElement e (tag);
+src/devices/core/OutsideXml.cpp:1:return juce::parseXML (text);
 src/Fixture.cpp:1:int x; te::Edit* e;
 src/Fixture.cpp:2:#include <immer/box.hpp>
 src/ui/Fixture.txt:1:te::NotCxx
@@ -1390,6 +1404,7 @@ tests/Fixture.cpp:6:stopThread (timeout); waitForThreadToExit (100);
 tests/Fixture.cpp:7:#include <immer/map.hpp>
 tests/Fixture.cpp:8:juce::UndoManager history;
 tests/Fixture.cpp:9:juce::ValueTree song;
+tests/Fixture.cpp:10:auto x = juce::parseXML (t);
 tests/TestHelpers.h:1:// test helpers
 tools/x/Tool.cpp:1:#include "Missing.h"
 tools/x/Tool.cpp:2:#include <tracktion_core/tracktion_core.h>
@@ -1408,7 +1423,7 @@ target_sources(fixture PRIVATE
     src/model/b/One.h src/model/b/Two.h src/model/b/Two.cpp
     src/services/Fixture.cpp "src/ui/Fixture.cpp" src/ui/Fixture2.cpp src/ui/views/Fixture3.cpp
     src/app/Fixture.cpp src/app/MainWindow.h src/gallery/Fixture.cpp src/Fixture.cpp src/ui/theme/Look.cpp
-    src/devices/x/Dsp.h src/devices/x/Dsp.cpp src/devices/Flat.h
+    src/devices/x/Dsp.h src/devices/x/Dsp.cpp src/devices/Flat.h src/devices/core/OutsideXml.cpp
     src/engine/x/Eng.h src/engine/x/Eng.cpp src/engine/Flat.cpp src/sandbox/x/Shm.h src/host/x/Host.cpp
     src/text/Words.h src/ui/x/Words.cpp src/text/Words.cpp src/ui/x/Log1.cpp src/ui/x/Log2.cpp src/ui/x/Block.cpp src/ui/x/Block2.cpp src/ui/x/Block3.cpp src/ui/x/Block4.cpp
     src/ui/x/Views.cpp
@@ -1438,6 +1453,7 @@ fixture_expectations() {
 @expect model-juce-trees 6
 @expect user-text 26
 @expect utf8-views 6
+@expect juce-xml-reads 5
 @expect no-layer 1
 EXPECT
 }

@@ -89,12 +89,12 @@ namespace
                        [&context, track, safeTarget]
                        {
                            if (safeTarget != nullptr)
-                               addInstrumentContainer (context, track);
+                               addInstrumentContainerWithPluginStates (context, track);
                        });
         start.addSeparator();
 
         return makeMenu (
-            types, true, target, [&context, track] (const DeviceType& type) { chooseInstrument (context, track, type); },
+            types, true, target, [&context, track] (const DeviceType& type) { chooseInstrumentWithPluginStates (context, track, type); },
             std::move (start));
     }
 
@@ -157,7 +157,7 @@ void showEffectMenu (ProjectContext& context, TrackID track, juce::Component& ta
 juce::PopupMenu makeReplaceEffectMenu (ProjectContext& context, DeviceID effect, juce::Component& target)
 {
     return makeMenu (readTypes (context), false, target,
-                     [&context, effect] (const DeviceType& type) { replaceEffect (context, effect, type); });
+                     [&context, effect] (const DeviceType& type) { replaceEffectWithPluginStates (context, effect, type); });
 }
 
 void showNewReturnMenu (ProjectContext& context, TrackID sender, juce::Component& target)
@@ -177,7 +177,7 @@ void showChainEffectMenu (ProjectContext& context, DeviceID chain, juce::Compone
 juce::PopupMenu makeChainInstrumentMenu (ProjectContext& context, DeviceID chain, juce::Component& target)
 {
     return makeMenu (readTypes (context), true, target,
-                     [&context, chain] (const DeviceType& type) { chooseChainInstrument (context, chain, type); });
+                     [&context, chain] (const DeviceType& type) { chooseChainInstrumentWithPluginStates (context, chain, type); });
 }
 
 void showChainInstrumentMenu (ProjectContext& context, DeviceID chain, juce::Component& target)

@@ -72,7 +72,7 @@ that shows hides the panel.
     version or an automatic save still plays are kept, so a file a version once held stays (Recover Lost Versions and the
     automatic saves can still bring it back). While a version can't be read whole (another computer's files still syncing),
     Clean Up waits and says why.
-  - **Plug-ins:** each plug-in in the song. A crashed one has **Reload**. A click shows the plug-in in the Devices view.
+  - **Plug-ins:** each plug-in in the song. One that crashed or didn't load has **Reload**. A click shows the plug-in in the Devices view.
 - **Versions:** the song's versions ([Versions](versions.md)).
 
 **The gear** at the bottom of the activity bar opens a menu with **Search Commands**, **Settings**, **Audio Settings**,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SoundPack.h"
 #include "model/base/Json.h"
+#include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/engine/AppInfo.h"
 #include "services/CatalogueInstalls.h"
@@ -412,7 +413,7 @@ bool SoundPack::writeRecord (const juce::File& packFolder, const Record& record)
     object->setProperty ("instrumentFolders", listOf (record.instrumentFolders));
     object->setProperty ("licenceFile", record.licenceFile);
     const auto json = juce::JSON::toString (juce::var (object.release()));
-    return writeWholeFile (packFolder.getChildFile (recordFileName), json.toRawUTF8(), json.getNumBytesAsUTF8()).wasOk();
+    return writeWholeFile (packFolder.getChildFile (recordFileName), getBytes (json).data(), getBytes (json).size()).wasOk();
 }
 
 SoundPack::Release SoundPack::getPinnedRelease()

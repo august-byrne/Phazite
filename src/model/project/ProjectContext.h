@@ -186,6 +186,10 @@ public:
     using PluginStatesGate = std::function<void (std::function<void (bool go)>)>;
     void setPluginStatesGate (PluginStatesGate gate) { pluginStatesGate = std::move (gate); }
     void withPluginStates (std::function<void (bool go)> then);
+    // The same where what a change takes away or moves holds a plug-in (reads: a device's Remove and Replace, a chain removed, a
+    // device moved into another chain, an instrument chosen in another's place or put into a container), so that an Undo
+    // brings it back as it played; then at once where it holds none.
+    void withPluginStates (bool reads, std::function<void (bool go)> then);
 
     // The one way to hold the window while a command waits for work on another thread before it changes the song (the
     // versions' commands that read whole songs: model/versions/internal/VersionHistory.h, startReading(); known bug 126):

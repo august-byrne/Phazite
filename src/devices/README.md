@@ -29,6 +29,7 @@ model saves and automation and modulation move.
 | `LevelTrail.h` | How a dynamics device's levels went, a reading every half millisecond (in, out, how far down and up, what its detector heard), for its editor's history; lock-free, one writer and one reader, holding a second. |
 | `Spectrum.h` | The spectrum of what a device plays, for an analyzer. |
 | `LiveValue.h`, `MeterValue.h`, `FallingValue.h` | Values a device sets on the audio thread for its editor to show: the latest (`LiveValue`), the most since the editor last looked (`MeterValue`), or a peak that falls back at a steady rate, for several displays at once (`FallingValue`). |
+| `OutsideXml.h` | XML that comes from outside (the settings' texts, a keymap, a scan's answers, a VST3's state as JUCE's block, the browser's dragged descriptions) read with JUCE's reader, refused where it holds a character reference left open or declares a document type, at which JUCE's reader would read past the text's end (`parseOutsideXml()`; JUCE workaround W71); `tools/check-architecture.sh` counts JUCE's reader named anywhere else (`juce-xml-reads`). |
 
 ## The devices
 

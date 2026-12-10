@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CatalogueInstalls.h"
 #include "model/base/Json.h"
+#include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/engine/AppInfo.h"
 #include "model/plugins/PluginFiles.h"
@@ -801,7 +802,7 @@ juce::Result PluginInstalls::place (const CatalogueEntry& entry, const Catalogue
 
     if (unpacked.wasOk())
         if (const auto json = juce::JSON::toString (describeInstalled (installedNow));
-            writeWholeFile (staging.getChildFile (installedFileName), json.toRawUTF8(), json.getNumBytesAsUTF8()).failed())
+            writeWholeFile (staging.getChildFile (installedFileName), getBytes (json).data(), getBytes (json).size()).failed())
             unpacked = juce::Result::fail (said::unpack::couldntWrite (staging.getChildFile (installedFileName).getFullPathName()));
 
     if (unpacked.wasOk() && hooks.unpacked != nullptr)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongText.h"
+#include "Utf8.h"
 #include "internal/ElementSink.h"
 #include "internal/SchemaDescription.h"
 
@@ -327,8 +328,9 @@ void writeEscaped (juce::OutputStream& out, const juce::String& text)
 void appendEscaped (std::string& into, const juce::String& text)
 {
     // The same characters as writeEscaped() writes, its UTF-8 bytes as they are where nothing is escaped or left out.
-    const auto* bytes = text.toRawUTF8();
-    const auto size = text.getNumBytesAsUTF8();
+    const auto held = getBytes (text);
+    const auto* bytes = held.data();
+    const auto size = held.size();
     const auto plain = std::all_of (bytes, bytes + size,
                                     [] (char c)
                                     {

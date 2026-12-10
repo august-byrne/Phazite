@@ -5,6 +5,7 @@
 #include "devices/core/Values.h"
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/FactoryWavetables.h"
+#include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "ui/input/LibraryDrag.h"
@@ -267,7 +268,7 @@ public:
     void filesDropped (const juce::StringArray& files, int, int) override
     {
         setDropping (false);
-        editor.dropFile (osc, juce::File (files[0]));
+        editor.dropFile (osc, getRealPath (juce::File (files[0])));
     }
 
 private:
@@ -732,7 +733,7 @@ void SynthEditor::chooseFile (int osc)
                           [safe = juce::Component::SafePointer<SynthEditor> (this), osc] (const juce::FileChooser& chosen)
                           {
                               if (safe != nullptr && chosen.getResult() != juce::File())
-                                  safe->dropFile (osc, chosen.getResult());
+                                  safe->dropFile (osc, getRealPath (chosen.getResult()));
                           });
 }
 

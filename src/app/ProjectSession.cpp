@@ -3,6 +3,7 @@
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/base/BackgroundJobs.h"
 #include "model/base/Progress.h"
+#include "model/base/RealPath.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/LiveInput.h"
@@ -142,6 +143,14 @@ namespace
         std::function<float()> progress;                      // from 0 to 1, below 0 while it isn't known; none for none
     };
 
+    // A wait's work cancelled through a copy of its cancel, which may let go of the work's hold (WorkShown), which lets go of
+    // the wait's own (and so of what it holds, a step's ticket) as the work ends.
+    void cancelWait (WorkWait& wait, const juce::String& why)
+    {
+        const auto cancel = wait.cancel;
+        cancel (why);
+    }
+
     // That wait as the progress window shows it after a second: its Cancel (the window going while the wait isn't over)
     // cancels the work, which then changes nothing.
     struct WaitForWork final : ProgressItem
@@ -157,7 +166,7 @@ namespace
             wait->shown = nullptr;
 
             if (! wait->over && wait->cancel != nullptr)
-                wait->cancel ({}); // which lets go of the hold below, the window going already
+                cancelWait (*wait, {}); // which lets go of the hold below, the window going already
         }
 
         float getProgress() const override { return wait->progress != nullptr ? wait->progress() : -1.0f; }
@@ -181,6 +190,7 @@ namespace
         ~WorkShown() override
         {
             wait->over = true;
+            wait->cancel = nullptr; // and what it holds (a step's ticket) let go of now, not as a timer lets go of the wait
 
             // The host as it is now: none once the main window has gone (it may go first, at a quit: the wait's hold lives on in
             // what keeps it, a value typed into a plug-in's control in its instance's ask, which goes with the session). It
@@ -209,8 +219,8 @@ namespace
 
 ProjectSession::ProjectSession (EngineContext& engine, RecentProjects& recentProjects, juce::File projects, juce::File unsaved)
     : engineContext (engine),
-      projectsFolder (std::move (projects)),
-      unsavedFolder (std::move (unsaved)),
+      projectsFolder (getRealPath (projects)), // spelled as the file system does, as every path that comes in
+      unsavedFolder (getRealPath (unsaved)),
       recent (recentProjects),
       context (engine)
 {
@@ -531,7 +541,7 @@ void ProjectSession::openProject()
     fileChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [this] (const juce::FileChooser& chooser)
                               {
-                                  if (const auto file = chooser.getResult(); file.existsAsFile())
+                                  if (const auto file = getRealPath (chooser.getResult()); file.existsAsFile())
                                       openProject (file);
                               });
 }
@@ -561,7 +571,7 @@ juce::File ProjectSession::findFileToOpen (const juce::String& commandLine)
 
         if (const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (argument);
             file.existsAsFile() && (file.hasFileExtension (Project::fileExtension) || file.hasFileExtension (dawProjectExtension)))
-            return file;
+            return getRealPath (file);
     }
 
     return {};
@@ -654,25 +664,28 @@ void ProjectSession::saveProjectAs()
 
                            // Copied in the background as a first save copies, the window held meanwhile; then, once the
                            // copy is whole, the project goes on in it, the unsaved changes in it.
-                           copyProjectTo (chosen, SessionState::move (asking, Waiting::work),
-                                          [this] (const juce::Result& result, const juce::File& newFile, const Ticket& step)
-                                          {
-                                              SessionState::end (step); // what follows is at once: the copy opened
+                           copyProjectTo (
+                               chosen, SessionState::move (asking, Waiting::work),
+                               [this] (const juce::Result& result, const juce::File& newFile, const Ticket& step)
+                               {
+                                   SessionState::end (step); // what follows is at once: the copy opened
 
-                                              if (result.failed())
-                                              {
-                                                  showError (words::session::titles::couldntSave, result.getErrorMessage());
-                                                  return;
-                                              }
+                                   if (result.failed())
+                                   {
+                                       showError (words::session::titles::couldntSave, result.getErrorMessage());
+                                       return;
+                                   }
 
-                                              setProject (nullptr);
-                                              open (newFile, false, state.begin (Doing::opening, context.getProjectNumber()));
-                                          });
+                                   setProject (nullptr);
+                                   open (newFile, false, state.begin (Doing::opening, context.getProjectNumber()));
+                               },
+                               [] (const Ticket& step) { SessionState::end (step); }); // cancelled: nothing more
                        });
 }
 
 void ProjectSession::copyProjectTo (const juce::File& chosen, const Ticket& working,
-                                    std::function<void (const juce::Result&, const juce::File& newFile, const Ticket&)> then)
+                                    std::function<void (const juce::Result&, const juce::File& newFile, const Ticket&)> then,
+                                    std::function<void (const Ticket&)> cancelled)
 {
     // Its versions copied whole, last, by the history's thread after what it was asked to write, as a first save copies them;
     // without a history, with the rest.
@@ -684,8 +697,9 @@ void ProjectSession::copyProjectTo (const juce::File& chosen, const Ticket& work
     if (autosaveTimer != nullptr)
         autosaveTimer->setAutoSave (false);
 
-    // Cancelled (its window's Cancel, Escape, a quit, or another project open in its place), the copy goes without calling
-    // back, and so does what waited for it (SessionState.h: an operation whose callbacks are dropped ends).
+    // Cancelled (its window's Cancel, Escape, a quit), the copy goes without calling back, and what waited for it is told
+    // (holdWhileCopying()). Let go of as another project opens in its place, or as the session goes, it takes what waited for
+    // it along (SessionState.h: an operation whose callbacks are dropped ends).
     auto copying = project->saveCopyAs (chosen.getParentDirectory(), getChosenName (chosen),
                                         [this, then, working] (const juce::Result& result, const juce::File& newFile)
                                         {
@@ -697,27 +711,37 @@ void ProjectSession::copyProjectTo (const juce::File& chosen, const Ticket& work
                                             next (result, newFile, step);
                                         });
 
-    holdWhileCopying (std::move (copying), words::session::work::saving (juce::File::createLegalFileName (getChosenName (chosen).trim())));
+    holdWhileCopying (std::move (copying), words::session::work::saving (juce::File::createLegalFileName (getChosenName (chosen).trim())),
+                      [working, cancelled]
+                      {
+                          if (working.isCurrent())
+                              cancelled (working);
+                      });
 }
 
-void ProjectSession::holdWhileCopying (std::unique_ptr<ProgressItem> copying, const juce::String& title)
+void ProjectSession::holdWhileCopying (std::unique_ptr<ProgressItem> copying, const juce::String& title, std::function<void()> cancelled)
 {
     if (copying == nullptr)
         return; // it couldn't begin, and said why
 
     // In the background, however small, the window held as for any work it waits for (ProjectContext::holdForWork()): its
     // progress window shows after a second, so a small project's copy looks as if it were done at once. Its Cancel, Escape
-    // before it shows, or a quit stop the copy, leaving nothing of it, and the project stays where it was.
+    // before it shows, or a quit stop the copy, leaving nothing of it, and the project stays where it was; then what waited
+    // for the copy is told it was cancelled, so that the save, and a close that asked for it, end as a Cancel of theirs does.
     const auto* item = copying.get();
     projectCopy = std::move (copying);
     projectCopyHold = context.holdForWork (
         title,
-        [this] (const juce::String& why)
+        [this, cancelled] (const juce::String& why)
         {
+            const auto told = cancelled; // a copy: this function may go with the hold, which letGoOfProjectCopy() lets go of
             letGoOfProjectCopy();
 
             if (why.isNotEmpty())
                 showError (words::session::titles::didntSave, why);
+
+            if (told != nullptr)
+                told();
         },
         [item] { return item->getProgress(); });
 }
@@ -896,10 +920,13 @@ void ProjectSession::moveUntitledTo (const juce::File& chosen, const Ticket& sav
 
     letGoOfProjectCopy();
 
-    // Cancelled (its window's Cancel, Escape, a quit, or another project open in its place), the copy goes without calling
-    // back, and so does this save, and what waited for it (SessionState.h: an operation whose callbacks are dropped ends).
+    // Cancelled (its window's Cancel, Escape, a quit), the copy goes without calling back, and this save calls back as not
+    // saved (holdWhileCopying()), so that a close that asked for it ends as a Cancel of its question does. Let go of as
+    // another project opens in its place, or as the session goes, it takes this save along, and what waited for it
+    // (SessionState.h: an operation whose callbacks are dropped ends).
+    const auto working = SessionState::move (saving, Waiting::work);
     auto copying = project->moveTo (chosen.getParentDirectory(), getChosenName (chosen),
-                                    [this, callback, working = SessionState::move (saving, Waiting::work)] (const juce::Result& result)
+                                    [this, callback, working] (const juce::Result& result)
                                     {
                                         // The copy is calling back, and lets go of itself last: what comes after takes copies.
                                         const auto then = callback;
@@ -926,7 +953,12 @@ void ProjectSession::moveUntitledTo (const juce::File& chosen, const Ticket& sav
                                         then (saved);
                                     });
 
-    holdWhileCopying (std::move (copying), words::session::work::saving (juce::File::createLegalFileName (getChosenName (chosen).trim())));
+    holdWhileCopying (std::move (copying), words::session::work::saving (juce::File::createLegalFileName (getChosenName (chosen).trim())),
+                      [callback, working]
+                      {
+                          if (SessionState::endIfCurrent (working))
+                              callback (false);
+                      });
 }
 
 void ProjectSession::chooseWhereToSave (const juce::File& suggested, std::function<void (const juce::File&)> callback)
@@ -942,7 +974,7 @@ void ProjectSession::chooseWhereToSave (const juce::File& suggested, std::functi
         std::make_unique<juce::FileChooser> (words::session::files::saveProject, suggested, juce::String ("*") + Project::fileExtension);
 
     fileChooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles,
-                              [callback] (const juce::FileChooser& chooser) { callback (chooser.getResult()); });
+                              [callback] (const juce::FileChooser& chooser) { callback (getRealPath (chooser.getResult())); });
 }
 
 void ProjectSession::exportSong()
@@ -992,7 +1024,28 @@ void ProjectSession::keepRecording()
 
 void ProjectSession::closeThen (std::function<void (bool)> callback)
 {
-    closeFrom (state.begin (Doing::closing, context.getProjectNumber()), std::move (callback));
+    // A close of the project open now under way already (waiting for the plug-ins' states, asking, saving), or one that went
+    // on to it (SessionState::moveToProject()): this one joins it, so that one question is asked, and its answer told to each.
+    if (const auto joined = closers.lock();
+        joined != nullptr && closeUnderWay.isUnderWay() && closeUnderWay.getProjectNumberNow() == context.getProjectNumber())
+    {
+        joined->push_back (std::move (callback));
+        return;
+    }
+
+    auto together = std::make_shared<std::vector<std::function<void (bool)>>>();
+    together->push_back (std::move (callback));
+    const auto closing = state.begin (Doing::closing, context.getProjectNumber());
+    closeUnderWay = closing;
+    closers = together;
+
+    closeFrom (closing,
+               [together] (bool closed)
+               {
+                   // Each in the order asked, the list taken first: the close has ended, so a close asked for from here begins anew.
+                   for (const auto& each : std::exchange (*together, {}))
+                       each (closed);
+               });
 }
 
 void ProjectSession::closeFrom (const Ticket& closing, std::function<void (bool)> callback)
@@ -1072,6 +1125,12 @@ void ProjectSession::closeAndFinishThen (std::function<void()> callback)
 
 void ProjectSession::setSessionEnding (bool ending)
 {
+    // The work that holds the window cancelled first, as a quit cancels it (cancelWork()): what waited for it is told now (a
+    // quit's close waiting for a first save's copy, which turns the ending off as it is told it didn't close), so that the
+    // ending set after stays on for the close that comes next.
+    if (ending)
+        cancelWork();
+
     // What waits for the plug-ins goes on without those still to answer, as the progress window's Cancel does.
     state.setEnding (ending);
 
@@ -1139,7 +1198,8 @@ void ProjectSession::askWhetherToSave (const Ticket& closing, const juce::String
         }
         else if (choice == UnsavedChanges::save)
         {
-            // The close waits for the save it began, which ends as the save does, or with it (a first save's copy cancelled).
+            // The close waits for the save it began, which ends as the save does: not saved (where it goes, or its first save's
+            // copy, cancelled), the project stays open, as at Cancel.
             saveThen (
                 [callback, saving = SessionState::move (asking, Waiting::save)] (bool saved)
                 {
@@ -1214,21 +1274,26 @@ void ProjectSession::saveCopyThenClose (const Ticket& closing, std::function<voi
                            }
 
                            // Copied as Save As copies, the window held meanwhile; the project closes once the copy is whole.
-                           // Cancelled, the close goes without calling back, and the project stays open.
-                           copyProjectTo (chosen, SessionState::move (asking, Waiting::work),
-                                          [this, callback] (const juce::Result& result, const juce::File& newFile, const Ticket& step)
-                                          {
-                                              if (result.failed())
-                                              {
-                                                  askWhetherToSave (SessionState::move (step, Waiting::nothing), result.getErrorMessage(),
-                                                                    callback);
-                                                  return;
-                                              }
+                           // Cancelled, the close calls back as not closed, as at Cancel, and the project stays open.
+                           copyProjectTo (
+                               chosen, SessionState::move (asking, Waiting::work),
+                               [this, callback] (const juce::Result& result, const juce::File& newFile, const Ticket& step)
+                               {
+                                   if (result.failed())
+                                   {
+                                       askWhetherToSave (SessionState::move (step, Waiting::nothing), result.getErrorMessage(), callback);
+                                       return;
+                                   }
 
-                                              recent.add (newFile); // where the changes are now
-                                              SessionState::end (step);
-                                              callback (true);
-                                          });
+                                   recent.add (newFile); // where the changes are now
+                                   SessionState::end (step);
+                                   callback (true);
+                               },
+                               [callback] (const Ticket& step)
+                               {
+                                   SessionState::end (step);
+                                   callback (false);
+                               });
                        });
 }
 
@@ -1609,7 +1674,7 @@ void ProjectSession::cancelWork()
     // Each read cancelled, the song and the branch as they were, its hold let go (which lets go of its window).
     for (const auto& w : std::exchange (workWaits, {}))
         if (const auto wait = std::static_pointer_cast<WorkWait> (w.lock()); wait != nullptr && ! wait->over && wait->cancel != nullptr)
-            wait->cancel (words::session::messages::stoppedClosing);
+            cancelWait (*wait, words::session::messages::stoppedClosing);
 
     // And an audio file's work (an import, Normalize), its reads not waited for (AudioWork.h): every kind of work that holds
     // the window, stopped by this one call, so that the close goes on.
@@ -1623,7 +1688,7 @@ bool ProjectSession::cancelHeldWork()
     for (auto w = workWaits.rbegin(); w != workWaits.rend(); ++w)
         if (const auto wait = std::static_pointer_cast<WorkWait> (w->lock()); wait != nullptr && ! wait->over && wait->cancel != nullptr)
         {
-            wait->cancel ({});
+            cancelWait (*wait, {});
             return true;
         }
 
@@ -1778,8 +1843,8 @@ void ProjectSession::importDawProject()
     fileChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [this] (const juce::FileChooser& chooser)
                               {
-                                  if (chooser.getResult().existsAsFile())
-                                      importDawProject (chooser.getResult());
+                                  if (const auto file = getRealPath (chooser.getResult()); file.existsAsFile())
+                                      importDawProject (file);
                               });
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/PluginScanner.h"
+#include "devices/core/OutsideXml.h"
 #include "model/plugins/internal/PluginHost.h"
 #include "sandbox/client/Helper.h"
 #include "sandbox/core/PluginInfo.h"
@@ -220,7 +221,7 @@ juce::OwnedArray<juce::PluginDescription> readScannedPlugins (int numFound, cons
 
         if (text.length() <= maxScannedXml)
         {
-            if (const auto xml = juce::parseXML (text))
+            if (const auto xml = devices::parseOutsideXml (text))
             {
                 if (juce::PluginDescription description; description.loadFromXml (*xml))
                 {

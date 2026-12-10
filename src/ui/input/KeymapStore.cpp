@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "KeymapStore.h"
+#include "devices/core/OutsideXml.h"
 
 #include <algorithm>
 
@@ -47,7 +48,7 @@ juce::String getKeyChanges (const CommandBridge& bridge)
 
 void restoreKeyChanges (CommandBridge& bridge, const juce::String& xml)
 {
-    const auto parsed = juce::parseXML (xml);
+    const auto parsed = devices::parseOutsideXml (xml);
 
     if (parsed == nullptr || parsed->getTagName() != keyChangesTag)
         return;

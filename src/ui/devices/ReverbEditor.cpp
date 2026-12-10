@@ -5,6 +5,7 @@
 #include "GraphDot.h"
 #include "devices/reverb/ImpulseResponse.h"
 #include "devices/reverb/Reverb.h"
+#include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
@@ -732,7 +733,7 @@ public:
                               [safe = juce::Component::SafePointer<Graph> (this)] (const juce::FileChooser& chosen)
                               {
                                   if (safe != nullptr && chosen.getResult() != juce::File())
-                                      safe->dropFile (chosen.getResult());
+                                      safe->dropFile (getRealPath (chosen.getResult()));
                               });
     }
 
@@ -764,7 +765,7 @@ public:
     void filesDropped (const juce::StringArray& files, int, int) override
     {
         setDropping (false);
-        dropFile (juce::File (files[0]));
+        dropFile (getRealPath (juce::File (files[0])));
     }
 
 private:

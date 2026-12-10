@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AppServices.h"
+#include "devices/core/OutsideXml.h"
 #include "model/base/Numbers.h"
+#include "model/base/RealPath.h"
 #include "model/base/Song.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/engine/internal/AudioIO.h"
@@ -13,10 +15,16 @@ namespace phazite
 {
 namespace
 {
-    // The installs' options, on the services' engine, whose plug-in list what they install joins.
+    // The installs' options, on the services' engine, whose plug-in list what they install joins; their folders spelled as the
+    // file system does, as every folder the services take (model/base/RealPath.h).
     PluginInstalls::Options withEngine (PluginInstalls::Options options, EngineContext& engine)
     {
         options.engine = &engine;
+        options.folder = getRealPath (options.folder);
+
+        if (options.workFolder != juce::File())
+            options.workFolder = getRealPath (options.workFolder);
+
         return options;
     }
 } // namespace
@@ -29,7 +37,7 @@ struct AppServices::PluginLists final : private juce::ChangeListener
           settings (s),
           library (l)
     {
-        if (const auto xml = juce::parseXML (settings.get (Settings::knownPlugins)))
+        if (const auto xml = devices::parseOutsideXml (settings.get (Settings::knownPlugins)))
             known.recreateFromXml (*xml);
 
         host.setCrashedWhileLoading (settings.get (Settings::pluginsCrashedLoading));
@@ -71,7 +79,7 @@ struct AppServices::DeviceSettings final : private juce::ChangeListener
           settings (s)
     {
         AudioIO::Saved saved;
-        saved.audioSetup = juce::parseXML (settings.get (Settings::audioSetup));
+        saved.audioSetup = devices::parseOutsideXml (settings.get (Settings::audioSetup));
         saved.midiInputsOff = settings.get (Settings::midiInputsOff);
         saved.overdub = settings.get (Settings::recordOverdub);
         saved.recordQuantize = settings.get (Settings::recordQuantize);
@@ -187,12 +195,14 @@ AppServices::AppServices (EngineContext& context, AppServicesOptions options)
       settingsFile (options.settingsInMemory ? nullptr : std::make_unique<juce::PropertiesFile> (Settings::getFileOptions())),
       settings (settingsFile.get()),
       recentProjects (settings),
-      soundPacks (options.packsFolder, withCatalogue (std::move (options.soundPackReleases), options.pluginInstalls.catalogue),
-                  std::move (options.packsOpener), std::move (options.packsDiscard)),
+      soundPacks (getRealPath (options.packsFolder),
+                  withCatalogue (std::move (options.soundPackReleases), options.pluginInstalls.catalogue), std::move (options.packsOpener),
+                  std::move (options.packsDiscard)),
       soundPack (soundPacks.getPhaziteSounds()),
       pluginInstalls (withEngine (std::move (options.pluginInstalls), context)),
-      updates (settings, options.updatesFolder, options.updateSource),
-      library (engineContext, settings, soundPack.getFolder(), options.presetsFolder, options.factoryPresetsFolder,
+      updates (settings, getRealPath (options.updatesFolder), options.updateSource),
+      library (engineContext, settings, soundPack.getFolder(), getRealPath (options.presetsFolder),
+               getRealPath (options.factoryPresetsFolder),
                options.settingsInMemory ? juce::File() : Settings::getFolder().getChildFile ("Library facts.txt"), nullptr,
                soundPacks.getOtherFolders()),
       packsFollower (std::make_unique<PacksFollower> (soundPacks, library)),

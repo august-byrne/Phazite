@@ -28,12 +28,12 @@ concept MadeFromUtf8 = requires (const char* utf8, int bytes) {
     { String::fromUTF8 (utf8, bytes) } -> std::same_as<String>;
 };
 
-// A type of string whose UTF-8 can be read where it is, as juce::String's toRawUTF8() and getNumBytesAsUTF8(): what a
-// part of a sentence can be.
+// A type of string whose UTF-8 can be read where it is, ended by a null, as juce::String's toRawUTF8(): what a part of a
+// sentence can be. Its bytes are read to the null, as it holds them: a juce::String made of bytes that aren't UTF-8 counts
+// three for each in getNumBytesAsUTF8(), more than it holds (known bug 268).
 template <typename String>
 concept ReadAsUtf8 = requires (const String& text) {
     { text.toRawUTF8() } -> std::convertible_to<const char*>;
-    { text.getNumBytesAsUTF8() } -> std::convertible_to<std::size_t>;
 };
 
 // A whole number, which a sentence takes as a part and a plural counts: any integer type but bool and the characters.
@@ -154,7 +154,7 @@ public:
 
     template <ReadAsUtf8 String>
     Part (const String& part) noexcept
-        : text (part.toRawUTF8(), part.getNumBytesAsUTF8())
+        : text (part.toRawUTF8())
     {
     }
 

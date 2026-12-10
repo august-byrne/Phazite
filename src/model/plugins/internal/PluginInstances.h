@@ -66,15 +66,18 @@ public:
 
     // How a plug-in plays: in its helper; still loading, in the background (as the song opened, as it was added or brought
     // back, or as it is reloaded); crashed (its helper went, a crash or a hang it was ended for, and it keeps the state it
-    // last had); crashed as it loaded, which keeps it off until it is reloaded; missing (not installed here, until scanning
-    // finds it); or off, while plug-ins don't load after a crash of Phazite's (PluginHost::setLoadsPlugins()). Nothing for a
-    // device that isn't a plug-in.
+    // last had); crashed as it loaded, which keeps it off until it is reloaded; its load ended without it for another
+    // reason than either (its helper didn't start, or stopped as it started, it took too long, its helper refused it:
+    // getError() says which), until it is reloaded; missing (not installed here, until scanning finds it); or off, while
+    // plug-ins don't load after a crash of Phazite's (PluginHost::setLoadsPlugins()). Nothing for a device that isn't a
+    // plug-in.
     enum class Status
     {
         playing,
         loading,
         crashed,
         crashedWhileLoading,
+        failedToLoad,
         missing,
         off
     };
@@ -117,11 +120,11 @@ public:
     // took too long, it crashed as it loaded, its helper went); none while it loads, or once it has loaded.
     juce::String getError (DeviceID) const;
 
-    // A crashed plug-in opened again, in the background (known bug 166: the message thread waited for its helper to start and
-    // the plug-in to open): in a new helper from the state it last had, or, one that crashed as it loaded, loaded again from
-    // the song; loading meanwhile (getStatus()). False, calling nothing, for one that isn't crashed or is reloading; else
-    // then is called once it has reloaded (true) or failed (false, with why), unless the device or this goes first. Its
-    // windows make its editor again (getGeneration()).
+    // A crashed plug-in, or one whose load ended without it (failedToLoad), opened again, in the background (known bug 166:
+    // the message thread waited for its helper to start and the plug-in to open): in a new helper from the state it last
+    // had, or, one that crashed or failed as it loaded, loaded again from the song; loading meanwhile (getStatus()). False,
+    // calling nothing, for one that is neither or is reloading; else then is called once it has reloaded (true) or failed
+    // (false, with why), unless the device or this goes first. Its windows make its editor again (getGeneration()).
     using Reloaded = std::function<void (bool reloaded, const juce::String& error)>;
     bool reload (DeviceID, Reloaded then);
     int getGeneration (DeviceID) const; // one more at each reload
@@ -240,13 +243,16 @@ private:
     // its instance (kept until then), with the plug-in's identity as the song named it then. Which device of that ID it is
     // for is told by the identity of the store's state entry as it was when the answer was asked for (PluginBytes, by its
     // pointer: model/base/internal/DeviceStoreValue.h, rule (e)): the Undo of the removal brings back that same entry; a
-    // version or a preset brings other bytes, and the answer is no longer that device's.
+    // version or a preset brings other bytes, and the answer is no longer that device's. An answer to an ask from before the
+    // plug-in's changes as the store counted them (one still to come as it stored) is not its state: it is asked again, and
+    // that answer is the one written (the rule askAgainIfOlder() holds for the waits).
     struct Answering
     {
         DeviceID id {};
         juce::PluginDescription identity {};
         PluginBytes stateAsked {};
         std::shared_ptr<SandboxedInstance> instance {};
+        int changes = 0; // the instance's count of changes as it was stored
     };
 
     std::vector<Answering> answering;
@@ -282,11 +288,12 @@ private:
 
 // A song's plug-in instance by its device's ID, through its session (none while no session plays it, nor for a device that
 // isn't a plug-in or doesn't load); whether a plug-in doesn't play because it crashed (its helper went, or it crashed as it
-// loaded); and its reload (PluginInstances::reload(), in the background: the engine is given the song again once it is
-// in).
+// loaded); whether it doesn't play until it is reloaded (it crashed, or its load ended without it: Status::failedToLoad);
+// and its reload (PluginInstances::reload(), in the background: the engine is given the song again once it is in).
 SandboxedInstance* findPluginInstance (const Song&, DeviceID);
 std::uint64_t getPluginSerial (const Song&, DeviceID); // PluginInstances::getSerial(), 0 without a session
 bool hasCrashed (const Song&, DeviceID);
+bool needsReload (const Song&, DeviceID);
 bool reloadPlugin (Song&, DeviceID, PluginInstances::Reloaded then);
 
 // How a song's plug-in plays (PluginInstances::getStatus()), through its session: nothing without one, or for a device
@@ -305,7 +312,7 @@ juce::StringArray getPluginsAnswering (const Song&);
 juce::StringArray getPluginsWithOlderStates (const Song&);
 juce::StringArray getPluginsLoading (const Song&);
 
-// The song's plug-ins that aren't installed here (PluginInstances::Status::missing), by the names the song gives them, each
-// once: none without a session.
+// The song's plug-ins that aren't installed here (PluginInstances::Status::missing: not one whose load ended without it for
+// another reason, failedToLoad), by the names the song gives them, each once: none without a session.
 juce::StringArray getPluginsMissing (const Song&);
 } // namespace phazite

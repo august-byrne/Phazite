@@ -105,7 +105,7 @@ struct DeviceSlots::Slot : public juce::Component
                 owner.showSlotMenu (shown);
             else if (mods.isCommandDown() || mods.isShiftDown())
                 owner.select (shown, mods);
-            else if (shown.crashed)
+            else if (shown.crashed || shown.didntLoad)
                 reloadDevice (owner.context, shown.id, *this);
             else
                 showDevice (owner.context, owner.commands, shown);
@@ -139,6 +139,21 @@ struct DeviceSlots::Slot : public juce::Component
             nameButton.setButtonText (words::deviceSlots::crashed::name (device.name));
             nameButton.setTitle (words::deviceSlots::crashed::title (device.name));
             nameButton.setTooltip (words::deviceSlots::crashed::tooltip);
+            nameButton.setColour (juce::TextButton::textColourOffId, getPalette (*this).danger);
+            power.setToggleState (device.isOn, juce::dontSendNotification);
+            power.setEnabled (true);
+            nameButton.setAlpha (1.0f);
+            repaint();
+            return;
+        }
+
+        // One whose load ended without it for another reason (its helper didn't start, it took too long) says so as a crashed
+        // one does, with why, and loads again at a click.
+        if (device.didntLoad)
+        {
+            nameButton.setButtonText (words::deviceSlots::didntLoad::name (device.name));
+            nameButton.setTitle (words::deviceSlots::didntLoad::title (device.name));
+            nameButton.setTooltip (words::deviceSlots::didntLoad::tooltip (device.whyNotLoaded));
             nameButton.setColour (juce::TextButton::textColourOffId, getPalette (*this).danger);
             power.setToggleState (device.isOn, juce::dontSendNotification);
             power.setEnabled (true);
@@ -537,7 +552,7 @@ juce::PopupMenu makeDeviceMenu (ProjectContext& context, CommandBridge& commands
     auto& projectContext = context;
     juce::PopupMenu menu;
 
-    if (device.crashed)
+    if (device.crashed || device.didntLoad)
     {
         menu.addItem (words::deviceSlots::menu::reload,
                       [&projectContext, id, safeTarget]
@@ -630,8 +645,8 @@ juce::PopupMenu makeDeviceMenu (ProjectContext& context, CommandBridge& commands
 
             for (const auto& chain : getChains (projectContext, getContainerOf (projectContext, id)))
                 if (chain.id != own)
-                    chains.addItem (chain.name,
-                                    act ([&projectContext, id, to = chain.id] { moveEffectToChain (projectContext, id, to, -1); }));
+                    chains.addItem (chain.name, act ([&projectContext, id, to = chain.id]
+                                                     { moveEffectToChainWithPluginStates (projectContext, id, to, -1); }));
 
             menu.addSubMenu (words::deviceSlots::menu::moveToChain, chains, chains.getNumItems() > 0);
         }
@@ -646,7 +661,7 @@ juce::PopupMenu makeDeviceMenu (ProjectContext& context, CommandBridge& commands
 
     addCommandItem (menu, commands, "device.savePreset");
     menu.addSeparator();
-    menu.addItem (words::deviceSlots::menu::remove, act ([&projectContext, id] { removeDevice (projectContext, id); }));
+    menu.addItem (words::deviceSlots::menu::remove, act ([&projectContext, id] { removeDeviceWithPluginStates (projectContext, id); }));
     return menu;
 }
 } // namespace phazite::ui

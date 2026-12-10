@@ -21,8 +21,8 @@ struct HeldFile::Impl
 {
     explicit Impl (const juce::File& f)
         : file (f),
-          handle (CreateFileW (f.getFullPathName().toWideCharPointer(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
-                               nullptr))
+          handle (CreateFileW (f.getFullPathName().toWideCharPointer(), GENERIC_READ, 0, nullptr, OPEN_EXISTING,
+                               f.isDirectory() ? FILE_FLAG_BACKUP_SEMANTICS : FILE_ATTRIBUTE_NORMAL, nullptr)) // a folder opens so alone
     {
     }
 
@@ -79,7 +79,10 @@ HeldFile::~HeldFile() = default;
 
 bool HeldFile::works() const
 {
-    // Held, if what anyone may do can't read it.
+    // Held, if what anyone may do can't read it: a folder, if what is in it can't be listed (a test puts something in it first).
+    if (impl->file.isDirectory())
+        return impl->file.findChildFiles (juce::File::findFilesAndDirectories, false).isEmpty();
+
     return ! juce::FileInputStream (impl->file).openedOk();
 }
 } // namespace phazite::test

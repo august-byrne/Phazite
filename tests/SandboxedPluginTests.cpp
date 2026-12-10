@@ -11,7 +11,9 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestKeyboardLayouts.h"
+#include "TestPlugin.h"
 #include "TestSong.h"
+#include "TestSongOwn.h"
 #include "app/AppCommands.h"
 #include "app/PluginWindow.h"
 #include "app/ProjectSession.h"
@@ -28,6 +30,7 @@
 #include "model/base/internal/SongText.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
+#include "model/engine/AudioFiles.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/LiveInput.h"
@@ -51,6 +54,7 @@
 #include "model/presets/internal/Presets.h"
 #include "model/project/Export.h"
 #include "model/project/NewProject.h"
+#include "model/project/ProjectContents.h"
 #include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
@@ -4548,6 +4552,46 @@ TEST_CASE ("A song's plug-ins in one helper open one at a time; one taken away f
     CHECK (phazite::getPluginStatus (getSong (song), sibling) == Status::playing);
 }
 
+TEST_CASE ("A plug-in whose load ends without it, installed here, didn't load: its slot says why, it isn't missing, and it reloads")
+{
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    using Status = phazite::PluginInstances::Status;
+    phazite::DeviceID slow;
+
+    // Its load takes longer than its time limit (its gate shut): it isn't missing, as it is installed; it didn't load.
+    {
+        SlowGate gate;
+        SandboxedPlugins::getHost().setLoadMilliseconds (300);
+        slow = addSlow (song, song.firstTrack);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getPluginStatus (getSong (song), slow) != Status::loading; },
+                                                       longWait));
+        SandboxedPlugins::getHost().setLoadMilliseconds (phazite::PluginHost::defaultLoadMilliseconds);
+    }
+
+    CHECK (phazite::getPluginStatus (getSong (song), slow) == Status::failedToLoad);
+    CHECK (phazite::getPluginsMissing (getSong (song)).isEmpty());
+    CHECK (phazite::getPluginError (getSong (song), slow).isNotEmpty());
+    phazite::test::dispatchPendingMessages();
+    const auto slot = phazite::getEffects (song.context, song.firstTrack).back();
+    CHECK (slot.didntLoad);
+    CHECK_FALSE (slot.crashed);
+    CHECK (slot.whyNotLoaded == phazite::getPluginError (getSong (song), slow));
+
+    // The Project view lists it to reload, not among those not installed.
+    const auto plugins = phazite::getProjectPlugins (song.context);
+    REQUIRE (plugins.size() == 1);
+    CHECK (plugins[0].state == phazite::PluginState::didntLoad);
+    CHECK (plugins[0].why.isNotEmpty());
+
+    // Reloaded, its gate open: it plays.
+    CHECK_FALSE (reloadAndWait (song, slow).has_value());
+    CHECK (phazite::getPluginStatus (getSong (song), slow) == Status::playing);
+    CHECK (phazite::findPluginInstance (getSong (song), slow) != nullptr);
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (phazite::getEffects (song.context, song.firstTrack).back().didntLoad);
+}
+
 namespace
 {
 // Ends a helper's process from outside, as a crash ends it, and waits until it has ended: its watching thread may not have
@@ -5088,6 +5132,104 @@ TEST_CASE ("A close whose project another took the place of while it waited for 
     CHECK (*closed);
     CHECK (s.session.isUntitled()); // closeThen() leaves the closing to its caller
     CHECK_FALSE (s.session.isClosing());
+    phazite::test::checkSessionIdle (s.session);
+}
+
+TEST_CASE ("A close asked for while another close of the project waits for the plug-ins' states joins it: one question, both told")
+{
+    // Known bug 255: Open Recent's close waiting on a slow plug-in, then the window's Close, each asked "Save changes?", and
+    // the second answer acted on whatever project was open by then.
+    SlowSession s;
+    juce::File other;
+
+    {
+        juce::String error;
+        auto made = phazite::Project::create (s.temp.folder, "Other", error);
+        REQUIRE (made != nullptr);
+        other = made->getFile();
+    }
+
+    juce::Array<juce::File> asked;
+    std::function<void (phazite::ProjectSession::UnsavedChanges)> answer;
+    s.session.askToSave =
+        [&] (const juce::File& projectFile, const juce::String&, std::function<void (phazite::ProjectSession::UnsavedChanges)> then)
+    {
+        asked.add (projectFile);
+        answer = std::move (then);
+    };
+
+    turnInItsWindow (*s.instance, 0.5f); // a change of the slow project's, which the question is about
+    const auto savedBefore = s.file.loadFileAsString();
+    juce::Array<bool> told; // what each close was told, in the order they were asked for
+
+    {
+        SlowGate gate;
+        s.session.openProject (other); // Open Recent: the slow project's close first
+        waitUntilHeldAndLookedAt (s.getSong());
+        CHECK (s.session.isClosing());
+
+        s.session.closeThen ([&told] (bool closed) { told.add (closed); });                   // the window's Close
+        CHECK (s.session.getState().describe() == "opening (close), closing (pluginStates)"); // no second close of its own
+    }
+
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&answer] { return answer != nullptr; }, longWait));
+    phazite::test::dispatchPendingMessages(); // a second question would be on its way
+    REQUIRE (asked.size() == 1);
+    CHECK (asked[0] == s.file);
+    CHECK (told.isEmpty());
+
+    // Save: the slow project saved, the one the question named; the open goes on to the other project, and the window's
+    // Close is told its project closed.
+    std::exchange (answer, nullptr) (phazite::ProjectSession::UnsavedChanges::save);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&told] { return ! told.isEmpty(); }, longWait));
+    phazite::test::dispatchPendingMessages();
+    CHECK (told == juce::Array<bool> { true });
+    CHECK (asked.size() == 1);
+    REQUIRE (s.session.getProject() != nullptr);
+    CHECK (s.session.getProject()->getFile() == other);
+    CHECK (s.file.loadFileAsString() != savedBefore); // its change saved
+    phazite::test::checkSessionIdle (s.session);
+}
+
+TEST_CASE ("A close asked for after another close went on to the project open now joins it: one question, both told")
+{
+    // The review of known bug 255: a close whose project another took the place of goes on with the one open now
+    // (SessionState::moveToProject()); a close of that one asked for meanwhile joins it, as of any close of the project open.
+    SlowSession s;
+    turnInItsWindow (*s.instance, 0.5f);
+    juce::Array<juce::File> asked;
+    std::function<void (phazite::ProjectSession::UnsavedChanges)> answer;
+    s.session.askToSave =
+        [&] (const juce::File& projectFile, const juce::String&, std::function<void (phazite::ProjectSession::UnsavedChanges)> then)
+    {
+        asked.add (projectFile);
+        answer = std::move (then);
+    };
+
+    juce::Array<bool> told; // what each close was told, in the order they were asked for
+
+    {
+        SlowGate gate;
+        s.session.closeThen ([&told] (bool closed) { told.add (closed); });
+        waitUntilHeldAndLookedAt (s.getSong());
+        CHECK (s.session.isClosing());
+
+        // Another project in the slow one's place, with a change of its own: the close goes on to it, and asks about it.
+        REQUIRE (s.session.createProject ({}).wasOk());
+        phazite::test::changeSongInStep (*phazite::findSong (s.session.getContext()), "pop");
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&answer] { return answer != nullptr; }, longWait));
+    }
+
+    s.session.closeThen ([&told] (bool closed) { told.add (closed); }); // the window's Close, of the project open now
+    phazite::test::dispatchPendingMessages();                           // a second question would be on its way
+    CHECK (asked.size() == 1);
+    CHECK (s.session.getState().describe().indexOf ("closing") == s.session.getState().describe().lastIndexOf ("closing"));
+
+    std::exchange (answer, nullptr) (phazite::ProjectSession::UnsavedChanges::discard);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&told] { return told.size() == 2; }, longWait));
+    phazite::test::dispatchPendingMessages();
+    CHECK (told == juce::Array<bool> { true, true });
+    CHECK (asked.size() == 1);
     phazite::test::checkSessionIdle (s.session);
 }
 
@@ -5954,4 +6096,277 @@ TEST_CASE ("A version holds a plug-in's settings as they were as it was saved, t
         turnAfterwards();
         checkHeld (version, 0.25f);
     }
+}
+
+TEST_CASE ("A plug-in removed right after a change, its answer from before the change still to come, comes back by Undo with the change")
+{
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
+    auto& instance = getSandboxed (song, effect);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! instance.isStateUnasked() && ! instance.isAskingState(); }));
+    const auto gain = instance.findParameter (phazite::test::TestPlugin::gainID);
+    REQUIRE (gain >= 0);
+
+    // Asked for its state (as an unasked ask or a save's is), then changed before that answer is taken in, as a knob turned
+    // in its window changes it: that answer is from before the change (its helper takes its messages in turn).
+    instance.askState (phazite::SandboxedInstance::Ask::all);
+    REQUIRE (instance.isAskingState());
+    instance.setParameterValue (gain, 0.25f);
+
+    // Removed at once, as a change that doesn't wait does; its answers written into the song's store as they come, its
+    // instance kept until then.
+    auto* session = phazite::getSession (song.context);
+    REQUIRE (session != nullptr);
+    const auto removed = session->getPlugins().find (effect);
+    REQUIRE (removed != nullptr);
+    phazite::removeDevice (song.context, effect);
+    REQUIRE (phazite::getEffects (song.context, song.firstTrack).empty());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&removed] { return ! removed->isAskingState(); }));
+
+    // Undo: it comes back with the change.
+    song.run ("edit.undo");
+    REQUIRE (phazite::getEffects (song.context, song.firstTrack).size() == 1);
+    CHECK (phazite::test::TestPlugin::getGain (getSong (song), effect) == doctest::Approx (0.25f));
+}
+
+TEST_CASE (
+    "States given to several plug-ins in one helper each hold off its hang from when the helper starts on it, not from when it was sent")
+{
+    // Each state takes most of a setting's time, and the helper sets them in turn: counted from when each was sent, the
+    // last ones' time was up while the helper was still on those before them, and it was taken for hung.
+    struct SettingLimit
+    {
+        SettingLimit() { phazite::SandboxedInstance::setSettingMilliseconds (2500); }
+        ~SettingLimit() { phazite::SandboxedInstance::setSettingMilliseconds (0); }
+    } limit;
+
+    SandboxedPlugins sandboxed;
+    SandboxedPlugins::useShortHangLimits(); // a hang's test
+    auto& host = SandboxedPlugins::getHost();
+    std::vector<std::shared_ptr<phazite::SandboxedInstance>> instances;
+
+    for (int i = 0; i < 4; ++i)
+    {
+        juce::String error;
+        instances.push_back (host.createInstance (phazite::test::TestPlugins::getDescription (Kind::synth), {}, -1, 48000.0, 256, error));
+        REQUIRE_MESSAGE (instances.back() != nullptr, error);
+        REQUIRE (&instances.back()->getRemote().getHelper() == &instances.front()->getRemote().getHelper());
+    }
+
+    // Each given a state that takes 1.5 s to set (well within a setting's time), as a preset or an undo gives it: without
+    // waiting, the four sent at once, which the helper sets one after another, its message thread answering nothing for 6 s.
+    for (auto& instance : instances)
+    {
+        juce::MemoryOutputStream state;
+        state.writeFloat (0.5f);    // its Level
+        state.writeFloat (3.0f);    // a set time to take
+        state.writeFloat (1500.0f); // of so many milliseconds
+        instance->setStateInformation (state.getData(), (int) state.getDataSize());
+    }
+
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&instances]
+        {
+            return std::none_of (instances.begin(), instances.end(),
+                                 [] (const auto& instance) { return instance->isGivingState() && ! instance->hasCrashed(); });
+        }));
+
+    for (const auto& instance : instances)
+        CHECK_FALSE (instance->hasCrashed());
+
+    CHECK_FALSE (instances.front()->getRemote().getHelper().wasEndedForHanging());
+}
+
+TEST_CASE (
+    "A plug-in prepared for live playback while an export plays it at another rate plays the export at its rate to the end, then live at the live rate")
+{
+    SandboxedPlugins sandboxed;
+    phazite::test::TestPlugins::getHangKeeping().deleteFile();
+    TestSong song;
+    song.setTempo (120.0);
+    const auto synth = song.setInstrument (song.firstTrack, "PhaziteTestSynth");
+    song.addNote (song.addMidiClip (song.firstTrack, 0.0, 4.0), 69, 0.0, 4.0); // A4, for 2 s
+    const auto other = song.addTrack ("Other");
+    const auto hanging = song.addEffect (other, "PhaziteTestHang");
+    auto& instance = getSandboxed (song, synth);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return instance.getPreparedRate() > 0.0 && ! instance.isPreparing(); }));
+    const auto liveRate = instance.getPreparedRate();
+    const auto liveBlock = instance.getPreparedBlockSize();
+
+    // The export at 96 kHz, which isn't the rate it plays at live.
+    phazite::ExportSettings settings;
+    settings.sampleRate = 96000.0;
+    REQUIRE (! juce::exactlyEqual (settings.sampleRate, liveRate));
+    phazite::test::TemporaryFolder folder;
+
+    const auto exportTo = [&] (const juce::String& name, const std::function<void()>& meanwhile)
+    {
+        std::optional<phazite::ExportReport> report;
+        const auto file = folder.folder.getChildFile (name);
+        const auto running =
+            phazite::startExport (getSong (song), file, settings, [&report] (const phazite::ExportReport& r) { report = r; });
+        meanwhile();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&report] { return report.has_value(); }, longWait));
+        REQUIRE (report->result.wasOk());
+        const std::unique_ptr<juce::AudioFormatReader> reader (phazite::getAudioFormats().createReaderFor (file));
+        REQUIRE (reader != nullptr);
+        juce::AudioBuffer<float> audio (1, (int) reader->lengthInSamples);
+        reader->read (&audio, 0, audio.getNumSamples(), 0, true, false);
+        return audio;
+    };
+
+    const auto first = exportTo ("First.wav", [] {});
+
+    // Again, the hanging stand-in keeping the export's first block: meanwhile the plug-in is prepared for live playback, as
+    // a live plan made then prepares it, at the rate it plays at live.
+    song.setParameter (hanging, hangHang, 1.0f);
+    helperHasTaken (song, hanging);
+    const auto second = exportTo ("Second.wav",
+                                  [&]
+                                  {
+                                      REQUIRE (waitForBlockKept());
+                                      instance.prepareToPlay (liveRate, liveBlock);
+                                      auto& hang = getSandboxed (song, hanging);
+                                      hang.getRemote().setParameter (hang.findParameter (hangHang), 0.0f); // in its own helper
+                                  });
+
+    // The same, to the end: the plug-in played the export at its rate throughout.
+    REQUIRE (second.getNumSamples() == first.getNumSamples());
+    auto largest = 0.0f;
+
+    for (int i = 0; i < first.getNumSamples(); ++i)
+        largest = std::max (largest, std::abs (first.getSample (0, i) - second.getSample (0, i)));
+
+    CHECK (largest < 1.0e-4f);
+
+    // And live again, at the live rate.
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return ! instance.isPreparing(); }));
+    CHECK (instance.getRemote().getSampleRate() == doctest::Approx (liveRate));
+    CHECK (instance.getPreparedRate() == doctest::Approx (liveRate));
+}
+
+TEST_CASE (
+    "Two renders holding one plug-in: as the first ends, the second plays on at its rate to its end; then live plays at the live rate")
+{
+    SandboxedPlugins sandboxed;
+    phazite::test::TestPlugins::getHangKeeping().deleteFile();
+    TestSong song;
+    song.setTempo (120.0);
+    const auto synth = song.setInstrument (song.firstTrack, "PhaziteTestSynth");
+    song.addNote (song.addMidiClip (song.firstTrack, 0.0, 4.0), 69, 0.0, 4.0); // A4, for 2 s
+    const auto other = song.addTrack ("Other");
+    const auto hanging = song.addEffect (other, "PhaziteTestHang");
+    auto& instance = getSandboxed (song, synth);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return instance.getPreparedRate() > 0.0 && ! instance.isPreparing(); }));
+    const auto liveRate = instance.getPreparedRate();
+
+    phazite::ExportSettings settings;
+    settings.sampleRate = 96000.0;
+    REQUIRE (! juce::exactlyEqual (settings.sampleRate, liveRate));
+    phazite::test::TemporaryFolder folder;
+
+    const auto exportTo = [&] (const juce::String& name, const std::function<void()>& meanwhile)
+    {
+        std::optional<phazite::ExportReport> report;
+        const auto file = folder.folder.getChildFile (name);
+        const auto running =
+            phazite::startExport (getSong (song), file, settings, [&report] (const phazite::ExportReport& r) { report = r; });
+        meanwhile();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&report] { return report.has_value(); }, longWait));
+        REQUIRE (report->result.wasOk());
+        const std::unique_ptr<juce::AudioFormatReader> reader (phazite::getAudioFormats().createReaderFor (file));
+        REQUIRE (reader != nullptr);
+        juce::AudioBuffer<float> audio (1, (int) reader->lengthInSamples);
+        reader->read (&audio, 0, audio.getNumSamples(), 0, true, false);
+        return audio;
+    };
+
+    // A render's plan that holds the plug-in at the export's rate and ends without saying so, as a plan compiled for a
+    // render and dropped: once it goes, the plug-in plays live again, at the live rate.
+    const auto plugins = phazite::getSession (song.context)->getPlugins().find (synth);
+    REQUIRE (plugins != nullptr);
+    const auto renderOf = [&plugins, &settings]
+    {
+        auto render = std::make_unique<phazite::SandboxedProcessor> (plugins, true);
+        render->prepare (settings.sampleRate, 512);
+        return render;
+    };
+
+    renderOf().reset();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return ! instance.isPreparing(); }));
+    CHECK_FALSE (instance.isRendered());
+    CHECK (instance.getRemote().getSampleRate() == doctest::Approx (liveRate));
+
+    const auto alone = exportTo ("Alone.wav", [] {});
+
+    // The first render holds it; the export holds it too, its first block kept by the hanging stand-in, as the first ends
+    // and a live plan prepares the plug-in for the live rate.
+    auto first = renderOf();
+    song.setParameter (hanging, hangHang, 1.0f);
+    helperHasTaken (song, hanging);
+    const auto second = exportTo ("Second.wav",
+                                  [&]
+                                  {
+                                      REQUIRE (waitForBlockKept());
+                                      first.reset();
+                                      CHECK (instance.isRendered());
+                                      instance.prepareToPlay (liveRate, instance.getPreparedBlockSize());
+                                      auto& hang = getSandboxed (song, hanging);
+                                      hang.getRemote().setParameter (hang.findParameter (hangHang), 0.0f); // in its own helper
+                                  });
+
+    // The export played it at its rate to its end, the same as alone.
+    REQUIRE (second.getNumSamples() == alone.getNumSamples());
+    auto largest = 0.0f;
+
+    for (int i = 0; i < alone.getNumSamples(); ++i)
+        largest = std::max (largest, std::abs (alone.getSample (0, i) - second.getSample (0, i)));
+
+    CHECK (largest < 1.0e-4f);
+
+    // And live again, at the live rate.
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return ! instance.isRendered() && ! instance.isPreparing(); }));
+    CHECK (instance.getRemote().getSampleRate() == doctest::Approx (liveRate));
+}
+
+TEST_CASE (
+    "What takes a plug-in away or moves it waits for the plug-ins' states first, as Delete does, and Undo brings it back as it played")
+{
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    using phazite::test::TestPlugin;
+
+    // A plug-in changed in itself (its state, which the song holds only once it has given it), then taken away at once.
+    const auto changeThen = [&song] (phazite::DeviceID device, float value, const std::function<void()>& takeAway)
+    {
+        auto& instance = getSandboxed (song, device);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! instance.isStateUnasked() && ! instance.isAskingState(); }));
+        instance.setParameterValue (instance.findParameter (TestPlugin::gainID), value);
+        takeAway();
+    };
+
+    // Remove, from its slot's menu: not at once, but once the plug-in has answered.
+    const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
+    changeThen (effect, 0.25f, [&] { phazite::removeDeviceWithPluginStates (song.context, effect); });
+    CHECK (phazite::getEffects (song.context, song.firstTrack).size() == 1);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getEffects (song.context, song.firstTrack).empty(); }));
+    song.run ("edit.undo");
+    REQUIRE (phazite::getEffects (song.context, song.firstTrack).size() == 1);
+    CHECK (TestPlugin::getGain (getSong (song), effect) == doctest::Approx (0.25f));
+
+    // Ungroup Container: the same.
+    song.context.getSongSelection().selectOnly (effect);
+    song.run ("device.group");
+    REQUIRE (
+        phazite::test::dispatchMessagesUntil ([&] { return phazite::getEffects (song.context, song.firstTrack).front().isContainer; }));
+    const auto container = phazite::getEffects (song.context, song.firstTrack).front().id;
+    song.context.getSongSelection().selectOnly (container);
+    changeThen (effect, 0.5f, [&] { song.run ("device.ungroup"); });
+    CHECK (phazite::getEffects (song.context, song.firstTrack).front().isContainer);
+    REQUIRE (
+        phazite::test::dispatchMessagesUntil ([&] { return ! phazite::getEffects (song.context, song.firstTrack).front().isContainer; }));
+    song.run ("edit.undo");
+    REQUIRE (phazite::getEffects (song.context, song.firstTrack).front().isContainer);
+    CHECK (TestPlugin::getGain (getSong (song), effect) == doctest::Approx (0.5f));
 }

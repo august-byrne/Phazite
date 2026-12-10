@@ -135,6 +135,8 @@ target_sources(phazite_core PRIVATE
     src/devices/core/LevelTrail.h
     src/devices/core/LiveValue.h
     src/devices/core/MeterValue.h
+    src/devices/core/OutsideXml.cpp
+    src/devices/core/OutsideXml.h
     src/devices/core/ParameterTable.h
     src/devices/core/ParameterTexts.h
     src/devices/core/Processor.h
@@ -409,6 +411,8 @@ target_sources(phazite_core PRIVATE
     src/model/base/NotesArea.cpp
     src/model/base/Numbers.h
     src/model/base/Progress.h
+    src/model/base/RealPath.cpp
+    src/model/base/RealPath.h
     src/model/base/SavedValues.cpp
     src/model/base/SectionsArea.cpp
     src/model/base/SectionsValue.cpp

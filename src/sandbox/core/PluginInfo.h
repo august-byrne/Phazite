@@ -59,6 +59,10 @@ inline constexpr int maxTextLength = 256, maxIDLength = 128, maxEditorSide = 163
 std::optional<float> keepUnitValue (double) noexcept;
 std::optional<float> readUnitValue (MessageReader&);
 juce::String keepText (const juce::String&, int maximumLength = maxTextLength);
+
+// A plug-in's or JUCE's text that Phazite shows as a sentence before one of its own (why a plug-in didn't open), kept as
+// keepText() keeps it: ended with a full stop where it has no closing punctuation, and none added to an empty one.
+juce::String keepSentence (const juce::String&);
 juce::String readText (MessageReader&, int maximumLength = maxTextLength);
 int keepEditorSide (int pixels) noexcept;
 int keepModifiers (int rawFlags) noexcept;

@@ -79,11 +79,17 @@ DeviceLayout::Part DeviceEditorBase::makeControlsPart (const juce::String& title
                                                        int columns, ParameterControls::Size size)
 {
     auto& made = makeControls (parameters, columns, size, title);
+    made.wrapWhereNarrow();
     return { .title = title,
              .content = &made,
              .width = made.getPreferredWidth(),
              .height = made.getPreferredHeight(),
-             .minimumHeight = made.getPreferredHeight() };
+             .minimumHeight = made.getPreferredHeight(),
+             .heightsAt = [&made] (int width) -> DeviceLayout::Part::Heights
+             {
+                 const auto height = made.getHeightForWidth (width);
+                 return { height, height };
+             } };
 }
 
 namespace
@@ -129,12 +135,14 @@ namespace
         }
     };
 
-    // A picture over controls, as one part's content.
+    // A picture over controls, as one part's content. The controls wrap into more rows where they are narrower than their
+    // knobs, if that leaves the picture its least height, and else narrow only, as the picture keeps its room.
     struct PictureAndControls : public juce::Component
     {
-        PictureAndControls (juce::Component& p, ParameterControls& c)
+        PictureAndControls (juce::Component& p, ParameterControls& c, int pictureMinimum)
             : picture (p),
-              controls (c)
+              controls (c),
+              pictureMinimumHeight (pictureMinimum)
         {
             addAndMakeVisible (picture);
             addAndMakeVisible (controls);
@@ -142,14 +150,16 @@ namespace
 
         void resized() override
         {
+            controls.wrapWhereNarrow (getHeight() - Space::xs - controls.getHeightWhereWrapped (getWidth()) >= pictureMinimumHeight);
             auto area = getLocalBounds();
-            controls.setBounds (area.removeFromBottom (controls.getPreferredHeight()));
+            controls.setBounds (area.removeFromBottom (controls.getHeightForWidth (getWidth())));
             area.removeFromBottom (Space::xs);
             picture.setBounds (area);
         }
 
         juce::Component& picture;
         ParameterControls& controls;
+        const int pictureMinimumHeight;
     };
 } // namespace
 
@@ -165,14 +175,19 @@ DeviceLayout::Part DeviceEditorBase::makePicturePart (const juce::String& title,
                                                       ParameterControls::Size size)
 {
     auto& made = makeControls (parameters, columns, size, title);
-    auto& part = keep (std::make_unique<PictureAndControls> (picture, made));
+    auto& part = keep (std::make_unique<PictureAndControls> (picture, made, pictureMinimumHeight));
     const auto below = Space::xs + made.getPreferredHeight();
     return { .title = title,
              .content = &part,
              .width = std::max (made.getPreferredWidth(), 3 * ParameterControls::getCellWidth (ParameterControls::Size::compact)),
              .height = pictureHeight + below,
              .minimumHeight = pictureMinimumHeight + below,
-             .grows = true };
+             .grows = true,
+             .heightsAt = [&made, pictureHeight, pictureMinimumHeight] (int width) -> DeviceLayout::Part::Heights
+             {
+                 const auto controlsBelow = Space::xs + made.getHeightWhereWrapped (width);
+                 return { pictureHeight + controlsBelow, pictureMinimumHeight + controlsBelow };
+             } };
 }
 
 void DeviceEditorBase::setParts (std::vector<DeviceLayout::Column> columns, std::vector<int> sideTabColumns)

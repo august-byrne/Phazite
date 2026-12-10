@@ -43,8 +43,13 @@ std::vector<AudioInput> getAudioInputs (const ProjectContext&);
 // "In 1" for "1": an input's name, or "No input" for none.
 juce::String describeInput (const juce::String& inputID);
 
-// Whether a track can record audio: a track, not a folder or a return, without an instrument.
+// Whether a track can record audio: a track, not a folder or a return, without an instrument or notes.
 bool canRecordAudio (const ProjectContext&, TrackID);
+
+// Whether a track has an arm switch for an audio input: one that can record audio, or one armed that was given notes or an
+// instrument since, which stays armed until it is disarmed (its take goes on a new track below it: placeTake()), so that
+// its switch and its strip's input line show it and it can be turned off.
+bool hasAudioArm (const ProjectContext&, TrackID);
 
 // A track's input, by its id, or empty for none; and the input chosen last on any track, which its list shows first.
 juce::String getTrackInput (const ProjectContext&, TrackID);

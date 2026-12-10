@@ -163,7 +163,9 @@ public:
     juce::File getExportFolder() const;
 
     // Asks whether to save unsaved changes first; with Auto Save on, a project with a file of its own saves them without
-    // asking, unless the save fails, which goes on to ask (askToSave). Calls back with false if the user cancelled.
+    // asking, unless the save fails, which goes on to ask (askToSave). Calls back with false if the user cancelled. Asked for
+    // while a close of the same project is under way (an open's waiting for the plug-ins' states, then a quit's), it joins
+    // that one: one question, whose answer each is told, in the order asked.
     void closeThen (std::function<void (bool closed)>);
 
     // As the program quits, once closeThen() said it may: the project closed, then what the versions of the projects that
@@ -175,8 +177,9 @@ public:
     // The computer's session ending (Windows shutting down, or the user signing out), or not after all (the user cancelled
     // the close it asked for): while it ends, a close or a save waits for no plug-in, one still to answer keeping the
     // settings it gave last, and those already waiting go on at once (a message later), so that closing asks its question
-    // before Windows ends Phazite (known bug 168). Whether a close waits for the plug-ins now, which then asks what closing
-    // asks.
+    // before Windows ends Phazite (known bug 168); the work that holds the window is cancelled first (cancelWork()), and
+    // what waited for it told, before the ending is set. Whether a close waits for the plug-ins now, which then asks what
+    // closing asks.
     void setSessionEnding (bool);
     bool isClosing() const { return state.isDoing (SessionState::Doing::closing, SessionState::Waiting::pluginStates); }
 
@@ -274,18 +277,21 @@ private:
     void openAsAskedAfterCrash (const juce::File&, const Ticket&, std::function<void (const Ticket&)> open);
     void createFirstProject(); // an empty one, as every new project starts
 
-    // Saves the project, asking where first if it is untitled, and calls back with whether it was saved.
+    // Saves the project, asking where first if it is untitled, and calls back with whether it was saved (not, if the
+    // question where it goes or its first save's copy is cancelled).
     void saveThen (std::function<void (bool saved)>);
     void chooseWhereToSave (const juce::File& suggested, std::function<void (const juce::File&)>);
     void moveUntitledTo (const juce::File& chosen, const Ticket&, std::function<void (bool saved)>);
 
     // Save As's copy of the project to the file chosen (Project::saveCopyAs()), its ticket waiting for the work, then what
-    // comes after it with what came of it, the new project's file and the ticket; never, if it is cancelled. And a first save's
-    // or Save As's copy kept while it runs, the window held with its progress (none, if it couldn't begin); and let go of,
-    // its hold first, Auto Save as the session has it again (a Save As holds it off meanwhile).
+    // comes after it with what came of it, the new project's file and the ticket; or, if it is cancelled (its window's
+    // Cancel, Escape, a quit), what comes after that, with the ticket. And a first save's or Save As's copy kept while it runs,
+    // the window held with its progress (none, if it couldn't begin), told if it is cancelled; and let go of, its hold first,
+    // Auto Save as the session has it again (a Save As holds it off meanwhile).
     void copyProjectTo (const juce::File& chosen, const Ticket&,
-                        std::function<void (const juce::Result&, const juce::File& newFile, const Ticket&)>);
-    void holdWhileCopying (std::unique_ptr<ProgressItem>, const juce::String& title);
+                        std::function<void (const juce::Result&, const juce::File& newFile, const Ticket&)>,
+                        std::function<void (const Ticket&)> cancelled);
+    void holdWhileCopying (std::unique_ptr<ProgressItem>, const juce::String& title, std::function<void()> cancelled);
     void letGoOfProjectCopy();
 
     // Recording stopped as Stop stops it, the take kept, and the takes waiting for a drag placed: before the project is
@@ -294,6 +300,11 @@ private:
 
     // Closing, from its start or again on the project open now (closeThen()), its ticket given at the step it is.
     void closeFrom (const Ticket&, std::function<void (bool closed)>);
+
+    // The close begun last, as it began, and what it calls back, each told its answer in the order asked: a close asked for
+    // while it is under way, for the same project, joins it (closeThen()).
+    SessionState::Watch closeUnderWay;
+    std::weak_ptr<std::vector<std::function<void (bool closed)>>> closers;
 
     // What closing asks when there are unsaved changes, after a save that failed if saveFailed says why; and Save As there,
     // a copy where the user chooses, which the project closes after.

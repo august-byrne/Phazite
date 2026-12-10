@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ExportPanel.h"
 #include "ProgressPanel.h"
+#include "model/base/RealPath.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -404,7 +405,7 @@ void ExportPanel::chooseFile()
                               [safeThis = juce::Component::SafePointer<ExportPanel> (this)] (const juce::FileChooser& c)
                               {
                                   if (safeThis != nullptr && c.getResult().isDirectory())
-                                      safeThis->setFolder (c.getResult().getChildFile (safeThis->folder.getFileName()));
+                                      safeThis->setFolder (getRealPath (c.getResult()).getChildFile (safeThis->folder.getFileName()));
                               });
         return;
     }
@@ -419,7 +420,7 @@ void ExportPanel::chooseFile()
                               if (safeThis == nullptr || c.getResult() == juce::File())
                                   return;
 
-                              safeThis->setFile (c.getResult());
+                              safeThis->setFile (getRealPath (c.getResult()));
 
                               // The file chooser has asked already.
                               if (safeThis->file.existsAsFile())

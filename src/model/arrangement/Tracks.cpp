@@ -1012,6 +1012,13 @@ bool hasSelectedFolders (const Selection& selection)
     return ! getSelectedFolders (selection).empty();
 }
 
+bool doSelectedFoldersHoldPlugins (const Selection& selection)
+{
+    const auto* song = selection.getSong();
+    const auto folders = getSelectedFolders (selection);
+    return song != nullptr && std::any_of (folders.begin(), folders.end(), [song] (TrackID folder) { return holdsPlugin (*song, folder); });
+}
+
 std::vector<TrackID> getSelectedTracksOrAll (const Selection& selection)
 {
     auto tracks = getSelectedTracks (selection);
@@ -1957,7 +1964,8 @@ void addTrackCommands (CommandRegistry& registry, Selection& selection)
                     .synonyms = phazite::splitSynonyms (words::commands::track::ungroup::synonyms),
                     .perform = withSong (selection, [&selection] (Song& song) { ungroupFolders (song, getSelectedFolders (selection)); }),
                     .isEnabled = [&selection] { return hasSelectedFolders (selection); },
-                    .undoTarget = undoTarget });
+                    .undoTarget = undoTarget,
+                    .readsPluginStates = [&selection] { return doSelectedFoldersHoldPlugins (selection); } });
 
     // Collapsing and pinning change the view, so they aren't undo steps.
     registry.add (

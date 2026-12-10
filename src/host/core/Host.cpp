@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Host.h"
+#include "devices/core/OutsideXml.h"
 
 #include <juce_events/juce_events.h>
 
@@ -204,7 +205,7 @@ messages::OpenInstance::Reply Host::openInstance (const messages::OpenInstance& 
     const auto refuse = [] (const juce::String& why) { return messages::OpenInstance::Reply { false, why, {} }; };
     juce::PluginDescription description;
 
-    if (const auto xml = juce::parseXML (asked.description); xml == nullptr || ! description.loadFromXml (*xml))
+    if (const auto xml = devices::parseOutsideXml (asked.description); xml == nullptr || ! description.loadFromXml (*xml))
         return refuse (words::refusals::descriptionCut);
 
     auto channel = isPlayable (asked.sampleRate) ? sandbox::BlockChannel::open (asked.channel.toStdString(), asked.limits) : nullptr;

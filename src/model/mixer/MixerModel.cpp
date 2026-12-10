@@ -177,6 +177,7 @@ DeviceSlot makeDeviceSlot (const ProjectContext& context, DeviceID id)
         return { .id = id };
 
     const auto* windows = getDeviceWindows (context);
+    const auto didntLoad = getPluginStatus (*song, id) == PluginInstances::Status::failedToLoad;
 
     return { .id = id,
              .name = getDeviceName (*song, id),
@@ -191,6 +192,8 @@ DeviceSlot makeDeviceSlot (const ProjectContext& context, DeviceID id)
              .frozen = isFrozenDevice (*song, id),
              .crashed = hasCrashed (*song, id),
              .loading = getPluginStatus (*song, id) == PluginInstances::Status::loading,
+             .didntLoad = didntLoad,
+             .whyNotLoaded = didntLoad ? getPluginError (*song, id) : juce::String(),
              .hasSidechain = hasSidechain (*song, id),
              .sidechain = describeHeard (*song, id) };
 }
@@ -389,7 +392,8 @@ bool DeviceSlot::operator== (const DeviceSlot& other) const noexcept
            && juce::exactlyEqual (latencySeconds, other.latencySeconds) && isContainer == other.isContainer
            && isInstrument == other.isInstrument && opensWindow == other.opensWindow && popsOut == other.popsOut
            && windowOpen == other.windowOpen && frozen == other.frozen && crashed == other.crashed && loading == other.loading
-           && hasSidechain == other.hasSidechain && sidechain == other.sidechain;
+           && didntLoad == other.didntLoad && whyNotLoaded == other.whyNotLoaded && hasSidechain == other.hasSidechain
+           && sidechain == other.sidechain;
 }
 
 std::optional<DeviceSlot> getInstrument (const ProjectContext& context, TrackID id)
@@ -524,11 +528,33 @@ void replaceEffect (ProjectContext& context, DeviceID id, const DeviceType& type
     removeDevice (*song, id);
 }
 
+void removeDeviceWithPluginStates (ProjectContext& context, DeviceID id)
+{
+    const auto* song = findSong (context);
+    context.withPluginStates (song != nullptr && holdsPluginWithin (*song, id),
+                              [&context, id] (bool go)
+                              {
+                                  if (go)
+                                      removeDevice (context, id);
+                              });
+}
+
+void replaceEffectWithPluginStates (ProjectContext& context, DeviceID id, const DeviceType& type)
+{
+    const auto* song = findSong (context);
+    context.withPluginStates (song != nullptr && holdsPluginWithin (*song, id),
+                              [&context, id, type] (bool go)
+                              {
+                                  if (go)
+                                      replaceEffect (context, id, type);
+                              });
+}
+
 void reloadDevice (ProjectContext& context, DeviceID id, std::function<void (std::optional<juce::String>)> then)
 {
     auto* song = findSong (context);
 
-    if (song == nullptr || ! hasCrashed (*song, id))
+    if (song == nullptr || ! needsReload (*song, id))
         return;
 
     reloadPlugin (*song, id,
@@ -596,6 +622,17 @@ void chooseInstrument (ProjectContext& context, TrackID id, const DeviceType& ty
 {
     if (auto* song = findSong (context); song != nullptr && canHoldInstrument (context, id))
         chooseInstrument (*song, id, type);
+}
+
+void chooseInstrumentWithPluginStates (ProjectContext& context, TrackID id, const DeviceType& type)
+{
+    const auto* song = findSong (context);
+    context.withPluginStates (song != nullptr && holdsPluginWithin (*song, getInstrument (*song, id)),
+                              [&context, id, type] (bool go)
+                              {
+                                  if (go)
+                                      chooseInstrument (context, id, type);
+                              });
 }
 
 void addEffect (ProjectContext& context, TrackID id, const DeviceType& type)

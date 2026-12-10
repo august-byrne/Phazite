@@ -3,6 +3,7 @@
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
 #include "model/base/Numbers.h"
+#include "model/base/RealPath.h"
 #include "model/devices/Sfz.h"
 #include "text/Text.h"
 #include "ui/input/LibraryDrag.h"
@@ -922,6 +923,6 @@ void SamplerInstrumentView::filesDropped (const juce::StringArray& files, int, i
     setDropping (Dropping::nothing);
 
     if (drop != nullptr && files.size() == 1)
-        drop (juce::File (files[0]));
+        drop (getRealPath (juce::File (files[0])));
 }
 } // namespace phazite::ui

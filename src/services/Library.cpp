@@ -2,6 +2,8 @@
 #include "Library.h"
 #include "devices/core/Clock.h"
 #include "model/base/Json.h"
+#include "model/base/RealPath.h"
+#include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/engine/AppInfo.h"
@@ -1189,22 +1191,23 @@ namespace
     // A folder the walk meets, by the pair the file system knows it by (WalkedFolder), given the folder it is in (none for a
     // root). JUCE gives a file's identifier with links followed, but no volume to go with it on any system but Windows
     // (File::getVolumeSerialNumber() is 0 on POSIX systems), and on Windows the volume of the path's drive, not of where a
-    // link leads: on Windows a link takes the volume of its target, as JUCE resolves it, and a folder that isn't one its
-    // parent's; elsewhere every folder takes the device stat() gives, which follows links as the identifier does. JUCE
-    // workaround W67 (docs/juce-workarounds.md).
+    // link leads: on Windows a link takes the volume of its target, and a folder that isn't one its parent's; elsewhere every
+    // folder takes the device stat() gives, which follows links as the identifier does. JUCE workaround W67
+    // (docs/juce-workarounds.md). A root and a link are known by their real path (getRealPath(): the folder itself where the
+    // file system can't answer, as for a folder that can't be opened just then), never by File::getLinkedTarget(), which reads
+    // such a folder on Windows as a shortcut file through COM, which the walk's thread hasn't started.
     WalkedFolder describeWalkedFolder (const juce::File& folder, const WalkedFolder* parent)
     {
         WalkedFolder walked;
         walked.id = folder.getFileIdentifier();
         const auto isLink = parent == nullptr || folder.isSymbolicLink();
-        walked.path = isLink ? folder.getLinkedTarget() : parent->path.getChildFile (folder.getFileName());
+        walked.path = isLink ? getRealPath (folder) : parent->path.getChildFile (folder.getFileName());
 
 #if JUCE_WINDOWS
         if (! isLink)
             walked.volume = parent->volume;
         else if (const auto serial = walked.path.getVolumeSerialNumber(); serial != 0 && (parent == nullptr || walked.path != folder))
-            walked.volume =
-                static_cast<juce::uint64> (static_cast<juce::uint32> (serial)); // else unknown, as where JUCE can't resolve a link
+            walked.volume = static_cast<juce::uint64> (static_cast<juce::uint32> (serial)); // else unknown, as where a link isn't resolved
 #else
         struct stat info {};
 
@@ -2391,7 +2394,11 @@ Library::KeptIndex Library::writeKeptIndex (const LibraryIndex& index)
         out.write (bytes, count);
     };
 
-    const auto writeText = [&writeBytes] (const juce::String& text) { writeBytes (text.toRawUTF8(), text.getNumBytesAsUTF8()); };
+    const auto writeText = [&writeBytes] (const juce::String& text)
+    {
+        const auto bytes = getBytes (text);
+        writeBytes (bytes.data(), bytes.size());
+    };
     const auto placeOf = [&index] (const juce::File& root) { return (size_t) index.rootsGiven.indexOf (root); };
 
     out.write (keptTag, sizeof (keptTag));

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The browser's model: sounds by folder and by search, tags from names, favorites and recent items, and previews.
+#include "HeldFile.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/base/WholeFile.h"
@@ -202,6 +203,34 @@ TEST_CASE ("The library's index stops at a link back into a linked folder, writt
     found.sort (true);
     CHECK (found == juce::StringArray ("Kick", "Snare"));
     CHECK_FALSE (library.isIndexFull());
+}
+
+TEST_CASE ("A root the walk can't open just then, or one that isn't there, is walked past without an assertion")
+{
+    // Known bug 279: where Windows wouldn't open a root folder (a pack's folder as its install or its Remove moved it), JUCE
+    // read it as a shortcut file through COM, which the walk's thread hadn't started, and asserted. Here a root held open by
+    // another, as Windows lets one hold it, and a root that isn't there; and another root after them, which the walk reaches.
+    TemporaryFolder temp;
+    const auto held = temp.folder.getChildFile ("Held"), gone = temp.folder.getChildFile ("Gone"), more = temp.folder.getChildFile ("More");
+    writeSound (held.getChildFile ("Kick.wav"), 0.1);
+    writeSound (more.getChildFile ("Snare.wav"), 0.1);
+    const phazite::test::HeldFile holding (held);
+
+    if (! holding.works())
+        MESSAGE ("A folder can't be held here (a user above permissions): only the root that isn't there is walked");
+
+    phazite::Settings settings;
+    settings.set (phazite::Settings::browserFolders,
+                  juce::StringArray { held.getFullPathName(), gone.getFullPathName(), more.getFullPathName() });
+    phazite::Library library (phazite::test::getEngineContext(), settings, {});
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    juce::StringArray found;
+
+    for (const auto& item : *library.getIndex())
+        found.add (item.name);
+
+    CHECK (found.contains ("Snare"));
+    CHECK (found.contains ("Kick") == ! holding.works());
 }
 
 namespace

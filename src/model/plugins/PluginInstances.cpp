@@ -56,6 +56,24 @@ namespace
         const auto identity = findIdentity (song, id);
         return identity.has_value() ? identity->name : juce::String();
     }
+
+    // Why a plug-in has no instance, by why its load ended without it (PluginHost::Opened::Failure): not installed here,
+    // crashed as it loaded, or another reason, which a reload tries again.
+    PluginInstances::Status getUnloaded (PluginHost::Opened::Failure failure)
+    {
+        switch (failure)
+        {
+            case PluginHost::Opened::Failure::notInstalled:
+                return PluginInstances::Status::missing;
+            case PluginHost::Opened::Failure::crashedLoading:
+                return PluginInstances::Status::crashedWhileLoading;
+            case PluginHost::Opened::Failure::none:
+            case PluginHost::Opened::Failure::other:
+                break;
+        }
+
+        return PluginInstances::Status::failedToLoad;
+    }
 } // namespace
 
 // A plug-in opening in the background: what its job made, once done, which the message thread makes an instance of; and the
@@ -239,11 +257,13 @@ PluginInstances::Entry* PluginInstances::open (DeviceID id, const PluginIdentity
         return &entry;
     }
 
-    std::unique_ptr<SandboxedInstance> made = host.createInstance (*known, stored, program, sampleRate, openBlockSize, entry.error);
+    auto opened = host.open (*known, stored, program, sampleRate, openBlockSize);
+    std::unique_ptr<SandboxedInstance> made = host.makeInstance (opened);
+    entry.error = opened.error;
 
     if (made == nullptr)
     {
-        entry.unloaded = host.hasCrashedWhileLoading (*known) ? Status::crashedWhileLoading : Status::missing;
+        entry.unloaded = getUnloaded (opened.failure);
         tellReloaded (then, false, entry.error);
         return &entry;
     }
@@ -317,7 +337,7 @@ void PluginInstances::finishOpening (DeviceID id, Entry& entry)
     if (made == nullptr)
     {
         entry.error = opening->opened.error;
-        entry.unloaded = host.hasCrashedWhileLoading (opening->opened.description) ? Status::crashedWhileLoading : Status::missing;
+        entry.unloaded = getUnloaded (opening->opened.failure);
         tellReloaded (then, false, entry.error);
         return;
     }
@@ -721,7 +741,8 @@ bool PluginInstances::reload (DeviceID id, Reloaded then)
     const auto identity = findIdentity (song, id);
     const auto status = getStatus (id);
 
-    if (! identity.has_value() || ! status.has_value() || (*status != Status::crashed && *status != Status::crashedWhileLoading))
+    if (! identity.has_value() || ! status.has_value()
+        || (*status != Status::crashed && *status != Status::crashedWhileLoading && *status != Status::failedToLoad))
         return false;
 
     // One whose helper went opens in a new one, the same instance, from the state it last had: its own, the user's latest
@@ -834,7 +855,8 @@ void PluginInstances::store (const std::vector<DeviceID>& ids)
     // rest, and asks again one that didn't), are asked at once, their answers written into the same
     // elements as they come (outside the undo history, as this is: a device taken away gets its answer where an undo
     // brings it back from). One that doesn't answer keeps the state it gave last. One whose answer to an earlier ask (a
-    // save's) is still to come has that answer written.
+    // save's, or one asked unasked) is still to come is asked again once that answer is in, if it changed since that ask,
+    // and has the later answer written (takeAnswers()).
     for (const auto id : ids)
     {
         if (const auto found = entries.find (id); found != entries.end() && found->second.instance != nullptr)
@@ -851,8 +873,11 @@ void PluginInstances::store (const std::vector<DeviceID>& ids)
 
             // Asked: which device of the ID it is for, by the store's state entry as it holds it now.
             if (instance.isAskingState())
-                answering.push_back (
-                    { .id = id, .identity = identity, .stateAsked = getPluginStateBytes (song, id), .instance = found->second.instance });
+                answering.push_back ({ .id = id,
+                                       .identity = identity,
+                                       .stateAsked = getPluginStateBytes (song, id),
+                                       .instance = found->second.instance,
+                                       .changes = instance.countStateChanges() });
         }
     }
 
@@ -881,6 +906,20 @@ void PluginInstances::takeAnswers()
         {
             answering.push_back (std::move (waiting));
             continue;
+        }
+
+        // An answer to an ask from before the changes the store counted is older than the plug-in's state as it was stored: it
+        // is asked again, at its present count, and that answer is the one written. One whose helper has gone, or that didn't
+        // answer in time (then counted as given: hasGivenStateSince()), keeps what it gave last.
+        if (! waiting.instance->hasGivenStateSince (waiting.changes))
+        {
+            waiting.instance->askState (SandboxedInstance::Ask::all);
+
+            if (waiting.instance->isAskingState())
+            {
+                answering.push_back (std::move (waiting));
+                continue;
+            }
         }
 
         // An answer is written, by the device's ID, only for the device it was asked for: while the store's state entry of the
@@ -1166,6 +1205,11 @@ bool hasCrashed (const Song& song, DeviceID id)
 {
     const auto status = getPluginStatus (song, id);
     return status == PluginInstances::Status::crashed || status == PluginInstances::Status::crashedWhileLoading;
+}
+
+bool needsReload (const Song& song, DeviceID id)
+{
+    return hasCrashed (song, id) || getPluginStatus (song, id) == PluginInstances::Status::failedToLoad;
 }
 
 std::optional<PluginInstances::Status> getPluginStatus (const Song& song, DeviceID id)

@@ -117,6 +117,12 @@
       "title": "{{device}}, crashed",
       "tooltip": "Crashed (or stopped answering, and was ended): it plays nothing, and an effect lets its sound through. Click to reload it as it was; right-click for its other actions"
     },
+    "didntLoad_note": "A plug-in whose load ended without it for another reason than a crash or its not being installed (Phazite's plug-in host didn't start, it took too long to load): its name button's text, its title and its tooltip. {{device}} is the device's name; {{why}} says why, as a sentence (\"The plug-in took too long to load.\").",
+    "didntLoad": {
+      "name": "{{device}} - Didn't Load",
+      "title": "{{device}}, didn't load",
+      "tooltip": "Didn't load: {{why}} It plays nothing, and an effect lets its sound through. Click to load it again; right-click for its other actions"
+    },
     "loading_note": "A plug-in still loading: its name button's text and its title. {{device}} is the device's name.",
     "loading": {
       "name": "{{device}} - Loading",

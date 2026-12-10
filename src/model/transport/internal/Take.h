@@ -34,6 +34,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <tuple>
@@ -85,7 +86,8 @@ public:
     // One that goes on from another after a jump: where the one before ended, and what it let go of there (the pedal held,
     // the bend away from its middle, the pressure) as it is placed (at once, or after a drag), which this one takes back as
     // it is placed if it carries it on from where that one ended (a jump that lands where the take before ended: known bug
-    // 175), as nothing lets go between the parts of one take.
+    // 175), as nothing lets go between the parts of one take. And the tracks the one before's audio went on where its armed
+    // tracks could no longer hold it, which this one's goes on too (placeTake()).
     void followOn (const Take& before);
 
     // Whether a write of one of its files failed (a full drive), after which nothing more is written into any of them: the
@@ -300,6 +302,11 @@ private:
     // first). What it names that was moved or deleted in between matches nothing then, and is left as it is.
     std::shared_ptr<std::optional<Seam>> seamAtEnd = std::make_shared<std::optional<Seam>>();
     std::shared_ptr<const std::optional<Seam>> seamBefore;
+
+    // The track a take of each armed track went on where that track could no longer hold audio (placeTake(): a new one
+    // below it), shared with the takes that go on from this one after a jump (followOn()), so that a recording's takes of
+    // one track all go on the one track made for them.
+    std::shared_ptr<std::map<TrackID, TrackID>> madeTracks = std::make_shared<std::map<TrackID, TrackID>>();
 
     void placeNotes (const std::vector<PlayedNotes>&);
     void close (bool keep);

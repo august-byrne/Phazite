@@ -88,6 +88,20 @@ public:
         // Where it was set to another program than it opened on, then given its state again: how long the state was given
         // to be set in, what the program left of the setting's time (0 once the program took it all); -1 where it wasn't.
         int stateMilliseconds = -1;
+
+        // Why it didn't open, kept where the reason was found, beside its words (error): its file isn't on this computer
+        // any more (scanned before, removed since); it crashed its helper as it loaded, now or before; or any other reason
+        // (its helper didn't start or stopped as it started, it took too long, its helper refused it, it wasn't wanted any
+        // more, Phazite is closing). None for one that opened.
+        enum class Failure
+        {
+            none,
+            notInstalled,
+            crashedLoading,
+            other
+        };
+
+        Failure failure = Failure::none;
     };
 
     Opened open (const juce::PluginDescription&, const juce::MemoryBlock& state, int program, double sampleRate, int blockSize,
@@ -170,7 +184,8 @@ private:
     void runJobs (const juce::String& helperKey, const BackgroundJobs::ShouldStop&); // a helper's, as they come
     void keepOffAfterCrash (const juce::PluginDescription&, juce::String& error);    // a plug-in that crashed as it loaded
     std::unique_ptr<sandbox::RemoteInstance> open (Running&, const juce::PluginDescription&, const juce::MemoryBlock& state,
-                                                   double sampleRate, const sandbox::BlockChannel::Limits&, juce::String& error);
+                                                   double sampleRate, const sandbox::BlockChannel::Limits&, juce::String& error,
+                                                   sandbox::RemoteInstance::Unopened& why);
     void track (Running&, std::int64_t id, SandboxedInstance&); // told of the helper's notices and its loss
     void changeListenerCallback (juce::ChangeBroadcaster*) override { sendChangeMessage(); }
 };

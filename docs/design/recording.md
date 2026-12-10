@@ -50,10 +50,12 @@ strip. It is one switch shown in both places. Folders and returns have none.
   another track. A MIDI keyboard unplugged or switched off ends the notes it held there, and lets its sustain pedal go
   (each note's end recorded where it went); what the other keyboards and the computer keyboard hold plays on: a note
   that another holds too sounds until that one lets go of it, and a pedal another keyboard still holds down stays down.
-- **A track without an instrument records an audio input.** A click arms or disarms that track alone. On a track
-  with no input yet, the click opens the input list instead, and choosing an input arms the track. A right-click
-  offers the inputs, when the input is heard, and **Arm Only This Track**. **Arm Track** (`track.arm`) arms the
-  selected tracks.
+- **A track without an instrument or notes records an audio input** (audio and notes don't share a track). A click
+  arms or disarms that track alone. On a track with no input yet, the click opens the input list instead, and choosing
+  an input arms the track. A right-click offers the inputs, when the input is heard, and **Arm Only This Track**.
+  **Arm Track** (`track.arm`) arms the selected tracks. A track armed and then given notes or an instrument stays
+  armed, its switch lit and its strip saying "Armed: In 1", until a click or Arm Track disarms it (which arms no track
+  that can't record audio); its take goes on a new track right below it (Record, below).
 - Arming is not saved and is not an undo step. A project opens with nothing armed, so that a microphone that is
   heard can't feed back as it opens.
 
@@ -76,6 +78,10 @@ what feeds the channel.
 
 - **Record** (`transport.record`, R) records what is played on MIDI onto the track live MIDI plays, and the inputs
   of the armed tracks, all as one undo step, "Record".
+- A track given notes or an instrument while it records audio (a pasted clip, a click of the pencil) can no longer hold
+  audio, as audio and notes don't share a track: its notes stay, and its take goes on a new track right below it, named
+  `<name> (audio)`, in the colour it shows, playing where it plays, in the same step, every clip of the take (a loop's,
+  a punch's) together, and the takes after a jump in the same recording on that track too.
 - It starts from where playback starts, after the count-in when that is on, or from where the song is if it plays
   already.
 - Its tooltip names what it records onto: "Record onto Lead (MIDI) and Vocals (In 1)".

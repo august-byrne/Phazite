@@ -14,6 +14,7 @@
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/arrangement/internal/Clips.h"
+#include "model/base/RealPath.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/SamplerSound.h"
@@ -1008,16 +1009,17 @@ TEST_CASE ("An SFZ file put straight into the Audio folder shields the recording
 
 namespace
 {
-// A project opened again from its file as another path spells it (through a link, by its short name; as a mapped drive or a
-// symbolic link to the home folder would): what Clean Up lists is spelt so, and an instrument's recordings, found by its
-// load's rule (where its links lead, by long names), are compared in that spelling. Its SFZ files straight in Audio, and in
-// a folder of Audio's, naming one recording.
+// A project opened again from its file as another path spells it (through a link, by its short name; as a symbolic link to
+// the home folder would): it opens where the file system spells it (model/base/RealPath.h), as an instrument's recordings
+// are found by its load's rule (where its links lead, by long names), so that Clean Up compares them in one spelling. Its
+// SFZ files straight in Audio, and in a folder of Audio's, naming one recording.
 void checkSpeltOtherwise (TestSong& s, const juce::File& sameFile)
 {
     s.reopenFrom (sameFile);
     REQUIRE (waitForVersionHistory (s.context));
     const auto audio = s.getProject().getAudioFolder();
-    REQUIRE (audio.isAChildOf (sameFile.getParentDirectory()));
+    REQUIRE (s.getProject().getFile() == phazite::getRealPath (sameFile));
+    REQUIRE (audio.isAChildOf (phazite::getRealPath (sameFile).getParentDirectory()));
     writeSound (audio.getChildFile ("Samples/C4.wav"), 0.2);
     REQUIRE (audio.getChildFile ("Grand.sfz").replaceWithText ("<region> sample=Samples/C4.wav\n"));
     REQUIRE (audio.getChildFile ("Kit").createDirectory());
@@ -1075,3 +1077,51 @@ TEST_CASE ("An SFZ file straight in the Audio folder of a project opened by its 
     checkSpeltOtherwise (s, shortFile);
 }
 #endif
+
+TEST_CASE ("Clean Up neither offers nor walks a link inside the Audio folder, where a sound the song plays shows under another name")
+{
+    // Known bug 272: the Audio folder was listed through the links in it, while what the song plays is known by one path, so
+    // a sound the song plays was offered under the link's name, and deleting it deleted the sound in use. Audio/Link, a
+    // junction (a symbolic link elsewhere), leads to Audio/Samples, which holds a sound a clip plays.
+    TestSong s;
+    const auto samples = s.getProject().getAudioFolder().getChildFile ("Samples");
+    const auto sound = writeSound (samples.getChildFile ("C4.wav"), 0.5);
+    s.addAudioClip (s.firstTrack, sound, 0.0);
+    REQUIRE (getNames (lookForUnused (s.context)).isEmpty()); // played where it is
+
+    if (! linkFolder (s.getProject().getAudioFolder().getChildFile ("Link"), samples))
+    {
+        MESSAGE ("Skipped: no link could be made to another folder here.");
+        return;
+    }
+
+    REQUIRE (s.getProject().getAudioFolder().getChildFile ("Link/C4.wav").existsAsFile());
+    CHECK (getNames (lookForUnused (s.context)).isEmpty());
+    CHECK (sound.existsAsFile());
+}
+
+TEST_CASE ("Clean Up never offers a sound the song plays through a link inside the Audio folder, found where the link leads")
+{
+    // Known bug 272, the other way: a clip names its file through Audio/Link, a junction (a symbolic link elsewhere) to
+    // Audio/Samples, which the look walks, finding the same file there under its real path. The two paths are compared as
+    // the file each leads to.
+    TestSong s;
+    const auto samples = s.getProject().getAudioFolder().getChildFile ("Samples");
+    const auto sound = writeSound (samples.getChildFile ("C4.wav"), 0.5);
+    const auto unused = writeSound (samples.getChildFile ("D4.wav"), 0.5);
+
+    if (! linkFolder (s.getProject().getAudioFolder().getChildFile ("Link"), samples))
+    {
+        MESSAGE ("Skipped: no link could be made to another folder here.");
+        return;
+    }
+
+    const auto throughLink = s.getProject().getAudioFolder().getChildFile ("Link/C4.wav");
+    REQUIRE (throughLink.existsAsFile());
+    s.addAudioClip (s.firstTrack, throughLink, 0.0);
+    REQUIRE (phazite::findAudioFilePaths (*phazite::findSong (s.context)).joinIntoString ("|").contains ("Link"));
+
+    CHECK (getNames (lookForUnused (s.context)) == juce::StringArray ("Audio/Samples/D4.wav"));
+    CHECK (sound.existsAsFile());
+    CHECK (unused.existsAsFile());
+}

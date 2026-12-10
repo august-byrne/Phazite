@@ -2,6 +2,7 @@
 #include "ProjectView.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/SongSelection.h"
+#include "model/base/RealPath.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/Sfz.h"
 #include "model/project/UnusedAudio.h"
@@ -92,12 +93,20 @@ namespace
         area.removeFromRight (Space::xs);
     }
 
+    // Whether a plug-in plays nothing until it is reloaded, which its row's arrow does: one that crashed, or didn't load.
+    bool needsReload (PluginState state)
+    {
+        return state == PluginState::crashed || state == PluginState::didntLoad;
+    }
+
     juce::String describeState (PluginState state)
     {
         switch (state)
         {
             case PluginState::crashed:
                 return words::projectView::states::crashed;
+            case PluginState::didntLoad:
+                return words::projectView::states::didntLoad;
             case PluginState::missing:
                 return words::projectView::states::missing;
             case PluginState::off:
@@ -116,15 +125,17 @@ namespace
         namespace states = words::projectView::states;
         juce::StringArray problems;
 
-        for (const auto state : { PluginState::crashed, PluginState::missing, PluginState::off, PluginState::loading })
+        for (const auto state :
+             { PluginState::crashed, PluginState::didntLoad, PluginState::missing, PluginState::off, PluginState::loading })
             if (const auto count = std::count_if (plugins.begin(), plugins.end(), [state] (const auto& p) { return p.state == state; });
                 count > 0)
             {
                 const auto n = (int) count;
-                const juce::String said (state == PluginState::crashed   ? juce::String (states::crashedCount (n))
-                                         : state == PluginState::missing ? juce::String (states::missingCount (n))
-                                         : state == PluginState::off     ? juce::String (states::offCount (n))
-                                                                         : juce::String (states::loadingCount (n)));
+                const juce::String said (state == PluginState::crashed     ? juce::String (states::crashedCount (n))
+                                         : state == PluginState::didntLoad ? juce::String (states::didntLoadCount (n))
+                                         : state == PluginState::missing   ? juce::String (states::missingCount (n))
+                                         : state == PluginState::off       ? juce::String (states::offCount (n))
+                                                                           : juce::String (states::loadingCount (n)));
                 problems.add (said);
             }
 
@@ -283,7 +294,7 @@ public:
         auto& icon = plugin.isInstrument ? view.instrumentIcon : view.effectIcon;
         icon.draw (g, takeIcon (area).toFloat().withSizeKeepingCentre (History::rowIconSize, History::rowIconSize), p.textMuted);
 
-        if (plugin.state == PluginState::crashed)
+        if (needsReload (plugin.state))
         {
             const auto action = takeActionColumn (area);
 
@@ -297,7 +308,7 @@ public:
 
         if (plugin.state != PluginState::playing)
             drawWord (g, area, describeState (plugin.state),
-                      plugin.state == PluginState::crashed   ? p.danger
+                      needsReload (plugin.state)             ? p.danger
                       : plugin.state == PluginState::missing ? p.warning
                                                              : p.textMuted);
 
@@ -335,6 +346,8 @@ public:
         {
             case PluginState::crashed:
                 return says::crashedTip (who);
+            case PluginState::didntLoad:
+                return says::didntLoadTip (who, plugin.why);
             case PluginState::missing:
                 return says::missingTip (who, getCommandName (view.commands, "options.scanPlugins"));
             case PluginState::off:
@@ -715,13 +728,13 @@ void ProjectView::locate (int row)
                           [put] (const juce::FileChooser& chosen)
                           {
                               if (chosen.getResult() != juce::File())
-                                  put (chosen.getResult());
+                                  put (getRealPath (chosen.getResult()));
                           });
 }
 
 void ProjectView::reload (int row)
 {
-    if (juce::isPositiveAndBelow (row, (int) plugins.size()) && plugins[(size_t) row].state == PluginState::crashed)
+    if (juce::isPositiveAndBelow (row, (int) plugins.size()) && needsReload (plugins[(size_t) row].state))
     {
         ui::reloadDevice (context, plugins[(size_t) row].device, pluginList);
         read (false);
@@ -837,7 +850,7 @@ juce::Rectangle<int> ProjectView::getLocatePosition (int row) const
 
 juce::Rectangle<int> ProjectView::getReloadPosition (int row) const
 {
-    if (! juce::isPositiveAndBelow (row, (int) plugins.size()) || plugins[(size_t) row].state != PluginState::crashed
+    if (! juce::isPositiveAndBelow (row, (int) plugins.size()) || ! needsReload (plugins[(size_t) row].state)
         || ! showsAction (pluginList, *pluginHover, row))
         return {};
 

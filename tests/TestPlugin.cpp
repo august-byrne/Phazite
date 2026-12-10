@@ -47,7 +47,11 @@ TestPlugin::TestPlugin()
 
 TestPlugin::~TestPlugin()
 {
+    // The list's change, and the plug-in host's that passes it on to the projects' views, delivered now: left waiting, a later
+    // test's views would hear it as a change of their own song's devices.
     getKnownPlugins().removeType (describe (version));
+    getKnownPlugins().dispatchPendingMessages();
+    getPluginHost (getEngineContext()).dispatchPendingMessages();
 }
 
 void TestPlugin::setVersion (int newVersion)

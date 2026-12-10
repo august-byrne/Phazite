@@ -855,14 +855,31 @@ namespace
         return target;
     }
 
+    // The project's own sound a preset made from its song names whole (DeviceFiles.h: getPresetSoundPath()): the file of a
+    // full path within the project's folder, walked from there as a path the song holds within it is (WholeFile.h:
+    // readSongPath()), where it is audio and there; none for any other. A project on a network share names its sounds so
+    // too, which a path from anyone else (getWhySoundNotTaken()) may not.
+    juce::File findProjectSound (const juce::String& path, const juce::File& projectFolder)
+    {
+        const auto start = projectFolder.getFullPathName();
+
+        if (projectFolder == juce::File() || start.isEmpty() || path.length() <= start.length() + 1 || ! path.startsWith (start)
+            || (path[start.length()] != '\\' && path[start.length()] != '/'))
+            return {};
+
+        const auto file = readSongPath (path.substring (start.length() + 1), projectFolder);
+        return file != juce::File() && getFileKind (file) == FileKind::audio && file.existsAsFile() ? file : juce::File();
+    }
+
     // A preset made by makeDevicePreset() or makeTrackPreset() as its file keeps it: its sounds copied beside it and named
     // from there, those that can't be taken left out; and a plug-in installed for the user alone (its file under their home
     // folder) named by its file's name, which finds it as its ID, maker and name do (findKnownPlugin()). Returns the names
     // of the sounds it should have taken and couldn't copy (a full disk, a file where the folder goes, a source that can't be
     // read), adds the files it copied to made, and every file of its folder of sounds it names, copied or there already, to
-    // named; and the sounds it can't take, each by its file's name and why (getWhySoundNotTaken()), to notTaken.
-    juce::StringArray prepareForFile (const juce::var& preset, const juce::File& presetFile, juce::Array<juce::File>& made,
-                                      juce::Array<juce::File>& named, juce::StringArray& notTaken)
+    // named; and the sounds it can't take, each by its file's name and why (getWhySoundNotTaken()), to notTaken. The song's
+    // project's own sounds are taken wherever the project is (findProjectSound()).
+    juce::StringArray prepareForFile (const juce::var& preset, const juce::File& presetFile, const juce::File& projectFolder,
+                                      juce::Array<juce::File>& made, juce::Array<juce::File>& named, juce::StringArray& notTaken)
     {
         juce::StringArray notCopied;
         const auto folder = getSoundsFolder (presetFile);
@@ -899,10 +916,11 @@ namespace
                 for (const auto& name : getSoundFileNames (*sounds))
                 {
                     const auto path = sounds->getProperty (name).toString();
+                    const auto own = findProjectSound (path, projectFolder);
 
                     // One it can't take is left out, and told (notTaken); a file of its name in its folder of sounds, which may be
                     // the last copy of it (its project's gone), counts as named, so that a save over itself keeps it.
-                    if (const auto why = getWhySoundNotTaken (path); why.isNotEmpty())
+                    if (const auto why = own == juce::File() ? getWhySoundNotTaken (path) : juce::String(); why.isNotEmpty())
                     {
                         const auto fileName = path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
 
@@ -916,7 +934,7 @@ namespace
                         continue;
                     }
 
-                    const auto sound = findSoundFileToTake (path);
+                    const auto sound = own != juce::File() ? own : findSoundFileToTake (path);
 
                     if (const auto copied = copyBeside (sound, folder, made); copied != juce::File())
                     {
@@ -946,7 +964,9 @@ namespace
         const auto savedOver = file.existsAsFile();
         juce::Array<juce::File> made, named;
         juce::StringArray notTaken;
-        const auto notCopied = prepareForFile (preset, file, made, named, notTaken);
+        const auto* song = findSong (context);
+        const auto projectFolder = song != nullptr && song->getFile() != juce::File() ? song->getFile().getParentDirectory() : juce::File();
+        const auto notCopied = prepareForFile (preset, file, projectFolder, made, named, notTaken);
 
         if (notCopied.isEmpty() && writePreset (preset, file))
         {
@@ -1006,8 +1026,11 @@ namespace
                        {
                            if (auto* sounds = object.getProperty (keys::sounds).getDynamicObject())
                            {
-                               // A sampler's instrument, from the preset's folder or whole as prepareForFile() named it.
-                               if (const auto path = sounds->getProperty (schema::samplerInstrument).toString(); path.isNotEmpty())
+                               // A sampler's instrument, from the preset's folder or whole as prepareForFile() named it; one in a
+                               // pack keeps its pack's form, which the device reads from this computer's packs (DeviceFiles.h:
+                               // nameInstrumentIn()), as a full path a packs' folder on a network share would make one no song takes.
+                               if (const auto path = sounds->getProperty (schema::samplerInstrument).toString();
+                                   path.isNotEmpty() && ! (isPackInstrumentPath (path) && path.endsWithIgnoreCase (".sfz")))
                                {
                                    if (const auto file = readInstrumentPath (path, folder); file != juce::File())
                                        sounds->setProperty (schema::samplerInstrument, file.getFullPathName());
@@ -1340,7 +1363,7 @@ bool writePreset (const juce::var& preset, const juce::File& file)
 
     // Whole or not at all, as the project file: a preset that couldn't be written isn't said to be saved.
     const auto text = (juce::JSON::toString (preset, false) + "\n").replace ("\r\n", "\n");
-    return writeWholeFile (file, text.toRawUTF8(), text.getNumBytesAsUTF8()).wasOk();
+    return writeWholeFile (file, getBytes (text).data(), getBytes (text).size()).wasOk();
 }
 
 MadeDevices makeDeviceFromPreset (Song& song, const PluginHost& host, const juce::var& preset, juce::StringArray* leftOut)
@@ -1587,7 +1610,7 @@ std::optional<PresetInfo> readPresetInfo (const juce::File& file)
     if (! isPresetFile (file))
         return {};
 
-    // As written: a pack's instrument by its pack's form, which readPreset() makes a path on this computer.
+    // As written: a pack's instrument by its pack's form, as readPreset() keeps it too.
     const auto preset = parseJson (file);
     const auto kind = findKind (preset[keys::kind].toString());
 

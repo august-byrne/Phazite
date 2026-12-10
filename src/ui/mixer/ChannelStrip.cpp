@@ -293,7 +293,7 @@ juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel)
     // A track that records audio says from what, while it is armed; then a track others play into, which (Schema.h:
     // trackOutput); then a track that records audio, from what; the track live MIDI plays, that it is fed MIDI.
     const auto input = getTrackInput (context, track);
-    const auto recordsAudio = input.isNotEmpty() && canRecordAudio (context, track);
+    const auto recordsAudio = input.isNotEmpty() && hasAudioArm (context, track);
 
     if (recordsAudio && isArmed (context, track))
         return words::channelStrip::input::armed (phazite::describeInput (input));

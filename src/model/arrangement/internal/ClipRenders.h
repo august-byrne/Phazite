@@ -34,29 +34,54 @@ namespace phazite
 bool renderClipAudio (const juce::File& source, const stretch::Settings&, const juce::File& render,
                       const std::function<bool()>& shouldStop = {}, std::atomic<juce::int64>* framesWritten = nullptr);
 
-// A clip's render that isn't there yet, with what it is made from, and how many frames its source has (as the song's record
-// of files says: getAudioFileInfo()).
+// A render a project's background threads are making (ClipRenders, below), as its job, its keeper and whoever waits for it
+// share it: the switch that stops it; its frames, written and all (0 until its job has read its source's length); whether
+// its job has begun and ended; and what tells of its end.
+struct ClipRenderUnderWay
+{
+    std::atomic<bool> stopped { false }, begun { false }, ended { false };
+    std::atomic<juce::int64> written { 0 }, length { 0 };
+    juce::WaitableEvent endedEvent { true };
+
+    static_assert (std::atomic<juce::int64>::is_always_lock_free);
+};
+
+// A clip's render that isn't there yet, with what it is made from, how many frames its source has (as the song's record of
+// files says: getAudioFileInfo()), and the background threads' making of it, where a project's are making it as it is
+// found (none where they aren't, or once they let it go).
 struct ClipRenderToMake
 {
     juce::File render, source;
     stretch::Settings settings;
     juce::int64 sourceLength = 0;
+    std::weak_ptr<const ClipRenderUnderWay> underWay {};
 };
 
 // The clips' renders that aren't there yet, each once, read from the song on the message thread: their sources asked about
 // now, as the player made next asks about each file it doesn't know yet (getRenderFile()), so that each is named as that
-// player will name it (a source written again within the second, under another).
+// player will name it (a source written again within the second, under another); each with the song's ClipRenders' making
+// of it, where they are making it.
 std::vector<ClipRenderToMake> findMissingClipRenders (const Song&);
 
 // Makes them, on the calling thread (any but the audio thread: nothing of the song is read), one after another, until
 // shouldStop (asked between the stretcher's blocks) says stop, telling how far it has come, from 0 to 1 by their frames, as
-// it asks. Returns those it made, or that someone else made meanwhile.
+// it asks. One the song's background threads had begun as it was found, and still make, is theirs: waited for, as far as it
+// comes told and shouldStop asked as it goes, rather than made a second time beside it (known bug 223). Returns those it
+// made, or that someone else made meanwhile.
 juce::Array<juce::File> makeClipRenders (const std::vector<ClipRenderToMake>&, const std::function<bool()>& shouldStop = {},
                                          const std::function<void (double)>& progress = {});
 
 // For the tests: what is called on the thread that makes them (makeClipRenders(), and a project's ClipRenders' jobs, below)
 // each time the stretcher asks whether to stop, with what says whether to; none if not set. Set while none are made.
 void setClipRenderStopSeam (std::function<void (const std::function<bool()>& shouldStop)>);
+
+// For the tests: what is called on the thread that makes a render as what it made is about to take the render's place, with
+// the render; none if not set. Set while none are made.
+void setClipRenderPlaceSeam (std::function<void (const juce::File& render)>);
+
+// How many renders makeClipRenders() has begun to wait for a project's background threads to make (ClipRenders, below)
+// since the program started, rather than make them again: for the tests.
+int countClipRenderWaits();
 
 // Has renders newly made played: Phazite's engine plays them from its next plan. Message thread.
 void announceClipRenders (const Song&, const juce::Array<juce::File>& made);
@@ -143,16 +168,14 @@ public:
     // How far one render has come, from 0 to 1, while it is being made or waits its turn; nothing otherwise.
     std::optional<double> getProgressOf (const juce::File& render) const;
 
-private:
-    // A render being made, as its job and the keeper share it: the switch that stops it, and its frames, written and all
-    // (0 until its job has read its source's length).
-    struct Render
-    {
-        std::atomic<bool> stopped { false };
-        std::atomic<juce::int64> written { 0 }, length { 0 };
-    };
+    // The making of a render, while it is being made or waits its turn and no clip has stopped needing it; none otherwise.
+    // Message thread (findMissingClipRenders()).
+    std::weak_ptr<const ClipRenderUnderWay> findUnderWay (const juce::File& render) const;
 
-    static_assert (std::atomic<juce::int64>::is_always_lock_free);
+    const Song& getSong() const noexcept { return song; }
+
+private:
+    using Render = ClipRenderUnderWay;
 
     const Song& song;
     BackgroundJobs jobs;

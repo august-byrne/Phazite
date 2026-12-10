@@ -8,6 +8,75 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The known bugs' round of 2026-12-09
+
+The owner asked for the known bugs that matter to a user and need no answer of theirs to be fixed. Each has a test
+that failed before its fix; a line names the bug's number in [known-bugs.md](known-bugs.md).
+
+- **191 A plug-in's load under AddressSanitizer on Linux:** no run of CI's `linux-asan` has shown it since Phazite
+  started its helpers itself with `posix_spawn` (2026-12-01), so its entry is closed.
+- **212 A plug-in that didn't load says why, and reloads:** a plug-in that is installed but whose load failed (it timed
+  out, crashed or refused) is no longer shown as missing; its slot and the Project view say it didn't load and why,
+  and Reload tries it again.
+- **220 Plug-ins given large states together aren't ended as hung:** a helper given several states at once has its
+  full minute for each, from when it starts on that one, so a project with many heavy instances of one plug-in opens
+  whole.
+- **221 An export keeps its own rate while live playback changes:** a plug-in an export plays stays at the export's
+  rate and block size to its end even if the audio device changes meanwhile, and plays live at the device's rate once
+  the last render lets go of it (a count of the renders that hold it, `SandboxedInstance::prepareToRender()`).
+- **265 A plug-in removed right after a change comes back with it:** an answer a plug-in gave before its last change is
+  asked again rather than stored, and removing, replacing, ungrouping or moving a plug-in into a chain waits for the
+  plug-ins' states first, as Delete does, so Undo brings it back as it played.
+- **274 A test's plug-in left a change for the next test:** the tests' stand-in plug-in delivers the plug-in list's
+  change before it goes, so a later test no longer sees a change to devices it didn't make.
+- **254 A cancelled first save's copy left the close waiting:** Cancel, Escape or a quit during the copy of an untitled
+  project's first save ends the save as not saved, so the close that asked for it ends as at Cancel and the project
+  stays open; a quit as Windows ends its session goes on ending it.
+- **255 A second close of the same project asked again:** a close asked for while another close of that project is
+  under way, or one that went on to the project open now, joins it: one question, and its answer goes to both.
+- **276 Paths spelled with short 8.3 names, or through a link, were taken for other places:** every path that comes in
+  (the temporary folder, the app's folders, a dialog's answer, a drop, a project as it opens, the home folder) is
+  spelled as the file system spells it, once, where it comes in (`getRealPath()`, `src/model/base/RealPath.h`); a path
+  of 260 characters or more keeps Windows' long form, which opens it.
+- **277 A project on a network share lost its audio's length, and its presets their sounds:** paths within the
+  project's or the home folder are read wherever that folder is, a pack's instrument keeps its pack's form, and Save
+  Preset takes the project's own sounds. A full path to a share in a file is still refused.
+- **279 A JUCE assertion in the library's walk:** a root's real path comes from the file system, never from
+  `juce::File::getLinkedTarget()`'s fallback through COM on the walk's thread.
+- **266 XML from outside is checked before JUCE reads it:** every reader of XML that comes from outside (a plug-in's
+  state, in the app and in its helper; a keymap; a scan's answers; the settings' texts; a dragged description) goes
+  through one function that refuses a text with a character reference left open or a document type, which JUCE's
+  reader read past the end of (`devices::parseOutsideXml()`); the helper gives a VST3 a state only as JUCE's writer
+  writes it, each of its two parts where it has it; the architecture check counts JUCE's readers named anywhere else
+  (`juce-xml-reads`).
+- **268 Texts that aren't UTF-8 are read as they are held:** what writes or compares a text's bytes takes them as the
+  text holds them, never by the count its characters would need, which is larger for bytes that aren't UTF-8 and read
+  past the text.
+- **223 A clip's render is never absent as a newer one replaces it:** a render made a second time takes its place in
+  one step, and an export waits for a render the background threads are already making instead of making it again.
+- **272 Clean Up and the links in the Audio folder:** Clean Up looks through the Audio and Generated folders without
+  going through a link in them, and compares real paths both ways, so a sound the song plays is never offered under
+  another name.
+- **235 Notes and audio on one track:** a DAWproject's track that holds both comes in as two tracks, its notes on one
+  and its audio on one beside it named `<name> (audio)`, with the same colour, fader, pan and mute; a clip goes on a
+  track only where the track can hold it; a take whose track was given notes while it recorded goes on a new
+  `<name> (audio)` track below it, in the track's colour and in the Record step, and the takes after a jump join it;
+  a track armed and then given notes keeps its arm switch until it is turned off; and Consolidate keeps both kinds on
+  a track that holds both.
+- **278 A track named "(bounce)":** where a DAWproject kept the ids Phazite's export gave, each track's id tells
+  whether it is a bounce, renamed or not, so a track of the user's named "X (bounce)" comes back; the names decide
+  only for a track whose id another DAW gave.
+- **273 The Sampler's editor at a third of the dock:** every control shows whole in every mode: a part's controls
+  narrow, lists first, and wrap into more rows where their knobs don't fit side by side, and a column whose parts then
+  don't fit shows them under tabs. A grid wraps only where its part makes room for the rows
+  (`ParameterControls::wrapWhereNarrow()`), and a test now checks every built-in editor's pages and tabs at the
+  default dock (it found the Drum Sampler's Solo cut there, now whole) and lists what is still cut at a third (known
+  bug 282).
+- **280 closed, not a bug:** the song it described can't be made: a sidechain that would close a loop is refused by
+  the picker, taken away by the routing change that would close it and dropped as a file opens, and a freeze stops
+  before the first device that listens to a sidechain (a test built the case through the model: the sidechain never
+  stayed, and the frozen track's sound reached its output).
+
 ## The round of 2026-12-07
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.

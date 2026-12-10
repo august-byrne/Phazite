@@ -4,6 +4,8 @@
 #include "TestHelpers.h"
 #include "sandbox/core/Vst3State.h"
 
+#include <juce_audio_processors/juce_audio_processors.h>
+
 #include <cstring>
 
 namespace
@@ -15,6 +17,7 @@ Vst3State makeState (bool withController)
     Vst3State state;
     state.classID = "0123456789ABCDEF0123456789ABCDEF";
     state.component = juce::MemoryBlock ("processor state \0\x01\x02", 19);
+    state.hasComponent = true;
 
     if (withController)
     {
@@ -99,4 +102,106 @@ TEST_CASE ("JUCE's wrapper of a VST3's state and the preset file hold the same s
     CHECK (phazite::sandbox::writeJuceVst3State (*again) == wrapped);
 
     CHECK_FALSE (phazite::sandbox::readJuceVst3State (juce::MemoryBlock ("VST3 but not JUCE's", 19), {}).has_value());
+}
+
+TEST_CASE ("JUCE's host of VST3s is given a state as JUCE's writer writes it, or nothing where its XML would be read past its end")
+{
+    // Known bug 266: JUCE's host reads its block's XML with JUCE's reader (AudioProcessor::getXmlFromBinary()), which reads
+    // past a text's end at a character reference left open. The helper gives it what getVst3StateToGive() makes of a
+    // state (host/core/Instance.h: setPluginState()).
+    const auto state = makeState (true);
+    const auto wrapped = phazite::sandbox::writeJuceVst3State (state);
+
+    // A preset file, and JUCE's own block, each as JUCE's writer writes the block.
+    CHECK (phazite::sandbox::getVst3StateToGive (phazite::sandbox::writeVst3Preset (state)) == wrapped);
+    CHECK (phazite::sandbox::getVst3StateToGive (wrapped) == wrapped);
+
+    // JUCE's block with its text cut inside a reference, and with a document type whose entity ends a text of its own
+    // inside one: nothing.
+    const auto juceBlock = [] (const char* text)
+    {
+        juce::MemoryOutputStream out;
+        out.writeInt ((int) 0x21324356u);
+        out.writeInt ((int) std::strlen (text));
+        out.write (text, std::strlen (text));
+        out.writeByte (0);
+        return out.getMemoryBlock();
+    };
+
+    for (const auto* text :
+         { "<VST3PluginState><IComponent>&#x41", "<!DOCTYPE d [<!ENTITY a \"<e>&#38;#x41\">]><VST3PluginState>&a;</VST3PluginState>" })
+    {
+        CAPTURE (text);
+        CHECK_FALSE (phazite::sandbox::getVst3StateToGive (juceBlock (text)).has_value());
+    }
+
+    // Nor for what is neither: JUCE's host does nothing with it.
+    CHECK_FALSE (phazite::sandbox::getVst3StateToGive (juce::MemoryBlock ("not a state", 11)).has_value());
+}
+
+TEST_CASE ("A VST3 that keeps its settings in its controller alone: JUCE's block of that part is read, kept and given whole")
+{
+    // JUCE's host keeps a part only where the plug-in's getState() answers kResultTrue, which the SDK's own
+    // Component::getState() doesn't: such a plug-in's block holds IEditController alone. Until the review of known bug 266's
+    // fix it was refused as it was read, so the plug-in opened at its defaults every time.
+    juce::XmlElement xml ("VST3PluginState");
+    xml.createNewChildElement ("IEditController")->addTextElement (juce::MemoryBlock ("controller", 10).toBase64Encoding());
+    juce::MemoryBlock block;
+    juce::AudioProcessor::copyXmlToBinary (xml, block); // as JUCE's host writes it
+
+    const auto read = phazite::sandbox::readJuceVst3State (block, {});
+    REQUIRE (read.has_value());
+    CHECK_FALSE (read->hasComponent);
+    CHECK (read->hasController);
+    CHECK (read->controller == juce::MemoryBlock ("controller", 10));
+    CHECK (phazite::sandbox::writeJuceVst3State (*read) == block);
+    CHECK (phazite::sandbox::getVst3StateToGive (block) == block); // byte for byte what JUCE's host wrote and reads
+
+    // A block with neither part holds nothing to give.
+    juce::MemoryBlock empty;
+    juce::AudioProcessor::copyXmlToBinary (juce::XmlElement ("VST3PluginState"), empty);
+    CHECK_FALSE (phazite::sandbox::readJuceVst3State (empty, {}).has_value());
+    CHECK_FALSE (phazite::sandbox::getVst3StateToGive (empty).has_value());
+}
+
+TEST_CASE ("A part of JUCE's block whose count of bytes is more than its base 64 holds, or no count, is refused unread")
+{
+    // JUCE's decoder (MemoryBlock::fromBase64Encoding()) makes a block of the count before the '.' unchecked: "-1." and
+    // "4294967295." asked for more memory than there is, which threw, and "1500000000." took that much.
+    const auto juceBlock = [] (const juce::String& component)
+    {
+        juce::XmlElement xml ("VST3PluginState");
+        xml.createNewChildElement ("IComponent")->addTextElement (component);
+        xml.createNewChildElement ("IEditController")->addTextElement (juce::MemoryBlock ("controller", 10).toBase64Encoding());
+        juce::MemoryBlock block;
+        juce::AudioProcessor::copyXmlToBinary (xml, block);
+        return block;
+    };
+
+    const juce::MemoryBlock processor ("processor", 9);
+    const auto good = processor.toBase64Encoding(); // "9." and twelve characters
+
+    for (const auto& bad : { juce::String ("-1.QUJD"), juce::String ("4294967295.QUJD"), juce::String ("1500000000.QUJD"),
+                             juce::String ("4.QUJD"), juce::String ("+3.QUJD"), juce::String (".QUJD"), juce::String ("3QUJD") })
+    {
+        CAPTURE (bad);
+        const auto read = phazite::sandbox::readJuceVst3State (juceBlock (bad), {});
+        REQUIRE (read.has_value()); // its controller's part alone
+        CHECK_FALSE (read->hasComponent);
+        CHECK (read->component.isEmpty());
+        CHECK (read->hasController);
+    }
+
+    // As many bytes as its text holds, and fewer: read.
+    for (const auto& fine : { good, juce::String ("3.QUJD"), juce::String ("2.QUJD"), juce::String ("0.") })
+    {
+        CAPTURE (fine);
+        const auto read = phazite::sandbox::readJuceVst3State (juceBlock (fine), {});
+        REQUIRE (read.has_value());
+        CHECK (read->hasComponent);
+    }
+
+    const auto read = phazite::sandbox::readJuceVst3State (juceBlock (good), {});
+    REQUIRE (read.has_value());
+    CHECK (read->component == processor);
 }

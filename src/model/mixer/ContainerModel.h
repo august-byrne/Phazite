@@ -37,6 +37,7 @@ DeviceID addContainer (ProjectContext&, TrackID channel);
 // can't hold an instrument, or whose instrument is an instrument container already (which can't go into another's chain).
 bool canAddInstrumentContainer (const ProjectContext&, TrackID);
 DeviceID addInstrumentContainer (ProjectContext&, TrackID);
+void addInstrumentContainerWithPluginStates (ProjectContext&, TrackID); // as the menu does it: as Remove waits (MixerModel.h)
 
 // Whether a container can be ungrouped, one of one chain, and ungrouping it ("Ungroup Container"): its devices back on its
 // channel in its place, without the container and its macros.
@@ -97,6 +98,7 @@ void duplicateChainWithPluginStates (ProjectContext&, DeviceID chain);
 // Whether a chain can be removed (not its container's last), and removing it with its devices ("Remove Chain").
 bool canRemoveChain (const ProjectContext&, DeviceID chain);
 void removeChain (ProjectContext&, DeviceID chain);
+void removeChainWithPluginStates (ProjectContext&, DeviceID chain); // as the chain's menu does it: as Remove waits (MixerModel.h)
 
 // Whether a container's chains move (not in a container split into bands, whose chains are in their bands' order), and
 // moving one earlier (negative) or later among them ("Move Chain").
@@ -139,4 +141,9 @@ void setChainVelocities (ProjectContext&, DeviceID chain, NoteRange);
 void addEffectToChain (ProjectContext&, DeviceID chain, const DeviceType&);
 void chooseChainInstrument (ProjectContext&, DeviceID chain, const DeviceType&);
 void moveEffectToChain (ProjectContext&, DeviceID device, DeviceID chain, int index);
+
+// The last two as the menus and the container's drop do them: once the plug-ins that said they changed have given their
+// states, where the instrument replaced, or the device moved, is a plug-in (as Remove waits: MixerModel.h).
+void chooseChainInstrumentWithPluginStates (ProjectContext&, DeviceID chain, const DeviceType&);
+void moveEffectToChainWithPluginStates (ProjectContext&, DeviceID device, DeviceID chain, int index);
 } // namespace phazite

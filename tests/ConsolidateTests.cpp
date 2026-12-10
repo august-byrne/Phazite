@@ -24,6 +24,9 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/Tempo.h"
+
+#include <algorithm>
 
 namespace
 {
@@ -342,6 +345,49 @@ TEST_CASE ("The steps of a join over part of a MIDI clip, each checked: the note
     REQUIRE (made.size() == 1);
     CAPTURE (phazite::copyWholeClip (model, made.front()).toXmlString().toStdString());
     CHECK (phazite::getClipNotes (model, made.front()).size() == 4);
+}
+
+TEST_CASE ("Consolidate on a track that holds both notes and audio keeps both: each joined clip goes back")
+{
+    // A song opened from a file may hold a track with both (the rule, canTrackHold(), is the model's edits'); Consolidate
+    // doesn't change what kinds a track holds. Until the review of known bug 235 the joined MIDI clip went in where the
+    // range had been cleared, and the joined audio, which the rule refused then, was gone; with audio left outside the
+    // range, the MIDI clip was refused too.
+    Song song;
+    auto& model = song.getSong();
+    const auto sound = phazite::test::writeSound (song.temp.folder.getChildFile ("Sine.wav"), 8.0);
+    const auto addAudio = [&] (double startSeconds, double seconds)
+    {
+        auto clip = phazite::makeAudioClip (model, "Sine", sound, phazite::toBeats (model, startSeconds), { 0.0, seconds });
+        clip.track = song.keys;
+        return phazite::addClipAsGiven (model, clip);
+    };
+
+    const auto notes = phazite::test::addMidiClip (model, song.keys, { at (0.0), at (8.0) });
+    REQUIRE (notes.isValid());
+    phazite::test::addMidiNote (model, notes, 60, at (1.0), lasting (1.0));
+    const auto inRange = addAudio (0.0, 4.0), outside = addAudio (4.0, 4.0); // beats 0 to 8, and 8 to 16
+    REQUIRE (inRange.isValid());
+    REQUIRE (outside.isValid());
+
+    phazite::ConsolidatePart part { song.keys, { at (0.0), at (8.0) } };
+    part.midi = part.audio = true;
+    const auto rendered = phazite::test::writeSound (song.temp.folder.getChildFile ("Joined.wav"), 4.0);
+    std::vector<phazite::ClipID> made;
+
+    {
+        const phazite::UndoStep step (model, "Consolidate");
+        made = phazite::consolidatePart (model, part, rendered);
+    }
+
+    REQUIRE (made.size() == 2);
+    CHECK (phazite::getClipValue (model, made[0])->isMidi());
+    CHECK (phazite::getClipNotes (model, made[0]).size() == 1);
+    CHECK (phazite::getClipValue (model, made[1])->isAudio());
+    CHECK (phazite::getClipTrack (model, made[1]) == song.keys);
+    const auto clips = phazite::getClips (model, song.keys);
+    CHECK (clips.size() == 3);
+    CHECK (std::find (clips.begin(), clips.end(), outside) != clips.end());
 }
 
 TEST_CASE ("With nothing selected, Consolidate can't, and says why")

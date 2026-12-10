@@ -376,6 +376,7 @@ void ungroupFolder (Song&, TrackID folder);
 bool hasSelectedTracks (const Selection&);
 std::vector<TrackID> getSelectedFolders (const Selection&); // top to bottom
 bool hasSelectedFolders (const Selection&);
+bool doSelectedFoldersHoldPlugins (const Selection&); // what ungrouping them reads of the plug-ins' states (their buses'), got first
 
 // The selected tracks, or all of the playlist's if none is selected; none without a song.
 std::vector<TrackID> getSelectedTracksOrAll (const Selection&);

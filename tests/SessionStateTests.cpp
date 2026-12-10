@@ -244,6 +244,22 @@ TEST_CASE ("A close whose save fails asks again; Save As there, its file chooser
     CHECK_FALSE (*closed);
     phazite::test::checkSessionIdle (s.session);
     CHECK (s.session.getProject()->hasUnsavedChanges());
+
+    // Save As again, a place chosen, its copy cancelled by Escape: the close calls back as not closed, as at Cancel.
+    closed.reset();
+    REQUIRE (s.temp.folder.getChildFile ("Elsewhere").createDirectory().wasOk());
+    s.session.closeThen ([&closed] (bool wasClosed) { closed = wasClosed; });
+    REQUIRE (answer != nullptr);
+    std::exchange (answer, nullptr) (Answer::saveAs);
+    REQUIRE (choose != nullptr);
+    std::exchange (choose, nullptr) (s.temp.folder.getChildFile ("Elsewhere").getChildFile ("Song"));
+    CHECK (s.session.getState().isDoing (Doing::closing, Waiting::work));
+    CHECK (s.session.cancelHeldWork());
+    REQUIRE (closed.has_value());
+    CHECK_FALSE (*closed);
+    phazite::test::dispatchPendingMessages();
+    phazite::test::checkSessionIdle (s.session);
+    CHECK (s.session.getProject()->hasUnsavedChanges());
 }
 
 TEST_CASE ("A close whose question asks for an untitled project's first save waits for it; cancelled, either way, both end")
@@ -284,18 +300,68 @@ TEST_CASE ("A close whose question asks for an untitled project's first save wai
     CHECK_FALSE (*closed);
     phazite::test::checkSessionIdle (s.session);
 
-    // Chosen, its copy goes on in the background, the close waiting; Escape cancels the copy. The save ends with it, and the
-    // close that waited for it, the project untitled and open. Neither calls back: known bug 254 (docs/known-bugs.md), whose
-    // fix changes the count of closes below.
+    // Chosen, its copy goes on in the background, the close waiting; Escape, or a quit (cancelWork()), cancels the copy. The
+    // save calls back as not saved, and the close that waited for it as not closed, as at Cancel (known bug 254: neither
+    // called back, so the quit, Open or New that asked never went on, nor said it was cancelled), the project untitled and
+    // open.
+    for (const auto quit : { false, true })
+    {
+        CAPTURE (quit);
+        const auto closesBefore = closes;
+        closed.reset();
+        close();
+        std::exchange (choose, nullptr) (suggested);
+        CHECK (s.session.getState().isDoing (Doing::saving, Waiting::work));
+        CHECK (s.session.getState().isDoing (Doing::closing, Waiting::save));
+
+        if (quit)
+            s.session.cancelWork();
+        else
+            CHECK (s.session.cancelHeldWork());
+
+        REQUIRE (closed.has_value());
+        CHECK_FALSE (*closed);
+        CHECK (closes == closesBefore + 1);
+        phazite::test::dispatchPendingMessages();
+        phazite::test::checkSessionIdle (s.session);
+        CHECK (closes == closesBefore + 1);
+        CHECK (s.session.isUntitled());
+    }
+
+    // The computer's session ending meanwhile (Main.cpp: sessionEndChanged()), the close a quit's, which turns the ending off
+    // as it is told it didn't close (Main.cpp: systemRequestedQuit()): the copy is cancelled before the ending is set, so that
+    // the ending stays on, and the close the quit asks for next waits for no plug-in as Windows ends Phazite.
+    {
+        closed.reset();
+        phazite::test::changeSongInStep (s.getSong(), "pop");
+        s.session.closeThen (
+            [&] (bool wasClosed)
+            {
+                ++closes;
+                closed = wasClosed;
+
+                if (! wasClosed)
+                    s.session.setSessionEnding (false);
+            });
+        REQUIRE (choose != nullptr);
+        std::exchange (choose, nullptr) (suggested);
+        CHECK (s.session.getState().isDoing (Doing::saving, Waiting::work));
+
+        s.session.setSessionEnding (true);
+        REQUIRE (closed.has_value());
+        CHECK_FALSE (*closed);
+        CHECK (s.session.getState().isEnding());
+        phazite::test::dispatchPendingMessages();
+        phazite::test::checkSessionIdle (s.session);
+        CHECK (s.session.isUntitled());
+        s.session.setSessionEnding (false);
+    }
+
+    // A close after them asks again, and goes on as answered.
     close();
-    std::exchange (choose, nullptr) (suggested);
-    CHECK (s.session.getState().isDoing (Doing::saving, Waiting::work));
-    CHECK (s.session.getState().isDoing (Doing::closing, Waiting::save));
-    CHECK (s.session.cancelHeldWork());
-    phazite::test::dispatchPendingMessages();
+    std::exchange (choose, nullptr) (juce::File());
+    CHECK (closes == 5);
     phazite::test::checkSessionIdle (s.session);
-    CHECK (closes == 1);
-    CHECK (s.session.isUntitled());
 }
 
 TEST_CASE ("After a crash, opening waits for how to open the project, and every answer leaves the session idle")

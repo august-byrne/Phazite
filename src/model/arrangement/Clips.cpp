@@ -758,6 +758,14 @@ std::vector<ClipID> getAliasClips (const Song& song, ClipID clip)
 
 ClipID addClip (Song& song, ClipValue clip, const ClipNotes* notes, int index)
 {
+    if (! canTrackHold (song, clip.track, clip.isMidi()))
+        return {};
+
+    return addClipAsGiven (song, std::move (clip), notes, index);
+}
+
+ClipID addClipAsGiven (Song& song, ClipValue clip, const ClipNotes* notes, int index)
+{
     auto* values = song.getValues();
 
     if (! holdsClips (song, clip.track))

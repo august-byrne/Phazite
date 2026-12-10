@@ -5,7 +5,11 @@
 // starts with the part's title drops it ("Filter Cutoff" is "Cutoff" under "Filter"); the control's title, which screen
 // readers read, keeps the whole name. The DisplayTicker shows changes made elsewhere (automation, undo). Given more width
 // than its grid, its columns spread; given less (a dense editor's, the multiband's), they narrow alike, each at least as
-// wide as its knob, names and values squeezed to fit.
+// wide as its knob, names and values squeezed to fit; and where a control would still be drawn past its edge, the columns
+// of switches alone give way further, down to a switch and a gap, then those wider than a knob (the lists'), down to a
+// knob's width; a name or a value reaches no further than its edge. Narrower than its columns' knobs side by side (a
+// third of the dock), one whose part makes room for it (wrapWhereNarrow()) wraps into as many columns as fit, in more rows
+// (getHeightForWidth()); any other narrows only.
 #pragma once
 
 #include "devices/core/DeviceParameter.h"
@@ -85,6 +89,16 @@ public:
     int getPreferredWidth() const noexcept { return preferredWidth; }
     int getPreferredHeight() const noexcept { return preferredHeight; }
 
+    // Makes it wrap into more rows where its knobs don't fit side by side (or, with false, narrow only, as it starts): for a
+    // part that is as tall as that at the width it is given (DeviceLayout::Part::heightsAt). Placed again where that changes.
+    void wrapWhereNarrow (bool shouldWrap = true);
+
+    // Its height at a width: its own, or taller where that width wraps it into more rows (wrapWhereNarrow()).
+    int getHeightForWidth (int width) const;
+
+    // Its height at a width where it wraps (as wrapWhereNarrow() makes it), whether or not it does now.
+    int getHeightWhereWrapped (int width) const;
+
     // A parameter's control, by the device's enum: a Knob, a juce::ComboBox or a juce::ToggleButton; nullptr if it has none.
     juce::Component* findControl (devices::DeviceParameter) const;
 
@@ -107,8 +121,12 @@ private:
     const int columns;
     const Size size;
     int preferredWidth = 0, preferredHeight = 0;
+    bool wraps = false;
 
     int getWidthOf (const Control&) const;
+    int getColumnsAt (int width, bool wrapping) const; // as many as fit there, knob by knob, up to its own
+    int getHeightForWidth (int width, bool wrapping) const;
+    std::vector<int> getWidthsAt (int width, int numColumns) const; // each column's, narrowed or spread to the width
     void tick() override { refresh(); }
 };
 

@@ -10,6 +10,7 @@
 #include "ReferenceSplitter.h"
 #include "StallReport.h"
 #include "TestHelpers.h"
+#include "model/base/RealPath.h"
 #include "model/base/internal/SongValues.h"
 #include "model/engine/EngineContext.h"
 #include "model/engine/internal/EngineContext.h"
@@ -71,10 +72,11 @@ juce::File systemTemporaryFolder;
 
 // Makes a folder of this program's own in the system's temporary folder and makes it the temporary folder for the rest
 // of the run. JUCE asks the environment for it each time: Windows' GetTempPath() reads TMP, then TEMP; elsewhere, TMPDIR.
-// JUCE workaround T5 (docs/juce-workarounds.md).
+// JUCE workaround T5 (docs/juce-workarounds.md). Spelled as the file system does (model/base/RealPath.h), as the app takes it:
+// Windows may spell TEMP with short (8.3) names.
 juce::File useTemporaryFolderOfOwn()
 {
-    systemTemporaryFolder = juce::File::getSpecialLocation (juce::File::tempDirectory);
+    systemTemporaryFolder = phazite::getTemporaryFolder();
     const auto folder = systemTemporaryFolder.getChildFile ("PhaziteTests " + juce::Uuid().toString());
     folder.createDirectory();
 

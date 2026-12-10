@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PackRow.h"
+#include "model/base/RealPath.h"
 #include "ui/components/Controls.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
@@ -191,8 +192,8 @@ void PackRow::chooseFile()
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [safeThis = juce::Component::SafePointer<PackRow> (this)] (const juce::FileChooser& c)
                           {
-                              if (safeThis != nullptr && c.getResult().existsAsFile())
-                                  safeThis->installFromFile (c.getResult());
+                              if (const auto file = getRealPath (c.getResult()); safeThis != nullptr && file.existsAsFile())
+                                  safeThis->installFromFile (file);
                           });
 }
 

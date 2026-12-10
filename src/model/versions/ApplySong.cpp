@@ -868,8 +868,9 @@ namespace
             }
         }
 
-        // A clip the song hasn't, added with its ID; a MIDI clip with its notes and controllers' values, those of its alias
-        // group where a clip of the group in the song holds them alike, as one value.
+        // A clip the song hasn't, added with its ID as given (addClipAsGiven(): its track's devices come later); a MIDI clip
+        // with its notes and controllers' values, those of its alias group where a clip of the group in the song holds them
+        // alike, as one value.
         void add (const ClipValue& value)
         {
             ClipNotes notes;
@@ -885,7 +886,7 @@ namespace
                             notes = groups;
             }
 
-            [[maybe_unused]] const auto added = addClip (song, value, value.isMidi() ? &notes : nullptr);
+            [[maybe_unused]] const auto added = addClipAsGiven (song, value, value.isMidi() ? &notes : nullptr);
             jassert (added == value.id); // the song had no clip of its ID
             ++writes;
         }

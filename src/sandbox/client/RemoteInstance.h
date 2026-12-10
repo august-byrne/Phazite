@@ -42,10 +42,19 @@ public:
     };
 
     // Opened in the helper, from the plug-in's description (JUCE's XML for it) and state (empty for its own defaults), at
-    // the sample rate for the channel's limits; nullptr, with why, if it wasn't.
+    // the sample rate for the channel's limits; nullptr, with why, if it wasn't: in words, and, where asked, of which kind
+    // (its channel wasn't made, its helper didn't answer in time or went, or its helper refused it, which it says why).
+    enum class Unopened
+    {
+        channelNotMade,
+        tookTooLong,
+        helperGone,
+        refused
+    };
+
     static std::unique_ptr<RemoteInstance> open (Helper&, const juce::String& descriptionXml, const juce::MemoryBlock& state,
                                                  double sampleRate, const BlockChannel::Limits&, juce::String& error,
-                                                 int timeoutMilliseconds);
+                                                 int timeoutMilliseconds, Unopened* why = nullptr);
     ~RemoteInstance();
 
     std::int64_t getID() const noexcept { return id; }

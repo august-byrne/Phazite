@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "WholeFile.h"
+#include "RealPath.h"
 
 #include <PhaziteText/model-base.h>
 #include <juce_events/juce_events.h>
@@ -10,6 +11,17 @@
 #include <optional>
 #include <utility>
 #include <vector>
+
+// Last, so that their macros can't change the headers above.
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
 
 namespace phazite
 {
@@ -225,6 +237,18 @@ juce::Result writeWholeFile (const juce::File& file, const void* data, size_t si
     return writeWholeFile (file, [data, size] (juce::OutputStream& out) { return size == 0 || out.write (data, size); });
 }
 
+bool moveFileOver (const juce::File& from, const juce::File& to)
+{
+#if JUCE_WINDOWS
+    // A rename that replaces, which the file system makes one step. JUCE workaround W72 (docs/juce-workarounds.md).
+    return MoveFileExW (from.getFullPathName().toWideCharPointer(), to.getFullPathName().toWideCharPointer(),
+                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+           != 0;
+#else
+    return from.replaceFileIn (to); // rename(), which replaces in one step
+#endif
+}
+
 juce::Result copyWholeFile (const juce::File& from, const juce::File& to, const std::function<bool()>& shouldStop,
                             std::atomic<juce::int64>* copied)
 {
@@ -295,7 +319,7 @@ namespace
 
         static const auto home = []
         {
-            const auto found = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+            const auto found = getRealPath (juce::File::getSpecialLocation (juce::File::userHomeDirectory));
             return isUsableHome (found) ? found : juce::File();
         }();
 
@@ -361,8 +385,8 @@ namespace
         return isSeparator (charAt (path, 0)) || charAt (path, 1) == ':';
     }
 
-    // A file made of a path from a file, as Phazite reads it: none where its full path is a network path (two separators
-    // first: "\\server\share", "\\?\UNC\...", "\\.\pipe\..."), or no full path at all.
+    // A file made of a full path from a file, as Phazite reads it: none where it is a network path (two separators first:
+    // "\\server\share", "\\?\UNC\...", "\\.\pipe\..."), or no full path at all.
     juce::File keepIfLocal (const juce::File& file)
     {
         const auto full = file.getFullPathName();
@@ -444,7 +468,8 @@ juce::File readSongPath (const juce::String& path, const juce::File& projectFold
     if (path.isEmpty())
         return {};
 
-    // From the home folder: within it, or none.
+    // From the home folder: within it, or none. Wherever that folder is, a share among them: it is this computer's own, as
+    // the project's folder below is the one the user opened, so a path within either asks Windows no share it hasn't asked.
     if (path.startsWithChar ('~'))
     {
         const auto walked = walkHomePath (path);
@@ -454,7 +479,7 @@ juce::File readSongPath (const juce::String& path, const juce::File& projectFold
             return {};
 
         const auto file = home.getChildFile (*walked);
-        return file.isAChildOf (home) ? keepIfLocal (file) : juce::File();
+        return file.isAChildOf (home) ? file : juce::File();
     }
 
     // A full path: this system's, from its root; one of another system's (a drive on Linux) names none here.
@@ -468,7 +493,7 @@ juce::File readSongPath (const juce::String& path, const juce::File& projectFold
         return keepIfLocal (makeFileOfFullPath (full->first + full->second));
     }
 
-    // Within the project's folder, or none.
+    // Within the project's folder, or none, wherever the project is (on a share too: above).
     if (projectFolder == juce::File())
         return {};
 
@@ -478,7 +503,7 @@ juce::File readSongPath (const juce::String& path, const juce::File& projectFold
         return {};
 
     const auto file = projectFolder.getChildFile (*walked);
-    return file.isAChildOf (projectFolder) ? keepIfLocal (file) : juce::File();
+    return file.isAChildOf (projectFolder) ? file : juce::File();
 }
 
 juce::File getHomeFolder()

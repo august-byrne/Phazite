@@ -4712,7 +4712,8 @@ TEST_CASE ("Performance gate: the loader's checks of a song read from its text m
 
     phazite::test::TemporaryFolder temporary;
     const auto sound = phazite::test::writeSound (temporary.folder.getChildFile ("Loop.wav"), 4.0);
-    const auto audio = phazite::test::addAudioClip (*made, tracks.front(), "Loop", sound, 300.0, 4.0);
+    const auto audioTrack = phazite::ensureTracks (*made, 9).back(); // of its own: audio and notes don't share a track
+    const auto audio = phazite::test::addAudioClip (*made, audioTrack, "Loop", sound, 300.0, 4.0);
     REQUIRE (audio.isValid());
 
     for (int marker = 1; marker < 20; ++marker)

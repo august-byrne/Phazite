@@ -176,7 +176,7 @@ envelope, which the instrument's regions set themselves, show faint.
 **Mix.** Every effect has a **Mix**, from 0 % (only the sound coming in) to 100 % (only the effect's), for Phazite's
 effects, plug-ins and containers alike.
 
-**A device's menu** (right-click its name) has, as they apply: **Reload** (for a plug-in that crashed), **Open
+**A device's menu** (right-click its name) has, as they apply: **Reload** (for a plug-in that crashed or didn't load), **Open
 Window**, **On**, **Automate**, **Replace** (point at it for what can take the device's place, and click one),
 **Move Up** and **Move Down**, **Move to Chain**, **Group into Container** or **Ungroup Container**, **Save Device
 Preset...** and **Remove**.

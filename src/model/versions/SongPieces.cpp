@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongPieces.h"
 #include "model/base/Json.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/ClipNotesValue.h"
 #include "model/base/internal/ClipsValue.h"
 #include "model/base/internal/ElementSink.h"
@@ -64,7 +65,7 @@ namespace
     // A text's bytes, as a juce::String holds them (UTF-8), for as long as it lives.
     std::string_view viewOf (const juce::String& text) noexcept
     {
-        return { text.toRawUTF8(), text.getNumBytesAsUTF8() };
+        return getBytes (text);
     }
 
     // A name's text, as an Identifier holds it (pooled: for as long as the program runs).

@@ -16,6 +16,7 @@
 #include "model/engine/internal/PluginScanner.h"
 #include "sandbox/client/HelperProcess.h"
 #include "sandbox/core/BlockChannel.h"
+#include "sandbox/core/PluginInfo.h"
 #include "sandbox/core/Protocol.h"
 
 #include <atomic>
@@ -1222,4 +1223,16 @@ TEST_CASE ("Phazite's side ended by force leaves neither a helper nor its shared
 
     if (! gone)
         endProcess (helperID);
+}
+
+TEST_CASE ("Why a plug-in didn't open, in its own words, ends as a sentence, so that Phazite's own sentence after it reads right")
+{
+    using phazite::sandbox::keepSentence;
+    CHECK (keepSentence ("Couldn't create the plug-in") == "Couldn't create the plug-in.");
+    CHECK (keepSentence ("Not found (code 3)  ") == "Not found (code 3).");
+    CHECK (keepSentence ("It needs its licence.") == "It needs its licence.");
+    CHECK (keepSentence ("Is it installed?") == "Is it installed?");
+    CHECK (keepSentence ("It said \"no.\"") == "It said \"no.\"");
+    CHECK (keepSentence ("(It said no!)") == "(It said no!)");
+    CHECK (keepSentence ("") == "");
 }

@@ -28,7 +28,10 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <mutex>
 #include <optional>
+#include <set>
+#include <thread>
 #include <vector>
 
 using phazite::ExportReport;
@@ -622,6 +625,114 @@ TEST_CASE ("An export cancelled while it makes a clip's render stops between the
     CHECK (phazite::countClipRendersMade().elsewhere == before.elsewhere);
     CHECK (phazite::countClipRendersMade().onMessageThread == before.onMessageThread);
     CHECK_FALSE (file.exists());
+}
+
+TEST_CASE ("A clip's render made again over one made meanwhile is never absent from its place")
+{
+    // Known bug 223: two makers of one render (an export and the background threads) each write a part file and put it in
+    // the render's place; the second, finding none there yet as it looked, put its part there by deleting the render first,
+    // and a plan compiled in that moment found no file and played the clip silent. The test's seam makes the render appear
+    // between the second's look and its move, as the first maker's would, and a thread looks for it all the while.
+    phazite::test::TemporaryFolder temp;
+    const auto source = phazite::test::writeSound (temp.folder.getChildFile ("Short.wav"), 0.05);
+    const auto first = temp.folder.getChildFile ("First.wav");
+    const phazite::stretch::Settings octaveUp { .semitones = 12.0 };
+    REQUIRE (phazite::renderClipAudio (source, octaveUp, first));
+
+    std::atomic<bool> looking { false }, sawItGone { false }, looked { false };
+    std::thread watcher;
+    phazite::setClipRenderPlaceSeam (
+        [&] (const juce::File& render)
+        {
+            REQUIRE (first.copyFileTo (render)); // the other maker's, whole
+
+            looking = true;
+            looked = false;
+            watcher = std::thread (
+                [&, render]
+                {
+                    while (looking.load())
+                    {
+                        if (! render.existsAsFile())
+                            sawItGone = true;
+
+                        looked = true;
+                    }
+                });
+
+            while (! looked.load())
+                std::this_thread::yield();
+        });
+    const juce::ScopeGuard noSeam { [] { phazite::setClipRenderPlaceSeam ({}); } };
+
+    for (int i = 0; i < 40 && ! sawItGone.load(); ++i)
+    {
+        const auto render = temp.folder.getChildFile ("Render " + juce::String (i) + ".wav");
+        CHECK (phazite::renderClipAudio (source, octaveUp, render));
+        looking = false;
+
+        if (watcher.joinable())
+            watcher.join();
+
+        CHECK (render.existsAsFile());
+    }
+
+    CHECK_FALSE (sawItGone.load());
+    CHECK (temp.folder.findChildFiles (juce::File::findFiles, false, "*.part").isEmpty());
+}
+
+TEST_CASE ("An export leaves a clip's render the background threads are making to them, and waits for it")
+{
+    // Known bug 223: an export made the renders it needs on its own thread, those the project's background threads were
+    // already making too, a second time. The background's held at the stretcher's first question whether to stop until the
+    // export waits for it (or, as it did, makes it itself, which the seam sees from another thread).
+    SineSong sine;
+    phazite::setClipPitch (*sine.song, sine.clip, 12.0f); // the A an octave up: 440 Hz
+    const auto before = phazite::countClipRendersMade();
+    const auto waitsBefore = phazite::countClipRenderWaits();
+
+    std::mutex threadsLock;
+    std::set<juce::Thread::ThreadID> threads; // those the seam was called on
+    std::atomic<bool> held { true };
+    const auto threadCount = [&]
+    {
+        const std::scoped_lock lock (threadsLock);
+        return threads.size();
+    };
+
+    phazite::setClipRenderStopSeam (
+        [&] (const std::function<bool()>& shouldStop)
+        {
+            {
+                const std::scoped_lock lock (threadsLock);
+                threads.insert (juce::Thread::getCurrentThreadId());
+            }
+
+            while (held.load() && threadCount() == 1 && shouldStop != nullptr && ! shouldStop())
+                juce::Thread::sleep (1);
+        });
+    const juce::ScopeGuard noSeam { [] { phazite::setClipRenderStopSeam ({}); } };
+
+    phazite::ClipRenders renders (*sine.song);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return threadCount() == 1; })); // the background's, held
+
+    std::optional<ExportReport> report;
+    const auto running =
+        phazite::startExport (*sine.song, sine.renders.getChildFile ("Song.wav"), {}, [&report] (const ExportReport& r) { report = r; });
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return report.has_value() || threadCount() > 1 || phazite::countClipRenderWaits() > waitsBefore; }));
+    held = false;
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&report] { return report.has_value(); }));
+    REQUIRE (report->result.wasOk());
+
+    CHECK (threadCount() == 1); // made once, by the background
+    CHECK (phazite::countClipRenderWaits() == waitsBefore + 1);
+    CHECK (phazite::countClipRendersMade().elsewhere == before.elsewhere + 1);
+    CHECK (phazite::countClipRendersMade().onMessageThread == before.onMessageThread);
+
+    const auto audio = readAll (report->file);
+    CHECK (getLevel (audio, 44100.0, 0.1, 1.4) > 0.08);
+    CHECK (getFrequency (audio, 44100.0, 0.1, 1.1) == doctest::Approx (440.0).epsilon (0.01));
 }
 
 namespace

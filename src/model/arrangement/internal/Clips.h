@@ -97,11 +97,16 @@ ClipValue makeMidiClip (Song&, const juce::String& name, BeatRange);
 // its notes and controllers' values where it is a MIDI clip and the caller has them (none: an empty clip's, or its alias
 // group's where it joins one). It takes the ID its value carries if no clip of the song has it, else a new one: a clip made
 // by makeMidiClip() or AudioClips.h's makeAudioClip() keeps its own; one given no ID (a paste) gets one. Returns its ID, or
-// none if the track isn't there or holds no clips (a folder or a return: Schema.h, trackKind), where nothing changes. What
-// may go on the track is the caller's to ask (canTrackHold()).
-// It doesn't ask canTrackHold() itself: the DAWproject import puts what a file's track holds on one track (known bug 235,
-// docs/known-bugs.md); every other caller asks before it calls.
+// none where the track can't hold it (canTrackHold(): it isn't there, holds no clips, as a folder or a return, or holds
+// clips of the other kind, or, for audio, plays an instrument), where nothing changes.
 ClipID addClip (Song&, ClipValue, const ClipNotes* notes = nullptr, int index = -1);
+
+// The same without asking whether the track can hold it, only whether it holds clips: for the versions' pass that makes the
+// song another (model/versions/ApplySong.cpp), which adds the other song's clips before it gives the tracks their devices
+// and may add a track's audio while the instrument the other song took off it is still there. What it ends with is the
+// other song's, which holds to the rule. And for Consolidate's joined clips (Consolidate.h), each of a kind the range it joins
+// held, which leaves a track holding the kinds it held.
+ClipID addClipAsGiven (Song&, ClipValue, const ClipNotes* notes = nullptr, int index = -1);
 
 // Gives a clip of the song (by its value's ID) the value's properties, kept within what a clip holds (ClipsValue.h:
 // keepWithinClip()), changing only what differs from what it holds: on another track, it moves to the end of that one's

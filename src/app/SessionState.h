@@ -16,9 +16,9 @@ namespace phazite
 // the computer's session is ending; and whether the next project opens with its plug-ins off. Message thread.
 //
 // An operation begins as the session starts it (begin()), takes a step each time it goes on to wait for something else
-// (move()), and ends as it calls back (end()). One whose callbacks are dropped without being called (a first save's copy
-// cancelled in its progress window, the session going) ends as the last of them goes: what is under way is what a callback
-// still waits to go on with.
+// (move()), and ends as it calls back (end()); a first save's copy cancelled (its progress window's Cancel, Escape, a quit)
+// calls back as not saved. One whose callbacks are dropped without being called (a copy let go of as another project opens,
+// the session going) ends as the last of them goes: what is under way is what a callback still waits to go on with.
 //
 // Each step gives a Ticket, which the callbacks of that step hold: a callback that comes after a wait asks its ticket
 // whether it is still its operation's step (isCurrent()), and the session whether the project the operation is for is
@@ -37,9 +37,12 @@ namespace phazite
 // |                        |                                         | for them, each going on with what the plug-ins gave last.       |
 // | Close (open, quit...)  | a save waits for the states             | Both wait, and go on in the order asked: a save after a close   |
 // |                        |                                         | that opened another project saves nothing, and says nothing.    |
-// | Close                  | a close waits for the states            | Both wait. The first goes on (its question, or closed). The     |
-// |                        |                                         | second, if another project is open by then, closes that one     |
-// |                        |                                         | (moveToProject()); if not, it goes on too: a second question.   |
+// | Close                  | a close of the project open now is      | The second joins the first (ProjectSession::closeThen()): one   |
+// |                        | under way (waits for the states, asks,  | question, whose answer each is told, in the order asked.        |
+// |                        | saves), or one that went on to it       |                                                                 |
+// | Close                  | a close waits for the states of a       | Both wait. The first goes on with the project open by then      |
+// |                        | project another has taken the place of  | (moveToProject()); the second, asked for before it went on, is  |
+// |                        |                                         | a close of that project of its own: it waits too, and asks too. |
 // | Open (a double-click)  | a question, a file chooser, a progress  | Waits until no dialog shows (ProjectSession::openFile()), then  |
 // |                        | window, or the window's hold            | begins, with the close it needs.                                |
 // | Quit                   | a question, a file chooser or a         | The dialog comes to the front, and nothing else: the user       |
@@ -47,9 +50,9 @@ namespace phazite
 // |                        | not the settings' card)                 |                                                                 |
 // | Quit                   | a command waits for the states          | Waits until the command has run or been dropped, then begins.   |
 // | Quit                   | work holds the window (a song read from | The work is cancelled first (cancelWork(): a first save's or    |
-// |                        | the versions, an audio file's, a first  | Save As's copy stops, and its save never answers, nor the close |
-// |                        | save's or Save As's copy, a damaged     | that asked for it; a damaged project's copies read stops,       |
-// |                        | file's copies)                          | offering nothing), then the close begins.                       |
+// |                        | the versions, an audio file's, a first  | Save As's copy stops, and its save calls back as not saved, the |
+// |                        | save's or Save As's copy, a damaged     | close that asked for it as not closed; a damaged project's      |
+// |                        | file's copies)                          | copies read stops, offering nothing), then the close begins.    |
 // | Quit                   | a save or a close waits for the states, | A close begins beside it (the rows above).                      |
 // |                        | its window not shown yet                |                                                                 |
 // | A command (the gate)   | a save or a close waits for the states  | Waits too, holding the window; each goes on as the states are   |
@@ -124,7 +127,9 @@ public:
         Watch (const Ticket&); // not explicit: a step's ticket is handed where its watch is asked for
 
         bool isCurrent() const noexcept;
-        int getProjectNumber() const noexcept; // the project it was for
+        bool isUnderWay() const noexcept;         // its operation under way, at this step or a later one
+        int getProjectNumber() const noexcept;    // the project it was for
+        int getProjectNumberNow() const noexcept; // the project its operation is for now (moveToProject()); 0 once it is over
 
     private:
         std::weak_ptr<Operation> operation;

@@ -21,6 +21,15 @@ namespace
     constexpr int partGap = Space::s, columnGap = Space::m;
     constexpr int tabBarHeight = 22, sideTabHeight = 24;
 
+    // A part's height and its least at the width it is given: its own, unless it wraps narrower than its width.
+    DeviceLayout::Part::Heights getHeightsAt (const DeviceLayout::Part& part, int width)
+    {
+        if (part.heightsAt != nullptr && width < part.width)
+            return part.heightsAt (width);
+
+        return { part.height, part.minimumHeight };
+    }
+
     // A page's tab, a pill as the editors' and a tab bar's tabs are (paintTab()), smaller: a pill behind the page that shows
     // and under the pointer, its name brighter. Never narrower than its name. The arrows move the keyboard focus along the bar, and
     // Space clicks it, as Enter does. The bar's More tab shows its icon after its name, which is the page shown while that is
@@ -320,54 +329,61 @@ int DeviceLayout::getMinimumWidthOf (size_t column) const
     return width + (hasSideTabs (column) ? sideTabWidth + Space::xs : 0);
 }
 
-int DeviceLayout::getStackHeight (size_t column) const
+int DeviceLayout::getPartsWidth (size_t column, int width) const
 {
+    return hasSideTabs (column) ? width - sideTabWidth - Space::xs : width;
+}
+
+int DeviceLayout::getStackHeight (size_t column, int width) const
+{
+    const auto partsWidth = getPartsWidth (column, width);
     auto height = 0;
 
     // A list of tabs: as tall as its tallest part, or its tabs.
     if (hasSideTabs (column))
     {
         for (const auto& part : columns[column])
-            height = std::max (height, part.height);
+            height = std::max (height, getHeightsAt (part, partsWidth).height);
 
         return std::max (height, (int) columns[column].size() * sideTabHeight);
     }
 
     for (size_t n = 0; n < columns[column].size(); ++n)
-        height += (n > 0 ? partGap : 0) + titleHeight + columns[column][n].height;
+        height += (n > 0 ? partGap : 0) + titleHeight + getHeightsAt (columns[column][n], partsWidth).height;
 
     return height;
 }
 
-int DeviceLayout::getStackMinimumHeight (size_t column) const
+int DeviceLayout::getStackMinimumHeight (size_t column, int width) const
 {
+    const auto partsWidth = getPartsWidth (column, width);
     auto height = 0;
 
     if (hasSideTabs (column))
     {
         for (const auto& part : columns[column])
-            height = std::max (height, part.minimumHeight);
+            height = std::max (height, getHeightsAt (part, partsWidth).minimum);
 
         return std::max (height, (int) columns[column].size() * sideTabHeight);
     }
 
     for (size_t n = 0; n < columns[column].size(); ++n)
-        height += (n > 0 ? partGap : 0) + titleHeight + columns[column][n].minimumHeight;
+        height += (n > 0 ? partGap : 0) + titleHeight + getHeightsAt (columns[column][n], partsWidth).minimum;
 
     return height;
 }
 
-int DeviceLayout::getColumnMinimumHeight (size_t column) const
+int DeviceLayout::getColumnMinimumHeight (size_t column, int width) const
 {
     if (hasSideTabs (column) || columns[column].size() < 2)
-        return getStackMinimumHeight (column);
+        return getStackMinimumHeight (column, width);
 
     auto tallest = 0;
 
     for (const auto& part : columns[column])
-        tallest = std::max (tallest, part.minimumHeight);
+        tallest = std::max (tallest, getHeightsAt (part, width).minimum);
 
-    return std::min (getStackMinimumHeight (column), tabBarHeight + Space::xs + tallest);
+    return std::min (getStackMinimumHeight (column, width), tabBarHeight + Space::xs + tallest);
 }
 
 int DeviceLayout::getWidth() const
@@ -395,21 +411,35 @@ int DeviceLayout::getMinimumHeight() const
     auto height = 0;
 
     for (size_t i = 0; i < columns.size(); ++i)
-        height = std::max (height, getColumnMinimumHeight (i));
+        height = std::max (height, getColumnMinimumHeight (i, getWidthOf (i)));
 
     return height;
 }
 
 int DeviceLayout::getMinimumHeightForWidth (int width) const
 {
-    if (columns.size() < 2 || width >= getNarrowestWidth())
-        return getMinimumHeight();
-
-    // In pages, under their bar.
     auto height = 0;
 
-    for (size_t i = 0; i < columns.size(); ++i)
-        height = std::max (height, getColumnMinimumHeight (i));
+    if (columns.size() < 2 || width >= getNarrowestWidth())
+    {
+        std::vector<size_t> all (columns.size());
+        std::iota (all.begin(), all.end(), size_t (0));
+        const auto widths = getWidthsOf (all, width);
+
+        for (size_t i = 0; i < columns.size(); ++i)
+            height = std::max (height, getColumnMinimumHeight (i, widths[i]));
+
+        return height;
+    }
+
+    // In pages, under their bar: each column at the width its page gives it.
+    for (const auto& page : split (width, true))
+    {
+        const auto widths = getWidthsOf (page, width);
+
+        for (size_t n = 0; n < page.size(); ++n)
+            height = std::max (height, getColumnMinimumHeight (page[n], widths[n]));
+    }
 
     return pageBarHeight + Space::xs + height;
 }
@@ -477,10 +507,13 @@ int DeviceLayout::getHeightForWidth (int width) const
 {
     if (columns.size() < 2 || width >= getNarrowestWidth())
     {
+        std::vector<size_t> all (columns.size());
+        std::iota (all.begin(), all.end(), size_t (0));
+        const auto widths = getWidthsOf (all, width);
         auto height = 0;
 
         for (size_t i = 0; i < columns.size(); ++i)
-            height = std::max (height, getStackHeight (i));
+            height = std::max (height, getStackHeight (i, widths[i]));
 
         return height;
     }
@@ -490,10 +523,11 @@ int DeviceLayout::getHeightForWidth (int width) const
 
     for (const auto& row : split (width, false))
     {
+        const auto widths = getWidthsOf (row, width);
         auto rowHeight = 0;
 
-        for (const auto i : row)
-            rowHeight = std::max (rowHeight, getStackHeight (i));
+        for (size_t n = 0; n < row.size(); ++n)
+            rowHeight = std::max (rowHeight, getStackHeight (row[n], widths[n]));
 
         total += (total > 0 ? partGap : 0) + rowHeight;
     }
@@ -521,6 +555,16 @@ std::vector<int> DeviceLayout::getWidthsOf (const std::vector<size_t>& row, int 
         widths.push_back (getMinimumWidthOf (i) + (spare >= narrowed ? most : (int) ((juce::int64) spare * most / narrowed)));
     }
 
+    // None wider than what is left of the width, as placeRow() cuts them.
+    auto left = width;
+
+    for (size_t n = 0; n < widths.size(); ++n)
+    {
+        left -= n > 0 ? columnGap : 0;
+        widths[n] = std::clamp (widths[n], 0, std::max (0, left));
+        left -= widths[n];
+    }
+
     return widths;
 }
 
@@ -543,7 +587,7 @@ void DeviceLayout::place (size_t i, juce::Rectangle<int> columnArea, bool leads)
 
     if (hasSideTabs (i))
         placeSideTabs ((int) i, columnArea);
-    else if (columns[i].size() > 1 && columnArea.getHeight() < getStackMinimumHeight (i))
+    else if (columns[i].size() > 1 && columnArea.getHeight() < getStackMinimumHeight (i, columnArea.getWidth()))
         placeTabs ((int) i, columnArea);
     else
         placeStack ((int) i, columnArea);
@@ -570,10 +614,11 @@ void DeviceLayout::layOut (juce::Rectangle<int> area)
 
         for (const auto& row : split (area.getWidth(), false))
         {
+            const auto widths = getWidthsOf (row, area.getWidth());
             auto rowHeight = 0;
 
-            for (const auto i : row)
-                rowHeight = std::max (rowHeight, getStackHeight (i));
+            for (size_t n = 0; n < row.size(); ++n)
+                rowHeight = std::max (rowHeight, getStackHeight (row[n], widths[n]));
 
             placeRow (row, area.removeFromTop (rowHeight));
             area.removeFromTop (partGap);
@@ -838,18 +883,20 @@ void DeviceLayout::placeStack (int index, juce::Rectangle<int> area)
 
     for (const auto& part : column)
     {
-        wanted += part.height;
-        shrinkable += part.height - part.minimumHeight;
+        const auto heights = getHeightsAt (part, area.getWidth());
+        wanted += heights.height;
+        shrinkable += heights.height - heights.minimum;
         growing += part.grows ? 1 : 0;
     }
 
     for (size_t n = 0; n < column.size(); ++n)
     {
         const auto& part = column[n];
-        auto height = part.height;
+        const auto heights = getHeightsAt (part, area.getWidth());
+        auto height = heights.height;
 
         if (room < wanted && shrinkable > 0)
-            height -= (wanted - room) * (part.height - part.minimumHeight) / shrinkable;
+            height -= (wanted - room) * (heights.height - heights.minimum) / shrinkable;
         else if (room > wanted && part.grows)
             height += (room - wanted) / growing;
 
@@ -916,7 +963,8 @@ void DeviceLayout::placeTabs (int index, juce::Rectangle<int> area)
         part.content->setVisible (shown);
 
         if (shown)
-            part.content->setBounds (area.withHeight (part.grows ? area.getHeight() : std::min (area.getHeight(), part.height)));
+            part.content->setBounds (
+                area.withHeight (part.grows ? area.getHeight() : std::min (area.getHeight(), getHeightsAt (part, area.getWidth()).height)));
     }
 }
 
@@ -954,7 +1002,8 @@ void DeviceLayout::placeSideTabs (int index, juce::Rectangle<int> area)
         part.content->setVisible (shown);
 
         if (shown)
-            part.content->setBounds (area.withHeight (part.grows ? area.getHeight() : std::min (area.getHeight(), part.height)));
+            part.content->setBounds (
+                area.withHeight (part.grows ? area.getHeight() : std::min (area.getHeight(), getHeightsAt (part, area.getWidth()).height)));
     }
 }
 

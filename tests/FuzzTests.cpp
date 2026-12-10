@@ -19,6 +19,7 @@
 #include "TestSongTrees.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
+#include "devices/core/OutsideXml.h"
 #include "devices/core/Processor.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
@@ -27,6 +28,7 @@
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/arrangement/internal/Transients.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
@@ -469,7 +471,7 @@ TEST_CASE ("The fuzzer takes a text that isn't UTF-8 by the bytes it holds, not 
     const auto block = fuzz::toBlock (text);
     REQUIRE (block.getSize() == broken.size());
     CHECK (std::memcmp (block.getData(), broken.data(), broken.size()) == 0);
-    fuzz::parseXmlWithJuce (text); // read within its bytes, which a sanitizer sees
+    phazite::devices::parseOutsideXml (text); // read within its bytes, which a sanitizer sees
 }
 
 TEST_CASE ("A number in a project file whose text ends in half a character is read by the bytes it holds, not past them")
@@ -962,7 +964,7 @@ TEST_CASE ("Fuzz: a song's merge waiting, damaged, waits whole or not at all, an
                    song.removeChild (song.getChildWithName (schema::MERGING), nullptr);
 
                    // Its attributes, as a file's reader takes them: the element's type and names checked, never fromXml().
-                   if (const auto xml = fuzz::parseXmlWithJuce (input.toString());
+                   if (const auto xml = phazite::devices::parseOutsideXml (input.toString());
                        xml != nullptr && xml->getTagName() == schema::MERGING.toString())
                    {
                        juce::ValueTree merging (schema::MERGING);
@@ -1361,14 +1363,68 @@ TEST_CASE ("Fuzz: a DAWproject is taken into a song that holds together, or refu
     }
 }
 
+TEST_CASE ("Fuzz: XML from outside is handed to JUCE's reader only where no character reference is left open, nor a document type")
+{
+    // Known bug 266: JUCE's reader steps over what should end "&#x41" without looking, and reads past a text ending there,
+    // which an entity's value read again as a text of its own can be. Every reader of XML from outside reads through
+    // parseOutsideXml(), which refuses such a text and one that declares a document type, and only those.
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto* text :
+         { "<PLUGIN name=\"x&#x41;\" format=\"VST3\"><A b=\"&#65;&amp;\">&#x42;&lt;c&gt;</A></PLUGIN>",
+           "<KEYMAP name=\"&#x4B;eys\"><KEY id=\"edit.undo\" keys=\"command + Z\"/></KEYMAP>", "<VST3PluginState><IComponent>&#x41",
+           "<A>&#65", "<A b=\"&#x41<B/>\"/>", "<!DOCTYPE d [<!ENTITY a \"<e>&#38;#x41\">]><d>&a;</d>" })
+        seeds.push_back (fuzz::toBlock (text));
+
+    fuzz::run ("XML from outside", seeds, fuzz::Shape::xml, 300,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto text = input.toString();
+                   const auto read = phazite::devices::parseOutsideXml (text);
+
+                   if (phazite::devices::holdsOpenCharacterReference (phazite::getBytes (text)) && read != nullptr)
+                       return "a character reference left open, read";
+
+                   if (phazite::devices::holdsDocumentType (phazite::getBytes (text)) && read != nullptr)
+                       return "a document type, read";
+
+                   return {};
+               });
+}
+
 TEST_CASE ("Fuzz: a VST3's state as its preset file, and as JUCE keeps it, is read within its bytes or refused")
 {
     phazite::sandbox::Vst3State state;
     state.classID = "0123456789ABCDEF0123456789ABCDEF";
     state.component = fuzz::toBlock ("The processor's own state");
+    state.hasComponent = true;
     state.controller = fuzz::toBlock ("The controller's");
     state.hasController = true;
-    const std::vector seeds { phazite::sandbox::writeVst3Preset (state), phazite::sandbox::writeJuceVst3State (state) };
+    const auto written = phazite::sandbox::writeJuceVst3State (state);
+
+    // As JUCE keeps a state, with its text ending in a character reference left open, which JUCE's reader of XML read on past
+    // (known bug 266): refused.
+    juce::MemoryBlock openReference (written.getData(), 4); // JUCE's mark
+    {
+        const std::string_view text ("<VST3PluginState><IComponent>&#x41");
+        juce::MemoryOutputStream out (openReference, true);
+        out.writeInt ((int) text.size());
+        out.write (text.data(), text.size());
+    }
+    CHECK_FALSE (phazite::sandbox::readJuceVst3State (openReference, "0123456789ABCDEF0123456789ABCDEF").has_value());
+
+    // And with a part whose count of bytes, before its base 64, is more than its text holds: JUCE's decoder made a block of
+    // that size unchecked (known bug 266's review), so a count of 1,500,000,000 took that much memory.
+    juce::MemoryBlock largeCount (written.getData(), 4);
+    {
+        const std::string_view text ("<VST3PluginState><IComponent>1500000000.QUJD</IComponent></VST3PluginState>");
+        juce::MemoryOutputStream out (largeCount, true);
+        out.writeInt ((int) text.size());
+        out.write (text.data(), text.size());
+    }
+    CHECK_FALSE (phazite::sandbox::readJuceVst3State (largeCount, "0123456789ABCDEF0123456789ABCDEF").has_value());
+
+    const std::vector seeds { phazite::sandbox::writeVst3Preset (state), written, openReference, largeCount };
 
     fuzz::run ("vstpreset", seeds, fuzz::Shape::bytes, 2000,
                [] (const juce::MemoryBlock& input) -> std::string
@@ -1516,7 +1572,9 @@ TEST_CASE ("Fuzz: what a helper's scan says a file holds is read within its mess
     endless.name = endless.manufacturerName = endless.category = juce::String::repeatedString ("x", 5000);
     endless.fileOrIdentifier = juce::String::repeatedString ("y", 6000);
     const std::vector seeds { encode (messages::Scan::Reply { 2, { xmlOf (plugin), xmlOf (plugin) } }, 3),
-                              encode (messages::Scan::Reply { std::numeric_limits<std::int32_t>::max(), { xmlOf (endless) } }, 4) };
+                              encode (messages::Scan::Reply { std::numeric_limits<std::int32_t>::max(), { xmlOf (endless) } }, 4),
+                              // A description whose text ends in a character reference left open (known bug 266).
+                              encode (messages::Scan::Reply { 1, { "<PLUGIN name=\"x&#x41" } }, 5) };
 
     fuzz::run ("scan answers", seeds, fuzz::Shape::bytes, 2000,
                [] (const juce::MemoryBlock& input) -> std::string

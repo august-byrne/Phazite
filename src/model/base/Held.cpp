@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Held.h"
+#include "Utf8.h"
 #include "internal/SongText.h"
 
 #include <charconv>
@@ -350,7 +351,7 @@ bool Held::equalsText (std::string_view text) const
     if (kind == Kind::var && var->isString())
     {
         const auto string = var->toString();
-        return std::string_view (string.toRawUTF8(), string.getNumBytesAsUTF8()) == text;
+        return getBytes (string) == text;
     }
 
     return this->text() == juce::String::fromUTF8 (text.data(), (int) text.size());

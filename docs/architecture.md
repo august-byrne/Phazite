@@ -192,7 +192,9 @@ and classes below the UI, undo steps begun or the song's history moved outside t
 song's history named in the UI, include loops in the model and the services, `internal/` headers included in the UI
 and the gallery, source files outside an area's folder, includes and CMake source paths that name no file exactly,
 Tracktion Engine, threads ended by force, immer's headers included outside the model, `juce::UndoManager` or
-`juce::UndoableAction` named in `src/` (the song's undo history is Phazite's own, `SongHistory`), and colours, font
+`juce::UndoableAction` named in `src/` (the song's undo history is Phazite's own, `SongHistory`), JUCE's reader of XML
+(`juce::parseXML`, `juce::parseXMLIfTagMatches`, `juce::XmlDocument`, `getXmlFromBinary`, `ValueTree::fromXml`) named in `src/` outside `devices::parseOutsideXml()` (`src/devices/core/OutsideXml.h`,
+which keeps from it a text it would read past the end of), and colours, font
 sizes and corner radii written as literals in the UI (`src/ui/`, `src/app/` and `src/gallery/`) rather than taken from
 the design tokens. It compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0; every count must equal its budget. CI and the pre-commit
 hook run it; run `sh tools/check-architecture.sh` after changing `src/`, `tests/` or `CMakeLists.txt`. A budget goes

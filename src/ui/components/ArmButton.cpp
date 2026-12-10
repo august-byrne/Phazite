@@ -31,7 +31,7 @@ void ArmButton::setTrack (TrackID id)
 void ArmButton::update()
 {
     const auto wasShown = shown, wasMidi = midi, wasRecording = recording;
-    const auto audio = track.isValid() && canRecordAudio (context, track);
+    const auto audio = track.isValid() && hasAudioArm (context, track); // armed and then given notes too, to disarm
     midi = ! audio && track.isValid() && canRecordMidi (context, track);
     shown = audio || midi;
     const auto armed = audio ? isArmed (context, track) : midi && isMidiArmed (context, track);

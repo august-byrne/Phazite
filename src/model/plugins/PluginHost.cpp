@@ -297,7 +297,8 @@ std::shared_ptr<PluginHost::Running> PluginHost::getHelper (const juce::String& 
 
 std::unique_ptr<sandbox::RemoteInstance> PluginHost::open (Running& running, const juce::PluginDescription& description,
                                                            const juce::MemoryBlock& state, double sampleRate,
-                                                           const sandbox::BlockChannel::Limits& limits, juce::String& error)
+                                                           const sandbox::BlockChannel::Limits& limits, juce::String& error,
+                                                           sandbox::RemoteInstance::Unopened& why)
 {
     int limit = 0;
 
@@ -307,7 +308,7 @@ std::unique_ptr<sandbox::RemoteInstance> PluginHost::open (Running& running, con
     }
 
     ++running.loading;
-    auto remote = sandbox::RemoteInstance::open (*running.helper, toXml (description), state, sampleRate, limits, error, limit);
+    auto remote = sandbox::RemoteInstance::open (*running.helper, toXml (description), state, sampleRate, limits, error, limit, &why);
     --running.loading;
     return remote;
 }
@@ -345,7 +346,7 @@ void PluginHost::track (Running& running, std::int64_t id, SandboxedInstance& in
 PluginHost::Opened PluginHost::open (const juce::PluginDescription& description, const juce::MemoryBlock& state, int programWanted,
                                      double sampleRate, int blockSize, const std::function<bool()>& abandoned)
 {
-    Opened opened { description, state, nullptr, nullptr, {}, -1 };
+    Opened opened { description, state, nullptr, nullptr, {}, -1, Opened::Failure::none };
     const auto isAbandoned = [&abandoned, &opened]
     {
         if (abandoned == nullptr || ! abandoned())
@@ -354,12 +355,14 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
         opened.remote = nullptr; // closed in its helper, if it opened
         opened.running = nullptr;
         opened.error = words::loading::notWanted;
+        opened.failure = Opened::Failure::other;
         return true;
     };
 
     if (hasCrashedWhileLoading (description))
     {
         opened.error = words::loading::crashedBefore;
+        opened.failure = Opened::Failure::crashedLoading;
         return opened;
     }
 
@@ -367,6 +370,7 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
     limits.maxSamples = std::max (smallestChannel, blockSize);
     limits.maxChanges = engine::DeviceRunner::maximumChanges; // what Phazite's engine moves in a block
     std::shared_ptr<Running> running;
+    auto unopened = sandbox::RemoteInstance::Unopened::tookTooLong;
 
     for (auto tries = 0;; ++tries)
     {
@@ -376,7 +380,10 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
         running = getHelper (getHelperKey (description), opened.error);
 
         if (running == nullptr)
+        {
+            opened.failure = Opened::Failure::other; // its helper didn't start, or stopped as it started, or Phazite closes
             return opened;
+        }
 
         // Whether another instance was in the helper, or loading in it, as this was sent: one that takes the helper down
         // meanwhile would take this one's load with it.
@@ -387,7 +394,7 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
             shared = shared || ! running->instances.empty();
         }
 
-        opened.remote = open (*running, description, state, sampleRate > 0.0 ? sampleRate : 44100.0, limits, opened.error);
+        opened.remote = open (*running, description, state, sampleRate > 0.0 ? sampleRate : 44100.0, limits, opened.error, unopened);
 
         if (opened.remote != nullptr || running->helper->isRunning())
             break;
@@ -398,11 +405,24 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
         {
             running->crashedLoading = true;
             keepOffAfterCrash (description, opened.error);
+            opened.failure = Opened::Failure::crashedLoading;
             return opened;
         }
     }
 
-    if (opened.remote == nullptr || isAbandoned())
+    // Refused by its helper as its file isn't there any more (removed since it was scanned), or for another reason (it took
+    // too long, its helper refused it otherwise); or not wanted any more.
+    if (opened.remote == nullptr)
+    {
+        if (! isAbandoned())
+            opened.failure = unopened == sandbox::RemoteInstance::Unopened::refused && ! formats.doesPluginStillExist (description)
+                                 ? Opened::Failure::notInstalled
+                                 : Opened::Failure::other;
+
+        return opened;
+    }
+
+    if (isAbandoned())
         return opened;
 
     // Where its state left another program: that program, then the state again, so that the settings are never overridden

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Browser.h"
 #include "devices/core/Clock.h"
+#include "devices/core/OutsideXml.h"
+#include "model/base/RealPath.h"
 #include "model/base/WholeFile.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/notes/NoteValues.h"
@@ -1700,7 +1702,7 @@ void Browser::showPlaces (std::vector<BrowserPlace> places)
             scroll = state.scroll;
         }
     }
-    else if (const auto saved = juce::parseXML (settings.get (Settings::browserOpenness)))
+    else if (const auto saved = devices::parseOutsideXml (settings.get (Settings::browserOpenness)))
     {
         open = readOpenRows (*saved);
     }
@@ -2787,7 +2789,7 @@ void Browser::chooseFolderToAdd()
     folderChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
                                 [safeThis = juce::Component::SafePointer<Browser> (this)] (const juce::FileChooser& chooser)
                                 {
-                                    const auto chosen = chooser.getResult();
+                                    const auto chosen = getRealPath (chooser.getResult());
 
                                     if (safeThis == nullptr || ! chosen.isDirectory())
                                         return;
@@ -3000,7 +3002,7 @@ void askWhereToSavePreset (std::unique_ptr<juce::FileChooser>& chooser, const ju
                               | juce::FileBrowserComponent::warnAboutOverwriting,
                           [onChosen = std::move (save)] (const juce::FileChooser& dialog)
                           {
-                              if (const auto chosen = dialog.getResult(); chosen != juce::File())
+                              if (const auto chosen = getRealPath (dialog.getResult()); chosen != juce::File())
                                   onChosen (chosen.withFileExtension (presetExtension));
                           });
 }

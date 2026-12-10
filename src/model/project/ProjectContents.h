@@ -128,14 +128,16 @@ bool usesPack (const ProjectContext&, const juce::String& pack);
 enum class PluginState
 {
     playing,
-    loading, // it opens in the background, as the project opened, and plays once it has
-    crashed, // its helper went, or it crashed as it loaded: it plays nothing until it is reloaded (reloadDevice())
-    missing, // it isn't installed here, or scanning hasn't found it
-    off      // the project was opened with its plug-ins off, after a crash of Phazite's
+    loading,   // it opens in the background, as the project opened, and plays once it has
+    crashed,   // its helper went, or it crashed as it loaded: it plays nothing until it is reloaded (reloadDevice())
+    didntLoad, // its load ended without it for another reason (its helper didn't start, it took too long): the same, why said
+    missing,   // it isn't installed here, or scanning hasn't found it
+    off        // the project was opened with its plug-ins off, after a crash of Phazite's
 };
 
 // A plug-in the song holds: its device, the channel it is on (a track, or the master: its ID) with that channel's name, the
-// plug-in as the song names it (its name, maker and format), whether it is an instrument, and how it plays.
+// plug-in as the song names it (its name, maker and format), whether it is an instrument, and how it plays (and why not,
+// where it doesn't).
 struct ProjectPlugin
 {
     DeviceID device {};
@@ -143,6 +145,7 @@ struct ProjectPlugin
     juce::String channelName {}, name {}, maker {}, format {};
     bool isInstrument = false;
     PluginState state = PluginState::playing;
+    juce::String why {}; // why it has no instance, as its last load said (none while it plays or loads)
 
     bool operator== (const ProjectPlugin&) const = default;
 };

@@ -10,6 +10,7 @@
 #include "model/base/Json.h"
 #include "model/base/KeptByAge.h"
 #include "model/base/Progress.h"
+#include "model/base/RealPath.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/DevicesArea.h"
@@ -693,9 +694,12 @@ std::unique_ptr<Project> Project::create (const juce::File& parentFolder, const 
     return project;
 }
 
-std::unique_ptr<Project> Project::open (const juce::File& projectFile, bool restoreAutosave, juce::String& error, juce::String* notRestored)
+std::unique_ptr<Project> Project::open (const juce::File& given, bool restoreAutosave, juce::String& error, juce::String* notRestored)
 {
     JUCE_ASSERT_MESSAGE_THREAD
+
+    // Its file as the file system spells it, so that its folder compares alike with the folders the app keeps (RealPath.h).
+    const auto projectFile = getRealPath (given);
 
     if (! projectFile.existsAsFile())
     {

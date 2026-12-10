@@ -3,6 +3,7 @@
 #include "devices/core/Processor.h"
 #include "internal/AudioClips.h"
 #include "internal/Clips.h"
+#include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/engine/AudioFiles.h"
@@ -70,11 +71,61 @@ namespace
 
     // What the tests have called as the stretcher asks whether to stop (setClipRenderStopSeam()).
     std::function<void (const std::function<bool()>&)> clipRenderStopSeam;
+
+    // What the tests have called as a render is about to take its place (setClipRenderPlaceSeam()).
+    std::function<void (const juce::File&)> clipRenderPlaceSeam;
+
+    // How many renders makeClipRenders() waited for (countClipRenderWaits()).
+    std::atomic<int> rendersWaitedFor { 0 };
+
+    // The ClipRenders alive, each keeping a song's renders: on the message thread, which makes and destroys them and finds
+    // what they are making (findMissingClipRenders()).
+    std::vector<const ClipRenders*>& getKeepers()
+    {
+        static std::vector<const ClipRenders*> keepers;
+        return keepers;
+    }
+
+    // Waits while the song's background threads make a render they have begun, and neither ended nor were stopped, telling
+    // how far it has come and asking whether to stop, about as often as the stretcher would. Whether it waited.
+    bool waitForUnderWay (const std::weak_ptr<const ClipRenderUnderWay>& underWay, const std::function<bool()>& shouldStop,
+                          const std::function<void (juce::int64)>& tell)
+    {
+        auto waited = false;
+
+        for (;;)
+        {
+            const auto making = underWay.lock();
+
+            if (making == nullptr || ! making->begun.load() || making->ended.load() || making->stopped.load())
+                return waited;
+
+            if (! std::exchange (waited, true))
+                ++rendersWaitedFor;
+
+            tell (making->written.load (std::memory_order_relaxed));
+
+            if (shouldStop != nullptr && shouldStop())
+                return waited;
+
+            making->endedEvent.wait (20);
+        }
+    }
 } // namespace
 
 void setClipRenderStopSeam (std::function<void (const std::function<bool()>&)> seam)
 {
     clipRenderStopSeam = std::move (seam);
+}
+
+void setClipRenderPlaceSeam (std::function<void (const juce::File&)> seam)
+{
+    clipRenderPlaceSeam = std::move (seam);
+}
+
+int countClipRenderWaits()
+{
+    return rendersWaitedFor.load();
 }
 
 void announceClipRenders (const Song& song, const juce::Array<juce::File>& made)
@@ -141,10 +192,16 @@ bool renderClipAudio (const juce::File& source, const stretch::Settings& setting
                 shouldStop);
     }
 
-    // Someone else may have made it meanwhile: theirs is the same.
+    // Someone else may have made it meanwhile: theirs is the same. One made since the look above is replaced in one step
+    // (model/base/WholeFile.h: moveFileOver()), never deleted first, nor left absent a moment: a plan compiled then would
+    // find no file, and play the clip silent (known bug 223). One that can't be replaced (open, on Windows) stays, and is
+    // the same.
     if (rendered && ! render.existsAsFile())
     {
-        rendered = part.moveFileTo (render);
+        if (clipRenderPlaceSeam != nullptr)
+            clipRenderPlaceSeam (render);
+
+        rendered = moveFileOver (part, render);
 
         if (rendered)
             ++(juce::MessageManager::existsAndIsCurrentThread() ? madeOnMessageThread : madeElsewhere);
@@ -159,8 +216,19 @@ std::vector<ClipRenderToMake> findMissingClipRenders (const Song& song)
     std::vector<ClipRenderToMake> missing;
 
     for (const auto& [render, recipe] : getNeededRenders (song, true))
-        if (! render.existsAsFile())
-            missing.push_back ({ render, recipe.source, recipe.settings, getAudioFileInfo (recipe.source).lengthInSamples });
+    {
+        if (render.existsAsFile())
+            continue;
+
+        // The song's background threads' making of it, if they are making it.
+        std::weak_ptr<const ClipRenderUnderWay> underWay;
+
+        for (const auto* keeper : getKeepers())
+            if (&keeper->getSong() == &song && underWay.expired())
+                underWay = keeper->findUnderWay (render);
+
+        missing.push_back ({ render, recipe.source, recipe.settings, getAudioFileInfo (recipe.source).lengthInSamples, underWay });
+    }
 
     return missing;
 }
@@ -185,16 +253,25 @@ juce::Array<juce::File> makeClipRenders (const std::vector<ClipRenderToMake>& re
 
         // How far it has come told as the stretcher asks whether to stop, between its blocks.
         std::atomic<juce::int64> written { 0 };
-        const auto asking = [&]
+        const auto tell = [&] (juce::int64 frames)
         {
             if (progress != nullptr)
-                progress (juce::jlimit (0.0, 1.0, (double) (before + std::min (written.load(), lengths[i])) / (double) all));
+                progress (juce::jlimit (0.0, 1.0, (double) (before + std::min (frames, lengths[i])) / (double) all));
+        };
+        const auto asking = [&]
+        {
+            tell (written.load());
 
             if (clipRenderStopSeam != nullptr)
                 clipRenderStopSeam (shouldStop);
 
             return shouldStop != nullptr && shouldStop();
         };
+
+        // One the song's background threads are making is theirs, waited for (known bug 223); then it is there, and taken
+        // as made, or, where they stopped or failed, made here.
+        if (waitForUnderWay (renders[i].underWay, shouldStop, tell) && shouldStop != nullptr && shouldStop())
+            break;
 
         if (renderClipAudio (renders[i].source, renders[i].settings, renders[i].render, asking, &written))
             made.add (renders[i].render);
@@ -235,6 +312,7 @@ ClipRenders::ClipRenders (const Song& s)
       jobs ("Phazite clip renders", 2, juce::Thread::Priority::low),         // not user text: a thread's name
       looks ("Phazite clip renders' folder", 1, juce::Thread::Priority::low) // not user text: a thread's name
 {
+    getKeepers().push_back (this);
     song.getValues()->addListener (this);
     addFileIdentityListener (*this);
     update(); // which looks at the folder first
@@ -242,6 +320,8 @@ ClipRenders::ClipRenders (const Song& s)
 
 ClipRenders::~ClipRenders()
 {
+    auto& keepers = getKeepers();
+    keepers.erase (std::remove (keepers.begin(), keepers.end(), this), keepers.end());
     song.getValues()->removeListener (this);
     removeFileIdentityListener (*this);
     stopTimer();
@@ -351,6 +431,14 @@ ClipRenders::Progress ClipRenders::getProgress() const
     return progress;
 }
 
+std::weak_ptr<const ClipRenderUnderWay> ClipRenders::findUnderWay (const juce::File& render) const
+{
+    if (const auto made = running.find (render); made != running.end() && ! made->second->stopped.load())
+        return made->second;
+
+    return {};
+}
+
 std::optional<double> ClipRenders::getProgressOf (const juce::File& render) const
 {
     const auto made = running.find (render);
@@ -398,6 +486,7 @@ void ClipRenders::update()
         jobs.add (
             [this, toMake = recipe, file = render, shared = std::move (made)] (const BackgroundJobs::ShouldStop& shouldStop)
             {
+                shared->begun.store (true);
                 shared->length.store (readRenderLength (toMake), std::memory_order_relaxed);
                 const std::function<bool()> stopping = [&] { return shouldStop() || shared->stopped.load(); };
                 const auto asking = [&]
@@ -409,6 +498,10 @@ void ClipRenders::update()
                 };
                 const auto rendered = renderClipAudio (toMake.source, toMake.settings, file, asking, &shared->written);
                 const auto failedNow = ! rendered && ! stopping();
+
+                // Whoever waits for it (makeClipRenders()) finds it there now, or makes it.
+                shared->ended.store (true);
+                shared->endedEvent.signal();
                 jobFinished ({ file, rendered, failedNow, failedNow && ! canWriteInto (file.getParentDirectory()) });
             });
     }

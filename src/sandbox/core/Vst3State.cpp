@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Vst3State.h"
+#include "devices/core/OutsideXml.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <vector>
 
@@ -13,7 +15,37 @@ namespace
     constexpr int headerSize = 4 + 4 + classIDSize + 8; // "VST3", the version, the class ID, where the list starts
     constexpr int listPlace = headerSize - 8;
     constexpr int entrySize = 4 + 8 + 8; // a chunk's ID, where it starts, its size
-    constexpr int maxChunks = 128;       // as many as the SDK reads
+
+    // Whether a part's text has the count of bytes JUCE's base 64 starts with as its decoder can take it: one or more ASCII
+    // digits, then a '.', counting no more bytes than the characters after it hold (six bits each). JUCE's
+    // MemoryBlock::fromBase64Encoding() makes a block of that count unchecked, so "-1." or "4294967295." asks for more memory
+    // than there is (which throws, and the helper ends) and "1500000000." takes that much. JUCE workaround W4
+    // (docs/juce-workarounds.md).
+    bool holdsTakableCount (const juce::String& text)
+    {
+        const auto dot = text.indexOfChar ('.');
+
+        if (dot <= 0)
+            return false;
+
+        const auto most = ((std::uint64_t) (text.length() - dot - 1) * 6 + 7) / 8;
+        std::uint64_t count = 0;
+
+        for (auto digits = text.getCharPointer(); *digits != '.'; ++digits)
+        {
+            if (*digits < '0' || *digits > '9')
+                return false;
+
+            count = count * 10 + (std::uint64_t) (*digits - '0');
+
+            if (count > most) // before it could grow past what 64 bits hold
+                return false;
+        }
+
+        return true;
+    }
+
+    constexpr int maxChunks = 128; // as many as the SDK reads
     constexpr juce::uint32 juceMagic = 0x21324356;
 
     bool hasID (const char* data, const char* id)
@@ -61,8 +93,6 @@ std::optional<Vst3State> readVst3Preset (const juce::MemoryBlock& block)
 
     state.classID = *classID;
 
-    bool hasComponent = false;
-
     for (int i = 0; i < count; ++i)
     {
         const auto* entry = data + listStart + 8 + (juce::int64) i * entrySize;
@@ -75,7 +105,7 @@ std::optional<Vst3State> readVst3Preset (const juce::MemoryBlock& block)
         if (hasID (entry, "Comp"))
         {
             state.component = juce::MemoryBlock (data + start, (size_t) length);
-            hasComponent = true;
+            state.hasComponent = true;
         }
         else if (hasID (entry, "Cont"))
         {
@@ -84,7 +114,7 @@ std::optional<Vst3State> readVst3Preset (const juce::MemoryBlock& block)
         }
     }
 
-    if (! hasComponent)
+    if (! state.hasComponent)
         return std::nullopt;
 
     return state;
@@ -157,20 +187,32 @@ std::optional<Vst3State> readJuceVst3State (const juce::MemoryBlock& block, cons
     if (! juce::CharPointer_UTF8::isValidString (data + 8, (int) length))
         return std::nullopt; // no text, as a damaged state isn't
 
-    const auto xml = juce::parseXML (juce::String::fromUTF8 (data + 8, (int) length));
+    const auto xml = devices::parseOutsideXml (juce::String::fromUTF8 (data + 8, (int) length));
 
     if (xml == nullptr || xml->getTagName() != "VST3PluginState")
         return std::nullopt;
 
     Vst3State state;
     state.classID = classID;
-    const auto* component = xml->getChildByName ("IComponent");
+    // Each part where the plug-in gave it (JUCE's host leaves out one whose getState() didn't answer kResultTrue: a plug-in
+    // that keeps its settings in its controller alone gives that part alone) and it is base 64; none without either.
+    const auto readPart = [&xml] (const char* name, juce::MemoryBlock& part)
+    {
+        const auto* element = xml->getChildByName (name);
 
-    if (component == nullptr || ! state.component.fromBase64Encoding (component->getAllSubText()))
+        if (const auto text = element != nullptr ? element->getAllSubText() : juce::String();
+            holdsTakableCount (text) && part.fromBase64Encoding (text))
+            return true;
+
+        part.reset();
+        return false;
+    };
+
+    state.hasComponent = readPart ("IComponent", state.component);
+    state.hasController = readPart ("IEditController", state.controller);
+
+    if (! state.hasComponent && ! state.hasController)
         return std::nullopt;
-
-    if (const auto* controller = xml->getChildByName ("IEditController"))
-        state.hasController = state.controller.fromBase64Encoding (controller->getAllSubText());
 
     return state;
 }
@@ -178,7 +220,8 @@ std::optional<Vst3State> readJuceVst3State (const juce::MemoryBlock& block, cons
 juce::MemoryBlock writeJuceVst3State (const Vst3State& state)
 {
     juce::XmlElement xml ("VST3PluginState");
-    xml.createNewChildElement ("IComponent")->addTextElement (state.component.toBase64Encoding());
+    if (state.hasComponent)
+        xml.createNewChildElement ("IComponent")->addTextElement (state.component.toBase64Encoding());
 
     if (state.hasController)
         xml.createNewChildElement ("IEditController")->addTextElement (state.controller.toBase64Encoding());
@@ -196,5 +239,16 @@ juce::MemoryBlock writeJuceVst3State (const Vst3State& state)
     const auto length = juce::ByteOrder::swapIfBigEndian ((juce::uint32) (block.getSize() - 9));
     std::memcpy (static_cast<char*> (block.getData()) + 4, &length, sizeof (length));
     return block;
+}
+
+std::optional<juce::MemoryBlock> getVst3StateToGive (const juce::MemoryBlock& state)
+{
+    if (const auto streams = readVst3Preset (state))
+        return writeJuceVst3State (*streams);
+
+    if (const auto streams = readJuceVst3State (state, {}))
+        return writeJuceVst3State (*streams);
+
+    return std::nullopt;
 }
 } // namespace phazite::sandbox

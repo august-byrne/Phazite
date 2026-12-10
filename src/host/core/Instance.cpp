@@ -248,13 +248,15 @@ void Instance::setOffline (bool isOffline)
 
 juce::MemoryBlock Instance::getState()
 {
-    // As JUCE takes it (which first sends the plug-in the parameter changes on their way), then, for a VST3, the same two
-    // streams as its format's own preset file.
+    // As JUCE takes it (which first sends the plug-in the parameter changes on their way), then, for a VST3 that gave its
+    // processor's part, the same streams as its format's own preset file, which requires that part; one that gave its
+    // controller's alone (the SDK's own Component::getState() gives nothing) keeps JUCE's block, which setPluginState()
+    // gives back as it is.
     juce::MemoryBlock state;
     plugin->getStateInformation (state);
 
     if (vst3ClassID.isNotEmpty())
-        if (const auto streams = sandbox::readJuceVst3State (state, vst3ClassID))
+        if (const auto streams = sandbox::readJuceVst3State (state, vst3ClassID); streams.has_value() && streams->hasComponent)
             return sandbox::writeVst3Preset (*streams);
 
     return state;
@@ -262,24 +264,31 @@ juce::MemoryBlock Instance::getState()
 
 void Instance::setState (const juce::MemoryBlock& state)
 {
-    // Not while a block plays: the plug-in's lock, which the audio thread holds as it plays.
+    // Read first, then given not while a block plays: the plug-in's lock, which the audio thread holds as it plays, isn't
+    // held while the state's XML is read.
+    const auto given = getStateToGive (*plugin, state);
+
+    if (! given.has_value())
+        return;
+
     const juce::ScopedLock held (plugin->getCallbackLock());
-    setPluginState (*plugin, state);
+    plugin->setStateInformation (given->getData(), (int) given->getSize());
+}
+
+std::optional<juce::MemoryBlock> getStateToGive (const juce::AudioPluginInstance& plugin, const juce::MemoryBlock& state)
+{
+    // A VST3's as JUCE's writer writes its block, or nothing: JUCE's host reads the block's XML with JUCE's reader, which
+    // reads past the text's end at a reference left open. JUCE workaround W71 (docs/juce-workarounds.md).
+    if (plugin.getVST3Client() != nullptr)
+        return sandbox::getVst3StateToGive (state);
+
+    return state;
 }
 
 void setPluginState (juce::AudioPluginInstance& plugin, const juce::MemoryBlock& state)
 {
-    if (plugin.getVST3Client() != nullptr)
-    {
-        if (const auto streams = sandbox::readVst3Preset (state))
-        {
-            const auto wrapped = sandbox::writeJuceVst3State (*streams);
-            plugin.setStateInformation (wrapped.getData(), (int) wrapped.getSize());
-            return;
-        }
-    }
-
-    plugin.setStateInformation (state.getData(), (int) state.getSize());
+    if (const auto given = getStateToGive (plugin, state))
+        plugin.setStateInformation (given->getData(), (int) given->getSize());
 }
 
 void Instance::setProgram (int index)

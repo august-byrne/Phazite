@@ -3,7 +3,9 @@
 
 #include "devices/core/DeviceInfo.h"
 
+#include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <map>
 #include <set>
 
@@ -50,6 +52,24 @@ std::optional<float> readUnitValue (MessageReader& in)
 juce::String keepText (const juce::String& text, int maximumLength)
 {
     return text.length() > maximumLength ? text.substring (0, maximumLength) : text;
+}
+
+juce::String keepSentence (const juce::String& text)
+{
+    auto sentence = keepText (text).trimEnd();
+
+    // Its last character before any closing quotes or brackets: a full stop, a question or exclamation mark, or an ellipsis.
+    const auto isOneOf = [] (juce::juce_wchar c, std::initializer_list<juce::juce_wchar> marks)
+    { return std::find (marks.begin(), marks.end(), c) != marks.end(); };
+    auto end = sentence.length();
+
+    while (end > 0 && isOneOf (sentence[end - 1], { ')', ']', '}', '"', '\'', 0x201D, 0x2019 }))
+        --end;
+
+    if (end > 0 && ! isOneOf (sentence[end - 1], { '.', '!', '?', 0x2026 }))
+        sentence << '.';
+
+    return sentence;
 }
 
 juce::String readText (MessageReader& in, int maximumLength)

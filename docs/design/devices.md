@@ -175,11 +175,15 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   undo step, with its right-click menu as in its title) and a click beside it shows the part; a part that is off has
   its title, or its tab's name, faint;
 - in a narrower space its graphs narrow first; narrower still, the columns wrap into rows where the height allows, or
-  else show in pages, as many columns on each as fit, under a bar of the pages' names. The bar shows whole the tabs
-  that fit, never one cut short; the others are in a More tab at its end (three dots, as a view's tools overflow into
-  More), whose menu lists them by name, the page shown ticked. While one of those shows, the More tab reads as its
-  name and is lit as the shown page's tab is. The arrow keys move along the bar, and Enter or Space chooses a tab or
-  opens the menu;
+  else show in pages, as many columns on each as fit, under a bar of the pages' names. A part's controls narrow with
+  its column, each at least a knob wide; where one would still be cut, the switches' columns give way further, down to
+  a switch and a gap, and then the lists'. In a column narrower than their knobs side by side (a third of the dock), a
+  part that makes room for them (a part of knobs, a picture over its knobs, a row of the Sampler's) wraps them into
+  more rows, and a column whose parts then no longer fit shows them under tabs; other parts narrow their controls only.
+  The bar shows whole the tabs that fit, never one cut short; the others are in a More tab at its end (three dots,
+  as a view's tools overflow into More), whose menu lists them by name, the page shown ticked. While one of those
+  shows, the More tab reads as its name and is lit as the shown page's tab is. The arrow keys move along the bar,
+  and Enter or Space chooses a tab or opens the menu;
 - a tab or a page chosen stays chosen;
 - a device with modes (the Compressor's Compress, Duck and Transient, Motion's Chorus, Flanger and Phaser, Time's Half Speed, Stutter and Tape Stop) has its
   modes as tabs along its top, each a page of parts, and keeps its size from mode to mode.

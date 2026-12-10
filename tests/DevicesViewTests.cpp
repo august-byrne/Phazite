@@ -33,6 +33,8 @@
 #include "ui/components/ModulatorDrag.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/devices/CompressorEditor.h"
+#include "ui/devices/DeviceEditorBase.h"
+#include "ui/devices/DeviceLayout.h"
 #include "ui/devices/DeviceMenus.h"
 #include "ui/devices/EqEditor.h"
 #include "ui/devices/ModulatorEditor.h"
@@ -51,6 +53,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -1202,10 +1205,38 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
         return phazite::DeviceType {};
     };
 
-    // The device that shows beside the column shows whole: no scroll bar up and down, nothing cut off at its side.
-    const auto checkWhole = [&screen] (const char* type)
+    // What a third of the dock still cuts of an editor (known bug 282: a device's editor cuts controls at a third of the
+    // dock), on every page and under every tab, by the controls' titles (a control's name or value by its words, quoted:
+    // findCutControls()), by its type and, for one with modes, its mode's tab's name; every other editor and mode cuts nothing
+    // there.
+    // clang-format off
+    const std::map<std::string, juce::String> cutAtAThird {
+        { "phaziteCompressor Compress", "Auto Makeup" },
+        { "phaziteDrums", "Pad 36 Start, Pad 36 Attack, Pad 36 Hold, Pad 36 Decay, Pad 36 Mode, Pad 36 Level, Pad 36 Pan, "
+                          "Pad 36 Velocity, Pad 36 Choke, Pad 36 Cut Itself, Pad 36 Mute, Pad 36 Solo, Pad 36 Tune, Pad 36 Fine, "
+                          "Pad 36 Sweep, Pad 36 Sweep Time, Pad 36 Layer Mode, Pad 36 Layer 1 Level, Pad 36 Layer 2 Level, "
+                          "Pad 36 Layer 3 Level, Pad 36 Layer 4 Level, Pad 36 Filter, Pad 36 Cutoff, Pad 36 Resonance, "
+                          "Pad 36 Velocity to Cutoff, Output" },
+        { "phaziteFM", "Op 1 Level, Op 1 Ratio, Op 1 Fine, Op 1 Attack, Op 1 Attack Curve, Op 1 Decay, Op 1 Decay Curve, "
+                       "Op 1 Sustain, Op 1 Release, Op 1 Release Curve, Op 2 On, Op 2 Level, Op 2 Ratio, Op 2 Fine, Op 2 Attack, "
+                       "Op 2 Attack Curve, Op 2 Decay, Op 2 Decay Curve, Op 2 Sustain, Op 2 Release, Op 2 Release Curve, Op 3 On, "
+                       "Op 3 Level, Op 3 Ratio, Op 3 Fine, Op 3 Attack, Op 3 Attack Curve, Op 3 Decay, Op 3 Decay Curve, "
+                       "Op 3 Sustain, Op 3 Release, Op 3 Release Curve, Op 4 On, Op 4 Level, Op 4 Ratio, Op 4 Fine, Op 4 Attack, "
+                       "Op 4 Attack Curve, Op 4 Decay, Op 4 Decay Curve, Op 4 Sustain, Op 4 Release, Op 4 Release Curve" },
+        { "phaziteMultiband", "Master Stereo, Master Saturation, Master Ceiling, Master Release, Master Sustain, Master Release 2, "
+                              "\"Curve\", Master Curve, \"Rel Curve\", Master Release Curve, \"Post\", Master Post, \"0.0 dB\"" },
+        { "phaziteSynth", "Envelope 2 Sustain, Envelope 2 Release, Envelope 2 Release Curve, Envelope 3 Sustain, "
+                          "Envelope 3 Release, Envelope 3 Release Curve, LFO 1 Sync, LFO 1 Fade In, LFO 2 Sync, LFO 2 Fade In" },
+    };
+    // clang-format on
+    std::map<std::string, juce::StringArray> cutThere;
+
+    // The device that shows beside the column shows whole: no scroll bar up and down, nothing cut off at its side; every
+    // control of its editor whole, on every page and under every tab, there at the default dock's width, and at a third of it
+    // but for what cutAtAThird lists.
+    const auto checkWhole = [&screen, &cutThere] (const char* type)
     {
-        CAPTURE (type);
+        CAPTURE (std::string (type));
         phazite::test::dispatchPendingMessages();
         auto* view = phazite::test::findAll<phazite::ui::DevicesView> (screen.shell).getFirst();
         REQUIRE (view != nullptr);
@@ -1220,6 +1251,45 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
             CHECK (port->getViewedComponent()->getWidth() <= port->getWidth());
             CHECK_FALSE (port->getVerticalScrollBar().isVisible());
             ++shown;
+
+            for (auto* editor : phazite::test::findAll<phazite::ui::DeviceEditorBase> (*port->getViewedComponent()))
+            {
+                if (! editor->isShowing())
+                    continue;
+
+                // Each of its modes' layouts, for one with modes (setModes()), each shown by its tab in turn, as a click
+                // shows it, then the mode it showed again.
+                auto* modes = editor->getModeTabs();
+                const auto modeShown = editor->getShownMode();
+
+                const auto showMode = [editor, modes] (int mode)
+                {
+                    auto& tab = modes->getTab (mode);
+                    REQUIRE (tab.onClick != nullptr);
+                    tab.onClick();
+                    phazite::test::dispatchPendingMessages();
+                    REQUIRE (editor->getShownMode() == mode);
+                };
+
+                for (int mode = 0; mode < (modes != nullptr ? modes->getNumTabs() : 1); ++mode)
+                {
+                    if (modes != nullptr)
+                        showMode (mode);
+
+                    const auto key = modes != nullptr ? type + std::string (" ") + modes->getTab (mode).getButtonText().toStdString()
+                                                      : std::string (type);
+                    CAPTURE (key);
+                    const auto size = editor->getBounds();
+                    CHECK (phazite::test::findCutOnEveryPage (*editor, editor->getLayout()).joinIntoString (", ") == juce::String());
+                    editor->setSize (size.getWidth() / 3, size.getHeight());
+                    cutThere[key].addArray (phazite::test::findCutOnEveryPage (*editor, editor->getLayout()));
+                    cutThere[key].removeDuplicates (false);
+                    editor->setBounds (size);
+                }
+
+                if (modes != nullptr)
+                    showMode (modeShown);
+            }
         }
 
         CHECK (shown == 1);
@@ -1290,6 +1360,19 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     REQUIRE (view != nullptr);
     view->setOpen (container, true);
     checkWhole ("container");
+
+    for (const auto& [type, cut] : cutThere)
+    {
+        CAPTURE (type);
+        const auto listed = cutAtAThird.find (type);
+        CHECK (cut.joinIntoString (", ") == (listed != cutAtAThird.end() ? listed->second : juce::String()));
+    }
+
+    for (const auto& listed : cutAtAThird)
+    {
+        CAPTURE (listed.first);
+        CHECK (cutThere.count (listed.first) == 1);
+    }
 }
 
 TEST_CASE ("Beside a container, its chains side by side, each a card with its switch, its knobs, its devices and its own + Effect")

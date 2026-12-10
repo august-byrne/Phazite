@@ -139,8 +139,8 @@ void OfflineRender::compile (size_t index)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    // The job before let go of, with what its plan played (its player, on this thread), but its plug-ins, which are told
-    // that they play live again as this goes (~OfflineRender()).
+    // The job before let go of, with what its plan played (its player, on this thread), but its plug-ins, which play live
+    // again as this goes (~OfflineRender()).
     if (index > 0)
     {
         auto& before = jobs[index - 1];
@@ -162,7 +162,7 @@ void OfflineRender::compile (size_t index)
             if (auto* plugin = dynamic_cast<SandboxedProcessor*> (&device.node->getRunner().getProcessor()))
             {
                 compiled.plugins.push_back (plugin);
-                // One node for each instance, which ~OfflineRender() tells that it plays live again.
+                // One node for each instance, whose processor holds it for the renders until ~OfflineRender() lets go of it.
                 if (std::none_of (playedPlugins.begin(), playedPlugins.end(),
                                   [plugin] (const auto& node)
                                   {
@@ -249,12 +249,10 @@ OfflineRender::~OfflineRender()
 
     stopThread (-1);
 
-    // Its plug-ins told that they play live again now, not as the first live block comes (which their switch would make
-    // late): a post, which waits for no helper.
-    for (const auto& node : playedPlugins)
-        static_cast<SandboxedProcessor&> (node->getRunner().getProcessor()).getInstance().playLive();
-
-    jobs.clear(); // what the renders played, before the project's engine plays the plug-ins again
+    // What the renders played, before the project's engine plays the plug-ins again: as the last of their processors goes,
+    // each plug-in plays live again, told so now rather than as the first live block comes, which its switch would make late
+    // (SandboxedInstance::letGoOfRender()).
+    jobs.clear();
     playedPlugins.clear();
 
     if (setup.session != nullptr)

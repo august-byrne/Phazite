@@ -2262,3 +2262,196 @@ TEST_CASE ("An archive's entry named as Windows names a device is unpacked under
     CHECK (unpacked.files.at ("audio/nul.flac").getFileName() == "nul_.flac");
     CHECK (unpacked.files.at ("audio/Kick.wav").getFileName() == "Kick.wav");
 }
+
+TEST_CASE ("A DAWproject's track that holds notes and audio opens as two tracks: its notes on one, its audio on one beside it")
+{
+    // Known bug 235: audio and notes don't share a track in Phazite, and the import put both of a file's track on one.
+    // Studio One's file, its Vocals given a clip of notes beside its three of audio.
+    TemporaryFolder folder;
+    const auto vox = writeSound (folder.folder.getChildFile ("Vox.wav"), 2.0);
+    const auto notes = juce::String ("          <Clip time=\"12.000000\" duration=\"4.000000\" playStart=\"0.000000\" name=\"Hum\">\n"
+                                     "            <Notes id=\"id60\"><Note time=\"0.000000\" duration=\"1.000000\" key=\"60\" vel=\"0.8\"/>"
+                                     "</Notes>\n"
+                                     "          </Clip>\n");
+    const auto projectXml = getStudioOneProject().replace ("        </Clips>\n", notes + "        </Clips>\n");
+    REQUIRE (projectXml.contains ("name=\"Hum\""));
+    const auto file = writeArchive (folder.folder.getChildFile ("Both.dawproject"), projectXml, { { "Audio/Vox.wav", vox } });
+    const auto read = phazite::readDawProject (file);
+    REQUIRE (read.project != nullptr);
+
+    TestSong into;
+    auto& song = *phazite::findSong (into.context);
+    phazite::takeDawProject (song, read);
+    phazite::test::checkSong (song);
+
+    const auto vocals = findTrack (song, "Vocals"), audio = findTrack (song, "Vocals (audio)");
+    REQUIRE (vocals.isValid());
+    REQUIRE (audio.isValid());
+
+    const auto tracks = phazite::getTrackIDs (song);
+    CHECK (std::find (tracks.begin(), tracks.end(), audio) == std::find (tracks.begin(), tracks.end(), vocals) + 1); // beside it
+
+    const auto vocalClips = phazite::getClipValues (song, vocals), audioClips = phazite::getClipValues (song, audio);
+    REQUIRE (vocalClips.size() == 1);
+    CHECK (vocalClips[0].isMidi());
+    CHECK (phazite::getClipNotes (song, vocalClips[0].id).size() == 1);
+    REQUIRE (audioClips.size() == 3);
+
+    for (const auto& clip : audioClips)
+        CHECK (clip.isAudio());
+
+    // The track's color, output and fader, both.
+    CHECK (phazite::getTrackColour (song, audio, 0) == phazite::getTrackColour (song, vocals, 0));
+    CHECK (phazite::getOutput (song, audio) == phazite::getOutput (song, vocals));
+    CHECK (phazite::getChannelVolume (song, audio) == doctest::Approx (phazite::getChannelVolume (song, vocals)));
+    CHECK (phazite::getChannelVolume (song, audio) == doctest::Approx (juce::Decibels::gainToDecibels (0.8f)).epsilon (0.001));
+    CHECK (phazite::getChannelPan (song, audio) == doctest::Approx (phazite::getChannelPan (song, vocals)));
+
+    CHECK (phazite::canTrackHold (song, vocals, true));
+    CHECK (phazite::canTrackHold (song, audio, false));
+}
+
+TEST_CASE ("A clip goes on a track only where the track can hold it: audio and notes never share one")
+{
+    // Known bug 235: addClip() now asks canTrackHold() itself.
+    auto songPtr = phazite::createSong();
+    auto& song = *songPtr;
+    TemporaryFolder folder;
+    const auto sound = writeSound (folder.folder.getChildFile ("Hit.wav"), 0.5);
+    const auto track = phazite::getTrackIDs (song)[0];
+
+    auto midi = phazite::makeMidiClip (song, "Notes", { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (4.0) });
+    midi.track = track;
+    REQUIRE (phazite::addClip (song, midi).isValid());
+
+    auto audio = phazite::makeAudioClip (song, "Hit", sound, phazite::BeatPosition::fromBeats (4.0), { 0.0, 0.5 });
+    audio.track = track;
+    CHECK_FALSE (phazite::addClip (song, audio).isValid());
+    CHECK (phazite::getClipValues (song, track).size() == 1);
+}
+
+TEST_CASE ("A DAWproject from Phazite's export tells its bounces by their ids, and by their names only where another DAW gave ids")
+{
+    // Known bug 278: a track of the user's own named "X (bounce)" beside a track named "X" was taken for a bounce of the
+    // export's and left out. Where the file kept the export's ids, the id decides both ways: a track with a plain id is the
+    // song's, whatever its name, and one with the bounce's id ("t12b") is a bounce, renamed or not. Where another DAW gave ids
+    // of its own, the names decide.
+    TestSong s;
+    const auto bass = s.addTrack ("Bass"), ours = s.addTrack ("Bass (bounce)"), lead = s.addTrack ("Lead");
+    s.addNote (s.addMidiClip (bass, 0.0, 4.0), 36, 0.0, 1.0);
+    s.addNote (s.addMidiClip (ours, 0.0, 4.0), 48, 0.0, 1.0);
+    phazite::setChannelVolume (*phazite::findSong (s.context), ours, -6.0f);
+    s.setInstrument (lead, phazite::devices::Synth::typeID); // which another DAW can't play: bounced
+    s.addNote (s.addMidiClip (lead, 0.0, 4.0), 60, 0.0, 2.0);
+    const auto first = keepVersion (s.context, "First");
+
+    auto& exported = *phazite::findSong (s.context);
+    exported.storeDeviceStates();
+
+    const auto namesOf = [] (const phazite::Song& song)
+    {
+        juce::StringArray names;
+
+        for (const auto track : phazite::getTrackIDs (song))
+            names.add (phazite::getTrackName (song, track));
+
+        return names;
+    };
+
+    const auto written = namesOf (exported);
+    REQUIRE (written.contains ("Bass (bounce)"));
+    auto withoutOurs = written;
+    withoutOurs.removeString ("Bass (bounce)");
+
+    const auto importNew = [&] (const std::function<void (juce::XmlElement&)>& change)
+    {
+        auto content = phazite::describeDawProject (exported, "Test", "Exported by Phazite from the version \"First\" (" + first + ").");
+        content.bounces.clear(); // what another DAW would play of Lead, not rendered here
+        change (*content.project);
+        TemporaryFolder folder;
+        const auto file = folder.folder.getChildFile ("Back.dawproject");
+        REQUIRE (phazite::writeDawProject (content, {}, file).wasOk());
+        const auto read = phazite::readDawProject (file);
+        REQUIRE (read.project != nullptr);
+        auto into = std::make_unique<TestSong>();
+        phazite::takeDawProject (*phazite::findSong (into->context), read);
+        return into;
+    };
+
+    // Its ids kept: the user's "Bass (bounce)" comes back with its notes and its fader; Lead's bounce doesn't.
+    {
+        const auto into = importNew ([] (juce::XmlElement&) {});
+        const auto& song = *phazite::findSong (into->context);
+        const auto names = namesOf (song);
+        INFO (names.joinIntoString (", ").toStdString());
+        CHECK (names == written);
+        const auto back = findTrack (song, "Bass (bounce)");
+        REQUIRE (back.isValid());
+        const auto clips = phazite::getClipValues (song, back);
+        REQUIRE (clips.size() == 1);
+        CHECK (phazite::getClipNotes (song, clips[0].id).size() == 1);
+        CHECK (phazite::getChannelVolume (song, back) == doctest::Approx (-6.0f).epsilon (0.001));
+    }
+
+    // Its ids kept, and the bounce renamed in the other DAW: still the export's bounce, by its id.
+    {
+        const auto into = importNew (
+            [&] (juce::XmlElement& project)
+            {
+                auto* structure = project.getChildByName ("Structure");
+                REQUIRE (structure != nullptr);
+                auto renamed = 0;
+
+                for (auto* track : structure->getChildIterator())
+                {
+                    if (track->getStringAttribute ("name") == "Lead (bounce)")
+                    {
+                        track->setAttribute ("name", "Lead printed");
+                        ++renamed;
+                    }
+                }
+
+                REQUIRE (renamed == 1);
+            });
+        const auto names = namesOf (*phazite::findSong (into->context));
+        INFO (names.joinIntoString (", ").toStdString());
+        CHECK (names == written);
+    }
+
+    // Its ids kept, and a track the other DAW added with an id of its own: each track's id decides for it, so one foreign
+    // id leaves the rest as they were (the user's "Bass (bounce)" is the song's, Lead's bounce is a bounce), and the new one
+    // comes in.
+    {
+        const auto into = importNew (
+            [&] (juce::XmlElement& project)
+            {
+                auto* structure = project.getChildByName ("Structure");
+                REQUIRE (structure != nullptr);
+                const auto* bassTrack = structure->getChildByAttribute ("name", "Bass");
+                REQUIRE (bassTrack != nullptr);
+                auto* added = new juce::XmlElement (*bassTrack);
+                added->setAttribute ("id", "track-from-elsewhere");
+                added->setAttribute ("name", "Pad");
+
+                if (auto* channel = added->getChildByName ("Channel"))
+                    channel->setAttribute ("id", "channel-from-elsewhere");
+
+                structure->insertChildElement (added, 0);
+            });
+        const auto names = namesOf (*phazite::findSong (into->context));
+        INFO (names.joinIntoString (", ").toStdString());
+        CHECK (names.contains ("Pad"));
+        CHECK (names.contains ("Bass (bounce)"));
+        CHECK_FALSE (names.contains ("Lead (bounce)"));
+        CHECK (names.size() == written.size() + 1);
+    }
+
+    // Ids of another DAW's: the names decide, as nothing else can, and the user's "Bass (bounce)" beside Bass reads as a
+    // bounce too.
+    {
+        const auto into = importNew ([] (juce::XmlElement& project) { saveAsAnotherDaw (project); });
+        const auto names = namesOf (*phazite::findSong (into->context));
+        INFO (names.joinIntoString (", ").toStdString());
+        CHECK (names == withoutOurs);
+    }
+}

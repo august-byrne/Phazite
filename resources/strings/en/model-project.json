@@ -85,6 +85,8 @@
     "groupNotTaken": "{{track}}: a group, whose tracks came in on their own, without its channel",
     "aTrack": "A track",
     "aTrack_note": "What names a track without a name in what an import doesn't take.",
+    "audioTrack": "{{track}} (audio)",
+    "audioTrack_note": "The name of the track an import adds beside a track of the file's that holds both notes and audio, for its audio: audio and notes don't share a track ({{track}} is that track's name).",
     "devicesNotTaken": "{{track}}: its devices ({{devices}})",
     "devicesNotTaken_note": "{{devices}} is the devices' names, as a list (\"A, B and C\").",
     "sendsNotTaken": "{{track}}: its sends",

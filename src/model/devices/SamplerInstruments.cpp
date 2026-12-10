@@ -8,6 +8,7 @@
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/BackgroundJobs.h"
+#include "model/base/RealPath.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
@@ -701,9 +702,7 @@ namespace
 
         callShareHook (state.file);
 
-        std::error_code error;
-        const auto real = std::filesystem::weakly_canonical (toPath (state.file), error);
-        const auto key = makeInstrumentKey (error ? state.file.getFullPathName() : toName (real), fileNamesIgnoreCase);
+        const auto key = makeInstrumentKey (getRealPath (state.file).getFullPathName(), fileNamesIgnoreCase);
         auto& registry = getRegistry();
         std::shared_ptr<Load> done;
 

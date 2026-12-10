@@ -93,7 +93,9 @@ helper with it, and Phazite, the song and the other plug-ins go on.
 - **A hang:** a helper whose message thread has not answered its heartbeat for 10 seconds, or whose audio thread has
   kept a block for 5 seconds, is ended, and its instances are crashed as a crashed helper's are. Nothing of Phazite's
   waits for it. While a plug-in is given a state or a program, its helper's message thread isn't taken for hung for not
-  answering, for up to a minute (as long as a plug-in may take to load); past that, the heartbeat's 10 seconds later, it is.
+  answering, for up to a minute (as long as a plug-in may take to load) from when the helper starts on that state: the
+  helper sets what it is given in turn, so states given at once to several plug-ins in one helper each have their minute;
+  past that, the heartbeat's 10 seconds later, it is.
 - **What shows:** the plug-in's slot reads "*name* - Crashed" in the danger colour. It plays nothing: an effect's
   sound fades out, as for a late block.
 - **Reloading:** a click on the slot, or **Reload** in its menu, opens the plug-in again in a new helper with the
@@ -104,6 +106,10 @@ helper with it, and Phazite, the song and the other plug-ins go on.
   so that it can't take time from every project that holds it. The settings keep that list.
 - **A missing plug-in** (not installed on this computer) stays in the song as it was saved, silent, until scanning
   finds it.
+- **A plug-in that didn't load** for another reason (its helper didn't start, or it took longer than its time limit)
+  isn't missing: its slot reads "*name* - Didn't Load" in the danger colour, as a crashed one's does, with why in its
+  hint, and a click or **Reload** loads it again from the song, as for a crashed one. The Project view lists it to reload,
+  never among the plug-ins not installed.
 - **Nothing is left behind by a crash of Phazite's own:** on Windows the helpers are in a job of Phazite's, from
   before they run, that ends them as Phazite ends, however it ends (what a plug-in starts, such as a browser for its manual or a licence manager,
   is left out of the job and lives on, as it would beside a plug-in in any host); on Linux and macOS each helper watches for
@@ -149,11 +155,13 @@ window opens, or as its values' texts are written and read, as most DAWs' window
   its window changes, a sample loaded say); and they ask again one that didn't answer the last time.
 - **Commands that read the plug-ins' states** (Save Version, a branch switched to, discard, restore, merge
   and cancel merge, a snapshot restored, Save As, DAWproject export; Delete and Duplicate of tracks that hold a plug-in
-  or a drum sampler's pad tracks, and grouping devices among which one is, but not of notes, clips or a time range) run
+  or a drum sampler's pad tracks, grouping devices among which one is and ungrouping a container or a folder that
+  holds one, but not of notes, clips or a time range) run
   once the plug-ins that said they changed have given their states, as a save does. So do the other ways in to the same
   (`ProjectContext::withPluginStates()`, the one gate the registry's commands go through too): a preset loaded into a
   device or saved, from the browser's menus, a plug-in's window or a track dropped into the browser; a chain duplicated
-  in a container; a line's Discard Changes in the Versions view; a branch merged from the branch picker; a DAWproject imported as a
+  in a container; a plug-in removed or replaced from its slot's menu, an instrument plug-in replaced from the instruments'
+  menu or put into an instrument container, a chain that holds a plug-in removed, a plug-in moved into another chain; a line's Discard Changes in the Versions view; a branch merged from the branch picker; a DAWproject imported as a
   branch. A wait of more than a second shows the progress window, "Waiting for the settings of *name*", with **Go On
   Without Them** (the command runs with what each plug-in gave last) and **Cancel** (the command is dropped, changing
   nothing; Escape is Cancel). Meanwhile no other command that changes the song runs, and the window takes no input (a
@@ -165,8 +173,9 @@ window opens, or as its values' texts are written and read, as most DAWs' window
 - **Other stores** (a drag that copies, a device's own buttons, Auto Save's snapshot, a plug-in's window closed) wait for
   no plug-in: each writes the state a plug-in gave last, and asks those that said they changed, whose answers are
   written in as they come (into the device an undo brings back, if it was taken away, unless the instance playing it
-  now changed since it opened); the versions count a plug-in's reports only as far as the state they hold has them, so a
-  late answer shows as a change since the last version. So that what a plug-in gave last is its own, one that says it changed is
+  now changed since it opened); an answer to an ask from before the plug-in's last change (one still out as it stored)
+  isn't taken for its state, and the plug-in is asked again; the versions count a plug-in's reports only as far as the
+  state they hold has them, so a late answer shows as a change since the last version. So that what a plug-in gave last is its own, one that says it changed is
   asked for its state once it has been quiet for a quarter of a second, or a second after its first change at the
   latest as changes go on, and no sooner after the last ask than ten times as long as that answer took (a 20 MB state
   measured 48 ms an answer, 7 ms of it the message thread's copy).
@@ -238,7 +247,10 @@ again."); one that had crashed before fails it at its start ("*name* has crashed
 again."), unless it is switched off, as it isn't heard then. Nothing is written. Cancelling a render does not wait
 for a plug-in, not even one to be prepared for the engine's rate again while it keeps the render's block: its channel
 waits for the block (the engine skips its blocks meanwhile), and a plug-in that keeps it as long as a hang takes is
-ended. A crashed plug-in keeps the rate the engine last asked of it, which its reload opens it at.
+ended. A render prepares a plug-in for its own rate, kept apart from the rate it plays at live: one prepared for live
+playback while renders hold it keeps their rate to the end of the last, and is prepared for the live rate as the last
+of them lets go of it. A crashed plug-in keeps the rate it plays at live, never a
+render's, which its reload opens it at.
 
 While the open song renders, the render has the song's plug-ins, and playback stops. A song rendered beside the open
 one (an older version's bounce) gets plug-in instances of its own.

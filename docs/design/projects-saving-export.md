@@ -352,7 +352,11 @@ of its history plays, and deletes the ticked ones. It looks in the background; i
 the window held meanwhile as for any work it waits for (a progress window after a second, whose Cancel and Escape stop
 it between two files), and keeps any file that the song, a saved file or a version plays as it deletes. Neither its
 look nor its Delete runs while an audio file's work is under way (an import's copy is in the `Audio` folder before a
-clip plays it), as while it records, while a version is open, or while the versions are read or written; it says why.
+clip plays it), as while it records, while a version is open, or while the versions are read or written; it says why. It
+looks through those folders without going through a link in them (a junction or a symbolic link), which leads out of
+them or to another of their folders: a link is never offered, nor anything reached only through it, and a file found
+by its own path counts as played where the song, a saved file or a version plays it by any path that leads to it,
+through a link or not, so a sound the song plays is never offered, under its own name or another. A folder the cloud keeps (OneDrive's) is looked through as a folder.
 
 ## DAWproject
 
@@ -400,6 +404,14 @@ is, or the version selected in the history, into the project's `Renders` folder 
   groups, and audio it couldn't take; and, for the song, a time signature Phazite can't hold (it takes 1 to 32 beats of
   a half, quarter, eighth or sixteenth note) by name, changes moved more than rounding moves them, and changes past the
   1,000.
+- A track of the file's that holds both notes and audio comes in as two, as audio and notes don't share a track in
+  Phazite: its notes on one, its audio on one beside it named `<name> (audio)`, with the same colour, fader, pan and
+  mute, playing where the first plays.
+- The bounces an export added come back as nothing: they are what Phazite plays itself. Each track's id tells where it
+  is as the export gives it: a bounce's ("t12b") beside its track's ("t12") is a bounce, renamed or not, and a track's
+  own ("t12") never is, so a track of the user's named "Bass (bounce)" is the user's. A track with an id of another
+  DAW's (one it added, or every track where it gave them ids of its own) is told by its name: a track named after the
+  one beside it with " (bounce)" after is a bounce.
 - A `.dawproject` file offers Phazite in its Open With menu, without taking the file type from another DAW.
 
 ## Decisions

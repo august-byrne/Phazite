@@ -159,6 +159,10 @@ MadeDevices makeContainer (Song&, bool instrument = false);
 DeviceValue makeChain (Song&, int number);
 juce::String makeContainerName (const Song&);
 
+// Whether a device is a plug-in, or a container or a chain holds one (none for anything else): what taking it away or moving
+// it reads of the plug-ins' states, got first (ProjectContext::withPluginStates()).
+bool holdsPluginWithin (const Song&, DeviceID);
+
 //==============================================================================
 // The commands act on the selected devices: grouping them, which selects the container ("Group into Container"), and
 // ungrouping the selected container, which selects its devices ("Ungroup Container").

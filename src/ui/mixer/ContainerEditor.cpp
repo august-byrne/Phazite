@@ -169,7 +169,7 @@ void showChainMenu (ProjectContext& context, DeviceID chain, juce::Component& ta
 
     menu.addSeparator();
     menu.addItem (words::containerEditor::chainMenu::remove, canRemoveChain (context, chain), false,
-                  act ([&projectContext, chain] { removeChain (projectContext, chain); }));
+                  act ([&projectContext, chain] { removeChainWithPluginStates (projectContext, chain); }));
     menu.showMenuAsync (atPointer ? getContextMenuOptions (target) : juce::PopupMenu::Options().withTargetComponent (&target));
 }
 
@@ -726,7 +726,7 @@ struct ContainerEditor::ChainCard : public juce::Component,
 
         if (const auto effect = getDraggedEffect (details.description))
         {
-            moveEffectToChain (context, *effect, chain, index < lines.size() ? index : -1);
+            moveEffectToChainWithPluginStates (context, *effect, chain, index < lines.size() ? index : -1);
             editor.changed(); // at once, before the song's change comes
         }
     }

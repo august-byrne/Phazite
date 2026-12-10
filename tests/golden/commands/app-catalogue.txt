@@ -31,7 +31,7 @@ edit.paste | ctrl + V
 track.add | ctrl + T
 track.addFolder
 track.groupIntoFolder | ctrl + G
-track.ungroup | ctrl + shift + G
+track.ungroup | ctrl + shift + G | plugin-states-when
 track.collapse | U
 track.collapseAll | alt + U
 track.pin
@@ -57,7 +57,7 @@ track.freeze
 track.bounceInPlace
 clip.consolidate | ctrl + J
 device.group | ctrl + G | plugin-states-when
-device.ungroup | ctrl + shift + G
+device.ungroup | ctrl + shift + G | plugin-states-when
 automation.automateLastTouched | ctrl + shift + A
 automation.showLanes | A
 automation.raisePoints | cursor up

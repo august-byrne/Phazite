@@ -2,6 +2,7 @@
 #include "Updates.h"
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
+#include "model/base/RealPath.h"
 #include "services/Download.h"
 
 #include <juce_cryptography/juce_cryptography.h>
@@ -316,7 +317,7 @@ bool Updates::canCheckSource() const
 
 juce::File Updates::getDefaultDownloadsFolder()
 {
-    return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (juce::String (appName) + " Updates");
+    return getTemporaryFolder().getChildFile (juce::String (appName) + " Updates");
 }
 
 Updates::Updates (Settings& s, juce::File downloadsFolder, Source from, juce::String version)

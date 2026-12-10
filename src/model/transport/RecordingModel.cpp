@@ -78,6 +78,11 @@ bool canRecordAudio (const ProjectContext& context, TrackID id)
     return song != nullptr && canRecordAudio (*song, id);
 }
 
+bool hasAudioArm (const ProjectContext& context, TrackID id)
+{
+    return canRecordAudio (context, id) || isArmed (context, id);
+}
+
 juce::String getTrackInput (const ProjectContext& context, TrackID id)
 {
     return canHoldInput (context, id) ? getTrackInput (*findSong (context), id) : juce::String();

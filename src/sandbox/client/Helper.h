@@ -73,20 +73,20 @@ public:
         // what waited for something that may take long (a plug-in's editor made) without giving up on it.
         void stopHoldingOffHang() noexcept { holdsOffHang.store (false); }
 
-        // The same once so many milliseconds have passed from now (any thread): what may take long, but not for ever (a
-        // plug-in given a state that reads a sampler's library), so that a message thread that never comes back from it is
-        // still taken for hung, the heartbeat's limit later.
-        void stopHoldingOffHangAfter (int milliseconds) noexcept
-        {
-            holdOffEnds.store (juce::Time::getMillisecondCounterHiRes() + milliseconds);
-        }
+        // The same once so many milliseconds have passed from when the helper starts on it (any thread): what may take long,
+        // but not for ever (a plug-in given a state that reads a sampler's library), so that a message thread that never comes
+        // back from it is still taken for hung, the heartbeat's limit later. The helper takes its requests in turn: it starts
+        // on this one as it answers the one before it, or as this is sent when none waits; meanwhile the one it is on holds
+        // the hang off, so that several sent at once (states given to several plug-ins in one helper) each have their time.
+        void stopHoldingOffHangAfter (int milliseconds) noexcept { holdOffFor.store (juce::jmax (0, milliseconds)); }
 
     private:
         friend class Helper;
         std::int64_t request = 0;
         std::atomic<bool> holdsOffHang { true };
-        std::atomic<double> holdOffEnds { 0.0 }; // when it stops holding it off (getMillisecondCounterHiRes()); 0: never
-        juce::WaitableEvent answered { true };   // stays signalled once it is
+        std::atomic<int> holdOffFor { -1 };    // for how long from its start it holds it off, in milliseconds; -1: for ever
+        std::atomic<double> startedAt { 0.0 }; // when the helper started on it (getMillisecondCounterHiRes()); 0: not yet
+        juce::WaitableEvent answered { true }; // stays signalled once it is
         juce::MemoryBlock reply;
         std::atomic<bool> done { false };
     };
@@ -152,6 +152,7 @@ private:
     std::vector<std::weak_ptr<Reply>> waiting; // the requests whose answers are still wanted (those let go of are pruned)
 
     bool isWaiting (double now);                    // for an answer still wanted that holds off the hang now (lock held)
+    void startNext (double now);                    // the first request still waiting started on now, if it isn't (lock held)
     void finish (Reply&, const juce::MemoryBlock&); // done, with the reply (lock held)
 
     // Held while the process starts and while kill() keeps it from starting (stopped), so that a kill() from another thread

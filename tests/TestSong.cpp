@@ -396,6 +396,8 @@ juce::String TestSong::describePlugin (DeviceID device) const
                 return "crashed";
             case PluginInstances::Status::crashedWhileLoading:
                 return "crashed while loading";
+            case PluginInstances::Status::failedToLoad:
+                return "failed to load";
             case PluginInstances::Status::missing:
                 return "missing";
             case PluginInstances::Status::off:

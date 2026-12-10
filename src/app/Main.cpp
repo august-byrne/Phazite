@@ -6,6 +6,7 @@
 #include "MainWindow.h"
 #include "ProjectSession.h"
 #include "RunMarker.h"
+#include "model/base/RealPath.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/engine/EngineContext.h"
 #include "model/engine/StartupSound.h"
@@ -137,8 +138,7 @@ public:
             // Its log on stderr, and its files in a folder of its own.
             smokeTestLog = std::make_unique<SmokeTestLog>();
             juce::Logger::setCurrentLogger (smokeTestLog.get());
-            smokeTestFolder =
-                juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("Phazite smoke test", {}, false);
+            smokeTestFolder = getTemporaryFolder().getNonexistentChildFile ("Phazite smoke test", {}, false);
 
             // not user text: the folders a smoke test's run uses in place of the user's
             for (const auto* name : { "Projects", "Untitled", "Sounds", "Presets", "Updates" })
@@ -285,12 +285,9 @@ public:
         if (session == nullptr)
             return;
 
+        // The work that holds the window (a song read from the versions, a first save's copy) cancelled first, as a quit
+        // cancels it, so that a quit's close it ends doesn't turn the ending off after it is set (setSessionEnding()).
         session->setSessionEnding (ending);
-
-        // A song being read from the versions for a command is let go, the song and the branch as they were, as a quit lets
-        // it go.
-        if (ending)
-            session->cancelWork();
 
         if (ending && ! session->isClosing() && ! isDialogShowing())
             systemRequestedQuit();

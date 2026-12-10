@@ -1003,6 +1003,57 @@ TEST_CASE ("A strip's arm switch, clicked, arms the track that has an input and 
     CHECK_FALSE (project.hasUnsavedChanges());
 }
 
+TEST_CASE ("A track given notes while it is armed keeps its arm switch and says its input until it is disarmed, by a click or Arm Track")
+{
+    // Audio and notes don't share a track (canTrackHold()), so a track given a MIDI clip can't record audio any more; the
+    // recorder still had it armed, and recorded onto it at the next Record, while its switch and its strip's input line were
+    // gone and Arm Track left it out.
+    StripScreen screen;
+    auto& context = screen.song.context;
+    auto& song = screen.getSong();
+    phazite::setTrackInput (context, screen.track, "1");
+    phazite::setArmed (context, screen.track, true);
+    REQUIRE (phazite::isArmed (context, screen.track));
+    screen.showAll();
+    auto* arm = phazite::test::findAll<phazite::ui::ArmButton> (screen.strip).getFirst();
+    REQUIRE (arm != nullptr);
+    REQUIRE (arm->isShowing());
+
+    const auto givenNotes = [&]
+    {
+        const phazite::UndoStep step (song, "Add Clip");
+        REQUIRE (phazite::test::addMidiClip (song, screen.track, { phazite::test::at (0.0), phazite::test::at (4.0) }).isValid());
+    };
+
+    givenNotes();
+    screen.strip.setTrack (screen.track); // shown again whole, as a strip made now would show it
+    screen.showAll();
+    REQUIRE_FALSE (phazite::canRecordAudio (context, screen.track));
+    CHECK (phazite::isArmed (context, screen.track));
+    CHECK (arm->isShowing());
+    CHECK (arm->getToggleState());
+    const auto labels = phazite::test::findAll<juce::Label> (screen.strip);
+    CHECK (std::any_of (labels.begin(), labels.end(), [] (const juce::Label* label) { return label->getText() == "Armed: In 1"; }));
+
+    // A click disarms it, and the switch goes: a track with notes records none.
+    phazite::test::Mouse (*arm).click (arm->getLocalBounds().getCentre());
+    CHECK_FALSE (phazite::isArmed (context, screen.track));
+    screen.showAll();
+    CHECK_FALSE (arm->isShowing());
+
+    // Arm Track disarms one armed before it was given notes too, and arms none that can't record.
+    phazite::undo (song);
+    phazite::setArmed (context, screen.track, true);
+    REQUIRE (phazite::isArmed (context, screen.track));
+    givenNotes();
+    getSelection (context).selectOnly (screen.track);
+    screen.song.run ("track.arm");
+    CHECK_FALSE (phazite::isArmed (context, screen.track));
+    const auto* arming = screen.song.commands.find ("track.arm");
+    REQUIRE (arming != nullptr);
+    CHECK_FALSE (phazite::CommandRegistry::isEnabled (*arming)); // nothing to arm there now
+}
+
 TEST_CASE ("The Tab key goes on from the last strip in view to the next channel's, which scrolls into view")
 {
     BigMixer screen (40);

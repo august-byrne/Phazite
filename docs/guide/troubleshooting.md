@@ -27,7 +27,7 @@ Run **Scan for Plug-ins**, in the menu of the gear at the bottom left, after ins
 
 ## A plug-in crashed
 
-Each plug-in plays in a process of its own. One that crashes or hangs says so in its slot, with **Reload**, and the song plays on. The Project view, down the left, lists the project's plug-ins, with a crashed one to reload.
+Each plug-in plays in a process of its own. One that crashes or hangs says so in its slot, with **Reload**, and the song plays on. One that didn't load reads "Didn't Load" there, says why when you point at it, and reloads the same way. The Project view, down the left, lists the project's plug-ins, with a crashed one, or one that didn't load, to reload.
 
 An export, a freeze or a bounce waits for a slow plug-in for as long as it takes. If the progress bar says **Waiting for** a plug-in, that plug-in hasn't answered for a while: wait, or click **Cancel** to stop the render.
 

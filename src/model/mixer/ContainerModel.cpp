@@ -148,6 +148,17 @@ DeviceID addInstrumentContainer (ProjectContext& context, TrackID track)
     return addInstrumentContainer (*song, track);
 }
 
+void addInstrumentContainerWithPluginStates (ProjectContext& context, TrackID track)
+{
+    const auto* song = findSong (context);
+    context.withPluginStates (song != nullptr && holdsPluginWithin (*song, getInstrument (*song, track)),
+                              [&context, track] (bool go)
+                              {
+                                  if (go)
+                                      addInstrumentContainer (context, track);
+                              });
+}
+
 bool canUngroupContainer (const ProjectContext& context, DeviceID id)
 {
     auto* song = findSong (context);
@@ -304,6 +315,17 @@ void removeChain (ProjectContext& context, DeviceID chain)
         const UndoStep step (*song, words::steps::removeChain);
         removeChain (*song, chain);
     }
+}
+
+void removeChainWithPluginStates (ProjectContext& context, DeviceID chain)
+{
+    const auto* song = findSong (context);
+    context.withPluginStates (song != nullptr && holdsPluginWithin (*song, chain),
+                              [&context, chain] (bool go)
+                              {
+                                  if (go)
+                                      removeChain (context, chain);
+                              });
 }
 
 bool canMoveChains (const ProjectContext& context, DeviceID container)
@@ -504,5 +526,26 @@ void moveEffectToChain (ProjectContext& context, DeviceID device, DeviceID chain
         moveInChain (*song, device, index < 0 ? (int) devices.size() - 1 : index > at ? index - 1 : index);
     else
         moveToChain (*song, device, chain, index);
+}
+void chooseChainInstrumentWithPluginStates (ProjectContext& context, DeviceID chain, const DeviceType& type)
+{
+    const auto* song = findSong (context);
+    context.withPluginStates (song != nullptr && holdsPluginWithin (*song, getChainInstrument (*song, chain)),
+                              [&context, chain, type] (bool go)
+                              {
+                                  if (go)
+                                      chooseChainInstrument (context, chain, type);
+                              });
+}
+
+void moveEffectToChainWithPluginStates (ProjectContext& context, DeviceID device, DeviceID chain, int index)
+{
+    const auto* song = findSong (context);
+    context.withPluginStates (song != nullptr && holdsPluginWithin (*song, device),
+                              [&context, device, chain, index] (bool go)
+                              {
+                                  if (go)
+                                      moveEffectToChain (context, device, chain, index);
+                              });
 }
 } // namespace phazite

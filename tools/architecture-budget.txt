@@ -48,3 +48,6 @@ model-juce-trees               0
 user-text                         0
 # A juce::String made from a std::string_view's data() reads its bytes as ASCII: phazite::toString (src/model/base/Utf8.h) reads UTF-8.
 utf8-views                     0
+# XML from outside Phazite is read through devices::parseOutsideXml() (src/devices/core/OutsideXml.h): nothing else in
+# src/ names juce::parseXML or juce::XmlDocument, and this stays 0.
+juce-xml-reads                 0

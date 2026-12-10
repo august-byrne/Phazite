@@ -18,7 +18,7 @@
 // live, for the render's window (findWait()), whose Cancel the user then has. Its
 // plug-ins are told that they play offline while it renders them (each block of a render says so, and the helper sets
 // them so: host/core/Instance.h), and live again as it gives them back, finished or cancelled
-// (SandboxedInstance::playLive()). Cancelling doesn't wait for a plug-in either. Between two parts of a job, the sound files
+// (SandboxedInstance::letGoOfRender()). Cancelling doesn't wait for a plug-in either. Between two parts of a job, the sound files
 // its plan plays let go of what they read before the part just played and not in it, so that a render holds what it plays
 // now, not all it has played: those longer than a short file whose format reads a place again the same, to the last bit
 // (WAV, AIFF, FLAC, Ogg Vorbis); others are kept whole (engine/audio/AudioFile.h: letGoOfUnread()).
@@ -121,7 +121,7 @@ private:
     juce::String whyNot;       // a plug-in of the session's still loading as it began, or playback busy, which fails it at its start
     juce::StringArray notices; // getNotices()
 
-    // What plays the plug-ins the jobs played, kept until this goes, which tells them that they play live again; what a
+    // What plays the plug-ins the jobs played, kept until this goes, which holds them for the renders until then; what a
     // turn asked of the message thread finds (nothing once this has gone); and what wakes this thread once it is taken.
     std::vector<std::shared_ptr<engine::DeviceNode>> playedPlugins; // one for each plug-in's instance
     const std::shared_ptr<OfflineRender*> alive;

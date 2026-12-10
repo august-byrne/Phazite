@@ -621,6 +621,27 @@ that no step of theirs went missing where a control moves.
 | CS3 | A Saturator on a bass: each Shape (Soft, Tape, Tube, Hard, Fold, Crush), Drive and Color dragged while it plays, then Band on from 1 to 8 kHz, and each Quality | Each shape sounds as before; the drags are smooth; changing Quality or turning Band on and off makes no click | |
 | CS4 | A Synth: hold a chord and sweep the cutoff with a 24 dB filter and some resonance, bend the pitch, move Pan, and play with glide on | The sweep and the bend are smooth (no steps or zipper), the pan moves evenly, the glide slides as before | |
 
+## What the known bugs' round of 2026-12-09 fixed
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| KB1 | Make a new project and change it, then Close, answer Save and choose a folder; press Cancel (or Escape) while the copy runs | The project stays open and unsaved, and Close asks again | |
+| KB2 | With a plug-in that takes a while to give its state (a large sampler), choose Close and then quit at once | One "Save changes?" question; Save saves the project it names | |
+| KB3 | Open a project kept on a network share (`\\server\share\...`) and play it | Its audio clips play their whole length | |
+| KB4 | In that project, Save Preset of a drum sampler that has a pad sound of the project's own | The preset's folder holds the sound, and the preset plays it in another project | |
+| KB5 | On a PC whose Documents folder is on a network share, download Phazite Grand Piano and load the Grand Piano preset | It plays the piano | |
+| KB6 | Make a folder link to a project's folder (`mklink /J Link <project folder>` in a command prompt) and open the project through it | Its title and Open Recent name the folder it leads to; Save, Save Version and Clean Up work | |
+| KB7 | Make a VST3 fail to load (one that times out as it opens, or refuses its layout) and open a project that uses it | Its slot says it didn't load and why; the Project view lists it as didn't load, not missing; Reload brings it back once the cause is gone | |
+| KB8 | Turn a knob in a plug-in's own window, then delete the device at once and Undo; then the same with Ungroup on a container that holds a plug-in | The plug-in comes back with the knob where it was left | |
+| KB9 | Open a project with several heavy instances of one plug-in (large states, such as a sampler with big libraries) | They all load; none is ended as hung | |
+| KB10 | With the audio device at 44.1 kHz, export a song with a plug-in synth at 96 kHz, and change the device's rate or buffer during the export | The export sounds right to its end, and live playback afterwards plays at the device's rate | |
+| KB11 | Import a DAWproject (from another DAW) in which one track holds both MIDI clips and audio clips | Two tracks come in, "X" with the notes and "X (audio)" right below it with the audio, in the same colour; both play | |
+| KB12 | Arm an empty track and record audio; during the take, draw a MIDI clip on that track with the pencil, click the ruler to jump, record a little more and press Stop | One "X (audio)" track appears right below the track, in its colour, holding both takes; the track's arm switch stays lit until clicked off; one Undo takes the last take away | |
+| KB13 | Dock an instrument with a Sampler and make the dock a third as wide; go through every mode and every page, Pitch and Voice under tabs | Every control shows whole, the sample's drawing small but there; at the full dock the editor looks as before | |
+| KB14 | At the default dock, open a Drum Sampler's Pad page and click Solo; open the Synth at a narrow dock and look at its Envelope and LFO tabs | Solo shows whole and clicks; each envelope and LFO keeps its picture | |
+| KB15 | In a project, change the sample of a clip whose audio was stretched (so its render is made again) and export at once | The export plays the clip, never a silence where it is | |
+| KB16 | Change the settings of several VST3 plug-ins you use (instruments and effects, from several makers), save, close and open the project again | Each comes back with its settings | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

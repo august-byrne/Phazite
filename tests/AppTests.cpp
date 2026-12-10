@@ -23,9 +23,12 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/RealPath.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/engine/internal/EngineContext.h"
@@ -49,7 +52,9 @@
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 
+#include <filesystem>
 #include <optional>
+#include <system_error>
 #include <vector>
 
 // Last, so that its macros can't change the headers above: a file held by another program, as Windows lets one hold it.
@@ -74,7 +79,110 @@ juce::File createClosedProject (const juce::File& parentFolder, const juce::Stri
     REQUIRE (project != nullptr);
     return project->getFile();
 }
+
+#if JUCE_WINDOWS
+// A folder that exists spelled with its short (8.3) names, as Windows spells TEMP for some users; none where the volume
+// makes no short names, or none differs.
+juce::File getShortSpelling (const juce::File& folder)
+{
+    std::vector<wchar_t> spelled (32768);
+    const auto length = GetShortPathNameW (folder.getFullPathName().toWideCharPointer(), spelled.data(), (DWORD) spelled.size());
+
+    if (length == 0 || length >= spelled.size())
+        return {};
+
+    const juce::String shortPath (spelled.data());
+    return shortPath != folder.getFullPathName() ? juce::File (shortPath) : juce::File();
+}
+#endif
 } // namespace
+
+#if JUCE_WINDOWS
+TEST_CASE ("A path of MAX_PATH characters or more is spelled in Windows' long form, which opens it")
+{
+    // The review of known bug 276: MSVC's weakly_canonical() gives such a path as "\\?\C:\...", which getRealPath() took
+    // the prefix off, leaving one that neither JUCE nor Windows opens for Phazite.
+    phazite::test::TemporaryFolder temp;
+    auto deep = phazite::getRealPath (temp.folder).getFullPathName();
+
+    while (deep.length() < 300)
+        deep << "\\" << juce::String::repeatedString ("d", 40);
+
+    const auto longForm = "\\\\?\\" + deep;
+    std::error_code error;
+    std::filesystem::create_directories (std::filesystem::path (longForm.toWideCharPointer()), error);
+    REQUIRE_FALSE (error);
+
+    const auto real = phazite::getRealPath (juce::File (longForm));
+    INFO (real.getFullPathName().toStdString());
+    CHECK (real.getFullPathName().startsWith ("\\\\?\\"));
+    CHECK (real.isDirectory());
+    const auto file = real.getChildFile ("Kick.txt");
+    CHECK (file.replaceWithText ("kick"));
+    CHECK (file.loadFileAsString() == juce::String ("kick"));
+
+    // A short one keeps the plain form.
+    CHECK_FALSE (phazite::getRealPath (temp.folder).getFullPathName().startsWith ("\\\\?\\"));
+
+    std::filesystem::remove_all (
+        std::filesystem::path (("\\\\?\\" + phazite::getRealPath (temp.folder).getFullPathName()).toWideCharPointer()), error);
+}
+
+TEST_CASE ("Folders given with short (8.3) names are spelled as the file system does: a new project made in them is untitled")
+{
+    // Known bug 276: the folder new projects are made in, given spelled short, and the project's file, spelled long, were
+    // compared by their spelling: a new project wasn't untitled, and its first save, its versions and Clean Up went wrong.
+    phazite::test::TemporaryFolder temp;
+    const auto longNamed = temp.folder.getChildFile ("A folder with a long name");
+    REQUIRE (longNamed.createDirectory());
+    const auto shortNamed = getShortSpelling (longNamed);
+
+    if (shortNamed == juce::File())
+    {
+        MESSAGE ("This volume makes no short (8.3) names: there is no short spelling to give");
+        return;
+    }
+
+    REQUIRE (shortNamed.isDirectory());
+    CHECK (phazite::getRealPath (shortNamed) == longNamed);
+    CHECK (phazite::getRealPath (shortNamed).getFullPathName() == longNamed.getFullPathName());
+    CHECK (phazite::getRealPath (shortNamed.getChildFile ("Not made/Song.phazite")) == longNamed.getChildFile ("Not made/Song.phazite"));
+    CHECK (phazite::getRealPath (temp.folder) == temp.folder);
+
+    phazite::Settings settings;
+    phazite::RecentProjects recent (settings);
+    const auto file = createClosedProject (shortNamed.getChildFile ("Projects"), "Song");
+
+    {
+        phazite::ProjectSession session (phazite::test::getEngineContext(), recent, shortNamed.getChildFile ("Projects"),
+                                         shortNamed.getChildFile ("Unsaved"));
+        session.onError = [] (const juce::String& title, const juce::String& message)
+        { FAIL_CHECK ((title + ": " + message).toStdString()); };
+        session.setAutoSave (false);
+        REQUIRE (session.createProject ({}).wasOk());
+        CHECK (session.isUntitled());
+        CHECK (session.getProject()->getFile().isAChildOf (longNamed));
+
+        // Its first save asks where it goes, in the projects' folder as the file system spells it.
+        juce::File suggested;
+        session.chooseSaveFile = [&suggested] (const juce::File& offered, std::function<void (const juce::File&)>) { suggested = offered; };
+        session.saveProject();
+        CHECK (suggested.isAChildOf (longNamed.getChildFile ("Projects")));
+        session.chooseSaveFile = nullptr;
+        phazite::test::checkSessionIdle (session);
+
+        // A project opened by its short spelling is the project at its long one.
+        session.askToSave = [] (const juce::File&, const juce::String&, std::function<void (phazite::ProjectSession::UnsavedChanges)> then)
+        { then (phazite::ProjectSession::UnsavedChanges::discard); };
+        session.openProject (file);
+        REQUIRE (session.getProject() != nullptr);
+        CHECK (session.getProject()->getFile().getFullPathName() == phazite::getRealPath (file).getFullPathName());
+        CHECK (session.getProject()->getFile().isAChildOf (longNamed));
+        CHECK_FALSE (session.isUntitled());
+        phazite::test::checkSessionIdle (session);
+    }
+}
+#endif
 
 TEST_CASE ("The session opens and saves a project")
 {
@@ -461,6 +569,45 @@ TEST_CASE ("A DAWproject double-clicked imports as a new project, and the open o
     REQUIRE (session.getProject() != nullptr);
     CHECK (session.getProject()->getFile() == project);
     phazite::test::checkSessionIdle (session);
+}
+
+TEST_CASE ("The app's folders reached through a link are spelled as the file system does: a pack's instrument keeps its pack's form")
+{
+    // The review of known bug 276: Documents behind a junction or a symbolic link gave the packs', presets' and plug-ins'
+    // folders spelled through it, while a file dialog's answer is spelled where it really is: an SFZ chosen in the packs'
+    // folder was named by its full path, not by its pack's form.
+    auto& engine = phazite::test::getEngineContext();
+    phazite::test::TemporaryFolder temp;
+    const auto real = temp.folder.getChildFile ("Real");
+    const auto linked = temp.folder.getChildFile ("Linked");
+    REQUIRE (real.createDirectory().wasOk());
+    const auto realOf = [&real] (const char* name) { return phazite::getRealPath (real).getChildFile (name); }; // TEMP may be spelled short
+
+    if (! phazite::test::linkFolder (linked, real))
+    {
+        MESSAGE ("No link could be made here (mklink /J, or a symbolic link): nothing to spell otherwise.");
+        return;
+    }
+
+    {
+        phazite::AppServices services (engine, { .settingsInMemory = true,
+                                                 .packsFolder = linked.getChildFile ("Packs"),
+                                                 .presetsFolder = linked.getChildFile ("Presets"),
+                                                 .pluginInstalls = { .folder = linked.getChildFile ("Plug-ins"),
+                                                                     .discard = phazite::PluginInstalls::deleteInstead } });
+
+        CHECK (services.soundPack.getFolder().isAChildOf (realOf ("Packs")));
+        CHECK (phazite::getPacksFolder() == realOf ("Packs"));
+        CHECK (services.library.getPresetsFolder() == realOf ("Presets"));
+        CHECK (services.pluginInstalls.getFolder() == realOf ("Plug-ins"));
+
+        // An instrument chosen in a pack, by the file dialog's real spelling: named by its pack's form.
+        const auto instrument = realOf ("Packs").getChildFile ("Some Pack").getChildFile ("Piano.sfz");
+        REQUIRE (instrument.create().wasOk());
+        CHECK (phazite::writeInstrumentPath (phazite::getRealPath (instrument), {}) == juce::String ("pack:Some Pack/Piano.sfz"));
+    }
+
+    REQUIRE (linked.deleteFile()); // the link alone, before the folder it leads to
 }
 
 TEST_CASE ("The app's services are made together, with the settings in memory")

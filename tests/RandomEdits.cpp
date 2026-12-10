@@ -137,6 +137,18 @@ namespace
         return found;
     }
 
+    // Those of them that can hold a clip of a kind: audio and notes don't share a track (canTrackHold()).
+    std::vector<TrackID> getTracksHolding (const Song& song, const std::vector<TrackID>& plain, bool midi)
+    {
+        std::vector<TrackID> found;
+
+        for (const auto track : plain)
+            if (canTrackHold (song, track, midi))
+                found.push_back (track);
+
+        return found;
+    }
+
     // The kinds of edit of notes, controllers' values and clips one by one (RandomEdits::editNotesOrClips()), and of those
     // that reach across the song's last beat, drawn far out alone (RandomEdits::editFarOut()).
     constexpr int numNoteAndClipKinds = 19;
@@ -448,9 +460,9 @@ void RandomEdits::editFarOut (int kind)
     switch (kind)
     {
         case 0: // a MIDI clip that ends at the last beat, a note placed past its end and made longer
-            if (! plain.empty())
+            if (const auto holding = getTracksHolding (song, plain, true); ! holding.empty())
             {
-                const auto on = pick (plain);
+                const auto on = pick (holding);
                 const auto length = 1 + draw (8);
                 const auto past = draw (8) * 0.5;
                 const auto longer = (1 + draw (8)) * 0.5;
@@ -472,9 +484,9 @@ void RandomEdits::editFarOut (int kind)
             break;
 
         case 2: // an audio clip there, warped: a marker added and moved towards a beat across the last
-            if (! plain.empty() && sound.existsAsFile())
+            if (const auto holding = getTracksHolding (song, plain, false); ! holding.empty() && sound.existsAsFile())
             {
-                const auto on = pick (plain);
+                const auto on = pick (holding);
                 const auto along = random.nextDouble();
                 const auto to = beat + lasting (draw (8) * 0.5);
 
@@ -658,9 +670,9 @@ void RandomEdits::edit()
             break;
 
         case 7: // a MIDI clip with a note
-            if (! plain.empty())
+            if (const auto holding = getTracksHolding (song, plain, true); ! holding.empty())
             {
-                const auto on = pick (plain);
+                const auto on = pick (holding);
                 const auto start = draw (16);
                 const auto length = 1 + draw (8);
 
@@ -685,9 +697,9 @@ void RandomEdits::edit()
             break;
 
         case 10: // an audio clip, with its gain, pitch and fades
-            if (! plain.empty() && sound.existsAsFile())
+            if (const auto holding = getTracksHolding (song, plain, false); ! holding.empty() && sound.existsAsFile())
             {
-                const auto on = pick (plain);
+                const auto on = pick (holding);
                 const auto start = random.nextDouble() * 4.0;
 
                 if (const auto clip = addAudioClip (song, on, "Sound", sound, start, 0.5); clip.isValid())
@@ -1407,8 +1419,10 @@ void RandomEdits::editOneArea (int kind)
 
 void RandomEdits::addOneOfEach()
 {
+    // On the first track that can hold notes (audio and notes don't share a track: canTrackHold()), or a new one.
     const auto plain = getPlainTracks (song);
-    const auto track = plain.empty() ? insertTrack (song, {}, nullptr) : plain.front();
+    const auto holding = std::find_if (plain.begin(), plain.end(), [this] (TrackID on) { return canTrackHold (song, on, true); });
+    const auto track = holding == plain.end() ? insertTrack (song, {}, nullptr) : *holding;
     const auto* effect = getOwnOfKind (devices::DeviceKind::effect).front();
     phazite::test::tryAddOwnDevice (song, track, effect->typeID);
 

@@ -10,6 +10,8 @@
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
 #include "model/base/Progress.h"
+#include "model/base/RealPath.h"
+#include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/DevicesValue.h"
@@ -1013,7 +1015,7 @@ namespace
             return out.writeShort (versionNeeded) && out.writeShort ((short) (1 << 11)) && out.writeShort (entry.method)
                    && out.writeShort ((short) ((t.getSeconds() / 2) + (t.getMinutes() << 5) + (t.getHours() << 11)))
                    && out.writeShort ((short) (t.getDayOfMonth() + ((t.getMonth() + 1) << 5) + ((t.getYear() - 1980) << 9)))
-                   && writeSizes (entry) && out.writeShort ((short) entry.path.getNumBytesAsUTF8()) && out.writeShort (0);
+                   && writeSizes (entry) && out.writeShort ((short) getBytes (entry.path).size()) && out.writeShort (0);
         }
 
         bool writeSizes (const Entry& entry)
@@ -1022,7 +1024,7 @@ namespace
                    && out.writeInt ((int) (std::uint32_t) entry.size);
         }
 
-        bool writePath (const Entry& entry) { return out.write (entry.path.toRawUTF8(), entry.path.getNumBytesAsUTF8()); }
+        bool writePath (const Entry& entry) { return out.write (getBytes (entry.path).data(), getBytes (entry.path).size()); }
 
         bool writeHeader (const Entry& entry) { return out.writeInt (0x04034b50) && writeFlagsTo (entry) && writePath (entry); }
     };
@@ -1065,7 +1067,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
     for (const auto* xml : { content.project.get(), content.metadata.get() })
     {
         texts.push_back (xml->toString());
-        entries.push_back ({ texts.size() == 1 ? "project.xml" : "metadata.xml", (juce::int64) texts.back().getNumBytesAsUTF8(), true });
+        entries.push_back ({ texts.size() == 1 ? "project.xml" : "metadata.xml", (juce::int64) getBytes (texts.back()).size(), true });
     }
 
     for (const auto& [path, source] : content.files)
@@ -1092,7 +1094,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
         auto written = true;
 
         for (size_t i = 0; i < texts.size() && written; ++i)
-            written = archive.addPacked (entries[i].path, texts[i].toRawUTF8(), texts[i].getNumBytesAsUTF8(), now);
+            written = archive.addPacked (entries[i].path, getBytes (texts[i]).data(), getBytes (texts[i]).size(), now);
 
         for (size_t i = 0; i < content.files.size() && written; ++i)
             written = archive.addStored (content.files[i].first, content.files[i].second);
@@ -1120,7 +1122,7 @@ juce::Result checkDawProjectFits (const DawProjectContent& content, double bounc
 
     for (const auto& [xml, path] :
          { std::pair { content.project.get(), "project.xml" }, std::pair { content.metadata.get(), "metadata.xml" } })
-        entries.push_back ({ path, xml != nullptr ? (juce::int64) xml->toString().getNumBytesAsUTF8() : 0, true });
+        entries.push_back ({ path, xml != nullptr ? (juce::int64) getBytes (xml->toString()).size() : 0, true });
 
     for (const auto& [path, source] : content.files)
         entries.push_back ({ path, source.getSize(), false });
@@ -1149,7 +1151,7 @@ juce::Result checkArchiveFits (const std::vector<ArchiveEntry>& entries)
     {
         const auto bytes = std::max ((juce::int64) 0, entry.bytes);
         const auto held = entry.packed ? bytes + (bytes >> 12) + (bytes >> 14) + (bytes >> 25) + 13 : bytes;
-        total += 30 + 46 + 2 * (juce::int64) entry.path.getNumBytesAsUTF8() + held;
+        total += 30 + 46 + 2 * (juce::int64) getBytes (entry.path).size() + held;
     }
 
     if ((int) entries.size() > maxArchiveEntries)
@@ -1302,8 +1304,7 @@ namespace
         const juce::String title;
         const std::function<void (const juce::Result&)> onFinished;
         std::shared_ptr<DawProjectExport*> alive;
-        const juce::File bouncesFolder =
-            juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("Phazite DAWproject", {}, false);
+        const juce::File bouncesFolder = getTemporaryFolder().getNonexistentChildFile ("Phazite DAWproject", {}, false);
         DawProjectContent content;
         std::atomic<bool> cancelled { false };              // what the archive's write asks, on the render's thread
         std::unique_ptr<OwnInstrumentLoads> ownInstruments; // an old version's: what it loads, which goes after the render
@@ -1513,7 +1514,7 @@ namespace
                 return {};
 
             const auto& tag = element->getTagName();
-            return { tag.toRawUTF8(), tag.getNumBytesAsUTF8() };
+            return getBytes (tag);
         }
 
         // An attribute's value as the file's side gives one (Held.h): its text as it is, which the element keeps.
@@ -1522,7 +1523,7 @@ namespace
             if (element != nullptr)
                 for (const auto& attribute : element->getAttributeIterator())
                     if (std::string_view (attribute.name.getCharPointer().getAddress()) == name)
-                        return Held::ofText ({ attribute.value.toRawUTF8(), attribute.value.getNumBytesAsUTF8() }, false);
+                        return Held::ofText (getBytes (attribute.value), false);
 
             return {};
         }
@@ -1753,30 +1754,49 @@ namespace
 
         // Whether a track is a bounce Phazite's export added beside a track another DAW can't play whole (writeTrack()). Only
         // in a file that export wrote, whoever saved it last: one that says Phazite wrote it, or whose comment names a version
-        // of Phazite's, as one another DAW saved again keeps. There, the ids the export gives the two ("t12" and "t12b")
-        // settle it where the file kept both; where it didn't (a DAW that makes ids of its own), the names do: the track's
-        // beside it with the bounce's mark after. In any other file every track is the song's, whatever its name.
+        // of Phazite's, as one another DAW saved again keeps. Each track's own id decides where it is as the export gives
+        // it, both ways (known bug 278), so that a track another DAW added with an id of its own changes nothing for the rest:
+        // a bounce's ("t12b") beside its track's ("t12") is a bounce, renamed or not, and a track's ("t12") never is,
+        // whatever its name ("Bass (bounce)", the user's own beside Bass). Any other id (another DAW's, or a bounce's without
+        // its track) leaves it to the names, as nothing else can tell: the track's beside it with the bounce's mark after.
+        // In any other file every track is the song's, whatever its name.
         bool isBounce (const View& track, const std::vector<View>& beside) const
         {
             if (! fromExport)
                 return false;
 
-            const auto id = attributeText (track, "id"), name = attributeText (track, "name");
-            const auto pairedID = isBounceID (id) ? id.dropLastCharacters (1) : juce::String();
-            const auto twin =
-                name.endsWith (bounceSuffix) ? name.dropLastCharacters ((int) std::string_view (bounceSuffix).size()) : juce::String();
+            const auto id = attributeText (track, "id");
+            const auto isBeside = [&beside, &id] (const std::function<bool (const View&)>& matches)
+            {
+                return std::any_of (beside.begin(), beside.end(),
+                                    [&id, &matches] (const View& other) { return attributeText (other, "id") != id && matches (other); });
+            };
 
-            if (pairedID.isEmpty() && twin.isEmpty())
+            if (isBounceID (id))
+            {
+                const auto pairedID = id.dropLastCharacters (1);
+
+                if (isBeside ([&pairedID] (const View& other) { return attributeText (other, "id") == pairedID; }))
+                    return true;
+            }
+            else if (isTrackID (id))
+            {
+                return false;
+            }
+
+            const auto name = attributeText (track, "name");
+
+            if (! name.endsWith (bounceSuffix))
                 return false;
 
-            return std::any_of (beside.begin(), beside.end(),
-                                [&id, &pairedID, &twin] (const View& other)
-                                {
-                                    const auto otherID = attributeText (other, "id");
-                                    return otherID != id
-                                           && ((pairedID.isNotEmpty() && otherID == pairedID)
-                                               || (twin.isNotEmpty() && attributeText (other, "name") == twin));
-                                });
+            const auto twin = name.dropLastCharacters ((int) std::string_view (bounceSuffix).size());
+            return isBeside ([&twin] (const View& other) { return attributeText (other, "name") == twin; });
+        }
+
+        // Whether an id is as the export writes a track's or a folder's: "t" and its number (writeTrack()).
+        static bool isTrackID (const juce::String& id)
+        {
+            return id.length() > 1 && id.startsWithChar ('t') && id.substring (1).containsOnly ("-0123456789");
         }
 
         // Whether an id is as the export writes a bounce's: "t", its track's number, "b" (writeTrack()).
@@ -2125,15 +2145,16 @@ namespace
             return data;
         }
 
-        void addTrack (const NodeView& track, const FileTracks& theirs)
+        // A track of the file's, added after the song's last: named so, with its colour, its fader, its pan and its mute.
+        TrackID addTrackLike (const NodeView& track, const juce::String& name)
         {
             const auto tracks = getTrackIDs (song);
             const auto id = insertTrack (song, tracks.empty() ? TrackID() : tracks.back(), nullptr);
 
             if (! id.isValid())
-                return;
+                return {};
 
-            setTrackName (song, id, attributeText (track, "name"));
+            setTrackName (song, id, name);
 
             if (const auto colour = juce::Colour::fromString ("ff" + attributeText (track, "color").trimCharactersAtStart ("#"));
                 holdsAttribute (track, "color") && ! colour.isTransparent())
@@ -2145,9 +2166,25 @@ namespace
                 song, id,
                 (float) juce::jlimit (-1.0, 1.0, readValue (channel, "Pan", 0.5) * 2.0 - 1.0)); // not user text: DAWproject's names
             setTrackMuted (song, id, readMute (channel));
-            tellChannel (track, theirs);
+            return id;
+        }
 
-            for (const auto& clip : theirs.getClips (track, true))
+        // A track of the file's, with its clips. Audio and notes don't share a track in Phazite (canTrackHold()): one that
+        // holds both keeps its notes, and its audio goes on a track of its own beside it, named after it, with its colour,
+        // fader, pan and mute, playing where it plays (known bug 235).
+        void addTrack (const NodeView& track, const FileTracks& theirs)
+        {
+            const auto withNotes = theirs.getClips (track, true), withAudio = theirs.getClips (track, false);
+            const auto id = addTrackLike (track, attributeText (track, "name"));
+
+            if (! id.isValid())
+                return;
+
+            tellChannel (track, theirs);
+            const auto audioTrack =
+                withNotes.empty() || withAudio.empty() ? id : addTrackLike (track, words::dawProject::audioTrack (getName (track)));
+
+            for (const auto& clip : withNotes)
             {
                 // A clip with its track's name gets none of its own: it is called after its track, as Phazite's are
                 // (getClipName()).
@@ -2175,9 +2212,10 @@ namespace
 
             juce::StringArray audioNotTaken;
 
-            for (const auto& clip : theirs.getClips (track, false))
-                if (const auto why = addAudioClip (id, clip); why.isNotEmpty())
-                    audioNotTaken.addIfNotAlreadyThere (why);
+            if (audioTrack.isValid())
+                for (const auto& clip : withAudio)
+                    if (const auto why = addAudioClip (audioTrack, clip); why.isNotEmpty())
+                        audioNotTaken.addIfNotAlreadyThere (why);
 
             for (const auto& why : audioNotTaken)
                 notTaken.add (words::dawProject::trackNotTaken (getName (track), why));

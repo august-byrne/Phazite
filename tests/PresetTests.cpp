@@ -858,6 +858,38 @@ TEST_CASE ("A preset's sounds that can't be taken are told by name, those on a n
     CHECK (second.project->getAudioFolder().getChildFile ("Boom.wav").existsAsFile());
 }
 
+#if JUCE_WINDOWS
+TEST_CASE ("A preset saved from a project on a network path holds the project's own sounds")
+{
+    // Known bug 277: the project's sound, named whole as a preset names it before it is saved, was refused as a network
+    // share's, and the preset saved without it. "\\?\" and a local folder is a network path by its spelling that needs no
+    // share, nor an administrator's rights.
+    phazite::test::TemporaryFolder temp;
+    const juce::File shared ("\\\\?\\" + temp.folder.getFullPathName());
+    const auto file = temp.folder.getChildFile ("Presets/Kit" + juce::String (phazite::presetExtension));
+    const auto boom = phazite::test::writeSound (temp.folder.getChildFile ("Sounds/Boom.wav"), 0.2);
+
+    Song song (shared, "Song");
+    REQUIRE (song.project->getAudioFolder().getFullPathName().startsWith ("\\\\?\\"));
+    juce::StringArray problems;
+    phazite::setProblemReporter (song.context, [&problems] (const juce::String& title, const juce::String& message)
+                                 { problems.add (title + ": " + message); });
+    phazite::chooseInstrument (song.context, song.track (0), song.find ("phaziteDrums"));
+    const auto drums = phazite::getInstrument (song.context, song.track (0))->id;
+    auto handle = phazite::makeDeviceHandle (song.getSong(), drums);
+    REQUIRE (handle.setPadSound (0, boom));
+    phazite::test::waitForAudioWork(); // its sound copied into the project in the background (known bug 123)
+    REQUIRE (song.project->getAudioFolder().getChildFile ("Boom.wav").existsAsFile());
+
+    REQUIRE (phazite::saveDevicePreset (song.context, drums, file));
+    INFO (problems.joinIntoString ("\n").toStdString());
+    CHECK (problems.isEmpty());
+    CHECK (file.getSiblingFile ("Kit Sounds").getChildFile ("Boom.wav").existsAsFile());
+    CHECK (juce::JSON::parse (file)[keys::device][keys::sounds][phazite::schema::getPadSoundFile (0)].toString()
+           == juce::String ("Kit Sounds/Boom.wav"));
+}
+#endif
+
 TEST_CASE ("A preset that names a sound by a full path or out of its folder takes nothing from there, and tells it")
 {
     // The reviewer's finding on the first wave: a preset from someone else could name any file on this computer by its full

@@ -39,8 +39,12 @@ namespace phazite
 class SandboxedProcessor final : public devices::Processor
 {
 public:
-    // A plug-in's instance in its helper, which it keeps while it lives.
-    explicit SandboxedProcessor (std::shared_ptr<SandboxedInstance>);
+    // A plug-in's instance in its helper, which it keeps while it lives; for a render's plan (rendering), which prepares it for
+    // the render's rate apart from the live one and holds it from then until it goes (SandboxedInstance::prepareToRender()),
+    // or for live playback.
+    explicit SandboxedProcessor (std::shared_ptr<SandboxedInstance>, bool rendering = false);
+    ~SandboxedProcessor() override;
+    bool isForRender() const noexcept { return forRender; }
 
     // What the engine knows of it: an instrument or an effect as the plug-in's description says, which the song files it by
     // (whatever buses it has: an instrument may take sound in too); the plug-in's parameters, each from 0 to 1, then an
@@ -85,6 +89,8 @@ public:
 private:
     std::shared_ptr<SandboxedInstance> kept;
     SandboxedInstance& instance;
+    const bool forRender;
+    bool holdsRender = false; // a render's, once it has been prepared
     std::string typeID, name;
     std::vector<std::string> ids, names; // which the parameters' descriptions point into
     std::vector<devices::ParameterInfo> parameters;

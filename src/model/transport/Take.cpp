@@ -576,6 +576,7 @@ void Take::keepPlayed()
 void Take::followOn (const Take& before)
 {
     seamBefore = before.seamAtEnd;
+    madeTracks = before.madeTracks;
 }
 
 void Take::write (std::int64_t upTo)
@@ -684,7 +685,7 @@ void Take::place()
         if (punch.has_value())
             place.punch = juce::Range (toSample (punch->getStart()), toSample (punch->getEnd()));
 
-        take->kept = placeTake (session.getSong(), take->track, take->file, place);
+        take->kept = placeTake (session.getSong(), take->track, take->file, place, &(*madeTracks)[take->track]);
     }
 
     if (const auto lost = describeLost (startSample); lost.isNotEmpty() && session.onProblem != nullptr)

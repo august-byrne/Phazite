@@ -77,8 +77,25 @@ public:
                         std::function<void()> onGone);
     const juce::PluginDescription& getDescription() const noexcept { return description; }
     const juce::MemoryBlock& getLastState() const noexcept { return lastState; }
+    // The rate and longest block it plays at live (prepareToPlay()), which a reload opens it at.
     double getPreparedRate() const noexcept { return preparedRate.load (std::memory_order_relaxed); }
     int getPreparedBlockSize() const noexcept { return preparedBlockSize.load (std::memory_order_relaxed); }
+
+    // Prepared by a render's processor (SandboxedProcessor) for the render's rate and longest block, kept apart from those
+    // it plays at live (message thread), the first time with a hold of the render's on it (takesHold), which the processor
+    // lets go of as it goes (letGoOfRender(), any thread). While any render holds it, its channel is for the renders' rate
+    // (two at once play at one rate), and a live prepare meanwhile (a live plan made again) only keeps the live rate. As the
+    // last lets go, the plug-in is told that it plays live again, now rather than as the first live block comes, which the
+    // switch would make late (a post: nothing waits for the helper), and its channel prepared for the live rate and block
+    // (the engine skips its live blocks until it has come): on the message thread, at once there, else at the timer's next
+    // look. Whether a render holds it.
+    void prepareToRender (double sampleRate, int maximumBlockSize, bool takesHold);
+    void letGoOfRender();
+    bool isRendered() const noexcept { return renders.load (std::memory_order_acquire) > 0; }
+
+    // No render holds it (message thread): the plug-in told now that it plays live, and its channel prepared for the live
+    // rate and block if it isn't (what the last render's letting go does; nothing while a render holds it).
+    void playLive();
 
     // Whether its channel for the rate and the longest block it was last prepared for is still to come (any thread): asked of
     // the helper without waiting, once the helper has given back the block it kept then, if it kept one, and once a render
@@ -94,10 +111,6 @@ public:
 
     // The message thread's looks at a channel still to come, so far (for the tests).
     int countPreparingLooks() const noexcept { return preparingLooks; }
-
-    // A render has given it back (message thread): the plug-in told now that it plays live again, not as the first live block
-    // comes, which the switch would make late (a post: nothing waits for the helper).
-    void playLive();
 
     // The block handed over last waited for, a little at a time, from a thread that may wait (a render's, or JUCE's
     // processBlock()), the channel held: until the helper answers it (played), its helper has gone (gone), it has kept
@@ -286,6 +299,9 @@ public:
     static void setSettingMilliseconds (int) noexcept;
     static int getSettingMilliseconds() noexcept;
 
+    // For the tests: whether a state or a program given to it is still being set in its helper.
+    bool isGivingState() const noexcept;
+
 private:
     class Parameter;
 
@@ -314,10 +330,10 @@ private:
     double stateAskedSince = 0.0;
     bool stateAskedUnasked = false;
 
-    // The answer to the state or program given last (message thread), kept so that it holds off the helper's hang until the
-    // plug-in has taken it, or the setting's time is up (getSettingMilliseconds()): the helper takes what it is given in
-    // turn, so the last one given holds it off for those before it too.
-    std::shared_ptr<sandbox::Helper::Reply> given;
+    // The answers to the states and programs given (message thread), each kept until it has come, so that it holds off the
+    // helper's hang while the plug-in takes it, until the setting's time is up from when the helper started on it
+    // (getSettingMilliseconds(); the helper takes what it is given in turn, and starts on one as it answers the one before).
+    std::vector<std::shared_ptr<sandbox::Helper::Reply>> given;
     void keepGiven (std::shared_ptr<sandbox::Helper::Reply>);
     // Its editors shown now, and shown or closed (counted, and as its state was asked); and whether one has shown since its
     // state was last taken.
@@ -333,6 +349,12 @@ private:
     // getNanoseconds()).
     std::atomic<double> preparedRate { 0.0 };
     std::atomic<int> preparedBlockSize { 0 };
+    std::atomic<double> renderRate { 0.0 }; // the renders', while one holds it (prepareToRender())
+    std::atomic<int> renderBlockSize { 0 };
+    std::atomic<int> renders { 0 };         // the renders' processors that hold it
+    std::atomic<bool> liveWanted { false }; // let go of by the last render off the message thread: played live at the timer's look
+    double getAimedRate() const noexcept;   // what its channel is to be for: the renders' while one holds it, else the live
+    int getAimedBlockSize() const noexcept;
     double channelRate = 0.0;
     std::atomic<bool> preparing { false };
     std::atomic<std::int64_t> preparingSince { 0 }; // set as preparing begins, with the channel held or not (prepareToPlay())
@@ -435,9 +457,10 @@ private:
     void handleAsyncUpdate() override;
     void timerCallback() override; // a channel that waits for the helper's block
 
-    bool isPrepared() noexcept; // its channel for the rate and block asked (held)
-    void prepareNow();          // its channel asked for them, or taken in once it has come (held)
-    void prepareHeld();         // prepareToPlay()'s, with the channel held
+    bool isPrepared() noexcept;                                    // its channel for the rate and block asked (held)
+    void prepareNow();                                             // its channel asked for them, or taken in once it has come (held)
+    void prepareChannel (double sampleRate, int maximumBlockSize); // for what it aims at, held for a block's length at most
+    void prepareHeld();                                            // prepareToPlay()'s, with the channel held
     void playBlock (juce::AudioBuffer<float>&, const juce::MidiBuffer&);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SandboxedInstance)

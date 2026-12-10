@@ -264,6 +264,7 @@ std::shared_ptr<Helper::Reply> Helper::sendMessage (std::int64_t number, const j
 
         std::erase_if (waiting, [] (const auto& wanted) { return wanted.expired(); });
         waiting.push_back (reply);
+        startNext (juce::Time::getMillisecondCounterHiRes()); // this one, if none waits before it
     }
 
     if (! write (message))
@@ -295,9 +296,26 @@ bool Helper::isWaiting (double now)
                             if (reply == nullptr || reply->isDone() || ! reply->holdsOffHang)
                                 return false;
 
-                            const auto ends = reply->holdOffEnds.load();
-                            return ends <= 0.0 || now < ends;
+                            // For ever, or for its time from when the helper started on it: one it hasn't started on holds
+                            // nothing off itself (the one before it does, while it may), so that a hang behind it is still found.
+                            const auto limit = reply->holdOffFor.load();
+                            const auto started = reply->startedAt.load();
+                            return limit < 0 || (started > 0.0 && now < started + limit);
                         });
+}
+
+void Helper::startNext (double now)
+{
+    for (const auto& wanted : waiting)
+    {
+        if (const auto reply = wanted.lock(); reply != nullptr && ! reply->isDone())
+        {
+            if (reply->startedAt.load() <= 0.0)
+                reply->startedAt.store (now);
+
+            return;
+        }
+    }
 }
 
 bool Helper::postMessage (const juce::MemoryBlock& message)
@@ -367,6 +385,9 @@ void Helper::received (const juce::MemoryBlock& message)
                            const auto reply = wanted.lock();
                            return reply == nullptr || reply->isDone();
                        });
+
+        // The helper takes its requests in turn: it starts on the next now.
+        startNext (juce::Time::getMillisecondCounterHiRes());
         return; // or one given up on
     }
 

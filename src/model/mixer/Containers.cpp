@@ -156,16 +156,6 @@ namespace
         return juce::isPositiveAndBelow (index, (int) devices.size()) ? std::max (index, first) : -1;
     }
 
-    // Whether a device is a plug-in, or a container holds one in its chains.
-    bool holdsPluginIn (const Song& song, DeviceID id)
-    {
-        if (isPlugin (song, id))
-            return true;
-
-        const auto inside = getContainerDevices (song, id);
-        return std::any_of (inside.begin(), inside.end(), [&song] (DeviceID device) { return isPlugin (song, device); });
-    }
-
     // A made container's chain, the one it is made with.
     DeviceID getMadeChain (const MadeDevices& made)
     {
@@ -884,7 +874,17 @@ bool doSelectedDevicesHoldPlugins (const Selection& selection)
 {
     auto* song = selection.getSong();
     const auto devices = selection.getDevices();
-    return song != nullptr && std::any_of (devices.begin(), devices.end(), [song] (DeviceID id) { return holdsPluginIn (*song, id); });
+    return song != nullptr && std::any_of (devices.begin(), devices.end(), [song] (DeviceID id) { return holdsPluginWithin (*song, id); });
+}
+
+bool holdsPluginWithin (const Song& song, DeviceID id)
+{
+    if (isPlugin (song, id))
+        return true;
+
+    // Containers don't nest: what a container or a chain holds are devices.
+    const auto inside = isContainer (song, id) ? getContainerDevices (song, id) : getChainDevices (song, id);
+    return std::any_of (inside.begin(), inside.end(), [&song] (DeviceID device) { return isPlugin (song, device); });
 }
 
 void groupSelectedDevices (Selection& selection)
@@ -940,6 +940,7 @@ void addContainerCommands (CommandRegistry& registry, Selection& selection)
                     .perform = [&selection] { ungroupSelectedContainer (selection); },
                     .isEnabled = [&selection] { return canUngroupSelectedContainer (selection); },
                     .undoTarget = undoTargetOf (selection),
-                    .keyPriority = Command::notePriority });
+                    .keyPriority = Command::notePriority,
+                    .readsPluginStates = [&selection] { return doSelectedDevicesHoldPlugins (selection); } });
 }
 } // namespace phazite

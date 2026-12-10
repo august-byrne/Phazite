@@ -322,3 +322,31 @@ TEST_CASE ("A path from a file is judged by where it leads: no climb past a fold
     CHECK (phazite::readSongPath ("../outside.wav", project) == juce::File());
     CHECK (phazite::readSongPath ("Audio/../../outside.wav", project) == juce::File());
 }
+
+#if JUCE_WINDOWS
+TEST_CASE ("A path within a project's folder on a network share is read from there; a full path to a share still isn't")
+{
+    // The project's folder is the one the user opened, a share's too: a path within it asks Windows no share it hasn't
+    // asked already. Nothing here asks the file system, so no share is needed.
+    const juce::File project ("\\\\server\\share\\Projects\\Song");
+    CHECK (phazite::readSongPath ("Audio/Kick.wav", project) == project.getChildFile ("Audio").getChildFile ("Kick.wav"));
+    CHECK (phazite::readSongPath ("Audio/../Audio/Kick.wav", project) == project.getChildFile ("Audio").getChildFile ("Kick.wav"));
+    CHECK (phazite::readSongPath ("../Kick.wav", project) == juce::File());
+    CHECK (phazite::readSongPath ("Audio/../../Kick.wav", project) == juce::File());
+
+    // A full one to a share, even to that one, is none: it is what someone else's file could name.
+    CHECK (phazite::readSongPath ("\\\\server\\share\\Projects\\Song\\Audio\\Kick.wav", project) == juce::File());
+    CHECK (phazite::readSongPath ("//server/share/Projects/Song/Audio/Kick.wav", project) == juce::File());
+
+    // And "\\?\" with a local folder, a network path by its spelling: within the project, read from there.
+    const TemporaryFolder temp;
+    const juce::File local ("\\\\?\\" + temp.folder.getFullPathName());
+    CHECK (phazite::readSongPath ("Audio/Kick.wav", local) == local.getChildFile ("Audio").getChildFile ("Kick.wav"));
+
+    // The home folder there too (a home folder on a share, as some offices have them).
+    const auto home = local.getChildFile ("Home");
+    REQUIRE (home.createDirectory().wasOk());
+    const phazite::HomeFolderForTests standIn (home);
+    CHECK (phazite::readSongPath ("~/Music/Kick.wav") == home.getChildFile ("Music").getChildFile ("Kick.wav"));
+}
+#endif

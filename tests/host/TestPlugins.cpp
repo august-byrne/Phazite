@@ -321,13 +321,20 @@ namespace
 
         // Its Level, then, where a second value of 1 follows it, a wait while the state gate is shut, its setting file there
         // meanwhile (TestPlugins::getStateGate()): as a sampler reads its library as it is given a state; where one of 2
-        // follows, half a millisecond, spun for, as a quick preset takes.
+        // follows, half a millisecond, spun for, as a quick preset takes; where one of 3 follows, so many milliseconds as the
+        // value after it, slept for, as a large preset takes.
         void setStateInformation (const void* data, int size) override
         {
             StandIn::setStateInformation (data, size);
             juce::MemoryInputStream in (data, (size_t) size, false);
             in.skipNextBytes (4);
             const auto then = in.getNumBytesRemaining() >= 4 ? in.readFloat() : 0.0f;
+
+            if (then > 2.5f)
+            {
+                juce::Thread::sleep (in.getNumBytesRemaining() >= 4 ? juce::roundToInt (in.readFloat()) : 0);
+                return;
+            }
 
             if (then > 1.5f)
             {

@@ -131,6 +131,33 @@ TEST_CASE ("Imported audio is copied into the project once, and keeps working af
     CHECK (phazite::getClipFile (reopenedSong, clips.front()).existsAsFile());
 }
 
+#if JUCE_WINDOWS
+TEST_CASE ("Audio imported into a project on a network path is read from there: its clip has the file's length")
+{
+    // A project's folder on a share ("\\server\share\Song") names its own audio from there; a path that starts with two
+    // backslashes is one Windows reads as a network path. "\\?\" and a local folder is such a path that needs no share,
+    // nor an administrator's rights (as "\\localhost\C$\..." does).
+    TemporaryFolder temp;
+    const auto local = temp.folder.getChildFile ("Song");
+    REQUIRE (local.createDirectory().wasOk());
+    const juce::File folder ("\\\\?\\" + local.getFullPathName());
+    REQUIRE (folder.isDirectory());
+
+    const auto kick = temp.folder.getChildFile ("Kick.wav");
+    writeWav (kick, 22050); // half a second
+
+    auto project = createProject (folder);
+    auto& song = project->getSong();
+    REQUIRE (project->getAudioFolder().getFullPathName().startsWith ("\\\\?\\"));
+
+    const auto clip = phazite::importFile (song, phazite::getTrackIDs (song).front(), kick, beats (0.0));
+    REQUIRE (clip.isValid());
+    CHECK (phazite::getClipFile (song, clip) == project->getAudioFolder().getChildFile ("Kick.wav"));
+    const auto played = phazite::getPlayedPosition (song, clip);
+    CHECK (played.end - played.start == doctest::Approx (0.5));
+}
+#endif
+
 TEST_CASE ("A MIDI file becomes a MIDI clip where it is dropped")
 {
     TemporaryFolder temp;

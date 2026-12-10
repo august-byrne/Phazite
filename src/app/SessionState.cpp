@@ -79,9 +79,21 @@ bool SessionState::Watch::isCurrent() const noexcept
     return watched != nullptr && ! watched->ended && watched->step == step;
 }
 
+bool SessionState::Watch::isUnderWay() const noexcept
+{
+    const auto watched = operation.lock();
+    return watched != nullptr && ! watched->ended;
+}
+
 int SessionState::Watch::getProjectNumber() const noexcept
 {
     return projectNumber;
+}
+
+int SessionState::Watch::getProjectNumberNow() const noexcept
+{
+    const auto watched = operation.lock();
+    return watched != nullptr && ! watched->ended ? watched->projectNumber : 0;
 }
 
 //==============================================================================

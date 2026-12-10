@@ -100,9 +100,10 @@ namespace
     }
 } // namespace
 
-SandboxedProcessor::SandboxedProcessor (std::shared_ptr<SandboxedInstance> sandboxed)
+SandboxedProcessor::SandboxedProcessor (std::shared_ptr<SandboxedInstance> sandboxed, bool rendering)
     : kept (std::move (sandboxed)),
       instance (*kept),
+      forRender (rendering),
       typeID ("plugin"),
       name (instance.getDescription().name.toStdString())
 {
@@ -142,6 +143,13 @@ SandboxedProcessor::SandboxedProcessor (std::shared_ptr<SandboxedInstance> sandb
     startsSilent = instance.takeJoinLate();
 }
 
+SandboxedProcessor::~SandboxedProcessor()
+{
+    // A render's lets go of the plug-in, which plays live again once no render holds it.
+    if (holdsRender)
+        instance.letGoOfRender();
+}
+
 int SandboxedProcessor::findParameter (const juce::String& ownID) const
 {
     return instance.findParameter (ownID);
@@ -151,7 +159,11 @@ void SandboxedProcessor::prepare (double sampleRate, int maximumBlockSize)
 {
     rate = sampleRate;
     maximumBlock = std::max (1, maximumBlockSize);
-    instance.prepareToPlay (sampleRate, maximumBlockSize);
+    if (forRender)
+        instance.prepareToRender (sampleRate, maximumBlockSize, ! std::exchange (holdsRender, true));
+    else
+        instance.prepareToPlay (sampleRate, maximumBlockSize);
+
     fadeStep = 1.0f / (float) std::max (1, juce::roundToInt (fadeSeconds * sampleRate));
     // Nothing to fade out of one that plays nothing from the start, nor of one that comes in after silence.
     heard = instance.hasCrashed() || std::exchange (startsSilent, false) ? 0.0f : 1.0f;
@@ -451,6 +463,13 @@ void SandboxedProcessor::collect (const devices::ProcessContext& context, std::i
 
 bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexcept
 {
+    // A live block while a render has the plug-in (its channel is for the render's rate): skipped, as while it prepares.
+    if (! forRender && instance.isRendered())
+    {
+        skip (context);
+        return false;
+    }
+
     // The channel: a render waits for it, the audio thread never does (it skips the block while a render has it).
     if (context.isRendering)
     {

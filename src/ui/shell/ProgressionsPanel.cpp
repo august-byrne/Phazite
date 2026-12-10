@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ProgressionsPanel.h"
+#include "model/base/RealPath.h"
 #include "model/chords/ChordModel.h"
 #include "model/engine/Preview.h"
 #include "model/project/ProjectContext.h"
@@ -62,7 +63,7 @@ ProgressionsPanel::ProgressionsPanel (ProjectContext& c, Previewer& p)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 4.0),
       context (c),
       previewer (p),
-      previewFile (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Phazite chord progression.mid")),
+      previewFile (getTemporaryFolder().getChildFile ("Phazite chord progression.mid")),
       list (words::progressionsPanel::controls::list, this),
       playButton (words::progressionsPanel::play::play),
       applyButton (words::progressionsPanel::controls::apply)

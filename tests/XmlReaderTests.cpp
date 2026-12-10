@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Phazite's reader of XML (model/base/internal/XmlReader.h): what it reads of a song's text, what it takes from others' tools
-// (its four leniencies), what it refuses and why, and the values it gives (Held.h) as juce::var gives them.
+// (its four leniencies), what it refuses and why, and the values it gives (Held.h) as juce::var gives them; and what XML from
+// outside Phazite is kept from JUCE's reader (devices/core/OutsideXml.h), and a text's bytes as it holds them (Utf8.h).
 #include "TestHelpers.h"
+#include "devices/core/OutsideXml.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Held.h"
 #include "model/base/internal/Schema.h"
@@ -377,4 +380,80 @@ TEST_CASE ("A value read from text gives what juce::var gives of the same text")
         if (const auto number = held.number(); number.has_value() && std::isfinite (*number))
             CHECK (juce::exactlyEqual (*number, *phazite::readValueNumber (var)));
     }
+}
+
+TEST_CASE ("XML from outside is refused where it holds a character reference left open, and read by JUCE's reader otherwise")
+{
+    // Known bug 266: JUCE's reader steps over the character that ends "&#x41" without looking at it, and where that is the
+    // text's end it reads on past the text. What is read past isn't seen here (the Debug heap sees writes past an end, not
+    // reads); the nightly's sanitizer saw it. So a text with any reference left open, cut by its end or by another
+    // character, never reaches JUCE's reader.
+    using phazite::devices::holdsOpenCharacterReference;
+    using phazite::devices::parseOutsideXml;
+
+    for (const auto* open : { "<A>&#x41", "<A>&#65", "<A>&#", "<A>&#x", "<A b=\"&#x41<B/>\"/>", "<A>&#x41<B/></A>", "<A>&#x;</A>",
+                              "<A>&#;</A>", "<A>&#12a;</A>", "<A>&#xG;</A>", "<A>&#x41;&#x42</A>" })
+    {
+        CAPTURE (open);
+        CHECK (holdsOpenCharacterReference (open));
+        CHECK (parseOutsideXml (open) == nullptr);
+    }
+
+    const auto* closed = "<A b=\"&#x41;&#65;\">&#x42;&#X43;&#068;&amp;&lt;</A>";
+    CHECK_FALSE (holdsOpenCharacterReference (closed));
+    const auto read = parseOutsideXml (closed);
+    REQUIRE (read != nullptr);
+    CHECK (read->getStringAttribute ("b") == "AA");
+    CHECK (read->getAllSubText() == "BCD&<");
+
+    CHECK_FALSE (holdsOpenCharacterReference ("<A b=\"#x41\">&amp;#;</A>"));
+    CHECK (parseOutsideXml ("<A/>") != nullptr);
+    CHECK (parseOutsideXml ("not XML") == nullptr);
+}
+
+TEST_CASE ("XML from outside that declares a document type is refused, as JUCE's reader reads its entities' values again")
+{
+    // Known bug 266, the second way in: JUCE's reader reads an entity's value from the text's document type as a text of its
+    // own (XmlDocument::expandExternalEntity()), with its references expanded, so "&#38;#x41" there, closed as written,
+    // becomes "&#x41" at the end of a text of its own, which the reader reads past. No writer of what these readers read
+    // (JUCE's XmlElement) writes a document type, so a text with one is refused whole, whatever its entities hold.
+    using phazite::devices::holdsDocumentType;
+    using phazite::devices::holdsOpenCharacterReference;
+    using phazite::devices::parseOutsideXml;
+
+    const auto* openInEntity = "<!DOCTYPE d [<!ENTITY a \"<e>&#38;#x41\">]><d>&a;</d>";
+    CHECK_FALSE (holdsOpenCharacterReference (openInEntity)); // closed as written
+    CHECK (holdsDocumentType (openInEntity));
+    CHECK (parseOutsideXml (openInEntity) == nullptr);
+
+    // One that JUCE's reader reads as it should is refused too: no text these readers get holds one.
+    const auto* harmless = "<!DOCTYPE d [<!ENTITY a \"x\">]><d>&a;</d>";
+    CHECK (parseOutsideXml (harmless) == nullptr);
+    CHECK (parseOutsideXml ("<?xml version=\"1.0\"?>\n<!DOCTYPE d><d/>") == nullptr);
+    CHECK (holdsDocumentType ("<!doctype d><d/>"));
+
+    // The words alone, escaped as JUCE's writer escapes them, are no document type.
+    const auto* text = "<d a=\"&lt;!DOCTYPE\">&lt;!DOCTYPE</d>";
+    CHECK_FALSE (holdsDocumentType (text));
+    REQUIRE (parseOutsideXml (text) != nullptr);
+    CHECK (parseOutsideXml (text)->getAllSubText() == "<!DOCTYPE");
+}
+
+TEST_CASE ("A text's bytes are given as it holds them, UTF-8 or not")
+{
+    // Known bug 268: a juce::String made of bytes that aren't UTF-8 holds them as they are, and getNumBytesAsUTF8() counts
+    // three for each byte, or start of a character cut short, that is no character: a read by that count reads past the
+    // text. A byte that is none, and the first two of three.
+    const std::string_view broken ("Lead\xff\xe2\x82");
+    const juce::String text (juce::CharPointer_UTF8 (broken.data()), juce::CharPointer_UTF8 (broken.data() + broken.size()));
+    REQUIRE (text.getNumBytesAsUTF8() > broken.size());
+
+    CHECK (phazite::getBytes (text) == broken);
+    CHECK (phazite::getBytes (juce::String ("Plain")) == "Plain");
+    CHECK (phazite::getBytes (juce::String::fromUTF8 ("\xc2\xb0")) == "\xc2\xb0");
+    CHECK (phazite::getBytes (juce::String()).empty());
+
+    // A tree's text compared by its own bytes, not by more.
+    CHECK (Held::ofVar (juce::var (text)).equalsText (broken));
+    CHECK_FALSE (Held::ofVar (juce::var (text)).equalsText ("Lead"));
 }

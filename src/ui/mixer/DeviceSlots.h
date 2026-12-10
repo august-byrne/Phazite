@@ -95,7 +95,7 @@ enum class DevicePlace
 };
 
 // A device's menu, as its slot and its panel in the Devices view show it, for the selected devices (this one alone,
-// unless it is one of them): Reload for a plug-in that crashed, a plug-in's window, On, Automate, moving it among its
+// unless it is one of them): Reload for a plug-in that crashed or didn't load, a plug-in's window, On, Automate, moving it among its
 // neighbours (it is index of count; left and right where they show in a row, up and down in a strip), and in a container
 // into another of its chains, grouping effects (or the instrument with them) into a container or ungrouping one, a preset,
 // and Remove; Replace, a submenu of what can take its place, and for an instrument (a chain's too) no moves. changed() runs
@@ -106,7 +106,7 @@ void showDeviceMenu (ProjectContext&, CommandBridge&, const DeviceSlot&, DeviceP
 juce::PopupMenu makeDeviceMenu (ProjectContext&, CommandBridge&, const DeviceSlot&, DevicePlace, TrackID track, int index, int count,
                                 bool inRow, juce::Component& target, std::function<void()> changed);
 
-// A plug-in that crashed (DeviceSlot::crashed) reloaded, as its slot's click and its menu's Reload do; one that didn't
-// load says why, over the target.
+// A plug-in that crashed (DeviceSlot::crashed) or didn't load (DeviceSlot::didntLoad) reloaded, as its slot's click and its
+// menu's Reload do; one that doesn't load then says why, over the target.
 void reloadDevice (ProjectContext&, DeviceID, juce::Component& target);
 } // namespace phazite::ui

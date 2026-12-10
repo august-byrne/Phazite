@@ -277,7 +277,7 @@ void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> 
 
     // Opened again from the state it last had, which it has now; an answer the helper that went owed never comes.
     stateAsked = nullptr;
-    given = nullptr;
+    given.clear();
     stateTakenAt = stateChanges;
 
     // Its values as the plug-in has them now, as if it had set them itself; and its latency.
@@ -569,17 +569,62 @@ void SandboxedInstance::prepareToPlay (double sampleRate, int maximumBlockSize)
     preparedRate.store (sampleRate, std::memory_order_relaxed);
     preparedBlockSize.store (maximumBlockSize, std::memory_order_relaxed);
 
-    if (hasCrashed())
+    // While a render holds it, its channel is the render's: the live one is prepared as the last render lets go (playLive()).
+    if (hasCrashed() || isRendered())
         return;
 
+    prepareChannel (sampleRate, maximumBlockSize);
+}
+
+void SandboxedInstance::prepareToRender (double sampleRate, int maximumBlockSize, bool takesHold)
+{
+    renderRate.store (sampleRate, std::memory_order_relaxed);
+    renderBlockSize.store (maximumBlockSize, std::memory_order_relaxed);
+
+    if (takesHold)
+        renders.fetch_add (1, std::memory_order_acq_rel);
+
+    if (! hasCrashed())
+        prepareChannel (sampleRate, maximumBlockSize);
+}
+
+void SandboxedInstance::letGoOfRender()
+{
+    jassert (isRendered());
+
+    if (renders.fetch_sub (1, std::memory_order_acq_rel) != 1)
+        return;
+
+    if (juce::MessageManager::existsAndIsCurrentThread())
+    {
+        playLive();
+    }
+    else
+    {
+        liveWanted.store (true, std::memory_order_release);
+        startTimer (preparingLookMilliseconds);
+    }
+}
+
+double SandboxedInstance::getAimedRate() const noexcept
+{
+    return isRendered() ? renderRate.load (std::memory_order_relaxed) : getPreparedRate();
+}
+
+int SandboxedInstance::getAimedBlockSize() const noexcept
+{
+    return isRendered() ? renderBlockSize.load (std::memory_order_relaxed) : getPreparedBlockSize();
+}
+
+void SandboxedInstance::prepareChannel (double sampleRate, int maximumBlockSize)
+{
     // A new channel only for another rate or a longer block than it takes, asked of the helper without waiting (known bug
     // 166: the message thread waited for it, behind whatever else the helper did): the engine skips its blocks until it has
     // come. Not asked while the helper keeps a block, which it can't prepare the plug-in before it gives back: the channel
     // waits for that block first. Not waited for while a render holds the channel, which it may for as long as a plug-in
-    // takes over a block (the live plan made again on the message thread as the render switched a plug-in to play offline
-    // and it said another latency): the engine skips its blocks from now on, and the timer prepares it once the channel is
-    // let go of (timerCallback()), unless the render has prepared it first (finishPreparing()). The audio thread holds it for
-    // most of every block and lets go within one: tried for a block's length first, spinning, so that a plug-in that
+    // takes over a block: the engine skips its blocks from now on, and the timer prepares it once the channel is let go of
+    // (timerCallback()), unless the render has prepared it first (finishPreparing()). The audio thread holds it for most of
+    // every block and lets go within one: tried for a block's length first, spinning, so that a plug-in that
     // changed its latency as it played (its processor made anew) isn't skipped until the timer's next look.
     auto isHeld = tryHold();
 
@@ -631,8 +676,8 @@ void SandboxedInstance::prepareHeld()
 
 bool SandboxedInstance::isPrepared() noexcept
 {
-    return juce::exactlyEqual (channelRate, getPreparedRate())
-           && std::max (smallestChannel, getPreparedBlockSize()) <= remote->getChannel().getLimits().maxSamples;
+    return juce::exactlyEqual (channelRate, getAimedRate())
+           && std::max (smallestChannel, getAimedBlockSize()) <= remote->getChannel().getLimits().maxSamples;
 }
 
 void SandboxedInstance::prepareNow()
@@ -653,7 +698,7 @@ void SandboxedInstance::prepareNow()
 
         prepareAsked = nullptr;
 
-        if (juce::exactlyEqual (askedRate, getPreparedRate()) && std::max (smallestChannel, getPreparedBlockSize()) <= askedSamples)
+        if (juce::exactlyEqual (askedRate, getAimedRate()) && std::max (smallestChannel, getAimedBlockSize()) <= askedSamples)
         {
             preparing.store (false, std::memory_order_release);
             return;
@@ -670,8 +715,8 @@ void SandboxedInstance::prepareNow()
         return;
 
     auto limits = remote->getChannel().getLimits();
-    limits.maxSamples = std::max ({ smallestChannel, getPreparedBlockSize(), limits.maxSamples });
-    prepareAsked = remote->askToPrepare (getPreparedRate(), limits);
+    limits.maxSamples = std::max ({ smallestChannel, getAimedBlockSize(), limits.maxSamples });
+    prepareAsked = remote->askToPrepare (getAimedRate(), limits);
     preparingSince = sandbox::getNanoseconds();
 
     if (prepareAsked == nullptr)
@@ -680,8 +725,14 @@ void SandboxedInstance::prepareNow()
 
 void SandboxedInstance::playLive()
 {
-    if (! hasCrashed())
-        remote->playLive();
+    // Not if another render has taken it since.
+    if (hasCrashed() || isRendered())
+        return;
+
+    remote->playLive();
+
+    if (getPreparedRate() > 0.0)
+        prepareChannel (getPreparedRate(), getPreparedBlockSize());
 }
 
 bool SandboxedInstance::finishPreparing (const std::atomic<bool>* cancelled)
@@ -717,6 +768,9 @@ bool SandboxedInstance::finishPreparing (const std::atomic<bool>* cancelled)
 
 void SandboxedInstance::timerCallback()
 {
+    if (liveWanted.exchange (false, std::memory_order_acq_rel))
+        playLive();
+
     ++preparingLooks;
 
     // One whose helper has gone prepares as it is reloaded (replaceRemote()).
@@ -874,10 +928,17 @@ void SandboxedInstance::setCurrentProgram (int index)
 
 void SandboxedInstance::keepGiven (std::shared_ptr<sandbox::Helper::Reply> reply)
 {
-    // Its answer kept until the next is given (the helper takes them in turn): a plug-in may take long to take a state, its
-    // helper's message thread answering nothing meanwhile, which isn't a hang until the setting's time is up.
+    // Its answer kept until it has come (those that have, let go of): a plug-in may take long to take a state, its helper's
+    // message thread answering nothing meanwhile, which isn't a hang until the setting's time is up from when the helper
+    // started on it.
     reply->stopHoldingOffHangAfter (settingMilliseconds.load());
-    given = std::move (reply);
+    std::erase_if (given, [] (const auto& each) { return each->isDone(); });
+    given.push_back (std::move (reply));
+}
+
+bool SandboxedInstance::isGivingState() const noexcept
+{
+    return std::any_of (given.begin(), given.end(), [] (const auto& each) { return ! each->isDone(); });
 }
 
 const juce::String SandboxedInstance::getProgramName (int index)

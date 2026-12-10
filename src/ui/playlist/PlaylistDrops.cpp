@@ -2,6 +2,7 @@
 // What is dropped on the playlist: audio and MIDI files, presets and SFZ instruments from Explorer, and the browser's sounds,
 // devices, presets and SFZ instruments.
 #include "PlaylistParts.h"
+#include "model/base/RealPath.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
@@ -180,7 +181,12 @@ void Playlist::fileDragExit (const juce::StringArray&)
 void Playlist::filesDropped (const juce::StringArray& paths, int x, int y)
 {
     fileDragExit (paths);
-    importFiles (paths, lanes->getLocalPoint (this, juce::Point<int> (x, y)));
+    juce::StringArray spelled; // as the file system spells them (RealPath.h)
+
+    for (const auto& path : paths)
+        spelled.add (getRealPath (juce::File (path)).getFullPathName());
+
+    importFiles (spelled, lanes->getLocalPoint (this, juce::Point<int> (x, y)));
 }
 
 bool Playlist::isInterestedInDragSource (const SourceDetails& details)

@@ -1168,6 +1168,232 @@ TEST_CASE ("A take placed round a looped range, and one punched in over a clip, 
     undo.walkBackAndForth();
 }
 
+TEST_CASE ("A track given notes while it records keeps them, and the take goes on a new track right below it, in the Record step")
+{
+    // Known bug 235: audio and notes don't share a track (canTrackHold()), so a take that ended on a track given a MIDI clip
+    // while it recorded was refused as it went in, leaving its file unused.
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    auto& song = *phazite::findSong (context);
+    const auto track = studio.song.firstTrack;
+    phazite::renameTrack (song, track, "Vox");
+    phazite::setTrackColours (song, { track }, juce::Colours::orange);
+    context.getSongHistory()->clear();
+    const auto tracksBefore = phazite::getTrackIDs (song);
+
+    studio.song.run ("transport.record");
+    REQUIRE (studio.isRecording());
+    studio.playback.play (0.6);
+    phazite::ClipID notes;
+    {
+        const phazite::UndoStep step (song, "Add Clip");
+        notes = phazite::test::addMidiClip (song, track, { phazite::test::at (4.0), phazite::test::at (6.0) });
+    }
+    REQUIRE (notes.isValid());
+    studio.playback.play (0.6);
+    studio.song.run ("transport.record");
+    REQUIRE_FALSE (studio.isRecording());
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
+
+    // The notes where they were, and the take on a track of its own right below, named after it, in its colour.
+    auto tracks = phazite::getTrackIDs (song);
+    REQUIRE (tracks.size() == tracksBefore.size() + 1);
+    const auto index = (size_t) std::distance (tracks.begin(), std::find (tracks.begin(), tracks.end(), track));
+    REQUIRE (index + 1 < tracks.size());
+    const auto takeTrack = tracks[index + 1];
+    CHECK (phazite::getTrackName (song, takeTrack) == juce::String ("Vox (audio)"));
+    CHECK (phazite::getTrackColour (song, takeTrack, 0) == juce::Colours::orange);
+    CHECK (phazite::getClips (song, track) == std::vector { notes });
+    const auto taken = phazite::getClips (song, takeTrack);
+    REQUIRE (taken.size() == 1);
+    CHECK (phazite::getClipValue (song, taken[0])->isAudio());
+    CHECK (phazite::getClipValue (song, taken[0])->sound.file.contains ("Vox Take 1"));
+
+    // One step: undone, the track and its take are gone, and the notes stay.
+    phazite::undo (song);
+    CHECK (phazite::getTrackIDs (song) == tracksBefore);
+    CHECK (phazite::getClips (song, track) == std::vector { notes });
+}
+
+TEST_CASE ("A recording on a track given notes, with a jump, puts both its takes on the one new track below it")
+{
+    // Each take after a jump is placed in a Record step of its own (Playback.cpp: movePlayhead()), which placed the next one
+    // on another new track below the track, stacking them.
+    EngineStudio studio;
+    auto& context = studio.song.context;
+    auto& song = *phazite::findSong (context);
+    const auto track = studio.song.firstTrack;
+    phazite::renameTrack (song, track, "Vox");
+    context.getSongHistory()->clear();
+    const auto tracksBefore = phazite::getTrackIDs (song);
+
+    studio.song.run ("transport.record");
+    REQUIRE (studio.isRecording());
+    studio.playback.play (0.6);
+    {
+        const phazite::UndoStep step (song, "Add Clip");
+        REQUIRE (phazite::test::addMidiClip (song, track, { phazite::test::at (12.0), phazite::test::at (14.0) }).isValid());
+    }
+    studio.playback.play (0.6);
+    phazite::movePlayhead (context, phazite::BeatPosition::fromBeats (8.5));
+    REQUIRE (studio.isRecording());
+    studio.playback.play (0.6);
+    studio.song.run ("transport.record");
+    REQUIRE_FALSE (studio.isRecording());
+
+    const auto tracks = phazite::getTrackIDs (song);
+    REQUIRE (tracks.size() == tracksBefore.size() + 1);
+    const auto takeTrack = tracks[1];
+    REQUIRE (tracks[0] == track);
+    CHECK (phazite::getTrackName (song, takeTrack) == juce::String ("Vox (audio)"));
+    const auto taken = phazite::getClipValues (song, takeTrack);
+    REQUIRE (taken.size() == 2);
+    CHECK (taken[0].isAudio());
+    CHECK (taken[1].isAudio());
+    CHECK (phazite::getClips (song, track).size() == 1);
+}
+
+TEST_CASE ("A take after a jump whose track made before is gone, or was given notes, goes on a new track again")
+{
+    // placeTake()'s madeBefore names the track the take before went on (Take::followOn()); one deleted since, taken away by an
+    // Undo of the take before's Record step, or given notes, can't take it.
+    auto song = phazite::createSong();
+    const auto track = phazite::getTrackIDs (*song).front();
+    REQUIRE (phazite::test::addMidiClip (*song, track, { phazite::test::at (0.0), phazite::test::at (2.0) }).isValid());
+    const phazite::test::TemporaryFolder temporary;
+    phazite::TrackID madeBefore;
+    auto takes = 0;
+
+    // A second's take, in a Record step as the session places it; the track it went on.
+    const auto placeOne = [&]
+    {
+        phazite::TakePlace take;
+        take.sampleRate = 48000.0;
+        take.frames = take.stop = 48000;
+        const auto file = phazite::test::writeSound (temporary.folder.getChildFile ("Take " + juce::String (++takes) + ".wav"), 1.0);
+        const phazite::UndoStep step (*song, "Record");
+        REQUIRE (phazite::placeTake (*song, track, file, take, &madeBefore).size() == 1);
+        return madeBefore;
+    };
+
+    const auto first = placeOne();
+    REQUIRE (first.isValid());
+    CHECK (placeOne() == first); // still there, holding audio: the same
+
+    // Deleted.
+    {
+        const phazite::UndoStep step (*song, "Delete Track");
+        phazite::deleteTracks (*song, { first }, nullptr);
+    }
+    const auto second = placeOne();
+    CHECK (second.isValid());
+    CHECK (second != first);
+
+    // Taken away by an Undo of its take's step.
+    phazite::undo (*song);
+    REQUIRE (phazite::findTrack (*song, second).has_value() == false);
+    const auto third = placeOne();
+    CHECK (third.isValid());
+    CHECK (third != second);
+
+    // Given notes: its audio gone, a MIDI clip on it.
+    {
+        const phazite::UndoStep step (*song, "Notes");
+        phazite::deleteClips (*song, phazite::getClips (*song, third), false);
+        REQUIRE (phazite::test::addMidiClip (*song, third, { phazite::test::at (0.0), phazite::test::at (2.0) }).isValid());
+    }
+    const auto fourth = placeOne();
+    CHECK (fourth.isValid());
+    CHECK (fourth != third);
+    CHECK (phazite::getClips (*song, third).size() == 1); // its notes, untouched
+}
+
+TEST_CASE ("A take's new track below a track without a colour of its own takes the colour that track shows")
+{
+    // A track with none shows its row's in the palette (getTrackColour()); the new track, a row below, would show the next.
+    auto song = phazite::createSong();
+    const auto track = phazite::getTrackIDs (*song).front();
+    phazite::setTrackColour (*song, track, juce::Colours::transparentBlack);
+    {
+        const auto found = phazite::findTrack (*song, track);
+        REQUIRE (found);
+        REQUIRE_FALSE (found->colour.has_value());
+    }
+    const auto shown = phazite::getTrackColour (*song, track, (int) phazite::getTrackPlace (*song, track).index);
+    REQUIRE (phazite::test::addMidiClip (*song, track, { phazite::test::at (0.0), phazite::test::at (2.0) }).isValid());
+
+    const phazite::test::TemporaryFolder temporary;
+    phazite::TakePlace take;
+    take.sampleRate = 48000.0;
+    take.frames = take.stop = 48000;
+    {
+        const phazite::UndoStep step (*song, "Record");
+        REQUIRE (phazite::placeTake (*song, track, phazite::test::writeSound (temporary.folder.getChildFile ("Take.wav"), 1.0), take).size()
+                 == 1);
+    }
+
+    const auto tracks = phazite::getTrackIDs (*song);
+    REQUIRE (tracks.size() == 2);
+    CHECK (phazite::getTrackColour (*song, tracks[1], 1) == shown);
+}
+
+TEST_CASE ("A take round a looped range, and one punched in, on a track given notes go on one new track below it, each one step")
+{
+    // Placed as the recorder places a take as it stops (placeTake()), in a step "Record" as the session places it, on a
+    // track that holds a MIDI clip by then (known bug 235).
+    auto song = phazite::createSong();
+    const auto track = phazite::getTrackIDs (*song).front();
+    phazite::setTrackName (*song, track, "Keys");
+    const auto notes = phazite::test::addMidiClip (*song, track, { phazite::test::at (0.0), phazite::test::at (2.0) });
+    REQUIRE (notes.isValid());
+    const phazite::test::TemporaryFolder temporary;
+    phazite::test::UndoCheck undo (*song);
+    const auto second = (std::int64_t) 48000;
+
+    // Places a take and returns the track it went on, checking that it is a new one right below the track.
+    const auto placeRecorded = [&] (const phazite::TakePlace& take, const juce::String& name, size_t clipsKept)
+    {
+        const auto before = phazite::getTrackIDs (*song);
+        const auto file = phazite::test::writeSound (temporary.folder.getChildFile (name), 4.0);
+        undo.check ("Record",
+                    [&]
+                    {
+                        const phazite::UndoStep step (*song, "Record");
+                        CHECK (phazite::placeTake (*song, track, file, take).size() == clipsKept);
+                    });
+        const auto after = phazite::getTrackIDs (*song);
+        REQUIRE (after.size() == before.size() + 1);
+        REQUIRE (after[0] == track);
+        CHECK (std::find (before.begin(), before.end(), after[1]) == before.end());
+        CHECK (phazite::getTrackName (*song, after[1]) == juce::String ("Keys (audio)"));
+        CHECK (phazite::getClips (*song, track) == std::vector { notes });
+        return after[1];
+    };
+
+    // Recorded from the song's start, round a second's range from 1 to 2 seconds twice: the part before the range and the
+    // range's takes, both on the one new track.
+    phazite::TakePlace looped;
+    looped.sampleRate = (double) second;
+    looped.frames = looped.stop = 3 * second;
+    looped.loop = phazite::TakeLoop { second, 2 * second };
+    const auto loopTrack = placeRecorded (looped, "Looped.wav", 2);
+    const auto loopClips = phazite::getClips (*song, loopTrack);
+    REQUIRE (loopClips.size() == 2);
+    CHECK (phazite::getClipTakeCount (*song, loopClips.back()) == 2);
+
+    // Punched in from 1 to 2 seconds: the punch's clip alone, on a new track again (the one before is below it now).
+    phazite::TakePlace punched;
+    punched.sampleRate = (double) second;
+    punched.frames = punched.stop = 4 * second;
+    punched.punch = juce::Range<std::int64_t> (second, 2 * second);
+    const auto punchTrack = placeRecorded (punched, "Punched.wav", 1);
+    CHECK (punchTrack != loopTrack);
+    CHECK (phazite::getClips (*song, punchTrack).size() == 1);
+    CHECK (phazite::getClips (*song, loopTrack).size() == 2);
+
+    undo.walkBackAndForth();
+}
+
 TEST_CASE ("An input recorded on a new track adds a track called Audio after the selected one, armed with it, as one undo step")
 {
     TestSong song;

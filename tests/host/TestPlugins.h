@@ -26,7 +26,8 @@ struct TestPlugins
                         // the keys' pressure turns its notes down, the channel's all of them and a note's (aftertouch) its own: by
                         // half at full pressure, by nothing at none. Given a state whose Level a value of 1 follows, it waits
                         // while the state gate is shut (getStateGate()), as a sampler that reads its library; of 2, it takes
-                        // half a millisecond, a tenth of a block of 256 at 48 kHz, as a quick preset does
+                        // half a millisecond, a tenth of a block of 256 at 48 kHz, as a quick preset does; of 3, as many
+                        // milliseconds as the value after it says, as a large preset does
         crash,          // an effect that crashes as it plays a block while its Crash ("20") is on, and plays what isn't a number
                         // (NaN) in place of its sound while its NaN ("21") is on; its Wild ("23") has NaN for its default, a name
                         // and a label thousands of characters long, a text of 100,000 for any value, and reads any text as

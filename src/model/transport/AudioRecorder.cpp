@@ -4,6 +4,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Numbers.h"
+#include "model/base/RealPath.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/TracksArea.h"
@@ -43,12 +44,15 @@ juce::File getRecordingsFolder (const Song& song)
     if (const auto& file = song.getFile(); file != juce::File())
         return file.getSiblingFile ("Audio");
 
-    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (appName).getChildFile ("Recordings");
+    // Spelled as the file system does (model/base/RealPath.h), once, as the app's other folders are.
+    static const auto recordings = getRealPath (
+        juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (appName).getChildFile ("Recordings"));
+    return recordings;
 }
 
 bool canRecordAudio (const Song& song, TrackID track)
 {
-    return getTrackKind (song, track) == TrackValue::Kind::track && ! hasInstrument (song, track);
+    return getTrackKind (song, track) == TrackValue::Kind::track && canTrackHold (song, track, false);
 }
 
 int AudioRecorder::getNumInputs() const
@@ -216,7 +220,8 @@ juce::File AudioRecorder::getTakeFile (TrackID track) const
             return file;
 }
 
-std::vector<juce::Range<std::int64_t>> placeTake (Song& song, TrackID track, const juce::File& file, const TakePlace& take)
+std::vector<juce::Range<std::int64_t>> placeTake (Song& song, TrackID track, const juce::File& file, const TakePlace& take,
+                                                  TrackID* madeBefore)
 {
     const auto rate = take.sampleRate;
 
@@ -241,6 +246,48 @@ std::vector<juce::Range<std::int64_t>> placeTake (Song& song, TrackID track, con
     }
 
     const auto name = getTrackName (song, track);
+
+    // The track the take goes on: the one it was recorded on, or, where that can no longer hold audio (it was given notes or
+    // an instrument while it recorded: audio and notes don't share a track, canTrackHold()), the one an earlier take of this
+    // recording went on so (madeBefore), or else a new track right below it, named after it, in the colour it shows, playing
+    // where it plays, made in the caller's step as the take's first clip goes in, so that nothing recorded is lost. Every
+    // clip of the take (a loop's, a punch's) goes on that one.
+    TrackID onTrack;
+    const auto getTakeTrack = [&]
+    {
+        if (onTrack.isValid())
+            return onTrack;
+
+        if (canTrackHold (song, track, false) || getTrackKind (song, track) != TrackValue::Kind::track)
+            return onTrack = track;
+
+        if (madeBefore != nullptr && madeBefore->isValid() && getTrackKind (song, *madeBefore) == TrackValue::Kind::track
+            && canTrackHold (song, *madeBefore, false))
+            return onTrack = *madeBefore;
+
+        TrackID output; // where it plays, saved
+
+        if (const auto recordedOn = findTrack (song, track))
+            output = recordedOn->output;
+
+        const auto colour = getTrackColour (song, track, getTrackPlace (song, track).index); // its own, or its row's
+        const auto made = insertTrack (song, track, nullptr);
+
+        if (! made.isValid())
+            return onTrack = track;
+
+        setTrackName (song, made, words::takeTrack (name.isNotEmpty() ? name : juce::String (words::takeFiles::unnamed)));
+        setTrackColour (song, made, colour);
+
+        if (output.isValid())
+            setSavedOutput (song, made, output);
+
+        if (madeBefore != nullptr)
+            *madeBefore = made;
+
+        return onTrack = made;
+    };
+
     // In beats by the take's own tempo map, as its notes are; and whether a stretch of it held one tempo.
     const auto beatsOf = [&song, &take] (double time)
     { return take.tempo.has_value() ? BeatPosition::fromBeats (take.tempo->toBeats (time * take.sampleRate)) : toBeats (song, time); };
@@ -254,7 +301,7 @@ std::vector<juce::Range<std::int64_t>> placeTake (Song& song, TrackID track, con
     {
         const auto partStart = std::max (0.0, fileStart);
         auto made = makeAudioClip (song, name, file, beatsOf (clipStart), { partStart, partStart + (clipEnd - clipStart) });
-        made.track = track;
+        made.track = getTakeTrack();
         const auto clip = addClip (song, made);
 
         if (clip.isValid() && isSteady (beatsOf (clipStart), beatsOf (clipEnd)))
@@ -283,9 +330,10 @@ std::vector<juce::Range<std::int64_t>> placeTake (Song& song, TrackID track, con
 
         const auto half = crossfadeSeconds / 2.0;
         const auto clipStart = std::max (from, in - half), clipEnd = std::min (to, out + half);
-        clearClipsIn (song, track, BeatRange (beatsOf (clipStart + crossfadeSeconds), beatsOf (clipEnd - crossfadeSeconds)));
+        const auto takeTrack = getTakeTrack();
+        clearClipsIn (song, takeTrack, BeatRange (beatsOf (clipStart + crossfadeSeconds), beatsOf (clipEnd - crossfadeSeconds)));
 
-        for (const auto& clip : getClipValues (song, track))
+        for (const auto& clip : getClipValues (song, takeTrack))
         {
             if (! clip.isAudio())
                 continue;

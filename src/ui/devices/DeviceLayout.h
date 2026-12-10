@@ -9,11 +9,14 @@
 // a time under a bar of their names (the one chosen stays chosen), each part under its title still (the owner, 2026-11-06:
 // every block that works in its own way names itself), so that the editor fits the dock without scrolling. The bar shows the
 // pages' names that fit whole; the rest are in its More tab's menu, as a view's tools overflow into More (ToolRow.h). A part
-// that can be switched off keeps its switch under tabs, in its tab. Titles are drawn as given, in Title Case.
+// whose controls wrap into more rows where its column is narrower than the part (Part::heightsAt: a third of the dock) is
+// as tall as that there, and its column goes under tabs where its stack no longer fits. A part that can be switched off
+// keeps its switch under tabs, in its tab. Titles are drawn as given, in Title Case.
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -33,6 +36,15 @@ public:
         int minimumWidth = 0;                   // the least width it narrows to (a graph's); 0 for one as wide always
         juce::Component* titleSwitch = nullptr; // what switches it on or off (a juce::Button: a PowerSwitch): at its title's right
                                                 // end, or under tabs at its tab's left, its title or tab faint while it is off
+
+        // At a width narrower than its own: the height it wants and its least there, where it wraps (controls in more rows,
+        // at a third of the dock); none for one as tall at any width.
+        struct Heights
+        {
+            int height = 0, minimum = 0;
+        };
+
+        std::function<Heights (int width)> heightsAt;
     };
 
     using Column = std::vector<Part>;
@@ -127,12 +139,15 @@ private:
     int pagesInBar = 0;
     juce::Rectangle<int> laidOut; // the area it was last laid out in
 
-    int getStackHeight (size_t column) const;
-    int getStackMinimumHeight (size_t column) const;
-    int getColumnMinimumHeight (size_t column) const; // stacked, or under its tabs
+    // A column's heights at the width it is given (its parts' heights there: Part::heightsAt).
+    int getStackHeight (size_t column, int width) const;
+    int getStackMinimumHeight (size_t column, int width) const;
+    int getColumnMinimumHeight (size_t column, int width) const; // stacked, or under its tabs
+    int getPartsWidth (size_t column, int width) const;          // what its parts are given of it, beside its side tabs
     int getWidthOf (size_t column) const;
     int getMinimumWidthOf (size_t column) const;
-    std::vector<int> getWidthsOf (const std::vector<size_t>& row, int width) const; // narrowed to share the width
+    // Narrowed to share the width, as wide as they are placed: none wider than what the width has left of it.
+    std::vector<int> getWidthsOf (const std::vector<size_t>& row, int width) const;
     // The columns in rows as wide, each as many as fit; as pages, each led by the pinned columns.
     std::vector<std::vector<size_t>> split (int width, bool asPages) const;
     bool hasSideTabs (size_t column) const;

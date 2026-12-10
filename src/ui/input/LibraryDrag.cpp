@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LibraryDrag.h"
+#include "devices/core/OutsideXml.h"
 #include "model/devices/SamplerInstrumentModel.h"
 
 #include <PhaziteText/ui-input.h>
@@ -57,7 +58,7 @@ std::optional<DeviceType> getDraggedDevice (const juce::var& description)
     const auto text = description.getProperty ("device", {}).toString();
     juce::PluginDescription plugin;
 
-    if (const auto xml = text.isNotEmpty() ? juce::parseXML (text) : nullptr; xml == nullptr || ! plugin.loadFromXml (*xml))
+    if (const auto xml = text.isNotEmpty() ? devices::parseOutsideXml (text) : nullptr; xml == nullptr || ! plugin.loadFromXml (*xml))
         return std::nullopt;
 
     return makeDeviceType (plugin);

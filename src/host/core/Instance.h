@@ -31,6 +31,7 @@
 #include <bitset>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace phazite::host
@@ -49,7 +50,8 @@ public:
     sandbox::PluginInfo describe() const;
 
     // On the message thread. Its state: a VST3's as its format's own preset file (.vstpreset: sandbox/core/Vst3State.h),
-    // which projects keep and other hosts and DAWproject read, rather than JUCE's wrapper of the same streams; another
+    // which projects keep and other hosts and DAWproject read, rather than JUCE's wrapper of the same streams, where it gave
+    // its processor's part, which that file requires (JUCE's wrapper of its controller's part alone otherwise); another
     // format's as JUCE gives it.
     void prepare (std::unique_ptr<sandbox::BlockChannel>, double sampleRate); // a new channel, for another rate or size
     juce::MemoryBlock getState();
@@ -144,7 +146,13 @@ private:
 };
 
 // Gives a plug-in a state as Phazite keeps it: a VST3's preset file as the same streams in JUCE's wrapper (which sets its
-// parameters' values again too, as a preset file set through JUCE's VST3 client doesn't), anything else as it is. On the
-// message thread, not while a block plays. JUCE workaround W4 (docs/juce-workarounds.md).
+// parameters' values again too, as a preset file set through JUCE's VST3 client doesn't), and JUCE's wrapper written again as
+// JUCE writes it, or nothing for a VST3 where neither is there (sandbox::getVst3StateToGive()); a state of any other format
+// as it is. On the message thread, not while a block plays. JUCE workaround W4 (docs/juce-workarounds.md), and JUCE
+// workaround W71 (docs/juce-workarounds.md).
 void setPluginState (juce::AudioPluginInstance&, const juce::MemoryBlock&);
+
+// What setPluginState() gives a plug-in of a state, read without touching the plug-in (any thread, no lock held): none
+// where nothing is given.
+std::optional<juce::MemoryBlock> getStateToGive (const juce::AudioPluginInstance&, const juce::MemoryBlock&);
 } // namespace phazite::host

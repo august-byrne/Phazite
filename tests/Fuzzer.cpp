@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
+#include "devices/core/OutsideXml.h"
 #include "model/base/Json.h"
+#include "model/base/Utf8.h"
 
 #include <array>
 #include <cstring>
@@ -45,56 +47,11 @@ namespace
     {
         return juce::SystemStats::getEnvironmentVariable (name, {});
     }
-
-    // A text's bytes as it holds them, up to their end. A text made of a damaged file's bytes needn't be UTF-8, and the
-    // count JUCE works out from a text's characters (getNumBytesAsUTF8()) is then more than the text holds: three for each
-    // byte, or start of a character cut short, that is no character, as the one it reads there (U+FFFD) would take. A
-    // reader given that count reads past the text (the nightly's fuzzer under AddressSanitizer, 2026-12-04, in the
-    // function below).
-    std::string_view getBytes (const juce::String& text)
-    {
-        return std::string_view (text.toRawUTF8());
-    }
-
-    // Whether a text holds a hexadecimal character reference ("&#x41;") that doesn't end in its ';' within eight digits.
-    // JUCE's reader of XML steps over the character that ends such a reference wrongly without looking at it
-    // (XmlDocument::readEntity()), and where that is the text's end it reads on past the text: the sanitizer stops the run
-    // there (known bug 266). So the tests hand that reader no such text (parseXmlWithJuce()): the mutator, which takes a text
-    // apart with it, leaves such a text as it is, and what is fuzzed, Phazite's own readers, is fed it all the same. JUCE
-    // workaround T11 (docs/juce-workarounds.md).
-    bool holdsUnendedHexReference (const juce::String& text)
-    {
-        const auto bytes = getBytes (text);
-        const auto size = bytes.size();
-
-        for (size_t i = 0; i + 2 < size; ++i)
-        {
-            if (bytes[i] != '&' || bytes[i + 1] != '#' || (bytes[i + 2] != 'x' && bytes[i + 2] != 'X'))
-                continue;
-
-            const auto isDigit = [bytes] (size_t place)
-            { return juce::CharacterFunctions::getHexDigitValue ((juce::juce_wchar) (unsigned char) bytes[place]) >= 0; };
-            auto at = i + 3;
-
-            while (at < size && at - (i + 3) < 8 && isDigit (at))
-                ++at;
-
-            if (at >= size || bytes[at] != ';')
-                return true;
-        }
-
-        return false;
-    }
 } // namespace
-
-std::unique_ptr<juce::XmlElement> parseXmlWithJuce (const juce::String& text)
-{
-    return holdsUnendedHexReference (text) ? nullptr : juce::parseXML (text);
-}
 
 juce::MemoryBlock toBlock (const juce::String& text)
 {
-    const auto bytes = getBytes (text);
+    const auto bytes = phazite::getBytes (text);
     return juce::MemoryBlock (bytes.data(), bytes.size());
 }
 
@@ -232,7 +189,7 @@ juce::MemoryBlock Mutator::mutateBytes (const juce::MemoryBlock& input)
 
 juce::String Mutator::mutateXml (const juce::String& text)
 {
-    auto xml = parseXmlWithJuce (text);
+    auto xml = devices::parseOutsideXml (text);
 
     if (xml == nullptr)
         return text;

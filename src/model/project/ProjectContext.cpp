@@ -778,6 +778,14 @@ void ProjectContext::withPluginStates (std::function<void (bool)> then)
         then (true);
 }
 
+void ProjectContext::withPluginStates (bool reads, std::function<void (bool)> then)
+{
+    if (reads)
+        withPluginStates (std::move (then));
+    else
+        then (true);
+}
+
 std::unique_ptr<ProjectContext::WorkHold> ProjectContext::holdForWork (const juce::String& title, Cancel cancel, Progress progress)
 {
     // Counted while it lives, the input held (the input holder's, the one set as it goes), and the app's wait in it.

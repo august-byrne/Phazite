@@ -16,7 +16,7 @@ What both sides use.
 | `Messages.h` | The control channel's message types, and how each kind of field is written and read, never past the message's end. |
 | `Protocol.h` | Each control message as a struct whose one `fields()` lists its fields for writing and reading both, each request with its answer's struct, and the helper's refusal of one it can't read whole; a plug-in's state written from where its sender keeps it; lists with their greatest counts; a message read whole or refused; the list of them all, and the helper's notices as Phazite reads them. |
 | `PluginInfo.h` | What a helper tells of a plug-in it hosts: its parameters by their own IDs, and its programs; and the checks of what a helper tells, where it comes in (a value that is no number, a text of any length, a size). |
-| `Vst3State.h` | A VST3's state as its format's own preset file, a `.vstpreset`, as the song keeps it. |
+| `Vst3State.h` | A VST3's state as its format's own preset file, a `.vstpreset`, as the song keeps it, and as JUCE's host of VST3s takes it: what the helper gives it is written again by JUCE's writer, or nothing where its XML would be read past its end (`getVst3StateToGive()`; JUCE workaround W71). |
 
 ## client/
 

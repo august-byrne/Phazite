@@ -182,6 +182,8 @@
   "newAudioTrack_note": "The name of a track added for an input.",
   "newAudioTrackNumbered": "Audio {{number}}",
   "newAudioTrackNumbered_note": "A track added for an input, when a track named Audio is there already: the first number from 2 that no track has.",
+  "takeTrack": "{{track}} (audio)",
+  "takeTrack_note": "The name of the track a recording's take goes on, right below the track it was recorded on, when that track can no longer hold audio as the recording stops (it was given notes or an instrument meanwhile): audio and notes don't share a track ({{track}} is that track's name).",
   "takeFiles_note": "The name of a recording's file in the project's Audio folder: the track's name, or the word for a recording where the track has none, and the take's number from 1.",
   "takeFiles": {
     "unnamed": "Recording",

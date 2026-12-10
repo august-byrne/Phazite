@@ -31,7 +31,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -616,59 +615,44 @@ TEST_CASE ("The sampler's editor in Instrument mode fits the default dock at eve
     auto& view = screen.getView();
     constexpr int dockHeight = 268, thirdOfTheDock = 552 / 3;
 
-    // The controls showing, of every kind (whatever takes the keyboard, and every button, knob, list, text and label), that
-    // aren't whole inside what holds them and the editor.
-    const auto findCut = [&editor]
+    // The titles of what is cut at the editor's size, on each of its pages in turn, each part under tabs shown in turn.
+    const auto cutOnEveryPage = [&editor] { return phazite::test::findCutOnEveryPage (editor, editor.getLayout()).joinIntoString (", "); };
+
+    // Every other mode, each way to slice too, at each width, a third of the default dock's to the widest: no scrolling, the
+    // parts apart and every control whole on each page.
+    for (const auto mode : { Sampler::Mode::classic, Sampler::Mode::oneShot, Sampler::Mode::slice })
     {
-        std::vector<juce::Component*> cut;
-
-        for (auto* control : phazite::test::findAll<juce::Component> (editor))
+        for (auto sliceBy = 0; sliceBy < (mode == Sampler::Mode::slice ? 4 : 1); ++sliceBy)
         {
-            const auto isControl = control->getWantsKeyboardFocus() || dynamic_cast<juce::Button*> (control) != nullptr
-                                   || dynamic_cast<juce::Slider*> (control) != nullptr || dynamic_cast<juce::ComboBox*> (control) != nullptr
-                                   || dynamic_cast<juce::TextEditor*> (control) != nullptr
-                                   || dynamic_cast<juce::Label*> (control) != nullptr;
+            CAPTURE ((int) mode);
+            CAPTURE (sliceBy);
+            screen.song.setParameter (screen.sampler, "mode", (float) mode);
+            screen.song.setParameter (screen.sampler, "sliceBy", (float) sliceBy);
+            screen.settle();
 
-            if (! control->isShowing() || ! isControl)
-                continue;
+            for (const auto width : { thirdOfTheDock, 552, 760, 1100 })
+            {
+                CAPTURE (width);
+                REQUIRE (editor.getMinimumHeightAtWidth (width) <= dockHeight);
+                editor.setSize (width, dockHeight);
 
-            const auto inParent = control->getBoundsInParent();
+                for (int page = 0; page < editor.getLayout().getNumPages(); ++page)
+                {
+                    editor.getLayout().showPage (page);
+                    phazite::test::checkChildrenApart (editor);
+                }
 
-            if (! control->getParentComponent()->getLocalBounds().contains (inParent)
-                || ! editor.getLocalBounds().contains (editor.getLocalArea (control->getParentComponent(), inParent)))
-                cut.push_back (control);
-        }
-
-        return cut;
-    };
-
-    // What is cut a third as wide in Classic mode, on any page, the same components of the same editor: the parts every mode
-    // shares (Pitch, Voice, the filter...), which this round doesn't lay out (a known bug: Classic's Loop Start, Loop End and
-    // Crossfade, and every mode's Level and Key Tracking, cut at that width).
-    std::set<const juce::Component*> cutInClassic;
-    juce::StringArray cutInClassicNames;
-    screen.song.setParameter (screen.sampler, "mode", (float) Sampler::Mode::classic);
-    screen.settle();
-    editor.setSize (thirdOfTheDock, dockHeight);
-
-    for (int page = 0; page < editor.getLayout().getNumPages(); ++page)
-    {
-        editor.getLayout().showPage (page);
-
-        for (auto* control : findCut())
-        {
-            cutInClassic.insert (control);
-            cutInClassicNames.addIfNotAlreadyThere (control->getTitle());
+                CHECK (cutOnEveryPage() == juce::String());
+            }
         }
     }
 
-    MESSAGE ("Cut a third as wide in Classic mode: " << cutInClassicNames.joinIntoString (", ").toStdString());
+    screen.song.setParameter (screen.sampler, "sliceBy", 0.0f);
     screen.song.setParameter (screen.sampler, "mode", (float) Sampler::Mode::instrument);
     screen.settle();
 
-    // At each width, a third of the default dock's to the widest, each page: no scrolling, the parts apart, every control
-    // whole inside what holds it and the editor (but what Classic mode cuts too, a third as wide, outside the instrument's
-    // part), the instrument's part on one page, the map tall enough to read.
+    // At each width, each page: no scrolling, the parts apart, every control whole inside what holds it and the editor, the
+    // instrument's part on one page, the map tall enough to read.
     const auto checkEveryWidth = [&] (const std::string& state)
     {
         CAPTURE (state);
@@ -694,18 +678,9 @@ TEST_CASE ("The sampler's editor in Instrument mode fits the default dock at eve
                     if (view.getMap().isShowing())
                         CHECK (view.getMap().getHeight() >= 40);
                 }
-
-                for (auto* control : findCut())
-                {
-                    const auto title = control->getTitle().toStdString();
-                    CAPTURE (title);
-                    CHECK (width == thirdOfTheDock);
-                    CHECK (control != &view);
-                    CHECK_FALSE (view.isParentOf (control)); // nothing of the instrument's own part
-                    CHECK (cutInClassic.count (control) == 1);
-                }
             }
 
+            CHECK (cutOnEveryPage() == juce::String());
             CHECK (viewShown);
         }
     };

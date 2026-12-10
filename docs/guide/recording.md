@@ -30,8 +30,10 @@ strip. Folders and returns have none.
 the selected track with an instrument, or else the first track with one. Its arm switch lights by itself, so you never
 need to arm it first. A click on another instrument track's switch sends live MIDI there.
 
-**A track without an instrument records an audio input.** A click on its arm switch arms or disarms it. On a track
-with no input yet, the click opens the input list first. A right-click offers:
+**A track without an instrument or notes records an audio input.** A click on its arm switch arms or disarms it. On a
+track with no input yet, the click opens the input list first. A track armed and then given notes or an instrument keeps
+its lit switch, so that you can turn it off; what it records goes on a new track right below it (see Record). A
+right-click offers:
 
 - **Input:** each of the audio device's inputs alone ("In 1"), each pair ("In 1+2"), and **No input**;
 - **Hear the input:** **While armed** (the default), **Always**, or **Never (the audio interface plays it to you)**,
@@ -46,7 +48,9 @@ records. Arming is not saved: a project always opens with nothing armed, so a mi
 
 **Record** (**R**) records what you play on MIDI onto the track live MIDI plays, and the inputs of the armed tracks.
 It starts from where playback starts, after the count-in if that is on. Its tooltip says what it records onto. The
-whole recording is one undo step.
+whole recording is one undo step. If you put notes or an instrument on a track while it records audio, the notes
+stay, and the recording goes on a new track right below it, named `<name> (audio)`: audio and notes don't share a
+track.
 
 The arrow beside Record (or a right-click on it) opens its options:
 

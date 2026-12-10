@@ -668,6 +668,26 @@ TEST_CASE ("A kit's preset puts its sounds on a drum sampler's pads, which the s
     CHECK (sampler->getPadSound (36) == devices::getFactoryDrum (devices::findFactoryDrum ("Kick")).get());
 }
 
+#if JUCE_WINDOWS
+TEST_CASE ("A preset's instrument in a pack keeps its pack's form where the packs' folder is on a network path")
+{
+    // Known bug 277: read as a full path in the packs' folder, on a share it named one no song takes, and the preset loaded
+    // without its instrument. "\\?\" and a local folder is a network path by its spelling that needs no share.
+    const auto song = phazite::createSong();
+    const auto track = phazite::getTrackIDs (*song)[0];
+    const auto& plugins = phazite::getPluginHost (phazite::test::getEngineContext());
+    const phazite::test::TemporaryFolder packs;
+    const phazite::test::PacksFolderForTests packsFolder (juce::File ("\\\\?\\" + packs.folder.getFullPathName()));
+
+    const auto file = getFactoryPresets().getChildFile ("Sampler").getChildFile ("Keys").getChildFile ("Grand Piano.phazitepreset");
+    REQUIRE (file.existsAsFile());
+    const auto device = phazite::addDeviceFromPreset (*song, plugins, track, phazite::readPreset (file), nullptr);
+    REQUIRE (device.isValid());
+    CHECK (phazite::makeDevicePreset (*song, device)[keys::device][keys::sounds][phazite::schema::samplerInstrument].toString()
+           == juce::String ("pack:Phazite Grand Piano/Grand Piano.sfz"));
+}
+#endif
+
 TEST_SUITE ("golden")
 {
     // Each preset file as Save Preset writes it for a device loaded from it: every parameter, in the device's order, with

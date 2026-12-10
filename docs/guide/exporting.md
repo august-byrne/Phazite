@@ -70,7 +70,9 @@ left out.
 project comes back as a branch from that version ([Versions](versions.md)). A notice then says what it
 couldn't bring in, track by track: plug-ins and devices by name, sends, automation and groups; and a time signature
 Phazite can't hold (it takes 1 to 32 beats of a half, quarter, eighth or sixteenth note). A new project takes the file's
-time-signature changes too, each at the start of its bar: they show in the bars and the grid, and can't be edited yet.
+time-signature changes too, each at the start of its bar: they show in the bars and the grid, and can't be edited yet. A
+track of the file's that holds both notes and audio comes in as two: its notes on one, its audio on one beside it named
+`<name> (audio)`, with the same color, volume, pan and mute, as audio and notes don't share a track in Phazite.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.
 

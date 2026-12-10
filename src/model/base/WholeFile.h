@@ -27,6 +27,13 @@ juce::Result writeWholeFile (const juce::File& file, const std::function<bool (j
 // The same, for bytes that are at hand.
 juce::Result writeWholeFile (const juce::File& file, const void* data, size_t size);
 
+// Puts a file in another's place in one step, as a rename that replaces the other does, so that whoever looks finds the
+// other or the file at every moment, never neither. False where it can't (on Windows, the other open by someone who
+// doesn't share its deletion), leaving both as they were; where there is no other, it is moved there. Any thread.
+// JUCE's File::replaceFileIn() replaces it with Windows' ReplaceFile(), under which the name is absent for a moment, and
+// moveFileTo() deletes the other first. JUCE workaround W72 (docs/juce-workarounds.md).
+bool moveFileOver (const juce::File& from, const juce::File& to);
+
 // A file copied into a new one, whole or not at all: a piece (a megabyte) at a time, so that the copy stops between pieces
 // once shouldStop says so; with its time of change kept (a frozen track's file is known by it); what it copied added to
 // `copied`, if given. What it made of the copy is deleted if it was stopped (the result says the copy was cancelled) or
@@ -85,8 +92,10 @@ juce::String writeSongPath (const juce::File& file, const juce::File& projectFol
 // - A full path, this system's (juce::File::isAbsolutePath()): the file from its root, the rest walked from there; none for
 //   a network path, a drive's path that names no root ("C:Kick.wav"), or another system's (a drive's on Linux).
 // - Any other: within the project's folder, walked from there; none without one.
-// And none of any whose full path is a network path, two separators first ("\\server\share", "\\?\UNC\...", "\\.\pipe"),
-// or not full: so that a file from someone else makes Windows ask no share as it is looked for, read or hashed.
+// A full path is none where it is a network path, two separators first ("\\server\share", "\\?\UNC\...", "\\.\pipe"), so
+// that a file from someone else makes Windows ask no share as it is looked for, read or hashed; a path within the home
+// folder or the project's is kept wherever that folder is, a share too (a project opened from one), as Windows asks no
+// share for it that it hasn't asked already.
 // Whether a path is one from the home folder ("~/" and a rest within it, wherever this computer's home folder is); whether
 // it starts with "~" and isn't, which the loader names from the project's Audio folder instead (SongLoader.h:
 // makeDocumentConsistent()); whether a full path's rest stays within its root, on any system's terms; and whether a path

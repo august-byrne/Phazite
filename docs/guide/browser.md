@@ -208,7 +208,8 @@ Instruments and Effects, in the **+ Instrument** and **+ Effect** menus and in t
 
 - **Each plug-in plays in a helper process of its own,** so a plug-in that crashes or hangs can't take Phazite down. A
   crashed plug-in's slot reads "*name* - Crashed" and plays nothing (an effect's sound fades out); click the slot,
-  or choose **Reload** in its menu, to open it again as it was. The Project view lists crashed plug-ins too
+  or choose **Reload** in its menu, to open it again as it was. One that didn't load (its helper didn't start, or it took too long) reads
+  "*name* - Didn't Load", says why when you point at it, and reloads the same way. The Project view lists both too
   ([The window](window.md#the-left-panel)).
 - **A plug-in loads in the background,** as you add it, as Undo brings it back and as it reloads: its slot reads
   "*name* - Loading" until it has, and it is silent meanwhile. Phazite never waits for it; you can go on working.

@@ -3,6 +3,7 @@
 #include "GraphDot.h"
 #include "devices/core/Values.h"
 #include "model/base/Numbers.h"
+#include "model/base/RealPath.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/notes/NoteValues.h"
 #include "ui/input/LibraryDrag.h"
@@ -230,7 +231,7 @@ public:
     void filesDropped (const juce::StringArray& files, int, int) override
     {
         setDropping (false);
-        editor.dropFile (pad, juce::File (files[0]));
+        editor.dropFile (pad, getRealPath (juce::File (files[0])));
     }
 
 private:
@@ -1053,7 +1054,7 @@ public:
     void filesDropped (const juce::StringArray& files, int, int) override
     {
         setDropping (false);
-        editor.dropFile (editor.selectedPad, juce::File (files[0]), layer);
+        editor.dropFile (editor.selectedPad, getRealPath (juce::File (files[0])), layer);
     }
 
 private:

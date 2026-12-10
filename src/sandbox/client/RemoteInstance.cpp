@@ -33,14 +33,21 @@ RemoteInstance::RemoteInstance (Helper& h, std::int64_t instanceID, std::unique_
 
 std::unique_ptr<RemoteInstance> RemoteInstance::open (Helper& helper, const juce::String& descriptionXml, const juce::MemoryBlock& state,
                                                       double sampleRate, const BlockChannel::Limits& limits, juce::String& error,
-                                                      int timeoutMilliseconds)
+                                                      int timeoutMilliseconds, Unopened* why)
 {
     const auto name = makeChannelName();
     auto channel = BlockChannel::create (name, limits);
 
+    const auto unopened = [why] (Unopened kind)
+    {
+        if (why != nullptr)
+            *why = kind;
+    };
+
     if (channel == nullptr)
     {
         error = words::opening::channelNotMade;
+        unopened (Unopened::channelNotMade);
         return nullptr;
     }
 
@@ -51,13 +58,16 @@ std::unique_ptr<RemoteInstance> RemoteInstance::open (Helper& helper, const juce
 
     if (! answer.has_value())
     {
-        error = helper.isRunning() ? words::opening::tookTooLong : words::opening::helperGone;
+        const auto running = helper.isRunning();
+        error = running ? words::opening::tookTooLong : words::opening::helperGone;
+        unopened (running ? Unopened::tookTooLong : Unopened::helperGone);
         return nullptr;
     }
 
     if (! answer->ok)
     {
-        error = keepText (answer->why);
+        error = keepSentence (answer->why);
+        unopened (Unopened::refused);
         return nullptr;
     }
 

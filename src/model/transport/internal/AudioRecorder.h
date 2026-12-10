@@ -77,7 +77,8 @@ private:
 // Documents/Phazite/Recordings.
 juce::File getRecordingsFolder (const Song&);
 
-// Whether a track can record audio: a track, not a folder or a return, without an instrument.
+// Whether a track can record audio: a track, not a folder or a return, that can hold audio clips (canTrackHold(): without
+// an instrument, and without clips of notes, which audio doesn't share a track with), so that its take has a place.
 bool canRecordAudio (const Song&, TrackID);
 
 // A range a take was recorded round, in the song's samples as Phazite's engine plays it, and the one rule for which time
@@ -120,9 +121,13 @@ struct TakePlace
 // what falls in the range, in place of what was there, cross-fading at its edges; round a looped range, once recording has
 // gone round it, what was played before the range in a clip of its own, and a take for each time round, from the first, in
 // one clip over the range, the last whole one playing (a time round is whole if the file holds what was played over all of
-// it). The file goes if it keeps nothing. Returns what its clips keep of it, in the song's samples as if nothing looped, in
-// order: none if it kept nothing.
-std::vector<juce::Range<std::int64_t>> placeTake (Song&, TrackID, const juce::File&, const TakePlace&);
+// it). A track that can no longer hold audio as the take ends (given notes or an instrument while it recorded) keeps its
+// own: the take's clips go on a new track right below it, named after it, in the colour it shows (known bug 235). Where
+// madeBefore is given, it names the track an earlier take of the same recording of this track went on so (the take
+// before a jump: Take::followOn()), which this one goes on again while the song has it and it can hold audio; and it is
+// set to a track made here, so that the takes after it go on it too. The file goes if it keeps nothing. Returns what its
+// clips keep of it, in the song's samples as if nothing looped, in order: none if it kept nothing.
+std::vector<juce::Range<std::int64_t>> placeTake (Song&, TrackID, const juce::File&, const TakePlace&, TrackID* madeBefore = nullptr);
 
 // The channels of the audio device's inputs that a track's input names ("1" or "1+2"), from 0; none for an id that names
 // none.
