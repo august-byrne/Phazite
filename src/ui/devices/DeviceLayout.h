@@ -44,7 +44,7 @@ public:
             int height = 0, minimum = 0;
         };
 
-        std::function<Heights (int width)> heightsAt;
+        std::function<Heights (int width)> heightsAt = nullptr;
     };
 
     using Column = std::vector<Part>;
