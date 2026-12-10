@@ -357,7 +357,8 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
             }
         }
 
-        // The others on a track of their own, each with the first of its presets.
+        // The others on a track of their own, each with the first of its presets, or as it starts where it has none (the
+        // Tuner, which has nothing to keep).
         Stage stage (look, "houseGroove");
         const auto types = phazite::getDeviceTypes (stage.context());
         const auto devices = stage.screen.addEveryOwnDevice();
@@ -377,8 +378,10 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
                 juce::File::findFiles, true, juce::String ("*") + phazite::presetExtension);
             presets.sort();
             INFO (type.name);
-            REQUIRE (! presets.isEmpty());
-            REQUIRE (phazite::loadPresetInto (stage.context(), device, presets.getFirst()));
+
+            if (! presets.isEmpty())
+                REQUIRE (phazite::loadPresetInto (stage.context(), device, presets.getFirst()));
+
             dispatchPendingMessages();
             stage.writeDevice (type.name, device);
             painted.add (type.name);

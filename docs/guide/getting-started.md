@@ -54,7 +54,7 @@ The bar along the bottom of the window says what the control under the pointer d
 
 ## Plug-ins and audio
 
-**Scan for Plug-ins**, in the menu of the gear at the bottom left, finds your VST®3 plug-ins. The scan runs in a helper process, so a plug-in that crashes or hangs can't take Phazite down, and each plug-in then plays in a process of its own.
+**Scan for Plug-ins**, in the menu of the gear at the bottom left, finds your VST®3 plug-ins. A plug-in that crashes or freezes, while it's scanned or while it plays, can't take Phazite down with it. **Get More Plug-ins and Sound Packs...**, at the end of Instruments and Effects in the browser, lists free plug-ins and installs most of them for you.
 
 If you hear nothing, choose your output in **Audio Settings**, in the same menu. [Troubleshooting](troubleshooting.md) has more.
 
