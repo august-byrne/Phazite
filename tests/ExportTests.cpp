@@ -45,6 +45,11 @@ struct SineSong
 {
     SineSong()
     {
+        // The sound's identity asked as it is now (model/engine/AudioFiles.h): its path is the one the test before wrote its
+        // own at (each test's folder takes the first free name), and what was asked of that within the second is trusted, so
+        // the renders the project makes in the background would be named for that file, and an export's, which asks the disk,
+        // for this one.
+        phazite::askFileIdentity (sound);
         clip = phazite::test::addAudioClip (*song, phazite::ensureTracks (*song, 1)[0], "Sine", sound, 0.0, 1.5);
         REQUIRE (clip.isValid());
     }

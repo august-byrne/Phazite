@@ -27,6 +27,7 @@
 #include "model/base/Json.h"
 #include "model/base/Progress.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongState.h"
 #include "model/base/internal/SongText.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
@@ -6346,10 +6347,24 @@ TEST_CASE (
         takeAway();
     };
 
-    // Remove, from its slot's menu: not at once, but once the plug-in has answered.
+    // The gain the song stores of a plug-in, which it keeps for one taken away too (a negative for none), read before any
+    // message is dispatched: an answer that comes late is taken in on the message thread alone, so this is what was stored as
+    // the plug-in went.
+    const auto storedGain = [&song] (phazite::DeviceID device)
+    {
+        const auto state = phazite::getSongState (getSong (song));
+        const auto* stored = state.deviceStore.states.find (device.getRaw());
+        return stored != nullptr && stored->get().getSize() >= sizeof (float) ? juce::MemoryInputStream (stored->get(), false).readFloat()
+                                                                              : -1.0f;
+    };
+
+    // Remove, from its slot's menu: once the plug-in has answered with the state it was changed to. Mostly that is later, but
+    // it is at once where the answer came back before the wait looked for it (PluginInstances::askStates(): the message
+    // thread held up between the two, on a loaded machine), and then the song stores that state already.
     const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
     changeThen (effect, 0.25f, [&] { phazite::removeDeviceWithPluginStates (song.context, effect); });
-    CHECK (phazite::getEffects (song.context, song.firstTrack).size() == 1);
+    const auto removeWaited = phazite::getEffects (song.context, song.firstTrack).size() == 1;
+    CHECK ((removeWaited || storedGain (effect) == doctest::Approx (0.25f)));
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getEffects (song.context, song.firstTrack).empty(); }));
     song.run ("edit.undo");
     REQUIRE (phazite::getEffects (song.context, song.firstTrack).size() == 1);
@@ -6363,7 +6378,8 @@ TEST_CASE (
     const auto container = phazite::getEffects (song.context, song.firstTrack).front().id;
     song.context.getSongSelection().selectOnly (container);
     changeThen (effect, 0.5f, [&] { song.run ("device.ungroup"); });
-    CHECK (phazite::getEffects (song.context, song.firstTrack).front().isContainer);
+    const auto ungroupWaited = phazite::getEffects (song.context, song.firstTrack).front().isContainer;
+    CHECK ((ungroupWaited || storedGain (effect) == doctest::Approx (0.5f)));
     REQUIRE (
         phazite::test::dispatchMessagesUntil ([&] { return ! phazite::getEffects (song.context, song.firstTrack).front().isContainer; }));
     song.run ("edit.undo");
