@@ -413,9 +413,11 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   whatever else the row shows (a mixer slot's reduction meter goes between its name and its switch); in a title, the
   switch comes first, before the name (a modulator's editor).
 - **Switches and choices:** a button that switches something on (Snap, Loop, the metronome, the computer keyboard, a
-  mixer's Bus) is washed in blue in a thin blue edge while it is on, its icon and text blue (yellow in the high-contrast theme), as VS Code's Modern themes
-  draw a toggled option; the one chosen of a group (a tool, one of a row of modes) is filled in the accent, as the main
-  button is. A button's text stays on one line where the button is one line tall: squeezed a little, else cut short with an ellipsis.
+  mixer's Bus) is washed in blue in a thin blue edge while it is on, its icon and text blue (all of it yellow in the
+  high-contrast theme), as VS Code's Modern themes draw a toggled option; the one chosen of a group (a tool, one of a
+  row of modes) is filled in the accent, as the main button is. With the keyboard's focus, a switch that is on keeps
+  its edge inside the focus outline. A button's text stays on one line where the button is one line tall: squeezed a
+  little, else cut short with an ellipsis.
 - **Spacing:** a 4-pixel grid, standard control heights and consistent padding.
 - **One on/off switch:** whatever switches on and off has the track's switch, a round light filled green when on and a
   hollow ring when off: an effect, a modulator, an EQ band, a part of an instrument (which dims while it is off). A

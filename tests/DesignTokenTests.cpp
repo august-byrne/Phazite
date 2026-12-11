@@ -269,6 +269,39 @@ TEST_CASE ("A switch that is on is washed in blue in its edge; the main button, 
     CHECK (isSwitchInk (inkOf (paintOnSurface (metronome))));
 }
 
+TEST_CASE ("A switch that is on shows the keyboard's focus in every theme: the focus outline, a gap, then its own edge")
+{
+    // In the light and the high-contrast themes the focus colour is the switch's edge's: the outline in the edge's place
+    // showed no focus at all.
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::TextButton snap ("Snap");
+    snap.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&snap] { snap.setLookAndFeel (nullptr); } };
+    snap.setBounds (0, 0, 60, 24);
+    snap.setToggleState (true, juce::dontSendNotification);
+    setShownFocused (snap);
+
+    for (auto theme : { ThemeName::dark, ThemeName::light, ThemeName::highContrast })
+    {
+        CAPTURE ((int) theme);
+        lookAndFeel.setTheme (theme);
+        const auto& p = lookAndFeel.getPalette();
+        REQUIRE (isDrawnAsSwitch (snap));
+
+        juce::Image image (juce::Image::ARGB, snap.getWidth(), snap.getHeight(), true, juce::SoftwareImageType());
+        {
+            juce::Graphics g (image);
+            g.fillAll (p.surface);
+            snap.paintEntireComponent (g, false);
+        }
+
+        const auto y = snap.getHeight() / 2, edge = (int) ButtonTint::focusGap;
+        CHECK (isAbout (image.getPixelAt (0, y), p.focus));
+        CHECK (isAbout (image.getPixelAt (edge - 1, y), p.surface));
+        CHECK (isAbout (image.getPixelAt (edge, y), p.switchedOnEdge));
+    }
+}
+
 TEST_CASE ("A text button's text stays on one line where the button is one line tall, cut short rather than broken in two")
 {
     phazite::ui::LookAndFeel lookAndFeel;

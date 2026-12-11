@@ -323,8 +323,9 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
 
     if (isDrawnAsSwitch (button))
     {
-        // A switch that is on: its wash, the hover's or the selection's over it under the pointer, and its edge, which the
-        // focus outline takes the place of.
+        // A switch that is on: its wash, the hover's or the selection's over it under the pointer, and its edge around the
+        // wash, inside the focus outline while it has the keyboard: where the focus colour is the edge's (the light and the
+        // high-contrast themes), the outline alone in its place showed no focus.
         g.setColour (p.switchedOn.withMultipliedAlpha (enabledAlpha));
         g.fillPath (getButtonShape (button, fillArea));
 
@@ -334,11 +335,8 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
             g.fillPath (getButtonShape (button, fillArea));
         }
 
-        if (! focused)
-        {
-            g.setColour (p.switchedOnEdge.withMultipliedAlpha (enabledAlpha));
-            g.strokePath (getButtonShape (button, bounds.reduced (0.5f)), juce::PathStrokeType (1.0f));
-        }
+        g.setColour (p.switchedOnEdge.withMultipliedAlpha (enabledAlpha));
+        g.strokePath (getButtonShape (button, fillArea.reduced (0.5f)), juce::PathStrokeType (1.0f));
     }
     else if (clear)
     {

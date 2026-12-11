@@ -647,7 +647,7 @@ that no step of theirs went missing where a control moves.
 | # | Check | Proves | Checked on |
 |---|---|---|---|
 | UP1 | Switch on Snap, Loop, the metronome and the computer keyboard, and Low Latency in the status bar, in the dark, the light and the high-contrast theme; then pick a tool in the playlist's row | Each switch that is on is washed in blue in a thin blue edge, its icon blue (in high contrast a faint yellow wash in a yellow edge, its icon yellow), and reads from across the room; the chosen tool is still filled solid, so a switch and a choice look different | |
-| UP2 | Hover and press a switch that is on (Snap) in each theme | Its icon stays as clear under the pointer and while pressed | |
+| UP2 | Hover and press a switch that is on (Snap) in each theme; then press Tab until the keyboard's focus is on it | Its icon stays as clear under the pointer and while pressed; with the focus it shows the focus outline, a gap, then its own edge, in the high-contrast and the light theme too | |
 | UP3 | Click a track's header, then click a clip on another track; try it on a sky-blue and a blue track side by side | The clicked track's header has a thick outline; after the clip's click its own track's header has a thin one (its devices show below) and the first has none; which track's devices show below is plain without reading names | |
 | UP4 | Make eight tracks, one of each colour, in the dark and the light theme | Every header's colour is told apart from its neighbours at a glance, sky blue from blue too | |
 | UP5 | Look at a track's arm switch next to a muted track's light | Off, the arm switch is a ring with a dot in it, not the muted light's hollow ring; armed, a red dot | |
