@@ -204,6 +204,7 @@ and nothing is listed in both.
 | A waveform's picture kept while a long clip crosses the view's edge, and clips not repainted for a knob turned while playing | `src/ui/playlist/ClipWaveform.cpp` | M | — | performance audit |
 | The displays ticked at the display's frames rather than the ticker's own timer, and the playback session's stopped while nothing plays (about 1 % of a core at rest); `DrawnNumbers::changed()` given its numbers without a copy at each tick | `src/ui/components/DisplayTicker.h` | M | — | performance audit |
 | Frames that JUCE shows a frame late reported to JUCE with the measurements, if they bother anyone | `src/ui/timeline/FrameLog.cpp` | S | — | performance audit |
+| The time line's parts kept as pictures while the song scrolls continuously: the part of a pixel they are shifted by (`TimelineParts::setShift()`) takes JUCE's Direct2D renderer off its whole-pixel path, so it sets and resets the device's transform around every rectangle and text drawn, a quarter of a frame's paint after the text was laid out once (2026-12-11); the parts drawn on whole pixels into tiles wider than the view, and the tiles placed at the part of a pixel at each frame | `src/ui/timeline/TimelineParts.cpp` | L | — | [performance page](performance.md), 2026-12-11 |
 
 ### Device editors
 

@@ -380,19 +380,19 @@ void ClipComponent::paintTags (juce::Graphics& g, juce::Rectangle<int> shape)
     }
 
     // At the left, its name, as wide as it is or as there is room for, where there is room for a few letters.
-    if (const auto label = getLabel(); label.isNotEmpty())
+    labelText.setText (getLabel());
+
+    if (labelText.getText().isNotEmpty())
     {
-        const juce::Font font { juce::FontOptions (TextSize::small) };
         const auto inset = (float) ClipLabelTint::inset;
-        const auto width = std::ceil (juce::GlyphArrangement::getStringWidth (font, label)) + 2.0f * inset;
+        const auto width = std::ceil (labelText.getWidth()) + 2.0f * inset;
         const auto box = area.withWidth (std::min (area.getWidth(), width));
 
         if (box.getWidth() >= 2.0f * inset + (float) ClipLabelTint::height)
         {
             fillTag (box);
             g.setColour (ink);
-            g.setFont (font);
-            g.drawText (label, box.reduced (inset, 0.0f), juce::Justification::centredLeft, true);
+            labelText.draw (g, box.reduced (inset, 0.0f), juce::Justification::centredLeft, true);
         }
     }
 }

@@ -26,9 +26,11 @@
 #include "ui/components/ToolRow.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/Icons.h"
+#include "ui/theme/KeptText.h"
 
 #include <memory>
 #include <optional>
+#include <unordered_map>
 
 namespace phazite::ui
 {
@@ -90,6 +92,11 @@ private:
     TimelineEditor& editor;
     std::unique_ptr<TimelineGesture> gesture; // from the press until the mouse goes up
     bool laneHovered = false;                 // the loop's lane, under the pointer
+
+    // The bars' numbers as it draws them, by number, each laid out once rather than at each frame the song scrolls; those
+    // far from what it painted last let go once there are many.
+    const juce::Font numberFont;
+    std::unordered_map<int, KeptText> barNumbers;
 
     double getBeatAt (const juce::MouseEvent&) const; // snapped, unless Alt is held
     Place getPlaceAt (const juce::MouseEvent&) const;

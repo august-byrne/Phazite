@@ -142,6 +142,15 @@ void ChordLane::chordsChanged()
 {
     chords = getLaneChords (context);
     keyChanges = getLaneKeyChanges (context);
+
+    const juce::Font nameFont { juce::FontOptions (TextSize::small, juce::Font::bold) };
+    const juce::Font numeralFont { juce::FontOptions (TextSize::small) };
+    chordTexts.clear();
+    chordTexts.reserve (chords.size());
+
+    for (const auto& chord : chords)
+        chordTexts.push_back ({ KeptText (nameFont, chord.name), KeptText (numeralFont, describeNumeral (chord.numeral)) });
+
     repaint();
 }
 
@@ -193,11 +202,12 @@ void ChordLane::paint (juce::Graphics& g)
 
     // The chords and the key's changes as it read them last (chordsChanged()).
     const auto clip = g.getClipBounds();
-    const juce::Font nameFont { juce::FontOptions (TextSize::small, juce::Font::bold) };
-    const juce::Font numeralFont { juce::FontOptions (TextSize::small) };
+    jassert (chordTexts.size() == chords.size());
 
-    for (const auto& chord : chords)
+    for (size_t i = 0; i < chords.size() && i < chordTexts.size(); ++i)
     {
+        const auto& chord = chords[i];
+        auto& texts = chordTexts[i];
         auto shown = chord;
 
         if (const auto target = getDragTarget(); target.has_value() && isNear (getStretch()->chordStart, chord.range.getStart()))
@@ -218,16 +228,14 @@ void ChordLane::paint (juce::Graphics& g)
         // The chord's name, then its numeral, as far as they fit.
         auto text = block.withTrimmedLeft (Space::xs + 2).withTrimmedRight (Space::xs);
         g.setColour (p.text);
-        g.setFont (nameFont);
-        g.drawText (chord.name, text, juce::Justification::centredLeft, true);
+        texts.name.draw (g, text, juce::Justification::centredLeft, true);
 
-        text.removeFromLeft (juce::roundToInt (juce::GlyphArrangement::getStringWidth (nameFont, chord.name)) + Space::xs);
+        text.removeFromLeft (juce::roundToInt (texts.name.getWidth()) + Space::xs);
 
         if (text.getWidth() > Space::l)
         {
             g.setColour (p.textMuted);
-            g.setFont (numeralFont);
-            g.drawText (describeNumeral (chord.numeral), text, juce::Justification::centredLeft, true);
+            texts.numeral.draw (g, text, juce::Justification::centredLeft, true);
         }
     }
 

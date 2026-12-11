@@ -31,7 +31,7 @@ the run of 2026-11-16.
 | Target | Met? |
 |---|---|
 | Audio: no dropouts at a buffer of 128 samples (about 3 ms) with a typical electronic project, 20 to 40 tracks and a dozen third-party synths, on a mid-range laptop | On the PC above, 20 tracks of synths with their effects with room to spare (16 % of a block on four threads; 40 tracks and the third-party synths not measured). At 128 samples, 100 busy tracks of Phazite's own devices take 52 to 54 % of a block on four threads on average as an audio device asks for them, and with Render Ahead (on by default) the block it waits for 4 to 5 %, none over its length in nine runs (without it, 0 to 2 blocks of 7,500 over); on eight threads 34 to 37 % (7 to 8 % with Render Ahead); one thread plays about 55 of them; at 512 samples on four, 47 % (none over in nine runs). The devices take 97 % of that time (the song of 100 tracks below, 2026-12-09). Not measured on a laptop |
-| UI: 60 frames a second scrolling and zooming the playlist and the piano roll with 100 tracks or more | Yes: a wheel notch or a zoom takes under 0.7 ms of the message thread and the playlist's paint after it under 1.4 ms; a clip's move 2.4 ms, and its paint 3.2 ms |
+| UI: 60 frames a second scrolling and zooming the playlist and the piano roll with 100 tracks or more | Yes: a wheel notch or a zoom takes under 0.7 ms of the message thread and the playlist's paint after it under 1.4 ms; a clip's move 2.4 ms, and its paint 3.2 ms. At 180 frames a second on a 3440 x 1440 screen, no: while the song scrolled continuously a quarter of the frames came a frame late ([the app playing on such a screen](#the-app-playing-on-a-3440-x-1440-screen-at-180-hz)). Text laid out once has since cut the paint by about 37 %; the live log isn't taken again yet |
 | UI: near-zero CPU at rest, only what changed repainted | Nothing repaints at rest. The CPU is low, not zero: about 1 % of a core goes to the views' own timers |
 | Startup: under 3 seconds to a project that plays, on an SSD, with the plug-in scan in the background | What Phazite does itself takes under 0.2 s. The whole start, with the process and the audio device, is not timed |
 | Memory: long audio streams from disk rather than loading into memory | Yes |
@@ -2067,3 +2067,122 @@ build\windows-profile\phazite_tests_artefacts\RelWithDebInfo\phazite_tests.exe -
 | A key to its sound through Bluetooth headphones | about 170 to 300 ms | The stages added up, section 1: the link itself is about 150 to 250 ms, from published measurements |
 | A key to its sound through a wired output, Windows' shared mode, 480 samples | about 20 to 50 ms | An estimate, section 1 |
 | The same with a low-latency output at 128 to 256 samples | about 8 to 15 ms | An estimate, section 1; to be measured by hand |
+
+### The app playing on a 3440 x 1440 screen at 180 Hz
+
+The app as a user runs it, not a benchmark. The setup:
+- `windows-profile`, built from the tree of 2b8fdfbd, on the PC above with a GeForce GTX 1080 and one 3440 x 1440
+  screen at 180 Hz and 100 %.
+- Windows' shared mode at 48 kHz, in blocks of 480 samples.
+- The example song House Groove, the window maximised, the playlist scrolling continuously, nothing else running.
+- 2026-12-11, one run of each state.
+
+Each thread's time was read from outside the process by its cycle count (`QueryThreadCycleTime`). The message thread is
+the process's first thread. The audio threads are the seven at Windows' Pro Audio priority: the audio device's thread
+and six workers. The scripts that read them are not in the repository.
+
+The process's CPU, by threads (% of a core):
+
+| Threads | Playing, in front | Playing, minimised | Stopped, in front |
+|---|---|---|---|
+| The message thread | 32.5 | 3.7 | 1.6 |
+| The graphics driver's (NVIDIA's) | 12.8 | 1.3 | 0.1 |
+| Windows' thread pool, busy only while the window paints (Direct2D's work, by all signs) | 11.7 | 1.2 | 0.0 |
+| JUCE's thread that waits for the display's frames | 0.7 | 0.7 | 0.6 |
+| The seven audio threads | 30.2 | 37.2 | 10.7 |
+| The whole process | 91.3 | 43.9 | 12.2 |
+
+So while the song plays in view, the window's threads take about twice what the audio's do.
+- **The audio threads:** their time includes the workers spinning while they wait for each other. The minimised run
+  played a later part of the song (1:00 to 1:20, against 0:03 to 0:34).
+- **The graphics card:** Phazite took 9.5 % of its 3D engine while playing in front, 0.2 % minimised and none stopped.
+- **The compositor:** Windows' compositor (DWM) took 28.9 % of a core while the song played in front, against 15.5 %
+  stopped in front and 0.3 % before Phazite started. Its count includes whatever else the screen shows.
+
+The frames while the song played in front, from the app's own frame log (`src/ui/timeline/FrameLog.cpp`). Phazite's log
+(`%APPDATA%\Phazite\Phazite.log`) gets this summary each time playback stops:
+
+| 56.6 s of playing | Value |
+|---|---|
+| The display's frames the message thread handled | 9,626 (170 a second) |
+| Frames it missed | 560 (5.5 %) |
+| A frame's move painted only at a later frame | 2,333 (24 %) |
+| New pictures a second (frames handled, less those painted later) | 129 |
+| Handled after their vertical blank: mean / most | 0.1 / 1.0 ms |
+| A move's longest wait for its paint | 9.4 ms |
+
+The message thread's work came in bursts. Its cycle count was read every 0.1 ms over 20 s of the same playing, and a
+gap of 0.4 ms ended a burst; the reading thread spun on a core of its own meanwhile.
+- **How many:** 193.5 bursts a second.
+- **The bursts that paint:** most took 4.0 to 4.5 ms (3.5 to 5.5 ms in all), against a frame of 5.56 ms.
+- **The long ones:** 16 % of all bursts took over 4.5 ms and 3.7 % over a whole frame; the longest took 9.2 ms.
+- **The short ones:** the 40 % under 0.5 ms are frames whose paint was put off.
+
+So a frame often has no room to paint. JUCE's Direct2D window paints at a frame only if its last paint ended at least
+1 ms before, and its swap chain is ready for another (`checkPaintReady()`, `juce_Direct2DHwndContext_windows.cpp`).
+Otherwise it tries again at the next frame. A paint of 4 to 4.5 ms leaves less than that at 180 Hz, so the next
+frame's paint often waits: the song moves on screen in a mix of 5.6 ms and 11.1 ms steps.
+
+The owner's own frame logs agree, though which build each run used isn't recorded (runs of 1,000 frames or more):
+- At 60 Hz, 56 runs up to 2026-11-29: at most 1.8 % of frames missed, under 1 % painted late.
+- At 180 Hz, 18 runs since 2026-12-02: 0.3 to 26 % painted late, and 10 % or more in 12 of them.
+
+Where the paint goes, from a one-off copy of `Benchmark: a song scrolling continuously as it plays`, not kept in the
+repository. The copy ran the same day and build, at 3440 x 1400 and 180 frames a second, for 1,200 frames, with a
+`SamplingProfile` every 0.25 ms (16,406 samples inside the paint):
+- **The paint:** a mean of 3.44 ms, a median of 3.31, a 95th percentile of 4.24 and at most 6.26 ms.
+- **The area:** 1.77 million pixels asked to repaint at each frame, the playlist's whole time line.
+- **Outside the paint:** each frame's own work took 0.11 ms on average. The image's Direct2D end and JUCE's copy back
+  (6.15 ms) are the benchmark's own and not the window's.
+
+| A frame's paint, by what it went to | Share of the samples |
+|---|---|
+| The chord lane (`ChordLane::paint()`) | 41 % |
+| ... of which each chord's name measured again (`GlyphArrangement::getStringWidth()`, which shapes the text anew) | 20 % |
+| The clips (`ClipComponent::paint()`), mostly their notes | 17 % |
+| The ruler | 14 % |
+| The automation lanes, whose curves Direct2D makes into new geometry at each paint | 10 % |
+| The lanes' grid and sections | 7 % |
+| Across them all: Direct2D's transform set and reset around each shape, as the parts' fractional shift takes JUCE off its whole-pixel path | 18 % |
+| Across them all: text drawn (`Graphics::drawText()`), of which 9 % JUCE finding its laid-out text again | 21 % |
+| Across them all: memory allocated and freed | about 17 % |
+| Across them all: Windows asked about the displays and the registry, the benchmark's own (below) | about 5 % |
+
+That last share is DirectWrite reading the screen's text settings when a new Direct2D device context draws its first
+text. JUCE makes a new context each time a `juce::Graphics` opens on a Direct2D image (`juce_Direct2DImage_windows.cpp`),
+which the benchmark does at every frame. The window makes its context once (`Direct2DHwndContext::prepare()`), so the
+window doesn't pay it.
+
+#### Text laid out once
+
+The chord names, the ruler's bar numbers and the clips' names are now laid out once and drawn from what was kept
+(`ui::KeptText`, `src/ui/theme/KeptText.h`; JUCE workaround W73). Before, each frame shaped them again with
+`getStringWidth()` and searched `drawText()`'s cache for them. The same one-off benchmark compared the two builds on a
+quiet machine: built from 0a31b985 without the change and with it, run alternately, two runs of each, 2026-12-11. Three
+earlier pairs, run the same way before the change's review, agreed.
+
+| 1,200 frames at 180 Hz, a paint (ms) | Mean | Median | 95th percentile | Most |
+|---|---|---|---|---|
+| Before, run 1 | 3.89 | 3.76 | 5.29 | 20.35 |
+| Before, run 2 | 4.16 | 4.03 | 5.73 | 8.33 |
+| After, run 1 | 2.62 | 2.48 | 3.64 | 6.48 |
+| After, run 2 | 2.35 | 2.21 | 3.13 | 18.50 |
+
+So the paint is about 37 % shorter at the mean and 35 to 40 % at the 95th percentile. The most is one frame's and
+varies with what else the machine did. The frame's own work went from 0.15 to 0.12 ms.
+
+| A frame's paint after the change, by what it went to | Share of the samples |
+|---|---|
+| The clips, of which their notes 21 % | 24 % |
+| The chord lane | 21 % |
+| The automation lanes | 15 % |
+| The ruler, with the benchmark's own display query | 14 % |
+| The lanes' grid and sections | 10 % |
+| Across them all: Direct2D's transform set and reset around each shape and run of text, now the largest share | 26 % |
+| Across them all: the kept texts drawn (`KeptText::draw()`) | 16 % |
+
+The transform's set and reset comes from the time line's fractional shift (`TimelineParts::setShift()`): each part is
+drawn moved by a fraction of a pixel, which takes JUCE's Direct2D context off its whole-pixel path. Keeping the parts
+as pictures while the song scrolls, placed at the fraction, would remove it (`docs/backlog.md`).
+
+The live frame log hasn't been taken again since the change.

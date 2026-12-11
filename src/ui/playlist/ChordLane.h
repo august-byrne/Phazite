@@ -9,6 +9,7 @@
 
 #include "model/chords/ChordModel.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/KeptText.h"
 #include "ui/timeline/TimelineEditor.h"
 #include "ui/timeline/TimelineGesture.h"
 
@@ -60,6 +61,15 @@ private:
     std::optional<BeatPosition> hovered;      // the start of the chord under the pointer
     std::vector<LaneChord> chords;            // as read last (chordsChanged()), which it paints
     std::vector<LaneKeyChange> keyChanges;
+
+    // Each chord's name and numeral as it paints them, laid out as the chords are read rather than at each frame the song
+    // scrolls: one for each of chords.
+    struct ChordTexts
+    {
+        KeptText name, numeral;
+    };
+
+    std::vector<ChordTexts> chordTexts;
 
     juce::Rectangle<int> getBlockArea (const LaneChord&) const;
     std::optional<LaneChord> getChordAt (juce::Point<int>) const;

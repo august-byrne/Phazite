@@ -269,7 +269,8 @@ struct TimelineRuler::MoveLoop : public LoopDrag
 
 //==============================================================================
 TimelineRuler::TimelineRuler (TimelineEditor& e)
-    : editor (e)
+    : editor (e),
+      numberFont (LookAndFeel::getNumberFont (TextSize::small))
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (words::timelineEditor::ruler::title);
@@ -354,8 +355,8 @@ void TimelineRuler::paint (juce::Graphics& g)
     const auto top = LoopTint::laneHeight;
     auto bar = std::max (0, map.getBarAt (view.xToBeat (clip.getX() - numberWidth) - origin));
     bar -= bar % every;
+    const auto firstBar = bar;
     const auto lastBar = map.getBarAt (view.xToBeat (clip.getRight() + 1) - origin);
-    g.setFont (LookAndFeel::getNumberFont (TextSize::small));
 
     for (; bar <= lastBar; bar += every)
     {
@@ -363,9 +364,23 @@ void TimelineRuler::paint (juce::Graphics& g)
         g.setColour (p.textMuted.withAlpha (RulerTint::numberTick));
         g.fillRect (x, top, 1, foot - top);
         g.setColour (p.textMuted);
-        g.drawText (juce::String (bar + 1), juce::Rectangle<int> (x + RulerTint::numberGap, top, numberWidth, foot - top),
-                    juce::Justification::centredLeft, false);
+        auto found = barNumbers.find (bar + 1);
+
+        if (found == barNumbers.end())
+            found = barNumbers.try_emplace (bar + 1, numberFont, juce::String (bar + 1)).first;
+
+        found->second.draw (g, juce::Rectangle<int> (x + RulerTint::numberGap, top, numberWidth, foot - top),
+                            juce::Justification::centredLeft, false);
     }
+
+    // A long song scrolled through, or zoomed out of, keeps a few hundred at most: those it drew now.
+    if (constexpr size_t mostKept = 256; barNumbers.size() > mostKept)
+        std::erase_if (barNumbers,
+                       [firstBar, lastBar, every] (const auto& entry)
+                       {
+                           const auto shownBar = entry.first - 1;
+                           return shownBar < firstBar || shownBar > lastBar || shownBar % every != 0;
+                       });
 }
 
 juce::Rectangle<int> TimelineRuler::getLoopLane() const

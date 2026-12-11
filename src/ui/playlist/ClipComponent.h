@@ -8,6 +8,7 @@
 #include "ClipWaveform.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/KeptText.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -93,6 +94,10 @@ private:
     // sample that follows the tempo.
     std::unique_ptr<juce::Drawable> aliasMark, tempoMark;
     juce::Colour aliasMarkColour { madeIconColour }, tempoMarkColour { madeIconColour };
+
+    // Its name's tag's text (getLabel()), laid out once rather than at each paint: a clip too long to keep as a picture is
+    // painted again at each frame the song scrolls.
+    KeptText labelText { juce::Font (juce::FontOptions (TextSize::small)), {} };
 
     juce::Colour getFill() const;
     void describe();                                              // what screen readers say of it besides its name

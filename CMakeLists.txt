@@ -1375,6 +1375,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/DesignTokens.h
     src/ui/theme/Icons.cpp
     src/ui/theme/Icons.h
+    src/ui/theme/KeptText.cpp
+    src/ui/theme/KeptText.h
     src/ui/theme/LookAndFeel.cpp
     src/ui/theme/LookAndFeel.h
     src/ui/theme/Popups.cpp
@@ -1779,6 +1781,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/InstrumentFiles.h
         tests/JsonTests.cpp
         tests/KeptComponentsTests.cpp
+        tests/KeptTextTests.cpp
         tests/LibraryTests.cpp
         tests/LimiterEditorTests.cpp
         tests/LimiterTests.cpp
