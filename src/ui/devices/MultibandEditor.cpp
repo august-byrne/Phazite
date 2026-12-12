@@ -6,6 +6,7 @@
 #include "devices/core/Values.h"
 #include "devices/dynamics/Multiband.h"
 #include "text/Text.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -1015,9 +1016,8 @@ public:
             auto& tab = *tabs.add (std::make_unique<juce::TextButton> (bandNames[band]));
             tab.setClickingTogglesState (true);
             tab.setRadioGroupId (tabGroup);
-            tab.setColour (juce::TextButton::buttonOnColourId, getBandColour (band).withAlpha (0.6f));
-            tab.setConnectedEdges ((band > 0 ? juce::Button::ConnectedOnLeft : 0)
-                                   | (band + 1 < Multiband::numBands ? juce::Button::ConnectedOnRight : 0));
+            tab.setColour (juce::TextButton::buttonOnColourId, getBandColour (band)); // its line's, in front
+            setButtonRole (tab, ButtonRole::tab);                                     // it shows a band's controls
             tab.setTooltip (band == Multiband::master ? juce::String (words::multibandEditor::tabTips::master)
                                                       : juce::String (words::multibandEditor::tabTips::ofBand (bandNames[band])));
             tab.onClick = [this, band] { editor.selectBand (band); };
@@ -1026,6 +1026,7 @@ public:
 
         sidechainTab.setClickingTogglesState (true);
         sidechainTab.setRadioGroupId (tabGroup);
+        setButtonRole (sidechainTab, ButtonRole::tab);
         sidechainTab.setTooltip (words::multibandEditor::tooltips::showsTheSidechainPart);
         sidechainTab.onClick = [this] { showSidechain (true); };
         addChildComponent (sidechainTab);
@@ -1198,8 +1199,8 @@ private:
     bool showingSidechain = false, showingMonitor = false; // by their tab and switch, where they don't show beside
     bool sidechainBeside = false, monitorBeside = false;
 
-    // The band tabs, joined, each as wide as its name, then the Sidechain's after a gap where it has one: all narrowed alike
-    // where the row is narrower.
+    // The band tabs, page tabs (paintTab()), each as wide as its name, then the Sidechain's after a gap where it has one: all
+    // narrowed alike where the row is narrower.
     void layOutTabs (juce::Rectangle<int> row)
     {
         sidechainTab.setVisible (! sidechainBeside);

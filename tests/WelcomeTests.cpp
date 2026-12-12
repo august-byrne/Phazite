@@ -7,8 +7,12 @@
 #include "model/commands/CommandRegistry.h"
 #include "ui/input/CommandUI.h"
 #include "ui/shell/Welcome.h"
+#include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cstdlib>
 
 #include <PhaziteText/app.h>
 
@@ -82,6 +86,44 @@ TEST_CASE ("The welcome window asks which app the user comes from, and uses that
     phazite::test::PackRelease third;
     Welcome live (third.release, "Ableton Live");
     CHECK (live.panel.getComingFromPage().getChosen() == 1);
+}
+
+TEST_CASE ("The welcome window's apps are a list of which one is chosen: round marks, the chosen one's with a dot in the accent")
+{
+    phazite::ui::LookAndFeel lookAndFeel; // Phazite's look, which draws a radio group's marks
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    phazite::test::PackRelease source;
+    Welcome w (source.release, "FL Studio");
+    auto& page = w.panel.getComingFromPage();
+    REQUIRE (page.getChosen() == 0);
+
+    for (int index = 0; index < 2; ++index)
+    {
+        CAPTURE (index);
+        auto& choice = page.getChoice (index);
+        const auto p = phazite::ui::getPalette (choice);
+        juce::Image image (juce::Image::ARGB, choice.getWidth(), choice.getHeight(), true, juce::SoftwareImageType());
+        {
+            juce::Graphics g (image);
+            g.fillAll (p.surface);
+            choice.paintEntireComponent (g, false);
+        }
+
+        // Its mark at its left, as the look draws a tick box (LookAndFeel::drawToggleButton()).
+        const auto size = std::min (phazite::ui::ButtonTint::tickBoxSize, (float) choice.getHeight() - 2.0f);
+        const auto box = juce::Rectangle<float> (size, size).withCentre ({ size / 2.0f + 1.0f, (float) choice.getHeight() / 2.0f });
+        const auto centre = box.getCentre().toInt();
+        const auto isAccent = [&p] (juce::Colour pixel)
+        {
+            return std::abs (pixel.getRed() - p.accent.getRed()) <= 2 && std::abs (pixel.getGreen() - p.accent.getGreen()) <= 2
+                   && std::abs (pixel.getBlue() - p.accent.getBlue()) <= 2;
+        };
+
+        CHECK (isAccent (image.getPixelAt (centre.x, centre.y)) == (index == 0));   // the dot
+        CHECK (image.getPixelAt ((int) box.getX(), (int) box.getY()) == p.surface); // round: nothing in its corner
+        CHECK (image.getPixelAt (centre.x, (int) box.getY()) != p.surface);         // its ring
+    }
 }
 
 TEST_CASE ("The welcome window goes page by page, and its sound page plays a test sound through the chosen output")

@@ -2,6 +2,7 @@
 #include "CataloguePage.h"
 #include "model/base/RealPath.h"
 #include "text/Text.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <cmath>
@@ -689,17 +690,16 @@ CataloguePage::CataloguePage (PluginInstalls& i, SoundPacks* sp, const juce::Str
     };
     addAndMakeVisible (filter);
 
-    // What the list shows: everything, a category of plug-ins, or the sound packs; one at a time, joined.
+    // What the list shows: everything, a category of plug-ins, or the sound packs; one at a time, as tabs: they show a part of
+    // the list.
     for (const auto show : showChoices)
     {
         auto* button = showButtons.add (new juce::TextButton (getShowName (show)));
-        const auto index = showButtons.size() - 1;
         button->setTitle (getShowName (show));
         button->setTooltip (said::showTip);
         button->setClickingTogglesState (true);
         button->setRadioGroupId (1);
-        button->setConnectedEdges ((index > 0 ? juce::Button::ConnectedOnLeft : 0)
-                                   | (index + 1 < (int) std::size (showChoices) ? juce::Button::ConnectedOnRight : 0));
+        setButtonRole (*button, ButtonRole::tab); // it shows a part of the list
         button->onClick = [this, show] { setShown (show); };
         addAndMakeVisible (button);
     }
@@ -938,7 +938,7 @@ void CataloguePage::resized()
     filter.setBounds (area.removeFromTop (controlHeight));
     area.removeFromTop (Space::s);
 
-    // The buttons that choose what shows, each as wide as its word needs.
+    // The tabs that choose what shows, each as wide as its word needs.
     auto line = area.removeFromTop (controlHeight);
 
     for (auto* button : showButtons)

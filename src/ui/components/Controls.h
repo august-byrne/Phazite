@@ -162,11 +162,19 @@ public:
     void setModulation (std::optional<ModulationRange>);
     const std::optional<ModulationRange>& getModulation() const noexcept { return modulation; }
 
-    // A second ring, dashed, in the same colour: what the device's own modulation moves its value over (the Synth's matrix,
-    // whose slots aren't Phazite's modulators), and while isOn a dot where the device plays it now. Or none. Only shown:
-    // the device's own controls set it.
+    // A second ring, solid, in the same colour, on the rim of the knob's inner disc (inside its arcs, where the ring's lane is
+    // outside: getKnobLanes()): what the device's own modulation moves its value over (the Synth's matrix, whose slots aren't
+    // Phazite's modulators), and while isOn a dot where the device plays it now. Or none. Only shown: the device's own controls
+    // set it, and only on a knob that can show it (setCanShowOwnModulation()). A compact knob (under KnobLane::compactBelow)
+    // draws it in the ring's lane instead, under its modulators' ring.
     void setOwnModulation (std::optional<ModulationRange>);
     const std::optional<ModulationRange>& getOwnModulation() const noexcept { return ownModulation; }
+
+    // Whether the device's own modulation can move it, which keeps that ring a lane of its own inside the disc, routed or not
+    // (getKnobLanes()): a fixed property its editor sets once (every knob of a device that has its own modulation, the
+    // Synth), never from whether a route exists. A knob that can't has nothing inside its disc but its pointer, which reaches nearer the rim.
+    void setCanShowOwnModulation (bool);
+    bool canShowOwnModulation() const;
 
     // Dragging the ring: whether a modulation can be dragged as the drag starts, then the change of its amount (a part of
     // the range: up is more, a fifth as much with Shift), which returns the change it made (the amount kept within its
@@ -204,7 +212,7 @@ private:
     bool draggingRing = false, ringCancelled = false, dropping = false;
     bool target = false; // a modulator dragged now could modulate it
 
-    bool isOnRing (juce::Point<float>) const; // the outer edge, where the ring is
+    bool isOnRing (juce::Point<float>) const; // in the ring's lane, outside the arcs: where a press drags the ring
 };
 
 // A fader. Dragging moves the value from where it is, wherever the fader was clicked.

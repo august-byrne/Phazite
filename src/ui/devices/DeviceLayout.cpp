@@ -30,8 +30,8 @@ namespace
         return { part.height, part.minimumHeight };
     }
 
-    // A page's tab, a pill as the editors' and a tab bar's tabs are (paintTab()), smaller: a pill behind the page that shows
-    // and under the pointer, its name brighter. Never narrower than its name. The arrows move the keyboard focus along the bar, and
+    // A page's tab, a page tab (paintTab()): its name bare in small text, the page that shows bright with its line under its
+    // name, a wash under the pointer. Never narrower than its name. The arrows move the keyboard focus along the bar, and
     // Space clicks it, as Enter does. The bar's More tab shows its icon after its name, which is the page shown while that is
     // one of those in its menu, and none otherwise.
     class PageTab : public juce::Button
@@ -105,9 +105,10 @@ namespace
                                         .iconTextInset = (float) TabTint::pageTextInset };
     };
 
-    // A part's tab, where its column shows its parts one at a time: a button of a row or a list, as a choice's. A part that can
-    // be switched off has its switch here, at the tab's left, as small as in its title, and its name faint while it is off; a
-    // click on the switch switches it, and one beside it shows the part.
+    // A part's tab, where its column shows its parts one at a time: a page tab (paintTab()) of a row above the part, or of a
+    // list down its left, whose line is then on the right, the part's side. A part that can be switched off has its switch
+    // here, at the tab's left, as small as in its title, and its name faint while it is off; a click on the switch switches it,
+    // and one beside it shows the part.
     class PartTab : public juce::TextButton
     {
     public:
@@ -120,6 +121,13 @@ namespace
         }
 
         bool isPartOff() const { return partSwitch != nullptr && ! partSwitch->getToggleState(); }
+
+        // Where the part it shows is: under a row of tabs, or right of a list of them.
+        void setSide (TabSide newSide)
+        {
+            if (std::exchange (side, newSide) != newSide)
+                repaint();
+        }
 
         // Its part's switch, if it has one, into it, as it shows.
         void holdSwitch()
@@ -139,22 +147,19 @@ namespace
 
         void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
         {
-            auto& lf = getLookAndFeel();
-            lf.drawButtonBackground (g, *this, findColour (getToggleState() ? buttonOnColourId : buttonColourId), isMouseOver, isMouseDown);
-
-            auto area = getLocalBounds().reduced (Space::xs, 0);
-
-            if (partSwitch != nullptr)
-                area.setLeft (getSwitchArea().getRight() + Space::xs);
-
-            g.setFont (lf.getTextButtonFont (*this, getHeight()));
-            g.setColour (findColour (getToggleState() ? textColourOnId : textColourOffId)
-                             .withMultipliedAlpha (isPartOff() ? SwitchTint::partOff : 1.0f));
-            g.drawFittedText (getButtonText(), area, juce::Justification::centred, 1);
+            // Its switch keeps its room before the name.
+            const TabLook look { .pillHeight = (float) getHeight(),
+                                 .textSize = TextSize::small,
+                                 .ellipsis = true,
+                                 .side = side,
+                                 .leading = partSwitch != nullptr ? (float) (getSwitchArea().getRight() + Space::xs) : 0.0f,
+                                 .nameAlpha = isPartOff() ? SwitchTint::partOff : 1.0f };
+            paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), isMouseOver, isMouseDown, look);
         }
 
     private:
         juce::Component::SafePointer<juce::Button> partSwitch;
+        TabSide side = TabSide::below;
 
         juce::Rectangle<int> getSwitchArea() const
         {
@@ -945,6 +950,7 @@ void DeviceLayout::placeTabs (int index, juce::Rectangle<int> area)
         auto* tab = state.tabs[i];
         tab->setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0)
                                 | (i + 1 < state.tabs.size() ? juce::Button::ConnectedOnRight : 0));
+        tab->setSide (TabSide::below);
         tab->setVisible (true);
         tab->setToggleState (i == state.shown, juce::dontSendNotification);
         tab->setBounds (i + 1 < state.tabs.size() ? bar.removeFromLeft (tabWidth) : bar);
@@ -986,6 +992,7 @@ void DeviceLayout::placeSideTabs (int index, juce::Rectangle<int> area)
         auto* tab = state.tabs[i];
         tab->setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnTop : 0)
                                 | (i + 1 < state.tabs.size() ? juce::Button::ConnectedOnBottom : 0));
+        tab->setSide (TabSide::right);
         tab->setVisible (true);
         tab->setToggleState (i == state.shown, juce::dontSendNotification);
         tab->setBounds (list.removeFromTop (sideTabHeight));

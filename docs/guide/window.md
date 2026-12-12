@@ -128,8 +128,8 @@ Lower Panel** (or **Move to the Upper Panel**) and **Reset View Places**, which 
 
 **Each editor's tools** are in its tab row, right of the tabs after a thin line: the tools, **Snap**, the grid and
 **Follow Playback**. Where the row is too narrow, the ones needed least go into a More menu (…) at its end. The tab that
-shows is joined to its view, with a line along its top; the tab of the editor you used last also has a line along its
-foot: the zoom, grid and tool commands act on that editor.
+shows has its name bright with a line under it, in the accent colour on the tab of the editor you used last: the
+zoom, grid and tool commands act on that editor.
 
 ## The inspector
 

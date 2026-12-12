@@ -241,7 +241,7 @@ and writes none.
 
 ## Its editor
 
-Three tabs along its top, Compress, Duck and Transient, are the mode: a click sets it, as one undo step, and shows its
+A choice along its top, Compress, Duck and Transient, is the mode: a click sets it, as one undo step, and shows its
 page. Each page fits the default dock without scrolling or pages.
 
 - **Compress:** the five characters as a row of buttons; the curve, lit up to the level the detector hears, with a

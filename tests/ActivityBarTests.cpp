@@ -533,6 +533,33 @@ TEST_CASE ("The activity bar's icons are switches screen readers name, with tool
     CHECK (bar.getButton (LeftView::browser).getToggleState());
 }
 
+TEST_CASE ("The activity bar's icon of the view that shows has its line at its right edge, facing the view, and no box behind it")
+{
+    Screen screen;
+    auto& bar = screen.getBar();
+    auto& shown = bar.getButton (LeftView::browser);
+    auto& other = bar.getButton (LeftView::project);
+    REQUIRE (shown.getToggleState());
+    REQUIRE_FALSE (other.getToggleState());
+
+    const auto p = phazite::ui::getPalette (bar);
+    const auto paint = [&p] (juce::Component& component)
+    {
+        juce::Image image (juce::Image::ARGB, component.getWidth(), component.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        g.fillAll (p.surface);
+        component.paintEntireComponent (g, false);
+        return image;
+    };
+
+    const auto front = paint (shown), behind = paint (other);
+    const auto middle = shown.getHeight() / 2;
+    CHECK (front.getPixelAt (shown.getWidth() - 1, middle) != p.surface); // its line
+    CHECK (front.getPixelAt (0, middle) == p.surface);                    // nothing at its left
+    CHECK (front.getPixelAt (shown.getWidth() / 2, 2) == p.surface);      // nor a box above its icon
+    CHECK (behind.getPixelAt (other.getWidth() - 1, middle) == p.surface);
+}
+
 TEST_CASE ("The settings sit alone at the foot of the activity bar, their menu holding the settings' commands")
 {
     Screen screen;

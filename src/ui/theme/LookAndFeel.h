@@ -9,28 +9,103 @@ namespace phazite::ui
 {
 class TintedIcon; // Icons.h
 
-// How a tab paintTab() paints looks, where tabs differ: a juce::TabbedButtonBar's (LookAndFeel::drawTabButton()), its pill
-// inset from its ends, in body text; a choice's along an editor's top (ui/devices/ParameterControls.h: ChoiceTabs) as tall,
-// in body text; a device layout's pages' (ui/devices/DeviceLayout.h), smaller, in small text, cut with an ellipsis where too
-// narrow, and the More tab's with its icon.
-struct TabLook
+// The side of a tab that faces what it shows, where the line of the one in front goes.
+enum class TabSide
 {
-    float pillHeight = 0.0f;    // the tallest its pill is, in the middle of the tab
-    float pillInset = 0.0f;     // between the tab's ends and its pill's
-    float textSize = 0.0f;      // its name's
-    bool ellipsis = false;      // whether a name that doesn't fit is cut with an ellipsis
-    TintedIcon* icon = nullptr; // at the pill's right end, inside the inset, the name beside it (the More tab's)
-    float iconSize = 0.0f;      // the icon's square
-    float iconTextInset = 0.0f; // where there is an icon: between the pill's ends and the icon and the name
-
-    // Its name's font, as paintTab() draws it and a tab measures its name by.
-    juce::Font getFont() const { return juce::Font (juce::FontOptions (textSize)); }
+    below, // a row of tabs above their content
+    right  // the activity bar, whose panel is to its right, and a list of tabs down the side of what they show
 };
 
-// A tab as VS Code's panels' are drawn (TabTint), in an area of it: a pill behind it while it is in front or under the pointer,
-// ringed while it has the keyboard focus, and its name (trimmed) centred on it, brighter in front and under the pointer.
+// How a tab paintTab() paints looks, where tabs differ, in three sizes of the one drawing: an icon tab (the activity bar's), its
+// icon alone; a view tab (a view area's, LookAndFeel::drawViewTab(), and a juce::TabbedButtonBar's, drawTabButton()), in body
+// text, Medium; a page tab (a device layout's pages and parts, ui/devices/DeviceLayout.h; the FM editor's groups; the
+// Multiband's bands; the catalogue's), in small text, cut with an ellipsis where too narrow, the More tab with its icon.
+struct TabLook
+{
+    float pillHeight = 0.0f;    // the tallest its veil under the pointer (and its focus outline) is, in the middle of the tab
+    float pillInset = 0.0f;     // between the tab's ends and its veil's
+    float textSize = 0.0f;      // its name's
+    bool medium = false;        // its name in Inter's Medium weight (a view tab's)
+    bool ellipsis = false;      // whether a name that doesn't fit is cut with an ellipsis
+    TintedIcon* icon = nullptr; // at the veil's right end, inside the inset, the name beside it (the More tab's)
+    float iconSize = 0.0f;      // the icon's square
+    float iconTextInset = 0.0f; // where there is an icon: between the veil's ends and the icon and the name
+    bool iconAlone = false;     // the icon in the middle and no name (an icon tab's: its name is its title)
+    TabSide side = TabSide::below;
+    float leading = 0.0f;   // room at its left before its name (a device part's power switch)
+    float nameAlpha = 1.0f; // its name's: fainter for a part that is off
+    juce::uint32 line = 0;  // its line's colour (ARGB), where not the text's: a band's, the accent for the editor in use
+    juce::uint32 badge = 0; // where set, its name on a dot of this colour (ARGB), as the graph beside it draws what it shows
+    bool hollow = false;    // with a badge: the dot a ring alone, as the graph draws what is off
+
+    // Its name's font, as paintTab() draws it and a tab measures its name by.
+    juce::Font getFont() const;
+};
+
+// A tab (TabTint), in an area of it: a tab changes what you see, so its name (trimmed) or its icon bare, with no pill or box.
+// In front: its name bright, and a line on the side that faces what it shows (TabLook::side), as long as its name or its icon
+// (TabTint::lineLeast at least), in the text colour or the look's own; behind, its name muted; under the pointer, the hover
+// wash behind it (the selection's while pressed); ringed while it has the keyboard focus. Never the colour of something
+// switched on: a tab switches nothing on.
 void paintTab (juce::Graphics&, juce::Button& tab, juce::Rectangle<float> area, bool front, bool isMouseOver, bool isMouseDown,
                const TabLook&);
+
+// How the option in effect of a choice is lit: as a switch that is on (switchedOn, switchedOnEdge, its text in switchedOnInk:
+// getChoiceChip()), or in the group's own colours where it has them (a device's tint).
+struct ChoiceChip
+{
+    juce::Colour fill, edge, ink;
+};
+
+ChoiceChip getChoiceChip (const Palette&);
+
+// A choice (ChoiceTint): what picks one value of several is one control. The component that lays its options out paints
+// their one frame, round all of them (a hairline in the control border, corners of itemCornerRadius), and each option paints
+// itself in its area: on a chip inset ChoiceTint::chipInset from it while it is the one in effect, else the hover wash on the
+// chip's place under the pointer (the selection's while pressed); the focus colour on the chip's outline while it has the
+// keyboard focus. Half as opaque while disabled.
+void paintChoiceFrame (juce::Graphics&, const Palette&, juce::Rectangle<float> frame, float alpha = 1.0f);
+void paintChoiceOption (juce::Graphics&, const Palette&, juce::Rectangle<float> area, const ChoiceChip&, bool chosen, bool isMouseOver,
+                        bool isMouseDown, bool focused, float alpha = 1.0f);
+
+// The smallest rectangle round a choice's options that show: where its group paints its frame.
+juce::Rectangle<int> getChoiceFrame (const juce::Component& group);
+
+// A knob's lanes (KnobLane), from its middle out, which never touch, as radii from its centre in pixels: the pointer, the
+// device's own modulation on the inner disc's rim, the groove the keyboard's focus lights, the track and value arcs, a clear
+// gap, and outermost the modulation ring, whose dot reaches the knob's bounds. LookAndFeel::drawRotarySlider() draws the knob
+// by them and ui::Knob its rings, and a drag takes the ring from ringFrom outward. Only a knob that can show the device's own
+// modulation (setOwnModulationLane(), set once by its editor: the knobs of a device that has its own modulation, the
+// Synth) keeps its lane inside the disc; another's pointer reaches nearer the rim. A compact knob (a square under KnobLane::compactBelow) has one modulation lane,
+// the ring's, which the device's own modulation shares; its groove is the focus line alone and its pointer runs from the
+// centre.
+struct KnobLanes
+{
+    juce::Point<float> centre;
+    bool compact = false;                       // one modulation lane, shared
+    float pointerFrom = 0.0f, pointerTo = 0.0f; // the pointer's ends
+    float pointerWidth = 0.0f;                  // the pointer's thickness
+    bool ownLane = false;                       // a lane of its own inside the disc for the device's own modulation
+    float own = 0.0f;                           // the device's own modulation's arc: inside the disc, or else the ring's
+    float disc = 0.0f;                          // the inner disc's rim
+    float line = 0.0f;                          // the arcs' width
+    float arc = 0.0f;                           // the arcs' middle
+    float ring = 0.0f;                          // the modulation ring's middle
+    float ringFrom = 0.0f;                      // where a drag takes the ring rather than the knob: the middle of the gap
+
+    float getFocusRadius() const noexcept { return (disc + arc - line / 2.0f) / 2.0f; } // the groove's middle
+    float getFocusWidth() const noexcept;                                               // the groove, less a little
+};
+
+// A knob's lanes in its bounds (the whole square the knob is drawn in, its rings inside), with or without a lane inside the
+// disc for the device's own modulation (a compact knob has none either way).
+KnobLanes getKnobLanes (juce::Rectangle<float> bounds, bool canShowOwnModulation);
+
+// Whether a knob can show the device's own modulation, and so keeps a lane for it inside its disc, routed or not, so that it
+// looks the same when a route is added: a fixed property its editor sets once (ui::Knob::setCanShowOwnModulation()), never
+// from whether a route exists. Setting it repaints the knob only when it changes.
+void setOwnModulationLane (juce::Component& knob, bool);
+bool hasOwnModulationLane (const juce::Component& knob);
 
 // Colours Phazite's look takes from a control where they are set on it (setThemeColour()), beyond JUCE's own IDs: a tick box's
 // fill and edge (with an edge set, it doesn't brighten under the pointer, as VS Code's settings' tick boxes don't), and a
@@ -69,7 +144,8 @@ public:
 
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
 
-    // Knobs, faders and buttons in the design tokens' colors, with a visible keyboard focus.
+    // Knobs, faders and buttons in the design tokens' colors, with a visible keyboard focus. A knob in its lanes
+    // (getKnobLanes()): its track and value arcs and its pointer, the keyboard's focus lighting the groove inside the arcs.
     void drawRotarySlider (juce::Graphics&, int x, int y, int width, int height, float sliderPos, float startAngle, float endAngle,
                            juce::Slider&) override;
     void drawLinearSlider (juce::Graphics&, int x, int y, int width, int height, float sliderPos, float minSliderPos, float maxSliderPos,
@@ -83,15 +159,20 @@ public:
 
     // Buttons as VS Code's (ButtonTint): the main one filled in the accent, and one chosen of a group; a switch that is on
     // washed in blue in its edge (isDrawnAsSwitch()); else clear in a border; the hover wash under the pointer; the focus
-    // outline, the fill inside it.
+    // outline, the fill inside it. A text button marked as a tab or a choice's option (setButtonRole()) is drawn as one
+    // (paintTab(), paintChoiceOption()).
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour& backgroundColour, bool isHighlighted,
                                bool isDown) override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
 
     // A text button's text, on as many lines as its height holds (one, on a button of the usual height), squeezed a little
     // where that makes it fit (JUCE's way, to 70 % of its width) and else cut short with an ellipsis; JUCE's own breaks it onto
-    // two lines that a short button cuts through ("→ Reverb" on a mixer's send). A switch that is on in its ink (switchedOnInk).
+    // two lines that a short button cuts through ("→ Reverb" on a mixer's send). A switch that is on in its ink (switchedOnInk),
+    // and a choice's option in effect in its chip's; a tab's name is paintTab()'s.
     void drawButtonText (juce::Graphics&, juce::TextButton&, bool isHighlighted, bool isDown) override;
+
+    // A tick box beside its text; one of a radio group's (a list of which one is chosen) round, with a dot in the accent while
+    // chosen (ChoiceTint), as a tick box says "any number of these".
     void drawToggleButton (juce::Graphics&, juce::ToggleButton&, bool isHighlighted, bool isDown) override;
     void drawTickBox (juce::Graphics&, juce::Component&, float x, float y, float width, float height, bool ticked, bool isEnabled,
                       bool isHighlighted, bool isDown) override;
@@ -163,8 +244,8 @@ public:
     void drawTooltip (juce::Graphics&, const juce::String& text, int width, int height) override;
     void paintTooltip (juce::Graphics&, const juce::String& text, juce::Rectangle<float> bounds, bool frosted);
 
-    // Tabs as VS Code's panels' (TabTint): pills, the one that shows filled, the one under the pointer washed, on the bar's own
-    // background, with no line under them.
+    // A tab bar's tabs as view tabs (paintTab()): their names in body text, Medium, the one that shows bright with its line
+    // under its name, on the bar's own background.
     int getTabButtonBestWidth (juce::TabBarButton&, int tabDepth) override;
     int getTabButtonOverlap (int) override { return 0; }
     void drawTabButton (juce::TabBarButton&, juce::Graphics&, bool isMouseOver, bool isMouseDown) override;
@@ -172,9 +253,8 @@ public:
     void drawTabbedButtonBarBackground (juce::TabbedButtonBar&, juce::Graphics&) override {}
     void drawTabAreaBehindFrontButton (juce::TabbedButtonBar&, juce::Graphics&, int, int) override {}
 
-    // A view area's tab (ui/shell/Panels.h), as VS Code's editor tabs (TabTint): the one that shows on the views' background,
-    // joined to the view under it, with the accent's line along its top; the others on the bar's, quieter, washed under the
-    // pointer. The tab of the editor the time line's commands act on has its line along its foot too (setTabInUse()).
+    // A view area's tab (ui/shell/Panels.h), a view tab as a tab bar's (paintTab()). The line of the tab whose editor the time
+    // line's commands act on (setTabInUse()) is in the accent: one line says where you are, the accent where your keys go.
     void drawViewTab (juce::TabBarButton&, juce::Graphics&, bool isMouseOver, bool isMouseDown);
 
 private:
@@ -203,8 +283,7 @@ void setThemeColour (juce::Component&, int colourId, juce::Colour Palette::* rol
 void refreshTheme (juce::Component& window);
 
 // A view area's tab that shows the editor the time line's commands act on (ui/shell/Panels.h: ViewArea::markEditorInUse()),
-// which drawViewTab() marks with a line in the accent colour along its foot (TabTint::inUseLine). Setting it
-// repaints the tab only when it changes.
+// whose line drawViewTab() draws in the accent colour. Setting it repaints the tab only when it changes.
 void setTabInUse (juce::TabBarButton&, bool);
 bool isTabInUse (const juce::TabBarButton&);
 

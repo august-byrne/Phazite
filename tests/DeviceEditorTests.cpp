@@ -15,6 +15,7 @@
 #include "devices/dynamics/Compressor.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/saturation/Saturator.h"
+#include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/Utf8.h"
@@ -43,8 +44,11 @@
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <functional>
+#include <string>
 #include <type_traits>
 #include <typeinfo>
+#include <vector>
 
 namespace
 {
@@ -329,6 +333,78 @@ TEST_CASE ("Every one of Phazite's devices has an editor of its own, given the p
     }
 }
 
+TEST_CASE ("Every knob of the Synth's editor is marked as able to show its own modulation, as the editor is made, and no knob of the "
+           "Compressor's is")
+{
+    using phazite::devices::Compressor;
+    using phazite::devices::Synth;
+
+    // Every knob in a component and what it holds.
+    const std::function<void (juce::Component&, std::vector<phazite::ui::Knob*>&)> collectKnobs =
+        [&collectKnobs] (juce::Component& component, std::vector<phazite::ui::Knob*>& knobs)
+    {
+        if (auto* knob = dynamic_cast<phazite::ui::Knob*> (&component))
+            knobs.push_back (knob);
+
+        for (auto* child : component.getChildren())
+            collectKnobs (*child, knobs);
+    };
+
+    const auto knobsOf = [&collectKnobs] (juce::Component& editor)
+    {
+        std::vector<phazite::ui::Knob*> knobs;
+        collectKnobs (editor, knobs);
+        return knobs;
+    };
+
+    // The Synth's: the lane is the device's, so that a page's pointers are all one length: every knob it built, set once,
+    // before any slot routes anything to them (a new synth's first slot moves the cutoff alone), the matrix's Amount knobs
+    // and those no slot can move among them, and still so once the editor is laid out.
+    SongWithDevice synth (Synth::typeID);
+    const auto synthEditor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*synth.song, synth.id));
+    auto* synthBase = dynamic_cast<phazite::ui::DeviceEditorBase*> (synthEditor.get());
+    REQUIRE (synthBase != nullptr);
+
+    for (const auto* id : { "cutoff", "mod1Amount", "mod8Amount", "osc1Fine", "drive", "keyTracking", "env1Attack" })
+    {
+        CAPTURE (id);
+        auto* knob = dynamic_cast<phazite::ui::Knob*> (synthBase->findControlForTests (id));
+        REQUIRE (knob != nullptr);
+        CHECK (knob->canShowOwnModulation());
+    }
+
+    for (const auto width : { 0, 1200, 600 })
+    {
+        CAPTURE (width);
+
+        if (width > 0)
+            synthEditor->setSize (width, 280);
+
+        const auto knobs = knobsOf (*synthEditor);
+        CHECK (knobs.size() > 20);
+
+        for (const auto* knob : knobs)
+        {
+            CAPTURE (knob->getTitle());
+            CHECK (knob->canShowOwnModulation());
+        }
+    }
+
+    // The Compressor's: none, so that their pointers reach nearer the rim.
+    SongWithDevice compressor (Compressor::typeID);
+    const auto compressorEditor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*compressor.song, compressor.id));
+    REQUIRE (compressorEditor != nullptr);
+    compressorEditor->setSize (1200, 280);
+    const auto knobs = knobsOf (*compressorEditor);
+    CHECK_FALSE (knobs.empty());
+
+    for (const auto* knob : knobs)
+    {
+        CAPTURE (knob->getTitle());
+        CHECK_FALSE (knob->canShowOwnModulation());
+    }
+}
+
 TEST_CASE ("Every one of Phazite's devices says its family, which colours its editor: an instrument the accent, an effect its own")
 {
     // A new effect that said no family would be taken for an instrument, and get the accent, with nothing else failing.
@@ -349,11 +425,9 @@ TEST_CASE ("Every one of Phazite's devices says its family, which colours its ed
     }
 }
 
-TEST_CASE ("An editor's tabs, its modes' and its pages', are pills: filled in front, washed under the pointer and pressed, ringed "
-           "with the keyboard focus")
+TEST_CASE ("An editor's page and part tabs are bare names: the one in front with a line on the side facing what it shows, a wash "
+           "under the pointer and pressed, outlined with the keyboard focus")
 {
-    using phazite::ui::TabTint::pagePillHeight;
-    using phazite::ui::TabTint::pillHeight;
     const auto p = phazite::ui::getPalette (phazite::ui::ThemeName::dark);
 
     // A tab painted alone over the surface, in a state.
@@ -366,13 +440,16 @@ TEST_CASE ("An editor's tabs, its modes' and its pages', are pills: filled in fr
         return image;
     };
 
-    const auto checkTab = [&] (juce::Button& tab, float pill)
+    // Below: its line along its foot, under its name; right (a list down a column's left): along its right edge.
+    const auto checkTab = [&] (juce::Button& tab, bool lineOnRight)
     {
         CAPTURE (tab.getButtonText());
-        REQUIRE (tab.getHeight() >= juce::roundToInt (pill));
         const auto middle = tab.getHeight() / 2;
-        const auto above = middle - juce::roundToInt (pill / 2.0f) - 1; // over the pill, where the tab is taller
-        const auto x = 2;                                               // inside the pill's end, away from the name
+        const auto x = 2; // inside its end, away from the name
+        const auto onLine =
+            lineOnRight ? juce::Point<int> (tab.getWidth() - 1, middle) : juce::Point<int> (tab.getWidth() / 2, tab.getHeight() - 1);
+        const auto otherSide =
+            lineOnRight ? juce::Point<int> (tab.getWidth() / 2, tab.getHeight() - 1) : juce::Point<int> (tab.getWidth() - 1, middle);
 
         const auto at = [&] (bool front, juce::Button::ButtonState state)
         {
@@ -386,40 +463,29 @@ TEST_CASE ("An editor's tabs, its modes' and its pages', are pills: filled in fr
         const auto over = at (false, juce::Button::buttonOver);
         const auto down = at (false, juce::Button::buttonDown);
 
+        // No pill: in front, the surface beside its name; its line on its side and on no other.
         CHECK (rest.getPixelAt (x, middle) == p.surface);
-        CHECK (inFront.getPixelAt (x, middle) != p.surface);
+        CHECK (inFront.getPixelAt (x, middle) == p.surface);
+        CHECK (rest.getPixelAt (onLine.x, onLine.y) == p.surface);
+        CHECK (inFront.getPixelAt (onLine.x, onLine.y) != p.surface);
+        CHECK (inFront.getPixelAt (otherSide.x, otherSide.y) == p.surface);
+
+        // Under the pointer the hover's wash, pressed the pressed one's.
         CHECK (over.getPixelAt (x, middle) != p.surface);
-        CHECK (over.getPixelAt (x, middle) != inFront.getPixelAt (x, middle)); // the hover's wash, not the front's fill
-        CHECK (down.getPixelAt (x, middle) == over.getPixelAt (x, middle));
+        CHECK (down.getPixelAt (x, middle) != p.surface);
+        CHECK (down.getPixelAt (x, middle) != over.getPixelAt (x, middle));
 
-        if (above >= 0)
-        {
-            CHECK (inFront.getPixelAt (x, above) == p.surface);
-            CHECK (over.getPixelAt (x, above) == p.surface);
-        }
-
-        // The keyboard focus rings the pill: its end's edge differs from the same tab without it.
+        // The keyboard focus outlines it: its end's edge differs from the same tab without it.
         tab.setState (juce::Button::buttonNormal);
         tab.setToggleState (false, juce::dontSendNotification);
+        tab.setWantsKeyboardFocus (true);
         tab.grabKeyboardFocus();
         REQUIRE (tab.hasKeyboardFocus (false));
         const auto focused = paintTab (tab);
         CHECK (focused.getPixelAt (0, middle) != rest.getPixelAt (0, middle));
-        CHECK (focused.getPixelAt (x + 2, middle) == rest.getPixelAt (x + 2, middle)); // a ring, not a fill
+        CHECK (focused.getPixelAt (x + 2, middle) == rest.getPixelAt (x + 2, middle)); // an outline, not a fill
         tab.giveAwayKeyboardFocus();
     };
-
-    SUBCASE ("The compressor's modes")
-    {
-        SongWithDevice song (phazite::devices::Compressor::typeID);
-        const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*song.song, song.id));
-        auto& base = dynamic_cast<phazite::ui::DeviceEditorBase&> (*editor);
-        phazite::test::TestWindow window (*editor, 552, 268);
-        REQUIRE (base.getModeTabs() != nullptr);
-
-        for (int mode = 0; mode < 3; ++mode)
-            checkTab (base.getModeTabs()->getTab (mode), pillHeight);
-    }
 
     SUBCASE ("The synth's pages, in a dock a third as wide")
     {
@@ -430,9 +496,133 @@ TEST_CASE ("An editor's tabs, its modes' and its pages', are pills: filled in fr
         auto& layout = base.getLayout();
         REQUIRE (layout.usesPages());
         REQUIRE (layout.getNumPagesInBar() > 0);
-        checkTab (*layout.getPageTab (0), pagePillHeight);
+        checkTab (*layout.getPageTab (0), false);
         REQUIRE (layout.getMoreTab() != nullptr);
-        checkTab (*layout.getMoreTab(), pagePillHeight);
+        checkTab (*layout.getMoreTab(), false);
+    }
+
+    SUBCASE ("The saturator's parts under tabs, and the synth's in a list down their column's left")
+    {
+        SongWithDevice saturator (phazite::devices::Saturator::typeID);
+        const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*saturator.song, saturator.id));
+        auto& base = dynamic_cast<phazite::ui::DeviceEditorBase&> (*editor);
+        phazite::test::TestWindow window (*editor, base.getWidthForHeight (0), base.getMinimumHeight());
+        REQUIRE (base.getLayout().usesTabs (2));
+        checkTab (*base.getLayout().getPartTab (2, 1), false);
+
+        SongWithDevice synth ("phaziteSynth");
+        const auto synthEditor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*synth.song, synth.id));
+        auto& synthBase = dynamic_cast<phazite::ui::DeviceEditorBase&> (*synthEditor);
+        phazite::test::TestWindow synthWindow (*synthEditor, synthBase.getWidthForHeight (0), synthBase.getMinimumHeight());
+        auto& layout = synthBase.getLayout();
+        constexpr int listed = 6; // the column whose parts are listed down its left (SynthEditor's setParts())
+        REQUIRE (layout.usesTabs (listed));
+        auto* tab = layout.getPartTab (listed, 1);
+        REQUIRE (tab != nullptr);
+        CHECK (tab->getHeight() < tab->getWidth()); // one of a list down a column, not a row
+        checkTab (*tab, true);
+    }
+}
+
+TEST_CASE ("An editor's modes are a choice: its options touch in one frame, the chosen one's chip inset from it")
+{
+    SongWithDevice song (phazite::devices::Compressor::typeID);
+    const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*song.song, song.id));
+    auto& base = dynamic_cast<phazite::ui::DeviceEditorBase&> (*editor);
+    phazite::test::TestWindow window (*editor, 552, 268);
+    auto* modes = base.getModeTabs();
+    REQUIRE (modes != nullptr);
+    REQUIRE (modes->getNumTabs() == 3);
+
+    for (int mode = 1; mode < modes->getNumTabs(); ++mode)
+    {
+        CHECK (modes->getTab (mode).getX() == modes->getTab (mode - 1).getRight());
+        CHECK (modes->getTab (mode).getY() == modes->getTab (mode - 1).getY());
+    }
+
+    // Painted over the surface: the frame round all of them, a gap of the chip's inset, then the chosen one's chip.
+    const auto p = phazite::ui::getPalette (*modes);
+    juce::Image image (juce::Image::ARGB, modes->getWidth(), modes->getHeight(), true, juce::SoftwareImageType());
+    {
+        juce::Graphics g (image);
+        g.fillAll (p.surface);
+        modes->paintEntireComponent (g, false);
+    }
+
+    const auto inset = (int) phazite::ui::ChoiceTint::chipInset;
+    const auto frame = phazite::ui::getChoiceFrame (*modes);
+
+    for (int mode = 0; mode < modes->getNumTabs(); ++mode)
+    {
+        CAPTURE (mode);
+        auto& option = modes->getTab (mode);
+        const auto chosen = option.getToggleState();
+        const auto middle = option.getBounds().getCentreY();
+        CHECK (image.getPixelAt (option.getBounds().getCentreX(), frame.getY()) != p.surface); // the frame's line along its top
+        CHECK (image.getPixelAt (option.getBounds().getCentreX(), frame.getY() + inset - 1) == p.surface);
+        CHECK ((image.getPixelAt (option.getX() + inset + 1, middle) != p.surface) == chosen); // the chip, inside its edge
+    }
+
+    CHECK (image.getPixelAt (frame.getX(), frame.getCentreY()) != p.surface);
+    CHECK (image.getPixelAt (frame.getRight() - 1, frame.getCentreY()) != p.surface);
+}
+
+TEST_CASE ("A choice's buttons touch in one frame drawn round them all, the chosen one's chip inset from it")
+{
+    phazite::ui::LookAndFeel lookAndFeel; // Phazite's look, which draws a button by its role
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+    SongWithDevice song (phazite::devices::Compressor::typeID);
+    const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*song.song, song.id));
+    phazite::test::TestWindow window (*editor, 552, 268);
+    auto choices = phazite::test::findAll<phazite::ui::ChoiceButtons> (*editor);
+    choices.removeIf ([] (auto* choice) { return ! choice->isShowing(); });
+    REQUIRE_FALSE (choices.isEmpty()); // its Character
+
+    for (auto* choice : choices)
+    {
+        CAPTURE (choice->getTitle());
+        REQUIRE (choice->getNumButtons() > 1);
+
+        // No gaps between them: together they fill the frame, none over another.
+        const auto frame = phazite::ui::getChoiceFrame (*choice);
+        auto area = 0;
+
+        for (int i = 0; i < choice->getNumButtons(); ++i)
+            area += choice->getButton (i).getWidth() * choice->getButton (i).getHeight();
+
+        CHECK (area == frame.getWidth() * frame.getHeight());
+        phazite::test::checkChildrenApart (*choice);
+
+        // Painted over the surface: the frame's line round them, a gap of the chip's inset inside it, and the chosen one's
+        // chip; the others plain.
+        const auto p = phazite::ui::getPalette (*choice);
+        juce::Image image (juce::Image::ARGB, choice->getWidth(), choice->getHeight(), true, juce::SoftwareImageType());
+        {
+            juce::Graphics g (image);
+            g.fillAll (p.surface);
+            choice->paintEntireComponent (g, false);
+        }
+
+        CHECK (image.getPixelAt (frame.getX(), frame.getCentreY()) != p.surface);
+        CHECK (image.getPixelAt (frame.getRight() - 1, frame.getCentreY()) != p.surface);
+        CHECK (image.getPixelAt (frame.getCentreX(), frame.getY()) != p.surface);
+        CHECK (image.getPixelAt (frame.getCentreX(), frame.getBottom() - 1) != p.surface);
+        auto chosen = 0;
+
+        for (int i = 0; i < choice->getNumButtons(); ++i)
+        {
+            CAPTURE (i);
+            const auto option = choice->getButton (i).getBounds();
+            const auto inset = (int) phazite::ui::ChoiceTint::chipInset;
+            const auto on = choice->getButton (i).getToggleState();
+            chosen += on ? 1 : 0;
+            CHECK (image.getPixelAt (option.getX() + inset - 1, option.getCentreY()) == p.surface); // the inset, clear
+            CHECK ((image.getPixelAt (option.getX() + inset + 1, option.getCentreY()) != p.surface) == on);
+        }
+
+        CHECK (chosen == 1);
     }
 }
 

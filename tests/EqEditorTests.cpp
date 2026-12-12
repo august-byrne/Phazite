@@ -19,9 +19,11 @@
 #include "ui/components/WheelBurst.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/EqEditor.h"
+#include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <vector>
 
 namespace
@@ -761,4 +763,68 @@ TEST_CASE ("A small Dynamic's handle, within a dot's reach, is taken where it is
     mouse.dragTo (dot.roundToInt() + juce::Point<int> (0, -20));
     mouse.release();
     CHECK (valueOf (s, eq, "band4Gain") > 2.0f);
+}
+
+TEST_CASE ("The EQ's band tabs fit in one row in the default dock, each its number on its dot: filled while on, a ring while off, "
+           "the selected band's line under it")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto eq = addEq (song);
+    phazite::ui::EqEditor editor ((phazite::makeDeviceHandle (s, eq)));
+    phazite::test::TestWindow window (editor, 552, 268); // the default dock
+
+    // One row, side by side, each whole inside the editor.
+    for (int band = 0; band < Eq::numBands; ++band)
+    {
+        CAPTURE (band);
+        auto& tab = editor.getBandTab (band);
+        CHECK (tab.isShowing());
+        CHECK (editor.getLocalBounds().contains (tab.getBoundsInParent()));
+        CHECK (tab.getY() == editor.getBandTab (0).getY());
+
+        if (band > 0)
+            CHECK (tab.getX() >= editor.getBandTab (band - 1).getRight());
+
+        CHECK (editor.isBandTabOn (band) == (valueOf (s, eq, ("band" + std::to_string (band + 1) + "On").c_str()) > 0.5f));
+    }
+
+    CHECK (phazite::test::findCutControls (editor).isEmpty());
+
+    const auto p = phazite::ui::getPalette (editor);
+    const auto paint = [&p] (juce::Button& tab)
+    {
+        juce::Image image (juce::Image::ARGB, tab.getWidth(), tab.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        g.fillAll (p.surface);
+        tab.paintEntireComponent (g, false);
+        return image;
+    };
+    const auto countInk = [&p] (const juce::Image& image)
+    {
+        auto count = 0;
+
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < image.getWidth(); ++x)
+                count += image.getPixelAt (x, y) != p.surface ? 1 : 0;
+
+        return count;
+    };
+
+    // A band switched off: its dot a ring, which marks fewer pixels than the filled dot; on again, filled again.
+    constexpr int band = 0;
+    const auto on = valueOf (s, eq, "band1On") > 0.5f;
+    editor.selectBand (3);
+    const auto before = paint (editor.getBandTab (band));
+    setValue (song, eq, "band1On", on ? 0.0f : 1.0f);
+    editor.refresh();
+    CHECK (editor.isBandTabOn (band) == ! on);
+    const auto after = paint (editor.getBandTab (band));
+    CHECK ((countInk (on ? before : after) > countInk (on ? after : before)));
+
+    // The selected band's line under its dot, at the tab's foot; none under another's.
+    auto& selected = editor.getBandTab (3);
+    const auto foot = paint (selected);
+    CHECK (foot.getPixelAt (selected.getWidth() / 2, selected.getHeight() - 1) != p.surface);
+    CHECK (before.getPixelAt (editor.getBandTab (band).getWidth() / 2, editor.getBandTab (band).getHeight() - 1) == p.surface);
 }

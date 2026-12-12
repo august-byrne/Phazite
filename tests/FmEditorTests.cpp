@@ -20,6 +20,7 @@
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/FmEditor.h"
 #include "ui/devices/SynthParts.h"
+#include "ui/theme/LookAndFeel.h"
 
 namespace
 {
@@ -434,4 +435,42 @@ TEST_CASE ("The FM synth's editor fits the default dock: its operators alone on 
     editor.getLayout().showPage (1);
     CHECK_FALSE (editor.getAlgorithmView().isShowing());
     CHECK (editor.findControlForTests ("pitchAmount")->isShowing());
+}
+
+TEST_CASE ("The FM synth's group tabs are page tabs over one rule across their row, and an operator's waves a choice whose options touch")
+{
+    Screen screen;
+    screen.dock();
+    auto& editor = *screen.editor;
+    const auto p = phazite::ui::getPalette (editor);
+    const auto paint = [&p] (juce::Component& component)
+    {
+        juce::Image image (juce::Image::ARGB, component.getWidth(), component.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        g.fillAll (p.surface);
+        component.paintEntireComponent (g, false);
+        return image;
+    };
+
+    // One row; the shown group's tab with its line at its foot, the others bare.
+    editor.showGroup (Group::tone);
+    auto& envelope = editor.getGroupTab (Group::envelope);
+    auto& tone = editor.getGroupTab (Group::tone);
+    CHECK (envelope.getY() == tone.getY());
+    CHECK (tone.getX() >= envelope.getRight());
+    const auto shown = paint (tone), behind = paint (envelope);
+    CHECK (shown.getPixelAt (tone.getWidth() / 2, tone.getHeight() - 1) != p.surface);
+    CHECK (shown.getPixelAt (2, tone.getHeight() / 2) == p.surface); // no pill
+    CHECK (behind.getPixelAt (envelope.getWidth() / 2, envelope.getHeight() - 1) == p.surface);
+
+    // The wave's options side by side with no gap between them.
+    auto* waves = editor.findControlForTests ("op1Wave");
+    REQUIRE (waves != nullptr);
+    REQUIRE (waves->getNumChildComponents() == 4);
+
+    for (int wave = 1; wave < waves->getNumChildComponents(); ++wave)
+    {
+        CHECK (waves->getChildComponent (wave)->getX() == waves->getChildComponent (wave - 1)->getRight());
+        CHECK (waves->getChildComponent (wave)->getY() == waves->getChildComponent (wave - 1)->getY());
+    }
 }

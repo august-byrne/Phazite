@@ -22,10 +22,12 @@
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <limits>
 #include <memory>
+#include <string>
 #include <tuple>
 #include <utility>
 
@@ -1258,12 +1260,227 @@ TEST_CASE ("A burst of the wheel on a knob or a fader is one undo step, which a 
     phazite::setSong (context, nullptr);
 }
 
-TEST_CASE ("A knob shows a device's own modulation as a second, dashed ring beside its modulators' ring, which a drag doesn't take")
+TEST_CASE ("A knob's lanes, from its middle out, never overlap at the sizes knobs are drawn at, the ring's dot reaching its bounds")
 {
-    // A knob in a window, with nothing modulating it: neither ring. A device's own range set: the dashed ring alone, drawn
-    // in the modulation colour on the knob's edge; Phazite's modulators' ring stays as it was.
+    using namespace phazite::ui;
+
+    // The pointer, the inner disc (with the device's own modulation on its rim where the knob can show it), the groove, the
+    // value's arc, a gap and the modulation ring: each inside the next, at every size a knob is drawn at (the Synth's matrix
+    // amounts' 22, a send's 26, a chain's 32, the editors' 40 and 64, a pan's 44) and between them, for a knob that can show
+    // the device's own modulation and one that can't. A compact knob's own modulation shares the ring's lane either way, its
+    // groove is the focus line, and its pointer runs from the centre.
+    for (const auto size : { 20.0f, 22.0f, 24.0f, 26.0f, 28.0f, 30.0f, 32.0f, 36.0f, 40.0f, 44.0f, 48.0f, 56.0f, 64.0f, 72.0f })
+    {
+        for (const auto canShowOwn : { true, false })
+        {
+            CAPTURE (size);
+            CAPTURE (canShowOwn);
+            const auto lanes = getKnobLanes ({ 10.0f, 20.0f, size, size }, canShowOwn);
+            const auto dot = ModulationRing::dotSize;
+            CHECK (lanes.centre == juce::Point<float> (10.0f + size / 2.0f, 20.0f + size / 2.0f));
+            CHECK (lanes.compact == (size < KnobLane::compactBelow));
+            CHECK (lanes.ownLane == (canShowOwn && ! lanes.compact));
+
+            CHECK (lanes.pointerFrom < lanes.pointerTo);
+            CHECK (lanes.pointerTo < lanes.disc); // the pointer short of the disc's rim
+            CHECK (lanes.pointerWidth >= KnobLane::pointerThinnest);
+            CHECK (lanes.pointerWidth < lanes.line);
+            CHECK (lanes.disc < lanes.arc - lanes.line / 2.0f); // a groove between the disc and the arc
+            CHECK (lanes.getFocusRadius() - lanes.getFocusWidth() / 2.0f >= lanes.disc - 1.0e-4f);
+            CHECK (lanes.getFocusRadius() + lanes.getFocusWidth() / 2.0f <= lanes.arc - lanes.line / 2.0f + 1.0e-4f);
+
+            if (lanes.compact)
+            {
+                CHECK (lanes.pointerFrom == 0.0f);
+                CHECK (lanes.pointerTo == doctest::Approx (lanes.disc - KnobLane::pointerRimShort));
+                CHECK (lanes.arc - lanes.line / 2.0f - lanes.disc == doctest::Approx (KnobLane::compactGroove));
+                CHECK (lanes.own == lanes.ring); // the one modulation lane, shared
+            }
+            else if (lanes.ownLane)
+            {
+                CHECK (lanes.pointerFrom > 0.0f);
+                CHECK (lanes.own + dot / 2.0f <= lanes.disc + 1.0e-4f); // the own ring's dot on the disc's rim, inside it
+                CHECK (lanes.own - dot / 2.0f > lanes.pointerFrom);
+                CHECK (lanes.pointerTo + KnobLane::pointerClear
+                       <= lanes.own - ModulationRing::width / 2.0f + 1.0e-4f); // clear of the own arc
+            }
+            else
+            {
+                // Nothing inside the disc but the pointer, from where the other kind's starts to a pixel short of the rim; the
+                // groove and everything outside it the other kind's.
+                const auto withOwn = getKnobLanes ({ 10.0f, 20.0f, size, size }, true);
+                CHECK (lanes.pointerFrom == doctest::Approx (withOwn.pointerFrom));
+                CHECK (lanes.pointerTo == doctest::Approx (lanes.disc - KnobLane::pointerRimShort));
+                CHECK (lanes.pointerTo > withOwn.pointerTo);
+                CHECK (lanes.own == lanes.ring); // were it given the device's own modulation, the ring's lane
+                CHECK (lanes.pointerWidth == doctest::Approx (withOwn.pointerWidth));
+                CHECK (lanes.disc == doctest::Approx (withOwn.disc));
+                CHECK (lanes.line == doctest::Approx (withOwn.line));
+                CHECK (lanes.arc == doctest::Approx (withOwn.arc));
+                CHECK (lanes.ring == doctest::Approx (withOwn.ring));
+                CHECK (lanes.ringFrom == doctest::Approx (withOwn.ringFrom));
+            }
+
+            // A gap of at least a pixel between the arc and the ring's widest mark (its dot, or the wider ring while a modulator
+            // is dropped), with where a drag takes the ring in its middle.
+            const auto ringInside = lanes.ring - std::max (dot, ModulationRing::dropWidth) / 2.0f;
+            CHECK (ringInside - (lanes.arc + lanes.line / 2.0f) >= KnobLane::gapLeast - 1.0e-4f);
+            CHECK (lanes.ringFrom > lanes.arc + lanes.line / 2.0f);
+            CHECK (lanes.ringFrom < ringInside);
+
+            // The ring's dot reaches the knob's bounds and no further.
+            CHECK (lanes.ring + dot / 2.0f == doctest::Approx (size / 2.0f));
+        }
+    }
+
+    // A send's knob, compact: its pointer still a line, as long as before the lanes (about 5 pixels).
+    const auto send = getKnobLanes ({ 0.0f, 0.0f, 26.0f, 26.0f }, false);
+    CHECK (send.pointerTo - send.pointerFrom >= 4.5f);
+
+    // The pointers' lengths, for the record: printed with -s.
+    for (const auto size : { 32.0f, 40.0f, 48.0f, 64.0f })
+        for (const auto canShowOwn : { true, false })
+        {
+            const auto lanes = getKnobLanes ({ 0.0f, 0.0f, size, size }, canShowOwn);
+            MESSAGE (size << " px, " << std::string (canShowOwn ? "with" : "without") << " the own lane: pointer " << lanes.pointerFrom
+                          << " to " << lanes.pointerTo << ", " << lanes.pointerTo - lanes.pointerFrom << " long");
+        }
+}
+
+TEST_CASE ("Only a knob its editor marks as able to show the device's own modulation keeps a lane for it, a fixed property")
+{
+    phazite::ui::Knob knob ("Cutoff", 0.5);
+    CHECK_FALSE (knob.canShowOwnModulation());
+    knob.setCanShowOwnModulation (true);
+    CHECK (knob.canShowOwnModulation());
+    CHECK (phazite::ui::hasOwnModulationLane (knob));
+    knob.setBounds (0, 0, 48, 48);
+    CHECK (phazite::ui::getKnobLanes (knob.getLocalBounds().toFloat(), knob.canShowOwnModulation()).ownLane);
+
+    // Whether a route reaches it doesn't change it.
+    knob.setOwnModulation (phazite::ModulationRange { .low = 0.2f, .high = 0.4f, .now = 0.3f, .isOn = false });
+    knob.setOwnModulation (std::nullopt);
+    CHECK (knob.canShowOwnModulation());
+}
+
+TEST_CASE ("A compact knob draws the device's own modulation in its one modulation lane, the ring's, under its modulators' ring, "
+           "each with its dot")
+{
+    // The Synth's matrix's Amount knobs, 22 pixels: the device's own modulation outside the value's arc, not in the middle.
+    juce::Component holder;
+    phazite::ui::Knob knob ("Amount", 0.5);
+    knob.setCanShowOwnModulation (true); // as the Synth marks every knob
+    knob.setRange (0.0, 1.0);
+    knob.setValue (0.5, juce::dontSendNotification);
+    holder.addAndMakeVisible (knob);
+    knob.setBounds (20, 20, 22, 22);
+    phazite::test::TestWindow window (holder, 80, 80);
+    const auto lanes = phazite::ui::getKnobLanes (knob.getLocalBounds().toFloat(), knob.canShowOwnModulation());
+    REQUIRE (lanes.compact);
+    const auto ring = phazite::ui::getPalette (knob).modulation;
+    const auto isRing = [&ring] (juce::Colour pixel)
+    {
+        return pixel.getAlpha() > 200 && std::abs (pixel.getHue() - ring.getHue()) < 0.02f
+               && pixel.getSaturation() > 0.5f * ring.getSaturation();
+    };
+
+    // The pixels in the modulation colour, and the nearest to the middle.
+    const auto paint = [&knob] { return knob.createComponentSnapshot (knob.getLocalBounds()); };
+    const auto nearestRingPixel = [&isRing, &lanes] (const juce::Image& image)
+    {
+        auto nearest = std::numeric_limits<float>::max();
+
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < image.getWidth(); ++x)
+                if (isRing (image.getPixelAt (x, y)))
+                    nearest = std::min (nearest, juce::Point<float> ((float) x + 0.5f, (float) y + 0.5f).getDistanceFrom (lanes.centre));
+
+        return nearest;
+    };
+
+    knob.setOwnModulation (phazite::ModulationRange { .low = 0.0f, .high = 0.3f, .now = 0.1f, .isOn = true });
+    const auto own = paint();
+    CHECK (nearestRingPixel (own) < std::numeric_limits<float>::max()); // drawn
+    CHECK (nearestRingPixel (own) >= lanes.arc + lanes.line / 2.0f);    // in the ring's lane, outside the arcs
+
+    // Both: each arc in the one lane, each with its dot where it plays now.
+    const auto rotary = knob.getRotaryParameters();
+    const auto dotAt = [&lanes, &rotary] (float proportion)
+    {
+        const auto angle = rotary.startAngleRadians + proportion * (rotary.endAngleRadians - rotary.startAngleRadians);
+        return lanes.centre.getPointOnCircumference (lanes.ring, angle).toInt();
+    };
+
+    knob.setModulation (phazite::ModulationRange { .low = 0.6f, .high = 0.9f, .now = 0.8f, .isOn = true });
+    const auto both = paint();
+    CHECK (isRing (both.getPixelAt (dotAt (0.1f).x, dotAt (0.1f).y)));
+    CHECK (isRing (both.getPixelAt (dotAt (0.8f).x, dotAt (0.8f).y)));
+    CHECK (nearestRingPixel (both) >= lanes.arc + lanes.line / 2.0f);
+
+    // Without the device's own, its dot goes: it was the device's own that drew there.
+    knob.setOwnModulation (std::nullopt);
+    const auto modulatorsAlone = paint();
+    CHECK_FALSE (isRing (modulatorsAlone.getPixelAt (dotAt (0.1f).x, dotAt (0.1f).y)));
+    CHECK (isRing (modulatorsAlone.getPixelAt (dotAt (0.8f).x, dotAt (0.8f).y)));
+}
+
+TEST_CASE ("A knob's ring takes a drag where the ring is drawn, and its value's arc turns the knob, a compact knob's too")
+{
+    for (const auto size : { 48, 26 }) // an editor's knob, and a send's, compact
+    {
+        CAPTURE (size);
+        juce::Component holder;
+        phazite::ui::Knob knob ("Cutoff", 0.5);
+        knob.setRange (0.0, 1.0);
+        knob.setValue (0.5, juce::dontSendNotification);
+        holder.addAndMakeVisible (knob);
+        knob.setBounds (40, 40, size, size);
+        phazite::test::TestWindow window (holder, 140, 140);
+
+        auto ringDrags = 0;
+        knob.setModulation (phazite::ModulationRange { .low = 0.4f, .high = 0.6f, .now = 0.5f, .isOn = true });
+        knob.onModulationDragStart = [&ringDrags]
+        {
+            ++ringDrags;
+            return true;
+        };
+        knob.onModulationDrag = [] (float change) { return change; };
+
+        const auto lanes = phazite::ui::getKnobLanes (knob.getLocalBounds().toFloat(), knob.canShowOwnModulation());
+        const auto at = [&lanes] (float radius)
+        { return juce::Point<int> ((int) lanes.centre.x, juce::roundToInt (lanes.centre.y - radius)); };
+        const auto onRing = at (lanes.ring);
+        const auto onArc = at (lanes.arc);
+        REQUIRE (onRing.toFloat().getDistanceFrom (lanes.centre) >= lanes.ringFrom);
+        REQUIRE (onRing.toFloat().getDistanceFrom (lanes.centre) <= lanes.ring + phazite::ui::ModulationRing::dotSize / 2.0f);
+        REQUIRE (onArc.toFloat().getDistanceFrom (lanes.centre) < lanes.ringFrom);
+
+        // A press on the ring as drawn: the ring's drag, the knob where it was.
+        phazite::test::Mouse mouse (knob);
+        mouse.press (onRing);
+        mouse.dragTo (onRing - juce::Point<int> (0, 30));
+        mouse.release();
+        CHECK (ringDrags == 1);
+        CHECK (knob.getValue() == doctest::Approx (0.5));
+        mouse.pause();
+
+        // A press on the value's arc: the knob turns, the ring stays.
+        mouse.press (onArc);
+        mouse.dragTo (onArc - juce::Point<int> (0, 30));
+        mouse.release();
+        CHECK (ringDrags == 1);
+        CHECK (knob.getValue() > 0.5);
+    }
+}
+
+TEST_CASE ("A knob shows a device's own modulation as a solid ring on its inner disc's rim, inside its modulators' ring, which a drag "
+           "doesn't take")
+{
+    // A knob in a window, with nothing modulating it: neither ring. A device's own range set: a ring on the inner disc's rim
+    // alone, in the modulation colour; Phazite's modulators' ring is the outermost.
     juce::Component holder;
     phazite::ui::Knob knob ("Cutoff", 0.5);
+    knob.setCanShowOwnModulation (true); // as the Synth marks every knob
     knob.setRange (0.0, 1.0);
     knob.setValue (0.5, juce::dontSendNotification);
     holder.addAndMakeVisible (knob);
@@ -1271,35 +1488,50 @@ TEST_CASE ("A knob shows a device's own modulation as a second, dashed ring besi
     phazite::test::TestWindow window (holder, 140, 140);
     CHECK_FALSE (knob.getModulation().has_value());
     CHECK_FALSE (knob.getOwnModulation().has_value());
+    const auto lanes = phazite::ui::getKnobLanes (knob.getLocalBounds().toFloat(), knob.canShowOwnModulation());
 
-    const auto colouredOnRing = [&knob]
+    // The modulation colour's pixels: how many, and how near and far from the middle.
+    struct Coloured
+    {
+        int count = 0;
+        float nearest = std::numeric_limits<float>::max(), farthest = 0.0f;
+    };
+
+    const auto colouredOnRing = [&knob, &lanes]
     {
         const auto image = knob.createComponentSnapshot (knob.getLocalBounds());
         const auto ring = phazite::ui::getPalette (knob).modulation;
-        auto count = 0;
+        Coloured found;
 
         for (int y = 0; y < image.getHeight(); ++y)
             for (int x = 0; x < image.getWidth(); ++x)
                 if (const auto pixel = image.getPixelAt (x, y); pixel.getAlpha() > 200 && std::abs (pixel.getHue() - ring.getHue()) < 0.02f
                                                                 && pixel.getSaturation() > 0.5f * ring.getSaturation())
-                    ++count;
+                {
+                    const auto distance = juce::Point<float> ((float) x + 0.5f, (float) y + 0.5f).getDistanceFrom (lanes.centre);
+                    ++found.count;
+                    found.nearest = std::min (found.nearest, distance);
+                    found.farthest = std::max (found.farthest, distance);
+                }
 
-        return count;
+        return found;
     };
 
     const auto plain = colouredOnRing();
-    knob.setOwnModulation (phazite::ModulationRange { .low = 0.5f, .high = 1.0f, .now = 0.0f, .isOn = false });
+    knob.setOwnModulation (phazite::ModulationRange { .low = 0.5f, .high = 1.0f, .now = 0.75f, .isOn = true });
     REQUIRE (knob.getOwnModulation().has_value());
     CHECK (knob.getOwnModulation()->high == doctest::Approx (1.0f));
     CHECK_FALSE (knob.getModulation().has_value());
-    const auto dashed = colouredOnRing();
-    CHECK (dashed > plain);
+    const auto own = colouredOnRing();
+    CHECK (own.count > plain.count);
+    CHECK (own.farthest <= lanes.disc + 0.5f); // on the inner disc, inside the value's arc
 
-    // Dashed: fewer of its pixels lit than the solid ring's over the same range (its modulators on, its dot at an end).
+    // Phazite's modulators' ring: outside the value's arc, as far as the knob's bounds.
     knob.setOwnModulation (std::nullopt);
-    knob.setModulation (phazite::ModulationRange { .low = 0.5f, .high = 1.0f, .now = 0.5f, .isOn = true });
-    const auto solid = colouredOnRing();
-    CHECK (solid > dashed);
+    knob.setModulation (phazite::ModulationRange { .low = 0.5f, .high = 1.0f, .now = 0.75f, .isOn = true });
+    const auto outer = colouredOnRing();
+    CHECK (outer.count > own.count);
+    CHECK (outer.nearest >= lanes.arc + lanes.line / 2.0f);
 
     // A drag across the knob's edge with only the device's ring turns the knob, not a ring: it has no modulator to change.
     knob.setModulation (std::nullopt);

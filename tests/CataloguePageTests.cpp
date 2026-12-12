@@ -18,6 +18,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "ui/browser/Browser.h"
 #include "ui/browser/CataloguePage.h"
+#include "ui/theme/ButtonRole.h"
 
 #include <atomic>
 #include <functional>
@@ -270,7 +271,10 @@ TEST_CASE ("Get More Plug-ins fits the smallest window: the filter, the rows and
 
     for (const auto show : { CataloguePage::Show::all, CataloguePage::Show::instruments, CataloguePage::Show::effects,
                              CataloguePage::Show::tools, CataloguePage::Show::soundPacks })
+    {
         CHECK (page.getLocalBounds().contains (page.getShowButton (show)->getBounds()));
+        CHECK (phazite::ui::getButtonRole (*page.getShowButton (show)) == phazite::ui::ButtonRole::tab); // drawn as page tabs
+    }
 
     for (const auto& id : page.getShownIds())
     {

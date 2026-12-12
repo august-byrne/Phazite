@@ -4,9 +4,10 @@
 // (frequency and gain, as one undo step, from where it was taken, a fifth as far with Shift, Escape taking it back; the wheel
 // over a dot changes its Q; a double-click puts back its frequency, gain and Q; a right-click shows those parameters' menus,
 // then its shape, placement and on or off: every graph's grammar, graph::HandleDrag), which the pointer over it shows can
-// be grabbed, with their values in the graph's corner, and beside it the selected band's controls and the output's, which work from the keyboard
-// too. A band that isn't on Stereo has its placement's letter in its dot, and while any band is on Mid or Side the curve is
-// two, the middle's and the side's (and the left's and the right's while any is on Left or Right). A dynamic band's dot has
+// be grabbed, with their values in the graph's corner, and beside it the band tabs, one row of the graph's numbered dots, and
+// the selected band's controls and the output's, which work from the keyboard too. A band that isn't on Stereo has its
+// placement's letter in its dot, and while any band is on Mid or Side the curve is two, the middle's and the side's (and the
+// left's and the right's while any is on Left or Right). A dynamic band's dot has
 // a line to where its gain goes at its whole Dynamic, with a handle there that drags the Dynamic, and a mark on it where its
 // gain is now; the curves are drawn with the gains as they play now, and with what came in mixed back in at the Mix: under
 // 100 % a cut is filled in, as it is heard. Its Phase, Minimum or Linear, is two buttons beside the output, with the latency
@@ -54,6 +55,11 @@ public:
 
     juce::Component& getGraph();
 
+    // A band's tab, in one row beside the graph: the graph's numbered dot for the band, filled while it is on, which shows its
+    // controls; and whether its dot shows the band on.
+    juce::Button& getBandTab (int band) const;
+    bool isBandTabOn (int band) const;
+
     // Where a band's dot is, in the graph's coordinates; and, for a dynamic band, where the handle that drags its Dynamic is
     // (none for a band that isn't dynamic).
     juce::Point<float> getDotPosition (int band) const;
@@ -98,6 +104,7 @@ public:
 
 private:
     class Graph;
+    class BandTab;
 
     DeviceHandle device;
     std::vector<ParameterHandle> parameters; // every parameter, in the EQ's order, for the curve
@@ -106,7 +113,7 @@ private:
     int selectedBand = 2;
 
     std::unique_ptr<Graph> graph;
-    juce::OwnedArray<juce::TextButton> bandButtons;
+    juce::OwnedArray<BandTab> bandTabs;
     PowerSwitch onButton; // the selected band's
     juce::ComboBox typeBox, slopeBox, placementBox;
     Knob frequencyKnob, gainKnob, qKnob, dynamicKnob, thresholdKnob, outputKnob;

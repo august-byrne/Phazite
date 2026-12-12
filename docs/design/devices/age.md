@@ -170,7 +170,7 @@ song is stopped, nothing comes in and its delay line has emptied.
 
 ## Its editor
 
-Two tabs along its top, Record and Tape: a click on one sets the Medium, as one undo step, and shows its page; the
+A choice along its top, Record and Tape: a click on one sets the Medium, as one undo step, and shows its page; the
 Medium set elsewhere (an undo, automation) shows its page as the editor refreshes. The two pages are the same
 components but for the picture and the parts' controls that are one medium's alone, so the editor keeps its size from
 one to the other.

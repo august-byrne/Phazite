@@ -377,7 +377,7 @@ public:
         juce::TabBarButton::mouseUp (e);
     }
 
-    // A tab as VS Code's editor tabs, which the tools beside them don't look like (LookAndFeel::drawViewTab()).
+    // A view tab, its name bare, the one in front with its line under it (LookAndFeel::drawViewTab()).
     void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
     {
         if (auto* look = dynamic_cast<LookAndFeel*> (&getLookAndFeel()))

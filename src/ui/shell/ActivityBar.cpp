@@ -31,21 +31,20 @@ juce::String getLeftViewName (LeftView view)
 
 namespace
 {
-    // An icon of the bar as VS Code's Modern UI draws them: on a rounded box in the inactive selection's colour, bright,
-    // while its view shows; on the hover wash under the pointer; otherwise dimmed (still readable). The area it was drawn in.
-    juce::Rectangle<float> drawIcon (juce::Graphics& g, juce::Component& item, juce::Drawable* drawable, juce::Colour& drawnIn, bool on,
-                                     bool lit)
+    // The settings' icon at the bar's foot, which opens a menu, as VS Code's Modern UI draws its Manage icon: on the hover wash
+    // in a rounded box under the pointer, brighter; otherwise dimmed (still readable). The area it was drawn in.
+    juce::Rectangle<float> drawIcon (juce::Graphics& g, juce::Component& item, juce::Drawable* drawable, juce::Colour& drawnIn, bool lit)
     {
         const auto& p = getPalette (item);
         const auto bounds = item.getLocalBounds().toFloat();
 
-        if (on || lit)
+        if (lit)
         {
-            g.setColour (on ? p.selectedInactive : p.hover);
+            g.setColour (p.hover);
             g.fillRoundedRectangle (bounds.withSizeKeepingCentre (Shell::activityBoxSize, Shell::activityBoxSize), cornerRadius);
         }
 
-        const auto colour = on ? p.textBright : lit ? p.text : p.textMuted;
+        const auto colour = lit ? p.text : p.textMuted;
         const auto area = bounds.withSizeKeepingCentre ((float) Shell::activityIconSize, (float) Shell::activityIconSize);
 
         if (drawable != nullptr)
@@ -81,8 +80,9 @@ namespace
 } // namespace
 
 //==============================================================================
-// An icon for one of the left panel's views: a switch, on while its view shows, which screen readers say so of ("Versions,
-// switch, on").
+// An icon for one of the left panel's views: an icon tab (paintTab()), its icon bright with a line on its right edge, the
+// panel's side, while its view shows; the hover wash in a rounded box under the pointer. A switch to screen readers, on while
+// its view shows ("Versions, switch, on").
 class ActivityBar::Item : public juce::ToggleButton
 {
 public:
@@ -90,7 +90,7 @@ public:
         : juce::ToggleButton (getLeftViewName (shownView)),
           commands (bridge),
           view (shownView),
-          drawable (createIcon (icon))
+          tabIcon (icon)
     {
         setTitle (getLeftViewName (view));
         setComponentID (getLeftViewCommandID (view)); // what lessons point at (Lessons::Step::target)
@@ -120,7 +120,16 @@ public:
 
     void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
     {
-        const auto iconArea = drawIcon (g, *this, drawable.get(), drawableColour, getToggleState(), isHighlighted || isDown);
+        const auto bounds = getLocalBounds().toFloat();
+        const auto iconSize = (float) Shell::activityIconSize;
+        const TabLook look { .pillHeight = Shell::activityBoxSize,
+                             .pillInset = (bounds.getWidth() - Shell::activityBoxSize) / 2.0f,
+                             .icon = &tabIcon,
+                             .iconSize = iconSize,
+                             .iconAlone = true,
+                             .side = TabSide::right };
+        paintTab (g, *this, bounds, getToggleState(), isHighlighted || isDown, isDown, look);
+        const auto iconArea = bounds.withSizeKeepingCentre (iconSize, iconSize);
 
         if (badge > 0)
             drawBadge (g, *this, iconArea,
@@ -138,8 +147,7 @@ public:
 private:
     CommandBridge& commands;
     const LeftView view;
-    std::unique_ptr<juce::Drawable> drawable;
-    juce::Colour drawableColour { madeIconColour }; // what the drawing is in now
+    TintedIcon tabIcon;
     int badge = 0;
 };
 
@@ -169,7 +177,7 @@ public:
 
     void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
     {
-        const auto iconArea = drawIcon (g, *this, drawable.get(), drawableColour, false, isHighlighted || isDown);
+        const auto iconArea = drawIcon (g, *this, drawable.get(), drawableColour, isHighlighted || isDown);
 
         if (badge)
             drawBadge (g, *this, iconArea, "1");

@@ -88,7 +88,7 @@ from three lock-free values (`devices::LiveValue`).
 
 ## Its editor
 
-The three modes as tabs along its top, each page a picture, a large Engage button and the mode's own controls only:
+The three modes as a choice along its top, each page a picture, a large Engage button and the mode's own controls only:
 
 - **Half Speed:** a loop across, how far into its sound it has read up: the sound as it comes a faint diagonal, the
   loop read at its Speed a line under it, Smooth's fade shaded at its start. A dot at the fade's end, as high as the

@@ -470,7 +470,8 @@ namespace
     };
 
     //==========================================================================
-    // An operator's wave: four buttons, each drawing its wave, the one played lit; a click plays another, as one undo step.
+    // An operator's wave: a choice of four, each option drawing its wave, side by side in one frame, the one played on its chip
+    // in the device's colour (paintChoiceFrame(), paintChoiceOption()); a click plays another, as one undo step.
     class WaveChoice : public juce::Component
     {
     public:
@@ -515,16 +516,16 @@ namespace
                 buttons[i]->setToggleState (i == played, juce::dontSendNotification);
         }
 
+        void paint (juce::Graphics& g) override { paintChoiceFrame (g, getPalette (*this), getChoiceFrame (*this).toFloat()); }
+
         void resized() override
         {
+            // Side by side, with no gaps, the last taking what is left.
             auto area = getLocalBounds();
-            const auto width = (area.getWidth() - (buttons.size() - 1) * 2) / std::max (1, buttons.size());
+            const auto width = area.getWidth() / std::max (1, buttons.size());
 
             for (auto* button : buttons)
-            {
                 button->setBounds (button == buttons.getLast() ? area : area.removeFromLeft (width));
-                area.removeFromLeft (2);
-            }
         }
 
     private:
@@ -539,15 +540,14 @@ namespace
 
             void paintButton (juce::Graphics& g, bool over, bool down) override
             {
+                // Its chip as today's chosen wave: the selection's wash, edged in the device's colour, its wave bright.
                 const auto& p = getPalette (*this);
-                const auto box = getLocalBounds().toFloat().reduced (0.5f);
+                const auto box = getLocalBounds().toFloat();
                 const auto on = getToggleState();
-                g.setColour (on ? p.selected : over || down ? p.hover : p.surface);
-                g.fillRoundedRectangle (box, cornerRadius);
-                g.setColour (on ? getDeviceTint (*this) : hasKeyboardFocus (false) ? p.focus : p.controlBorder);
-                g.drawRoundedRectangle (box, cornerRadius, 1.0f);
+                const ChoiceChip chip { p.selected, getDeviceTint (*this), p.textBright };
+                paintChoiceOption (g, p, box, chip, on, over, down, isDrawnFocused (*this));
 
-                const auto area = box.reduced (4.0f, 5.0f);
+                const auto area = box.reduced (ChoiceTint::chipInset).reduced (4.0f, 5.0f);
                 juce::Path line;
 
                 for (int i = 0; i <= 24; ++i)
@@ -568,7 +568,7 @@ namespace
                         line.lineTo (at);
                 }
 
-                g.setColour (on ? p.textBright : over ? p.text : p.textMuted);
+                g.setColour (on ? chip.ink : over ? p.text : p.textMuted);
                 g.strokePath (line, juce::PathStrokeType (1.25f));
             }
 
@@ -603,8 +603,8 @@ namespace
 } // namespace
 
 //==============================================================================
-// The tabs over the operators' groups, as the editor's page tabs are: a pill behind the group that shows and under the
-// pointer.
+// The tabs over the operators' groups, page tabs as the editor's pages' are (paintTab()): the group that shows bright with its
+// line under its name, on the rule along the row's foot.
 class FmEditor::GroupTab : public juce::Button
 {
 public:
@@ -627,25 +627,8 @@ public:
 
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
-        const auto& p = getPalette (*this);
-        const auto front = getToggleState();
-        const auto pill = getLocalBounds().toFloat();
-
-        if (front || over || down)
-        {
-            g.setColour (front ? p.selectedInactive : p.hover);
-            g.fillRoundedRectangle (pill, cornerRadius);
-        }
-
-        if (hasKeyboardFocus (false))
-        {
-            g.setColour (p.focus);
-            g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
-        }
-
-        g.setColour (front ? p.textBright : over ? p.text : p.textMuted);
-        g.setFont (juce::FontOptions (TextSize::small));
-        g.drawText (getButtonText(), pill, juce::Justification::centred, false);
+        paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), over, down,
+                  TabLook { .pillHeight = (float) getHeight(), .textSize = TextSize::small });
     }
 
 private:
@@ -1390,7 +1373,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.setColour (getPalette (*this).border);
-        g.fillRect (rule.withSizeKeepingCentre (rule.getWidth(), 1));
+        g.fillRect (rule);
     }
 
     static int getColumnWidth() { return 96; }
@@ -1417,6 +1400,7 @@ public:
         const auto heads = area.removeFromTop (getHeadHeight());
         area.removeFromTop (tabGap);
         auto tabRow = area.removeFromTop (tabHeight);
+        const auto wholeRow = tabRow;
         area.removeFromTop (groupGap);
         const auto groups = area.withHeight (std::min (area.getHeight(), getGroupHeight()));
 
@@ -1429,14 +1413,14 @@ public:
         }
 
         // The tabs as wide as their names, from the left, so that none sits over one column alone as if it were that
-        // operator's; a line on from them to the right, over the groups of all four.
+        // operator's; a hairline along the whole row's foot, over the groups of all four, which the front tab's line sits on.
         for (auto* tab : tabs)
         {
             tab->setBounds (tabRow.removeFromLeft (tab->getIdealWidth()));
             tabRow.removeFromLeft (2);
         }
 
-        rule = tabRow.withTrimmedLeft (Space::s);
+        rule = wholeRow.withTop (wholeRow.getBottom() - 1);
     }
 
 private:

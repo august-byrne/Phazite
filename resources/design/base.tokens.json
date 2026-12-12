@@ -135,19 +135,28 @@
         "fill": { "$type": "number", "$value": 0.16, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "TabTint": {
-        "$description": "Tabs, as VS Code's panels' in its Modern UI (the settings' and a list's of choices): pills so tall in the middle of the bar, so far apart, their names this far from their ends. A view area's tabs (ui/shell/Panels.h) are VS Code's editor tabs instead, as wide: each as tall as the bar, the one that shows on the view's own background (the editor's), joined to the view under it, with a line in the accent this thick along its top (tab.activeBorderTop); the others on the bar's, their names quieter. A device editor's pages' tabs (ui/devices/DeviceLayout.h) are pills, smaller.",
+        "$description": "What a click changes says how its control looks: a tab changes what you see, so every tab is drawn one way (paintTab()): its name or its icon bare, with no pill or box; the one in front with its name bright and a line on the side that faces what it shows (under the name for a row of tabs above their content; on the right edge for the activity bar, whose panel is to its right, and for a list of tabs down the side), in the text colour (a band's own colour; the accent for the view tab whose editor the time line's commands act on); the others muted; under the pointer, the hover wash behind the name, in a pill so tall, so far in from the tab's ends; ringed in the focus colour while it has the keyboard focus. Never the colour of something switched on: a tab switches nothing on. A view's tab is in body text, Medium, its name this far from its ends; a page's (a device editor's pages and parts, the FM editor's groups, the Multiband's bands, the catalogue's) in small text, its name so far from its ends, its veil so tall; the pages' More tab with its icon so big.",
         "pillHeight": { "$type": "dimension", "$value": { "value": 24.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "pillInset": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
-        "activeLine": { "$type": "dimension", "$value": { "value": 1.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "textInset": { "$type": "dimension", "$value": { "value": 10, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "pagePillHeight": { "$type": "dimension", "$value": { "value": 20.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "pageTextInset": { "$type": "dimension", "$value": { "value": 8, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "pageMoreIcon": { "$type": "dimension", "$value": { "value": 14.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
             "$description": "A pages' bar's More tab (ui/devices/DeviceLayout.h): its icon, so big" },
-        "inUseLine": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
-            "$description": "The tab of the editor that the time line's commands act on (the one used last; ui/timeline/TimelineEditor.h): a line this thick in the accent colour along its pill's foot, so far in from the pill's ends." },
-        "inUseInset": { "$type": "dimension", "$value": { "value": 8.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
-            "$description": "The tab of the editor that the time line's commands act on (the one used last; ui/timeline/TimelineEditor.h): a line this thick in the accent colour along its pill's foot, so far in from the pill's ends." }
+        "line": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "The line of the tab in front, on the side that faces what it shows: so thick, enough to read as a mark where a hairline reads as a border." },
+        "lineLeast": { "$type": "dimension", "$value": { "value": 12.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "The line of the tab in front runs as long as its name or its icon, and never shorter than this: a short name's (a band's number) still reads as a line." },
+        "badgeBehind": { "$type": "number", "$value": 0.5, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "A tab drawn as the numbered dot the graph beside it draws (an equaliser's band): this opaque behind the one in front, as a tab's name behind is muted." },
+        "badgeHover": { "$type": "number", "$value": 0.8, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "A tab drawn as the numbered dot the graph beside it draws (an equaliser's band): this opaque under the pointer, between the one behind and the one in front." }
+    },
+    "ChoiceTint": {
+        "$description": "What a click changes says how its control looks: a choice changes a value, so what picks one value of several is one control (paintChoiceFrame(), paintChoiceOption()): its options side by side, in a column or two across, in one hairline frame in the control border with the corners of a menu's items, with no gaps or lines between them; the option in effect on a chip this far inside the frame, with a control's corners (so that both corners keep one centre), washed and edged as a switch that is on (or in the group's own colour: a device's), its text in the switch's ink; the others plain, the hover wash on the chip's place under the pointer; the focus colour on the chip's outline. A list of options, each a tick box in a radio group (the Welcome's \"coming from\"), is round: a ring this thick and, while chosen, a dot in the accent this much of the ring across, as a tick box says \"any number of these\".",
+        "chipInset": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "radioRing": { "$type": "dimension", "$value": { "value": 1.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "radioDot": { "$type": "number", "$value": 0.46, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "ToolRowTint": {
         "$description": "A view's controls in its area's tab row, right of its tabs (ui/components/ToolRow.h), as Bitwig 6 puts each panel's tools at its top and VS Code an editor's actions beside its tabs: each button so big, square (a tool's, the snap's, the More button), so far from the next, a group (the grid, the tools, Follow) this much further from the one before; and the room between the tabs and the row, with a hairline in its middle in the border colour, so wide, as tall as the row less this much at each end, which tells the tools from the tabs.",
@@ -597,21 +606,31 @@
         "grabDistance": { "$type": "dimension", "$value": { "value": 8.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "ModulationRing": {
-        "$description": "The ring around a modulated knob (ui::Knob), in the modulation color: how thick its arc is, how far outside the knob's edge, the size of the dot where the value is now, and how far inside the edge a drag takes the ring rather than the knob (pixels); and how faint it is while its modulators are switched off, as is a modulator's meter (an alpha). While a modulator is dragged: how faint the ring is round each knob it could modulate, and how thick it is round the one under the pointer, over a wash of the modulation color (alpha).",
+        "$description": "The ring around a modulated knob (ui::Knob), in the modulation color, in its lane (KnobLane): how thick its arc is and the size of the dot where the value is now (pixels); and how faint it is while its modulators are switched off, as is a modulator's meter (an alpha). While a modulator is dragged: how faint the ring is round each knob it could modulate, and how thick it is round the one under the pointer, over a wash of the modulation color on the knob's inner disc (alpha). A device's own modulation (the Synth's matrix) is the same arc and dot, solid, on the inner disc's rim: where it is says whose it is, and dashes stay the mark of an empty slot.",
         "width": { "$type": "dimension", "$value": { "value": 1.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
-        "offset": { "$type": "dimension", "$value": { "value": 1.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "dotSize": { "$type": "dimension", "$value": { "value": 3.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
-        "grabWidth": { "$type": "dimension", "$value": { "value": 3.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "offAlpha": { "$type": "number", "$value": 0.35, "$extensions": { "phazite": { "cpp": "float" } } },
         "targetAlpha": { "$type": "number", "$value": 0.5, "$extensions": { "phazite": { "cpp": "float" } } },
         "dropWidth": { "$type": "dimension", "$value": { "value": 2.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
-        "dropWash": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } },
-        "dash": { "$type": "dimension", "$value": { "value": 2.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
-            "$description": "A device's own modulation (the Synth's matrix) is dashed: each dash so long." },
-        "dashGap": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
-            "$description": "A device's own modulation (the Synth's matrix) is dashed: the gaps between the dashes so long." },
-        "ownInset": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
-            "$description": "How far inside the solid ring the dashed one runs, so that both read" }
+        "dropWash": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } }
+    },
+    "KnobLane": {
+        "$description": "A knob's marks each in a lane of its own, which never touch (getKnobLanes(): ui::LookAndFeel draws the knob, ui::Knob its rings), from the middle out: the pointer, from this much of the inner disc's radius to so far short of its rim (and at least this much of it, but always pointerClear inside the device's own modulation's arc, shown or not, so that a knob looks the same when a route is added), so many arc widths thick and no thinner than this; on the inner disc's rim, the device's own modulation with its dot inside the disc. Only the knobs of a device that has its own modulation (the Synth) keep that lane, every knob of it, a fixed property its editor sets once, never from whether a route exists, so that a page's knobs all have pointers of one length: elsewhere nothing modulates a knob but Phazite's modulators, on the ring, and a lane kept for nothing would cost the pointer its length, so another device's knob's pointer runs from the same place to pointerRimShort short of the rim, and the rest is the same; the groove between the inner disc and the arc, so many arc widths less the arc's own, which the keyboard's focus lights; the track and value arcs, so thick a part of the knob's radius and no thinner than this; a clear gap so large a part of the radius and no smaller than this; outermost the modulation ring, whose dot reaches the knob's bounds, so far inside them, and no further. A drag from the middle of that gap outward takes the ring rather than the knob: where the ring is drawn. A compact knob, a square smaller than compactBelow, has room for only one ring that reads, and a pointer that still reads as a line at zero, where the value's arc is empty and the pointer alone says where the knob sits: its one modulation lane is the ring's, which the device's own modulation shares (drawn first, its modulators' over it, each with its dot), as where a ring is can't say whose it is at that size, and needn't: only the Synth's matrix Amount knobs carry the device's own modulation that small, and their row says they are the matrix's; its groove is the focus line alone, compactGroove; and its pointer runs from the centre to pointerRimShort short of the inner disc's rim. The gap, the arcs and the ring's drag zone are a larger knob's.",
+        "inset": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "lineShare": { "$type": "number", "$value": 0.16, "$extensions": { "phazite": { "cpp": "float" } } },
+        "lineLeast": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "gapShare": { "$type": "number", "$value": 0.075, "$extensions": { "phazite": { "cpp": "float" } } },
+        "gapLeast": { "$type": "dimension", "$value": { "value": 1.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "groove": { "$type": "number", "$value": 1.3, "$extensions": { "phazite": { "cpp": "float" } } },
+        "pointerFrom": { "$type": "number", "$value": 0.22, "$extensions": { "phazite": { "cpp": "float" } } },
+        "pointerShort": { "$type": "dimension", "$value": { "value": 3.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "pointerLeast": { "$type": "number", "$value": 0.7, "$extensions": { "phazite": { "cpp": "float" } } },
+        "pointerShare": { "$type": "number", "$value": 0.75, "$extensions": { "phazite": { "cpp": "float" } } },
+        "pointerThinnest": { "$type": "dimension", "$value": { "value": 1.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "pointerClear": { "$type": "dimension", "$value": { "value": 0.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "compactBelow": { "$type": "dimension", "$value": { "value": 32.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "compactGroove": { "$type": "dimension", "$value": { "value": 1.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "pointerRimShort": { "$type": "dimension", "$value": { "value": 1.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "ModulatorDragTint": {
         "$description": "A modulator being dragged by its grip (ui/mixer/StripParts.h): its grip lit in a wash of the modulation colour under the pointer and while dragging (alpha); the chip with its name that follows the pointer, its height, and how far right of and below the pointer it is, so that the knob under the pointer stays in view (pixels), and how opaque it is; and the outline of the slot it is dragged from.",

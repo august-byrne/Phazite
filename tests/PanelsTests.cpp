@@ -384,16 +384,19 @@ TEST_CASE ("A view area's tabs look like tabs and its tools like tools: a hairli
     const auto row = upper.createComponentSnapshot ({ 0, 0, upper.getWidth(), upper.getTabBarDepth() });
     CHECK (row.getPixelAt (divider.getX(), divider.getCentreY()) == p.border);
 
-    // The shown tab on the view's own background, with the accent's line along its top; another on the row's.
+    // The shown tab bare, its line along its foot under its name (in the accent while its editor has the time line's
+    // commands, in the text colour otherwise); another bare, with no line.
     auto* shown = bar.getTabButton (upper.getCurrentTabIndex());
     auto* other = bar.getTabButton (upper.getCurrentTabIndex() == 0 ? 1 : 0);
     REQUIRE (shown != nullptr);
     REQUIRE (other != nullptr);
     const auto tabImage = [] (juce::Component& tab) { return tab.createComponentSnapshot (tab.getLocalBounds()); };
     const auto shownTab = shown->getActiveArea();
-    CHECK (tabImage (*shown).getPixelAt (shownTab.getX() + 2, shownTab.getBottom() - 6) == p.background);
-    CHECK (tabImage (*shown).getPixelAt (shownTab.getCentreX(), shownTab.getY()) == p.accent);
+    CHECK (tabImage (*shown).getPixelAt (shownTab.getX() + 2, shownTab.getBottom() - 6).getAlpha() == 0);
+    CHECK (tabImage (*shown).getPixelAt (shownTab.getCentreX(), shownTab.getBottom() - 1)
+           == (phazite::ui::isTabInUse (*shown) ? p.accent : p.text));
     CHECK (tabImage (*other).getPixelAt (other->getActiveArea().getX() + 2, other->getActiveArea().getBottom() - 6).getAlpha() == 0);
+    CHECK (tabImage (*other).getPixelAt (other->getActiveArea().getCentreX(), other->getActiveArea().getBottom() - 1).getAlpha() == 0);
 
     // Without tools (the mixer), no line.
     upper.showTab (View::mixer);

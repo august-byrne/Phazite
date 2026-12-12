@@ -159,10 +159,10 @@ private:
 };
 
 //==============================================================================
-// A choice's options as buttons, side by side, one above another (a switch's positions) or two to a row, the one chosen lit:
-// a click picks one, as one undo step, as a compressor's characters and a multiband's band modes are picked; a right-click on
-// any shows the choice's menu (Automate, Modulate: makeParameterMenu()). The DisplayTicker shows changes made elsewhere
-// (automation, undo).
+// A choice's options as buttons, side by side, one above another (a switch's positions) or two to a row, in one frame, the one
+// chosen on its chip (paintChoiceFrame(), paintChoiceOption()): a click picks one, as one undo step, as a compressor's
+// characters and a multiband's band modes are picked; a right-click on any shows the choice's menu (Automate, Modulate:
+// makeParameterMenu()). The DisplayTicker shows changes made elsewhere (automation, undo).
 class ChoiceButtons : public juce::Component,
                       private DisplayTicker::Display
 {
@@ -190,6 +190,7 @@ public:
     // The button of the option chosen now lit; the ticker does it.
     void refresh();
 
+    void paint (juce::Graphics&) override; // the frame round the options
     void resized() override;
 
 private:
@@ -202,11 +203,11 @@ private:
 };
 
 //==============================================================================
-// A choice's options as tabs along the top of an editor, the one chosen in front, as pills like the dock's tabs: a device's
-// modes, each showing parts of its own (DeviceEditorBase::setModes(); the compressor's Compress and Duck, as Fruity Limiter's
-// tabs switch its own). A click picks one, as one undo step; onChange then says which, as it does for a change made elsewhere
-// (an undo, automation), which the DisplayTicker brings in. A right-click on a tab shows the choice's menu. Each tab is titled
-// with the choice's name and its option's.
+// A choice's options along the top of an editor, each as wide as its name, in one frame, the one chosen on its chip: a device's
+// modes (DeviceEditorBase::setModes(); the compressor's Compress and Duck). A mode is a value of the device's sound, of which one
+// is in effect, so it is drawn as a choice, not as tabs, though each mode shows parts of its own. A click picks one, as one undo
+// step; onChange then says which, as it does for a change made elsewhere (an undo, automation), which the DisplayTicker brings
+// in. A right-click on an option shows the choice's menu. Each option is titled with the choice's name and its own.
 class ChoiceTabs : public juce::Component,
                    private DisplayTicker::Display
 {
@@ -223,11 +224,12 @@ public:
     // Called with the option chosen as it changes: by a click, or by a change made elsewhere at the ticker's next refresh.
     std::function<void (int)> onChange;
 
-    static constexpr int height = 24; // as the dock's tabs' pills are tall
+    static constexpr int height = 24; // as the dock's view tabs' veils are tall
 
-    // Its tab in front: the option chosen now. The ticker does it.
+    // Its option chosen now on its chip. The ticker does it.
     void refresh();
 
+    void paint (juce::Graphics&) override; // the frame round the options
     void resized() override;
 
 private:

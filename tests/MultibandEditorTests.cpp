@@ -24,7 +24,9 @@
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/MultibandEditor.h"
 #include "ui/devices/SidechainMenus.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
 
 namespace
 {
@@ -697,4 +699,39 @@ TEST_CASE ("A run of arrow presses on a band's curve ends as another band shows:
     editor.refresh();
     CHECK (song.pointValue (Multiband::mid, 1, curves::pointY) == doctest::Approx (midBefore));
     CHECK (song.pointValue (Multiband::low, 1, curves::pointY) < lowBefore); // the low band's own step, still there
+}
+
+TEST_CASE ("The multiband's band tabs are tabs: the selected band's line at its foot in its band's colour, no pill, none under the others")
+{
+    phazite::ui::LookAndFeel lookAndFeel; // Phazite's look, which draws a button by its role
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    Song song;
+    phazite::ui::MultibandEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    const auto p = phazite::ui::getPalette (editor);
+    const auto paint = [&p] (juce::Component& component)
+    {
+        juce::Image image (juce::Image::ARGB, component.getWidth(), component.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        g.fillAll (p.surface);
+        component.paintEntireComponent (g, false);
+        return image;
+    };
+
+    phazite::test::Mouse (editor.getBandButton (Multiband::mid)).click (editor.getBandButton (Multiband::mid).getLocalBounds().getCentre());
+    REQUIRE (editor.getSelectedBand() == Multiband::mid);
+    auto& mid = editor.getBandButton (Multiband::mid);
+    auto& master = editor.getBandButton (Multiband::master);
+    REQUIRE (phazite::ui::getButtonRole (mid) == phazite::ui::ButtonRole::tab);
+    REQUIRE (phazite::ui::getButtonRole (editor.getSidechainTab()) == phazite::ui::ButtonRole::tab);
+
+    const auto selected = paint (mid), other = paint (master);
+    const auto line = selected.getPixelAt (mid.getWidth() / 2, mid.getHeight() - 1);
+    const auto colour = mid.findColour (juce::TextButton::buttonOnColourId);
+    CHECK (std::abs (line.getRed() - colour.getRed()) + std::abs (line.getGreen() - colour.getGreen())
+               + std::abs (line.getBlue() - colour.getBlue())
+           <= 6);
+    CHECK (selected.getPixelAt (2, mid.getHeight() / 2) == p.surface);
+    CHECK (other.getPixelAt (master.getWidth() / 2, master.getHeight() - 1) == p.surface);
 }

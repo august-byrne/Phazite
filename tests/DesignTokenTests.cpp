@@ -333,10 +333,10 @@ TEST_CASE ("A text button's text stays on one line where the button is one line 
     CHECK (bottom - top + 1 <= (int) std::ceil (TextSize::body) + 2);
 }
 
-TEST_CASE ("A tab bar's tabs as VS Code's panels': a pill inset from each tab's ends, filled behind the one in front, as tall as its token")
+TEST_CASE ("A tab bar's tabs: bare names, the one in front bright with a line under it as long as its name, in the text colour")
 {
     // No view of Phazite's shows a juce::TabbedButtonBar's own tabs now (a view area's tabs are drawn as editor tabs:
-    // LookAndFeel::drawViewTab()), so this is the one place that paints them.
+    // LookAndFeel::drawViewTab()), so this is the one place that paints them; drawViewTab() paints its tabs the same.
     phazite::ui::LookAndFeel lookAndFeel;
     juce::TabbedButtonBar bar (juce::TabbedButtonBar::TabsAtTop);
     bar.setLookAndFeel (&lookAndFeel);
@@ -355,19 +355,32 @@ TEST_CASE ("A tab bar's tabs as VS Code's panels': a pill inset from each tab's 
     }
 
     const auto front = bar.getTabButton (0)->getBounds(), behind = bar.getTabButton (1)->getBounds();
-    REQUIRE (front.getHeight() > juce::roundToInt (TabTint::pillHeight) + 2);
     const auto inset = (int) TabTint::pillInset;
-    const auto pillTop = front.getCentreY() - juce::roundToInt (TabTint::pillHeight / 2.0f);
 
-    // In front: the pill from just inside its inset, as tall as its token; the inset and above it, the bar's own.
-    CHECK (image.getPixelAt (front.getX() + inset + 2, front.getCentreY()) != p.surface);
-    CHECK (image.getPixelAt (front.getX() + inset + 2, pillTop + 4) != p.surface);
-    CHECK (image.getPixelAt (front.getX(), front.getCentreY()) == p.surface);
-    CHECK (image.getPixelAt (front.getRight() - 1, front.getCentreY()) == p.surface);
-    CHECK (image.getPixelAt (front.getX() + inset + 2, pillTop - 2) == p.surface);
+    // In front: the line along its foot, under its name, in the text colour; not out to the tab's ends, as its name isn't.
+    const auto foot = front.getBottom() - 1;
+    CHECK (isAbout (image.getPixelAt (front.getCentreX(), foot), p.text));
+    CHECK (image.getPixelAt (front.getX() + inset + 1, foot) == p.surface);
+    CHECK (image.getPixelAt (front.getCentreX(), foot - (int) TabTint::line - 1) == p.surface);
 
-    // Behind, untouched by the pointer: no pill.
+    // No pill: beside the name, the bar's own surface, in front and behind; behind, no line.
+    CHECK (image.getPixelAt (front.getX() + inset + 2, front.getCentreY()) == p.surface);
     CHECK (image.getPixelAt (behind.getX() + inset + 2, behind.getCentreY()) == p.surface);
+    CHECK (image.getPixelAt (behind.getCentreX(), behind.getBottom() - 1) == p.surface);
+
+    // Its name brighter than the names behind it.
+    const auto brightest = [&image, &p] (juce::Rectangle<int> tab)
+    {
+        auto most = 0.0f;
+
+        for (auto y = tab.getY(); y < tab.getBottom() - (int) TabTint::line - 1; ++y)
+            for (auto x = tab.getX(); x < tab.getRight(); ++x)
+                most = std::max (most, image.getPixelAt (x, y).getPerceivedBrightness() - p.surface.getPerceivedBrightness());
+
+        return most;
+    };
+
+    CHECK (brightest (front) > brightest (behind) + 0.05f);
 }
 
 TEST_CASE ("Menus, buttons and scroll bars as VS Code's: items 24 pixels tall in menus at least 160 wide, buttons clear but the main one")

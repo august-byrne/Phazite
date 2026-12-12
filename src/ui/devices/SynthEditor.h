@@ -8,7 +8,7 @@
 // the newest note, with the cutoff a dot to drag, and its Character, Clean or Driven, as two buttons; and the amp's
 // envelope; then the sub and noise over the unison, and how it plays. Last, its other envelopes and LFOs, each drawn with how
 // far the newest note has got, and the modulation matrix, in a list down the side; each knob a slot moves shows the range it
-// moves it over as a dashed ring. A dock narrower than them shows them in pages.
+// moves it over as a ring on its inner disc's rim. A dock narrower than them shows them in pages.
 #pragma once
 
 #include "DeviceEditorBase.h"
@@ -70,11 +70,12 @@ private:
     void chooseFile (int osc);
     void tick() override { refresh(); }
 
-    // Each knob a slot of the matrix can move: a dashed ring for the range the slots on it move it over, each by its amount
-    // (as the slots that move it can move it) over its source's range, and while a note plays a dot where the synth plays
-    // it, for what it shows (the cutoff, the oscillators' positions and warp amounts), the Cutoff's ring about the cutoff the
-    // note's key tracking and velocity make of it. Worked out again only when what it is worked out from moved.
+    // Each knob a slot of the matrix can move: a ring on its inner disc's rim for the range the slots on it move it over, each
+    // by its amount (as the slots that move it can move it) over its source's range, and while a note plays a dot where the
+    // synth plays it, for what it shows (the cutoff, the oscillators' positions and warp amounts), the Cutoff's ring about the
+    // cutoff the note's key tracking and velocity make of it. Worked out again only when what it is worked out from moved.
     void showOwnModulation();
+    void findRingKnobs(); // every knob marked as one that can show it, then each ring target's
 
     std::vector<ParameterHandle> slotParameters; // each slot's source, target and amount
     std::vector<Knob*> ringKnobs;                // each ring target's knob, or none

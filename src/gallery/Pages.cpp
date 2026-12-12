@@ -9,6 +9,7 @@
 #include "ui/components/SectionHeader.h"
 #include "ui/components/ToolRow.h"
 #include "ui/components/ViewTitle.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
@@ -668,6 +669,24 @@ namespace
                 },
                 true);
             addButtonRow ("Tick box", [] { return std::make_unique<juce::ToggleButton> ("Loop"); }, true);
+            addButtonRow (
+                "Radio, one of a list",
+                []
+                {
+                    auto button = std::make_unique<juce::ToggleButton> ("FL Studio");
+                    button->setRadioGroupId (2);
+                    return button;
+                },
+                true);
+            addButtonRow (
+                "Choice option, its chip (its group draws the frame)",
+                []
+                {
+                    auto button = std::make_unique<juce::TextButton> ("Clean");
+                    ui::setButtonRole (*button, ui::ButtonRole::choiceOption);
+                    return button;
+                },
+                true);
             addButtonRow ("Icon button", [] { return std::make_unique<ui::IconButton> ("Snap", ui::Icon::magnet); }, true);
             addButtonRow (
                 "Quiet icon button",

@@ -1371,6 +1371,7 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/UpdatePanel.h
     src/ui/shell/Welcome.cpp
     src/ui/shell/Welcome.h
+    src/ui/theme/ButtonRole.h
     src/ui/theme/DesignTokens.cpp
     src/ui/theme/DesignTokens.h
     src/ui/theme/Icons.cpp

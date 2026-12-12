@@ -35,16 +35,15 @@ namespace
     constexpr double lowestFrequency = 20.0, highestFrequency = 20000.0;
     constexpr double gainRange = 24.0; // the graph shows the bands' whole range, -24 to +24 dB
     constexpr double defaultSampleRate = 48000.0;
-    constexpr int bandsGroup = 1;              // the band buttons' radio group
+    constexpr int bandsGroup = 1;              // the band tabs' radio group
     constexpr int graphWidth = 400;            // as wide at any height
-    constexpr int bandRows = 2;                // of band buttons
     constexpr float shownGainStep = 0.01f;     // a dynamic band's gain as the curves show it: steps of this many decibels
     constexpr float dashes[] = { 4.0f, 3.0f }; // the side's and the right's curves, dashed
 
     const auto labelHeight = juce::roundToInt (TextSize::small) + Space::xs;
     const auto knobCell = compactKnobSize + Space::l;
 
-    // Beside the graph: the band buttons in two rows, the band's switch and shape, its slope and placement, then its knobs and
+    // Beside the graph: the band tabs in one row, the band's switch and shape, its slope and placement, then its knobs and
     // the output's, and under the output the Phase with the latency.
     int getControlsWidth()
     {
@@ -53,8 +52,8 @@ namespace
 
     int getControlsHeight()
     {
-        return bandRows * controlHeight + Space::xs + Space::s + 2 * controlHeight + Space::xs + Space::s + compactKnobSize
-               + 2 * labelHeight + Space::xs + controlHeight;
+        return controlHeight + Space::s + 2 * controlHeight + Space::xs + Space::s + compactKnobSize + 2 * labelHeight + Space::xs
+               + controlHeight;
     }
 
     const devices::ParameterInfo& getInfo (devices::DeviceParameter parameter)
@@ -756,6 +755,53 @@ private:
 };
 
 //==============================================================================
+// A band's tab: a page tab (paintTab()) that is the graph's numbered dot for the band, filled in its colour while the band is on
+// and a hollow ring while it is off, its number in the dot's ink; its line, in the band's colour, under the dot while its
+// controls show.
+class EqEditor::BandTab : public juce::Button
+{
+public:
+    explicit BandTab (int band)
+        : juce::Button (juce::String (band + 1)),
+          colour (getBandColour (band))
+    {
+    }
+
+    // Whether the band is on, as its dot shows.
+    void setBandOn (bool on)
+    {
+        if (std::exchange (bandOn, on) != on)
+            repaint();
+    }
+
+    bool isBandOn() const noexcept { return bandOn; }
+
+    void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
+    {
+        const TabLook look { .pillHeight = (float) getHeight(),
+                             .textSize = TextSize::small,
+                             .line = colour.getARGB(),
+                             .badge = colour.getARGB(),
+                             .hollow = ! bandOn };
+        paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), isMouseOver, isMouseDown, look);
+    }
+
+private:
+    const juce::Colour colour;
+    bool bandOn = true;
+};
+
+juce::Button& EqEditor::getBandTab (int band) const
+{
+    return *bandTabs[band];
+}
+
+bool EqEditor::isBandTabOn (int band) const
+{
+    return bandTabs[band]->isBandOn();
+}
+
+//==============================================================================
 EqEditor::EqEditor (const DeviceHandle& handle)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
       device (handle),
@@ -777,12 +823,11 @@ EqEditor::EqEditor (const DeviceHandle& handle)
 
     for (int band = 0; band < Eq::numBands; ++band)
     {
-        auto* button = bandButtons.add (new juce::TextButton (juce::String (band + 1)));
+        auto* button = bandTabs.add (new BandTab (band));
         button->setTitle (words::eqEditor::bands::name (band + 1));
         button->setTooltip (words::eqEditor::bands::showsControls (band + 1));
         button->setRadioGroupId (bandsGroup);
         button->setClickingTogglesState (true);
-        button->setColour (juce::TextButton::buttonOnColourId, getBandColour (band));
         button->onClick = [this, band] { selectBand (band); };
         addAndMakeVisible (button);
     }
@@ -939,7 +984,7 @@ juce::Label& EqEditor::addLabel (const juce::String& text)
 void EqEditor::selectBand (int band)
 {
     selectedBand = juce::jlimit (0, Eq::numBands - 1, band);
-    bandButtons[selectedBand]->setToggleState (true, juce::dontSendNotification);
+    bandTabs[selectedBand]->setToggleState (true, juce::dontSendNotification);
 
     const auto handleOf = [this] (Eq::Field field) { return getParameterOf (device, indexOf (selectedBand, field)); };
 
@@ -1033,7 +1078,7 @@ void EqEditor::refresh()
     }
 
     for (int band = 0; band < Eq::numBands; ++band)
-        bandButtons[band]->setAlpha (devices::isOn (values, indexOf (band, Eq::on)) ? 1.0f : GraphTint::partOff);
+        bandTabs[band]->setBandOn (devices::isOn (values, indexOf (band, Eq::on)));
 
     // What each knob is set to, under its name (none for a knob that doesn't apply).
     Knob* const knobs[] = { &frequencyKnob, &gainKnob, &qKnob, &dynamicKnob, &thresholdKnob, &outputKnob };
@@ -1095,23 +1140,13 @@ void EqEditor::resized()
     graph->setBounds (area.removeFromLeft (area.getWidth() - getControlsWidth() - Space::m));
     area.removeFromLeft (Space::m);
 
-    // The band buttons, in two rows.
-    const auto perRow = Eq::numBands / bandRows;
+    // The band tabs, in one row, in the bands' order as the graph's dots are numbered: sharing the row, the last taking what is
+    // left.
+    auto tabRow = area.removeFromTop (controlHeight);
+    const auto tabWidth = tabRow.getWidth() / Eq::numBands;
 
-    for (int row = 0; row < bandRows; ++row)
-    {
-        auto buttons = area.removeFromTop (controlHeight);
-        const auto buttonWidth = (buttons.getWidth() - (perRow - 1) * Space::xs) / perRow;
-
-        for (int i = 0; i < perRow; ++i)
-        {
-            bandButtons[row * perRow + i]->setBounds (buttons.removeFromLeft (buttonWidth));
-            buttons.removeFromLeft (Space::xs);
-        }
-
-        if (row + 1 < bandRows)
-            area.removeFromTop (Space::xs);
-    }
+    for (int band = 0; band < Eq::numBands; ++band)
+        bandTabs[band]->setBounds (band + 1 < Eq::numBands ? tabRow.removeFromLeft (tabWidth) : tabRow);
 
     area.removeFromTop (Space::s);
 

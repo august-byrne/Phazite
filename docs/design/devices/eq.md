@@ -234,15 +234,16 @@ the dot's reach, can be taken), and a mark across the line where the band's gain
 curves are drawn with the gains as they play now, so a de-esser's dip is seen to open and close; the graph repaints
 when a mark moves by a hundredth of a decibel or more.
 
-Beside the graph are eight numbered buttons that select a band, and the selected band's controls: its On switch, its type
-(titled Band Shape), its slope and its Placement, and knobs for Frequency, Gain, Q, Dynamic and Threshold, with the EQ's
-Output knob. Under the Output, the Phase is two buttons, Minimum and Linear, with the latency in milliseconds beside them
-while the EQ plays Linear ("85 ms"), as the EQ reports it. The Threshold is faint while the Dynamic is 0, and both are off
-for a cut or a notch. These work from the keyboard and have screen-reader names. Mix is the knob on the device's row in the
-Devices view. The curves are what is heard, the Mix among them: with H a way's response (its bands' in their order, and
-the Output) and m the Mix, |(1 - m) + m H| in Minimum, where each band turns the phase, and (1 - m) + m |H| in Linear,
-whose kernels turn none, so that under 100 % a cut is filled in by what came in; the selected band's own curve is the band
-alone. The analyzer is the same in both phases.
+Beside the graph is a row of eight band tabs, each its band's number on the dot the graph draws for it (filled while the
+band is on, a ring while it is off, the selected band's with a line in its colour under it), and the selected band's
+controls: its On switch, its type (titled Band Shape), its slope and its Placement, and knobs for Frequency, Gain, Q,
+Dynamic and Threshold, with the EQ's Output knob. Under the Output, the Phase is two buttons, Minimum and Linear, with
+the latency in milliseconds beside them while the EQ plays Linear ("85 ms"), as the EQ reports it. The Threshold is
+faint while the Dynamic is 0, and both are off for a cut or a notch. These work from the keyboard and have screen-reader
+names. Mix is the knob on the device's row in the Devices view. The curves are what is heard, the Mix among them: with H
+a way's response (its bands' in their order, and the Output) and m the Mix, |(1 - m) + m H| in Minimum, where each band
+turns the phase, and (1 - m) + m |H| in Linear, whose kernels turn none, so that under 100 % a cut is filled in by what
+came in; the selected band's own curve is the band alone. The analyzer is the same in both phases.
 
 The EQ's editor is the one device editor not built on the shared frame (`DeviceEditorBase`): its graph narrows and
 shrinks to fit the dock, and it never wraps or turns into pages.

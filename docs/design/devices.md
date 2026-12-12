@@ -186,7 +186,7 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   and Enter or Space chooses a tab or opens the menu;
 - a tab or a page chosen stays chosen;
 - a device with modes (the Compressor's Compress, Duck and Transient, Motion's Chorus, Flanger and Phaser, Time's Half Speed, Stutter and Tape Stop) has its
-  modes as tabs along its top, each a page of parts, and keeps its size from mode to mode.
+  modes as a choice along its top, each a page of parts, and keeps its size from mode to mode.
 
 ### What the editors share
 
@@ -290,11 +290,16 @@ the editor's, or a redesign waiting in the backlog.
 2. **The picture first:** at the left, or at the top where parts stack, with beside it only the knobs for what it draws.
 3. **The output last:** its level, then its mix where the editor has one (the device's Mix is its line's, above), at
    the bottom right: the last controls of the last part, Mix last.
-4. **A modulated value is shown dashed, never in another colour:** a knob's ring for Phazite's modulators, and on the
-   Synth for its own slots, in the knob's own ink.
+4. **A modulated value is shown by a ring in the modulation colour, never by another colour on the knob:** Phazite's
+   modulators' ring outermost, past the value's arc, and the Synth's own slots' solid on the inner disc's rim, so that
+   where a ring is says whose it is; a compact knob (under 32 px: the matrix's Amount knobs) has room for one ring,
+   which both share. Only the knobs of a device that has its own modulation (the Synth) keep the inner lane, every
+   knob of it, marked once by its editor whether a slot moves it or not, so that a knob looks the same when a route is
+   added and a page's pointers are all one length; every other device's knobs have none, and their pointers reach
+   nearer the rim.
 5. **A part that can be off has its switch in its title, or its tab, and nowhere else** (`DeviceLayout::Part::titleSwitch`).
 6. **A choice of two or three is buttons** (`ChoiceButtons`), **more is a list**; a mode that changes the whole page
-   is tabs along the top (`DeviceEditorBase::setModes()`).
+   is a choice along the top (`DeviceEditorBase::setModes()`).
 
 Each device's page says what its own editor shows and what can be dragged there.
 

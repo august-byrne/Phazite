@@ -437,16 +437,19 @@ over Voice; Unison and Modulation.
   quiet sound with the word "Driven" in its readout. A dot sits at the cutoff, as high as the resonance: dragging it sets
   both, as one undo step. The Character's two buttons, Clean and Driven, follow the Drive.
 - **The matrix on the knobs.** Each knob a slot can move (the oscillators' Position, Warp Amount, Pitch and Level, the
-  sub's and the noise's levels, Cutoff, Resonance, Level, Unison Detune, and the slots' own amounts; Pitch
-  moves both oscillators' Pitch knobs; Pan has no knob) shows a dashed ring, in the modulation colour of a modulator's
-  ring, just inside where a track's modulators draw their solid one, so that both read, over the range the slots on it
-  move it: the sum of the slots, each by its amount over its source's range (the envelopes, velocity, the mod wheel and
-  Random from 0 to 1, the LFOs and Drift from -1 to 1, the note across the keys), a slot's amount itself as far as the
-  slots on it can move it (held within -100 % to 100 %, as the synth holds it). While a note plays, a dot shows where the
-  newest note plays the Cutoff, each oscillator's Position and Warp Amount, which the synth shows; the other targets have
-  the ring alone. The Cutoff's ring is then about the cutoff the newest note's key tracking and velocity make of the
-  knob's, which hold still for the note (the synth shows it beside the cutoff it plays), so that the dot sits in it at any
-  key: what is heard. It works the rings out again only when a slot, a knob it reads or what the synth shows moved.
+  sub's and the noise's levels, Cutoff, Resonance, Level, Unison Detune, and the slots' own amounts; Pitch moves both
+  oscillators' Pitch knobs; Pan has no knob) shows a ring on its inner disc's rim, in the modulation colour, inside its
+  value's arc, where a track's modulators draw theirs outside it, so that where it is says whose it is, over the range
+  the slots on it move it: the sum of the slots, each by its amount over its source's range (the envelopes, velocity,
+  the mod wheel and Random from 0 to 1, the LFOs and Drift from -1 to 1, the note across the keys), a slot's amount
+  itself as far as the slots on it can move it (held within -100 % to 100 %, as the synth holds it). While a note plays,
+  a dot shows where the newest note plays the Cutoff, each oscillator's Position and Warp Amount, which the synth shows;
+  the other targets have the ring alone. The Cutoff's ring is then about the cutoff the newest note's key tracking and
+  velocity make of the knob's, which hold still for the note (the synth shows it beside the cutoff it plays), so that
+  the dot sits in it at any key: what is heard. It works the rings out again only when a slot, a knob it reads or what
+  the synth shows moved. The knobs of a device that has its own modulation (the Synth) keep the inner lane, every
+  knob of it, whether a slot moves it or not, so that a knob looks the same when a route is added and a page's
+  pointers are all one length; every other device's knobs have none, and their pointers reach nearer the rim.
 - **Amp, Envelope 2 and Envelope 3** draw their envelopes with a line at the newest note's level. The peak drags
   sideways for the attack, the corner where the decay ends sideways for the decay and up or down for the sustain, the end
   sideways for the release. A hollow handle in the middle of each stage that rises or falls drags up or down to bend it.
@@ -476,7 +479,7 @@ over Voice; Unison and Modulation.
 - Clean, the filter is linear and Filter Drive, before it, gives back the gain it adds, so a loud voice driven hard comes
   out quieter. Driven is one character, the Filter device's state-variable loop, for four of the nine types: there is no
   ladder or diode model, and the FM synth and the Sampler have only Clean.
-- The matrix's dashed rings show the range its slots move a knob over from the sources' whole ranges, not where a
+- The matrix's rings show the range its slots move a knob over from the sources' whole ranges, not where a
   note's envelope or LFO is (the Cutoff's about the playing note's key tracking and velocity); a dot where the value is
   now only for the Cutoff, the oscillators' Positions and their Warp Amounts.
 - No effects of its own: Phazite's devices follow it.

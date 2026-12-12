@@ -160,7 +160,7 @@ feedback to detune the notches, and it can't run away.
 
 ## Its editor
 
-The three modes are tabs along the top, each with a tooltip that says what it is; a click on one sets the Mode as one
+The three modes are a choice along the top, each with a tooltip that says what it is; a click on one sets the Mode as one
 undo step and shows its page, and a Mode set elsewhere (an undo, automation) shows its page as the editor refreshes.
 The editor keeps its size from mode to mode. The LFO's part and the Stereo and Bass part are the same controls on
 every page.

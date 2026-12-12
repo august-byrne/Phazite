@@ -661,6 +661,7 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
     const std::vector<DeviceLayout::Part> rest (modulation.begin() + 1, modulation.end() - 1);
     setParts ({ { oscillatorParts[0] }, { oscillatorParts[1] }, { filterPart }, { amp }, { subAndNoise, voice }, { unison }, rest }, { 6 });
     getLayout().setColumnName (6, words::synthEditor::texts::modulation);
+    findRingKnobs();
     refresh();
 }
 
@@ -867,7 +868,28 @@ namespace
 
         return value;
     }
+
+    // Every knob in a component and what it holds, marked as able to show the device's own modulation.
+    void markOwnModulationKnobs (juce::Component& component)
+    {
+        if (auto* knob = dynamic_cast<Knob*> (&component))
+            knob->setCanShowOwnModulation (true);
+
+        for (auto* child : component.getChildren())
+            markOwnModulationKnobs (*child);
+    }
 } // namespace
+
+void SynthEditor::findRingKnobs()
+{
+    // Once, as the editor is made: every knob it built, the matrix's Amount knobs among them, marked as able to show the
+    // device's own modulation, so that each keeps a place for that ring whether a slot moves it or not, and a page's knobs
+    // all have pointers of one length (the lane is the device's, not the knob's); then each knob a slot can move.
+    markOwnModulationKnobs (*this);
+
+    for (const auto& each : ringTargets)
+        ringKnobs.push_back (dynamic_cast<Knob*> (findControl (each.parameter)));
+}
 
 void SynthEditor::showOwnModulation()
 {
@@ -878,11 +900,8 @@ void SynthEditor::showOwnModulation()
 
     // What the rings are worked out from: the slots, the knobs' values, and what the synth shows of the newest note. Nothing
     // moved since the last tick: nothing to do.
-    if (ringKnobs.empty())
+    if (slotParameters.empty())
     {
-        for (const auto& each : ringTargets)
-            ringKnobs.push_back (dynamic_cast<Knob*> (findControl (each.parameter)));
-
         for (int slot = 0; slot < Synth::numModSlots; ++slot)
             for (const auto field : { Synth::modSource, Synth::modTarget, Synth::modAmount })
                 slotParameters.push_back (getParameterOf (device, Synth::getModParameter (slot, field)));

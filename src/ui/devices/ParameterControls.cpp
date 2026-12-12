@@ -4,6 +4,7 @@
 #include "devices/core/Values.h"
 #include "model/base/Utf8.h"
 #include "ui/components/WheelBurst.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -536,22 +537,11 @@ ChoiceButtons::ChoiceButtons (const DeviceHandle& device, devices::DeviceParamet
         const auto shown = juce::isPositiveAndBelow (i, (int) shownTexts.size()) ? shownTexts[(size_t) i] : choice;
         auto& button = *buttons.add (std::make_unique<juce::TextButton> (shown));
         button.setTitle (words::parameterControls::choiceTitle (toString (info->name), choice));
+        setButtonRole (button, ButtonRole::choiceOption); // in the one frame paint() draws round them all
 
         if (juce::isPositiveAndBelow (i, (int) tooltips.size()))
             button.setTooltip (tooltips[(size_t) i]);
 
-        // Joined to the buttons beside it: in rows of two, to the other in its row.
-        if (direction == Direction::twoAcross)
-        {
-            const auto first = i % 2 == 0;
-            button.setConnectedEdges (first ? (i + 1 < count ? juce::Button::ConnectedOnRight : 0) : juce::Button::ConnectedOnLeft);
-        }
-        else
-        {
-            const auto before = direction == Direction::across ? juce::Button::ConnectedOnLeft : juce::Button::ConnectedOnTop;
-            const auto after = direction == Direction::across ? juce::Button::ConnectedOnRight : juce::Button::ConnectedOnBottom;
-            button.setConnectedEdges ((i > 0 ? before : 0) | (i + 1 < count ? after : 0));
-        }
         button.onClick = [this, i]
         {
             pickOption (parameter, menuClicks, i);
@@ -590,6 +580,11 @@ void ChoiceButtons::refresh()
 
     for (int i = 0; i < buttons.size(); ++i)
         buttons[i]->setToggleState (i == chosen, juce::dontSendNotification);
+}
+
+void ChoiceButtons::paint (juce::Graphics& g)
+{
+    paintChoiceFrame (g, getPalette (*this), getChoiceFrame (*this).toFloat(), isEnabled() ? 1.0f : 0.5f);
 }
 
 void ChoiceButtons::resized()
@@ -641,28 +636,34 @@ void ChoiceButtons::resized()
 //==============================================================================
 namespace
 {
-    // A tab, a pill as a tab bar's are (paintTab()), without their inset: a pill behind the one in front and under the pointer,
-    // its name brighter.
-    class TabPill : public juce::Button
+    // One of a device's modes along its editor's top, as wide as its name in body text: an option of a choice, on its chip
+    // while it is the one in effect (paintChoiceOption()), in the frame ChoiceTabs paints round them all.
+    class ModeOption : public juce::Button
     {
     public:
-        explicit TabPill (const juce::String& name)
+        explicit ModeOption (const juce::String& name)
             : juce::Button (name)
         {
         }
 
+        static juce::Font getFont() { return juce::Font (juce::FontOptions (TextSize::body)); }
+
         int getIdealWidth() const
         {
-            return juce::roundToInt (juce::GlyphArrangement::getStringWidth (look.getFont(), getButtonText())) + 2 * TabTint::textInset;
+            return juce::roundToInt (juce::GlyphArrangement::getStringWidth (getFont(), getButtonText())) + 2 * TabTint::textInset;
         }
 
         void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
         {
-            paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), isMouseOver, isMouseDown, look);
+            const auto& p = getPalette (*this);
+            const auto alpha = isEnabled() ? 1.0f : 0.5f;
+            const auto chip = getChoiceChip (p);
+            paintChoiceOption (g, p, getLocalBounds().toFloat(), chip, getToggleState(), isMouseOver, isMouseDown, isDrawnFocused (*this),
+                               alpha);
+            g.setColour ((getToggleState() ? chip.ink : p.text).withMultipliedAlpha (alpha));
+            g.setFont (getFont());
+            g.drawText (getButtonText(), getLocalBounds(), juce::Justification::centred, false);
         }
-
-    private:
-        static constexpr TabLook look { .pillHeight = TabTint::pillHeight, .textSize = TextSize::body };
     };
 } // namespace
 
@@ -680,7 +681,7 @@ ChoiceTabs::ChoiceTabs (const DeviceHandle& device, devices::DeviceParameter cho
     for (int i = 0; i < (int) info->choices.size(); ++i)
     {
         const auto choice = toString (info->choices[(size_t) i]);
-        auto& tab = *tabs.add (std::make_unique<TabPill> (choice));
+        auto& tab = *tabs.add (std::make_unique<ModeOption> (choice));
         tab.setTitle (words::parameterControls::choiceTitle (toString (info->name), choice));
 
         if (juce::isPositiveAndBelow (i, (int) tooltips.size()))
@@ -715,15 +716,17 @@ void ChoiceTabs::refresh()
         onChange (chosen);
 }
 
+void ChoiceTabs::paint (juce::Graphics& g)
+{
+    paintChoiceFrame (g, getPalette (*this), getChoiceFrame (*this).toFloat(), isEnabled() ? 1.0f : 0.5f);
+}
+
 void ChoiceTabs::resized()
 {
-    // Each as wide as its name wants, from the left, in a row.
+    // Each as wide as its name wants, from the left, side by side in one frame.
     auto area = getLocalBounds();
 
     for (auto* tab : tabs)
-    {
-        tab->setBounds (area.removeFromLeft (std::min (static_cast<TabPill*> (tab)->getIdealWidth(), area.getWidth())));
-        area.removeFromLeft (Space::xs);
-    }
+        tab->setBounds (area.removeFromLeft (std::min (static_cast<ModeOption*> (tab)->getIdealWidth(), area.getWidth())));
 }
 } // namespace phazite::ui

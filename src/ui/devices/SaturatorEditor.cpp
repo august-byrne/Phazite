@@ -275,7 +275,8 @@ private:
 };
 
 //==============================================================================
-// One button for each shape, drawn with its curve: the shape chosen lit.
+// The shape, a choice: an option for each, drawn with its curve, side by side in one frame, the shape chosen on its chip in the
+// device's colour (paintChoiceFrame(), paintChoiceOption()).
 class SaturatorEditor::ShapeButtons : public juce::Component,
                                       private DisplayTicker::Display
 {
@@ -313,19 +314,22 @@ public:
         for (auto* button : buttons)
             widest = std::max (widest, juce::GlyphArrangement::getStringWidth (ShapeButton::getNameFont(), button->getName()));
 
-        return buttons.size() * ((int) std::ceil (widest + 2.0f * ShapeButton::labelInset) + 2 * buttonGap);
+        return buttons.size() * (int) std::ceil (widest + 2.0f * (ShapeButton::labelInset + ChoiceTint::chipInset));
     }
 
     // Where a button draws its name, in its own coordinates.
     juce::Rectangle<float> getNameArea (int index) const { return buttons[index]->getNameArea(); }
 
+    void paint (juce::Graphics& g) override { paintChoiceFrame (g, getPalette (*this), getChoiceFrame (*this).toFloat()); }
+
     void resized() override
     {
+        // Side by side, with no gaps, the last taking what is left.
         auto area = getLocalBounds();
         const auto width = area.getWidth() / std::max (1, buttons.size());
 
         for (auto* button : buttons)
-            button->setBounds (area.removeFromLeft (width).reduced (buttonGap, 0));
+            button->setBounds (button == buttons.getLast() ? area : area.removeFromLeft (width));
     }
 
     void tick() override
@@ -353,7 +357,7 @@ private:
 
         juce::Rectangle<float> getNameArea() const
         {
-            return getLocalBounds().toFloat().reduced (labelInset).removeFromBottom (TextSize::small);
+            return getLocalBounds().toFloat().reduced (labelInset + ChoiceTint::chipInset).removeFromBottom (TextSize::small);
         }
 
         // The shape's name and how it sounds.
@@ -382,19 +386,14 @@ private:
 
         void paintButton (juce::Graphics& g, bool highlighted, bool down) override
         {
+            // Its chip as today's chosen shape: washed and edged in the device's colour, its curve in it.
             const auto& p = getPalette (*this);
             const auto tint = getDeviceTint (*this);
             const auto area = getLocalBounds().toFloat();
-            g.setColour (getToggleState() ? tint.withAlpha (GraphTint::partCurve) : p.surfaceRaised.brighter (highlighted ? 0.1f : 0.0f));
-            g.fillRoundedRectangle (area, cornerRadius);
+            paintChoiceOption (g, p, area, ChoiceChip { tint.withAlpha (GraphTint::partCurve), tint, tint }, getToggleState(), highlighted,
+                               down, isDrawnFocused (*this));
 
-            if (getToggleState() || down)
-            {
-                g.setColour (tint);
-                g.drawRoundedRectangle (area.reduced (0.5f), cornerRadius, 1.0f);
-            }
-
-            auto inner = area.reduced (labelInset);
+            auto inner = area.reduced (labelInset + ChoiceTint::chipInset);
             const auto label = inner.removeFromBottom (TextSize::small); // getNameArea()
             g.setColour (getToggleState() ? tint : p.textMuted);
             // Driven as far as shows its bend, Crush as far as shows its steps.
@@ -403,18 +402,10 @@ private:
             g.setColour (p.text);
             g.setFont (getNameFont());
             g.drawText (getName(), label, juce::Justification::centred, false);
-
-            if (hasKeyboardFocus (false))
-            {
-                g.setColour (p.accent);
-                g.drawRoundedRectangle (area.reduced (1.0f), cornerRadius, 1.5f);
-            }
         }
 
         const Saturator::Shape curve;
     };
-
-    static constexpr int buttonGap = 1; // either side of each button
 
     ParameterHandle shape;
     juce::OwnedArray<ShapeButton> buttons;

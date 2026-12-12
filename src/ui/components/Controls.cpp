@@ -530,8 +530,21 @@ void Knob::setModulation (std::optional<ModulationRange> newModulation)
     }
 }
 
+void Knob::setCanShowOwnModulation (bool canShow)
+{
+    setOwnModulationLane (*this, canShow);
+}
+
+bool Knob::canShowOwnModulation() const
+{
+    return hasOwnModulationLane (*this);
+}
+
 void Knob::setOwnModulation (std::optional<ModulationRange> newModulation)
 {
+    // Only on a knob its editor marked as able to show it, whose lanes keep a place for it.
+    jassert (! newModulation.has_value() || canShowOwnModulation());
+
     if (! isSameRing (ownModulation, newModulation))
     {
         ownModulation = newModulation;
@@ -541,10 +554,10 @@ void Knob::setOwnModulation (std::optional<ModulationRange> newModulation)
 
 bool Knob::isOnRing (juce::Point<float> position) const
 {
-    // The knob's outer edge, as ui::LookAndFeel draws it (drawRotarySlider()), and the ring just outside it.
-    const auto bounds = getLocalBounds().toFloat().reduced (2.0f);
-    const auto radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) / 2.0f;
-    return position.getDistanceFrom (bounds.getCentre()) >= radius - ModulationRing::grabWidth;
+    // The ring's lane, as the knob's lanes put it (getKnobLanes()): from the middle of the gap between it and the value's arc
+    // outward, so that a press on the arc turns the knob and one on the ring drags the ring.
+    const auto lanes = getKnobLanes (getLocalBounds().toFloat(), canShowOwnModulation());
+    return position.getDistanceFrom (lanes.centre) >= lanes.ringFrom;
 }
 
 void Knob::paint (juce::Graphics& g)
@@ -555,64 +568,55 @@ void Knob::paint (juce::Graphics& g)
         return;
 
     const auto& p = getPalette (*this);
-    const auto bounds = getLocalBounds().toFloat().reduced (2.0f);
-    const auto radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) / 2.0f + ModulationRing::offset;
-    const auto centre = bounds.getCentre();
+    const auto lanes = getKnobLanes (getLocalBounds().toFloat(), canShowOwnModulation());
+    const auto radius = lanes.ring;
+    const auto centre = lanes.centre;
     const auto rotary = getRotaryParameters();
     const auto angleOf = [&rotary] (float proportion)
     { return rotary.startAngleRadians + juce::jlimit (0.0f, 1.0f, proportion) * (rotary.endAngleRadians - rotary.startAngleRadians); };
 
-    // While a modulator is dragged that could modulate it: a faint ring all the way round; under the pointer, a full one over
-    // a wash.
+    // While a modulator is dragged that could modulate it: a faint ring all the way round; under the pointer, a full one, and
+    // a wash on the inner disc, which leaves the value's arc its own colour.
     if (dropping || target)
     {
-        const auto circle = juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (centre);
-
         if (dropping)
         {
             g.setColour (p.modulation.withAlpha (ModulationRing::dropWash));
-            g.fillEllipse (circle);
+            g.fillEllipse (juce::Rectangle<float> (lanes.disc * 2.0f, lanes.disc * 2.0f).withCentre (centre));
         }
 
         g.setColour (p.modulation.withMultipliedAlpha (dropping ? 1.0f : ModulationRing::targetAlpha));
-        g.drawEllipse (circle, dropping ? ModulationRing::dropWidth : ModulationRing::width);
+        g.drawEllipse (juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (centre),
+                       dropping ? ModulationRing::dropWidth : ModulationRing::width);
     }
 
-    g.setColour (p.modulation);
-
-    // Its modulators switched off: faint, where they would move it, with no dot.
-    if (modulation.has_value())
+    // An arc of the modulation colour over a range at a radius, and while on a dot where the value is now.
+    const auto drawRange = [&] (const ModulationRange& range, float at)
     {
-        if (! modulation->isOn)
-            g.setColour (p.modulation.withMultipliedAlpha (ModulationRing::offAlpha));
-
         juce::Path arc;
-        arc.addCentredArc (centre.x, centre.y, radius, radius, 0.0f, angleOf (modulation->low), angleOf (modulation->high), true);
+        arc.addCentredArc (centre.x, centre.y, at, at, 0.0f, angleOf (range.low), angleOf (range.high), true);
         g.strokePath (arc, juce::PathStrokeType (ModulationRing::width, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        if (modulation->isOn)
+        if (range.isOn)
         {
-            const auto now = centre.getPointOnCircumference (radius, angleOf (modulation->now));
+            const auto now = centre.getPointOnCircumference (at, angleOf (range.now));
             g.fillEllipse (juce::Rectangle<float> (ModulationRing::dotSize, ModulationRing::dotSize).withCentre (now));
         }
-    }
+    };
 
-    // The device's own modulation: the same ring, dashed, just inside the solid one, so that both read.
+    // The device's own modulation, on the inner disc's rim: the same arc, solid (where it is says whose it is; dashes are the
+    // mark of an empty slot). A compact knob draws it in the ring's lane, first, under its modulators'.
     if (ownModulation.has_value())
     {
         g.setColour (p.modulation);
-        const auto inside = radius - ModulationRing::ownInset;
-        juce::Path arc, dashed;
-        arc.addCentredArc (centre.x, centre.y, inside, inside, 0.0f, angleOf (ownModulation->low), angleOf (ownModulation->high), true);
-        const float dashes[] = { ModulationRing::dash, ModulationRing::dashGap };
-        juce::PathStrokeType (ModulationRing::width).createDashedStroke (dashed, arc, dashes, 2);
-        g.fillPath (dashed);
+        drawRange (*ownModulation, lanes.own);
+    }
 
-        if (ownModulation->isOn)
-        {
-            const auto now = centre.getPointOnCircumference (inside, angleOf (ownModulation->now));
-            g.fillEllipse (juce::Rectangle<float> (ModulationRing::dotSize, ModulationRing::dotSize).withCentre (now));
-        }
+    // Its modulators', outermost; switched off: faint, where they would move it, with no dot.
+    if (modulation.has_value())
+    {
+        g.setColour (p.modulation.withMultipliedAlpha (modulation->isOn ? 1.0f : ModulationRing::offAlpha));
+        drawRange (*modulation, radius);
     }
 }
 

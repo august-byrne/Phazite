@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LookAndFeel.h"
+#include "ButtonRole.h"
 #include "Icons.h"
 #include "Popups.h"
 
@@ -76,8 +77,11 @@ namespace
         return layout;
     }
 
-    // A juce::TabbedButtonBar's tabs: pills inset from their ends, in body text.
-    constexpr TabLook barTab { .pillHeight = TabTint::pillHeight, .pillInset = TabTint::pillInset, .textSize = TextSize::body };
+    // A view tab, a view area's or a juce::TabbedButtonBar's: in body text, Medium, its veil inset from its ends.
+    constexpr TabLook barTab { .pillHeight = TabTint::pillHeight,
+                               .pillInset = TabTint::pillInset,
+                               .textSize = TextSize::body,
+                               .medium = true };
 } // namespace
 
 LookAndFeel::LookAndFeel()
@@ -185,12 +189,12 @@ juce::Typeface::Ptr LookAndFeel::getTypefaceForFont (const juce::Font& font)
 void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos, float startAngle,
                                     float endAngle, juce::Slider& slider)
 {
+    // In its lanes, which its rings share (ui::Knob::paint()): no body, its track and value arcs, its pointer on the inner disc.
     const auto& p = palette;
-    const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (2.0f);
-    const auto radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) / 2.0f;
-    const auto centre = bounds.getCentre();
-    const auto lineWidth = juce::jmax (2.0f, radius * 0.16f);
-    const auto arcRadius = radius - lineWidth;
+    const auto lanes = getKnobLanes (juce::Rectangle<int> (x, y, width, height).toFloat(), hasOwnModulationLane (slider));
+    const auto centre = lanes.centre;
+    const auto lineWidth = lanes.line;
+    const auto arcRadius = lanes.arc;
     const auto angle = startAngle + sliderPos * (endAngle - startAngle);
 
     const auto strokeArc = [&] (float from, float to, juce::Colour colour)
@@ -215,15 +219,72 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
     }
 
     g.setColour (slider.isEnabled() ? p.text : p.textMuted);
-    g.drawLine (juce::Line<float> (centre.getPointOnCircumference (arcRadius * 0.3f, angle),
-                                   centre.getPointOnCircumference (arcRadius * 0.85f, angle)),
-                lineWidth);
+    g.drawLine (juce::Line<float> (centre.getPointOnCircumference (lanes.pointerFrom, angle),
+                                   centre.getPointOnCircumference (lanes.pointerTo, angle)),
+                lanes.pointerWidth);
 
+    // The keyboard's focus lights the groove between the inner disc and the arcs: outside them is the modulation's lane.
     if (isDrawnFocused (slider))
     {
+        const auto focusRadius = lanes.getFocusRadius();
         g.setColour (p.focus);
-        g.drawEllipse (bounds.withSizeKeepingCentre (radius * 2.0f, radius * 2.0f).reduced (0.75f), 1.5f);
+        g.drawEllipse (juce::Rectangle<float> (2.0f * focusRadius, 2.0f * focusRadius).withCentre (centre), lanes.getFocusWidth());
     }
+}
+
+KnobLanes getKnobLanes (juce::Rectangle<float> bounds, bool canShowOwnModulation)
+{
+    // From the outside in: the ring's dot reaches the bounds; a clear gap; the arcs; the groove; the inner disc, the device's
+    // own modulation on its rim where the knob can show it, and the pointer inside that. A compact knob has room for one ring
+    // that reads: the device's own modulation shares the ring's lane, its groove is the focus line and its pointer runs from
+    // the centre.
+    KnobLanes lanes;
+    lanes.centre = bounds.getCentre();
+    const auto size = std::min (bounds.getWidth(), bounds.getHeight());
+    lanes.compact = size < KnobLane::compactBelow;
+    const auto radius = std::max (0.0f, size / 2.0f - KnobLane::inset);
+    lanes.line = std::max (KnobLane::lineLeast, radius * KnobLane::lineShare);
+    lanes.ring = radius + KnobLane::inset - ModulationRing::dotSize / 2.0f;
+    const auto ringInside = lanes.ring - std::max (ModulationRing::dotSize, ModulationRing::dropWidth) / 2.0f;
+    const auto gap = std::max (KnobLane::gapLeast, radius * KnobLane::gapShare);
+    lanes.ringFrom = ringInside - gap / 2.0f;
+    lanes.arc = ringInside - gap - lanes.line / 2.0f;
+    lanes.pointerWidth = std::max (KnobLane::pointerThinnest, lanes.line * KnobLane::pointerShare);
+
+    if (lanes.compact)
+    {
+        lanes.disc = std::max (0.0f, lanes.arc - lanes.line / 2.0f - KnobLane::compactGroove);
+        lanes.own = lanes.ring;
+        lanes.pointerFrom = 0.0f;
+        lanes.pointerTo = std::max (0.0f, lanes.disc - KnobLane::pointerRimShort);
+        return lanes;
+    }
+
+    lanes.disc = std::max (0.0f, lanes.arc - lanes.line * KnobLane::groove);
+    lanes.pointerFrom = lanes.disc * KnobLane::pointerFrom;
+
+    // A knob that can't show the device's own modulation has nothing inside its disc but the pointer, which reaches nearer the
+    // rim. Were it given some all the same, it would share the ring's lane, as a compact knob's does.
+    if (! canShowOwnModulation)
+    {
+        lanes.own = lanes.ring;
+        lanes.pointerTo = std::max (lanes.pointerFrom, lanes.disc - KnobLane::pointerRimShort);
+        return lanes;
+    }
+
+    lanes.ownLane = true;
+    lanes.own = std::max (0.0f, lanes.disc - ModulationRing::dotSize / 2.0f);
+    // Never into the device's own modulation's arc, shown or not, so that a knob looks the same when a route is added.
+    lanes.pointerTo = std::min (std::max (lanes.disc * KnobLane::pointerLeast, lanes.disc - KnobLane::pointerShort),
+                                lanes.own - ModulationRing::width / 2.0f - KnobLane::pointerClear);
+    return lanes;
+}
+
+float KnobLanes::getFocusWidth() const noexcept
+{
+    // Half the groove, so that a quarter of it stays clear on either side: the focus touches neither the disc nor the arcs. A
+    // compact knob's groove is the focus line's width alone, which it fills.
+    return std::max (1.0f, (arc - line / 2.0f - disc) / 2.0f);
 }
 
 void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos, float minSliderPos,
@@ -317,6 +378,24 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
     const bool clear = backgroundColour.isTransparent(); // a button that isn't the main one, nor on, as VS Code's secondary ones
     const auto enabledAlpha = button.isEnabled() ? 1.0f : 0.5f;
 
+    // A tab, a page's: its line in its own colour where it has one (a band's).
+    if (const auto role = getButtonRole (button); role == ButtonRole::tab)
+    {
+        TabLook look { .pillHeight = bounds.getHeight(), .textSize = TextSize::small, .ellipsis = true };
+
+        if (const auto own = button.findColour (juce::TextButton::buttonOnColourId).withAlpha (1.0f); own != p.accent)
+            look.line = own.getARGB();
+
+        paintTab (g, button, bounds, button.getToggleState(), button.isEnabled() && isHighlighted, button.isEnabled() && isDown, look);
+        return;
+    }
+    else if (role == ButtonRole::choiceOption) // one option of a choice, in the frame its group paints
+    {
+        paintChoiceOption (g, p, bounds, getChoiceChip (p), button.getToggleState(), button.isEnabled() && isHighlighted,
+                           button.isEnabled() && isDown, focused, enabledAlpha);
+        return;
+    }
+
     // While it has the keyboard focus, its outline in the focus colour at its edge, and its fill inside it, as VS Code draws its
     // focus outline outside the button.
     const auto fillArea = focused ? bounds.reduced (ButtonTint::focusGap) : bounds;
@@ -384,10 +463,17 @@ juce::Font LookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
 
 void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool)
 {
+    const auto role = getButtonRole (button);
+
+    if (role == ButtonRole::tab) // paintTab() drew its name
+        return;
+
     const auto font = getTextButtonFont (button, button.getHeight());
-    const auto ink = isDrawnAsSwitch (button) ? palette.switchedOnInk
-                                              : button.findColour (button.getToggleState() ? juce::TextButton::textColourOnId
-                                                                                           : juce::TextButton::textColourOffId);
+    const auto ink = role == ButtonRole::choiceOption
+                         ? (button.getToggleState() ? getChoiceChip (palette).ink : button.findColour (juce::TextButton::textColourOffId))
+                     : isDrawnAsSwitch (button) ? palette.switchedOnInk
+                                                : button.findColour (button.getToggleState() ? juce::TextButton::textColourOnId
+                                                                                             : juce::TextButton::textColourOffId);
     g.setFont (font);
     g.setColour (ink.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
 
@@ -427,6 +513,27 @@ void LookAndFeel::drawTickBox (juce::Graphics& g, juce::Component& component, fl
     const auto box = juce::Rectangle<float> (x, y, width, height);
     const auto alpha = isEnabled ? 1.0f : 0.5f;
     const auto edgeSet = component.isColourSpecified (tickBoxEdgeColourId);
+
+    // One of a list of which one is chosen (a radio group's) is round, with a dot in the accent while chosen: a tick box says
+    // "any number of these".
+    if (const auto* button = dynamic_cast<const juce::Button*> (&component); button != nullptr && button->getRadioGroupId() != 0)
+    {
+        g.setColour ((isDrawnFocused (component)   ? p.focus
+                      : ticked                     ? p.accent
+                      : edgeSet                    ? component.findColour (tickBoxEdgeColourId)
+                      : isHighlighted && isEnabled ? p.text
+                                                   : p.textMuted)
+                         .withMultipliedAlpha (alpha));
+        g.drawEllipse (box.reduced (ChoiceTint::radioRing / 2.0f), ChoiceTint::radioRing);
+
+        if (ticked)
+        {
+            g.setColour (p.accent.withMultipliedAlpha (alpha));
+            g.fillEllipse (box.withSizeKeepingCentre (box.getWidth() * ChoiceTint::radioDot, box.getHeight() * ChoiceTint::radioDot));
+        }
+
+        return;
+    }
 
     g.setColour (component.isColourSpecified (tickBoxFillColourId) ? component.findColour (tickBoxFillColourId) : p.surfaceRaised);
     g.fillRoundedRectangle (box, ButtonTint::tickBoxCorner);
@@ -797,6 +904,14 @@ void LookAndFeel::drawTabButton (juce::TabBarButton& button, juce::Graphics& g, 
     paintTab (g, button, button.getActiveArea().toFloat(), button.isFrontTab(), isMouseOver, isMouseDown, barTab);
 }
 
+juce::Font TabLook::getFont() const
+{
+    if (medium)
+        return juce::Font (juce::FontOptions().withHeight (textSize).withStyle ("Medium")); // not user text: Inter's weight
+
+    return juce::Font (juce::FontOptions (textSize));
+}
+
 void paintTab (juce::Graphics& g, juce::Button& tab, juce::Rectangle<float> area, bool front, bool isMouseOver, bool isMouseDown,
                const TabLook& look)
 {
@@ -804,9 +919,10 @@ void paintTab (juce::Graphics& g, juce::Button& tab, juce::Rectangle<float> area
     const auto pill = area.reduced (look.pillInset, 0.0f)
                           .withSizeKeepingCentre (area.getWidth() - 2.0f * look.pillInset, std::min (look.pillHeight, area.getHeight()));
 
-    if (front || isMouseOver || isMouseDown)
+    // Under the pointer, the hover wash behind it; none behind the one in front, which a click doesn't change.
+    if (! front && (isMouseOver || isMouseDown))
     {
-        g.setColour (front ? p.selectedInactive : p.hover);
+        g.setColour (isMouseDown ? p.selected : p.hover);
         g.fillRoundedRectangle (pill, cornerRadius);
     }
 
@@ -816,58 +932,149 @@ void paintTab (juce::Graphics& g, juce::Button& tab, juce::Rectangle<float> area
         g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
     }
 
-    const auto ink = front ? p.textBright : isMouseOver ? p.text : p.textMuted;
-    auto nameArea = pill;
+    const auto font = look.getFont();
+    const auto ink = (front ? p.textBright : isMouseOver ? p.text : p.textMuted).withMultipliedAlpha (look.nameAlpha);
+    const auto name = tab.getButtonText().trim();
+    auto nameArea = pill.withTrimmedLeft (look.leading);
+    juce::Rectangle<float> marked; // what the line of the one in front runs along: its name, its icon or its dot
+    g.setFont (font);
 
-    if (look.icon != nullptr)
+    if (look.icon != nullptr && look.iconAlone)
     {
-        nameArea = pill.reduced (look.iconTextInset, 0.0f);
-        look.icon->draw (g, nameArea.removeFromRight (look.iconSize).withSizeKeepingCentre (look.iconSize, look.iconSize), ink);
+        marked = nameArea.withSizeKeepingCentre (look.iconSize, look.iconSize);
+        look.icon->draw (g, marked, ink);
+    }
+    else if (look.badge != 0)
+    {
+        // Its number on the dot the graph beside it draws for what it shows, fainter behind the one in front; the number in
+        // the ink that reads on the dot as it shows over the surface.
+        const auto colour = juce::Colour (look.badge);
+        const auto strength = front ? 1.0f : isMouseOver ? TabTint::badgeHover : TabTint::badgeBehind;
+        marked = juce::Rectangle<float> (2.0f * GraphTint::dotRadius, 2.0f * GraphTint::dotRadius).withCentre (nameArea.getCentre());
+
+        if (look.hollow)
+        {
+            g.setColour (p.textMuted.withMultipliedAlpha (strength));
+            g.drawEllipse (marked.reduced (0.5f), 1.0f);
+        }
+        else
+        {
+            g.setColour (colour.withMultipliedAlpha (strength));
+            g.fillEllipse (marked);
+            g.setColour (getInkFor (p.surface.overlaidWith (colour.withMultipliedAlpha (strength))));
+        }
+
+        g.drawFittedText (name, marked.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+    }
+    else
+    {
+        // Its icon after its name (the More tab's): what it marks is the two together, or the icon alone without a name.
+        juce::Rectangle<float> iconArea;
+
+        if (look.icon != nullptr)
+        {
+            nameArea = nameArea.reduced (look.iconTextInset, 0.0f);
+            iconArea = nameArea.removeFromRight (look.iconSize).withSizeKeepingCentre (look.iconSize, look.iconSize);
+            look.icon->draw (g, iconArea, ink);
+        }
+
+        marked = nameArea.withSizeKeepingCentre (std::min (nameArea.getWidth(), juce::GlyphArrangement::getStringWidth (font, name)),
+                                                 std::min (nameArea.getHeight(), font.getHeight()));
+
+        if (look.icon != nullptr)
+            marked = name.isEmpty() ? iconArea : marked.getUnion (iconArea);
+
+        g.setColour (ink);
+        g.drawText (name, nameArea, juce::Justification::centred, look.ellipsis);
     }
 
-    g.setColour (ink);
-    g.setFont (look.getFont());
-    g.drawText (tab.getButtonText().trim(), nameArea, juce::Justification::centred, look.ellipsis);
+    // In front: its line, on the side that faces what it shows, as long as what it marks (never shorter than lineLeast).
+    if (front)
+    {
+        const auto along = look.side == TabSide::right ? area.getHeight() : area.getWidth();
+        const auto length = juce::jlimit (std::min (TabTint::lineLeast, along), along,
+                                          look.side == TabSide::right ? marked.getHeight() : marked.getWidth());
+        const auto line =
+            look.side == TabSide::right
+                ? juce::Rectangle<float> (area.getRight() - TabTint::line, marked.getCentreY() - length / 2.0f, TabTint::line, length)
+                : juce::Rectangle<float> (marked.getCentreX() - length / 2.0f, area.getBottom() - TabTint::line, length, TabTint::line);
+        g.setColour (look.line != 0 ? juce::Colour (look.line) : p.text);
+        g.fillRoundedRectangle (line.constrainedWithin (area), TabTint::line / 2.0f);
+    }
 }
 
 void LookAndFeel::drawViewTab (juce::TabBarButton& button, juce::Graphics& g, bool isMouseOver, bool isMouseDown)
 {
-    const auto& p = palette;
-    const auto front = button.isFrontTab();
-    const auto area = button.getActiveArea().toFloat();
+    // A view tab; the line of the one whose editor the time line's commands act on in the accent: one line says where you
+    // are, the accent says where your keys go.
+    auto look = barTab;
+    look.line = isTabInUse (button) ? palette.accent.getARGB() : 0u;
+    paintTab (g, button, button.getActiveArea().toFloat(), button.isFrontTab(), isMouseOver, isMouseDown, look);
+}
 
-    // The one that shows: the view's own background, from the bar's top to the view under it, which it joins, as VS Code's
-    // editor tab shows on the editor's background; the accent's line along its top.
-    if (front)
+ChoiceChip getChoiceChip (const Palette& p)
+{
+    return { p.switchedOn, p.switchedOnEdge, p.switchedOnInk };
+}
+
+void paintChoiceFrame (juce::Graphics& g, const Palette& p, juce::Rectangle<float> frame, float alpha)
+{
+    g.setColour (p.controlBorder.withMultipliedAlpha (alpha));
+    g.drawRoundedRectangle (frame.reduced (0.5f), itemCornerRadius, 1.0f);
+}
+
+void paintChoiceOption (juce::Graphics& g, const Palette& p, juce::Rectangle<float> area, const ChoiceChip& chip, bool chosen,
+                        bool isMouseOver, bool isMouseDown, bool focused, float alpha)
+{
+    // The chip inset from the frame, with a control's corners: the frame's (a menu item's) less the inset, one centre for both.
+    const auto chipArea = area.reduced (ChoiceTint::chipInset);
+
+    if (chosen)
     {
-        g.setColour (p.background);
-        g.fillRect (area);
-        g.setColour (p.accent);
-        g.fillRect (area.withHeight (TabTint::activeLine));
+        g.setColour (chip.fill.withMultipliedAlpha (alpha));
+        g.fillRoundedRectangle (chipArea, cornerRadius);
+        g.setColour (chip.edge.withMultipliedAlpha (alpha));
+        g.drawRoundedRectangle (chipArea.reduced (0.5f), cornerRadius, 1.0f);
     }
     else if (isMouseOver || isMouseDown)
     {
-        g.setColour (p.hover);
-        g.fillRect (area);
+        g.setColour ((isMouseDown ? p.selected : p.hover).withMultipliedAlpha (alpha));
+        g.fillRoundedRectangle (chipArea, cornerRadius);
     }
 
-    if (isDrawnFocused (button))
+    if (focused)
     {
         g.setColour (p.focus);
-        g.drawRoundedRectangle (area.reduced (0.5f), cornerRadius, 1.0f);
+        g.drawRoundedRectangle (chipArea.reduced (0.5f), cornerRadius, 1.0f);
     }
+}
 
-    // The editor the time line's commands act on: a line in the accent colour along its foot.
-    if (front && isTabInUse (button))
+juce::Rectangle<int> getChoiceFrame (const juce::Component& group)
+{
+    juce::Rectangle<int> frame;
+
+    for (const auto* option : group.getChildren())
+        if (option->isVisible())
+            frame = frame.isEmpty() ? option->getBounds() : frame.getUnion (option->getBounds());
+
+    return frame;
+}
+
+void setOwnModulationLane (juce::Component& knob, bool canShow)
+{
+    static const juce::Identifier property ("phaziteOwnModulationLane");
+
+    if (hasOwnModulationLane (knob) != canShow)
     {
-        g.setColour (p.accent);
-        g.fillRoundedRectangle (area.reduced (TabTint::inUseInset, 0.0f).withTrimmedTop (area.getHeight() - TabTint::inUseLine),
-                                TabTint::inUseLine / 2.0f);
+        knob.getProperties().set (property, canShow);
+        knob.repaint();
     }
+}
 
-    g.setColour (front ? p.textBright : isMouseOver ? p.text : p.textMuted);
-    g.setFont (getTabButtonFont (button, area.getHeight()));
-    g.drawText (button.getButtonText().trim(), area, juce::Justification::centred, false);
+bool hasOwnModulationLane (const juce::Component& knob)
+{
+    static const juce::Identifier property ("phaziteOwnModulationLane");
+    return (bool) knob.getProperties()[property];
 }
 
 void setTabInUse (juce::TabBarButton& button, bool inUse)
