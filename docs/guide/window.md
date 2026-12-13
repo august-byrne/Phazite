@@ -196,8 +196,9 @@ size, maximized if it was, unless the screen it was on is gone: then it opens on
 ## Looks, modes and interface size
 
 **Look**, in the gear's menu and in the settings' Appearance group, has **Classic**, **Porcelain** and **Slate**: what
-the window's surfaces are made of. For now Porcelain and Slate draw as Classic does; each gets its own look in a
-coming version. **Mode** has **Dark**, **Light**, **High Contrast** and **Follow System**,
+the window's surfaces are made of. **Porcelain** is a softer look: panels as plates on a grey table, buttons as thin
+tiles, tools as marks etched in it, and what is on glazed in its colour. For now Slate draws as Classic does; it
+gets its own look in a coming version. **Mode** has **Dark**, **Light**, **High Contrast** and **Follow System**,
 which takes dark or light as your operating system is set and changes with it. High contrast always draws the Classic
 way: while it is on, the looks are greyed, and the look you chose comes back when you leave it.
 

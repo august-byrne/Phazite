@@ -1803,6 +1803,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/MidiLinkTests.cpp
         tests/MidiLinksValueTests.cpp
         tests/MainWindowTests.cpp
+        tests/MaterialsTests.cpp
         tests/MergeAlike.cpp
         tests/MergeAlike.h
         tests/MergeAlikeTests.cpp

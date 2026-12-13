@@ -8,9 +8,23 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Three looks, the third step: Porcelain (2026-12-13)
+
+Look: Porcelain now draws its own. Whether a person has seen it is in the hand checks TH15 to TH17.
+
+- **Porcelain:** a grey table with matte plates on it, thin flat tiles for what changes the music, etched marks for
+  the workspace's tools, a dashed slot for an add, a glaze with a rim for on, fields in the shade of what they sit
+  on, and knobs with a solid body; in dark and light. Drawn from outlines and pictures kept between paints, so that
+  a paint builds nothing new.
+- **On reads at 3:1:** every switch, chosen option, filter chip and lamp that is on differs from itself off by at least
+  3:1 in Classic and Porcelain, dark and light, measured by a test; Classic's dark switches and set chips got a brighter
+  blue edge. High contrast's switches fall short and wait for a decision (the backlog).
+- **Fixes from CI:** the material settings build on GCC, and a test of the Limiter's key line no longer depends on how
+  a line's edge blends.
+
 ## Three looks, the second step: the look apart from its mode (2026-12-12)
 
-Nothing looks new yet: Porcelain and Slate draw as Classic until their own steps. Whether a person has seen each part
+Nothing looked new yet: Porcelain and Slate draw as Classic until their own steps. Whether a person has seen each part
 is in the hand checks TH9 to TH14.
 
 - **A look and a mode:** Look (Classic, Porcelain, Slate) and Mode (dark, light, high contrast, Follow System) are two

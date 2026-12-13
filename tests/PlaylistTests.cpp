@@ -4082,7 +4082,8 @@ TEST_CASE ("A track header's marks while off, the arm's sign and a muted light's
 
     phazite::test::dispatchPendingMessages();
 
-    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light })
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+                              phazite::ui::ThemeName::porcelainLight })
     {
         lookAndFeel.setTheme (theme);
         screen.window.sendLookAndFeelChange();

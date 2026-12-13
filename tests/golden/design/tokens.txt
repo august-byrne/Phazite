@@ -257,6 +257,56 @@ Popup::tooltipMaximumWidth int 400
 Popup::tooltipOffset int 12
 Popup::tooltipPaddingX int 8
 Popup::tooltipPaddingY int 4
+Porcelain::fieldDark float 0.28
+Porcelain::fieldLight float 0.05
+Porcelain::fillDown float 0.1
+Porcelain::fillOver float 0.05
+Porcelain::focusCornerGrowth float 1.5
+Porcelain::footDark float 0.5
+Porcelain::footLight float 0.13
+Porcelain::glazeDark float 0.24
+Porcelain::glazeLight float 0.15
+Porcelain::glazeRim float 1
+Porcelain::knobDropMost float 1
+Porcelain::knobDropShare float 0.5
+Porcelain::knobEdgeLight float 0.1
+Porcelain::knobFlatDark float 0.02
+Porcelain::knobFlatLight float 0.05
+Porcelain::knobFootDark float 0.02
+Porcelain::knobFootLight float 0.03
+Porcelain::knobLightDark float 0.07
+Porcelain::knobLightLight float 0.9
+Porcelain::knobShadeDark float 0.4
+Porcelain::knobShadeLight float 0.13
+Porcelain::knobTopDark float 0.12
+Porcelain::litInkLiftDark float 0.2
+Porcelain::litInkLiftLight float 0
+Porcelain::plateRadius float 12
+Porcelain::pressDark float 0.12
+Porcelain::pressLight float 0.04
+Porcelain::shadowFar float 0.048
+Porcelain::shadowFarDrop float 4
+Porcelain::shadowFarRadius float 18
+Porcelain::shadowNear float 0.06
+Porcelain::shadowNearDrop float 1
+Porcelain::shadowNearRadius float 3
+Porcelain::slot float 0.7
+Porcelain::slotDash float 4
+Porcelain::slotGap float 3
+Porcelain::table float 0.07
+Porcelain::thumbCorner float 3
+Porcelain::thumbDark float 0.25
+Porcelain::thumbEdgeLight float 0.18
+Porcelain::thumbFocusInset float 1
+Porcelain::thumbLight float 1.5
+Porcelain::tileCorner float 6
+Porcelain::tileDark float 0.075
+Porcelain::tileDarkOver float 0.115
+Porcelain::tileEdgeLight float 0.06
+Porcelain::tileLight float 0.88
+Porcelain::tileLightOver float 1
+Porcelain::veilDown float 0.1
+Porcelain::veilOver float 0.055
 RecordingTint::edge float 2
 RecordingTint::reach int 32
 RenderingTint::barHeight float 3
@@ -580,7 +630,7 @@ theme dark palette.soloed fff7c948
 theme dark palette.surface ff191a1b
 theme dark palette.surfaceRaised ff202122
 theme dark palette.switchedOn 333994bc
-theme dark palette.switchedOnEdge ff297aa0
+theme dark palette.switchedOnEdge ff3994bc
 theme dark palette.switchedOnInk ff7cc0df
 theme dark palette.text ffbfbfbf
 theme dark palette.textBright ffededed
@@ -724,54 +774,54 @@ theme porcelainDark family.space ff6fa8ff
 theme porcelainDark family.stereo ff26d4a8
 theme porcelainDark family.tone ff3ecbe0
 theme porcelainDark family.voice ffff7fd0
-theme porcelainDark palette.accent ff297aa0
-theme porcelainDark palette.background ff121314
+theme porcelainDark palette.accent ff7099e6
+theme porcelainDark palette.background ff1a1b1d
 theme porcelainDark palette.boost ff6fdc8c
-theme porcelainDark palette.border ff2a2b2c
-theme porcelainDark palette.checkbox ff242526
-theme porcelainDark palette.checkboxBorder ff707070
-theme porcelainDark palette.checkboxTick ff8c8c8c
-theme porcelainDark palette.controlBorder ff333536
+theme porcelainDark palette.border ff34363a
+theme porcelainDark palette.checkbox ff2c2d31
+theme porcelainDark palette.checkboxBorder ff74787d
+theme porcelainDark palette.checkboxTick ff8f9398
+theme porcelainDark palette.controlBorder ff3f4145
 theme porcelainDark palette.danger fff48771
-theme porcelainDark palette.focus ff3994bc
+theme porcelainDark palette.focus ff8fb0f2
 theme porcelainDark palette.frozen ffa8dcff
-theme porcelainDark palette.heading ffffffff
-theme porcelainDark palette.hover 14ffffff
-theme porcelainDark palette.indentGuide ff585858
+theme porcelainDark palette.heading fff4f5f7
+theme porcelainDark palette.hover 14e8f0ff
+theme porcelainDark palette.indentGuide ff5b5f64
 theme porcelainDark palette.loop ff3fbf8f
 theme porcelainDark palette.modified 66bb8009
 theme porcelainDark palette.modulation ffb48cff
-theme porcelainDark palette.panelBorder ff2a2b2c
-theme porcelainDark palette.playing ff4fd47c
-theme porcelainDark palette.scrollThumb 85a8a9aa
-theme porcelainDark palette.selected 22ffffff
-theme porcelainDark palette.selectedInactive ff2c2d2e
-theme porcelainDark palette.settingsDropdown ff313131
-theme porcelainDark palette.settingsDropdownBorder ff3c3c3c
-theme porcelainDark palette.settingsField ff191a1b
-theme porcelainDark palette.settingsFieldBorder ff333536
+theme porcelainDark palette.panelBorder ff34363a
+theme porcelainDark palette.playing ff5fcf88
+theme porcelainDark palette.scrollThumb 85a3a7ac
+theme porcelainDark palette.selected 22e8f0ff
+theme porcelainDark palette.selectedInactive ff2f3135
+theme porcelainDark palette.settingsDropdown ff35373b
+theme porcelainDark palette.settingsDropdownBorder ff414347
+theme porcelainDark palette.settingsField ff232427
+theme porcelainDark palette.settingsFieldBorder ff3f4145
 theme porcelainDark palette.soloed fff7c948
-theme porcelainDark palette.surface ff191a1b
-theme porcelainDark palette.surfaceRaised ff202122
-theme porcelainDark palette.switchedOn 333994bc
-theme porcelainDark palette.switchedOnEdge ff297aa0
-theme porcelainDark palette.switchedOnInk ff7cc0df
-theme porcelainDark palette.text ffbfbfbf
-theme porcelainDark palette.textBright ffededed
-theme porcelainDark palette.textMuted ff8c8c8c
-theme porcelainDark palette.textOnAccent ffffffff
-theme porcelainDark palette.toolbarActive 33ffffff
-theme porcelainDark palette.toolbarHover 505a5d5e
+theme porcelainDark palette.surface ff232427
+theme porcelainDark palette.surfaceRaised ff2c2d31
+theme porcelainDark palette.switchedOn 337fa3ee
+theme porcelainDark palette.switchedOnEdge ff7099e6
+theme porcelainDark palette.switchedOnInk ffb7cbf7
+theme porcelainDark palette.text ffd7d9dc
+theme porcelainDark palette.textBright fff2f3f5
+theme porcelainDark palette.textMuted ff989ca1
+theme porcelainDark palette.textOnAccent ff0d1830
+theme porcelainDark palette.toolbarActive 33e8f0ff
+theme porcelainDark palette.toolbarHover 505a5e63
 theme porcelainDark palette.warning ffe5ba7d
-theme porcelainDark track.blue ff0072b2
-theme porcelainDark track.bluishGreen ff009e73
-theme porcelainDark track.gray ff999999
-theme porcelainDark track.orange ffe69f00
-theme porcelainDark track.reddishPurple ffcc79a7
-theme porcelainDark track.skyBlue ff56b4e9
-theme porcelainDark track.vermilion ffd55e00
-theme porcelainDark track.yellow fff0e442
-theme porcelainLight change.added ff587c0c
+theme porcelainDark track.blue ff4a74c9
+theme porcelainDark track.bluishGreen ff4aa88a
+theme porcelainDark track.gray ff9da2a6
+theme porcelainDark track.orange ffd9963d
+theme porcelainDark track.reddishPurple ffb979a6
+theme porcelainDark track.skyBlue ff57b2cf
+theme porcelainDark track.vermilion ffcf5f45
+theme porcelainDark track.yellow ffd7c65c
+theme porcelainLight change.added ff55790b
 theme porcelainLight change.changed ff667309
 theme porcelainLight change.removed ffad0707
 theme porcelainLight family.drive ffc42540
@@ -782,53 +832,53 @@ theme porcelainLight family.space ff2f5fd0
 theme porcelainLight family.stereo ff0b7d64
 theme porcelainLight family.tone ff00708a
 theme porcelainLight family.voice ffb3317d
-theme porcelainLight palette.accent ff0069cc
-theme porcelainLight palette.background ffffffff
+theme porcelainLight palette.accent ff2d5bb5
+theme porcelainLight palette.background fffcfcfb
 theme porcelainLight palette.boost ff1e7d3c
-theme porcelainLight palette.border ffe4e5e6
-theme porcelainLight palette.checkbox ffeaeaea
-theme porcelainLight palette.checkboxBorder ff868686
-theme porcelainLight palette.checkboxTick ff606060
-theme porcelainLight palette.controlBorder ffd8d8d8
+theme porcelainLight palette.border ffe1e3e4
+theme porcelainLight palette.checkbox ffe9eaeb
+theme porcelainLight palette.checkboxBorder ff858b91
+theme porcelainLight palette.checkboxTick ff5d6267
+theme porcelainLight palette.controlBorder ffcfd2d5
 theme porcelainLight palette.danger ffad0707
-theme porcelainLight palette.focus ff0069cc
+theme porcelainLight palette.focus ff2d5bb5
 theme porcelainLight palette.frozen ff2b8fd6
-theme porcelainLight palette.heading ff1f1f1f
-theme porcelainLight palette.hover 14000000
-theme porcelainLight palette.indentGuide ffa9a9a9
+theme porcelainLight palette.heading ff1b1d20
+theme porcelainLight palette.hover 140f1a2e
+theme porcelainLight palette.indentGuide ffa9aeb3
 theme porcelainLight palette.loop ff1a7f5a
 theme porcelainLight palette.modified 66bb8009
 theme porcelainLight palette.modulation ff7b3fd4
-theme porcelainLight palette.panelBorder fff0f1f2
+theme porcelainLight palette.panelBorder ffe9eaeb
 theme porcelainLight palette.playing ff1f8a43
-theme porcelainLight palette.scrollThumb c0646464
-theme porcelainLight palette.selected 25000000
-theme porcelainLight palette.selectedInactive ffe7e7e8
-theme porcelainLight palette.settingsDropdown ffffffff
-theme porcelainLight palette.settingsDropdownBorder ffcecece
-theme porcelainLight palette.settingsField ffffffff
-theme porcelainLight palette.settingsFieldBorder ffcecece
+theme porcelainLight palette.scrollThumb c0646a70
+theme porcelainLight palette.selected 250f1a2e
+theme porcelainLight palette.selectedInactive ffe3e6ea
+theme porcelainLight palette.settingsDropdown fffcfcfb
+theme porcelainLight palette.settingsDropdownBorder ffcdd1d5
+theme porcelainLight palette.settingsField fffcfcfb
+theme porcelainLight palette.settingsFieldBorder ffcdd1d5
 theme porcelainLight palette.soloed ffb07d00
-theme porcelainLight palette.surface fffafafd
-theme porcelainLight palette.surfaceRaised fff0f0f3
-theme porcelainLight palette.switchedOn 1f0069cc
-theme porcelainLight palette.switchedOnEdge ff0069cc
-theme porcelainLight palette.switchedOnInk ff00509c
-theme porcelainLight palette.text ff202020
-theme porcelainLight palette.textBright ff202020
-theme porcelainLight palette.textMuted ff606060
+theme porcelainLight palette.surface fff2f3f3
+theme porcelainLight palette.surfaceRaised ffe9eaeb
+theme porcelainLight palette.switchedOn 1f2d5bb5
+theme porcelainLight palette.switchedOnEdge ff2d5bb5
+theme porcelainLight palette.switchedOnInk ff1f4790
+theme porcelainLight palette.text ff1e2023
+theme porcelainLight palette.textBright ff1e2023
+theme porcelainLight palette.textMuted ff5d6267
 theme porcelainLight palette.textOnAccent ffffffff
-theme porcelainLight palette.toolbarActive ffd6d6d8
-theme porcelainLight palette.toolbarHover 1f000000
+theme porcelainLight palette.toolbarActive ffd6dade
+theme porcelainLight palette.toolbarHover 1f0f1a2e
 theme porcelainLight palette.warning ff895503
-theme porcelainLight track.blue ff0072b2
-theme porcelainLight track.bluishGreen ff009e73
-theme porcelainLight track.gray ff999999
-theme porcelainLight track.orange ffe69f00
-theme porcelainLight track.reddishPurple ffcc79a7
-theme porcelainLight track.skyBlue ff56b4e9
-theme porcelainLight track.vermilion ffd55e00
-theme porcelainLight track.yellow fff0e442
+theme porcelainLight track.blue ff4a74c9
+theme porcelainLight track.bluishGreen ff4aa88a
+theme porcelainLight track.gray ff9da2a6
+theme porcelainLight track.orange ffd9963d
+theme porcelainLight track.reddishPurple ffb979a6
+theme porcelainLight track.skyBlue ff57b2cf
+theme porcelainLight track.vermilion ffcf5f45
+theme porcelainLight track.yellow ffd7c65c
 theme slateDark change.added ff73c991
 theme slateDark change.changed ffe5ba7d
 theme slateDark change.removed fff48771
@@ -870,7 +920,7 @@ theme slateDark palette.soloed fff7c948
 theme slateDark palette.surface ff191a1b
 theme slateDark palette.surfaceRaised ff202122
 theme slateDark palette.switchedOn 333994bc
-theme slateDark palette.switchedOnEdge ff297aa0
+theme slateDark palette.switchedOnEdge ff3994bc
 theme slateDark palette.switchedOnInk ff7cc0df
 theme slateDark palette.text ffbfbfbf
 theme slateDark palette.textBright ffededed

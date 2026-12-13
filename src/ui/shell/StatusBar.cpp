@@ -643,7 +643,7 @@ void StatusBar::paint (juce::Graphics& g)
     // On the window's frame, as VS Code's status bar in its Modern UI, without a line above it.
     // Its ground, a plate (ui/theme/Materials.h).
     drawPlate (g, getLook (*this), getPalette (*this),
-               { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = getPalette (*this).surface });
+               { .kind = PlateKind::frame, .area = getLocalBounds().toFloat(), .fill = getPalette (*this).surface });
 }
 
 void StatusBar::resized()

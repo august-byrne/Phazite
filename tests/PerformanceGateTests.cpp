@@ -115,10 +115,13 @@
 #include "ui/devices/EqEditor.h"
 #include "ui/devices/SamplerEditor.h"
 #include "ui/devices/SamplerInstrumentView.h"
+#include "ui/devices/SynthEditor.h"
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/Inspector.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/playlist/TrackHeader.h"
+#include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <algorithm>
 #include <array>
@@ -6347,4 +6350,92 @@ TEST_CASE ("Performance gate: an instrument of long recordings reads only their 
     const auto more = readFor (second, longer);
     CHECK (fewer == 114688);
     CHECK (more == fewer);
+}
+
+TEST_CASE ("Performance gate: a vertical fader's thumb moved through many places in Porcelain makes a few outlines, then none")
+{
+    // Porcelain keeps each shape's outline by its size and corners and where its foot may reach (ui/theme/Materials.cpp): a
+    // thumb that moves keeps the same few, so that a fader's drag makes no path at a paint, however far it goes.
+    phazite::ui::LookAndFeel lookAndFeel;
+    lookAndFeel.setTheme (phazite::ui::ThemeName::porcelainLight);
+    juce::Slider fader (juce::Slider::LinearVertical, juce::Slider::NoTextBox);
+    fader.setLookAndFeel (&lookAndFeel);
+    fader.setRange (0.0, 1.0);
+    fader.setSize (30, 200);
+    juce::Image image (juce::Image::ARGB, 30, 200, true, juce::SoftwareImageType());
+
+    const auto sweep = [&]
+    {
+        constexpr int places = 600; // three places a pixel
+        const auto before = phazite::ui::getMaterialsMade().outlines;
+
+        for (int i = 0; i <= places; ++i)
+        {
+            fader.setValue ((double) i / places, juce::dontSendNotification);
+            juce::Graphics g (image);
+            fader.paintEntireComponent (g, false);
+        }
+
+        return phazite::ui::getMaterialsMade().outlines - before;
+    };
+
+    const auto first = sweep(), second = sweep();
+    MESSAGE ("outlines made: " << first << " in the first sweep, " << second << " in the second");
+    CHECK (first <= 5); // its outline with its foot's room where the fader ends, in quarters of a pixel
+    CHECK (second == 0);
+    fader.setLookAndFeel (nullptr);
+}
+
+TEST_CASE ("Performance gate: the synth's editor and a mixer painted at 125 % in Porcelain make their knobs' pictures once, then none")
+{
+    // Porcelain keeps a knob's body as a picture by its size, its state, its colours and where it starts within a pixel of its
+    // window (ui/theme/Materials.cpp), which at 125 % is one of sixteen places: a window full of knobs keeps all it needs, so
+    // that a second paint makes none.
+    phazite::ui::LookAndFeel lookAndFeel;
+    lookAndFeel.setTheme (phazite::ui::ThemeName::porcelainLight);
+    auto song = phazite::createSong();
+    const auto tracks = phazite::ensureTracks (*song, 12);
+    const auto synth = phazite::test::setOwnInstrument (*song, tracks.front(), dev::Synth::typeID);
+    REQUIRE (synth.isValid());
+
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    setSong (context, song.get());
+    phazite::CommandRegistry registry;
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::MixerView mixer { commands, context };
+    phazite::ui::SynthEditor editor { phazite::makeDeviceHandle (*song, synth) };
+    mixer.setLookAndFeel (&lookAndFeel);
+    editor.setLookAndFeel (&lookAndFeel);
+
+    {
+        phazite::test::TestWindow mixerWindow { mixer, 1400, 600 };
+        phazite::test::TestWindow editorWindow { editor, editor.getWidth(), editor.getHeight() };
+        phazite::test::deliverChanges();
+
+        const auto paint = [&]
+        {
+            const auto before = phazite::ui::getMaterialsMade().knobPictures;
+
+            for (auto* window : { &mixerWindow, &editorWindow })
+            {
+                constexpr float scale = 1.25f;
+                juce::Image image (juce::Image::ARGB, (int) std::ceil ((float) window->getWidth() * scale),
+                                   (int) std::ceil ((float) window->getHeight() * scale), true, juce::SoftwareImageType());
+                juce::Graphics g (image);
+                g.addTransform (juce::AffineTransform::scale (scale));
+                window->paintEntireComponent (g, false);
+            }
+
+            return phazite::ui::getMaterialsMade().knobPictures - before;
+        };
+
+        const auto first = paint(), second = paint();
+        MESSAGE ("knob pictures made at 125 %: " << first << " in the first paint, " << second << " in the second");
+        CHECK (first > 0);
+        CHECK (second == 0);
+    }
+
+    mixer.setLookAndFeel (nullptr);
+    editor.setLookAndFeel (nullptr);
+    setSong (context, nullptr);
 }

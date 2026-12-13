@@ -680,6 +680,14 @@ that no step of theirs went missing where a control moves.
 | TH13 | On tracks of every colour, look at the record sign of an unarmed track and a muted track's ring, in the header, then in the mixer with the strip selected; switch an effect off and look at its power switch | Each off mark reads clearly on every colour and on the selected strip; the record sign and the muted ring are the same weight | |
 | TH14 | Open the Compressor, the Multiband and the EQ at the default dock and a narrow one; open the Drum Sampler with long pad names | No label overlaps another or is cut but the Compressor's Look-Ahead; the EQ shows 100, 1k and 10k; a long pad name wraps to two lines and ends in an ellipsis | |
 
+## Three looks, the third step: Porcelain (2026-12-13)
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| TH15 | Choose Look: Porcelain in dark, then light; look across the window: the transport, the browser, the playlist, the mixer, a device, Settings | Plates on a grey table; buttons as thin tiles, tools as etched marks; every switch, chosen tool and option reads as on or off at a glance; no edge or shadow is cut at a panel's side | |
+| TH16 | In Porcelain light, drag the dividers between the panels and resize the window; play a song with meters moving | The panels' shadows follow the cards at once, with no trail and no stutter; meters move as smoothly as in Classic | |
+| TH17 | In Porcelain, turn knobs of every size (a device's, the mixer's pan), at Interface Size 100 %, 125 % and 150 %; in Classic dark, turn on Snap and set a browser filter | A knob's body stays clear of its ring and looks sharp at every size; Classic's switch and filter chip that are on show a clear blue edge | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

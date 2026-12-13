@@ -266,6 +266,7 @@ and nothing is listed in both.
 | A session with Narrator, and what it finds fixed | `docs/hand-checks.md` | M | 3 | plan |
 | Clips, notes, automation points and graphs' handles in a form a screen reader finds | `src/ui/playlist/ClipComponent.cpp` | L | 7 | tests-ui 5 |
 | The Project view (`ProjectView.cpp`, about line 967) and the Versions view (`VersionsView.cpp`, about line 1692) work out a text field's line height as its font's height times 1.2, a literal: take it from the text sizes' tokens (a line height token beside them), so that it follows the scale | `src/ui/project/ProjectView.cpp` | S | — | the three looks' second step (TH2b), 2026-12-12 |
+| High contrast's switches that are on differ from themselves off by about 1.4:1 at their edge (white off, yellow on, both bright on black) and 1.2:1 in their 12 % wash, under the 3:1 Classic and Porcelain keep (the test's switch with words reads 0 of 86 pixels, with an icon 0 of 50, a set filter chip 52 of 69): decide how high contrast shows on (filled yellow with black ink, as its chosen tool is, would pass), then empty its shortfall list in `tests/MaterialsTests.cpp`; and Classic light's set filter chip with the keyboard focus differs from itself without it on 65 of the 67 pixels the test asks, as its focus colour is its edge's and a pill's ends draw the inset edge faintly (a wider inner line while focused would pass) | `resources/design/high-contrast.tokens.json` | S | — | the three looks' third step (TH3), 2026-12-13 |
 
 ## App and services
 

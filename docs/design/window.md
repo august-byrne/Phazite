@@ -48,7 +48,7 @@ arranged, and the look they share.
 | Layouts: Beat, Mix, Full | Built | |
 | Layouts of the user's own | Planned | No roadmap step |
 | Dark, light and high-contrast modes, Follow System | Built | |
-| Three looks on one structure: Classic, Porcelain, Slate | Started | The look is a setting apart from the mode, and every surface is drawn by its material; Porcelain and Slate draw as Classic until their steps |
+| Three looks on one structure: Classic, Porcelain, Slate | Classic and Porcelain built | The look is a setting apart from the mode, and every surface is drawn by its material; Porcelain draws its own (2026-12-13); Slate draws as Classic until its step |
 | Frosted popups | Built | Solid in the high-contrast theme and where the system reduces transparency |
 | Interface size, 75 % to 200 % | Built | |
 | Inter with fixed-width digits | Built | |
@@ -417,6 +417,14 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   material is drawn in that one place, never in a component, so that the three looks keep one structure. Every button
   declares what a click on it does (act, toggle, pick, open, add: `ButtonRole.h`), so that a look can draw an opener
   apart from a switch; a test walks the window for a button that declares nothing.
+- **Porcelain** (2026-12-13) draws the window on a grey table (the surface mixed 7 % toward the text colour), its
+  panels matte plates with corners of 12 px, shadowed in the light mode only. What changes the music is a thin flat
+  tile with a shade at its foot; the workspace's quiet and toolbar buttons are etched marks with no body until they
+  are on; an add is a dashed empty slot. On is a glaze in the control's colour with a rim, never a frost. A field
+  takes the shade of what it sits on and shows its edge only while it has the keyboard; a knob has a solid body with a
+  round cap, inside the lane its arcs leave. Lamps, tick boxes, radios, the modal card, the panel switches and the
+  shapes inside device editors draw as Classic's for now. Its numbers are tokens in `base.tokens.json`'s `Porcelain`
+  group, its colours in its two theme files.
 - **Marks:** a tick box and a radio share one edge (1 px, `checkboxBorder`; the text colour under the pointer, the
   focus colour with the keyboard's focus) and one fill; a chosen radio shows by its dot, a ticked box by its tick, and a
   disabled one is the whole control at half its alpha. A lamp's mark while off (the arm's record sign, a muted track's
@@ -522,6 +530,12 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   shared, and a look changes only materials: colours, corners, edges and light. The look and the mode are two
   settings, so that each look has its dark and its light; high contrast is Classic's alone, as the most contrast is
   one drawing, not a style.
+- Every control that is on differs from itself off by at least 3:1 on painted pixels, in Classic and Porcelain, dark
+  and light (2026-12-13; WCAG 2.2's 1.4.11, measured by `tests/MaterialsTests.cpp`). Classic's dark switches and set
+  filter chips fell short with an edge in the accent, and take the focus colour, the blue a switch's wash is made of, as
+  Dark Modern edges a toggled option in its wash's blue. High contrast's switches fall short, white against yellow
+  (the backlog). Porcelain draws no frost and no round lamps: the approved trial pictures show neither, and its glaze with a
+  rim reaches 3:1 alone.
 - A track's colour is saved as one of eight keys, not as a colour: a user picks one of eight, and each look owns its
   hues, so a song opened in another look keeps which colour each track is.
 - Popups open inside the main window, so that they can blur what is behind them.

@@ -1426,53 +1426,67 @@ TEST_CASE ("A compact knob draws the device's own modulation in its one modulati
     CHECK (isRing (modulatorsAlone.getPixelAt (dotAt (0.8f).x, dotAt (0.8f).y)));
 }
 
-TEST_CASE ("A knob's ring takes a drag where the ring is drawn, and its value's arc turns the knob, a compact knob's too")
+TEST_CASE ("A knob's ring takes a drag where the ring is drawn, and its value's arc turns the knob, a compact knob's too, in "
+           "every look")
 {
-    for (const auto size : { 48, 26 }) // an editor's knob, and a send's, compact
-    {
-        CAPTURE (size);
-        juce::Component holder;
-        phazite::ui::Knob knob ("Cutoff", 0.5);
-        knob.setRange (0.0, 1.0);
-        knob.setValue (0.5, juce::dontSendNotification);
-        holder.addAndMakeVisible (knob);
-        knob.setBounds (40, 40, size, size);
-        phazite::test::TestWindow window (holder, 140, 140);
-
-        auto ringDrags = 0;
-        knob.setModulation (phazite::ModulationRange { .low = 0.4f, .high = 0.6f, .now = 0.5f, .isOn = true });
-        knob.onModulationDragStart = [&ringDrags]
+    // In Classic and in Porcelain, whose knob has a body (ui/theme/Materials.h): the ring drawn where it takes the drag.
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::porcelainDark, phazite::ui::ThemeName::porcelainLight })
+        for (const auto size : { 48, 26 }) // an editor's knob, and a send's, compact
         {
-            ++ringDrags;
-            return true;
-        };
-        knob.onModulationDrag = [] (float change) { return change; };
+            CAPTURE (static_cast<int> (theme));
+            CAPTURE (size);
+            phazite::ui::LookAndFeel lookAndFeel;
+            lookAndFeel.setTheme (theme);
+            juce::Component holder;
+            holder.setLookAndFeel (&lookAndFeel);
+            const juce::ScopeGuard noLook { [&holder] { holder.setLookAndFeel (nullptr); } };
+            phazite::ui::Knob knob ("Cutoff", 0.5);
+            knob.setRange (0.0, 1.0);
+            knob.setValue (0.5, juce::dontSendNotification);
+            holder.addAndMakeVisible (knob);
+            knob.setBounds (40, 40, size, size);
+            phazite::test::TestWindow window (holder, 140, 140);
 
-        const auto lanes = phazite::ui::getKnobLanes (knob.getLocalBounds().toFloat(), knob.canShowOwnModulation());
-        const auto at = [&lanes] (float radius)
-        { return juce::Point<int> ((int) lanes.centre.x, juce::roundToInt (lanes.centre.y - radius)); };
-        const auto onRing = at (lanes.ring);
-        const auto onArc = at (lanes.arc);
-        REQUIRE (onRing.toFloat().getDistanceFrom (lanes.centre) >= lanes.ringFrom);
-        REQUIRE (onRing.toFloat().getDistanceFrom (lanes.centre) <= lanes.ring + phazite::ui::ModulationRing::dotSize / 2.0f);
-        REQUIRE (onArc.toFloat().getDistanceFrom (lanes.centre) < lanes.ringFrom);
+            auto ringDrags = 0;
+            knob.setModulation (phazite::ModulationRange { .low = 0.4f, .high = 0.6f, .now = 0.5f, .isOn = true });
+            knob.onModulationDragStart = [&ringDrags]
+            {
+                ++ringDrags;
+                return true;
+            };
+            knob.onModulationDrag = [] (float change) { return change; };
 
-        // A press on the ring as drawn: the ring's drag, the knob where it was.
-        phazite::test::Mouse mouse (knob);
-        mouse.press (onRing);
-        mouse.dragTo (onRing - juce::Point<int> (0, 30));
-        mouse.release();
-        CHECK (ringDrags == 1);
-        CHECK (knob.getValue() == doctest::Approx (0.5));
-        mouse.pause();
+            const auto lanes = phazite::ui::getKnobLanes (knob.getLocalBounds().toFloat(), knob.canShowOwnModulation());
+            const auto at = [&lanes] (float radius)
+            { return juce::Point<int> ((int) lanes.centre.x, juce::roundToInt (lanes.centre.y - radius)); };
+            const auto onRing = at (lanes.ring);
+            const auto onArc = at (lanes.arc);
+            REQUIRE (onRing.toFloat().getDistanceFrom (lanes.centre) >= lanes.ringFrom);
+            REQUIRE (onRing.toFloat().getDistanceFrom (lanes.centre) <= lanes.ring + phazite::ui::ModulationRing::dotSize / 2.0f);
+            REQUIRE (onArc.toFloat().getDistanceFrom (lanes.centre) < lanes.ringFrom);
 
-        // A press on the value's arc: the knob turns, the ring stays.
-        mouse.press (onArc);
-        mouse.dragTo (onArc - juce::Point<int> (0, 30));
-        mouse.release();
-        CHECK (ringDrags == 1);
-        CHECK (knob.getValue() > 0.5);
-    }
+            // The ring drawn there, in the modulation colour.
+            const auto ring = lookAndFeel.getPalette().modulation;
+            const auto drawn = knob.createComponentSnapshot (knob.getLocalBounds()).getPixelAt (onRing.x, onRing.y);
+            CHECK (drawn.getAlpha() > 200);
+            CHECK (std::abs (drawn.getHue() - ring.getHue()) < 0.02f);
+
+            // A press on the ring as drawn: the ring's drag, the knob where it was.
+            phazite::test::Mouse mouse (knob);
+            mouse.press (onRing);
+            mouse.dragTo (onRing - juce::Point<int> (0, 30));
+            mouse.release();
+            CHECK (ringDrags == 1);
+            CHECK (knob.getValue() == doctest::Approx (0.5));
+            mouse.pause();
+
+            // A press on the value's arc: the knob turns, the ring stays.
+            mouse.press (onArc);
+            mouse.dragTo (onArc - juce::Point<int> (0, 30));
+            mouse.release();
+            CHECK (ringDrags == 1);
+            CHECK (knob.getValue() > 0.5);
+        }
 }
 
 TEST_CASE ("A knob shows a device's own modulation as a solid ring on its inner disc's rim, inside its modulators' ring, which a drag "

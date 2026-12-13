@@ -569,7 +569,7 @@ void TopBar::paint (juce::Graphics& g)
     // On the window's frame, under the title bar, as one with it: the panels' cards begin under it.
     const auto& p = getPalette (*this);
     // Its ground, a plate (ui/theme/Materials.h).
-    drawPlate (g, getLook (*this), p, { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = p.surface });
+    drawPlate (g, getLook (*this), p, { .kind = PlateKind::frame, .area = getLocalBounds().toFloat(), .fill = p.surface });
 
     // The display: one box from the tempo to the last readout shown, in a number field's fill and edge, with a faint line
     // between neighbours, inset from its top and bottom; the readouts on it draw no box of their own (DisplayPart).

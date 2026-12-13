@@ -102,7 +102,7 @@ void LookAndFeel::setTheme (ThemeName newTheme)
 
     // As VS Code's: the frame behind the panels, buttons clear but for the main one (drawButtonBackground()), fields and lists to
     // pick from on the panels' surface in the control border, lists without a background of their own.
-    setColour (juce::ResizableWindow::backgroundColourId, p.surface);
+    setColour (juce::ResizableWindow::backgroundColourId, getFrameColour (getLook (theme), p));
     setColour (juce::DocumentWindow::textColourId, p.text);
     setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
     setColour (juce::TextButton::buttonOnColourId, p.accent);
@@ -208,7 +208,8 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
     const auto arcRadius = lanes.arc;
     const auto angle = startAngle + sliderPos * (endAngle - startAngle);
 
-    // Its body (ui/theme/Materials.h), under everything else: Classic has none.
+    // Its body (ui/theme/Materials.h), under everything else: Classic has none. Its place in its window, where a look's picture
+    // of it lands on whole pixels. JUCE workaround W75 (docs/juce-workarounds.md).
     drawKnobBody (g, getLook (theme), p,
                   { .state = { .enabled = slider.isEnabled(),
                                .over = slider.isMouseOverOrDragging(),
@@ -217,7 +218,9 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
                     .centre = centre,
                     .disc = lanes.disc,
                     .arc = arcRadius,
+                    .line = lineWidth,
                     .bounds = slider.getLocalBounds().toFloat(),
+                    .origin = slider.getTopLevelComponent()->getLocalPoint (&slider, juce::Point<float>()),
                     .value = slider.findColour (juce::Slider::rotarySliderFillColourId) });
 
     const auto strokeArc = [&] (float from, float to, juce::Colour colour)
@@ -241,7 +244,7 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
                    slider.findColour (juce::Slider::rotarySliderFillColourId, true));
     }
 
-    g.setColour (slider.isEnabled() ? p.text : p.textMuted);
+    g.setColour (getKnobPointerInk (getLook (theme), p, slider.isEnabled()));
     g.drawLine (juce::Line<float> (centre.getPointOnCircumference (lanes.pointerFrom, angle),
                                    centre.getPointOnCircumference (lanes.pointerTo, angle)),
                 lanes.pointerWidth);
@@ -372,10 +375,14 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
                                       .withCentre ({ sliderPos, bounds.getCentreY() });
     const bool focused = isDrawnFocused (slider);
 
-    g.setColour (p.surfaceRaised);
-    g.fillRoundedRectangle (thumb, 2.0f);
-    g.setColour (focused ? p.focus : p.textMuted);
-    g.drawRoundedRectangle (thumb.reduced (0.5f), 2.0f, focused ? 2.0f : 1.0f);
+    // A key of the thumb's face (ui/theme/Materials.h).
+    drawKey (g, getLook (theme), p,
+             { .face = KeyFace::thumb,
+               .state = { .enabled = slider.isEnabled(), .focused = focused },
+               .shape = MaterialShape::rounded (thumb, 2.0f),
+               .bounds = bounds,
+               .fill = p.surfaceRaised,
+               .edge = focused ? p.focus : p.textMuted });
 }
 
 int LookAndFeel::getSliderThumbRadius (juce::Slider& slider)
@@ -494,9 +501,12 @@ void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, b
             ? (on ? getLitInk (look, palette, { .kind = LitKind::chosen, .intent = intent, .ink = getChoiceChip (palette).ink })
                   : button.findColour (juce::TextButton::textColourOffId))
         : isDrawnAsSwitch (button) ? getLitInk (look, palette, { .kind = LitKind::switchedOn, .intent = intent })
-        : on ? getLitInk (look, palette,
-                          { .kind = LitKind::filled, .intent = intent, .ink = button.findColour (juce::TextButton::textColourOnId) })
-             : button.findColour (juce::TextButton::textColourOffId);
+        : on                       ? getLitInk (look, palette,
+                                                { .kind = LitKind::filled,
+                                                  .intent = intent,
+                                                  .ink = button.findColour (juce::TextButton::textColourOnId),
+                                                  .onColour = button.findColour (juce::TextButton::buttonOnColourId) })
+                                   : button.findColour (juce::TextButton::textColourOffId);
     g.setFont (font);
     g.setColour (ink.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
 

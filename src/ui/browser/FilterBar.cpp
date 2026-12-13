@@ -148,16 +148,19 @@ public:
         const auto set = isSet();
         const auto corner = std::min (FilterChipTint::corner, area.getHeight() / 2.0f);
 
-        // A key (ui/theme/Materials.h): tinted while set, washed under the pointer, its edge the focus's, the accent while set.
+        // A key (ui/theme/Materials.h): tinted in the accent while set, washed under the pointer, edged as a switch that is on
+        // while set (3:1 from the control border of one that isn't); while it has the keyboard focus, inside the focus's
+        // outline, which an unset one's edge gives way to, as a clear button's border does (one ring, not two).
+        const auto focused = hasKeyboardFocus (false);
         drawKey (g, getLook (*this), p,
                  { .intent = getButtonIntent (*this),
                    .face = KeyFace::filterChip,
-                   .state = { .enabled = isEnabled(), .over = highlighted, .down = down, .on = set, .focused = hasKeyboardFocus (false) },
+                   .state = { .enabled = isEnabled(), .over = highlighted, .down = down, .on = set, .focused = focused },
                    .shape = MaterialShape::rounded (area, corner),
                    .bounds = getLocalBounds().toFloat(),
-                   .edge = hasKeyboardFocus (false) ? p.focus
-                           : set                    ? p.accent
-                                                    : p.controlBorder,
+                   .edge = set       ? p.switchedOnEdge
+                           : focused ? juce::Colours::transparentBlack
+                                     : p.controlBorder,
                    .mark = p.accent.withAlpha (FilterChipTint::setFill) });
 
         auto inside = getLocalBounds().reduced (FilterChipTint::textInset, 0);

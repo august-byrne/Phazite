@@ -24,7 +24,7 @@ The tokens are in `resources/design/`, in eight files ([its README](../resources
 | `base.tokens.json` | Everything no theme changes: sizes, spacings, corners, text sizes, line weights, times, and the few colours that are the same in every theme. |
 | `dark.tokens.json`, `light.tokens.json` | The Classic look's dark and light colours. |
 | `high-contrast.tokens.json` | The high contrast colours, which every look shares: high contrast always draws the Classic way. |
-| `porcelain-dark.tokens.json`, `porcelain-light.tokens.json` | The Porcelain look's dark and light colours (for now Classic's). |
+| `porcelain-dark.tokens.json`, `porcelain-light.tokens.json` | The Porcelain look's dark and light colours. |
 | `slate-dark.tokens.json`, `slate-light.tokens.json` | The Slate look's dark and light colours (for now Classic's). |
 
 A look (Classic, Porcelain, Slate) and a mode (dark, light, high contrast) are two settings; each pair but high
@@ -37,7 +37,11 @@ colour-blind-safe palette, which a test keeps equal to the colours an export wri
 
 How a look draws its controls, beyond its colours (a panel's plate, a key, what is lit, a field, a lamp), is in the
 code, one function per material (`src/ui/theme/Materials.h`), not in the tokens: a contributor who writes C++ changes
-it there, in one place for the whole window.
+it there, in one place for the whole window. The numbers a material uses are tokens all the same: Porcelain's (its
+corners, how far its table is mixed toward the text, its glazes' strengths, its tiles' whites, the shades at their foot
+and under a press, its slot, its two shadows, its knob's and its fader thumb's values) are in `base.tokens.json`'s
+`Porcelain` group, which `Materials.cpp`'s `porcelain` part reads; change one there and the gallery shows it. Porcelain
+light's `change.added` is darker than the trial's, so that it reads 4.5:1 on that theme's surface.
 
 They are JSON in the Design Tokens Community Group's format, version 2025.10
 (https://www.designtokens.org/TR/2025.10/format/), which design tools such as Figma's token plug-ins and Style

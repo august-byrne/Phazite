@@ -538,20 +538,25 @@ TEST_CASE ("Each theme names its look and whether it is light, and a look and a 
     CHECK (canChooseLook (ThemeMode::light));
 }
 
-TEST_CASE ("Until Porcelain and Slate are built, each of their themes has its mode's Classic colours in every token")
+TEST_CASE ("Until Slate is built, each of its themes has its mode's Classic colours in every token; Porcelain's have their own "
+           "palette and keep Classic's device families' colours and all but one of its changes' colours")
 {
     for (const auto theme : everyTheme)
     {
         CAPTURE ((int) theme);
+        const auto look = getLook (theme);
         const auto classic = getThemeFor (Look::classic, getMode (theme));
 
-        for (const auto& token : paletteTokens)
-            CHECK (getPalette (theme).*(token.role) == getPalette (classic).*(token.role));
+        if (look == Look::slate)
+            for (const auto& token : paletteTokens)
+                CHECK (getPalette (theme).*(token.role) == getPalette (classic).*(token.role));
 
         for (const auto& token : familyTokens)
             CHECK (getFamilyColour (token.family, theme) == getFamilyColour (token.family, classic));
 
+        // Porcelain's light surface is a shade darker than Classic's: what was added a shade darker too, to stay 4.5:1 on it.
         for (const auto& token : changeTokens)
-            CHECK (getChangeColour (token.kind, theme) == getChangeColour (token.kind, classic));
+            if (! (theme == ThemeName::porcelainLight && token.kind == ChangeKind::added))
+                CHECK (getChangeColour (token.kind, theme) == getChangeColour (token.kind, classic));
     }
 }

@@ -35,7 +35,7 @@ void HintBar::paint (juce::Graphics& g)
     // On the status bar's background, the window's frame.
     const auto& p = getPalette (*this);
     // Its ground, a plate (ui/theme/Materials.h).
-    drawPlate (g, getLook (*this), p, { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = p.surface });
+    drawPlate (g, getLook (*this), p, { .kind = PlateKind::frame, .area = getLocalBounds().toFloat(), .fill = p.surface });
 
     g.setColour (alert.isNotEmpty() ? p.warning : p.textMuted);
     g.setFont (juce::FontOptions (TextSize::small));

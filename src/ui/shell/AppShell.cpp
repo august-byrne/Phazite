@@ -435,10 +435,12 @@ void AppShell::paint (juce::Graphics& g)
     // cards' rims are drawn over the panels (PanelCards::paint()). The cards are in this component's coordinates.
     const auto& p = getPalette (*this);
     const auto look = getLook (*this);
-    drawPlate (g, look, p, { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = p.surface });
+    drawPlate (g, look, p, { .kind = PlateKind::frame, .area = getLocalBounds().toFloat(), .fill = p.surface });
 
+    // Where a look draws under a card outside it (Porcelain's shadow on the table), the cards' overlay repaints the whole shell
+    // as they move (PanelCards::setCards()), this with it, as the overlay isn't opaque.
     for (const auto& card : cards.getCards())
-        if (! card.isEmpty())
+        if (! card.isEmpty() && g.clipRegionIntersects (card.expanded (getPlateReach (look, p, PlateKind::panel))))
             drawPlate (g, look, p, { .kind = PlateKind::panel, .area = card.toFloat(), .fill = p.surface, .radius = cardCornerRadius });
 }
 

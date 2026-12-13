@@ -445,7 +445,8 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
                    .bounds = bounds,
                    .fill = on ? findColour (juce::TextButton::buttonOnColourId) : juce::Colour(),
                    .joinLine = findColour (juce::TextButton::textColourOnId).withAlpha (0.4f),
-                   .lit = on && isDrawnAsSwitch (*this) });
+                   .lit = on && isDrawnAsSwitch (*this),
+                   .accented = accented });
     }
     else
     {
@@ -457,7 +458,12 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
     const auto look = getLook (*this);
     const auto intent = getButtonIntent (*this);
     const auto ink = isDrawnAsSwitch (*this) ? getLitInk (look, p, { .kind = LitKind::switchedOn, .intent = intent })
-                     : on                    ? getLitInk (look, p, { .kind = LitKind::filled, .intent = intent, .ink = p.textOnAccent })
+                     : on                    ? getLitInk (look, p,
+                                                          { .kind = LitKind::filled,
+                                                            .intent = intent,
+                                                            .ink = p.textOnAccent,
+                                                            .onColour = findColour (juce::TextButton::buttonOnColourId),
+                                                            .accented = accented || getButtonRole (*this) != ButtonRole::neither })
                      : toolbar               ? p.textMuted
                                              : p.text;
     const auto colour = ink.withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f);

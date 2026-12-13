@@ -32,18 +32,16 @@ struct TitleBar::SearchBox : public juce::Button
     void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
     {
         // As VS Code's command center: clear on the bar in a faint outline, washed and outlined in the control border under
-        // the pointer.
+        // the pointer. A field of the search kind (ui/theme/Materials.h).
         const auto& p = getPalette (*this);
-        const auto box = getLocalBounds().toFloat().reduced (0.5f);
-
-        if (isHighlighted || isDown)
-        {
-            g.setColour (isDown ? p.selected : p.hover);
-            g.fillRoundedRectangle (box, itemCornerRadius);
-        }
-
-        g.setColour (isHighlighted || isDown ? p.controlBorder : p.border);
-        g.drawRoundedRectangle (box, itemCornerRadius, 1.0f);
+        const auto hot = isHighlighted || isDown;
+        drawField (g, getLook (*this), p,
+                   { .kind = FieldKind::search,
+                     .state = { .over = isHighlighted, .down = isDown },
+                     .shape = MaterialShape::rounded (getLocalBounds().toFloat().reduced (0.5f), itemCornerRadius),
+                     .bounds = getLocalBounds().toFloat(),
+                     .fill = hot ? (isDown ? p.selected : p.hover) : juce::Colours::transparentBlack,
+                     .edge = hot ? p.controlBorder : p.border });
 
         // The icon and "Search commands" in the middle, the palette's key at the right, where there is room.
         const auto colour = p.textMuted.withMultipliedAlpha (dimmed ? Shell::inactiveAlpha : 1.0f);
@@ -513,7 +511,7 @@ void TitleBar::paint (juce::Graphics& g)
     // On the window's frame, as VS Code's title bar in its Modern UI.
     // Its ground, a plate (ui/theme/Materials.h).
     drawPlate (g, getLook (*this), getPalette (*this),
-               { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = getPalette (*this).surface });
+               { .kind = PlateKind::frame, .area = getLocalBounds().toFloat(), .fill = getPalette (*this).surface });
 
     // The logo, unless only a control's part of the bar repaints.
     if (isLogoShown() && g.clipRegionIntersects (logoArea))

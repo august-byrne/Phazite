@@ -591,7 +591,7 @@ void PanelCards::setCards (const juce::Array<juce::Rectangle<int>>& newCards)
 
     cards = newCards;
     paths.resize ((size_t) cards.size()); // each card's paths made at its next paint, from its new place
-    repaint();
+    repaint(); // the whole shell under it too (it isn't opaque): the ground's shadows under the cards (AppShell::paint())
 }
 
 void PanelCards::paint (juce::Graphics& g)

@@ -22,6 +22,7 @@
 #include "ui/shell/ProgressionsPanel.h"
 #include "ui/shell/UpdatePanel.h"
 #include "ui/theme/Icons.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/app.h>
 #include <PhaziteText/model-commands.h>
@@ -1242,7 +1243,8 @@ void MainWindow::applyTheme()
     const auto oldSurface = lookAndFeel.getPalette().surface;
     lookAndFeel.setTheme (ui::getThemeFor (look, mode));
     const auto surface = lookAndFeel.getPalette().surface;
-    setBackgroundColour (surface); // the window's frame, as the shell paints it
+    setBackgroundColour (
+        ui::getFrameColour (ui::getLook (lookAndFeel.getTheme()), lookAndFeel.getPalette())); // the window's frame, as the shell paints it
 
     // This window (even before it is on the screen), and every other one: panels in their own windows, dialogs, whose
     // backgrounds were the old theme's surface as they opened, and tooltips.
