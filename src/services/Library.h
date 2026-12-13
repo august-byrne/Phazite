@@ -897,7 +897,7 @@ private:
         std::vector<juce::String> shown;
         std::atomic<int> shownChanges { 0 };
         static constexpr size_t mostShown = 256;
-        std::atomic<int> delivering { 0 }; // rows read, on their way to the message thread
+        std::atomic<int> delivering { 0 }; // rows read, on their way to the message thread (and a read ending, until they are)
         std::atomic<std::int64_t> sequence { 0 };
         // By folder: when a file in it was last told of (notePresetSaved()). As many as the folders the user saves presets into
         // in one run.

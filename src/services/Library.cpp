@@ -3933,6 +3933,9 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
         }
     };
 
+    // Counted as delivering from before the read ends (endRead()) until its rows are on their way, each counted by itself
+    // then (deliver), so that isReadingFolders() never says no read is going on in between. A read that patches is still
+    // among the reads as its first rows go, and is counted so as it ends after its patch.
     std::vector<Waiter> first;
 
     {
@@ -3940,13 +3943,19 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
         first = read->waiters;
 
         if (! patching)
+        {
+            ++shared->delivering;
             endRead (*shared, read); // nothing more of it: the root's next read goes on
+        }
     }
 
     deliver (first, items, indexedBefore, false);
 
     if (! patching)
+    {
+        --shared->delivering;
         return;
+    }
 
     // The patch: the new sounds' headers read (a WAV's loop data), their rows made again, and the index patched.
     Facts fresh;
@@ -4003,6 +4012,7 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
             (wasTold ? again : since).push_back (waiter);
         }
 
+        ++shared->delivering; // as when a read ends without a patch: from before it ends until these are on their way
         endRead (*shared, read);
     }
 
@@ -4011,6 +4021,8 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
 
     if (changed)
         deliver (again, remade, indexedBefore, true);
+
+    --shared->delivering;
 }
 
 void Library::patch (const Patch& listing, const Facts& fresh)
