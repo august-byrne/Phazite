@@ -183,6 +183,14 @@ It refuses:
 - **The dark and light themes follow VS Code's** 2026 Dark and Light themes: each colour names the VS Code colour it
   was taken from (`$extensions`, `vscode`), and [vscode-look.md](vscode-look.md) explains how they were matched. A
   change that leaves VS Code's look should say why.
+- **Four text sizes.** `TextSize` holds small (12), body (14), title (17) and heading (24); every other text size is an
+  alias of one of them (`"{TextSize.small}"`), and a test refuses a size that is none of the four. To make text larger,
+  change a step there, not a size in a group: a size says what kind of text it is, and a fifth one blurs that. The
+  serif's title (`Serif.titleSize`) is the one exception, a set ratio of the heading, which the test checks too.
+- **What a click changes says how its control looks.** Every tab is drawn by one painter (`TabTint`: a bare name, the
+  one in front with a line), every choice by another (`ChoiceTint`: one frame, a chip for the option in effect), and a
+  knob's marks in lanes (`KnobLane`), so a change to one of those groups reaches every tab, choice or knob. A tab never
+  takes a switch's colours (`switchedOn`): the look is what tells a page from a value.
 - **Name by purpose**, and give every new token a `$description` that says where it is used.
 
 ## Sending your change

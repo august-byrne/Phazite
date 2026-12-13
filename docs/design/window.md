@@ -83,10 +83,13 @@ the groups a larger one, every button with an icon as wide.
   where playback started; what rings on after it rings on as it was where the song stopped, and automated controls
   move to the playhead when the song plays or the playhead is moved ([engine.md](engine.md)).
 - Loop and the metronome, whose arrow opens its count-in in the same way.
-- The tempo and the time signature. The tempo field is dragged, scrolled or typed in; the time signature is a menu.
-- The playhead's place in bars, beats and sixteenths ("17.3.2", each counted from 1) and its time ("1:23.4"). Each is a
-  field that moves the playhead when dragged, scrolled or typed in ("17.3", "1:05"). While the song plays they follow
-  the playhead at the display's frames. A narrow window hides the time first, then the place.
+- The display: one box with a faint line between its readouts, which draw no box of their own, in Inter Medium at the
+  title size with fixed-width digits: the readouts are values to read at a glance, and one box says they are one
+  instrument, as a hardware unit's display is, where a box each made four controls of what is one (2026-12-12).
+  - The tempo and the time signature. The tempo field is dragged, scrolled or typed in; the time signature is a menu.
+  - The playhead's place in bars, beats and sixteenths ("17.3.2", each counted from 1) and its time ("1:23.4"). Each is
+    a field that moves the playhead when dragged, scrolled or typed in ("17.3", "1:05"). While the song plays they
+    follow the playhead at the display's frames. A narrow window hides the time first, then the place.
 - A/B, which plays the last version's bounce in place of the song and the song again, with what is heard beside it
   ([../versions.md](versions.md)). It shows only while there is a version to compare with: the bar holds nothing that
   can't be used.
@@ -237,10 +240,10 @@ the row is too narrow, the least needed go into a More menu (…) at its end, ea
 does. At the first window size with every panel showing, the playlist's row shows whole, and the piano roll's leaves
 the More menu the Select and Zoom tools, which Ctrl+drag and the wheel do too.
 
-The tabs are drawn as VS Code's editor tabs, so that they don't look like the tools: the tab that shows is on its
-view's own background, joined to the view under it, with a line in the accent colour along its top; the others are
-names on the row's background, quieter. The tab of the editor used last, which the time line's commands act on, also
-has a line in the accent colour along its foot.
+The tabs are names, bare, so that they don't look like the tools: the tab that shows has its name bright with a line
+under it, the others quieter. The line is in the accent colour on the tab of the editor used last, which the time
+line's commands act on: one line says where you are, the accent says where your keys go. Every tab in the window is
+drawn this way ("Tabs, choices and knobs", below).
 
 ## Inspector
 
@@ -384,8 +387,14 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 
 - **Typeface: Inter,** shipped as font files next to the app with its licence (SIL Open Font License 1.1), so that text
   takes the same room on every platform. Tempo, time, levels and meter readouts use its fixed-width digits, so values
-  do not jitter as they change. Three weights (regular, medium, semibold); body text is 13 pixels, labels 12. If the
-  font files are missing, Phazite uses the system font.
+  do not jitter as they change. Three weights (regular, medium, semibold) and four sizes, each a step a reader tells
+  from the next (2026-12-12): small 12 (labels, page tabs, badges), body 14 (text, view tabs, buttons that fit it),
+  title 17 (view titles, the display) and heading 24 (a settings group); every other size in the tokens is one of
+  these, so that a size says what kind of text it is. If the font files are missing, Phazite uses the system font.
+- **Phazite's voice: Newsreader,** a serif (SIL Open Font License 1.1, its Medium at 16 pt optical size, shipped beside
+  Inter), only where Phazite speaks to you rather than shows a control: the empty song's title in the playlist. One
+  face for controls and one for speech keeps the two apart without a box or a colour; where its file is missing, the
+  title is Inter semibold at the heading size.
 - **Colour:** every colour is a named token read from the theme, never a literal in a component. The tokens are data,
   in the Design Tokens Community Group's format (`resources/design/`), made into C++ as Phazite builds; a designer
   changes them and sees each theme's colours at once in the gallery, `PhaziteGallery`
@@ -398,9 +407,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   text in one place and a sentence stays whole for a translator. Only English is written; the table is built so that
   another language could be laid over it later.
 - **The dark and light themes' look** is taken from VS Code's 2026 Dark and Light themes and its Modern UI layout: each
-  panel a card with rounded corners, the activity bar joined to the left panel, and its title bar, status bar, tabs,
-  buttons, fields, lists, menus, command search and tooltips. VS Code's name, logo and icons are not used. What was
-  taken and where Phazite differs: [../vscode-look.md](../vscode-look.md). The high-contrast theme is Phazite's own.
+  panel a card with rounded corners, the activity bar joined to the left panel, and its title bar, status bar, buttons,
+  fields, lists, menus, command search and tooltips (the tabs and the choices are Phazite's own since 2026-12-12, below).
+  VS Code's name, logo and icons are not used. What was taken and where Phazite differs:
+  [../vscode-look.md](../vscode-look.md). The high-contrast theme is Phazite's own.
 - **Popups on frosted glass:** menus, tooltips and the lists that drop down (the command search, the pickers) open
   inside the main window and blur what is behind them under their own colour at 80 %. They are solid in the
   high-contrast theme, where the system is set to reduce transparency, and in Phazite's other windows. An editor in a
@@ -412,16 +422,35 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - **Switches in a column:** in a list of devices each switch is in the same place, whatever the name's length and
   whatever else the row shows (a mixer slot's reduction meter goes between its name and its switch); in a title, the
   switch comes first, before the name (a modulator's editor).
-- **Switches and choices:** a button that switches something on (Snap, Loop, the metronome, the computer keyboard, a
-  mixer's Bus) is washed in blue in a thin blue edge while it is on, its icon and text blue (all of it yellow in the
-  high-contrast theme), as VS Code's Modern themes draw a toggled option; the one chosen of a group (a tool, one of a
-  row of modes) is filled in the accent, as the main button is. With the keyboard's focus, a switch that is on keeps
-  its edge inside the focus outline. A button's text stays on one line where the button is one line tall: squeezed a
-  little, else cut short with an ellipsis.
+- **Tabs, choices and knobs: what a click changes says how its control looks** (2026-12-12), so that a control's look
+  tells what a click will do before it is clicked:
+  - A **tab** changes what you see, and switches nothing on. Every tab is one drawing in three sizes (the activity
+    bar's icons, a view area's tabs, a device editor's pages and parts and the other page tabs): its name or icon
+    bare, with no pill or box; the one in front bright, with a 2-pixel line on the side that faces what it shows (under
+    a row's names, at the activity bar's right edge and at the right of a list down a column), in the text colour, a
+    band's own colour, or the accent for the editor the time line's commands act on; the others muted. The EQ's bands
+    are a row of tabs, each its number on the graph's dot for it, a ring while the band is off.
+  - A **choice** changes a value, so what picks one value of several is one control: its options touch in one hairline
+    frame, the one in effect on a chip inset inside it, lit as a switch that is on (or in the device's colour). A
+    device's modes are a choice, not tabs, though each shows a page of its own: a mode is a value of the sound, saved
+    and automated. A list of options of which one is chosen (the welcome's "coming from") has round marks with a dot,
+    as a square box says "any number of these".
+  - A **knob's** marks each have a lane, which never touches another: from the middle out, its pointer; the device's
+    own modulation (the Synth's matrix) solid on the inner disc's rim; the groove the keyboard's focus lights; the
+    track and value arcs; a gap; Phazite's modulators' ring outermost, where a drag takes it. Where a ring is says
+    whose it is. Only a device that has its own modulation keeps the inner lane, on every knob of it, so that a page's
+    pointers are one length; a knob smaller than 32 pixels has one ring lane, which both share, and a pointer from its
+    centre, so that it still reads at zero.
+- **Switches:** a button that switches something on (Snap, Loop, the metronome, the computer keyboard, a mixer's Bus)
+  is washed in blue in a thin blue edge while it is on, its icon and text blue (all of it yellow in the high-contrast
+  theme), as VS Code's Modern themes draw a toggled option; the one chosen of the editors' tools is filled in the
+  accent, as the main button is. With the keyboard's focus, a switch that is on keeps its edge inside the focus
+  outline. A button's text stays on one line where the button is one line tall: squeezed a little, else cut short
+  with an ellipsis.
 - **Spacing:** a 4-pixel grid, standard control heights and consistent padding.
 - **One on/off switch:** whatever switches on and off has the track's switch, a round light filled green when on and a
   hollow ring when off: an effect, a modulator, an EQ band, a part of an instrument (which dims while it is off). A
-  choice between modes stays a row of buttons.
+  choice between modes stays a choice (above).
 - **Scroll bars over what they scroll:** the playlist's and the piano roll's rows have a thin, see-through scroll bar
   over their right edge, shown only while there is more than fits and while the pointer is over the editor; it fades
   out 1.5 seconds after the pointer leaves. An editor that scrolls itself does not show it. Faded out, it still takes
@@ -465,6 +494,11 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   only while the song has tempo changes.
 - Notices replace dialogs for anything that asks nothing.
 - The dark and light themes copy VS Code's values under its MIT notice; its name, icons and Segoe UI are not taken.
+  Its tabs and its toggled options are no longer copied where they said less than Phazite's rule of tabs, choices and
+  knobs (2026-12-12): a tab joined to its view on a box of its own and a button chosen in a row looked alike.
+- Three looks are planned on this one structure (the owner, 2026-12-12): Classic, today's colours, corners and
+  outlines; Porcelain; and Slate. The structure (what is a tab, a choice, a knob's lanes, the four text sizes, one
+  display) is shared, and a look changes only materials: colours, corners, edges and light.
 - Popups open inside the main window, so that they can blur what is behind them.
 
 ## Not built

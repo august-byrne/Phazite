@@ -236,7 +236,7 @@ the [changelog](changelog.md).
 |---|---|---|---|
 | D1 | In the Versions view, click the play mark of a version that has a bounce; look at Hear It on one without | The first plays in place of the song at once (the transport bar says Hearing); the second is greyed, "No bounce: Open Version plays it live" | |
 | D2 | Merge Branch... from a branch that changed two tracks; click a line, then Merge | The list shows both lines with their letters and no tick boxes; a click changes nothing; Merge takes both | |
-| D3 | Create a branch, rename it "Half time chorus", and reopen the project | The picker, the branch button and the status bar show "Half time chorus", spaces and all | |
+| D3 | Create a branch, rename it "Half time chorus", and reopen the project | The picker and the branch button show "Half time chorus", spaces and all | |
 | D4 | Read the Versions view from top to bottom: its menu, the field, the button, the sections, a version's right-click menu, a line's tooltip | Every word is one a producer would use: Save Version, History, Switch Branch, Restore This Version; nothing says commit, checkout or staged | |
 | D5 | Turn a Filter's Cutoff knob slowly from left to right | Even octave steps all the way: the middle reads about 632 Hz, a quarter about 112 Hz, and the bottom of the knob is no longer a dead stretch | |
 | D6 | Automate a Filter's Cutoff from the bottom of its lane to the top over 4 bars and play | An even sweep, with no rush at the end; the line drawn is the line heard, and the lane's middle reads about 632 Hz | |
@@ -252,7 +252,7 @@ the [changelog](changelog.md).
 | D16 | Delete a branch that has a version and changes left on it, then open the Versions view's menu > Recover Lost Versions...; pick its row and switch to the branch it makes | The row says the branch was deleted just now, with the changes left on it; the song on "<name> (recovered)" is as it was left | |
 | D17 | Delete an audio file that a version plays, then run Verify History; run it on a big project and choose Stop Verifying History, or save a version while it runs | Progress shows, then the version is named with the file that is missing; stopped, it says so and never says the history is whole | |
 | D18 | Open a project whose versions an earlier build saved | Its branches are listed and their versions can't be read (known bug 197); the song opens, Save Version works, and nothing in its `Versions` folder was deleted | |
-| D19 | In a big project, save a version, then edit: move clips, drag notes in a long clip, turn knobs; watch the Versions badge, the star in the status bar and the changes list | They follow a moment after each edit, and the window never stalls; a drag shows as one change when it ends | |
+| D19 | In a big project, save a version, then edit: move clips, drag notes in a long clip, turn knobs; watch the Versions badge and the changes list | They follow a moment after each edit, and the window never stalls; a drag shows as one change when it ends | |
 | D20 | Copy the project file, save a version, close, put the copy back over the file and open it | The Versions view says the branch has 1 newer version; Save Version is greyed with its reason; Take the Newer Versions brings it in, and Ctrl+Z takes it back | |
 | D21 | With the project in a synced folder, save a version on each of two computers before the sync catches up, then open it on one | The view says the other computer's version went its own way and offers to merge it; after the merge and Save Version both computers' work is in, each item once | |
 | D22 | Save a version, change a volume, press Ctrl+Z, type a name and press Save Version at once | Nothing is saved; the view says "Nothing changed since the last version." and the typed name is still in the field | |
@@ -306,7 +306,7 @@ the [changelog](changelog.md).
 | X15 | Without Phazite Sounds installed, open Sounds; install them | A row that downloads them; then Drums, Loops and the rest, nothing named "Phazite" | |
 | X16 | Put a preset file at the top of Documents/Phazite/Presets; with presets saved for a plug-in, run the app with that plug-in not scanned, then scan | Other Presets shows after Track Presets and holds them; after the scan the plug-in's folder is under its row, with no restart | |
 | X17 | Save a preset from a plug-in's own window while its row is open under Effects | It appears in the row at once; what was open and selected stays | |
-| X18 | Play the song with unsaved changes and double-click an older version; press Back to Now; press N several times while playing | It changes at once on the beat with no bounce, "Looking at …" in the view, the transport bar and the status bar, the title's star as it was; Back to Now gives the song, Undo and Redo as before; N switches with no gap | |
+| X18 | Play the song with unsaved changes and double-click an older version; press Back to Now; press N several times while playing | It changes at once on the beat with no bounce, "Looking at …" in the view and the transport bar, the title's star as it was; Back to Now gives the song, Undo and Redo as before; N switches with no gap | |
 | X19 | With a version open: click a knob, scroll one at its end, press Escape in the middle of a drag; then drag a knob | Nothing happens for the first three ("Looking at …" stays); the drag shows "this is now the branch idea-N", Undo once returns to the version and is then greyed, Back to main gives the song | |
 | X20 | With a version open: press Ctrl+S; close and open the project | The bar goes; the project is your song, never the old version | |
 | X21 | With a version open: arm a track and record; drop a sound file on the playlist | The branch notice shows as recording starts and the take survives Ctrl+S; the clip lands on a new branch and the window still takes clicks | |
@@ -655,6 +655,19 @@ that no step of theirs went missing where a control moves.
 | UP7 | Make aliases of a clip (Ctrl+Shift+drag) on a blue track | The link mark at each clip's top right is quiet, on the clip's own see-through colour, not a bright badge | |
 | UP8 | Look at the top bar's right end in the light theme, with the song stopped | A speaker before the master's meter; the silent meter shows its outline | |
 | UP9 | Look at Collapse All beside the playlist's Track button, collapse and expand | Two chevrons folding onto a line, and unfolding from it; neither reads as a close button | |
+
+## Three looks, the first step: one structure (2026-12-12)
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| TH1 | Look at the activity bar, the upper panel's tabs and a device editor's page tabs (the Synth at a narrow dock) in the dark, the light and the high-contrast theme; click into the piano roll, then the playlist | Every tab is a bare name or icon; the one that shows is bright with a line facing its content (at the activity bar's right edge, under a row's names); the playlist's or the piano roll's line turns the accent as you use it, the other's the text colour | |
+| TH2 | Open the Compressor, Motion and Time; switch modes; then the Compressor's Character and a Multiband band's mode | Modes and choices are one framed control each, the option in effect on a chip inside the frame; nothing about them looks like a tab | |
+| TH3 | Open an EQ; switch a band off and on, click band tabs, and drag a dot in the graph | One row of eight numbered dots matching the graph's; a band that is off is a ring; the selected band has a line in its colour under its dot | |
+| TH4 | Open the Synth; add a matrix route from LFO 1 to the Cutoff; give a track a modulator on the Synth's Cutoff too; look at a 22-pixel matrix Amount knob and a send's knob | The matrix's ring is inside the knob's arcs, the modulator's outside them; every Synth knob's pointer is the same length with or without a route; the small knobs' pointers still read as lines; a drag on the outer ring changes the modulator's amount | |
+| TH5 | Press Tab through a device's knobs | The focus lights a thin groove inside the arcs, never over a ring | |
+| TH6 | Look at the transport bar; drag the tempo, open the time signature, type a place; narrow the window | The tempo, the signature, the place and the time are one box with faint lines between them, in larger digits that don't jitter; the time goes first as the window narrows, and nothing overlaps | |
+| TH7 | Start an empty song; look at text across the window, the view titles and a settings group | The empty song's title is in a serif; text sizes step clearly (small, body, title, heading), with no size between them | |
+| TH8 | Look at the activity bar's Versions icon and the status bar on a branch with changes; pick another branch from the Versions view and from the command search (Ctrl+K, "branch") | A clock turning back; the status bar names no branch; both ways pick a branch | |
 
 ## Performance on other machines
 

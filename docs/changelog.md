@@ -8,6 +8,23 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Three looks, the first step: one structure in the Classic look (2026-12-12)
+
+The owner asked for three looks on one structure: Classic (today's colours, corners and outlines), Porcelain and Slate.
+This step is the structure, in Classic; whether a person has seen each part is in the hand checks TH1 to TH8.
+
+- **What a click changes says how its control looks:** every tab is one drawing, its name bare and the one in front
+  bright with a line on the side that faces what it shows (the accent's on the editor the keys act on); every choice
+  is one control, its options touching in one frame with the one in effect on a chip; a device's modes are a choice.
+  The EQ's bands are one row of numbered dots; a list where one is chosen has round marks.
+- **Knobs keep their marks in lanes:** the Synth's own modulation is a solid ring inside a knob's arcs, Phazite's
+  modulators' ring outside them, so where a ring is says whose it is; small knobs (a send's) keep a pointer that reads.
+- **Four text sizes and one display:** text is 12, 14, 17 or 24 pixels; the tempo, the time signature and the
+  playhead's place and time are one box of readouts at the title size; the empty song's title is in a serif,
+  Newsreader, Phazite's voice.
+- **The history's icon, no branch in the status bar:** the Versions view's icon is a clock turning back, and branches
+  are picked in the Versions view or the command search.
+
 ## The window's polish of 2026-12-10
 
 The owner asked for the fixes of an audit of the window's design, the device editors left for a redesign of their own.
