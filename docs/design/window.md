@@ -48,7 +48,7 @@ arranged, and the look they share.
 | Layouts: Beat, Mix, Full | Built | |
 | Layouts of the user's own | Planned | No roadmap step |
 | Dark, light and high-contrast modes, Follow System | Built | |
-| Three looks on one structure: Classic, Porcelain, Slate | Classic and Porcelain built | The look is a setting apart from the mode, and every surface is drawn by its material; Porcelain draws its own (2026-12-13); Slate draws as Classic until its step |
+| Three looks on one structure: Classic, Porcelain, Slate | Built | The look is a setting apart from the mode, and every surface is drawn by its material; Porcelain and Slate draw their own (2026-12-13); the gallery by look and a gate on frame times are the last step |
 | Frosted popups | Built | Solid in the high-contrast theme and where the system reduces transparency |
 | Interface size, 75 % to 200 % | Built | |
 | Inter with fixed-width digits | Built | |
@@ -530,12 +530,22 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   shared, and a look changes only materials: colours, corners, edges and light. The look and the mode are two
   settings, so that each look has its dark and its light; high contrast is Classic's alone, as the most contrast is
   one drawing, not a style.
-- Every control that is on differs from itself off by at least 3:1 on painted pixels, in Classic and Porcelain, dark
-  and light (2026-12-13; WCAG 2.2's 1.4.11, measured by `tests/MaterialsTests.cpp`). Classic's dark switches and set
-  filter chips fell short with an edge in the accent, and take the focus colour, the blue a switch's wash is made of, as
-  Dark Modern edges a toggled option in its wash's blue. High contrast's switches fall short, white against yellow
-  (the backlog). Porcelain draws no frost and no round lamps: the approved trial pictures show neither, and its glaze with a
-  rim reaches 3:1 alone.
+- Slate (the owner, 2026-12-13) is the frame and panels as slate: cool, matte, cut square (corners of 4 px), parted by
+  scored lines, with no shadows. What changes the music is a stone key; the workspace's tools are engraved marks; an
+  add is a slot in fern dashes, at the weight of Classic's slot outline and full fern under the pointer, as fifteen
+  slots at full strength were the loudest thing in the mixer. What is on is lit from within: its face tinted and
+  rimmed in amber (a darker ochre in light, where ochre on its tint read 2.6:1), its legend in amber's ink. In dark
+  only, a lit face blooms and a lamp glows, each inside its control's bounds and fading out before its edge, never the
+  only sign: the trial's glow was cut square at its control's edge, and some lit items were too flat to read as
+  chosen. The transport bar's display is a warmed bed with amber digits; fern marks what plays (the lamps). The
+  playlist's grid lines fade by one ratio (0.76) from bar to beat to step, as a fern's leaflets do; no fern is drawn.
+  A chosen radio shows by its dot alone, as in every look.
+- Every control that is on differs from itself off by at least 3:1 on painted pixels, in Classic, Porcelain and Slate,
+  dark and light (2026-12-13; WCAG 2.2's 1.4.11, measured by `tests/MaterialsTests.cpp`). Classic's dark switches and
+  set filter chips fell short with an edge in the accent, and take the focus colour, the blue a switch's wash is made
+  of, as Dark Modern edges a toggled option in its wash's blue. High contrast's switches fall short, white against
+  yellow (the backlog). Porcelain draws no frost and no round lamps: the approved trial pictures show neither, and its
+  glaze with a rim reaches 3:1 alone. Slate's lit face reaches 3:1 by its rim, with its glows left out of the test.
 - A track's colour is saved as one of eight keys, not as a colour: a user picks one of eight, and each look owns its
   hues, so a song opened in another look keeps which colour each track is.
 - Popups open inside the main window, so that they can blur what is behind them.

@@ -446,7 +446,8 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
                    .fill = on ? findColour (juce::TextButton::buttonOnColourId) : juce::Colour(),
                    .joinLine = findColour (juce::TextButton::textColourOnId).withAlpha (0.4f),
                    .lit = on && isDrawnAsSwitch (*this),
-                   .accented = accented });
+                   .accented = accented,
+                   .litIn = isOnInOwnColour (*this) ? LitIn::ownColour : LitIn::switchColours });
     }
     else
     {

@@ -1182,8 +1182,9 @@ TEST_CASE ("A mixer strip's marks while off, the arm's sign, a muted light's rin
     const juce::ScopeGuard noLook { [&screen] { screen.window->setLookAndFeel (nullptr); } };
     screen.showAll();
 
-    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
-                              phazite::ui::ThemeName::porcelainLight })
+    for (const auto theme :
+         { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+           phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark, phazite::ui::ThemeName::slateLight })
     {
         CAPTURE (static_cast<int> (theme));
         lookAndFeel.setTheme (theme);

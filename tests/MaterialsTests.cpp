@@ -15,9 +15,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,10 +28,9 @@ namespace
 {
 using namespace phazite::ui;
 
-// The themes the looks are built in, Classic's and Porcelain's (Slate joins when it is built), and the high contrast theme,
-// which Classic draws.
-constexpr ThemeName stateThemes[] { ThemeName::dark, ThemeName::light, ThemeName::porcelainDark, ThemeName::porcelainLight,
-                                    ThemeName::highContrast };
+// The themes the looks are built in, Classic's, Porcelain's and Slate's, and the high contrast theme, which Classic draws.
+constexpr ThemeName stateThemes[] { ThemeName::dark,      ThemeName::light,      ThemeName::porcelainDark, ThemeName::porcelainLight,
+                                    ThemeName::slateDark, ThemeName::slateLight, ThemeName::highContrast };
 
 std::string getThemeName (ThemeName theme)
 {
@@ -46,8 +47,9 @@ std::string getThemeName (ThemeName theme)
         case ThemeName::highContrast:
             return "High contrast";
         case ThemeName::slateDark:
+            return "Slate dark";
         case ThemeName::slateLight:
-            break;
+            return "Slate light";
     }
 
     return "other";
@@ -250,7 +252,7 @@ std::vector<OnOffControl> getOnOffControls()
 }
 } // namespace
 
-TEST_CASE ("What is on or chosen differs from what is off by 3:1 at least, painted, in Classic, Porcelain and high contrast")
+TEST_CASE ("What is on or chosen differs from what is off by 3:1 at least, painted, in every look and high contrast, without its glow")
 {
     // Each control painted off and on, on the surface it sits on in the window, and compared pixel by pixel (WCAG 2.2, 1.4.11:
     // what shows a state reads 3:1 against its neighbour, here the same place in the other state). Enough of them: half the
@@ -264,7 +266,9 @@ TEST_CASE ("What is on or chosen differs from what is off by 3:1 at least, paint
     // for the owner, 2026-12-13); its set filter chip the same, edged white unset and yellow set (1.4:1), tinted in yellow at
     // 22 % (1.6:1), so that only its cross and some of its words' pixels read 3:1 (it passed while its picture held two widths
     // and two words, until 2026-12-13). Classic dark's switches and set filter chips were edged in the accent, 2.6:1 from the
-    // control border, until switchedOnEdge became the focus colour (2026-12-13).
+    // control border, until switchedOnEdge became the focus colour (2026-12-13). Slate's glows (the bloom behind a lit face, a
+    // lit lamp's glow) are left out: what is on reads without them (WCAG 2.2, 1.4.11), by its lit face and its rim.
+    const GlowsLeftOut noGlows;
     const std::map<std::pair<std::string, ThemeName>, std::pair<int, int>> shortfalls {
         { { "a switch with words", ThemeName::highContrast }, { 0, 86 } },
         { { "a switch with an icon", ThemeName::highContrast }, { 0, 50 } },
@@ -372,7 +376,9 @@ TEST_CASE ("A chosen option, a tool that is on and a set filter chip with the ke
 
     // What falls short, with how many of its pixels read 3:1 and how many are needed on Windows, checked to fall short as in
     // the on/off test: Classic light's set chip, a pill whose inner edge, the one line that changes where the focus colour is
-    // the edge's, is soft round its ends, where too few of its pixels are covered enough to read 3:1.
+    // the edge's, is soft round its ends, where too few of its pixels are covered enough to read 3:1. Slate's glows left out, as
+    // there.
+    const GlowsLeftOut noGlows;
     const std::map<std::pair<std::string, ThemeName>, std::pair<int, int>> shortfalls {
         { { "a set filter chip", ThemeName::light }, { 65, 67 } },
     };
@@ -401,10 +407,57 @@ TEST_CASE ("A chosen option, a tool that is on and a set filter chip with the ke
     }
 }
 
-TEST_CASE ("Porcelain's materials paint inside the bounds they are given, in every state")
+TEST_CASE ("In Slate's light mode a tool on in the theme's colour is rimmed in the switch's ink, one on in a colour of its own in it")
+{
+    // A tool of a row is one of a radio group, so not drawn as a switch: it is a key filled in its on colour, the theme's (the
+    // accent, which Slate lights in the switch's colours), and in the light its rim is the switch's ink (switchedOnInk), as a
+    // switch's is, the amber itself reading 2.6:1 on its tinted face; a key on in a colour it sets itself (an EQ band's) is
+    // rimmed in that colour. The place says which (KeySpec::litIn, ui::isOnInOwnColour()); a match of colours once got the
+    // tool's rim wrong. The rim, a pixel inside the edge, is read above the icon in the middle column: the pixel there that
+    // differs most from the plate.
+    LookAndFeel lookAndFeel;
+    lookAndFeel.setTheme (ThemeName::slateLight);
+    const auto& p = lookAndFeel.getPalette();
+    const auto plate = getSurface (lookAndFeel, Surface::plate);
+
+    const auto paintRim = [&lookAndFeel, plate] (std::optional<juce::Colour> own)
+    {
+        IconButton button ("Pointer", Icon::search); // not user text: a test's button
+        button.setQuiet (true);
+        setButtonIntent (button, ButtonIntent::pick);
+        button.setRadioGroupId (1);
+
+        if (own.has_value())
+            button.setColour (juce::TextButton::buttonOnColourId, *own);
+
+        button.setToggleState (true, juce::dontSendNotification);
+        const auto image = paintComponent (lookAndFeel, Surface::plate, button, 24, 24);
+        auto rim = plate;
+
+        for (int y = 0; y < 3; ++y)
+            if (getContrastRatio (image.getPixelAt (12, y), plate) > getContrastRatio (rim, plate))
+                rim = image.getPixelAt (12, y);
+
+        return rim;
+    };
+
+    const auto distance = [] (juce::Colour a, juce::Colour b)
+    { return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()); };
+
+    const auto inThemes = paintRim (std::nullopt);
+    CAPTURE (inThemes.toDisplayString (false));
+    CHECK (distance (inThemes, p.switchedOnInk) < distance (inThemes, p.switchedOnEdge));
+
+    const auto inOwn = paintRim (p.playing);
+    CAPTURE (inOwn.toDisplayString (false));
+    CHECK (distance (inOwn, p.playing) < distance (inOwn, p.switchedOnInk));
+}
+
+TEST_CASE ("Porcelain's and Slate's materials paint inside the bounds they are given, in every state, their glows too")
 {
     // Each material drawn into a picture larger than its bounds: nothing outside them, whatever it draws past its outline (a
-    // tile's foot, a knob's shade), as JUCE clips a component's painting to its bounds and a cut-off shade would show its edge.
+    // tile's foot, a knob's shade, a lamp's glow), as JUCE clips a component's painting to its bounds and a cut-off shade or
+    // glow would show its edge.
     const auto bounds = juce::Rectangle<float> (20.0f, 16.0f, 60.0f, 28.0f);
     const auto nothingOutsideOf = [] (const juce::Image& image, juce::Rectangle<float> given)
     {
@@ -428,13 +481,13 @@ TEST_CASE ("Porcelain's materials paint inside the bounds they are given, in eve
         return image;
     };
 
-    for (const auto theme : { ThemeName::porcelainDark, ThemeName::porcelainLight })
+    for (const auto theme : { ThemeName::porcelainDark, ThemeName::porcelainLight, ThemeName::slateDark, ThemeName::slateLight })
     {
         CAPTURE (getThemeName (theme));
         LookAndFeel lookAndFeel;
         lookAndFeel.setTheme (theme);
         const auto& p = lookAndFeel.getPalette();
-        constexpr auto look = Look::porcelain;
+        const auto look = getLook (theme);
 
         std::vector<MaterialState> states;
 
@@ -510,21 +563,70 @@ TEST_CASE ("Porcelain's materials paint inside the bounds they are given, in eve
                            .bounds = bounds,
                            .fill = p.switchedOn,
                            .edge = p.switchedOnEdge,
+                           .litIn = LitIn::switchColours,
                            .wash = p.hover });
             })));
 
+        // A lamp's light in the middle, against a corner and an edge of its bounds (its edge, SwitchTint::edge round it, just
+        // inside them), and nearly as tall as they are: its glow fades out inside them wherever it lies.
         for (const auto lit : { false, true })
-            CHECK (nothingOutside (draw (
-                [&] (juce::Graphics& g)
-                {
-                    drawLamp (g, look, p,
-                              { .holder = { .over = true, .focused = true },
-                                .holderShape = MaterialShape::rounded (bounds, cornerRadius),
-                                .light = bounds.withSizeKeepingCentre (10.0f, 10.0f),
-                                .bounds = bounds,
-                                .colour = p.playing,
-                                .lit = lit });
-                })));
+            for (const auto& light : { bounds.withSizeKeepingCentre (10.0f, 10.0f),
+                                       juce::Rectangle<float> (10.0f, 10.0f)
+                                           .withPosition (bounds.getTopLeft() + juce::Point (SwitchTint::edge, SwitchTint::edge)),
+                                       bounds.withSizeKeepingCentre (8.0f, 8.0f).withX (bounds.getRight() - 8.0f - SwitchTint::edge),
+                                       bounds.withSizeKeepingCentre (26.0f, 26.0f) })
+                CHECK (nothingOutside (draw (
+                    [&] (juce::Graphics& g)
+                    {
+                        drawLamp (g, look, p,
+                                  { .holder = { .over = true, .focused = true },
+                                    .holderShape = MaterialShape::rounded (bounds, cornerRadius),
+                                    .light = light,
+                                    .bounds = bounds,
+                                    .colour = p.playing,
+                                    .lit = lit });
+                    })));
+
+        // In Slate's dark mode a lit lamp glows round its light and a lit key blooms behind its face, and neither while a
+        // GlowsLeftOut lives: what the on/off test leaves out is there to leave.
+        if (theme == ThemeName::slateDark)
+        {
+            const auto light = bounds.withSizeKeepingCentre (10.0f, 10.0f);
+            const auto paintLamp = [&]
+            {
+                return draw ([&] (juce::Graphics& g)
+                             { drawLamp (g, look, p, { .light = light, .bounds = bounds, .colour = p.playing, .lit = true }); });
+            };
+            const auto paintKey = [&]
+            {
+                return draw (
+                    [&] (juce::Graphics& g)
+                    {
+                        drawKey (g, look, p,
+                                 { .intent = ButtonIntent::toggle,
+                                   .state = { .on = true },
+                                   .shape = MaterialShape::rounded (bounds, cornerRadius),
+                                   .bounds = bounds,
+                                   .lit = true });
+                    });
+            };
+            const auto beside = [&] (const juce::Image& image)
+            { return image.getPixelAt ((int) light.getRight() + 3, (int) light.getCentreY()); };
+            const auto middle = [&] (const juce::Image& image)
+            { return image.getPixelAt ((int) bounds.getCentreX(), (int) bounds.getCentreY()); };
+            // The edge round its light (SwitchTint::edge) is drawn over the glow, so that it stays crisp: a pixel inside the edge's
+            // outer circle, part edge and part light, is the same with the glow and without.
+            const auto ring = [&] (const juce::Image& image)
+            { return image.getPixelAt ((int) light.getCentreX() + 3, (int) light.getCentreY() + 3); };
+            const auto lamp = paintLamp();
+            const auto glowing = beside (lamp), blooming = middle (paintKey());
+            const GlowsLeftOut noGlows;
+            const auto withoutGlow = paintLamp();
+            CHECK (glowing.getAlpha() > 0);
+            CHECK (beside (withoutGlow).getAlpha() == 0);
+            CHECK (ring (lamp) == ring (withoutGlow));
+            CHECK (blooming != middle (paintKey()));
+        }
 
         for (const auto over : { false, true })
             CHECK (nothingOutside (draw (
@@ -567,12 +669,167 @@ TEST_CASE ("Porcelain's materials paint inside the bounds they are given, in eve
     }
 }
 
-TEST_CASE ("A Porcelain knob's body stays inside its groove, never in the arcs' lane, at the sizes knobs are drawn at")
+TEST_CASE ("Slate's glows stay inside their bounds at 100 % and 125 %, on whole pixels and between them, and a bloom fades out "
+           "before its face's rim")
+{
+    // A lit lamp's glow and a lit key's bloom are masks in the screen's pixels (ui/theme/Materials.cpp), placed where their
+    // light is: at 125 %, and with bounds that start between pixels (as a component's do at 125 %), nothing of them falls
+    // outside the pixels their bounds touch. A bloom is an ellipse a pixel inside its face, so that where the rim ends it has
+    // nearly faded out: at most a tenth of its middle there, on each side, where a bloom cut off at the rim would end in a
+    // step.
+    LookAndFeel lookAndFeel;
+    lookAndFeel.setTheme (ThemeName::slateDark);
+    const auto& p = lookAndFeel.getPalette();
+
+    for (const auto scale : { 1.0f, 1.25f })
+        for (const auto& bounds :
+             { juce::Rectangle<float> (20.0f, 16.0f, 60.0f, 28.0f), juce::Rectangle<float> (20.4f, 16.7f, 60.0f, 28.0f) })
+        {
+            CAPTURE (scale);
+            CAPTURE (bounds.toString());
+            // Painted at the scale on a clear picture, or on a ground.
+            const auto draw = [scale] (const std::function<void (juce::Graphics&)>& paint, juce::Colour ground = {})
+            {
+                juce::Image image (juce::Image::ARGB, (int) std::ceil (100.0f * scale), (int) std::ceil (60.0f * scale), true,
+                                   juce::SoftwareImageType());
+                juce::Graphics g (image);
+                g.fillAll (ground);
+                g.addTransform (juce::AffineTransform::scale (scale));
+                paint (g);
+                return image;
+            };
+
+            // The pixels outside those an area touches at the scale where a picture differs from another (or from nothing).
+            const auto countOutside = [scale] (const juce::Image& image, const juce::Image& other, juce::Rectangle<float> area)
+            {
+                const auto inside = (area * scale).getSmallestIntegerContainer();
+                auto outside = 0;
+
+                for (int y = 0; y < image.getHeight(); ++y)
+                    for (int x = 0; x < image.getWidth(); ++x)
+                        if (! inside.contains (x, y) && image.getPixelAt (x, y) != other.getPixelAt (x, y))
+                            ++outside;
+
+                return outside;
+            };
+
+            const juce::Image nothing (juce::Image::ARGB, (int) std::ceil (100.0f * scale), (int) std::ceil (60.0f * scale), true,
+                                       juce::SoftwareImageType());
+
+            // A lamp's light in the middle, against a corner and an edge of its bounds, and nearly as tall as they are.
+            for (const auto& light : { bounds.withSizeKeepingCentre (10.0f, 10.0f),
+                                       juce::Rectangle<float> (10.0f, 10.0f)
+                                           .withPosition (bounds.getTopLeft() + juce::Point (SwitchTint::edge, SwitchTint::edge)),
+                                       bounds.withSizeKeepingCentre (8.0f, 8.0f).withX (bounds.getRight() - 8.0f - SwitchTint::edge),
+                                       bounds.withSizeKeepingCentre (26.0f, 26.0f) })
+            {
+                CAPTURE (light.toString());
+                const auto lamp =
+                    draw ([&] (juce::Graphics& g)
+                          { drawLamp (g, Look::slate, p, { .light = light, .bounds = bounds, .colour = p.playing, .lit = true }); });
+                CHECK (countOutside (lamp, nothing, bounds) == 0);
+            }
+
+            // A lit key's face in each shape: its bloom (what a GlowsLeftOut takes away) inside the pixels the face touches,
+            // and nearly gone just inside its rim, at the middle of each side. On the surface, so that what the bloom adds is
+            // read in the colours it makes: on a clear picture JUCE reads a pixel back unpremultiplied, which a little alpha
+            // over the face's faint tint moves far.
+            for (const auto& shape :
+                 { MaterialShape::rounded (bounds, cornerRadius), MaterialShape::joined (bounds, cornerRadius, true, false),
+                   MaterialShape::round (bounds.withSizeKeepingCentre (24.0f, 24.0f)) })
+            {
+                CAPTURE (static_cast<int> (shape.kind));
+                const auto paintKey = [&]
+                {
+                    return draw (
+                        [&] (juce::Graphics& g)
+                        {
+                            drawKey (
+                                g, Look::slate, p,
+                                { .intent = ButtonIntent::toggle, .state = { .on = true }, .shape = shape, .bounds = bounds, .lit = true });
+                        },
+                        p.surface);
+                };
+                const auto lit = paintKey();
+                const auto withoutBloom = [&]
+                {
+                    const GlowsLeftOut noGlows;
+                    return paintKey();
+                }();
+                const auto face = shape.area;
+                CHECK (countOutside (lit, withoutBloom, face) == 0);
+
+                const auto bloomAt = [&] (int x, int y)
+                {
+                    const auto a = lit.getPixelAt (x, y), b = withoutBloom.getPixelAt (x, y);
+                    return std::max ({ std::abs (a.getRed() - b.getRed()), std::abs (a.getGreen() - b.getGreen()),
+                                       std::abs (a.getBlue() - b.getBlue()) });
+                };
+                const auto middleX = (int) (face.getCentreX() * scale), middleY = (int) (face.getCentreY() * scale);
+                const auto middle = bloomAt (middleX, middleY);
+                const auto left = (int) std::ceil ((face.getX() + 1.0f) * scale);
+                const auto right = (int) std::floor ((face.getRight() - 1.0f) * scale) - 1;
+                const auto top = (int) std::ceil ((face.getY() + 1.0f) * scale);
+                const auto bottom = (int) std::floor ((face.getBottom() - 1.0f) * scale) - 1;
+                const auto atRim =
+                    std::max ({ bloomAt (left, middleY), bloomAt (right, middleY), bloomAt (middleX, top), bloomAt (middleX, bottom) });
+                MESSAGE ("bloom at " << scale << " in shape " << static_cast<int> (shape.kind) << ": " << middle
+                                     << " levels in its middle, " << atRim << " just inside its rim");
+                REQUIRE (middle > 0);
+                CHECK (atRim * 10 <= middle);
+            }
+        }
+}
+
+TEST_CASE ("Slate's empty slots are no stronger at rest than Classic's slot outline, against the raised surface they stand on, "
+           "dark and light, and stronger under the pointer")
+{
+    // An add slot repeats in every strip and every chain: at rest its fern dashes read against the raised surface they stand on
+    // (a strip's, a chain's) with no more contrast than Classic's add key's outline against its own, so that a place to add is
+    // as quiet as Classic's, which the owner has accepted; under the pointer, the dashes go whole fern. Measured on painted
+    // pixels: the strongest pixel's contrast with the surface (Classic's outline is its control border, a pixel wide).
+    const auto bounds = juce::Rectangle<float> (4.0f, 4.0f, 80.0f, 24.0f);
+    const auto strongest = [&bounds] (ThemeName theme, bool over)
+    {
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        const auto& p = lookAndFeel.getPalette();
+        const auto image = paintOn (p.surfaceRaised, 88, 32,
+                                    [&] (juce::Graphics& g)
+                                    {
+                                        drawKey (g, getLook (theme), p,
+                                                 { .intent = ButtonIntent::add,
+                                                   .state = { .over = over },
+                                                   .shape = MaterialShape::rounded (bounds, cornerRadius),
+                                                   .bounds = bounds });
+                                    });
+        auto most = 1.0;
+
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < image.getWidth(); ++x)
+                most = std::max (most, getContrastRatio (image.getPixelAt (x, y), p.surfaceRaised));
+
+        return most;
+    };
+
+    for (const auto& [classic, slate] :
+         { std::pair (ThemeName::dark, ThemeName::slateDark), std::pair (ThemeName::light, ThemeName::slateLight) })
+    {
+        CAPTURE (getThemeName (slate));
+        const auto classicRest = strongest (classic, false), slateRest = strongest (slate, false), slateOver = strongest (slate, true);
+        MESSAGE (getThemeName (classic) << "'s slot at rest " << classicRest << ", under the pointer " << strongest (classic, true) << "; "
+                                        << getThemeName (slate) << "'s at rest " << slateRest << ", under the pointer " << slateOver);
+        CHECK (slateRest <= classicRest);
+        CHECK (slateOver > slateRest);
+    }
+}
+
+TEST_CASE ("A Porcelain or Slate knob's body stays inside its groove, never in the arcs' lane, at the sizes knobs are drawn at")
 {
     // The body alone, drawn where a knob draws it (ui::getKnobLanes()), at the sizes knobs are drawn at, compact and not: no
     // pixel of it (its shade included) reaches the arcs' inner edge; a pixel's centre short of it by half a pixel may take a
     // little of its antialiased rim.
-    for (const auto theme : { ThemeName::porcelainDark, ThemeName::porcelainLight })
+    for (const auto theme : { ThemeName::porcelainDark, ThemeName::porcelainLight, ThemeName::slateDark, ThemeName::slateLight })
         for (const auto size : { 20.0f, 22.0f, 26.0f, 32.0f, 40.0f, 48.0f, 64.0f })
             for (const auto canShowOwn : { true, false })
                 for (const auto scale : { 1.0f, 1.25f, 1.5f, 2.0f })
@@ -592,7 +849,7 @@ TEST_CASE ("A Porcelain knob's body stays inside its groove, never in the arcs' 
                         juce::Graphics g (image);
                         g.addTransform (juce::AffineTransform::scale (scale));
                         drawKnobBody (
-                            g, Look::porcelain, lookAndFeel.getPalette(),
+                            g, getLook (theme), lookAndFeel.getPalette(),
                             { .centre = lanes.centre, .disc = lanes.disc, .arc = lanes.arc, .line = lanes.line, .bounds = square });
                     }
 

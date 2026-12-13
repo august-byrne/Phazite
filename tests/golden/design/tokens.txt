@@ -491,6 +491,65 @@ SideBar::rowChevron int 12
 SideBar::titleHeight int 32
 SideBar::titleInset int 12
 SideBar::titlePadding int 4
+Slate::bedDark float 0.3
+Slate::bedLight float 0.07
+Slate::bloomDark float 0.36
+Slate::bloomDarkHalf float 0.14
+Slate::bloomLight float 0
+Slate::bloomLightHalf float 0
+Slate::displayDivider float 0.35
+Slate::displayWarmDark float 0.06
+Slate::displayWarmLight float 0.05
+Slate::fillDown float 0.1
+Slate::fillOver float 0.05
+Slate::glowDark float 0.42
+Slate::glowLight float 0
+Slate::glowMiddle float 0.45
+Slate::glowMiddleAt float 0.45
+Slate::gridFade float 0.76
+Slate::inlayDark float 0.24
+Slate::inlayLight float 0.15
+Slate::keyArrisDark float 0.09
+Slate::keyArrisLight float 0.9
+Slate::keyFaceDark float 0.08
+Slate::keyFaceDarkOver float 0.12
+Slate::keyFaceLight float 0.62
+Slate::keyFaceLightOver float 0.95
+Slate::keyFootDark float 0.55
+Slate::keyFootLight float 0.18
+Slate::keyPressDark float 0.14
+Slate::keyPressLight float 0.05
+Slate::knobDropMost float 1
+Slate::knobDropShare float 0.5
+Slate::knobEdgeLight float 0.1
+Slate::knobFlatDark float 0.02
+Slate::knobFlatLight float 0.05
+Slate::knobFootDark float 0.02
+Slate::knobFootLight float 0.03
+Slate::knobLightDark float 0.07
+Slate::knobLightLight float 0.9
+Slate::knobShadeDark float 0.4
+Slate::knobShadeLight float 0.13
+Slate::knobTopDark float 0.12
+Slate::lampGlow float 1.25
+Slate::litDark float 0.12
+Slate::litInkLiftDark float 0.2
+Slate::litInkLiftLight float 0
+Slate::litLight float 0.2
+Slate::plateCorner float 4
+Slate::pointerLiftDark float 0.3
+Slate::pointerLiftLight float 0
+Slate::slotDark float 1.3
+Slate::slotDash float 4
+Slate::slotGap float 3
+Slate::slotLight float 1.24
+Slate::thumbCorner float 3
+Slate::thumbDark float 0.25
+Slate::thumbEdgeLight float 0.18
+Slate::thumbFocusInset float 1
+Slate::thumbLight float 1.5
+Slate::veilDown float 0.1
+Slate::veilOver float 0.055
 Space::l int 16
 Space::m int 12
 Space::s int 8
@@ -879,66 +938,66 @@ theme porcelainLight track.reddishPurple ffb979a6
 theme porcelainLight track.skyBlue ff57b2cf
 theme porcelainLight track.vermilion ffcf5f45
 theme porcelainLight track.yellow ffd7c65c
-theme slateDark change.added ff73c991
-theme slateDark change.changed ffe5ba7d
+theme slateDark change.added ff6cc474
+theme slateDark change.changed ffe8cf5a
 theme slateDark change.removed fff48771
-theme slateDark family.drive ffff5f73
-theme slateDark family.dynamics ffff9a5c
+theme slateDark family.drive fff16e71
+theme slateDark family.dynamics ffe0825a
 theme slateDark family.instrument none
-theme slateDark family.motion ff5fd38d
-theme slateDark family.space ff6fa8ff
-theme slateDark family.stereo ff26d4a8
-theme slateDark family.tone ff3ecbe0
-theme slateDark family.voice ffff7fd0
-theme slateDark palette.accent ff297aa0
-theme slateDark palette.background ff121314
-theme slateDark palette.boost ff6fdc8c
-theme slateDark palette.border ff2a2b2c
-theme slateDark palette.checkbox ff242526
-theme slateDark palette.checkboxBorder ff707070
-theme slateDark palette.checkboxTick ff8c8c8c
-theme slateDark palette.controlBorder ff333536
+theme slateDark family.motion ff6cc474
+theme slateDark family.space ff7fa2e0
+theme slateDark family.stereo ff4fc7a4
+theme slateDark family.tone ff5fbfd0
+theme slateDark family.voice ffc88fd6
+theme slateDark palette.accent fff29e38
+theme slateDark palette.background ff1b2025
+theme slateDark palette.boost ff8fd694
+theme slateDark palette.border ff3a434b
+theme slateDark palette.checkbox ff2f363d
+theme slateDark palette.checkboxBorder ff78848e
+theme slateDark palette.checkboxTick ff98a3ac
+theme slateDark palette.controlBorder ff46505a
 theme slateDark palette.danger fff48771
-theme slateDark palette.focus ff3994bc
+theme slateDark palette.focus ffffc47a
 theme slateDark palette.frozen ffa8dcff
-theme slateDark palette.heading ffffffff
-theme slateDark palette.hover 14ffffff
-theme slateDark palette.indentGuide ff585858
-theme slateDark palette.loop ff3fbf8f
+theme slateDark palette.heading fff5f7f9
+theme slateDark palette.hover 14eaf2ff
+theme slateDark palette.indentGuide ff58636d
+theme slateDark palette.loop ff6cc474
 theme slateDark palette.modified 66bb8009
 theme slateDark palette.modulation ffb48cff
-theme slateDark palette.panelBorder ff2a2b2c
-theme slateDark palette.playing ff4fd47c
-theme slateDark palette.scrollThumb 85a8a9aa
-theme slateDark palette.selected 22ffffff
-theme slateDark palette.selectedInactive ff2c2d2e
-theme slateDark palette.settingsDropdown ff313131
-theme slateDark palette.settingsDropdownBorder ff3c3c3c
-theme slateDark palette.settingsField ff191a1b
-theme slateDark palette.settingsFieldBorder ff333536
-theme slateDark palette.soloed fff7c948
-theme slateDark palette.surface ff191a1b
-theme slateDark palette.surfaceRaised ff202122
-theme slateDark palette.switchedOn 333994bc
-theme slateDark palette.switchedOnEdge ff3994bc
-theme slateDark palette.switchedOnInk ff7cc0df
-theme slateDark palette.text ffbfbfbf
-theme slateDark palette.textBright ffededed
-theme slateDark palette.textMuted ff8c8c8c
-theme slateDark palette.textOnAccent ffffffff
-theme slateDark palette.toolbarActive 33ffffff
-theme slateDark palette.toolbarHover 505a5d5e
-theme slateDark palette.warning ffe5ba7d
-theme slateDark track.blue ff0072b2
-theme slateDark track.bluishGreen ff009e73
-theme slateDark track.gray ff999999
-theme slateDark track.orange ffe69f00
-theme slateDark track.reddishPurple ffcc79a7
-theme slateDark track.skyBlue ff56b4e9
-theme slateDark track.vermilion ffd55e00
-theme slateDark track.yellow fff0e442
-theme slateLight change.added ff587c0c
-theme slateLight change.changed ff667309
+theme slateDark palette.panelBorder ff3a434b
+theme slateDark palette.playing ff6cc474
+theme slateDark palette.scrollThumb 85a2acb4
+theme slateDark palette.selected 22eaf2ff
+theme slateDark palette.selectedInactive ff323a42
+theme slateDark palette.settingsDropdown ff363e46
+theme slateDark palette.settingsDropdownBorder ff434c55
+theme slateDark palette.settingsField ff252b31
+theme slateDark palette.settingsFieldBorder ff46505a
+theme slateDark palette.soloed fff0e36e
+theme slateDark palette.surface ff252b31
+theme slateDark palette.surfaceRaised ff2f363d
+theme slateDark palette.switchedOn 33f29e38
+theme slateDark palette.switchedOnEdge fff29e38
+theme slateDark palette.switchedOnInk ffffc77e
+theme slateDark palette.text ffd7dce0
+theme slateDark palette.textBright fff3f6f8
+theme slateDark palette.textMuted ff98a3ac
+theme slateDark palette.textOnAccent ff2a1802
+theme slateDark palette.toolbarActive 33eaf2ff
+theme slateDark palette.toolbarHover 505e6972
+theme slateDark palette.warning ffe8cf5a
+theme slateDark track.blue ff5c7fb0
+theme slateDark track.bluishGreen ff5fae6a
+theme slateDark track.gray ff98a1a6
+theme slateDark track.orange ffe0a035
+theme slateDark track.reddishPurple ffa884b5
+theme slateDark track.skyBlue ff66b3cb
+theme slateDark track.vermilion ffc96b4a
+theme slateDark track.yellow ffd0ca5b
+theme slateLight change.added ff517409
+theme slateLight change.changed ff627009
 theme slateLight change.removed ffad0707
 theme slateLight family.drive ffc42540
 theme slateLight family.dynamics ffb4501c
@@ -948,51 +1007,51 @@ theme slateLight family.space ff2f5fd0
 theme slateLight family.stereo ff0b7d64
 theme slateLight family.tone ff00708a
 theme slateLight family.voice ffb3317d
-theme slateLight palette.accent ff0069cc
-theme slateLight palette.background ffffffff
+theme slateLight palette.accent ffb46f06
+theme slateLight palette.background fff6f7f6
 theme slateLight palette.boost ff1e7d3c
-theme slateLight palette.border ffe4e5e6
-theme slateLight palette.checkbox ffeaeaea
-theme slateLight palette.checkboxBorder ff868686
-theme slateLight palette.checkboxTick ff606060
-theme slateLight palette.controlBorder ffd8d8d8
+theme slateLight palette.border ffc3cace
+theme slateLight palette.checkbox ffdce0e2
+theme slateLight palette.checkboxBorder ff7d878e
+theme slateLight palette.checkboxTick ff566068
+theme slateLight palette.controlBorder ffb1bac0
 theme slateLight palette.danger ffad0707
-theme slateLight palette.focus ff0069cc
+theme slateLight palette.focus ff925600
 theme slateLight palette.frozen ff2b8fd6
-theme slateLight palette.heading ff1f1f1f
-theme slateLight palette.hover 14000000
-theme slateLight palette.indentGuide ffa9a9a9
-theme slateLight palette.loop ff1a7f5a
+theme slateLight palette.heading ff1a2024
+theme slateLight palette.hover 14101c26
+theme slateLight palette.indentGuide ffa3acb2
+theme slateLight palette.loop ff2c7f3b
 theme slateLight palette.modified 66bb8009
 theme slateLight palette.modulation ff7b3fd4
-theme slateLight palette.panelBorder fff0f1f2
-theme slateLight palette.playing ff1f8a43
-theme slateLight palette.scrollThumb c0646464
-theme slateLight palette.selected 25000000
-theme slateLight palette.selectedInactive ffe7e7e8
-theme slateLight palette.settingsDropdown ffffffff
-theme slateLight palette.settingsDropdownBorder ffcecece
-theme slateLight palette.settingsField ffffffff
-theme slateLight palette.settingsFieldBorder ffcecece
-theme slateLight palette.soloed ffb07d00
-theme slateLight palette.surface fffafafd
-theme slateLight palette.surfaceRaised fff0f0f3
-theme slateLight palette.switchedOn 1f0069cc
-theme slateLight palette.switchedOnEdge ff0069cc
-theme slateLight palette.switchedOnInk ff00509c
-theme slateLight palette.text ff202020
-theme slateLight palette.textBright ff202020
-theme slateLight palette.textMuted ff606060
-theme slateLight palette.textOnAccent ffffffff
-theme slateLight palette.toolbarActive ffd6d6d8
-theme slateLight palette.toolbarHover 1f000000
+theme slateLight palette.panelBorder ffc3cace
+theme slateLight palette.playing ff2c7f3b
+theme slateLight palette.scrollThumb c05e686f
+theme slateLight palette.selected 25101c26
+theme slateLight palette.selectedInactive ffd5dadd
+theme slateLight palette.settingsDropdown fff6f7f6
+theme slateLight palette.settingsDropdownBorder ffb1bac0
+theme slateLight palette.settingsField fff6f7f6
+theme slateLight palette.settingsFieldBorder ffb1bac0
+theme slateLight palette.soloed ff8a7400
+theme slateLight palette.surface ffe7eaeb
+theme slateLight palette.surfaceRaised ffdce0e2
+theme slateLight palette.switchedOn 1fb46f06
+theme slateLight palette.switchedOnEdge ffb46f06
+theme slateLight palette.switchedOnInk ff744400
+theme slateLight palette.text ff1d2327
+theme slateLight palette.textBright ff1d2327
+theme slateLight palette.textMuted ff566068
+theme slateLight palette.textOnAccent ff1c1100
+theme slateLight palette.toolbarActive ffcbd2d6
+theme slateLight palette.toolbarHover 1f101c26
 theme slateLight palette.warning ff895503
-theme slateLight track.blue ff0072b2
-theme slateLight track.bluishGreen ff009e73
-theme slateLight track.gray ff999999
-theme slateLight track.orange ffe69f00
-theme slateLight track.reddishPurple ffcc79a7
-theme slateLight track.skyBlue ff56b4e9
-theme slateLight track.vermilion ffd55e00
-theme slateLight track.yellow fff0e442
+theme slateLight track.blue ff5c7fb0
+theme slateLight track.bluishGreen ff5fae6a
+theme slateLight track.gray ff98a1a6
+theme slateLight track.orange ffe0a035
+theme slateLight track.reddishPurple ffa884b5
+theme slateLight track.skyBlue ff66b3cb
+theme slateLight track.vermilion ffc96b4a
+theme slateLight track.yellow ffd0ca5b
 unknownTrackColour uint32 ff808080

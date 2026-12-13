@@ -188,7 +188,8 @@ struct StatusBar::Item : public juce::Button
                      { .shape = MaterialShape::rounded (pill, cornerRadius),
                        .bounds = getLocalBounds().toFloat(),
                        .fill = p.switchedOn,
-                       .edge = p.switchedOnEdge });
+                       .edge = p.switchedOnEdge,
+                       .litIn = LitIn::switchColours });
 
         // As VS Code's status bar items: a rounded pill under the pointer, as tall as the items, a little in from its sides; a
         // quiet key's wash (ui/theme/Materials.h), over the lit one while it is on, where a click does something.

@@ -316,10 +316,13 @@ TEST_CASE ("A switch that is on shows the keyboard's focus in every theme: the f
             snap.paintEntireComponent (g, false);
         }
 
+        // Its own edge: the switch's edge colour, but in Slate's light theme, where a lit face's rim is the ochre ink, darker
+        // than the ochre it is tinted in, to read 3:1 against the face (ui/theme/Materials.h: drawLit()).
+        const auto ownEdge = getLook (theme) == Look::slate && isLightTheme (theme) ? p.switchedOnInk : p.switchedOnEdge;
         const auto y = snap.getHeight() / 2, edge = (int) ButtonTint::focusGap;
         CHECK (isAbout (image.getPixelAt (0, y), p.focus));
         CHECK (isAbout (image.getPixelAt (edge - 1, y), p.surface));
-        CHECK (isAbout (image.getPixelAt (edge, y), p.switchedOnEdge));
+        CHECK (isAbout (image.getPixelAt (edge, y), ownEdge));
     }
 }
 
@@ -538,18 +541,15 @@ TEST_CASE ("Each theme names its look and whether it is light, and a look and a 
     CHECK (canChooseLook (ThemeMode::light));
 }
 
-TEST_CASE ("Until Slate is built, each of its themes has its mode's Classic colours in every token; Porcelain's have their own "
-           "palette and keep Classic's device families' colours and all but one of its changes' colours")
+TEST_CASE ("Porcelain's themes have their own palette and keep Classic's device families' colours and all but one of its changes' "
+           "colours")
 {
-    for (const auto theme : everyTheme)
+    // Slate's palette, its device families' and its changes' colours are its own (its dark theme's families lean to what grows,
+    // its changes to fern and lemon), held by the readability tests above alone, as every theme's are.
+    for (const auto theme : { ThemeName::porcelainDark, ThemeName::porcelainLight })
     {
         CAPTURE ((int) theme);
-        const auto look = getLook (theme);
         const auto classic = getThemeFor (Look::classic, getMode (theme));
-
-        if (look == Look::slate)
-            for (const auto& token : paletteTokens)
-                CHECK (getPalette (theme).*(token.role) == getPalette (classic).*(token.role));
 
         for (const auto& token : familyTokens)
             CHECK (getFamilyColour (token.family, theme) == getFamilyColour (token.family, classic));

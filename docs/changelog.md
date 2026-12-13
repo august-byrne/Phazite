@@ -8,6 +8,17 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Three looks, the fourth step: Slate (2026-12-13)
+
+Look: Slate now draws its own. Whether a person has seen it is in the hand checks TH18 to TH21.
+
+- **Slate:** panels of matte slate cut square and parted by fine lines, stone keys for what changes the music,
+  engraved marks for the workspace's tools, and fern for what plays and where to add; in dark and light.
+- **Light from within:** what is on is lit amber (ochre in light), its face tinted and rimmed; in dark a lit key
+  blooms and a lamp glows, always inside the control and fading out before its edge, and every on state reads at 3:1
+  without it, measured by a test.
+- **The grid:** in Slate the playlist's lines step down evenly in strength from bar to beat to step.
+
 ## Three looks, the third step: Porcelain (2026-12-13)
 
 Look: Porcelain now draws its own. Whether a person has seen it is in the hand checks TH15 to TH17.

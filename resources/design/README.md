@@ -10,7 +10,7 @@ Every colour, size, spacing, corner, text size, line weight and time of Phazite'
 | `light.tokens.json` | The light theme's colours: VS Code's 2026 Light. |
 | `high-contrast.tokens.json` | The high contrast theme's colours, Phazite's own. |
 | `porcelain-dark.tokens.json`, `porcelain-light.tokens.json` | The Porcelain look's dark and light themes' colours (`ui::Look`): black porcelain and white, cool neutral, a cobalt glaze, the track colours as glazes; how its surfaces are made of them (the table, the glaze, the tiles, the shadows, its corners) is the `Porcelain` group of `base.tokens.json`. |
-| `slate-dark.tokens.json`, `slate-light.tokens.json` | The Slate look's dark and light themes' colours: for now the same as `dark` and `light`. |
+| `slate-dark.tokens.json`, `slate-light.tokens.json` | The Slate look's dark and light themes' colours: cool blue-grey slate, amber for what is on, chosen and the display's digits (ochre in the light), fern for what plays and the empty slots, the device families and the track colours in living materials' hues; how its surfaces are made of them (the stone keys, the lit faces, the blooms and glows, the beds, the grid's fade) is the `Slate` group of `base.tokens.json`. |
 
 Classic, the look of the first three, Porcelain and Slate are the window's looks (the Look setting); dark, light and high
 contrast its modes, high contrast Classic's alone. The seven theme files hold the same names: four groups, `palette` (the

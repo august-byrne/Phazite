@@ -25,7 +25,7 @@ The tokens are in `resources/design/`, in eight files ([its README](../resources
 | `dark.tokens.json`, `light.tokens.json` | The Classic look's dark and light colours. |
 | `high-contrast.tokens.json` | The high contrast colours, which every look shares: high contrast always draws the Classic way. |
 | `porcelain-dark.tokens.json`, `porcelain-light.tokens.json` | The Porcelain look's dark and light colours. |
-| `slate-dark.tokens.json`, `slate-light.tokens.json` | The Slate look's dark and light colours (for now Classic's). |
+| `slate-dark.tokens.json`, `slate-light.tokens.json` | The Slate look's dark and light colours: slate, amber (a darker ochre in light) and fern. |
 
 A look (Classic, Porcelain, Slate) and a mode (dark, light, high contrast) are two settings; each pair but high
 contrast has a theme file of its own. The seven theme files hold the same names, in four groups: `palette` (the colours
@@ -41,7 +41,12 @@ it there, in one place for the whole window. The numbers a material uses are tok
 corners, how far its table is mixed toward the text, its glazes' strengths, its tiles' whites, the shades at their foot
 and under a press, its slot, its two shadows, its knob's and its fader thumb's values) are in `base.tokens.json`'s
 `Porcelain` group, which `Materials.cpp`'s `porcelain` part reads; change one there and the gallery shows it. Porcelain
-light's `change.added` is darker than the trial's, so that it reads 4.5:1 on that theme's surface.
+light's `change.added` is darker than the trial's, so that it reads 4.5:1 on that theme's surface. Slate's (its bed,
+its stone key's face, edge, foot and press, its lit tint, bloom and glows, its slot at rest and under the pointer, its
+display's warmth and dividers, its knob's and its fader thumb's values, its corners and `gridFade`, the ratio its grid
+lines fade by from bar to beat to step) are in the `Slate` group, which the `slate` part reads. A Slate glow stays
+inside its control and every on state reads 3:1 without it, which `tests/MaterialsTests.cpp` measures; a change to a
+glow's reach or a lit face's tint is checked there.
 
 They are JSON in the Design Tokens Community Group's format, version 2025.10
 (https://www.designtokens.org/TR/2025.10/format/), which design tools such as Figma's token plug-ins and Style

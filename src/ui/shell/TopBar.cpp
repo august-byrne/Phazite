@@ -581,7 +581,7 @@ void TopBar::paint (juce::Graphics& g)
                      .bounds = getLocalBounds().toFloat(),
                      .fill = tempoField.findColour (juce::Slider::textBoxBackgroundColourId),
                      .edge = p.controlBorder });
-        g.setColour (p.border);
+        g.setColour (getDisplayInks (getLook (*this), p).divider);
         const auto [readouts, count] = getShownReadouts();
 
         for (size_t i = 1; i < count; ++i)

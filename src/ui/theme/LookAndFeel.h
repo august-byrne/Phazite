@@ -55,6 +55,7 @@ void paintTab (juce::Graphics&, juce::Button& tab, juce::Rectangle<float> area, 
 struct ChoiceChip
 {
     juce::Colour fill, edge, ink;
+    bool switchColours = false; // the palette's switch colours (getChoiceChip()), not the group's own
 };
 
 ChoiceChip getChoiceChip (const Palette&);
@@ -329,6 +330,10 @@ void setShownFocused (juce::Component&);
 // tools are, or a text button joined to others, a segmented choice), and a button whose on colour isn't the accent (Record's
 // red, an EQ band's colour), and the main one (IconButton::setAccented()).
 bool isDrawnAsSwitch (const juce::Button&);
+
+// Whether a button's on colour is one it sets itself (Record's red, an EQ band's colour), not the theme's (the accent, which
+// Slate lights in the switch's colours): what a key that is on is lit in (KeySpec::litIn, ui/theme/Materials.h).
+bool isOnInOwnColour (const juce::Button&);
 
 // A row of a list as VS Code's lists draw theirs: under the pointer, the hover wash; selected, the selection's wash (or, where
 // the keyboard isn't in the list, the inactive selection's), rounded and inset from the list's sides (ListRow). The colour its

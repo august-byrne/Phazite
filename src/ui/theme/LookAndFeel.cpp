@@ -220,8 +220,7 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
                     .arc = arcRadius,
                     .line = lineWidth,
                     .bounds = slider.getLocalBounds().toFloat(),
-                    .origin = slider.getTopLevelComponent()->getLocalPoint (&slider, juce::Point<float>()),
-                    .value = slider.findColour (juce::Slider::rotarySliderFillColourId) });
+                    .origin = slider.getTopLevelComponent()->getLocalPoint (&slider, juce::Point<float>()) });
 
     const auto strokeArc = [&] (float from, float to, juce::Colour colour)
     {
@@ -244,7 +243,8 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
                    slider.findColour (juce::Slider::rotarySliderFillColourId, true));
     }
 
-    g.setColour (getKnobPointerInk (getLook (theme), p, slider.isEnabled()));
+    g.setColour (
+        getKnobPointerInk (getLook (theme), p, slider.isEnabled(), slider.findColour (juce::Slider::rotarySliderFillColourId, true)));
     g.drawLine (juce::Line<float> (centre.getPointOnCircumference (lanes.pointerFrom, angle),
                                    centre.getPointOnCircumference (lanes.pointerTo, angle)),
                 lanes.pointerWidth);
@@ -400,6 +400,11 @@ juce::Label* LookAndFeel::createSliderTextBox (juce::Slider& slider)
     if (slider.isBar())
         label->setFont (isDisplayPart (slider) ? getDisplayFont() : getNumberFont (TextSize::body));
 
+    // A readout of the transport's display in the display's digits' ink, where its look has one (ui/theme/Materials.h).
+    if (slider.isBar() && isDisplayPart (slider))
+        if (const auto digits = getDisplayInks (getLook (theme), palette).digits)
+            label->setColour (juce::Label::textColourId, *digits);
+
     return label;
 }
 
@@ -459,7 +464,8 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
                .bounds = bounds,
                .fill = backgroundColour,
                .joinLine = button.findColour (juce::TextButton::textColourOnId).withAlpha (0.4f),
-               .lit = isDrawnAsSwitch (button) });
+               .lit = isDrawnAsSwitch (button),
+               .litIn = isOnInOwnColour (button) ? LitIn::ownColour : LitIn::switchColours });
 }
 
 juce::Font LookAndFeel::getTextButtonFont (juce::TextButton& button, int buttonHeight)
@@ -491,7 +497,8 @@ void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, b
     if (role == ButtonRole::tab) // paintTab() drew its name
         return;
 
-    // Lit, in a lit key's ink (ui/theme/Materials.h): the chosen option on its chip, a switch that is on, a button that is on.
+    // Lit, in a lit key's ink (ui/theme/Materials.h): the chosen option on its chip, a switch that is on, a button that is on; a
+    // button of the transport's display in the display's digits' ink, where its look has one.
     const auto font = getTextButtonFont (button, button.getHeight());
     const auto look = getLook (theme);
     const auto intent = getButtonIntent (button);
@@ -506,6 +513,7 @@ void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, b
                                                   .intent = intent,
                                                   .ink = button.findColour (juce::TextButton::textColourOnId),
                                                   .onColour = button.findColour (juce::TextButton::buttonOnColourId) })
+        : isDisplayPart (button)   ? getDisplayInks (look, palette).digits.value_or (button.findColour (juce::TextButton::textColourOffId))
                                    : button.findColour (juce::TextButton::textColourOffId);
     g.setFont (font);
     g.setColour (ink.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
@@ -1071,7 +1079,7 @@ void LookAndFeel::drawViewTab (juce::TabBarButton& button, juce::Graphics& g, bo
 
 ChoiceChip getChoiceChip (const Palette& p)
 {
-    return { p.switchedOn, p.switchedOnEdge, p.switchedOnInk };
+    return { p.switchedOn, p.switchedOnEdge, p.switchedOnInk, true };
 }
 
 void paintChoiceFrame (juce::Graphics& g, const juce::Component& group, juce::Rectangle<float> frame, float alpha)
@@ -1089,6 +1097,7 @@ void paintChoiceOption (juce::Graphics& g, const juce::Component& option, juce::
                         bool isMouseOver, bool isMouseDown, bool focused, float alpha)
 {
     // The chip inset from the frame, with a control's corners: the frame's (a menu item's) less the inset, one centre for both.
+    // A chip in the palette's switch colours gives none of its own: the look lights it as a switch.
     const auto* button = dynamic_cast<const juce::Button*> (&option);
     drawKey (
         g, getLook (option), getPalette (option),
@@ -1098,8 +1107,8 @@ void paintChoiceOption (juce::Graphics& g, const juce::Component& option, juce::
           .shape = MaterialShape::rounded (area.reduced (ChoiceTint::chipInset), cornerRadius),
           .bounds = option.getLocalBounds().toFloat(),
           .lit = chosen,
-          .litFill = chip.fill,
-          .litEdge = chip.edge });
+          .litFill = chip.switchColours ? std::nullopt : std::optional (chip.fill),
+          .litEdge = chip.switchColours ? std::nullopt : std::optional (chip.edge) });
 }
 
 juce::Rectangle<int> getChoiceFrame (const juce::Component& group)
@@ -1179,6 +1188,11 @@ bool isDrawnAsSwitch (const juce::Button& button)
         return false;
 
     return button.findColour (juce::TextButton::buttonOnColourId) == getPalette (button).accent;
+}
+
+bool isOnInOwnColour (const juce::Button& button)
+{
+    return button.isColourSpecified (juce::TextButton::buttonOnColourId);
 }
 
 juce::Font LookAndFeel::getTabButtonFont (juce::TabBarButton&, float)

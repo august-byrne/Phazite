@@ -6352,47 +6352,54 @@ TEST_CASE ("Performance gate: an instrument of long recordings reads only their 
     CHECK (more == fewer);
 }
 
-TEST_CASE ("Performance gate: a vertical fader's thumb moved through many places in Porcelain makes a few outlines, then none")
+TEST_CASE ("Performance gate: a vertical fader's thumb moved through many places in Porcelain and Slate makes a few outlines, then none")
 {
-    // Porcelain keeps each shape's outline by its size and corners and where its foot may reach (ui/theme/Materials.cpp): a
-    // thumb that moves keeps the same few, so that a fader's drag makes no path at a paint, however far it goes.
-    phazite::ui::LookAndFeel lookAndFeel;
-    lookAndFeel.setTheme (phazite::ui::ThemeName::porcelainLight);
-    juce::Slider fader (juce::Slider::LinearVertical, juce::Slider::NoTextBox);
-    fader.setLookAndFeel (&lookAndFeel);
-    fader.setRange (0.0, 1.0);
-    fader.setSize (30, 200);
-    juce::Image image (juce::Image::ARGB, 30, 200, true, juce::SoftwareImageType());
-
-    const auto sweep = [&]
+    // Porcelain and Slate keep each shape's outline by its size and corners and where its foot may reach
+    // (ui/theme/Materials.cpp): a thumb that moves keeps the same few, so that a fader's drag makes no path at a paint, however
+    // far it goes.
+    for (const auto theme : { phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark })
     {
-        constexpr int places = 600; // three places a pixel
-        const auto before = phazite::ui::getMaterialsMade().outlines;
+        CAPTURE (static_cast<int> (theme));
+        phazite::ui::LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        juce::Slider fader (juce::Slider::LinearVertical, juce::Slider::NoTextBox);
+        fader.setLookAndFeel (&lookAndFeel);
+        fader.setRange (0.0, 1.0);
+        fader.setSize (30, 200);
+        juce::Image image (juce::Image::ARGB, 30, 200, true, juce::SoftwareImageType());
 
-        for (int i = 0; i <= places; ++i)
+        const auto sweep = [&]
         {
-            fader.setValue ((double) i / places, juce::dontSendNotification);
-            juce::Graphics g (image);
-            fader.paintEntireComponent (g, false);
-        }
+            constexpr int places = 600; // three places a pixel
+            const auto before = phazite::ui::getMaterialsMade().outlines;
 
-        return phazite::ui::getMaterialsMade().outlines - before;
-    };
+            for (int i = 0; i <= places; ++i)
+            {
+                fader.setValue ((double) i / places, juce::dontSendNotification);
+                juce::Graphics g (image);
+                fader.paintEntireComponent (g, false);
+            }
 
-    const auto first = sweep(), second = sweep();
-    MESSAGE ("outlines made: " << first << " in the first sweep, " << second << " in the second");
-    CHECK (first <= 5); // its outline with its foot's room where the fader ends, in quarters of a pixel
-    CHECK (second == 0);
-    fader.setLookAndFeel (nullptr);
+            return phazite::ui::getMaterialsMade().outlines - before;
+        };
+
+        const auto first = sweep(), second = sweep();
+        MESSAGE ("outlines made: " << first << " in the first sweep, " << second << " in the second");
+        CHECK (first <= 5); // its outline with its foot's room where the fader ends, in quarters of a pixel
+        CHECK (second == 0);
+        fader.setLookAndFeel (nullptr);
+    }
 }
 
-TEST_CASE ("Performance gate: the synth's editor and a mixer painted at 125 % in Porcelain make their knobs' pictures once, then none")
+namespace
 {
-    // Porcelain keeps a knob's body as a picture by its size, its state, its colours and where it starts within a pixel of its
-    // window (ui/theme/Materials.cpp), which at 125 % is one of sixteen places: a window full of knobs keeps all it needs, so
-    // that a second paint makes none.
+// The synth's editor and a mixer of twelve tracks painted twice at 125 % in a theme: what its look keeps is made in the first
+// paint alone.
+void paintSynthAndMixerTwice (phazite::ui::ThemeName theme)
+{
+    CAPTURE (static_cast<int> (theme));
     phazite::ui::LookAndFeel lookAndFeel;
-    lookAndFeel.setTheme (phazite::ui::ThemeName::porcelainLight);
+    lookAndFeel.setTheme (theme);
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 12);
     const auto synth = phazite::test::setOwnInstrument (*song, tracks.front(), dev::Synth::typeID);
@@ -6414,7 +6421,7 @@ TEST_CASE ("Performance gate: the synth's editor and a mixer painted at 125 % in
 
         const auto paint = [&]
         {
-            const auto before = phazite::ui::getMaterialsMade().knobPictures;
+            const auto before = phazite::ui::getMaterialsMade();
 
             for (auto* window : { &mixerWindow, &editorWindow })
             {
@@ -6426,16 +6433,39 @@ TEST_CASE ("Performance gate: the synth's editor and a mixer painted at 125 % in
                 window->paintEntireComponent (g, false);
             }
 
-            return phazite::ui::getMaterialsMade().knobPictures - before;
+            const auto after = phazite::ui::getMaterialsMade();
+            return phazite::ui::MaterialsMade { .outlines = after.outlines - before.outlines,
+                                                .knobPictures = after.knobPictures - before.knobPictures,
+                                                .shadows = after.shadows - before.shadows,
+                                                .glows = after.glows - before.glows };
         };
 
         const auto first = paint(), second = paint();
-        MESSAGE ("knob pictures made at 125 %: " << first << " in the first paint, " << second << " in the second");
-        CHECK (first > 0);
-        CHECK (second == 0);
+        MESSAGE ("knob pictures made at 125 %: " << first.knobPictures << " in the first paint, " << second.knobPictures
+                                                 << " in the second; glows " << first.glows << ", then " << second.glows << "; outlines "
+                                                 << first.outlines << ", then " << second.outlines);
+        CHECK (first.knobPictures > 0);
+        CHECK (second.knobPictures == 0);
+
+        // Slate's dark lights its lit keys from within and its lit lamps glow: the first paint makes their masks.
+        if (theme == phazite::ui::ThemeName::slateDark)
+            CHECK (first.glows > 0);
+
+        CHECK (second.glows == 0);
+        CHECK (second.outlines == 0);
     }
 
     mixer.setLookAndFeel (nullptr);
     editor.setLookAndFeel (nullptr);
     setSong (context, nullptr);
+}
+} // namespace
+
+TEST_CASE ("Performance gate: the synth's editor and a mixer painted at 125 % in Porcelain and Slate make what they keep once, then none")
+{
+    // Porcelain and Slate keep a knob's body as a picture by its size, its state, its colours and where it starts within a pixel
+    // of its window (ui/theme/Materials.cpp), which at 125 % is one of sixteen places, and Slate its blooms and glows as masks
+    // by their size and the scale: a window full of knobs and lit keys keeps all it needs, so that a second paint makes none.
+    for (const auto theme : { phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark })
+        paintSynthAndMixerTwice (theme);
 }

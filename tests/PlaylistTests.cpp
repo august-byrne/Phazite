@@ -4082,8 +4082,9 @@ TEST_CASE ("A track header's marks while off, the arm's sign and a muted light's
 
     phazite::test::dispatchPendingMessages();
 
-    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
-                              phazite::ui::ThemeName::porcelainLight })
+    for (const auto theme :
+         { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+           phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark, phazite::ui::ThemeName::slateLight })
     {
         lookAndFeel.setTheme (theme);
         screen.window.sendLookAndFeelChange();
@@ -4126,5 +4127,101 @@ TEST_CASE ("A track header's marks while off, the arm's sign and a muted light's
 
             CHECK (offArms >= 3);
         }
+    }
+}
+
+TEST_CASE ("The lanes' grid as painted: Slate's lines fade by one ratio a level from its bar's, its step's no fainter than "
+           "Classic's; every other look paints Classic's lines")
+{
+    // The lanes as the window paints them (ui/timeline/TimelineEditor.cpp: paintGridLines()), a quarter beat's grid zoomed in
+    // so that its steps show: a bar's line, a beat's and a step's read from the picture, against the lane's ground between
+    // them. Slate's (ui/theme/Materials.h: getGridInk()): a beat's contrast with the ground the bar's times Slate::gridFade, a
+    // step's the beat's times it again, as a fern's leaflets shrink, and the step's at least Classic's step's in the same
+    // palette. Classic's lines, which Slate's bar keeps and every other look draws: a bar the border mixed 30 % toward the
+    // muted text, a beat the border, a step the border at half its alpha.
+    phazite::ui::LookAndFeel lookAndFeel;
+    PlaylistScreen screen;
+    screen.window.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window.setLookAndFeel (nullptr); } };
+
+    phazite::GridSettings grid;
+    grid.adaptive = false;
+    grid.fixedLevel = 7; // a quarter beat
+    screen.playlist.setGrid (grid);
+    screen.playlist.zoomTo ({ beats (0.0), beats (16.0) });
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.playlist.getView().pixelsPerBeat / 4.0 >= phazite::ui::TimelineGrid::minLineSpacing); // the steps drawn
+
+    // Within a level a channel: JUCE blends a line's colour over the ground in whole levels.
+    const auto nearly = [] (juce::Colour a, juce::Colour b)
+    {
+        return std::abs (a.getRed() - b.getRed()) <= 1 && std::abs (a.getGreen() - b.getGreen()) <= 1
+               && std::abs (a.getBlue() - b.getBlue()) <= 1;
+    };
+
+    // A line's contrast with the ground as painted, as the range a pixel blended in whole levels allows: between the contrasts
+    // of the pixel a level darker and a level lighter a channel.
+    struct Strength
+    {
+        double low = 1.0, high = 1.0;
+    };
+
+    const auto strengthOf = [] (juce::Colour line, juce::Colour ground)
+    {
+        const auto shifted = [&line] (int by)
+        {
+            const auto channel = [by] (juce::uint8 value) { return (juce::uint8) juce::jlimit (0, 255, (int) value + by); };
+            return juce::Colour (channel (line.getRed()), channel (line.getGreen()), channel (line.getBlue()));
+        };
+        const auto darker = phazite::ui::getContrastRatio (shifted (-1), ground),
+                   lighter = phazite::ui::getContrastRatio (shifted (1), ground);
+        return Strength { std::min (darker, lighter), std::max (darker, lighter) };
+    };
+
+    // Its second track's middle, at a bar's line (beat 4), a beat's (5), a step's (5.25), and halfway to the next step.
+    const auto& view = screen.playlist.getView();
+    const auto y = screen.at (5.0, 1).y;
+    const auto columnOf = [&view] (double beat) { return view.beatToColumn (beats (beat)); };
+    const auto groundColumn = (columnOf (5.25) + columnOf (5.5)) / 2;
+    REQUIRE (groundColumn > columnOf (5.25));
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+                              phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark, phazite::ui::ThemeName::slateLight,
+                              phazite::ui::ThemeName::highContrast })
+    {
+        CAPTURE (static_cast<int> (theme));
+        lookAndFeel.setTheme (theme);
+        screen.window.sendLookAndFeelChange();
+        const auto& p = lookAndFeel.getPalette();
+        const auto picture = screen.window.paintEverything (juce::SoftwareImageType());
+        const auto pixelAt = [&] (int column)
+        {
+            const auto at = screen.window.getLocalPoint (screen.lanes, juce::Point (column, y));
+            return picture.getPixelAt (at.x, at.y);
+        };
+
+        const auto ground = pixelAt (groundColumn);
+        const auto bar = pixelAt (columnOf (4.0)), beat = pixelAt (columnOf (5.0)), step = pixelAt (columnOf (5.25));
+        const auto classicStep = ground.overlaidWith (p.border.withMultipliedAlpha (0.5f));
+        CHECK (ground == p.background);
+        CHECK (nearly (bar, ground.overlaidWith (p.border.interpolatedWith (p.textMuted, 0.3f))));
+
+        if (phazite::ui::getLook (theme) != phazite::ui::Look::slate)
+        {
+            CHECK (nearly (beat, ground.overlaidWith (p.border)));
+            CHECK (nearly (step, classicStep));
+            continue;
+        }
+
+        const auto barStrength = strengthOf (bar, ground), beatStrength = strengthOf (beat, ground),
+                   stepStrength = strengthOf (step, ground);
+        MESSAGE ("Slate " << (static_cast<int> (theme)) << ": bar " << phazite::ui::getContrastRatio (bar, ground) << ", beat "
+                          << phazite::ui::getContrastRatio (beat, ground) << ", step " << phazite::ui::getContrastRatio (step, ground)
+                          << " (Classic's step " << phazite::ui::getContrastRatio (classicStep, ground) << ")");
+        CHECK (beatStrength.low / barStrength.high <= phazite::ui::Slate::gridFade);
+        CHECK (beatStrength.high / barStrength.low >= phazite::ui::Slate::gridFade);
+        CHECK (stepStrength.low / beatStrength.high <= phazite::ui::Slate::gridFade);
+        CHECK (stepStrength.high / beatStrength.low >= phazite::ui::Slate::gridFade);
+        CHECK (stepStrength.high >= phazite::ui::getContrastRatio (classicStep, ground));
     }
 }

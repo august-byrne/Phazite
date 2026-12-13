@@ -8,6 +8,7 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/ui-timeline.h>
@@ -335,6 +336,10 @@ void TimelineRuler::paint (juce::Graphics& g)
     // grid under the ruler shows that. A numbered bar's tick comes with its number.
     const auto foot = getHeight() - 1;
     const auto tickStep = map.getAdaptiveGridStep (viewStart, view.pixelsPerBeat, false, RulerTint::tickSpacing);
+    // A bar's and a beat's levels of the grid (ui/theme/Materials.h: getGridInk()), on the ruler's ground.
+    const auto barTick = p.textMuted.withAlpha (RulerTint::bar);
+    const auto beatTick =
+        getGridInk (getLook (*this), GridLineType::beat, p.surfaceRaised, barTick, p.textMuted.withAlpha (RulerTint::beat));
 
     map.forEachGridLine (tickStep, visible,
                          [&] (BeatPosition beat, GridLineType type)
@@ -345,7 +350,7 @@ void TimelineRuler::paint (juce::Graphics& g)
                                  return;
 
                              const auto tick = isBar ? RulerTint::barTick : RulerTint::beatTick;
-                             g.setColour (p.textMuted.withAlpha (isBar ? RulerTint::bar : RulerTint::beat));
+                             g.setColour (isBar ? barTick : beatTick);
                              g.fillRect (columnOf (beat), foot - tick, 1, tick);
                          });
 
@@ -1733,16 +1738,20 @@ void paintGridLines (juce::Graphics& g, const TimelineEditor& editor, juce::Rect
     const BeatRange visible (view.xToBeat (area.getX() - 1) - origin, view.xToBeat (area.getRight() + 1) - origin);
     const auto step = editor.getTimelineGrid().getLineStep();
 
+    // Each level's line (ui/theme/Materials.h: getGridInk()), over the lanes' ground.
+    const auto look = getLook (editor);
     const auto barColour = p.border.interpolatedWith (p.textMuted, 0.3f);
-    const auto subdivisionColour = p.border.withMultipliedAlpha (0.5f);
+    const auto beatColour = getGridInk (look, GridLineType::beat, p.background, barColour, p.border);
+    const auto subdivisionColour =
+        getGridInk (look, GridLineType::subdivision, p.background, barColour, p.border.withMultipliedAlpha (0.5f));
 
-    map.forEachGridLine (step, visible,
-                         [&] (BeatPosition beat, GridLineType lineType)
-                         {
-                             g.setColour (lineType == GridLineType::bar ? barColour
-                                                                        : (lineType == GridLineType::beat ? p.border : subdivisionColour));
-                             g.fillRect (view.beatToColumn (beat + origin), area.getY(), 1, area.getHeight());
-                         });
+    map.forEachGridLine (
+        step, visible,
+        [&] (BeatPosition beat, GridLineType lineType)
+        {
+            g.setColour (lineType == GridLineType::bar ? barColour : (lineType == GridLineType::beat ? beatColour : subdivisionColour));
+            g.fillRect (view.beatToColumn (beat + origin), area.getY(), 1, area.getHeight());
+        });
 }
 
 //==============================================================================

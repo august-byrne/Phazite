@@ -3,6 +3,7 @@
 
 #include "ButtonRole.h"
 #include "DesignTokens.h"
+#include "model/arrangement/GridSettings.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -19,15 +20,21 @@ namespace phazite::ui
 // two matte surfaces, a grey table and the plates on it; what changes the music a thin flat tile laid on a plate, what matters
 // less (the workspace's tools, an icon that opens something) etched into it with no body, an add an empty slot; what is on a
 // glaze in its colour (the colour translucent), with a rim that keeps it 3:1 from what is off; a field a translucent shade of
-// what it sits on; a knob a body lit from above. Slate draws as Classic until it is built.
+// what it sits on; a knob a body lit from above. Slate draws its own (the Slate group holds its numbers): cut slate, matte and
+// cut square, for what stays still, parted by scored lines; what changes the music a honed key of lighter slate, what matters
+// less engraved into it with no body, an add an empty slot in fern; what is on lit from within (its face tinted in its colour
+// and rimmed in it, 3:1 from what is off alone, and in the dark a bloom behind it), its legend in amber; a field a darker bed
+// cut into the slate; a lit lamp glowing in its colour; a knob a round cap of stone lit from above.
 //
-// What Porcelain paints that Classic doesn't is kept between paints, never made at each one: its shapes' paths (a tile's, its
-// foot's shade, its edge, a glaze's rim, a focus outline, a slot's dashes) by their size and corners, a knob's body as a picture
-// by its size, scale and colours, a plate's shadow as nine pieces by the scale (getMaterialsMade() counts what was made).
+// What Porcelain and Slate paint that Classic doesn't is kept between paints, never made at each one: their shapes' paths (a
+// tile's or a key's, its foot's shade, its edge or its arris, a glaze's or a lit face's rim, a focus outline, a slot's dashes)
+// by their size and corners, a knob's body as a picture by its size, scale and colours, a plate's shadow as nine pieces by the
+// scale, Slate's blooms and glows as masks by their size and scale, drawn in their colour (getMaterialsMade() counts what was
+// made).
 //
 // What a material may draw in: its shape is its outline, and a look may draw outside it (a shadow, a glow) but never outside
 // the bounds it is given, which are the component's own: JUCE clips a component's painting to its bounds, so a glow cut off
-// there would show its edge.
+// there would show its edge. A glow fades out inside them.
 
 // The look a component draws in: its look and feel's theme's (Classic where the look and feel isn't Phazite's).
 Look getLook (const juce::Component&);
@@ -86,7 +93,9 @@ struct MaterialShape
 // colour; a column's line beside it, in the border colour. Porcelain: the frame a grey table (the surface a step toward the
 // text, Porcelain::table), every card a matte plate on it with continuous corners (Porcelain::plateRadius) and no edge, its
 // shadow on the table in the light mode (the dark parts them by tone); a component's ground and a column as Classic's (no plate
-// on a plate: a device's parts keep their lines). Slate's honed slate will be another look of the same places.
+// on a plate: a device's parts keep their lines). Slate: the frame and the panels slate, parted by scored lines (the border
+// colour, lighter than the slate) as Classic's, a panel's card cut square (Slate::plateCorner) and no shadow; a component's
+// ground, a column and a modal card as Classic's.
 //
 // The panels are cards on the window's ground, and a modal card is raised over the window: each card is drawn in two parts,
 // what lies under what it holds and its rim over it, as the window paints them (the ground's component first, the cards'
@@ -130,7 +139,7 @@ void drawPlate (juce::Graphics&, Look, const Palette&, const PlateSpec&);
 int getPlateReach (Look, const Palette&, PlateKind);
 
 // The colour of the window's frame, as a frame plate draws it: what its window's background is, under what the shell paints.
-// Classic: the surface; Porcelain: its grey table.
+// Classic and Slate: the surface; Porcelain: its grey table.
 juce::Colour getFrameColour (Look, const Palette&);
 
 //==============================================================================
@@ -140,7 +149,12 @@ juce::Colour getFrameColour (Look, const Palette&);
 // workspace's quiet and toolbar buttons and an icon that opens something etched into the plate with no body (a veil under the
 // pointer); an add an empty slot; on, the glaze of its colour with a rim (getGlaze()); a chosen option and a set filter
 // chip glazed in their colours; a fader's thumb raised and lit from above; a tick box, a radio and the display's parts as
-// Classic's. Slate's stone keys will be another look.
+// Classic's. Slate: a button that changes the music a stone key (a honed tile of lighter slate cut square: light along its top
+// arris, its foot's shade, never under its face), one filled in its colour that colour on the key; the workspace's quiet and
+// toolbar buttons and an icon that opens something engraved with no body (a veil under the pointer); an add an empty slot in
+// fern; on, lit from within in its colour (drawLit()); a chosen option lit, a set filter chip set with resin of the accent; a
+// fader's thumb a stone key standing up; a tick box, a radio and the display's parts as Classic's (a chosen radio shows by its
+// dot alone, with no glow, by the rule of one border).
 enum class KeyFace
 {
     button,       // a text button or an icon button drawn as one (LookAndFeel::drawButtonBackground())
@@ -148,7 +162,7 @@ enum class KeyFace
     toolbar,      // an icon button of the window's toolbars: their own washes, a menu item's corners
     displayPart,  // a button of the transport's display: its text alone on the display's well
     choiceOption, // one option of a choice, in the frame its group paints (a field of kind group)
-    filterChip,   // a filter of the browser's: a chip, tinted while set
+    filterChip,   // a filter of the browser's: a chip, tinted while set and edged then in the switch's edge (switchedOnEdge)
     tickBox,      // a tick box's box (its tick is the look and feel's)
     radio,        // one of a radio group: a round box, with a dot while chosen
     lampHolder,   // the wash around a lamp's light (drawLamp() draws it)
@@ -161,6 +175,14 @@ enum class KeyLegend
 {
     words,
     icon
+};
+
+// What a lit thing is lit in, which Slate's rim follows in the light: the palette's switch colours (switchedOn, switchedOnEdge),
+// whose amber edge is rimmed in switchedOnInk there, or colours of its own, rimmed in themselves.
+enum class LitIn
+{
+    ownColour,    // a colour the button sets itself (a band's, record's), a group's chip
+    switchColours // a switch that is on, the status bar's lit item, a key on in the theme's on colour (a tool that is on)
 };
 
 struct KeySpec
@@ -177,22 +199,28 @@ struct KeySpec
     juce::Colour joinLine {};                           // a filled button joined on its left: the line between the two
     bool lit = false;                                   // drawn lit: a switch that is on (ui::isDrawnAsSwitch()), a chosen option
     bool accented = false;                              // filled in its colour whatever its state: an accented icon button
-    std::optional<juce::Colour> litFill {}, litEdge {}; // a chosen option's chip colours (ui::ChoiceChip), else the palette's switch
+    LitIn litIn = LitIn::ownColour;                     // what fill is while on (ui::isOnInOwnColour())
+    std::optional<juce::Colour> litFill {}, litEdge {}; // a chosen option's chip colours where its own (ui::ChoiceChip), else
+                                                        // the palette's switch
 };
 
 // A quiet or a toolbar key that is on (state.on) is drawn as a button that is on (KeyFace::button's lit or filled): give it the
-// button's shape, fill, join line and lit as drawButtonBackground() would.
+// button's shape, fill, join line, lit and litIn as drawButtonBackground() would.
 void drawKey (juce::Graphics&, Look, const Palette&, const KeySpec&);
 
 //==============================================================================
 // Lit: a key that is on, in its colour: a switch that is on, the status bar's lit item. Classic: the fill, the wash under the
 // pointer over it, the edge inside its outline. Porcelain: the glaze of its edge's colour (getGlaze()), the wash over
-// it, its rim inside its outline. Slate's light from within will be another look.
+// it, its rim inside its outline. Slate: lit from within in its edge's colour, its face tinted in it (Slate::litDark,
+// litLight) with its rim inside its outline, which keep it 3:1 from what is off alone (in the light, an amber rim in the
+// darker ochre ink, switchedOnInk, as the ochre itself reads 2.6:1 on its tinted face), and in the dark a bloom behind the
+// face inside the rim (a picture, left out while a GlowsLeftOut lives); the wash over the face, under the rim.
 struct LitSpec
 {
     MaterialShape shape {};           // its fill's outline; its edge is stroked half a pixel inside it
     juce::Rectangle<float> bounds {}; // what it may draw in: the component's bounds
     juce::Colour fill {}, edge {};
+    LitIn litIn = LitIn::ownColour;      // what fill and edge are
     std::optional<juce::Colour> wash {}; // the hover's or the selection's wash over it, under its edge
     float alpha = 1.0f;                  // of its fill and its edge (not the wash)
 };
@@ -203,6 +231,7 @@ void drawLit (juce::Graphics&, Look, const Palette&, const LitSpec&);
 // (Slate's amber ones) change here and in no call site. Classic: a switch that is on in switchedOnInk,
 // a set filter chip in textBright, else the ink the place works out (a chip's, a filled key's text colour). Porcelain: a filled
 // key that is on is glazed, not filled, so its ink is its on colour as a lit legend (the switch's ink where that is the accent).
+// Slate: as Porcelain's, its key lit rather than filled, and a set filter chip's in the switch's ink, as all it lights.
 enum class LitKind
 {
     switchedOn, // a switch that is on (ui::isDrawnAsSwitch()), the status bar's lit item
@@ -231,7 +260,9 @@ juce::Colour getGlaze (Look, const Palette&, juce::Colour);
 // The field: where a value is typed, read or picked, and the frame a choice's options sit in. Classic: its fill, and its edge
 // half a pixel inside its outline. Porcelain: a text, number or display field and the command search a translucent shade of
 // what it sits on, with no rim but the focus's while it has the keys; a list to pick from a tile; a choice's frame and a meter's
-// well as Classic's.
+// well as Classic's. Slate: a text, number or display field, the command search and a choice's frame a darker bed cut into the
+// slate (Slate::bedDark, bedLight), the display's warmed by its own light; no rim but the focus's while it has the keys (a
+// choice's frame keeps its line); a list to pick from a stone key; a meter's well as Classic's.
 enum class FieldKind
 {
     text,    // a text editor
@@ -268,7 +299,9 @@ void drawField (juce::Graphics&, Look, const Palette&, const FieldSpec&);
 // lamp's mark out (the arm's sign, a track's, a chain's or a device's light out) is one rule: ButtonTint::markEdge wide, in
 // the ink of the surface it sits on at TrackTint::markInk (a track header's ink, else the text colour), the full ink under
 // the pointer, so that it reads at least 3:1 on a tinted header and a washed strip alike. Porcelain: its holder veiled under the
-// pointer as an etched mark is, its light as Classic's. Slate's glow will be another look.
+// pointer as an etched mark is, its light as Classic's. Slate: its holder veiled as an engraved mark is, its light and marks as
+// Classic's; lit in an opaque colour at full strength, a glow of its colour round it (a picture, in the dark), which fades out
+// inside its bounds.
 enum class LampSign
 {
     light, // out: a hollow ring
@@ -295,7 +328,8 @@ void drawLamp (juce::Graphics&, Look, const Palette&, const LampSpec&);
 //==============================================================================
 // The slot: an empty place where a new thing will go (the row that adds a track). Classic: a dashed outline. Porcelain: its
 // dashes in the place's colour, fainter (Porcelain::slot), a pixel inside its outline with continuous corners, a veil under the
-// pointer.
+// pointer. Slate: its dashes in the fern of what plays (the playing colour), a pixel inside its outline, cut square: at rest as
+// strong against the raised surface as Classic's outline is against its own (Slate::slotDark, slotLight), whole under the pointer.
 struct SlotSpec
 {
     MaterialState state {};
@@ -308,9 +342,9 @@ void drawSlot (juce::Graphics&, Look, const Palette&, const SlotSpec&);
 
 //==============================================================================
 // A knob's body: what its arcs, its pointer and its rings lie on (ui::getKnobLanes()). Classic has none: a knob is its arcs on
-// the surface. A look may give it a disc inside its arcs, and a glow while it is turned, inside its bounds (Slate's lit
-// pointer and glow in the knob's value colour). Porcelain: its disc lit from above (a round cap), its foot's shade inside the
-// groove, never in the arcs' lane; flat while it can't be turned.
+// the surface. A look may give it a disc inside its arcs, inside its bounds. Porcelain and Slate (each by its own group of
+// tokens): its disc lit from above (a round cap), its foot's shade inside the groove, never in the arcs' lane; flat while it
+// can't be turned.
 struct KnobBodySpec
 {
     MaterialState state {};
@@ -322,22 +356,54 @@ struct KnobBodySpec
     juce::Point<float> origin {};     // the knob's top left in its window (its top-level component), whose pixels a look's
                                       // picture of it lands on whole at every scale (125 %, 150 %: the window's pixels aren't
                                       // the component's); JUCE's Graphics doesn't tell where its origin lies in them
-    juce::Colour value {};            // the colour of its value's arc (juce::Slider::rotarySliderFillColourId)
 };
 
 void drawKnobBody (juce::Graphics&, Look, const Palette&, const KnobBodySpec&);
 
 // The knob's pointer's ink, on its body: Classic the text colour (the muted text's while it can't be turned); Porcelain the bright
-// text's, on its lit body.
-juce::Colour getKnobPointerInk (Look, const Palette&, bool enabled);
+// text's, on its lit body; Slate a lit line in its value arc's colour (value), toward the bright text (Slate::pointerLiftDark).
+juce::Colour getKnobPointerInk (Look, const Palette&, bool enabled, juce::Colour value);
 
 //==============================================================================
-// For tests: how many times a look made what it keeps between paints, each a miss of what it keeps (Porcelain's shapes' outlines,
-// its knobs' pictures, its plates' shadows), since the program started.
+// The transport's display (the top bar's one display: the tempo, the time signature, the playhead's place and time), its inks:
+// its readouts' digits (none: the readout's own text colour, Classic's and Porcelain's) and the lines between its readouts
+// (Classic and Porcelain: the border colour). Slate: its digits amber, as a tube's (the switch's ink), its lines the muted
+// text, faint (Slate::displayDivider). Its box is a field of the display kind.
+struct DisplayInks
+{
+    std::optional<juce::Colour> digits {};
+    juce::Colour divider {};
+};
+
+DisplayInks getDisplayInks (Look, const Palette&);
+
+//==============================================================================
+// A line of the time line's grid at its level (GridLineType: a bar's, a beat's, a step's), drawn over its lane (the colour
+// under it), from the bar's line's colour (bar) and Classic's colour for this level (classic): Classic and Porcelain draw
+// Classic's. Slate fades the bar's line by one ratio a level, as a fern's leaflets shrink (Slate::gridFade): a line's strength
+// its contrast with its lane (WCAG 2.2's ratio), the bar's as Classic's, a beat's that times the ratio, a step's times its
+// square (the bar's colour, translucent). The rulers' ticks of bars and beats are lines of the same levels.
+juce::Colour getGridInk (Look, GridLineType level, juce::Colour lane, juce::Colour bar, juce::Colour classic);
+
+//==============================================================================
+// For tests: how many times a look made what it keeps between paints, each a miss of what it keeps (Porcelain's and Slate's
+// shapes' outlines, their knobs' pictures, Porcelain's plates' shadows, Slate's blooms and glows), since the program started.
 struct MaterialsMade
 {
-    int outlines = 0, knobPictures = 0, shadows = 0;
+    int outlines = 0, knobPictures = 0, shadows = 0, glows = 0;
 };
 
 MaterialsMade getMaterialsMade();
+
+// For tests: while one lives, no look draws its glows (Slate's bloom behind a lit face and its lit lamps' glows), so that a
+// test can show that what is on reads apart from what is off without them (WCAG 2.2, 1.4.11). On the message thread, as every
+// paint.
+class GlowsLeftOut
+{
+public:
+    GlowsLeftOut();
+    ~GlowsLeftOut();
+
+    JUCE_DECLARE_NON_COPYABLE (GlowsLeftOut)
+};
 } // namespace phazite::ui
