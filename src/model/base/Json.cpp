@@ -155,11 +155,56 @@ namespace
 
         return false;
     }
+
+    // Whether the text has, outside its strings, a minus sign with no digit after it (past any white space, which JUCE's
+    // parser skips there). The parser takes the character after a value's minus sign for the number's first digit without
+    // looking at it (JSONParser::parseNumber()), so where the text ends there ("[-") it steps past the text's end and reads
+    // on (the fuzzer's finding with many rounds under AddressSanitizer, the nightly runs of 2026-12-10 and 11). JSON has no
+    // minus sign outside a string but a number's, which a digit follows.
+    bool hasSignWithoutDigit (const juce::String& text)
+    {
+        juce::juce_wchar quote = 0;
+
+        for (auto t = text.getCharPointer(); ! t.isEmpty();)
+        {
+            const auto c = t.getAndAdvance();
+
+            if (quote != 0)
+            {
+                // In a string, as the parser reads one: to its quote, a backslash taking what follows it along.
+                if (c == '\\' && ! t.isEmpty())
+                    ++t;
+                else if (c == quote)
+                    quote = 0;
+
+                continue;
+            }
+
+            if (c == '"' || c == '\'')
+            {
+                quote = c;
+            }
+            else if (c == '-')
+            {
+                const auto next = *t.findEndOfWhitespace();
+
+                if (next < '0' || next > '9')
+                    return true;
+            }
+        }
+
+        return false;
+    }
 } // namespace
+
+bool hasNumberJuceMisreads (const juce::String& text)
+{
+    return hasNumberTooLongToCount (text) || hasSignWithoutDigit (text);
+}
 
 juce::var parseJson (const juce::String& text)
 {
-    return hasNumberTooLongToCount (text) ? juce::var() : juce::JSON::parse (text);
+    return hasNumberJuceMisreads (text) ? juce::var() : juce::JSON::parse (text);
 }
 
 juce::var parseJson (const juce::File& file)

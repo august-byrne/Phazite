@@ -234,6 +234,20 @@ TEST_CASE ("A theme's token file with a mistake is refused, saying what is wrong
         CHECK (mistake.message.contains ("1 MiB"));
     }
 
+    SUBCASE ("A number JUCE's parser reads wrong, refused before it reads (JUCE workarounds W38 and W74)")
+    {
+        // A minus sign with no digit after it, and a whole number past the largest of 64 bits.
+        for (const auto* alpha : { "-", "12345678901234567890123" })
+        {
+            CAPTURE (alpha);
+            const auto text = writeThemeText (
+                { { "palette.accent", R"({ "colorSpace": "srgb", "components": [1, 0.5, 0], "alpha": )" + juce::String (alpha) + " }" } });
+            const auto mistake = readMistake (text);
+            CHECK (mistake.line == 0);
+            CHECK (mistake.message.startsWith ("it can't be read: a minus sign has no digit after it, or a number is too long"));
+        }
+    }
+
     SUBCASE ("A group Phazite has no colours in")
     {
         const auto text = writeThemeText().replace ("\"change\": {", "\"shadow\": {");

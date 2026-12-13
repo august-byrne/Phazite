@@ -44,6 +44,35 @@ TEST_CASE ("A text with a number too long to count is no JSON")
     }
 }
 
+TEST_CASE ("A text with a minus sign that no digit follows is no JSON, and a minus in a string or before a digit is read")
+{
+    // The fuzzer's finding with many rounds under AddressSanitizer (the nightly runs, 2026-12-10 and 11): JUCE's parser takes
+    // the character after a value's minus sign for a digit without looking at it, and where the text ends there reads on
+    // past its end (JUCE workaround W74). Under AddressSanitizer (linux-asan) these also show that no such text reaches it.
+    for (const auto* text : { R"([-)",                  // the text ends at the sign
+                              R"([- )",                 // after white space, which the parser skips
+                              R"({"a": -)",             //
+                              R"([-])",                 // no digit before the list ends
+                              R"([-, 1])",              //
+                              R"({"a": -x})",           //
+                              R"(["b", -)",             // after a string
+                              R"(["a\"", -)",           // after a string with a quote in it
+                              R"({"a": 'b', "c": -)" }) // after a string in single quotes
+    {
+        CAPTURE (text);
+        CHECK (phazite::hasNumberJuceMisreads (juce::String (text)));
+        CHECK (phazite::parseJson (juce::String (text)).isVoid());
+    }
+
+    const auto json = phazite::parseJson (R"({"name": "-", "range": "a-b", "low": -5, "spaced": - 2, "small": 1e-3})");
+    REQUIRE (json.isObject());
+    CHECK (json["name"].toString() == "-");
+    CHECK (json["range"].toString() == "a-b");
+    CHECK ((int) json["low"] == -5);
+    CHECK ((int) json["spaced"] == -2); // white space after the sign, as JUCE's parser reads it
+    CHECK ((double) json["small"] == doctest::Approx (0.001));
+}
+
 TEST_CASE ("Long runs of digits that are no number, or that a number doesn't count, are read")
 {
     // In a string, a quote in it and all.

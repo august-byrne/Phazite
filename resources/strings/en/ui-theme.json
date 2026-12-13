@@ -8,6 +8,7 @@
       "tooLong": "it is longer than a theme's file is (1 MiB): is it the right file?",
       "notJson_note": "{{reason}} is what the JSON reader says, in English.",
       "notJson": "it isn't JSON: {{reason}}",
+      "unreadableNumber": "it can't be read: a minus sign has no digit after it, or a number is too long to read.",
       "notAnObject": "a token file is a JSON object of groups and tokens.",
       "otherGroup": "{{group}}: a theme's file holds the groups palette, family, change and track, and nothing else.",
       "missing": "{{token}}: it is missing: every theme has every color.",

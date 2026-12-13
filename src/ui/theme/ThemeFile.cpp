@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ThemeFile.h"
 
+#include "model/base/Json.h"
+
 #include <PhaziteText/ui-theme.h>
 
 #include <algorithm>
@@ -126,6 +128,10 @@ namespace
         {
             if ((juce::int64) text.getNumBytesAsUTF8() > maxThemeFileBytes)
                 return failed (0, mistakes::tooLong);
+
+            // What JUCE's parser reads wrong, refused before it reads (JUCE workarounds W38 and W74, docs/juce-workarounds.md).
+            if (hasNumberJuceMisreads (text))
+                return failed (0, mistakes::unreadableNumber);
 
             juce::var file;
             const auto parsed = juce::JSON::parse (text, file);

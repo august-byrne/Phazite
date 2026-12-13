@@ -269,8 +269,10 @@ TEST_CASE ("A plug-in in a helper plays in Phazite's engine as it is set, with i
     auto audio = playback.play (0.6);
     CHECK (levelOf (audio, 0, 0.1, 0.5) == doctest::Approx (toneLevel).epsilon (0.002));
 
-    // Its Gain at half, as a control sets it: 6 dB quieter.
+    // Its Gain at half, as a control sets it: 6 dB quieter. The value goes to the helper on its pipe, beside the blocks, which
+    // a render plays faster than real time: played once the helper has it (linux-release on CI played on before it did).
     song.setParameter (effect, effectGain, 0.5f);
+    helperHasTaken (song, effect);
     audio = playback.play (0.6);
     CHECK (levelOf (audio, 0, 0.2, 0.5) == doctest::Approx (toneLevel - 6.02f).epsilon (0.002));
 

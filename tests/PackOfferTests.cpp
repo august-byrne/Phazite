@@ -100,6 +100,13 @@ struct Packs
     const phazite::test::PacksFolderForTests set { folder };
 
     void installPiano() const { phazite::test::writePianoPack (folder.getChildFile (pianoPackName)); }
+
+    // Takes the piano's pack out again, once nothing reads its files: on Windows a file a thread still reads (a sampler's
+    // instrument loading in the background) can't be deleted, and a pack left half deleted still counts as installed.
+    void removePiano() const
+    {
+        REQUIRE (phazite::test::dispatchMessagesUntil ([this] { return folder.getChildFile (pianoPackName).deleteRecursively(); }));
+    }
 };
 
 // The instrument a track's sampler names, as the song keeps it; none for none.
@@ -728,7 +735,7 @@ TEST_CASE ("A preset whose pack isn't installed, dropped on the playlist, a trac
         packs.installPiano();
         undo.check (where + ", put once the pack is in", [&] { offer.installed(); });
         CHECK (countPianos (screen.context) == pianosBefore + 1);
-        packs.folder.getChildFile (pianoPackName).deleteRecursively(); // for the next way
+        packs.removePiano(); // for the next way
     };
 
     // On a track of the playlist.
@@ -744,7 +751,7 @@ TEST_CASE ("A preset whose pack isn't installed, dropped on the playlist, a trac
     packs.installPiano();
     offer.installed();
     CHECK (getInstrumentPathOn (song, screen.tracks[1]) == pianoInstrumentPath);
-    packs.folder.getChildFile (pianoPackName).deleteRecursively();
+    packs.removePiano();
 
     // On a track's strip in the mixer.
     phazite::CommandRegistry registry;
@@ -798,7 +805,7 @@ TEST_CASE ("A preset offered its pack puts nothing once the pack is in where it 
     CHECK (countPianos (song.context) == 0);
 
     // Another project opened meanwhile (the same file opened again is another project): nothing goes into it.
-    packs.folder.getChildFile (pianoPackName).deleteRecursively();
+    packs.removePiano();
     offer.installed = nullptr;
     REQUIRE (phazite::ui::placePreset (song.context, preset, song.firstTrack) == phazite::ui::PresetPick::offered);
     REQUIRE (offer.installed != nullptr);
@@ -886,7 +893,7 @@ TEST_CASE ("Swap and a device's Presets menu offer a preset's missing pack: Swap
     CHECK (phazite::makeDeviceHandle (*phazite::findSong (song.context), sampler).getInstrumentPath() == pianoInstrumentPath);
 
     // The swap ended (Esc) before the pack is in: nothing is tried.
-    packs.folder.getChildFile (pianoPackName).deleteRecursively();
+    packs.removePiano();
     {
         const phazite::UndoStep step (*phazite::findSong (song.context), "Clear");
         phazite::setDeviceSound (*phazite::findSong (song.context), sampler, phazite::schema::samplerInstrument, {});
@@ -904,7 +911,7 @@ TEST_CASE ("Swap and a device's Presets menu offer a preset's missing pack: Swap
     CHECK (phazite::makeDeviceHandle (*phazite::findSong (song.context), sampler).getInstrumentPath().isEmpty());
 
     // The device's Presets menu: offered, then loaded into the device once the pack is in.
-    packs.folder.getChildFile (pianoPackName).deleteRecursively();
+    packs.removePiano();
     offer.offers.clear();
     offer.installed = nullptr;
     REQUIRE (phazite::test::runMenuItem (browser.getDevicePresetMenu (sampler, "Sampler"), { "Keys", "Grand Piano" }));

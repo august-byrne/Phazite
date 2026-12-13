@@ -8,12 +8,19 @@
 
 namespace phazite
 {
+// Whether a JSON text has a number JUCE's parser reads wrong: one it can't count (a whole number past the largest of 64
+// bits, or an exponent of ten digits or more, which it counts up in an integer before it knows whether they fit, and one
+// that doesn't fit overflows it, which is undefined behaviour: the fuzzer's finding with many rounds under
+// UndefinedBehaviorSanitizer, 2026-11-15), or a minus sign outside a string with no digit after it, where the parser
+// takes the next character for a digit without looking at it and, at the text's end, reads on past it (the same, under
+// AddressSanitizer, 2026-12-10). No number Phazite writes is so, and a file with one is a damaged file. JUCE workarounds
+// W38 and W74 (docs/juce-workarounds.md).
+bool hasNumberJuceMisreads (const juce::String& text);
+
 // The value a JSON text holds, as juce::JSON::parse() reads it; void where the text isn't JSON, and where it has a number
-// that JUCE's parser can't count: a whole number past the largest of 64 bits, or an exponent of ten digits or more. The
-// parser counts a number's digits up in an integer before it knows whether they fit, and one that doesn't fit overflows
-// it, which is undefined behaviour (the fuzzer's finding with many rounds under UndefinedBehaviorSanitizer, 2026-11-15).
-// No number Phazite writes is so long, and a file with one is a damaged file. JUCE workaround W38
-// (docs/juce-workarounds.md).
+// JUCE's parser reads wrong (hasNumberJuceMisreads()). Every JSON text Phazite reads goes through it, or through that
+// check before JUCE's parser (a theme's file, whose reader shows JUCE's message of what else is wrong). JUCE workarounds
+// W38 and W74 (docs/juce-workarounds.md).
 juce::var parseJson (const juce::String& text);
 
 // The same, of a file's text; void for a file that can't be read too.
