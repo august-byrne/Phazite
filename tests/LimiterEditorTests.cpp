@@ -374,8 +374,12 @@ TEST_CASE ("Listening to a key, a dynamics history shows the sound's dips under 
     const auto keyY = juce::roundToInt (history.getYForLevel (-6.0f)), biteY = juce::roundToInt (history.getYForLevel (-19.0f));
     auto keyShows = false;
 
+    // The key's bluish green (009e73 in Classic): far more green in a pixel than red, and more than blue, even where the
+    // line's soft edge mixes it with the ground, which is grey there, above what came in.
+    const auto isKey = [] (juce::Colour c) { return (int) c.getGreen() - (int) c.getRed() > 80 && c.getGreen() > c.getBlue(); };
+
     for (int y = keyY - 2; y <= keyY + 2; ++y)
-        keyShows = keyShows || image.getPixelAt (dipX, y).getGreen() > 150;
+        keyShows = keyShows || isKey (image.getPixelAt (dipX, y));
 
     CHECK (keyShows);
     CHECK (image.getPixelAt (dipX, biteY) != image.getPixelAt (flatX, biteY));
