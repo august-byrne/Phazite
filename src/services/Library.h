@@ -218,6 +218,10 @@ public:
     Library (EngineContext&, Settings&, juce::File factorySounds = {}, juce::File presets = {}, juce::File factoryPresets = {},
              juce::File factsFile = {}, std::function<void (const juce::File&)> beforeWalkListing = nullptr,
              juce::Array<juce::File> packs = {});
+
+    // Waits for its walks under way and its listings' reads to end, which each does at its next step, so that none runs on as
+    // the program ends; but not for one that is stuck (inside the system's call on a drive that doesn't answer), which is
+    // left to end by itself.
     ~Library() override;
 
     // Documents/Phazite/Presets.
@@ -286,7 +290,8 @@ public:
     // listings' threads, and no more, until it returns; the index's rows stay meanwhile; other roots' folders go on, on a
     // spare thread while every thread is held so (no more spare ones than roots, and one). A listing whose read has been
     // inside the system, or waited to start, for those few seconds says so (FolderListing::isLate()). As the library goes, what waits is
-    // dropped, and a read stuck in the system is left behind, never waited for, doing nothing more once it returns.
+    // dropped, a read is waited for until it is stuck in the system, and one stuck is left behind: once its call returns it takes
+    // the step that call was for and stops (known bug 284).
     // Message thread.
     using Listed = std::function<void (std::optional<std::vector<LibraryItem>>)>;
 
@@ -364,8 +369,8 @@ public:
     void setListsFromIndex (bool fromIndex) const;
 
     // Tests: what a patch's thread, or the index's walk, does before it reads a new file's header, and what the walk does
-    // before it lists a folder (both held until let go); and how many headers the listings read, since the program started
-    // (the gates).
+    // before it lists a folder, as the read of the index kept from the last start does before it reads its file (both held
+    // until let go); and how many headers the listings read, since the program started (the gates).
     void setBeforeHeader (std::function<void (const juce::File&)> before) const;
     void setBeforeWalkListing (std::function<void (const juce::File&)> before) const;
     static juce::int64 getHeadersReadByListings() noexcept { return headersReadByListings.load(); }
@@ -459,8 +464,16 @@ public:
     bool isReadingHeaders() const { return walks->readingHeaders.load(); }
 
     // How many walks are under way: the current one and those left to end by themselves, of every library, and the kept
-    // index's reads beside them (tests). Any thread.
+    // index's reads beside them, each until it has let go of all it holds (tests). Any thread.
     static int getWalksUnderWay() noexcept { return walksUnderWay.load(); }
+
+    // How many walks (and kept index's reads) a library's going waits for now to end: those of its own still under way
+    // that aren't stuck (tests). Any thread.
+    static int getWalksWaitedFor() noexcept { return walksWaitedFor.load(); }
+
+    // How many of its listings' reads a library's going waits for now to end: those taken by a thread that aren't stuck
+    // (tests). Any thread.
+    static int getListingReadsWaitedFor() noexcept { return listingReadsWaitedFor.load(); }
 
     // The folders' listings that libraries gone left behind with a read still running (one inside the system's call, or
     // ending as the library went): those whose reads have ended go now, their threads waited for; how many still run.
@@ -677,6 +690,11 @@ private:
     // kept or walked) and that walk is the current one, under the lock; it is written under the facts file's lock, by a walk
     // as it ends or after a preset was put in, unless what is written would be what it holds already (keptChecksum, guarded
     // by that lock too).
+    //
+    // The threads still running (each walk's, and the kept index's read beside the first) are listed too (threads), each by
+    // when it last took a step (a walk's is its WalkState's lastStep), from before it starts until it has let go of all it
+    // holds (endThread(), which tells the library's going: threadGone). The library's going waits for each that isn't stuck
+    // (~Library()).
     struct Walks
     {
         std::mutex lock;
@@ -687,8 +705,14 @@ private:
         bool wanted = false, again = false, skipped = false, indexIn = false;
         bool leftOut = false; // the walk whose index is in left a root out (one a walk left behind is stuck in)
         std::vector<std::shared_ptr<WalkState>> under;
+        std::vector<std::shared_ptr<std::atomic<double>>> threads;
+        std::condition_variable threadGone;
         std::mutex factsFileLock;
         std::uint64_t keptChecksum = 0;
+
+        // A thread taken off those running, as it ends (by its step's mark, which goes with it), and the library's going
+        // told. Any thread, without the lock.
+        void endThread (const std::atomic<double>* lastStep);
     };
 
     // The index as it is now written into the kept index's file, under the facts file's lock, unless the file holds it
@@ -697,7 +721,7 @@ private:
     static void keepIndex (Walks&, const juce::File& keptFile, const std::function<bool()>& shouldStop);
 
     const std::shared_ptr<Walks> walks = std::make_shared<Walks>();
-    static inline std::atomic<int> walksUnderWay { 0 };
+    static inline std::atomic<int> walksUnderWay { 0 }, walksWaitedFor { 0 }, listingReadsWaitedFor { 0 };
     static constexpr int walkCheckMilliseconds = 1000;
 
     std::shared_ptr<WalkState> findLiveWalk() const; // under walks->lock
@@ -774,9 +798,11 @@ private:
                                                const Facts&);
 
     // The folders among a folder's entries that a pack's record leaves out (PackContents: its instruments' recordings), for
-    // the pack that holds the folder (findPackHolding()); its other SFZ files stay, as files. And the packs' work folder
-    // (isPacksWork()): left out where it is listed, and what it holds, asked for, is nothing.
-    static void leaveOutPacksOwn (std::vector<Entry>&, const juce::File& folder, const juce::Array<juce::File>& packFolders);
+    // the pack that holds the folder, its record as the caller read it (findPackHolding(), which asks the disk: a listing's
+    // read does it inside its call); its other SFZ files stay, as files. And the packs' work folder (isPacksWork()): left out
+    // where it is listed, and what it holds, asked for, is nothing. Asks no disk.
+    static void leaveOutPacksOwn (std::vector<Entry>&, const juce::File& folder, const juce::Array<juce::File>& packFolders,
+                                  const std::optional<PackContents>& pack);
     static std::optional<std::vector<LibraryItem>> readFolder (const juce::File& folder, const juce::File& root,
                                                                const juce::StringArray& audioExtensions, const Facts&,
                                                                const juce::Array<juce::File>& packFolders);
@@ -826,11 +852,12 @@ private:
     mutable BackgroundJobs searches { "Phazite browser search", 1, juce::Thread::Priority::normal };
 
     // The folders' listings (startListing()): what their jobs share with the library, which they may outlive (a read stuck in
-    // the system as it goes): whether it is still there, the patches under way (which its going waits for: memory work
-    // alone), the reads in flight or waiting by folder, the read holding each root's turn and those waiting for it, the
-    // reads inside the system's call (and since when), the audio formats a patch reads new files' headers with (its own, so
-    // that a thread left behind touches none of the program's), the order the listings and the walk listed folders in, and
-    // the tests' hooks. Guarded by its lock.
+    // the system as it goes): whether it is still there, the patches under way (memory work alone), the reads taken by a
+    // thread until it has let go of them (which the library's going waits for, each until it is stuck), the reads in flight
+    // or waiting by folder, the read holding each root's turn and those waiting for it, the reads inside the system's call
+    // (and since when), the audio formats a patch reads new files' headers with (its own, so that a thread left behind
+    // touches none of the program's), the order the listings and the walk listed folders in, and the tests' hooks. Guarded
+    // by its lock.
     struct Waiter
     {
         std::weak_ptr<FolderListing::State> listing;
@@ -852,9 +879,10 @@ private:
     struct Listings
     {
         std::mutex lock;
-        std::condition_variable idle; // working down to none
+        std::condition_variable idle; // working down to none, or a read taken off those running
         Library* library = nullptr;
         int working = 0;
+        std::vector<std::shared_ptr<Read>> running; // taken by a thread (takeRead()), until it has let go of it
         std::map<juce::String, std::shared_ptr<Read>> reads;
         std::map<juce::String, std::deque<std::shared_ptr<Read>>> waiting;
         std::map<juce::String, std::shared_ptr<Read>> turns; // by root: the read whose turn it is
@@ -930,6 +958,7 @@ private:
         juce::File folder, root;
         std::vector<LibraryItem> listed;
         std::int64_t sequence = 0;
+        std::optional<PackContents> pack {}; // the record of the pack the folder is in, as the listing read it
     };
     std::map<juce::String, Patch> patches; // guarded by patchLock
     std::atomic<bool> walkWanted { false };

@@ -226,14 +226,24 @@ A preset Phazite saves is put into the index by its path, with no walk: its head
 entry added (with any folder the save made) or replaced where one was saved over, and the index kept. A walk under way
 as it is saved, which listed its folder before, takes it in too.
 
-The index's walk is never waited for either. A walk wanted again (a folder added or removed, a folder that came from
-outside) tells the one under way to stop, and starts once that one has ended, or once it is known stuck:
+The window never waits for the index's walk either. A walk wanted again (a folder added or removed, a folder that came
+from outside) tells the one under way to stop, and starts once that one has ended, or once it is known stuck:
 no step for three seconds, inside the system's call on a drive that doesn't answer. A stuck walk is left to end by
 itself, what it finds changes nothing (only the newest walk's index is taken), and the walks after it leave out the root
 it is stuck in, so that the roots that answer are walked again within those seconds, and no more walks are stuck than
 there are roots that don't answer; once it returns, a walk takes that root in again. However often the folders change
 meanwhile, one walk is wanted, the newest. Removing the browser folder whose drive hangs doesn't freeze the window, nor
 does closing Phazite. The roots are asked whether they are there on the walk's thread too.
+
+As Phazite closes, after its window has gone, the library tells its walks, the read of the index kept from the last
+start and its folders' reads to stop, and waits for each until it has let go of all it holds, which takes
+milliseconds: a walk stops at its next step (between a folder's entries, between files), a read between the system's
+calls (making rows) at its end, and a read inside one (a folder's listing with its pack's record, a preset's header)
+when that call returns.
+One that has made no step for three seconds, or whose call is three seconds old, is stuck on a drive that doesn't answer
+and is left to end by itself, never ended by force (2026-12-13). A thread still running as the program's own objects
+go crashed Phazite as it quit (the smoke test, under load); one left stuck still can, if its call returns in that
+moment (known bug 284).
 
 ## Filters
 

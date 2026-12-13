@@ -1279,10 +1279,13 @@ TEST_CASE ("Performance gate: a folder's listing reads no sound's header for its
     CHECK (phazite::Library::getHeadersReadByListings() - headers == 1);
 }
 
-TEST_CASE ("The library goes at once while a patch of its index reads a new sound's header: the read is left behind")
+TEST_CASE ("The library goes at once while a patch of its index is stuck reading a new sound's header: the read is left behind")
 {
+    // Stuck: inside the header's read stuckMilliseconds past, by the clock held here; one that isn't, the library's going
+    // waits for (LibraryTests.cpp).
     phazite::test::TemporaryFolder temp;
     phazite::SoundPack soundPack { writeSoundPack (temp.folder) };
+    phazite::test::HeldClock clock;
     phazite::Settings settings;
     auto library = std::make_unique<phazite::Library> (phazite::test::getEngineContext(), settings, soundPack.getFolder());
     REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library->isIndexing(); }));
@@ -1308,6 +1311,7 @@ TEST_CASE ("The library goes at once while a patch of its index reads a new soun
     const auto listing = library->checkListing (drums, [] (std::optional<std::vector<phazite::LibraryItem>>) {});
     REQUIRE (phazite::test::dispatchMessagesUntil ([entered] { return entered->load(); }));
 
+    clock.advance (4000.0);
     library = nullptr;
     CHECK_FALSE (done->load()); // gone without waiting for it
 

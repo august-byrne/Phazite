@@ -18,6 +18,7 @@ Look: Slate now draws its own. Whether a person has seen it is in the hand check
   blooms and a lamp glows, always inside the control and fading out before its edge, and every on state reads at 3:1
   without it, measured by a test.
 - **The grid:** in Slate the playlist's lines step down evenly in strength from bar to beat to step.
+- **Quitting:** Phazite no longer crashes, now and then, as it quits while the library is still being read.
 
 ## Three looks, the third step: Porcelain (2026-12-13)
 

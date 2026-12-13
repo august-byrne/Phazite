@@ -17,6 +17,8 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <cmath>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -1220,14 +1222,15 @@ namespace
 } // namespace
 
 //==============================================================================
-// A walk of the library's roots, on a thread of its own, which nothing waits for: one replaced by the next, or whose library
-// went, stops at its next look at shouldStop() (between a folder's entries, between files), which may be tens of seconds
-// away where it is inside the system's call on a drive that doesn't answer, and is left to end by itself, never ended by
-// force. It owns what it uses: the roots, the members, the audio file extensions and the facts file's path, copied as it
-// starts; the walks' state and the listings' (the tests' hook, the listings' order, the audio formats it reads headers with),
-// shared. It reaches the library only under the walks' lock while the library is still there and the walk is still the
-// current one (Walks), so that what a walk that isn't current any more found changes nothing. It leaves out the roots that a
-// walk left behind is stuck in (skip), which would hold it too.
+// A walk of the library's roots, on a thread of its own: one replaced by the next, or whose library went, stops at its next
+// look at shouldStop() (between a folder's entries, between files), which may be tens of seconds away where it is inside the
+// system's call on a drive that doesn't answer. Nothing waits for it but the library's going, and that only until it is
+// stuck (~Library()); then it is left to end by itself, never ended by force. It owns what it uses: the roots, the members,
+// the audio file extensions and the facts file's path, copied as it starts; the walks' state and the listings' (the tests'
+// hook, the listings' order, the audio formats it reads headers with), shared. It reaches the library only under the walks'
+// lock while the library is still there and the walk is still the current one (Walks), so that what a walk that isn't
+// current any more found changes nothing. It leaves out the roots that a walk left behind is stuck in (skip), which would
+// hold it too.
 struct Library::Indexer
 {
     Indexer (const Library& library, std::shared_ptr<WalkState> walkState, std::set<juce::File> rootsToSkip)
@@ -1381,6 +1384,9 @@ struct Library::Indexer
 
             for (const auto& root : roots)
             {
+                if (shouldStop())
+                    break; // each root its own call to the disk before it looks
+
                 enter (root);
                 std::vector<WalkedFolder> inside;
                 walk (root, root, Library::findPackHolding (root.getParentDirectory(), packFolders), inside, files);
@@ -1432,7 +1438,7 @@ struct Library::Indexer
         for (const auto& found : files)
         {
             if (shouldStop())
-                return; // nothing waits for it: it ends soon, as the program may be ending
+                return; // soon, as the library's going waits for it
 
             const auto path = found.file.getFullPathName();
             const auto before = held->byPath.find (path);
@@ -1746,10 +1752,15 @@ struct Library::Indexer
     // The index kept from the last start, read on a thread of its own beside this walk, which doesn't wait for it, and taken
     // while no index is in yet (the walk hasn't published) and this walk is still the current one: for the roots the library
     // had as it started, or none. With the facts kept beside it, whose loop data its sounds' tags take, as the walk's will.
-    // It touches only what doesn't change once the walk is made, and what the walks share under their locks.
-    void takeKeptIndex() const
+    // It touches only what doesn't change once the walk is made, and what the walks share under their locks. Each look at
+    // whether it is replaced marks a step, on its own mark (lastStep, as a walk's shouldStop() marks the walk's).
+    void takeKeptIndex (std::atomic<double>& lastStep) const
     {
-        const auto isReplaced = [this] { return walks->current.load() != number; };
+        const auto isReplaced = [this, &lastStep]
+        {
+            lastStep = devices::Clock::getMilliseconds();
+            return walks->current.load() != number;
+        };
 
         if (keptFile == juce::File() || ! keptFile.existsAsFile() || keptFile.getSize() > maxKeptBytes)
             return;
@@ -1761,6 +1772,17 @@ struct Library::Indexer
                 return;
         }
 
+        // The tests' hook, as before a walk's listing of a folder: here before the kept file's read.
+        std::function<void (const juce::File&)> before;
+
+        {
+            const std::scoped_lock held (listings->lock);
+            before = listings->beforeWalk;
+        }
+
+        if (before != nullptr)
+            before (keptFile);
+
         juce::MemoryBlock bytes;
         std::map<juce::String, SoundFacts> known;
         std::shared_ptr<LibraryIndex> kept;
@@ -1768,11 +1790,14 @@ struct Library::Indexer
         {
             const TimedStep timed (Step::kept); // the facts file's read with it
 
-            if (! keptFile.loadFileAsData (bytes))
+            if (! keptFile.loadFileAsData (bytes) || isReplaced())
                 return;
 
             if (factsFile.existsAsFile())
                 known = readFactsFile (factsFile);
+
+            if (isReplaced())
+                return;
 
             kept = readKeptIndex (bytes.getData(), bytes.getSize(), rootsGiven, audioExtensions);
         }
@@ -2018,15 +2043,42 @@ Library::~Library()
     stuckCheck.stopTimer();
     fileNotes.removeAll (true); // a preset's header, read where it was just written
 
-    // The walk under way: told to stop, and left to end by itself, nothing of the library's touched from now on (it waits here
-    // only for what it does under the walks' lock: memory work); and its facts file, if it is writing it, written to the end
-    // (a small file beside the settings), so that no write runs on as the program ends.
+    // The walks under way (and the kept index's read): told to stop, nothing of the library's touched from now on, and each
+    // waited for until it has let go of all it holds, which is soon, as it stops at its next step (between a folder's
+    // entries, between files): none runs on as the program ends, when JUCE's objects that last as long as the program go,
+    // which it reads with (a preset's names, pooled: JUCE's StringPool). One that is stuck (its last step stuckMilliseconds
+    // past: inside the system's call on a drive that doesn't answer), or that becomes stuck while it is waited for, is left to
+    // end by itself, never ended by force (known bug 284). And the facts file, if a walk left behind is writing it, written
+    // to the end (a small file beside the settings), so that no write runs on as the program ends.
     {
-        const std::scoped_lock held (walks->lock);
+        std::unique_lock held (walks->lock);
         walks->library = nullptr;
         ++walks->current;
         walks->running = false;
         walks->wanted = false;
+
+        for (;;)
+        {
+            const auto now = devices::Clock::getMilliseconds();
+            auto waitingFor = 0;
+            auto firstStuck = now + stuckMilliseconds; // when the first waited for would be stuck, without a step more
+
+            for (const auto& thread : walks->threads)
+            {
+                if (const auto last = thread->load(); now - last <= stuckMilliseconds)
+                {
+                    ++waitingFor;
+                    firstStuck = std::min (firstStuck, last + stuckMilliseconds);
+                }
+            }
+
+            walksWaitedFor = waitingFor;
+
+            if (waitingFor == 0)
+                break;
+
+            walks->threadGone.wait_for (held, std::chrono::milliseconds (1 + (juce::int64) std::ceil (firstStuck - now)));
+        }
     }
 
     {
@@ -2036,8 +2088,11 @@ Library::~Library()
     walkCheck.stopTimer();
     walkStarter.cancelPendingUpdate();
 
-    // The folders' listings: nothing more of the library's from now on. What waits is dropped; what is past its system
-    // call (making items, a patch: no folder's listing) is waited for; a read stuck in the system is left behind.
+    // The folders' listings: nothing more of the library's from now on. What waits is dropped; each read taken by a thread
+    // is waited for until it has let go of it, which is soon, as it stops at its next step (after its folder's listing, after
+    // a header: a preset's parse among them, with JUCE's StringPool again), as a walk is; but not one stuck inside the
+    // system's call (stuckMilliseconds past), or that becomes stuck while it is waited for, which is left behind (known bug
+    // 284).
     {
         const std::scoped_lock held (listingsShared->lock);
         listingsShared->library = nullptr;
@@ -2045,10 +2100,48 @@ Library::~Library()
 
     listings->dropWaiting();
     spareListings->dropWaiting();
+    auto noneStuck = false;
 
     {
         std::unique_lock held (listingsShared->lock);
-        listingsShared->idle.wait (held, [this] { return listingsShared->working == 0; });
+
+        for (;;)
+        {
+            const auto now = devices::Clock::getMilliseconds();
+            auto waitingFor = 0;
+            auto firstStuck = now + stuckMilliseconds; // when the first waited for would be stuck, without a step more
+
+            for (const auto& read : listingsShared->running)
+            {
+                if (! read->inCallSince.has_value())
+                    ++waitingFor; // between its system's calls: memory work
+                else if (now - *read->inCallSince <= stuckMilliseconds)
+                {
+                    ++waitingFor;
+                    firstStuck = std::min (firstStuck, *read->inCallSince + stuckMilliseconds);
+                }
+            }
+
+            listingReadsWaitedFor = waitingFor;
+
+            if (waitingFor == 0 && listingsShared->working == 0)
+                break;
+
+            listingsShared->idle.wait_for (held, std::chrono::milliseconds (1 + (juce::int64) std::ceil (firstStuck - now)));
+        }
+
+        noneStuck = listingsShared->running.empty();
+    }
+
+    // None stuck: the listing threads' jobs waited for to their ends too, past the read each lets go of, to where it has let
+    // go of the listings' state (BackgroundJobs: what a job holds goes before it counts as ended), so that the state goes
+    // on the message thread, and no job is left behind (leaveBehind()). Soon: what is left of a job is memory work,
+    // and none can be added, as a read is started only while the library is there and the stuck check has stopped. With one
+    // stuck, the jobs are left behind with it, and the state with them (known bug 284).
+    if (noneStuck)
+    {
+        listings->waitForAll();
+        spareListings->waitForAll();
     }
 
     cancelSearch();
@@ -2207,7 +2300,8 @@ void Library::setPacks (juce::Array<juce::File> folders)
     reindex();
 }
 
-void Library::leaveOutPacksOwn (std::vector<Entry>& entries, const juce::File& folder, const juce::Array<juce::File>& packFolders)
+void Library::leaveOutPacksOwn (std::vector<Entry>& entries, const juce::File& folder, const juce::Array<juce::File>& packFolders,
+                                const std::optional<PackContents>& pack)
 {
     if (isPacksWork (folder, packFolders))
     {
@@ -2217,7 +2311,7 @@ void Library::leaveOutPacksOwn (std::vector<Entry>& entries, const juce::File& f
 
     std::erase_if (entries, [&packFolders] (const Entry& entry) { return entry.isFolder && isPacksWork (entry.file, packFolders); });
 
-    if (const auto pack = findPackHolding (folder, packFolders))
+    if (pack.has_value())
         std::erase_if (entries, [&pack] (const Entry& entry) { return entry.isFolder && pack->hidesFolder (entry.file); });
 }
 
@@ -2926,7 +3020,7 @@ std::optional<std::vector<LibraryItem>> Library::readFolder (const juce::File& f
     {
         // Not what the record of the pack the folder is in leaves out, which the walk leaves out too, whichever root the
         // folder is listed under.
-        leaveOutPacksOwn (*entries, folder, packFolders);
+        leaveOutPacksOwn (*entries, folder, packFolders, findPackHolding (folder, packFolders));
         return makeItems (*entries, root, audioExtensions, facts);
     }
 
@@ -3463,6 +3557,7 @@ void Library::takeRead (const std::shared_ptr<Listings>& shared, bool spare)
 
         read = shared->ready.front();
         shared->ready.pop_front();
+        shared->running.push_back (read); // until it has let go of it, which the library's going waits for
 
         if (spare)
             ++shared->spareRunning;
@@ -3470,11 +3565,16 @@ void Library::takeRead (const std::shared_ptr<Listings>& shared, bool spare)
 
     runRead (shared, read);
 
+    const std::scoped_lock held (shared->lock);
+
     if (spare)
-    {
-        const std::scoped_lock held (shared->lock);
         --shared->spareRunning;
-    }
+
+    if (const auto found = std::find (shared->running.begin(), shared->running.end(), read); found != shared->running.end())
+        shared->running.erase (found);
+
+    read = nullptr;
+    shared->idle.notify_all();
 }
 
 void Library::moveOnFromStuck() const
@@ -3551,6 +3651,7 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
     };
 
     std::function<void (const juce::File&)> before;
+    juce::Array<juce::File> packFolders;
     auto wanted = true;
 
     {
@@ -3561,22 +3662,29 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
             return;
 
         before = shared->before;
+        packFolders = shared->library->getPacks(); // under its packs' lock, inside this one
         wanted = std::any_of (read->waiters.begin(), read->waiters.end(), isWaitedFor);
         read->started = true;
         read->sequence = ++shared->sequence; // listed from now: after what the walk listed before this
         read->inCallSince = devices::Clock::getMilliseconds();
     }
 
-    // The system's call, which a drive that doesn't answer holds: then nothing more of the library's, once it has gone.
+    // The system's call, which a drive that doesn't answer holds: then nothing more of the library's, once it has gone. With
+    // it, the record of the pack the folder is in (a file in the packs' folder, which may be on the same drive), and not what
+    // that leaves out, as the walk and listFolder() leave it out: outside the call, a read does memory work alone, which the
+    // library's going waits for to its end (~Library()).
     if (wanted && before != nullptr)
         before (read->folder);
 
     auto entries = wanted ? readEntries (read->folder) : std::nullopt;
+    const auto pack = entries.has_value() ? findPackHolding (read->folder, packFolders) : std::nullopt;
+
+    if (entries.has_value())
+        leaveOutPacksOwn (*entries, read->folder, packFolders, pack);
 
     std::shared_ptr<const LibraryIndex> index;
     std::shared_ptr<const Facts> facts;
     juce::StringArray extensions;
-    juce::Array<juce::File> packFolders;
     std::function<void (const juce::File&)> beforeHeader;
 
     {
@@ -3610,17 +3718,13 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
         index = shared->library->getWholeIndex();
         facts = shared->library->getFacts();
         extensions = shared->library->audioExtensions;
-        packFolders = shared->library->getPacks();
         beforeHeader = shared->beforeHeader;
     }
 
-    // Not what the record of the pack the folder is in leaves out, as the walk and listFolder() leave it out.
-    if (entries.has_value())
-        leaveOutPacksOwn (*entries, read->folder, packFolders);
-
-    // A file's header read (a preset's kind, a WAV's loop data), outside `working`, so that the library's going waits for
-    // none: each only while the library is there and someone waits (else the read ends here), and inside the system's call
-    // as far as the root's turn and the late listings go (a drive whose folders answer from a cache while its files hang).
+    // A file's header read (a preset's kind, a WAV's loop data), outside `working`, which the library's going waits for
+    // whatever holds it: each only while the library is there and someone waits (else the read ends here), and inside the
+    // system's call as far as the root's turn, the late listings and the library's going go (a drive whose folders answer
+    // from a cache while its files hang), which waits for it as for the whole read (running) until it is stuck.
     const auto readHeader = [&] (const juce::File& file, const std::function<void()>& readIt)
     {
         {
@@ -3878,7 +3982,7 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
 
     auto listed = folders;
     listed.insert (listed.end(), files.begin(), files.end());
-    library->patch ({ read->folder, read->root, listed, read->sequence }, fresh);
+    library->patch ({ read->folder, read->root, listed, read->sequence, pack }, fresh);
     doneWorking();
 
     // Told again: those told before where a row changed; those that joined since, as they would have been.
@@ -3912,11 +4016,12 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
 void Library::patch (const Patch& listing, const Facts& fresh)
 {
     // What the record of the pack the folder is in keeps out of the index (its SFZ files that aren't its programs, which
-    // the listing shows as files) stays out of it, as the walk leaves it out: never among Instruments, nor found.
+    // the listing shows as files) stays out of it, as the walk leaves it out: never among Instruments, nor found. The record
+    // as the listing read it, inside its call: a patch asks no disk, as the library's going waits for it to its end.
     auto made = listing;
 
-    if (const auto pack = findPackHolding (made.folder, getPacks()))
-        std::erase_if (made.listed, [&pack] (const LibraryItem& item) { return pack->hidesInstrument (item.file); });
+    if (made.pack.has_value())
+        std::erase_if (made.listed, [&made] (const LibraryItem& item) { return made.pack->hidesInstrument (item.file); });
 
     // A folder the walk under way is still to come to: what a folder new in it holds, the walk finds.
     const auto walkComing = isWalkComingTo (made.folder, made.root);
@@ -4162,8 +4267,11 @@ void Library::leaveBehind (std::unique_ptr<BackgroundJobs> jobs)
     // Never destroyed, so that nothing of it goes at the process's end under a thread still in it; each freed once its jobs
     // are done, as the next is left behind or endListingsLeftBehind() is asked (the tests' end). A read still stuck in the
     // system as the program ends holds the listings' shared state, its AudioFormatManager with it, to the end: JUCE's leak
-    // detector says so once, in a Debug build. Nothing to do: the read can't be ended by force, and nothing of it runs after
-    // the library has gone.
+    // detector says so once, in a Debug build. Nothing to do: the read can't be ended by force. Jobs are left behind only
+    // beside a stuck read (~Library() waits for all of them while none is), and what of them runs on after the library has
+    // gone is that read, which, its call ended, takes the step that call was for (a header's parse, or a pack record's read)
+    // and stops, touching nothing of the library (known bug 284), and the ends of the jobs beside it, each letting go of the
+    // read it ran and of the listings' state, which the stuck read still holds (memory work).
     endListingsLeftBehind();
 
     if (jobs != nullptr && jobs->getNumJobs() > 0)
@@ -4637,6 +4745,8 @@ void Library::startWalk()
 {
     std::shared_ptr<WalkState> state;
     std::set<juce::File> skip;
+    std::atomic<double>* walkStep = nullptr; // the walk's thread's mark: its WalkState's
+    std::atomic<double>* keptStep = nullptr; // the kept index's read's, if it reads it
 
     {
         const std::scoped_lock held (walks->lock);
@@ -4653,47 +4763,68 @@ void Library::startWalk()
         state->lastStep = devices::Clock::getMilliseconds();
         state->skip = skip;
         walks->under.push_back (state);
+
+        // Its thread among those running from now on (Walks::threads), by the walk's own mark; and, while no index is in, the
+        // thread of the read of the one kept from the last run, beside the walk, by a mark of its own.
+        walks->threads.push_back (std::shared_ptr<std::atomic<double>> (state, &state->lastStep));
+        walkStep = walks->threads.back().get();
+
+        if (! walks->indexIn && keptFile != juce::File())
+        {
+            walks->threads.push_back (std::make_shared<std::atomic<double>> (state->lastStep.load()));
+            keptStep = walks->threads.back().get();
+        }
     }
 
     auto walk = std::make_shared<Indexer> (*this, state, std::move (skip));
 
-    // While no index is in, the one kept from the last run, read beside the walk (counted as one under way).
-    if (const auto noIndexYet =
-            [this]
-        {
-            const std::scoped_lock held (walks->lock);
-            return ! walks->indexIn;
-        }();
-        noIndexYet && keptFile != juce::File())
+    // Each thread lets go of the walk before it ends (Walks::endThread()), so that what the walk holds has gone once the
+    // library's going stops waiting for it. The kept index's read is counted as a walk under way.
+    if (keptStep != nullptr)
     {
         ++walksUnderWay;
 
         // not user text: a thread's name
         if (! runLeftBehind ("Phazite library kept index",
-                             [walk]
+                             [walk, shared = walks, keptStep]() mutable
                              {
-                                 walk->takeKeptIndex();
+                                 walk->takeKeptIndex (*keptStep);
+                                 walk = nullptr;
                                  --walksUnderWay;
+                                 shared->endThread (keptStep);
                              }))
+        {
             --walksUnderWay;
+            walks->endThread (keptStep);
+        }
     }
 
     ++walksUnderWay;
 
     // not user text: a thread's name
     const auto started = runLeftBehind ("Phazite library index",
-                                        [walk]
+                                        [walk, shared = walks, walkStep]() mutable
                                         {
                                             walk->run();
                                             walk->end();
+                                            walk = nullptr;
                                             --walksUnderWay;
+                                            shared->endThread (walkStep);
                                         });
 
     if (! started)
     {
         walk->end();
         --walksUnderWay;
+        walks->endThread (walkStep);
     }
+}
+
+void Library::Walks::endThread (const std::atomic<double>* lastStep)
+{
+    const std::scoped_lock held (lock);
+    std::erase_if (threads, [lastStep] (const auto& thread) { return thread.get() == lastStep; });
+    threadGone.notify_all();
 }
 
 void Library::handleAsyncUpdate()

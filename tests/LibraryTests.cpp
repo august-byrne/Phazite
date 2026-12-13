@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -237,7 +238,9 @@ namespace
 {
 // A walk of the library held in a folder's read until let go, as a folder on a network drive that went, or a disk spinning
 // up: the walk inside the system's call for tens of seconds. One that something waits for is let go at the tests' limit,
-// which fails the test.
+// which fails the test. The library's going waits for a walk until it is stuck (devices::Clock), so with a HeldClock that
+// never moves it waits until the walk held is let go: a test lets go of it, or moves the clock past stuckMilliseconds,
+// before the library goes.
 struct HeldWalks
 {
     explicit HeldWalks (juce::File folderToHoldIn)
@@ -274,6 +277,48 @@ struct HeldWalks
     const std::shared_ptr<State> state = std::make_shared<State>();
 };
 
+// A walk's step or a listing's read held at a file (a folder it lists, a header it reads, the kept index's file) until the
+// library's going waits for at least so many (atLeast), as the count given says (Library::getWalksWaitedFor(),
+// getListingReadsWaitedFor()), or at the tests' limit if it never does; and the most it saw, and whether that was enough. A
+// count says how many the going waits for, not which: a test that holds one thread looks for one at least, as another may
+// be counted beside it (the walk the library started with, between its end and its thread's); one that holds two of the
+// same count looks for two, so that the one it holds is among them.
+struct HeldUntilWaitedFor
+{
+    using Count = int (*)();
+
+    std::function<void (const juce::File&)> makeHook (juce::File at, Count waitedFor, int atLeast = 1) const
+    {
+        return [s = state, at, waitedFor, atLeast] (const juce::File& file)
+        {
+            if (file != at)
+                return;
+
+            ++s->holding;
+            const auto since = juce::Time::getMillisecondCounterHiRes();
+            auto seen = waitedFor();
+
+            while (seen < atLeast && juce::Time::getMillisecondCounterHiRes() - since < phazite::test::hangTimeout)
+            {
+                juce::Thread::sleep (1);
+                seen = std::max (seen, waitedFor());
+            }
+
+            s->seen = seen;
+            s->waitedFor = seen >= atLeast;
+            --s->holding;
+        };
+    }
+
+    struct State
+    {
+        std::atomic<int> holding { 0 }, seen { 0 };
+        std::atomic<bool> waitedFor { false };
+    };
+
+    const std::shared_ptr<State> state = std::make_shared<State>();
+};
+
 juce::StringArray getIndexedNames (const phazite::Library& library)
 {
     juce::StringArray found;
@@ -286,7 +331,8 @@ juce::StringArray getIndexedNames (const phazite::Library& library)
 }
 } // namespace
 
-TEST_CASE ("A walk of the library held inside a folder's read holds up neither a change of folders nor the library's going")
+TEST_CASE ("A walk of the library held inside a folder's read holds up neither a change of folders nor, once it is stuck, the "
+           "library's going")
 {
     // The audit of 2026-11-20: changing the folders, and the library's going, waited for the walk on the message thread.
     TemporaryFolder temp;
@@ -316,17 +362,50 @@ TEST_CASE ("A walk of the library held inside a folder's read holds up neither a
         CHECK (getIndexedNames (*library) == juce::StringArray ("Snare Tight"));
     }
 
-    // The library goes while its walk is held: it doesn't wait, and the walk, let go, touches nothing of it.
+    // The library goes while its walk is held, known stuck (its last step stuckMilliseconds past, by the clock held here):
+    // it doesn't wait for it, and the walk, let go, touches nothing of it.
     {
+        phazite::test::HeldClock clock;
         HeldWalks held (asleep);
         library->setBeforeWalkListing (held.makeHook());
         library->addUserFolder (share);
         REQUIRE (phazite::test::runTimersUntil ([&held] { return held.state->holding.load() == 1; }));
+        clock.advance (4000.0);
         library = nullptr;
         CHECK (held.state->holding.load() == 1);
+        CHECK (phazite::Library::getWalksUnderWay() == 1);
     }
 
     CHECK (phazite::test::runTimersUntil ([] { return phazite::Library::getWalksUnderWay() == 0; }));
+}
+
+TEST_CASE ("The library's going waits for its walk under way that isn't stuck to end, so that none runs on as the program ends")
+{
+    // The smoke test's crash as Phazite quit (2026-12-13): the library went, leaving its walk to end by itself, and the
+    // program's end, where JUCE's own objects go, came before the walk's next step, inside a preset's read. Not tested: a
+    // walk that becomes stuck while the going waits for it, which the going then leaves behind, as the going's wait is in
+    // real time (a condition's) to when the walk would be stuck, which a held clock moved doesn't shorten: three seconds.
+    TemporaryFolder temp;
+    const auto sounds = temp.folder.getChildFile ("Sounds"), inside = sounds.getChildFile ("Inside");
+    writeSound (inside.getChildFile ("Deep Kick.wav"), 0.1);
+
+    REQUIRE (phazite::test::runTimersUntil ([] { return phazite::Library::getWalksUnderWay() == 0; }));
+    const phazite::test::HeldClock clock; // which doesn't move: the walk is never stuck, however long it is held
+    phazite::Settings settings;
+    auto library = std::make_unique<phazite::Library> (phazite::test::getEngineContext(), settings, juce::File());
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library->isIndexing(); }));
+
+    // A walk held inside a folder's read until the library's going waits for it.
+    const HeldUntilWaitedFor held;
+    library->setBeforeWalkListing (held.makeHook (inside, &phazite::Library::getWalksWaitedFor));
+    library->addUserFolder (sounds);
+    REQUIRE (phazite::test::runTimersUntil ([&held] { return held.state->holding.load() == 1; }));
+
+    // Gone, on the message thread: once the walk has ended, not before.
+    library = nullptr;
+    CHECK (held.state->waitedFor.load());
+    CHECK (held.state->holding.load() == 0);
+    CHECK (phazite::Library::getWalksUnderWay() == 0);
 }
 
 TEST_CASE ("However often the folders change while a walk is stuck, one more walk starts, which leaves out the stuck root")
@@ -393,6 +472,87 @@ int countIndexed (const phazite::Library& library, const juce::File& file)
     return (int) std::count_if (index->begin(), index->end(), [&file] (const phazite::LibraryItem& item) { return item.file == file; });
 }
 } // namespace
+
+TEST_CASE ("The library's going waits for the read of the index kept from the last start that isn't stuck to end")
+{
+    // The kept index's read, beside the start's walk, reads with what the walk reads with (a preset's names, pooled).
+    TemporaryFolder temp;
+    const auto presets = temp.folder.getChildFile ("Presets"), facts = temp.folder.getChildFile ("Settings/Library facts.txt");
+    const auto kept = facts.getSiblingFile ("Library index.bin");
+    writePreset (presets.getChildFile ("EQ/Bright.phazitepreset"), "EQ", false);
+    phazite::Settings settings;
+
+    {
+        phazite::Library first (phazite::test::getEngineContext(), settings, {}, presets, {}, facts);
+        REQUIRE (phazite::test::runTimersUntil ([&first] { return ! first.isIndexing(); }));
+        REQUIRE (kept.existsAsFile());
+    }
+
+    // The next start's read of it held before it reads the file, until the library's going waits for two: the read and the
+    // start's walk, the only two under way. The walk held as it lists the presets until the read has seen the two, so that it
+    // is counted then, and so that it doesn't publish its index first, which the read would leave be.
+    REQUIRE (phazite::test::runTimersUntil ([] { return phazite::Library::getWalksUnderWay() == 0; }));
+    const phazite::test::HeldClock clock; // which doesn't move: neither is ever stuck, however long it is held
+    const HeldUntilWaitedFor heldRead;
+    const auto walkHolding = std::make_shared<std::atomic<int>> (0);
+    auto library = std::make_unique<phazite::Library> (
+        phazite::test::getEngineContext(), settings, juce::File(), presets, juce::File(), facts,
+        [readHook = heldRead.makeHook (kept, &phazite::Library::getWalksWaitedFor, 2), readState = heldRead.state, presets,
+         walkHolding] (const juce::File& file)
+        {
+            readHook (file);
+
+            if (file != presets)
+                return;
+
+            ++*walkHolding;
+            const auto since = juce::Time::getMillisecondCounterHiRes();
+
+            while (! readState->waitedFor.load() && juce::Time::getMillisecondCounterHiRes() - since < phazite::test::hangTimeout)
+                juce::Thread::sleep (1);
+
+            --*walkHolding;
+        });
+    REQUIRE (phazite::test::runTimersUntil ([&heldRead] { return heldRead.state->holding.load() == 1; }));
+
+    library = nullptr;
+    CAPTURE (heldRead.state->seen.load());
+    CHECK (heldRead.state->waitedFor.load());
+    CHECK (heldRead.state->holding.load() == 0);
+    CHECK (walkHolding->load() == 0);
+    CHECK (phazite::Library::getWalksUnderWay() == 0);
+}
+
+TEST_CASE ("The library's going waits for a listing's header read that isn't stuck to end, so that none runs on as the program "
+           "ends")
+{
+    // The review of the walks' wait (2026-12-13): a listing reads the headers of the presets the index hasn't (a folder opened
+    // in the first seconds of a start, before the walk is in) outside what the going waited for, and a preset's read pools its
+    // names (JUCE's StringPool), which go as the program ends.
+    TemporaryFolder temp;
+    const auto presets = temp.folder.getChildFile ("Presets"), folder = presets.getChildFile ("Synth");
+    writePreset (folder.getChildFile ("Acid.phazitepreset"), "Synth", true);
+
+    REQUIRE (phazite::test::runTimersUntil ([] { return phazite::Library::getWalksUnderWay() == 0; }));
+    const phazite::test::HeldClock clock; // which doesn't move: the read is never stuck, however long it is held
+    phazite::Settings settings;
+    auto library = std::make_unique<phazite::Library> (phazite::test::getEngineContext(), settings, juce::File(), presets);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library->isIndexing(); }));
+
+    // A preset the index hasn't, whose header its folder's read reads: held there until the library's going waits for it.
+    const auto fresh = folder.getChildFile ("Fresh.phazitepreset");
+    writePreset (fresh, "Synth", true);
+    const HeldUntilWaitedFor held;
+    library->setBeforeHeader (held.makeHook (fresh, &phazite::Library::getListingReadsWaitedFor));
+    auto listing = library->startListing (folder, [] (std::optional<std::vector<phazite::LibraryItem>>) {});
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&held] { return held.state->holding.load() == 1; }));
+
+    // The listing closed and the library gone, on the message thread: once the read has ended, not before.
+    listing = nullptr;
+    library = nullptr;
+    CHECK (held.state->waitedFor.load());
+    CHECK (held.state->holding.load() == 0);
+}
 
 TEST_CASE ("A preset saved is put into the index by its path without a walk, and one saved while a walk is under way stays after it")
 {

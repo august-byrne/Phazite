@@ -879,10 +879,12 @@ int main (int argc, char** argv)
         doctest::Context context (argc, argv);
         result = context.run();
 
-        // The library's walks, the listings a library gone left behind (Library::endListingsLeftBehind()) and the missing
-        // files' checks, which nothing waits for (services/Library.h, model/project/ProjectContents.h), ended before the
-        // program does: one still unwinding as static objects go trips JUCE's leak detector (each runs on a juce::Thread of
-        // its own), which fails the run after main() has returned.
+        // What runs on after what started it went, ended before the program does: the library's walks left stuck as their
+        // library went (its going waits for the others), the listings a library gone left behind with a stuck read
+        // (Library::endListingsLeftBehind()) and the missing files' checks, which nothing waits for (services/Library.h,
+        // model/project/ProjectContents.h). One still unwinding as static objects go trips JUCE's leak detector (a walk and a
+        // check each run on a thread of its own, runLeftBehind(); a listing's read on a juce::Thread of its jobs'), which
+        // fails the run after main() has returned.
         if (! waitForThreadsLeftToEnd() && result == 0)
             result = EXIT_FAILURE;
 
