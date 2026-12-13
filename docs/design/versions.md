@@ -46,9 +46,9 @@ history, a branch, a merge. A version can carry a bounce, so that it can be hear
   first save.
 - **Auto Save** keeps the project file up to date ([projects-saving-export.md](projects-saving-export.md)), so every
   change shows in the changes as it is made.
-- The status bar names the branch beside the save state, with a star while the song has changes since the version it
-  grew from ("main*"). A click opens the branch picker.
-- The Versions icon in the activity bar carries a badge that counts the changed lines.
+- The status bar names no branch (since 2026-12-12, as a code tool shows one there and a song needn't): the Versions view's
+  branch button names it and opens the branch picker, and the transport bar says when another version is open.
+- The Versions icon in the activity bar (a clock with an arrow turning back, Lucide's history) carries a badge that counts the changed lines.
 
 ## The Versions view
 
@@ -190,7 +190,7 @@ removals of the song's, nor taken out by the next version.
 - **Create Branch** (`version.newBranch`) asks nothing: the branch is named "idea-2" (the next number free), takes
   the next colour, and the song goes on there at once. Made from the song as it is, it takes the changes with it. Made
   from an older version, the song becomes that version's, as a switch makes it.
-- **Switch Branch...** (`version.pickBranch`, the branch button and the status bar's branch) opens the branch picker:
+- **Switch Branch...** (`version.pickBranch`, the branch button and the command search) opens the branch picker:
   the branches, the current one ticked, each with its last version; typing narrows them or names a new one.
 - **Switching to a branch** (`version.switchBranch`) makes the song the other branch's in place, with the fewest edits.
   What both branches have stays as it is: its plug-ins stay loaded and the song plays on. The branch left keeps its song
@@ -314,14 +314,14 @@ the engine follows as it follows an edit.
 - **Redo never reaches a step thrown away.** A step taken back alone (a drag's Escape, a trial put back) brings back only
   the redo steps there were as it began, and Back to Now drops the version's steps past Now's redo steps
   (`SongHistory::takeBackOpenStep()`, `dropRedoStepsPast()`).
-- **Now's meanwhile:** the project's unsaved mark, the title's star, the status bar's star and the Changes list are
+- **Now's meanwhile:** the project's unsaved mark, the title's star and the Changes list are
   Now's: the version is no change of the song's, nor are the plug-ins' own changes meanwhile, and a save in the background
   under way as it opened ends with the project saved. The view says so under its bar ("The changes below are the song's
   own"). Undo and Redo are greyed ("Back to Now first"); Undo History lists Now's steps alone.
 - **The bar,** across the Versions view's top: "Looking at "Verse 2" (3 days ago)", with **Back to Now**
   (`version.backToNow`, Escape while the view has the keys, a double-click on the changes' row) and **Create Branch Here**
   (Create Branch from the version, from Now). The version's row is marked "Open". With the view closed, the transport bar
-  says the same beside A/B, and the status bar beside the branch.
+  says the same beside A/B.
 - **From one version to another** directly: still one step back to Now. The version the song is already (the last, with no
   changes since) opens nothing, and its command says why.
 - **Nothing writes the old version as the song.** Save, Save As, an export of the song, Save Version, a switch, a merge,

@@ -6,7 +6,6 @@
 #include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContents.h"
 #include "model/transport/TransportModel.h"
-#include "model/versions/VersionsModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
@@ -247,7 +246,6 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
       commands (bridge),
       context (c),
       saveItem (std::make_unique<Item> (words::statusBar::texts::saved)),
-      branchItem (std::make_unique<Item> (words::statusBar::texts::branch)),
       selectionItem (std::make_unique<Item> (words::statusBar::texts::selection)),
       midiItem (std::make_unique<Item> (words::statusBar::texts::midi)),
       renderItem (std::make_unique<Item> (words::statusBar::texts::stretching)),
@@ -260,7 +258,6 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (words::statusBar::titles::statusBar);
     saveItem->onClick = [this] { commands.invoke ("project.save"); };
-    branchItem->onClick = [this] { commands.invoke ("version.pickBranch"); };
     midiItem->onClick = [this] { commands.invoke ("options.midiSettings"); };
     delayItem->onClick = [this] { commands.invoke ("options.audioSettings"); };
     audioItem->onClick = [this] { commands.invoke ("options.audioSettings"); };
@@ -278,8 +275,7 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
 
     addAndMakeVisible (hintBar);
 
-    for (auto* item :
-         { saveItem.get(), branchItem.get(), selectionItem.get(), midiItem.get(), renderItem.get(), pluginsItem.get(), delayItem.get() })
+    for (auto* item : { saveItem.get(), selectionItem.get(), midiItem.get(), renderItem.get(), pluginsItem.get(), delayItem.get() })
         addChildComponent (*item);
 
     addAndMakeVisible (*audioItem);
@@ -293,7 +289,6 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
 
     showAudioOutput (engine.getAudioOutput());
     showSelection();
-    showBranch();
     refreshTooltips();
     tick();
 }
@@ -437,37 +432,6 @@ void StatusBar::showAudioOutput (const EngineContext::AudioOutput& output)
     resized();
 }
 
-void StatusBar::showBranch()
-{
-    // The branch the song is on, once the project has a version (docs/design/versions.md), marked with a star while the song has
-    // changes since its last version, as VS Code marks one; a click opens the branch picker.
-    const auto branch = getCurrentBranch (context);
-    const auto wasVisible = branchItem->isVisible();
-    const auto oldWidth = branchItem->getPreferredWidth();
-    branchItem->setVisible (branch.has_value());
-
-    // While a version is open in the song's place, it says so, seen with the Versions view closed: "main* · Looking at "Verse 2"
-    // (3 days ago)".
-    if (branch.has_value())
-    {
-        const auto changed = hasChangesSinceLastVersion (context);
-        const auto looking = describeOpenVersion (context);
-        namespace said = words::statusBar::branch;
-        const auto shown = looking.isNotEmpty() ? juce::String (changed ? said::changedLooking (branch->name, looking)
-                                                                        : said::looking (branch->name, looking))
-                           : changed            ? juce::String (said::changed (branch->name))
-                                                : branch->name;
-        branchItem->show (shown, looking.isNotEmpty() ? Item::Emphasis::normal : Item::Emphasis::quiet);
-        branchItem->setTooltip (
-            looking.isNotEmpty()
-                ? withShortcut (commands, said::lookingTip (looking, getCommandName (commands, "version.backToNow")), "version.compare")
-                : withShortcut (commands, changed ? juce::String (said::changedTip) : juce::String (said::tip), "version.pickBranch"));
-    }
-
-    if (wasVisible != branchItem->isVisible() || oldWidth != branchItem->getPreferredWidth())
-        resized();
-}
-
 void StatusBar::showSelection()
 {
     const auto text = describeSelection (context);
@@ -580,11 +544,6 @@ juce::String StatusBar::getSaveText() const
     return saveItem->isVisible() ? saveItem->getButtonText() : juce::String();
 }
 
-juce::String StatusBar::getBranchText() const
-{
-    return branchItem->isVisible() ? branchItem->getButtonText() : juce::String();
-}
-
 juce::String StatusBar::getSelectionText() const
 {
     return selectionItem->isVisible() ? selectionItem->getButtonText() : juce::String();
@@ -628,7 +587,6 @@ juce::String StatusBar::getCpuText() const
 void StatusBar::projectChanged()
 {
     showSelection();
-    showBranch();
     showDelay();
     tick();
 }
@@ -694,8 +652,7 @@ void StatusBar::resized()
     // whether the project is saved stays.
     Item* const optional[] = { pluginsItem.get(), renderItem.get(), delayItem.get(), midiItem.get(),
                                selectionItem.get() }; // most needed first
-    auto room = area.getWidth() - Shell::statusHintsMinimumWidth - (saveItem->isVisible() ? saveItem->getPreferredWidth() : 0)
-                - (branchItem->isVisible() ? branchItem->getPreferredWidth() : 0);
+    auto room = area.getWidth() - Shell::statusHintsMinimumWidth - (saveItem->isVisible() ? saveItem->getPreferredWidth() : 0);
     std::vector<Item*> fitting;
 
     for (auto* item : optional)
@@ -719,8 +676,8 @@ void StatusBar::resized()
     for (auto* item : { delayItem.get(), renderItem.get(), pluginsItem.get() })
         item->setBounds (fits (item) ? area.removeFromRight (item->getPreferredWidth()) : juce::Rectangle<int>());
 
-    for (auto* item : { saveItem.get(), branchItem.get(), selectionItem.get(), midiItem.get() })
-        if (item == saveItem.get() || item == branchItem.get() ? item->isVisible() : fits (item))
+    for (auto* item : { saveItem.get(), selectionItem.get(), midiItem.get() })
+        if (item == saveItem.get() ? item->isVisible() : fits (item))
             item->setBounds (area.removeFromLeft (item->getPreferredWidth()));
         else
             item->setBounds ({});

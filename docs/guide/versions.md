@@ -5,7 +5,7 @@ sidebar:
   order: 12
 ---
 
-Phazite keeps the versions of each song inside its project folder. Open them with the branch icon down the left of the window (**Versions**). Everything here works without an account or a network.
+Phazite keeps the versions of each song inside its project folder. Open them with the clock icon, its arrow turning back, down the left of the window (**Versions**). Everything here works without an account or a network.
 
 ## Save a version
 
@@ -38,7 +38,7 @@ To rename a version, for example to mark the one you sent to the label, right-cl
 
 ## Hear an old version against the song
 
-- **Open a version:** double-click it in **History**, or right-click it and choose **Open Version**. The song becomes that version right away, live, with no bounce, and keeps playing at the same beat. A bar across the top of the view says **Looking at "Verse 2" (3 days ago)**, and the transport bar and the status bar say it too. Your song as it was, unsaved changes and all, is kept: click **Back to Now** (or press **Escape** in the view) and it comes back exactly as it was, Undo and Redo included. Nothing is saved while you look: saving, exporting or saving a version goes back to Now first.
+- **Open a version:** double-click it in **History**, or right-click it and choose **Open Version**. The song becomes that version right away, live, with no bounce, and keeps playing at the same beat. A bar across the top of the view says **Looking at "Verse 2" (3 days ago)**, and the transport bar says it too. Your song as it was, unsaved changes and all, is kept: click **Back to Now** (or press **Escape** in the view) and it comes back exactly as it was, Undo and Redo included. Nothing is saved while you look: saving, exporting or saving a version goes back to Now first.
 - **A/B:** press **N**, or click **A/B** in the transport bar, to open the last version (or the one you opened last) in place of the song, and press it again to go back to Now. This is the quick way to hear whether a change is better.
 - **Change something while a version is open, or record there,** and Phazite starts a branch there for you (**idea-3**) as the change is made (automation you write while it plays counts too, from Stop), so it never touches the old version or your song: a notice says so, with **Back to main** to return to your song as you left it. While automation is being written, stop first: no version opens, and Back to Now waits, until you press Stop. To start a branch without changing anything, click **Create Branch Here** in the bar.
 - **Bounces** are optional. A version with a bounce has a play mark: click it, or right-click the version and choose **Hear It**, to hear the bounce in place of the song, matched in loudness so the louder one doesn't win just by being louder. Bounce a version that uses a plug-in you don't always have installed (right-click it and choose **Bounce**, or turn on **Bounce Each Version** in **Save Version**'s menu): the bar offers its bounce when that plug-in is missing.
@@ -47,7 +47,7 @@ To rename a version, for example to mark the one you sent to the label, right-cl
 
 A **branch** is an alternate version of the song, such as a radio edit, a remix or a different chorus, that you can switch to and from.
 
-- **Make one:** click the branch name at the top of the view, or in the status bar, and choose **Create new branch** (type a name, spaces and all, or leave it as "idea-2"). The song carries on there, changes included. To start one from an older version, right-click that version and choose **Create Branch**.
+- **Make one:** click the branch name at the top of the view (or search the commands for **Switch Branch**) and choose **Create new branch** (type a name, spaces and all, or leave it as "idea-2"). The song carries on there, changes included. To start one from an older version, right-click that version and choose **Create Branch**.
 - **Switch:** pick another branch in the same list. Each branch keeps its own unfinished changes, so nothing is lost when you switch, and the song goes on playing.
 - **Bring an idea back:** **Merge Branch...** (in the **...** menu, under Branch) lists what the other branch changed, a line per track. Click **Merge** to take all of it, or **Cancel**. Where both branches changed the same thing, each conflict is listed with a choice of value (**Keep This Branch's**, **Take the Other Branch's** or **Take What Was Before**), heard as you switch it. Save a version to finish the merge, or click **Cancel** to go back to how the song was. Undo takes the merge back as well. A merge you haven't saved a version of yet is part of the project: save the project, and it still waits when you open it again.
 - **One track from another branch:** right-click that branch's last version in History, choose **Compare with the Song**, then click the arrow on the track's line.

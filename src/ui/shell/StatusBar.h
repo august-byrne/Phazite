@@ -7,6 +7,9 @@
 // audio engine set once and left (as Logic keeps it out of its control bar), lit while it is on; and how busy the engine
 // is. Each item says more under the pointer, and a click on one does what it is about: saves, opens the audio or MIDI
 // settings, or switches Low Latency. Items that don't fit leave the hints room, the least needed first.
+// It names no branch (2026-12-12): a branch always in sight is a code tool's mark, and while music is made the bar says what
+// matters now. The Versions view's branch button and the command search pick one, and the transport bar says while a
+// version is open in the song's place.
 #pragma once
 
 #include "HintBar.h"
@@ -51,7 +54,6 @@ public:
 
     // What the items show now (empty for one that doesn't show), for tests.
     juce::String getSaveText() const;
-    juce::String getBranchText() const; // the current branch, once the project has a version
     juce::String getSelectionText() const;
     juce::String getMidiText() const;
     juce::String getRenderText() const;
@@ -79,15 +81,13 @@ private:
     CommandBridge& commands;
     ProjectContext& context;
     HintBar hintBar;
-    std::unique_ptr<Item> saveItem, branchItem, selectionItem, midiItem, renderItem, pluginsItem, delayItem, audioItem, lowLatencyItem,
-        cpuItem;
+    std::unique_ptr<Item> saveItem, selectionItem, midiItem, renderItem, pluginsItem, delayItem, audioItem, lowLatencyItem, cpuItem;
     int shownCpu = -1;         // the percentage shown, to repaint only on changes
     double polledDelay = -1.0; // the engine's delay as the delay shown was worked out, to work it out again only on changes
     bool polledLowLatency = false;
     int shownLowLatency = -1; // whether Low Latency shows on (1) or off (0), to change the switch only on changes
 
     void showSelection();
-    void showBranch();
     void showMidi();
     void showRenders();
     void showPluginsLoading();
@@ -96,7 +96,6 @@ private:
 
     void projectChanged() override;
     void songChanged (const SongChanges&) override;
-    void versionsChanged() override { showBranch(); }
     void commandAdded (const Command&) override {}
     void commandInvoked (const Command&) override;                   // what it made that its name doesn't say, in the hint bar
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection, or the range selected

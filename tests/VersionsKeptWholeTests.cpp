@@ -195,7 +195,7 @@ TEST_CASE ("A commit, and a snapshot before it, given as the project closes are 
     REQUIRE (getVersionNames (s.context) == juce::StringArray ("First version"));
 
     s.setVolume (bass, -6.0f);
-    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::hasChangesSinceLastVersion (withChangesIn (s.context)); }));
+    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::countChanges (withChangesIn (s.context)) > 0; }));
     auto& song = s.getProject().getSong();
 
     {
@@ -218,7 +218,7 @@ TEST_CASE ("A commit, and a snapshot before it, given as the project closes are 
     REQUIRE (waitForVersionHistory (s.context));
     CHECK (getVersionNames (s.context) == juce::StringArray ("Written as it closed", "First version"));
     CHECK (phazite::getSnapshots (s.context).size() == 1);
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     waitForVersionsFinished();
 }
 
@@ -293,7 +293,7 @@ TEST_CASE ("Closing doesn't wait for what the history reads: a read given as it 
     keepVersion (s.context, "First");
     const auto first = phazite::getLastVersion (s.context)->id;
     s.setVolume (bass, -6.0f);
-    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::hasChangesSinceLastVersion (withChangesIn (s.context)); }));
+    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::countChanges (withChangesIn (s.context)) > 0; }));
     const auto before = phazite::VersionStore::countSongsRead();
 
     {
@@ -340,7 +340,7 @@ TEST_CASE ("A project opened from a file that is its last commit has no changes,
     s.setVolume (keys, -3.0f);
 
     keepVersion (s.context, "All of it");
-    REQUIRE_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    REQUIRE (phazite::countChanges (withChangesIn (s.context)) == 0);
 
     SUBCASE ("its plug-ins loaded as it is read")
     {
@@ -359,7 +359,7 @@ TEST_CASE ("A project opened from a file that is its last commit has no changes,
     dispatchPendingMessages();
 
     INFO (phazite::getVersionHistory (s.context)->summariseNextCommit().toStdString());
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK (phazite::getSnapshots (s.context).empty());
 }
 
@@ -381,7 +381,7 @@ TEST_CASE ("A song written into the project's file as it was committed opens wit
     dispatchPendingMessages();
 
     INFO (phazite::getVersionHistory (s.context)->summariseNextCommit().toStdString());
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK (phazite::getSnapshots (s.context).empty());
 }
 
@@ -424,7 +424,7 @@ TEST_CASE ("A device's values written as another tool writes numbers open as the
     dispatchPendingMessages();
 
     INFO (phazite::getVersionHistory (s.context)->summariseNextCommit().toStdString());
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK (phazite::getSnapshots (s.context).empty());
 }
 
@@ -460,14 +460,14 @@ TEST_CASE ("The example song opened from a file that is its last commit has no c
     auto& song = *phazite::findSong (s.context);
     REQUIRE (dispatchMessagesUntil ([&song] { return phazite::getPluginsLoading (song).isEmpty(); }));
     REQUIRE (waitForVersionHistory (s.context)); // its first version is the song as it came
-    REQUIRE_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    REQUIRE (phazite::countChanges (withChangesIn (s.context)) == 0);
 
     s.reopen (false);
     REQUIRE (waitForVersionHistory (s.context));
     dispatchPendingMessages();
 
     INFO (phazite::getVersionHistory (s.context)->summariseNextCommit().toStdString());
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK (phazite::getSnapshots (s.context).empty());
 }
 
@@ -516,7 +516,7 @@ TEST_CASE (
     REQUIRE (waitForVersionHistory (s.context));
     CHECK (phazite::getCurrentBranch (s.context)->head == readable);
     CHECK (phazite::getHeadProblem (s.context).isEmpty());
-    CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context))); // the volume, which the commit that went had
+    CHECK (phazite::countChanges (withChangesIn (s.context)) > 0); // the volume, which the commit that went had
 
     keepVersion (s.context, "Again");
     CHECK (getVersionNames (s.context) == juce::StringArray ("Again", "Readable", "First version"));
@@ -697,7 +697,7 @@ TEST_CASE ("A branch isn't renamed while a commit writes its record, which would
     const auto branch = phazite::getCurrentBranch (s.context)->id;
 
     s.setVolume (bass, -6.0f);
-    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::hasChangesSinceLastVersion (withChangesIn (s.context)); }));
+    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::countChanges (withChangesIn (s.context)) > 0; }));
     std::optional<juce::Result> result;
     REQUIRE (phazite::saveVersion (s.context, [&result] (juce::Result r) { result = r; }));
     const auto renamed = phazite::renameBranch (s.context, branch, "renamed");
@@ -799,13 +799,13 @@ TEST_CASE ("A plug-in that loads after the project opens counts as changed once 
     REQUIRE (dispatchMessagesUntil ([&song] { return phazite::getPluginsLoading (song).isEmpty(); }));
     keepVersion (s.context, "Gain at one");
     TestPlugin::setGain (song, device, 0.25f); // in its own window
-    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::hasChangesSinceLastVersion (withChangesIn (s.context)); }));
+    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::countChanges (withChangesIn (s.context)) > 0; }));
 
     s.reopen (false); // its state saved, the plug-in loading as the history reads
     auto& reopened = *phazite::findSong (s.context);
     REQUIRE (waitForVersionHistory (s.context));
     REQUIRE (dispatchMessagesUntil ([&reopened] { return phazite::getPluginsLoading (reopened).isEmpty(); }));
-    CHECK (dispatchMessagesUntil ([&s] { return phazite::hasChangesSinceLastVersion (withChangesIn (s.context)); }, versionHistoryTimeout));
+    CHECK (dispatchMessagesUntil ([&s] { return phazite::countChanges (withChangesIn (s.context)) > 0; }, versionHistoryTimeout));
 }
 
 //==============================================================================
@@ -877,7 +877,7 @@ TEST_CASE ("A song read from the versions' pieces holds together as a project fi
     {
         REQUIRE (finished (s.context, [&] { return phazite::newBranch (s.context, theirs, s.save); }));
         checkSong (song);
-        CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context))); // the version as it is read, the same each time
+        CHECK (phazite::countChanges (withChangesIn (s.context)) == 0); // the version as it is read, the same each time
     }
 
     SUBCASE ("Restored")

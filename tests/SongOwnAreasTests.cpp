@@ -424,7 +424,7 @@ TEST_CASE ("Song's own areas: a version whose song's root holds what Phazite doe
     CHECK (phazite::getProjectNotes (s.context) == "Later");
     CHECK_FALSE (phazite::test::copyWholeSong (song).hasProperty ("laterProperty"));
     CHECK_FALSE (phazite::test::copyWholeSong (song).getChildWithName ("FUTURE").isValid());
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (phazite::test::withChangesIn (s.context)));
+    CHECK (phazite::countChanges (phazite::test::withChangesIn (s.context)) == 0);
     CHECK (phazite::getChangesSinceLastVersion (s.context).empty());
     CHECK_FALSE (s.getProject().hasUnsavedChanges());
     phazite::test::checkSong (song);

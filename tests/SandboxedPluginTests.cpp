@@ -3930,7 +3930,7 @@ TEST_CASE ("A command that reads the plug-ins' states runs once one changed in i
     };
 
     commit();
-    REQUIRE_FALSE (phazite::hasChangesSinceLastVersion (phazite::test::withChangesIn (song.context)));
+    REQUIRE (phazite::countChanges (phazite::test::withChangesIn (song.context)) == 0);
     const auto versions = phazite::getVersions (song.context).size();
     waitUntilQuiet (instance);
 
@@ -3943,7 +3943,7 @@ TEST_CASE ("A command that reads the plug-ins' states runs once one changed in i
         // Nothing else changed, nothing stored or saved yet: the change shows at once, and Commit is there.
         REQUIRE (phazite::test::waitForVersionHistory (song.context));
         REQUIRE (phazite::test::dispatchMessagesUntil (
-            [&] { return phazite::hasChangesSinceLastVersion (phazite::test::withChangesIn (song.context)); }, longWait));
+            [&] { return phazite::countChanges (phazite::test::withChangesIn (song.context)) > 0; }, longWait));
         CHECK (phazite::canSaveVersion (phazite::test::withChangesIn (song.context)));
 
         song.run ("version.save");
@@ -3956,7 +3956,7 @@ TEST_CASE ("A command that reads the plug-ins' states runs once one changed in i
         [&] { return phazite::getVersions (song.context).size() > versions && ! phazite::isSavingVersion (song.context); }, longWait));
     REQUIRE (phazite::test::waitForVersionHistory (song.context));
     CHECK (getStoredLevel (getSong (song), slow) == doctest::Approx (0.25f));
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (phazite::test::withChangesIn (song.context)));
+    CHECK (phazite::countChanges (phazite::test::withChangesIn (song.context)) == 0);
 }
 
 TEST_CASE ("Delete of notes waits for no plug-in; a macro, Bring Back and a preset saved get the states first, once")
@@ -4174,8 +4174,8 @@ TEST_CASE ("A store's answer that comes late shows as a change to commit; an old
 
     // Its answer comes: a change to commit.
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return getStoredLevel (getSong (song), slow) > 0.49f; }, longWait));
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&] { return phazite::hasChangesSinceLastVersion (phazite::test::withChangesIn (song.context)); }, longWait));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::countChanges (phazite::test::withChangesIn (song.context)) > 0; },
+                                                   longWait));
 }
 
 TEST_CASE ("An answer of a plug-in an undo replaced leaves the new instance's own settings alone")
@@ -5305,10 +5305,7 @@ TEST_CASE ("A preset loaded or a chain duplicated or a version saved straight af
 
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&]
-        {
-            return ! phazite::isSavingVersion (song.context)
-                   && ! phazite::hasChangesSinceLastVersion (phazite::test::withChangesIn (song.context));
-        },
+        { return ! phazite::isSavingVersion (song.context) && phazite::countChanges (phazite::test::withChangesIn (song.context)) == 0; },
         longWait));
     CHECK (getStoredLevel (opened, slow) == doctest::Approx (0.125f));
 
@@ -5367,8 +5364,8 @@ TEST_CASE ("A branch merged from the branch picker straight after a change in a 
     const auto mainBranch = phazite::getCurrentBranch (song.context)->id;
     REQUIRE (phazite::newBranchNamed (song.context, "idea").isNotEmpty());
     turnInItsWindow (getSandboxed (song, slow), 0.25f);
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&] { return phazite::hasChangesSinceLastVersion (phazite::test::withChangesIn (song.context)); }, longWait));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::countChanges (phazite::test::withChangesIn (song.context)) > 0; },
+                                                   longWait));
     commit();
     phazite::selectBranch (song.context, mainBranch);
     song.run ("version.switchBranch");

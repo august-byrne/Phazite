@@ -210,7 +210,7 @@ public:
 
 private:
     juce::Colour colour;
-    TintedIcon icon { Icon::versions }, chevron { Icon::expanded };
+    TintedIcon icon { Icon::branch }, chevron { Icon::expanded };
 };
 
 //==============================================================================

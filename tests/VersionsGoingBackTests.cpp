@@ -270,10 +270,10 @@ TEST_CASE ("Bring Back makes the song what it was, as one undo step, and leaves 
     s.rename (bass, "Low");
     phazite::setSavedTrackHeight (song, bass, 140);
     const auto changed = phazite::test::copyWholeSong (song);
-    REQUIRE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    REQUIRE (phazite::countChanges (withChangesIn (s.context)) > 0);
 
     REQUIRE (phazite::test::finished (s.context, [&] { return phazite::bringBackVersion (s.context, verse); }));
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK (phazite::findChanges (then, phazite::test::copyWholeSong (song)).empty());
     phazite::test::checkChangesAlike (then, phazite::test::copyWholeSong (song));
     CHECK ((int) phazite::test::getTrackProperty (song, bass, schema::trackHeight) == 140); // view state stays
@@ -284,7 +284,7 @@ TEST_CASE ("Bring Back makes the song what it was, as one undo step, and leaves 
     phazite::undo (song);
     CHECK (phazite::findChanges (changed, phazite::test::copyWholeSong (song)).empty());
     phazite::test::checkChangesAlike (changed, phazite::test::copyWholeSong (song));
-    CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) > 0);
 }
 
 TEST_CASE ("Put Back takes one line back from the last version, and Take from This Version from another")
@@ -467,7 +467,7 @@ TEST_CASE ("A track's line discarded or restored brings a clip moved off the tra
         phazite::groupIntoFolder (song, { bass, keys }, nullptr);
     }
 
-    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::hasChangesSinceLastVersion (withChangesIn (s.context)); }));
+    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::countChanges (withChangesIn (s.context)) > 0; }));
     REQUIRE (phazite::discardAllChanges (s.context));
     REQUIRE (waitForVersionHistory (s.context));
     checkIDs (song);
@@ -634,12 +634,12 @@ TEST_CASE ("The commands bring back the version selected, and put back the line 
     CHECK (phazite::getCurrentName (*commands.find ("version.bringBack")) == "Restore \"First\"");
     CHECK_FALSE (phazite::canTakeFrom (s.context)); // it is the last version: its changes are listed already
     REQUIRE (phazite::test::finished (s.context, [&] { return commands.invoke ("version.bringBack"); }));
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
 
     s.setVolume (bass, -9.0f);
     phazite::selectChange (s.context, phazite::getListedChanges (withChangesIn (s.context)).front());
     REQUIRE (phazite::test::finished (s.context, [&] { return commands.invoke ("version.putBack"); }));
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK_FALSE (phazite::canPutBack (s.context)); // the line it put back is gone
 }
 
@@ -753,10 +753,10 @@ TEST_CASE ("Every example song, changed through the model and brought back, save
             phazite::deleteTracks (song, { tracks.back() }, nullptr);
         }
 
-        REQUIRE (phazite::hasChangesSinceLastVersion (withChangesIn (context)));
+        REQUIRE (phazite::countChanges (withChangesIn (context)) > 0);
         REQUIRE (phazite::test::finished (context, [&] { return phazite::bringBackVersion (context, version); }));
         INFO (describeChanges (phazite::getChangesSinceLastVersion (withChangesIn (context))).toStdString());
-        CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (context)));
+        CHECK (phazite::countChanges (withChangesIn (context)) == 0);
 
         waitForClipRenders (context);
         REQUIRE (project->save().wasOk());

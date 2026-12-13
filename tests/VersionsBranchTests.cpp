@@ -79,7 +79,7 @@ TEST_CASE ("New Branch from Now goes on with the song and its changes on a branc
 
     CHECK (b.current() == "idea-2");
     CHECK (b.volume (b.bass) == doctest::Approx (-6.0f));
-    CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (b.s.context))); // still since the version it was made from
+    CHECK (phazite::countChanges (withChangesIn (b.s.context)) > 0); // still since the version it was made from
     const auto branches = phazite::getBranches (b.s.context);
     REQUIRE (branches.size() == 2);
     CHECK (branches[0].name == "main");
@@ -610,7 +610,7 @@ TEST_CASE ("A branch that ungrouped a folder and moved a clip merges with the fo
     b.s.reopen();
     REQUIRE (waitForVersionHistory (b.s.context));
     checkIDs (*phazite::findSong (b.s.context));
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (b.s.context)));
+    CHECK (phazite::countChanges (withChangesIn (b.s.context)) == 0);
 }
 
 TEST_CASE ("A merge leaves out a send the other side added to a return this side deleted, with what modulated it")

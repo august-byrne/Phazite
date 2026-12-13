@@ -2,6 +2,7 @@
 // The playlist, driven with the mouse and the keys as the user would.
 #include "AppScreen.h"
 #include "EnginePlayback.h"
+#include "GoldenFiles.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "UiTestHelpers.h"
@@ -548,6 +549,47 @@ TEST_CASE ("An empty song's playlist says over its lanes how to start, and a dou
     mouse.doubleClick (screen.lanes->getLocalPoint (&screen.playlist, hint->getBounds().getCentre()));
     CHECK (phazite::getTrackIDs (screen.getSong()).size() == 1);
     CHECK (! hint->isVisible());
+}
+
+TEST_CASE ("An empty song's title is in Phazite's serif, Newsreader, where its file is there, and in Inter's SemiBold where it isn't")
+{
+    // 2026-12-12: a second font, for where Phazite speaks to you rather than shows a control.
+    PlaylistScreen screen;
+    juce::Label* title = nullptr;
+
+    for (auto* label : phazite::test::findAll<juce::Label> (screen.playlist))
+        if (label->getText() == "This song is empty")
+            title = label;
+
+    REQUIRE (title != nullptr);
+    const auto fonts = phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile ("resources/fonts");
+
+    // The fonts as they are next to the app: Newsreader beside Inter.
+    {
+        phazite::ui::LookAndFeel look { fonts.getChildFile ("Inter") };
+        REQUIRE (look.hasSerif());
+        screen.playlist.setLookAndFeel (&look);
+        const juce::ScopeGuard noLook { [&screen] { screen.playlist.setLookAndFeel (nullptr); } };
+        CHECK (title->getFont().getTypefaceName().startsWith ("Newsreader"));
+        CHECK (title->getFont().getHeight() == doctest::Approx (phazite::ui::Serif::titleSize));
+        CHECK (title->getFont().getHeight() == doctest::Approx (phazite::ui::TextSize::heading * 1.22f)); // its letters smaller
+    }
+
+    // Inter alone: the title in its SemiBold, at the heading size.
+    {
+        phazite::test::TemporaryFolder temp;
+        const auto inter = temp.folder.getChildFile ("Inter");
+        REQUIRE (fonts.getChildFile ("Inter").copyDirectoryTo (inter));
+        phazite::ui::LookAndFeel look { inter };
+        REQUIRE (look.hasInter());
+        CHECK_FALSE (look.hasSerif());
+        screen.playlist.setLookAndFeel (&look);
+        const juce::ScopeGuard noLook { [&screen] { screen.playlist.setLookAndFeel (nullptr); } };
+        const auto font = title->getFont();
+        CHECK (font.isBold());
+        CHECK (font.getHeight() == doctest::Approx (phazite::ui::TextSize::heading));
+        CHECK (look.getTypefaceForFont (font)->getName().startsWith ("Inter"));
+    }
 }
 
 namespace

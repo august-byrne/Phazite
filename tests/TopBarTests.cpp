@@ -2,6 +2,7 @@
 // The top bar (src/ui/shell/TopBar.h), driven with the mouse: its tempo field and time signature show the open
 // project's, and change them.
 #include "EnginePlayback.h"
+#include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Clips.h"
@@ -20,6 +21,7 @@
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
+#include "ui/components/ValueText.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/shell/TopBar.h"
@@ -27,6 +29,9 @@
 #include "ui/theme/Popups.h"
 
 #include <algorithm>
+#include <initializer_list>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace
@@ -255,6 +260,201 @@ TEST_CASE ("The top bar's controls are drawn along its top, all as tall, the tem
         CHECK (first == 0);
         CHECK (last == phazite::ui::controlHeight - 1);
     }
+}
+
+TEST_CASE ("The tempo, the time signature and where the playhead is are one display: one box spans them, none draws its own, a "
+           "tempo typed still sets it, and the keyboard's focus still shows")
+{
+    // 2026-12-12: readouts of one display, not four fields of a form. The fonts as they are next to the app, so that what is
+    // measured below is Inter's Medium, not the system's font.
+    phazite::ui::LookAndFeel lookAndFeel { phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile (
+        "resources/fonts/Inter") };
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    TopBarScreen screen (phazite::ui::Shell::transportBarHeight);
+    auto& tempo = screen.getTempoField();
+    auto* timeSignature = dynamic_cast<juce::TextButton*> (phazite::test::findComponentWithTitle (screen.topBar, "Time signature"));
+    auto* bars = dynamic_cast<phazite::ui::NumberField*> (phazite::test::findComponentWithTitle (screen.topBar, "Playhead position"));
+    auto* time = dynamic_cast<phazite::ui::NumberField*> (phazite::test::findComponentWithTitle (screen.topBar, "Playhead time"));
+    REQUIRE (timeSignature != nullptr);
+    REQUIRE (bars != nullptr);
+    REQUIRE (time != nullptr);
+    REQUIRE (time->isVisible());
+
+    for (auto* readout : std::initializer_list<juce::Component*> { &tempo, timeSignature, bars, time })
+    {
+        CAPTURE (readout->getTitle());
+        CHECK (phazite::ui::isDisplayPart (*readout));
+    }
+
+    CHECK_FALSE (phazite::ui::isDisplayPart (*phazite::test::findComponentWithTitle (screen.topBar, "Play")));
+
+    // Its box from the tempo to the time, as tall as the bar's controls; a 1 px line in the border colour between neighbours.
+    const auto box = screen.topBar.getDisplayArea();
+    CHECK (box == tempo.getBounds().getUnion (time->getBounds()));
+    CHECK (box.getHeight() == phazite::ui::controlHeight);
+    const auto image = screen.window.paintEverything();
+    const auto& p = phazite::ui::getPalette (screen.topBar);
+    CHECK (image.getPixelAt (box.getX(), box.getCentreY()) == p.controlBorder);
+    CHECK (image.getPixelAt (box.getRight() - 1, box.getCentreY()) == p.controlBorder);
+    CHECK (image.getPixelAt (box.getCentreX(), box.getY()) == p.controlBorder);
+
+    for (const auto& [left, right] : { std::pair<juce::Component*, juce::Component*> { &tempo, timeSignature },
+                                       std::pair<juce::Component*, juce::Component*> { timeSignature, bars },
+                                       std::pair<juce::Component*, juce::Component*> { bars, time } })
+    {
+        CAPTURE (right->getTitle());
+        const auto x = (left->getRight() + right->getX()) / 2;
+        CHECK (image.getPixelAt (x, box.getCentreY()) == p.border);
+        CHECK (image.getPixelAt (x, box.getY() + phazite::ui::Shell::displayDividerInset - 1) != p.border); // inset from its edges
+    }
+
+    // A readout alone draws nothing of its own but its text, where a number field elsewhere draws its box; the time
+    // signature only its hover veil under the pointer.
+    const auto drawnAlone = [] (juce::Component& readout, auto draw)
+    {
+        juce::Image picture (juce::Image::ARGB, readout.getWidth(), readout.getHeight(), true, juce::SoftwareImageType());
+        {
+            juce::Graphics g (picture);
+            draw (g);
+        }
+
+        for (int y = 0; y < picture.getHeight(); ++y)
+            for (int x = 0; x < picture.getWidth(); ++x)
+                if (picture.getPixelAt (x, y).getAlpha() != 0)
+                    return true;
+
+        return false;
+    };
+    const auto fieldDraws = [&] (phazite::ui::NumberField& field)
+    {
+        return drawnAlone (field,
+                           [&field, &lookAndFeel] (juce::Graphics& g)
+                           {
+                               lookAndFeel.drawLinearSlider (g, 0, 0, field.getWidth(), field.getHeight(), 0.0f, 0.0f, 0.0f,
+                                                             juce::Slider::LinearBar, field);
+                           });
+    };
+    const auto buttonDraws = [&] (bool highlighted)
+    {
+        return drawnAlone (*timeSignature, [&] (juce::Graphics& g)
+                           { lookAndFeel.drawButtonBackground (g, *timeSignature, juce::Colours::transparentBlack, highlighted, false); });
+    };
+
+    phazite::ui::NumberField elsewhere ("Elsewhere", 0.0, 10.0, 1.0, 0.0);
+    elsewhere.setSize (tempo.getWidth(), tempo.getHeight());
+    CHECK (fieldDraws (elsewhere));
+    CHECK_FALSE (fieldDraws (tempo));
+    CHECK_FALSE (fieldDraws (*time));
+    CHECK_FALSE (buttonDraws (false));
+    CHECK (buttonDraws (true));
+
+    // Their digits at the title size, in Inter's Medium with fixed-width figures; the widest each shows fits inside the room
+    // its text is drawn in, unsqueezed: a field's text box less its label's border, the button less drawButtonText()'s margins.
+    const auto typefaceOf = [&lookAndFeel] (const juce::Font& font)
+    {
+        const auto typeface = lookAndFeel.getTypefaceForFont (font);
+        return typeface != nullptr ? typeface->getName() + " " + typeface->getStyle() : juce::String();
+    };
+    const auto isInterMedium = [&typefaceOf] (const juce::Font& font)
+    { return typefaceOf (font).startsWith ("Inter") && typefaceOf (font).contains ("Medium"); };
+    const auto font = phazite::ui::LookAndFeel::getDisplayFont();
+    CHECK (font.getHeight() == doctest::Approx (phazite::ui::TextSize::title));
+    CHECK_MESSAGE (isInterMedium (font), typefaceOf (font));
+    const auto buttonFont = lookAndFeel.getTextButtonFont (*timeSignature, timeSignature->getHeight());
+    CHECK (buttonFont.getHeight() == doctest::Approx (phazite::ui::TextSize::title));
+    CHECK_MESSAGE (isInterMedium (buttonFont), typefaceOf (buttonFont));
+
+    for (const auto& [field, widest] : { std::pair<phazite::ui::NumberField*, const char*> { &tempo, "999.99 BPM" },
+                                         std::pair<phazite::ui::NumberField*, const char*> { bars, "999.4.4" },
+                                         std::pair<phazite::ui::NumberField*, const char*> { time, "99:59.9" } })
+    {
+        const std::string shown (widest);
+        CAPTURE (shown);
+        const auto labels = phazite::test::findAll<juce::Label> (*field);
+        REQUIRE (labels.size() == 1);
+        const auto* label = labels.getFirst();
+        CHECK_MESSAGE (isInterMedium (label->getFont()), typefaceOf (label->getFont()));
+        const auto room = label->getBorderSize().subtractedFrom (label->getLocalBounds()).getWidth();
+        CHECK (juce::GlyphArrangement::getStringWidth (label->getFont(), widest) <= (float) room);
+    }
+
+    // The button's: the widest time signature a song can hold, from a file or an import as well as from its menu: every
+    // numerator and note value the schema's description allows (schema::numerator, schema::denominator). drawButtonText()'s
+    // margins: the smaller of 60 % of the font's height and 2 px and a quarter of the button's height, at each side.
+    const auto& numerators = phazite::schema::numerator.getRange();
+    const auto& denominators = phazite::schema::denominator.getRange();
+    REQUIRE (numerators.has_value());
+    REQUIRE (denominators.has_value());
+    REQUIRE (denominators->powersOfTwo);
+    juce::String widestSignature;
+    float widestWidth = 0.0f;
+
+    for (auto numerator = (int) numerators->low; numerator <= (int) numerators->high; ++numerator)
+        for (auto denominator = 1; denominator <= (int) denominators->high; denominator *= 2)
+            if (denominator >= (int) denominators->low)
+            {
+                const auto shown = phazite::ui::formatTimeSignature (numerator, denominator);
+                const auto width = juce::GlyphArrangement::getStringWidth (buttonFont, shown);
+
+                if (width > widestWidth)
+                    std::tie (widestSignature, widestWidth) = std::tuple (shown, width);
+            }
+
+    CAPTURE (widestSignature);
+    CAPTURE (widestWidth);
+    const auto corner = juce::jmin (timeSignature->getHeight(), timeSignature->getWidth()) / 2;
+    const auto margin = juce::jmin (juce::roundToInt (buttonFont.getHeight() * 0.6f), 2 + corner / 2);
+    CHECK (widestWidth <= (float) (timeSignature->getWidth() - 2 * margin));
+
+    // Typed: the song's tempo.
+    tempo.showTextBox();
+    const auto editors = phazite::test::findAll<juce::TextEditor> (tempo);
+    REQUIRE (editors.size() == 1);
+    auto* editor = editors.getFirst();
+    editor->setText ("98");
+    tempo.hideTextBox (false);
+    CHECK (phazite::getTempo (*screen.song) == doctest::Approx (98.0));
+    CHECK (tempo.getTextFromValue (tempo.getValue()) == juce::String ("98 BPM"));
+
+    // With the keyboard's focus, a readout is outlined in the focus colour, inside the display's box.
+    phazite::ui::setShownFocused (tempo);
+    const auto focused = screen.window.paintEverything();
+    CHECK (focused.getPixelAt (tempo.getX(), tempo.getBounds().getCentreY()) == p.focus);
+    CHECK (focused.getPixelAt (tempo.getRight() - 1, tempo.getBounds().getCentreY()) == p.focus);
+    CHECK (focused.getPixelAt (box.getRight() - 1, box.getCentreY()) == p.controlBorder); // the box's edge elsewhere as it was
+
+    // A/B coming takes the room of the time in a bar as wide as it was: the whole display is drawn again, not the time's place
+    // alone, which would leave the box's edge and its last divider where the time was.
+    auto* compare = phazite::test::findComponentWithTitle (screen.topBar, "A/B");
+    REQUIRE (compare != nullptr);
+    REQUIRE_FALSE (compare->isVisible());
+    bool found = false;
+
+    for (int width = 1200; width > 500 && ! found; width -= 4)
+    {
+        screen.window.setSize (width, screen.windowHeight);
+
+        if (! time->isVisible())
+            break;
+
+        const auto before = screen.topBar.getDisplayArea();
+        screen.window.takeRepaintedArea();
+        compare->setVisible (true);
+        screen.topBar.resized(); // as the bar's tick lays it out when A/B shows
+
+        if (! time->isVisible() && bars->isVisible())
+        {
+            found = true;
+            CHECK (screen.topBar.getDisplayArea() != before);
+            CHECK (screen.window.takeRepaintedArea().containsRectangle (before + screen.topBar.getPosition()));
+        }
+
+        compare->setVisible (false);
+        screen.topBar.resized();
+    }
+
+    CHECK (found);
 }
 
 TEST_CASE ("The top bar shows the song's time signature")

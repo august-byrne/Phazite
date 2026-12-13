@@ -124,12 +124,14 @@ namespace
                 return "clipboard-list.svg";
             case Icon::reload:
                 return "rotate-cw.svg";
-            case Icon::versions:
-                return "git-branch.svg";
+            case Icon::history:
+                return "rotate-ccw-clock.svg";
             case Icon::settings:
                 return "settings.svg";
             case Icon::check:
                 return "check.svg";
+            case Icon::branch:
+                return "git-branch.svg";
             case Icon::moreActions:
                 return "ellipsis.svg";
             case Icon::song:

@@ -11,10 +11,13 @@
 #include "ui/input/CommandBridge.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/theme/Icons.h"
+#include "ui/theme/LookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <optional>
+#include <utility>
 
 namespace phazite::ui
 {
@@ -40,6 +43,9 @@ public:
     // What it does at each of its ticks, done now: for tests, which hold the clock its tempo panel goes by
     // (devices/core/Clock.h) and tick it as they move the clock on.
     void tickNow() { tick(); }
+
+    // The transport's display's box, from the tempo to the last readout shown (paint() draws it; empty while none shows).
+    juce::Rectangle<int> getDisplayArea() const;
 
 private:
     CommandBridge& commands;
@@ -77,7 +83,23 @@ private:
     // (the owner's UX audit, 2026-11-12: nothing showed they were there), as Ableton Live has its metronome's pull-down
     // switch beside it.
     JoinedButton recordMenuButton, metronomeMenuButton;
-    NumberField tempoField;               // dragged, scrolled or typed, a drag being one undo step
+
+    // The tempo, the time signature, where the playhead is and its time are one display (DisplayPart, ui/theme/LookAndFeel.h),
+    // not four fields of a form: one box from the tempo to the last readout shown, which paint() draws with a faint line
+    // between neighbours, the readouts on it without boxes of their own, their digits at the title size (2026-12-12).
+    struct DisplayField : public NumberField,
+                          public DisplayPart
+    {
+        DisplayField (const juce::String& title, double minimum, double maximum, double step, double defaultValue);
+    };
+
+    struct DisplayButton : public juce::TextButton,
+                           public DisplayPart
+    {
+        using juce::TextButton::TextButton;
+    };
+
+    DisplayField tempoField;              // dragged, scrolled or typed, a drag being one undo step
     TempoHandle tempo;                    // the open project's, which owns those steps
     TempoStretchPanel tempoStretch;       // what a tempo change stretches, under the field while the tempo changes
     juce::uint32 tempoStretchShownAt = 0; // when it was shown, or last still in use
@@ -86,19 +108,21 @@ private:
     struct OutsideClick;
     std::unique_ptr<OutsideClick> outsideClick;
     bool hearsOutsideClicks = false;
-    juce::TextButton timeSignatureButton; // a menu of time signatures
+    DisplayButton timeSignatureButton; // a menu of time signatures
 
     // Where the playhead is (the owner's UX audit, 2026-11-12: it showed nowhere): in bars, beats and sixteenths from 1
     // ("17.3.2"), as Ableton Live's Arrangement Position counts, and in minutes and seconds from the song's start ("1:23.4"), as
     // Logic Pro's display and Bitwig's show both. Each is dragged, scrolled or clicked and typed in, as the tempo is, and moves
     // the playhead there; a drag silences the song meanwhile, as dragging the playhead along a ruler does. While the song
     // plays they follow the playhead at each frame of the display, each repainting only when what it says changes.
-    NumberField positionField, timeField;
+    DisplayField positionField, timeField;
     juce::VBlankAttachment positionFrames;
     bool pausedForPositionDrag = false;
     BeatPosition playheadAtDrag, playStartAtDrag; // as a drag of the position or the time began, which Escape puts back
     bool draggedWhileRecording = false;           // a drag begun while a take records, which moves the playhead as it ends
     double fieldValueAtDrag = 0.0;
+    // The display's readouts shown, from the tempo on, and how many there are.
+    std::pair<std::array<const juce::Component*, 4>, size_t> getShownReadouts() const;
     void updatePosition (std::optional<double> frameMilliseconds = {});
     bool isEditing (const NumberField&) const; // dragged or typed in: what it shows is what is being set
     TintedIcon masterIcon { Icon::volume };    // before the master's meter: what is heard

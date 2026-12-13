@@ -97,7 +97,7 @@ public:
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override; // where dragged tracks would go
     void resized() override;
-    void lookAndFeelChanged() override { updateScrollBarColours(); } // another theme: its scroll bar's colours in it
+    void lookAndFeelChanged() override; // another theme: its scroll bar's colours in it; the empty song's title's font
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
@@ -192,6 +192,7 @@ private:
     // While the song has no tracks, what to do, over the lanes, where the eye is, as the mixer and the Devices view say it in
     // place (the owner's UX audit, 2026-11-12; NN/g's empty states: the system's status, a cue to learn, a way to start). It
     // takes no clicks: a double-click there adds a track, and a drop there makes one.
+    // Its title is in Phazite's voice, the serif (getVoiceTitleFont()): where Phazite speaks to you rather than shows a control.
     juce::Label emptyTitle, emptyText;
     std::unique_ptr<Lanes> lanes;
     std::unique_ptr<HeaderEdge> headerEdge;

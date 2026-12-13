@@ -167,7 +167,7 @@ TEST_CASE ("The automatic saves between two versions: one alone a row, more fold
     const auto discardChange = [&s, bass] (float volume)
     {
         s.setVolume (bass, volume);
-        REQUIRE (dispatchMessagesUntil ([&s] { return phazite::hasChangesSinceLastVersion (withChangesIn (s.context)); }));
+        REQUIRE (dispatchMessagesUntil ([&s] { return phazite::countChanges (withChangesIn (s.context)) > 0; }));
         REQUIRE (finished (s.context, [&s] { return phazite::discardAllChanges (s.context); }));
         REQUIRE (waitForVersionHistory (s.context));
     };

@@ -30,8 +30,8 @@ void ViewTitle::addAction (juce::Button& action)
 
 void ViewTitle::paint (juce::Graphics& g)
 {
-    // As VS Code's Modern UI writes a side bar's title: semibold, in Title Case, so far from the part's edge, clear of the
-    // actions.
+    // The view's name at the title size, semibold, in Title Case, so far from the part's edge, clear of the actions: a title of
+    // the view it heads, a step above the text in it (2026-12-12; small and bold, it read as a code tool's section label).
     auto area = getLocalBounds().withTrimmedLeft (SideBar::titleInset);
 
     for (const auto& action : actions)
@@ -39,7 +39,7 @@ void ViewTitle::paint (juce::Graphics& g)
             area.setRight (juce::jmin (area.getRight(), action->getX() - Space::xs));
 
     g.setColour (getPalette (*this).text);
-    g.setFont (juce::FontOptions (TextSize::small, juce::Font::bold));
+    g.setFont (juce::FontOptions (TextSize::title, juce::Font::bold)); // Inter's SemiBold (LookAndFeel)
     g.drawText (name, area, juce::Justification::centredLeft, true);
 }
 

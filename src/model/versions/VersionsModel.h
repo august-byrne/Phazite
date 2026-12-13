@@ -121,7 +121,7 @@ bool canSaveOnBranch (const ProjectContext&);
 juce::String getSaveProblem (const ProjectContext&);
 
 // What changed since the version the song grew from (docs/design/versions.md: Changes), a line a track, the master or the
-// song's own; whether anything did; and how many lines (the activity bar's badge). Worked out on the history's thread from
+// song's own; and how many lines (the activity bar's badge; none: nothing changed). Worked out on the history's thread from
 // what changed in the song (docs/design/versions.md: Off the message thread): these read the last list worked out, and the
 // listeners (ProjectContext::Listener::versionsChanged()) are told when a newer one is in. Whether the last list is the song's
 // as it is now (nothing changed since its round, which is in; and the list against a version compared with the song, if
@@ -130,7 +130,6 @@ juce::String getSaveProblem (const ProjectContext&);
 // the song may have changes, as far as is known now (some in the last list, or a
 // change since it), which the commands that act on the song as it is (Discard All Changes, Save Version) are enabled by.
 std::vector<VersionChange> getChangesSinceLastVersion (const ProjectContext&);
-bool hasChangesSinceLastVersion (const ProjectContext&);
 int countChanges (const ProjectContext&);
 bool areChangesWorkedOut (const ProjectContext&);
 bool mayHaveChangesSinceLastVersion (const ProjectContext&);

@@ -606,7 +606,7 @@ TEST_CASE ("The changes follow an edit once worked out in the background, the li
     CHECK (phazite::mayHaveChangesSinceLastVersion (s.context));
     REQUIRE (dispatchMessagesUntil ([&s] { return phazite::countChanges (s.context) == 1; }, versionHistoryTimeout));
     CHECK (phazite::areChangesWorkedOut (s.context));
-    CHECK (phazite::hasChangesSinceLastVersion (s.context));
+    CHECK (phazite::countChanges (s.context) > 0);
     REQUIRE (dispatchMessagesUntil ([&told] { return ! told.lists.empty() && told.lists.back() == 1; }));
     CHECK (phazite::getChangesSinceLastVersion (s.context).front().what == "volume");
 

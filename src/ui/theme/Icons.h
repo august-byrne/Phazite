@@ -63,13 +63,14 @@ enum class Icon
     maximizePanel,
     restorePanels,
     // The activity bar (ui/shell/ActivityBar.h): the left panel's views, then the settings at its foot
-    library,  // the browser
-    project,  // what the project holds: a clipboard's list
-    versions, // the project's versions: a branch
+    library, // the browser
+    project, // what the project holds: a clipboard's list
+    history, // the Versions view: the song's history, versions and automatic saves alike: a clock with an arrow turning back
     settings,
     reload, // a crashed plug-in loaded again (ui/project/ProjectView.h): an arrow going round
     // The Versions view (ui/versions/VersionsView.h)
     check,       // Save Version, and the branch the song is on
+    branch,      // a branch of the song's versions (the branch button, the branch picker)
     moreActions, // a view's menu of what else it does: three dots
     song,        // a change to the song's own: its tempo, sections, chords
     // The title bar (ui/shell/TitleBar.h)

@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <type_traits>
 
 using namespace phazite::ui;
 
@@ -402,4 +403,46 @@ TEST_CASE ("Menus, buttons and scroll bars as VS Code's: items 24 pixels tall in
     CHECK (lookAndFeel.findColour (juce::TextButton::buttonColourId).isTransparent());
     CHECK (lookAndFeel.findColour (juce::TextButton::buttonOnColourId) == getPalette (ThemeName::dark).accent);
     CHECK (lookAndFeel.findColour (juce::TextEditor::focusedOutlineColourId) == getPalette (ThemeName::dark).focus);
+}
+
+TEST_CASE ("Every text size is one of four, small 12, body 14, title 17 and heading 24, but the serif's, which reads at the heading's")
+{
+    // 2026-12-12: of the seven sizes before, 12 and 13 carried most of the text, too close to read as a hierarchy, and 10 and 11
+    // were too small.
+    CHECK (TextSize::small == 12.0f);
+    CHECK (TextSize::body == 14.0f);
+    CHECK (TextSize::title == 17.0f);
+    CHECK (TextSize::heading == 24.0f);
+
+    juce::StringArray sizes;
+    const auto visit = [&sizes] (const TokenFacts& facts, auto value)
+    {
+        const juce::String name (facts.name);
+        const auto own = name.fromLastOccurrenceOf ("::", false, false).toLowerCase();
+        const auto isTextSize =
+            name.startsWith ("TextSize::") || own.endsWith ("textsize") || own.endsWith ("lettersize") || own.endsWith ("titlesize");
+
+        if constexpr (std::is_arithmetic_v<decltype (value)>)
+        {
+            if (! isTextSize)
+                return;
+
+            sizes.add (name);
+            CAPTURE (name);
+
+            if (name == "Serif::titleSize")
+                CHECK ((float) value == doctest::Approx (TextSize::heading * 1.22f)); // Newsreader's letters are smaller than Inter's
+            else
+                CHECK ((juce::exactlyEqual ((float) value, TextSize::small) || juce::exactlyEqual ((float) value, TextSize::body)
+                        || juce::exactlyEqual ((float) value, TextSize::title) || juce::exactlyEqual ((float) value, TextSize::heading)));
+        }
+    };
+    forEachDesignToken (visit);
+    forEachComputedToken (visit);
+
+    // The reading finds those of other groups.
+    CAPTURE (sizes.joinIntoString (", "));
+    for (const auto* name : { "TextSize::badge", "KeyCap::textSize", "SettingsTint::countTextSize", "SettingsTint::groupTitleSize",
+                              "History::letterSize", "FaderScaleTint::textSize", "Serif::titleSize" })
+        CHECK (sizes.contains (name));
 }

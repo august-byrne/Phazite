@@ -97,7 +97,7 @@ private:
     std::unique_ptr<MessageField> messageField;
     juce::ListBox list;
     std::vector<Row> rows;
-    TintedIcon branchIcon { Icon::versions }, plusIcon { Icon::plus }, nameIcon { Icon::draw }, checkIcon { Icon::check };
+    TintedIcon branchIcon { Icon::branch }, plusIcon { Icon::plus }, nameIcon { Icon::draw }, checkIcon { Icon::check };
 
     void updateRows();
     void addBranchRows (Row::Kind, const juce::String& typed);

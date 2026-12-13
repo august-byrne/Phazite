@@ -805,7 +805,7 @@ public:
 
     int getPreferredWidth() const
     {
-        auto widest = modes.getPreferredWidth() + Space::s + 120 + Space::s + reverse.getPreferredWidth();
+        auto widest = modes.getPreferredWidth() + Space::s + soundNameLeastWidth + Space::s + reverse.getPreferredWidth();
 
         for (auto* each : controls)
             widest = std::max (widest, each->getPreferredWidth());
@@ -847,7 +847,9 @@ public:
     {
         auto area = getLocalBounds();
         auto top = area.removeFromTop (controlHeight);
-        modes.setBounds (top.removeFromLeft (std::min (top.getWidth() / 2, modes.getPreferredWidth())));
+        // The choices up to their own width, leaving the sound's name its least beside Reverse; never under half the row.
+        const auto modesRoom = top.getWidth() - Space::s - soundNameLeastWidth - Space::s - reverse.getPreferredWidth();
+        modes.setBounds (top.removeFromLeft (std::min (modes.getPreferredWidth(), std::max (top.getWidth() / 2, modesRoom))));
         top.removeFromLeft (Space::s);
         reverse.setBounds (top.removeFromRight (reverse.getPreferredWidth()));
         top.removeFromRight (Space::s);

@@ -69,10 +69,10 @@ FaderScaleTint::marks[3] float -12
 FaderScaleTint::marks[4] float -18
 FaderScaleTint::marks[5] float -24
 FaderScaleTint::marks[6] float -36
-FaderScaleTint::textSize float 10
+FaderScaleTint::textSize float 12
 FaderScaleTint::tick int 3
 FaderScaleTint::unityTick int 6
-FaderScaleTint::width int 24
+FaderScaleTint::width int 26
 FilterChipTint::corner float 11
 FilterChipTint::gap int 3
 FilterChipTint::height int 22
@@ -123,7 +123,7 @@ History::buttonWidth int 72
 History::changeRowHeight int 22
 History::dotSize float 8
 History::laneWidth int 12
-History::letterSize float 11
+History::letterSize float 12
 History::letterWidth int 16
 History::lineWidth float 2
 History::messageLines int 6
@@ -141,7 +141,7 @@ KeyCap::fill float 0.17
 KeyCap::gap float 3
 KeyCap::height float 18
 KeyCap::padding float 5
-KeyCap::textSize float 11
+KeyCap::textSize float 12
 KnobLane::compactBelow float 32
 KnobLane::compactGroove float 1
 KnobLane::gapLeast float 1
@@ -287,12 +287,14 @@ SectionTint::corner float 3
 SectionTint::edge float 0.6
 SectionTint::selectedWash float 0.1
 SectionTint::wash float 0.04
+Serif::titleHeight int 41
+Serif::titleSize float 29.28
 SettingsTint::bodyTop int 14
 SettingsTint::choiceWidth int 320
 SettingsTint::controlHeight int 26
 SettingsTint::countGap int 6
 SettingsTint::countRaise int 3
-SettingsTint::countTextSize float 11
+SettingsTint::countTextSize float 12
 SettingsTint::descriptionAlpha float 0.9
 SettingsTint::disabledAlpha float 0.5
 SettingsTint::focusWash float 0.6
@@ -302,7 +304,7 @@ SettingsTint::groupAlpha float 0.9
 SettingsTint::groupTitleLeft int 15
 SettingsTint::groupTitleLine int 22
 SettingsTint::groupTitlePadding int 10
-SettingsTint::groupTitleSize float 26
+SettingsTint::groupTitleSize float 24
 SettingsTint::headerTop int 14
 SettingsTint::hoverWash float 0.3
 SettingsTint::lineGap int 10
@@ -346,6 +348,7 @@ Shell::busyCpuPercent int 80
 Shell::cardGap int 4
 Shell::closeButtonColour uint32 e6e81123
 Shell::closeButtonText uint32 ffffffff
+Shell::displayDividerInset int 6
 Shell::dividerGrab int 2
 Shell::dividerLit float 0.5
 Shell::dividerSize int 4
@@ -401,7 +404,7 @@ Shell::transportMeterHeight int 12
 Shell::transportMeterWidth int 64
 Shell::transportPositionWidth int 84
 Shell::transportTempoWidth int 96
-Shell::transportTimeSignatureWidth int 52
+Shell::transportTimeSignatureWidth int 60
 Shell::transportTimeWidth int 72
 Shell::transportVolumeWidth int 120
 Shell::windowButtonWidth int 46
@@ -470,11 +473,11 @@ TempoTint::laneHeight int 48
 TempoTint::minimumRoom double 5
 TempoTint::room double 0.15
 TempoTint::wash float 0.12
-TextSize::badge float 10
-TextSize::body float 13
-TextSize::heading float 20
+TextSize::badge float 12
+TextSize::body float 14
+TextSize::heading float 24
 TextSize::small float 12
-TextSize::title float 16
+TextSize::title float 17
 ToolRowTint::button int 24
 ToolRowTint::divider int 1
 ToolRowTint::dividerInset int 8
@@ -533,6 +536,7 @@ partColours[5] uint32 ff539bf5
 partColours[6] uint32 ff986ee2
 partColours[7] uint32 ffe275ad
 selectionWash float 0.3
+soundNameLeastWidth int 120
 theme dark change.added ff73c991
 theme dark change.changed ffe5ba7d
 theme dark change.removed fff48771

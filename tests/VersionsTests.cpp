@@ -108,7 +108,7 @@ TEST_CASE ("A project starts with its initial commit on main, and lists each com
     CHECK (initial[0].name == "First version");
     CHECK (initial[0].parents.isEmpty());
     CHECK (phazite::getCurrentBranch (s.context)->name == "main");
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK (s.getProject().getFolder().getChildFile ("Versions").isDirectory());
 
     s.addTrack ("Drums"); // a version records a change: one of none isn't written
@@ -127,7 +127,7 @@ TEST_CASE ("A project starts with its initial commit on main, and lists each com
     CHECK (branch->head == versions[0].id);
     CHECK (versions[0].branch == branch->id);
     CHECK (phazite::getLastVersion (s.context)->id == versions[0].id);
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK (phazite::getVersionDraftName (s.context).isEmpty()); // the draft went with the version
     CHECK (phazite::getVersionsSize (s.context) > 0);
 }
@@ -188,13 +188,13 @@ TEST_CASE ("View state and how the song plays are no change since the last versi
     phazite::saveGridSettings (song, phazite::GridOwner::playlist, { .adaptive = false, .fixedLevel = 10 });
 
     CHECK (describeChanges (s.context).isEmpty());
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
 
     // An undo back to where the version was is no change either.
     s.setVolume (track, -3.0f);
-    CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) > 0);
     phazite::undo (song);
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
 }
 
 TEST_CASE ("A knob turned and set back to its default, or a modulator's, is no change since the last version, nor unsaved")
@@ -228,34 +228,34 @@ TEST_CASE ("A knob turned and set back to its default, or a modulator's, is no c
     CHECK (describeChanges (s.context) == "Keys: Compressor");
     s.setParameter (compressor, "inputGain", defaultOf (compressorParameters, "inputGain"));
     CHECK (describeChanges (s.context).isEmpty());
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK_FALSE (s.getProject().hasUnsavedChanges());
     CHECK (values().getNumProperties() == 1);
 
     // Its mix too; and the value set before the version set back, which leaves the device no values at all, as it was made.
     phazite::setMix (song, compressor, 0.5f);
-    CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) > 0);
     phazite::setMix (song, compressor, 1.0f);
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     s.setParameter (compressor, "attack", defaultOf (compressorParameters, "attack"));
     CHECK_FALSE (values().isValid());
     CHECK (describeChanges (s.context) == "Keys: Compressor");
     phazite::undo (song);
     CHECK ((float) values()["attack"] == doctest::Approx (30.0f));
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
 
     // A modulator's parameter: an LFO's rate, and back; and an envelope follower's depth, which it starts at, its default.
     s.setModulatorParameter (lfo, "rate", 5.0f);
-    CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) > 0);
     s.setModulatorParameter (lfo, "rate",
                              defaultOf (phazite::devices::getModulatorParameters (phazite::devices::ModulatorKind::lfo), "rate"));
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     s.setModulatorParameter (follower, "depth", 0.5f);
-    CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) > 0);
     s.setModulatorParameter (
         follower, "depth",
         defaultOf (phazite::devices::getModulatorParameters (phazite::devices::ModulatorKind::envelopeFollower), "depth"));
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK_FALSE (s.getProject().hasUnsavedChanges());
 
     // The faders too, the master's to where it starts, a little down, which its double-click sets (it set 0 dB: 2026-11-09).
@@ -264,9 +264,9 @@ TEST_CASE ("A knob turned and set back to its default, or a modulator's, is no c
         INFO (fader.getName().toStdString());
         REQUIRE (fader.getDefaultValue().has_value());
         fader.setValue (0.3f);
-        CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+        CHECK (phazite::countChanges (withChangesIn (s.context)) > 0);
         fader.setValue (*fader.getDefaultValue());
-        CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+        CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
         CHECK_FALSE (s.getProject().hasUnsavedChanges());
     };
 
@@ -299,7 +299,7 @@ TEST_CASE ("An effect's knob turned in the Devices view, then double-clicked bac
             return phazite::getPluginsWithOlderStates (opened).isEmpty() && phazite::getPluginsAnswering (opened).isEmpty();
         }));
     keepVersion (s.context);
-    REQUIRE_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    REQUIRE (phazite::countChanges (withChangesIn (s.context)) == 0);
     auto& song = *phazite::findSong (s.context);
 
     phazite::ui::CommandBridge bridge { s.commands };
@@ -360,14 +360,14 @@ TEST_CASE ("An effect's knob turned in the Devices view, then double-clicked bac
             const auto what = device + ": " + knob()->getTitle();
             INFO (what.toStdString());
             const auto centre = turn (*knob());
-            CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+            CHECK (phazite::countChanges (withChangesIn (s.context)) > 0);
             mouse.doubleClick (centre);
             dispatchPendingMessages();
             CHECK (knob()->getValue() == doctest::Approx (knob()->getDoubleClickReturnValue()));
             CHECK (describeChanges (s.context) == "");
 
             turn (*knob());
-            CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+            CHECK (phazite::countChanges (withChangesIn (s.context)) > 0);
             phazite::undo (song);
             dispatchPendingMessages();
             CHECK (describeChanges (s.context) == "");
@@ -503,20 +503,20 @@ TEST_CASE ("A track muted and unmuted again, soloed and unsoloed, or a clip mute
     CHECK (describeChanges (s.context) == "Keys: mute");
     phazite::toggleTracksMuted (song, { track });
     CHECK (describeChanges (s.context).isEmpty());
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
 
     // So do a solo, alone or not, and a clip's mute.
     phazite::toggleTracksSoloed (song, { track });
-    CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) > 0);
     phazite::toggleTracksSoloed (song, { track });
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     phazite::toggleSoloAlone (song, other);
     phazite::toggleSoloAlone (song, other);
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     phazite::toggleClipsMuted (song, { clip });
-    CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) > 0);
     phazite::toggleClipsMuted (song, { clip });
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
 }
 
 TEST_CASE ("Collapse All and Expand All, the master's row and lanes with the rest, are no change since the last version, nor unsaved")
@@ -544,7 +544,7 @@ TEST_CASE ("Collapse All and Expand All, the master's row and lanes with the res
     REQUIRE_FALSE (phazite::isCollapsed (song, master));
     dispatchPendingMessages();
     CHECK (describeChanges (s.context).isEmpty());
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK_FALSE (s.getProject().hasUnsavedChanges());
 }
 
@@ -743,7 +743,7 @@ TEST_CASE ("Saving a version records the whole song as it is, and Discard Change
     auto* history = phazite::getVersionHistory (s.context);
     const auto start = phazite::getLastVersion (s.context)->id;
     keepVersion (s.context, "Both down");
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     const auto saved = phazite::test::toTree (history->readSong (phazite::getLastVersion (s.context)->id));
     const auto recorded = phazite::findChanges (phazite::test::toTree (history->readSong (start)), saved);
@@ -758,7 +758,7 @@ TEST_CASE ("Saving a version records the whole song as it is, and Discard Change
     s.setVolume (bass, 0.0f);
     s.addTrack ("Keys");
     REQUIRE (phazite::discardAllChanges (s.context));
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK (volume (bass) == doctest::Approx (-3.0f));
     CHECK (phazite::describeUndo (phazite::findSong (s.context)) == "Undo Discard All Changes");
 }
@@ -1076,7 +1076,7 @@ TEST_CASE ("Undo Last Version takes the last version off its branch, leaves the 
     keepVersion (s.context, "Quieter", "The verse was too loud");
     const auto quieter = phazite::getLastVersion (s.context)->id;
     REQUIRE (phazite::getVersions (s.context).size() == 3); // and the first version
-    REQUIRE_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    REQUIRE (phazite::countChanges (withChangesIn (s.context)) == 0);
 
     // The branch back at First; the song as it is; what Quieter recorded in the changes again; its name and note the draft
     // again.
@@ -1114,7 +1114,7 @@ TEST_CASE ("Undo Last Version takes the last version off its branch, leaves the 
         REQUIRE (line.size() == 1);
         REQUIRE (phazite::takeBack (s.context, line[0]));
         CHECK (phazite::getChannelVolume (song, bass) == doctest::Approx (0.0f));
-        CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+        CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
         phazite::undo (song);
         CHECK (phazite::getChannelVolume (song, bass) == doctest::Approx (-6.0f));
         CHECK (describeChanges (s.context) == "Bass: volume");
@@ -1123,7 +1123,7 @@ TEST_CASE ("Undo Last Version takes the last version off its branch, leaves the 
     // Saved again, with the name back in the field.
     keepVersion (s.context, phazite::getVersionDraftName (s.context));
     CHECK (phazite::getLastVersion (s.context)->name == "Quieter");
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
 
     // Never the first version, which follows none.
     REQUIRE (phazite::test::finished (s.context, [&] { return phazite::undoLastCommit (s.context); }));
@@ -1239,7 +1239,7 @@ TEST_CASE (
 
     // A change discarded: kept first.
     phazite::setChannelVolume (song, bass, -6.0f);
-    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::hasChangesSinceLastVersion (withChangesIn (s.context)); }));
+    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::countChanges (withChangesIn (s.context)) > 0; }));
     REQUIRE (phazite::discardAllChanges (s.context));
     REQUIRE (waitForVersionHistory (s.context));
     auto snapshots = phazite::getSnapshots (s.context);
@@ -1259,18 +1259,18 @@ TEST_CASE (
 
     // Restore from a commit keeps the song as it is first.
     phazite::setChannelVolume (song, bass, -9.0f);
-    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::hasChangesSinceLastVersion (withChangesIn (s.context)); }));
+    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::countChanges (withChangesIn (s.context)) > 0; }));
     phazite::selectVersion (s.context, phazite::getLastVersion (s.context)->id);
     commands.run ("version.bringBack");
     REQUIRE (waitForVersionHistory (s.context));
     snapshots = phazite::getSnapshots (s.context);
     REQUIRE (snapshots.size() == 2);
     CHECK (snapshots.front().reason == "Before Restore"); // newest first
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
 
     // The same song twice is kept once.
     phazite::setChannelVolume (song, bass, -3.0f);
-    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::hasChangesSinceLastVersion (withChangesIn (s.context)); }));
+    REQUIRE (dispatchMessagesUntil ([&s] { return phazite::countChanges (withChangesIn (s.context)) > 0; }));
     auto* history = phazite::getVersionHistory (s.context);
     history->takeSnapshot ("auto");
     REQUIRE (waitForVersionHistory (s.context));
@@ -1332,7 +1332,7 @@ TEST_CASE ("A song another tool wrote with switches as true and false and IDs as
     phazite::setTrackMuted (song, bass, true);
     phazite::setCollapsed (song, bass, false); // a switch Phazite writes as 0
     keepVersion (s.context, "First");
-    REQUIRE_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    REQUIRE (phazite::countChanges (withChangesIn (s.context)) == 0);
 
     // The same song, each switch and ID as another tool writes it.
     auto written = phazite::test::copyWholeSong (song);
@@ -1370,7 +1370,7 @@ TEST_CASE ("A song another tool wrote with switches as true and false and IDs as
     REQUIRE (waitForVersionHistory (s.context));
 
     INFO (describeChanges (s.context).toStdString());
-    CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
+    CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     CHECK (phazite::getSnapshots (s.context).empty());
     const auto bassState = phazite::test::copyTrack (*phazite::findSong (s.context), bass);
     REQUIRE (bassState.isValid());

@@ -32,9 +32,10 @@ public:
     void refreshTooltips(); // with the commands' keys, after the keymap changed; the settings' icon named after its command
 
     // For tests: whether an icon is marked as the view that shows, the count the Versions icon's badge shows (0 while it shows
-    // none), and the icons, the views' and the settings' at the foot.
+    // none), the icon each view's button draws, and the icons, the views' and the settings' at the foot.
     bool isMarked (LeftView) const;
     int getVersionsBadge() const;
+    Icon getIcon (LeftView) const;
     juce::Button& getButton (LeftView);
     juce::Button& getSettingsButton();
 

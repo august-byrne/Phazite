@@ -10,8 +10,9 @@ namespace phazite::ui
 {
 namespace
 {
-    // Inter ships as separate files next to the app (fonts/Inter), under the SIL Open Font License.
-    juce::Typeface::Ptr loadInter (const juce::File& folder, const char* fileName)
+    // Inter and Newsreader ship as separate files next to the app (fonts/Inter, fonts/Newsreader), under the SIL Open Font
+    // License.
+    juce::Typeface::Ptr loadFont (const juce::File& folder, const char* fileName)
     {
         const auto file = folder.getChildFile (fileName);
         juce::MemoryBlock data;
@@ -90,9 +91,10 @@ LookAndFeel::LookAndFeel()
 }
 
 LookAndFeel::LookAndFeel (const juce::File& interFolder)
-    : regular (loadInter (interFolder, "Inter-Regular.ttf")),
-      medium (loadInter (interFolder, "Inter-Medium.ttf")),
-      semiBold (loadInter (interFolder, "Inter-SemiBold.ttf"))
+    : regular (loadFont (interFolder, "Inter-Regular.ttf")),
+      medium (loadFont (interFolder, "Inter-Medium.ttf")),
+      semiBold (loadFont (interFolder, "Inter-SemiBold.ttf")),
+      serif (loadFont (interFolder.getSiblingFile ("Newsreader"), "Newsreader16pt-Medium.ttf"))
 {
     setTheme (ThemeName::dark);
 
@@ -168,6 +170,20 @@ juce::Font LookAndFeel::getNumberFont (float height)
     return juce::Font (juce::FontOptions().withHeight (height).withFeatureEnabled ("tnum"));
 }
 
+juce::Font LookAndFeel::getDisplayFont()
+{
+    // not user text: Inter's style and an OpenType feature, by name
+    return juce::Font (juce::FontOptions().withHeight (TextSize::title).withStyle ("Medium").withFeatureEnabled ("tnum"));
+}
+
+juce::Font LookAndFeel::getVoiceTitleFont() const
+{
+    if (serif != nullptr)
+        return juce::Font (juce::FontOptions (serif).withHeight (Serif::titleSize));
+
+    return juce::Font (juce::FontOptions (TextSize::heading, juce::Font::bold));
+}
+
 juce::Typeface::Ptr LookAndFeel::getTypefaceForFont (const juce::Font& font)
 {
     // Fonts that ask for a specific family keep it; everything else (the default sans-serif) is Inter.
@@ -183,6 +199,11 @@ juce::Typeface::Ptr LookAndFeel::getTypefaceForFont (const juce::Font& font)
     }
 
     return juce::LookAndFeel_V4::getTypefaceForFont (font);
+}
+
+bool isDisplayPart (const juce::Component& component)
+{
+    return dynamic_cast<const DisplayPart*> (&component) != nullptr;
 }
 
 //==============================================================================
@@ -296,6 +317,19 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
     {
         const auto box = juce::Rectangle<int> (x, y, width, height).toFloat();
         const bool focused = isDrawnFocused (slider, true);
+
+        // A readout of the transport's display, whose box its parent draws: only its focus outline, inside that box.
+        if (isDisplayPart (slider))
+        {
+            if (focused)
+            {
+                g.setColour (palette.focus);
+                g.drawRoundedRectangle (box.reduced (0.5f), cornerRadius, 1.0f);
+            }
+
+            return;
+        }
+
         g.setColour (slider.findColour (juce::Slider::textBoxBackgroundColourId));
         g.fillRoundedRectangle (box, cornerRadius);
         g.setColour (focused                                              ? palette.focus
@@ -351,7 +385,7 @@ juce::Label* LookAndFeel::createSliderTextBox (juce::Slider& slider)
     auto* label = juce::LookAndFeel_V4::createSliderTextBox (slider);
 
     if (slider.isBar())
-        label->setFont (getNumberFont (TextSize::body));
+        label->setFont (isDisplayPart (slider) ? getDisplayFont() : getNumberFont (TextSize::body));
 
     return label;
 }
@@ -400,7 +434,17 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
     // focus outline outside the button.
     const auto fillArea = focused ? bounds.reduced (ButtonTint::focusGap) : bounds;
 
-    if (isDrawnAsSwitch (button))
+    if (isDisplayPart (button))
+    {
+        // A button of the transport's display (the time signature): its text alone on the display's box, washed under the
+        // pointer, outlined while it has the keyboard focus.
+        if (button.isEnabled() && (isDown || isHighlighted))
+        {
+            g.setColour (isDown ? p.selected : p.hover);
+            g.fillPath (getButtonShape (button, fillArea));
+        }
+    }
+    else if (isDrawnAsSwitch (button))
     {
         // A switch that is on: its wash, the hover's or the selection's over it under the pointer, and its edge around the
         // wash, inside the focus outline while it has the keyboard: where the focus colour is the edge's (the light and the
@@ -456,9 +500,15 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
     }
 }
 
-juce::Font LookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
+juce::Font LookAndFeel::getTextButtonFont (juce::TextButton& button, int buttonHeight)
 {
-    return juce::FontOptions (juce::jmin (TextSize::body, (float) buttonHeight * 0.6f));
+    if (isDisplayPart (button))
+        return getDisplayFont();
+
+    // The body size where the button's height holds it on one line inside the margins drawButtonText() leaves above and below,
+    // else the small size: a size of the scale (TextSize), never one between.
+    const auto margins = 2 * juce::jmin (4, juce::roundToInt ((float) buttonHeight * 0.3f));
+    return juce::FontOptions ((float) (buttonHeight - margins) >= TextSize::body ? TextSize::body : TextSize::small);
 }
 
 void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool)
@@ -1141,6 +1191,14 @@ const Palette& getPalette (const juce::Component& component)
 
     static const auto fallback = getPalette (ThemeName::dark);
     return fallback;
+}
+
+juce::Font getVoiceTitleFont (const juce::Component& component)
+{
+    if (auto* lookAndFeel = dynamic_cast<const LookAndFeel*> (&component.getLookAndFeel()))
+        return lookAndFeel->getVoiceTitleFont();
+
+    return juce::Font (juce::FontOptions (TextSize::heading, juce::Font::bold));
 }
 
 bool isMotionReduced (const juce::Component& component)

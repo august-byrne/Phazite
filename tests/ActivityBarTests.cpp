@@ -115,6 +115,17 @@ struct Screen : public phazite::test::AppScreen
         auto volume = phazite::getVolume (context, phazite::getTrackIDs (*phazite::findSong (context)).front());
         volume.setValue (value);
     }
+
+    // Whether an item of the status bar shows a text (the branch's name, say), which it never does of a branch (2026-12-12).
+    bool statusBarSays (const juce::String& text)
+    {
+        for (auto* child : shell.getStatusBar().getChildren())
+            if (auto* item = dynamic_cast<juce::Button*> (child);
+                item != nullptr && item->isVisible() && item->getButtonText().contains (text))
+                return true;
+
+        return false;
+    }
 };
 } // namespace
 
@@ -254,7 +265,8 @@ TEST_CASE ("Save Version saves the project and a version, named as typed, and th
     CHECK (view.getMessageField().getText().isEmpty()); // ready for the next one
     CHECK_FALSE (screen.session.isUntitled());          // its first save asked where it goes
     CHECK (screen.session.getProject()->getFolder().getChildFile ("Versions").isDirectory());
-    CHECK (screen.shell.getStatusBar().getBranchText() == "main");
+    CHECK (view.getBranchButton().getButtonText().startsWith ("main"));
+    CHECK_FALSE (screen.statusBarSays ("main")); // the branch is the Versions view's
 
     // A change since: the changes list names it with its letter, the Versions icon counts it, and a click on it selects its track.
     const auto tracks = phazite::getTrackIDs (*phazite::findSong (context));
@@ -335,7 +347,7 @@ TEST_CASE ("The branch button names the branch the song is on from the start, an
     // A branch from Now: the song goes on there, and its version is on its line.
     screen.onVersion ({}, "version.newBranch");
     CHECK (view.getBranchButton().getButtonText().startsWith ("idea-2"));
-    CHECK (screen.shell.getStatusBar().getBranchText() == "idea-2");
+    CHECK_FALSE (screen.statusBarSays ("idea-2"));
     screen.setFirstTrackVolume (0.4f);
     screen.saveVersion ("Quieter");
     REQUIRE (view.getNumHistoryRows() == 4);
@@ -560,6 +572,39 @@ TEST_CASE ("The activity bar's icon of the view that shows has its line at its r
     CHECK (behind.getPixelAt (other.getWidth() - 1, middle) == p.surface);
 }
 
+TEST_CASE ("The Versions icon is the history's, a clock turning back, and the status bar names no branch: the Versions view and the "
+           "command search pick one")
+{
+    // 2026-12-12: since 2026-11-20 the view is the song's history, versions and automatic saves alike, and a branch's icon and
+    // a branch always in the status bar were a code tool's marks.
+    Screen screen;
+    auto& bar = screen.getBar();
+    CHECK (bar.getIcon (LeftView::versions) == phazite::ui::Icon::history);
+    CHECK (bar.getIcon (LeftView::browser) == phazite::ui::Icon::library);
+    CHECK (bar.getIcon (LeftView::project) == phazite::ui::Icon::project);
+
+    // With versions, on a branch of its own: the status bar says nothing of either.
+    REQUIRE (screen.registry.invoke ("track.add"));
+    REQUIRE (screen.registry.invoke ("view.versions"));
+    screen.saveVersion ("First");
+    screen.onVersion ({}, "version.newBranch");
+    const auto branch = phazite::getCurrentBranch (screen.session.getContext());
+    REQUIRE (branch.has_value());
+    CHECK (branch->name == "idea-2");
+    screen.setFirstTrackVolume (0.4f); // changes since its last version, which a star marked
+    screen.shell.getStatusBar().refreshNow();
+    CHECK_FALSE (screen.statusBarSays (branch->name));
+    CHECK_FALSE (screen.statusBarSays ("*"));
+
+    // The branch picker is where branches are used: the Versions view's branch button, and its command in the search.
+    auto& view = screen.getVersionsView();
+    CHECK (view.getBranchButton().isShowing());
+    CHECK (view.getBranchButton().getButtonText().startsWith ("idea-2"));
+    const auto* pick = screen.registry.find ("version.pickBranch");
+    REQUIRE (pick != nullptr);
+    CHECK (phazite::CommandRegistry::isEnabled (*pick));
+}
+
 TEST_CASE ("The settings sit alone at the foot of the activity bar, their menu holding the settings' commands")
 {
     Screen screen;
@@ -705,7 +750,7 @@ TEST_CASE ("The branch picker switches branches, starts one from now named as ty
 
     CHECK (phazite::getCurrentBranch (context)->name == "Half time");
     CHECK (phazite::getBranches (context).size() == 3);
-    CHECK (screen.shell.getStatusBar().getBranchText() == "Half time");
+    CHECK_FALSE (screen.statusBarSays ("Half time"));
     CHECK (screen.getVersionsView().getBranchButton().getButtonText() == "Half time");
 
     // Listed and narrowed by its name as typed.
@@ -737,7 +782,7 @@ TEST_CASE ("The branch picker switches branches, starts one from now named as ty
     }
 
     CHECK (phazite::getCurrentBranch (context)->name == "Half time feel");
-    CHECK (screen.shell.getStatusBar().getBranchText() == "Half time feel");
+    CHECK (screen.getVersionsView().getBranchButton().getButtonText() == "Half time feel");
     CHECK_FALSE (phazite::renameBranch (context, phazite::getCurrentBranch (context)->id, "MAIN"));
 }
 
@@ -1258,7 +1303,7 @@ TEST_CASE ("A double-click on a version opens it live, with no bounce, the bar a
     CHECK (view.getBackToNowButton().isShowing());
     CHECK (view.getBranchHereButton().isShowing());
     CHECK (readout().startsWith ("Looking at \"First\""));
-    CHECK (screen.shell.getStatusBar().getBranchText().contains ("Looking at \"First\""));
+    CHECK_FALSE (screen.statusBarSays ("Looking at")); // the transport bar's readout says it
     CHECK (phazite::getVolume (context, track).getValue() == doctest::Approx (0.5f));
 
     // Back to Now, by its button: the song as it was, the bar gone.

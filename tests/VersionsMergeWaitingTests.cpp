@@ -317,7 +317,7 @@ TEST_CASE ("A merge taken counts as an unsaved change, and the merge itself is n
     for (const auto& line : lines)
         REQUIRE (phazite::takeBack (m.s.context, line));
 
-    REQUIRE (dispatchMessagesUntil ([&m] { return ! phazite::hasChangesSinceLastVersion (withChangesIn (m.s.context)); }));
+    REQUIRE (dispatchMessagesUntil ([&m] { return phazite::countChanges (withChangesIn (m.s.context)) == 0; }));
     REQUIRE (phazite::isMerging (m.s.context));
     CHECK (m.s.getProject().hasUnsavedChanges());
     CHECK (phazite::hasSomethingToCommit (withChangesIn (m.s.context)));

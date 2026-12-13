@@ -831,6 +831,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/redo-2.svg
         resources/icons/lucide/repeat.svg
         resources/icons/lucide/rewind.svg
+        resources/icons/lucide/rotate-ccw-clock.svg
         resources/icons/lucide/rotate-cw.svg
         resources/icons/lucide/scissors.svg
         resources/icons/lucide/search.svg
@@ -1550,8 +1551,8 @@ phazite_write_notices("${CMAKE_BINARY_DIR}/notices")
 
 # What goes next to the app, which runs from there and which the installer packs (packaging/windows/Phazite.iss):
 # - the plug-ins' helper, PhaziteHost, which the app starts;
-# - the UI font, Inter (SIL Open Font License 1.1), as separate files with its licence text (fonts/Inter), as CLAUDE.md asks
-#   of fonts; ui::LookAndFeel loads it from there;
+# - the UI font, Inter, and the serif, Newsreader (both SIL Open Font License 1.1), as separate files with their licence texts
+#   (fonts/Inter, fonts/Newsreader), as CLAUDE.md asks of fonts; ui::LookAndFeel loads them from there;
 # - Phazite's own presets for its devices, data files that the browser and the devices' Presets menus list
 #   (presets/<device>/<kind>); services/Library.h finds them there;
 # - the catalogue of free plug-ins that can be installed from inside Phazite (catalogue/catalogue.json:

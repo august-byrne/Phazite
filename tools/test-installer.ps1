@@ -81,7 +81,7 @@ if ($install.ExitCode -eq 0) {
     # The files.
     foreach ($file in @('Phazite.exe', 'PhaziteHost.exe', 'NOTICES.txt', 'licenses\Phazite.txt', 'licenses\JUCE.txt',
                         'licenses\RubberBand.txt', 'licenses\Inter.txt', 'licenses\ASIO-SDK.txt', 'fonts\Inter\OFL.txt',
-                        'fonts\Inter\Inter-Regular.ttf', 'catalogue\catalogue.json', 'unins000.exe')) {
+                        'fonts\Inter\Inter-Regular.ttf', 'fonts\Newsreader\Newsreader16pt-Medium.ttf', 'licenses\Newsreader.txt', 'catalogue\catalogue.json', 'unins000.exe')) {
         Write-Check (Test-Path -LiteralPath (Join-Path $app $file) -PathType Leaf) "installed $file"
     }
     $presets = @(Get-ChildItem -LiteralPath (Join-Path $app 'presets') -Recurse -File -ErrorAction SilentlyContinue)

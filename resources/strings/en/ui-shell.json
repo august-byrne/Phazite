@@ -975,7 +975,6 @@
   "statusBar": {
     "texts": {
       "saved": "Saved",
-      "branch": "Branch",
       "selection": "Selection",
       "midi": "MIDI",
       "stretching": "Stretching",
@@ -1043,15 +1042,6 @@
       "tip_other": "{{device}} ({{driver}}), {{count}} samples a block: what is played comes out {{delay}} later. Click for the audio settings",
       "tipBluetooth_one": "{{device}} ({{driver}}), {{count}} sample a block: what is played comes out {{delay}} later, and Bluetooth adds about {{extra}} more. Wired headphones or speakers play in time. Click for the audio settings",
       "tipBluetooth_other": "{{device}} ({{driver}}), {{count}} samples a block: what is played comes out {{delay}} later, and Bluetooth adds about {{extra}} more. Wired headphones or speakers play in time. Click for the audio settings"
-    },
-    "branch_note": "The branch the song is on ({{branch}}), with a star while the song has changes since its last version, and the version open in the song's place ({{version}}: Looking at \"Verse 2\" (3 days ago)); {{backToNow}} is the Back to Now command's name.",
-    "branch": {
-      "changed": "{{branch}}*",
-      "looking": "{{branch}} - {{version}}",
-      "changedLooking": "{{branch}}* - {{version}}",
-      "lookingTip": "{{version}} in place of the song: A/B, or {{backToNow}} in the Versions view, brings the song back",
-      "tip": "The branch the song is on: click to switch to another, or to create one",
-      "changedTip": "The branch the song is on, with changes since its last version (*): click to switch to another, or to create one"
     },
     "midi_note": "Where live MIDI goes: {{track}} is the track's name.",
     "midi": {

@@ -90,6 +90,7 @@ public:
         : juce::ToggleButton (getLeftViewName (shownView)),
           commands (bridge),
           view (shownView),
+          shownIcon (icon),
           tabIcon (icon)
     {
         setTitle (getLeftViewName (view));
@@ -117,6 +118,7 @@ public:
     }
 
     int getBadge() const noexcept { return badge; }
+    Icon getIcon() const noexcept { return shownIcon; }
 
     void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
     {
@@ -147,6 +149,7 @@ public:
 private:
     CommandBridge& commands;
     const LeftView view;
+    const Icon shownIcon;
     TintedIcon tabIcon;
     int badge = 0;
 };
@@ -195,7 +198,7 @@ ActivityBar::ActivityBar (CommandBridge& bridge, ProjectContext& projectContext)
       context (projectContext),
       browserItem (std::make_unique<Item> (bridge, LeftView::browser, Icon::library)),
       projectItem (std::make_unique<Item> (bridge, LeftView::project, Icon::project)),
-      versionsItem (std::make_unique<Item> (bridge, LeftView::versions, Icon::versions)),
+      versionsItem (std::make_unique<Item> (bridge, LeftView::versions, Icon::history)),
       settingsItem (std::make_unique<FootItem> (juce::String(), Icon::settings)) // named after its command (refreshTooltips())
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
@@ -261,6 +264,11 @@ bool ActivityBar::isMarked (LeftView view) const
 int ActivityBar::getVersionsBadge() const
 {
     return versionsItem->getBadge();
+}
+
+Icon ActivityBar::getIcon (LeftView view) const
+{
+    return getItem (view).getIcon();
 }
 
 juce::Button& ActivityBar::getButton (LeftView view)

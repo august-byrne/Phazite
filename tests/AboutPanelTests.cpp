@@ -35,9 +35,9 @@ TEST_CASE ("The notices name everything from others that Phazite is built with, 
     REQUIRE (notices.size() > 20);
 
     for (const auto* name :
-         { "JUCE",      "zlib",      "HarfBuzz",  "SheenBidi",           "LunaSVG",          "libpng",    "libjpeg", "libwebp",    "FLAC",
-           "libvorbis", "Opus",      "VST 3 SDK", "Rubber Band Library", "r8brain-free-src", "Ooura FFT", "immer",   "libebur128", "Inter",
-           "Lucide",    "Code - OSS" })
+         { "JUCE",       "zlib",   "HarfBuzz",  "SheenBidi",           "LunaSVG",          "libpng",    "libjpeg", "libwebp",    "FLAC",
+           "libvorbis",  "Opus",   "VST 3 SDK", "Rubber Band Library", "r8brain-free-src", "Ooura FFT", "immer",   "libebur128", "Inter",
+           "Newsreader", "Lucide", "Code - OSS" })
     {
         INFO (name);
         CHECK (findNotice (notices, name) != nullptr);

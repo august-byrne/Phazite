@@ -377,7 +377,7 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
 
     // An empty song's hint over the lanes.
     emptyTitle.setText (words::empty::title, juce::dontSendNotification);
-    emptyTitle.setFont (juce::FontOptions (TextSize::title, juce::Font::bold));
+    emptyTitle.setFont (getVoiceTitleFont (*this)); // and again at each change of the look (lookAndFeelChanged())
     emptyText.setText (words::empty::text (menuWords::menuPath (menuWords::menus::help, menuWords::submenus::exampleSongs)),
                        juce::dontSendNotification);
     emptyText.setFont (juce::FontOptions (TextSize::body));
@@ -747,7 +747,7 @@ void Playlist::resized()
     // An empty song's hint, near the lanes' top, in their middle, no wider than a paragraph reads.
     const auto hintWidth = std::min (area.getWidth() - 2 * Space::l, emptyHintWidth);
     auto hint = area.withSizeKeepingCentre (std::max (0, hintWidth), area.getHeight()).withTrimmedTop (2 * Space::l);
-    emptyTitle.setBounds (hint.removeFromTop (juce::roundToInt (TextSize::title) + Space::s));
+    emptyTitle.setBounds (hint.removeFromTop (Serif::titleHeight + Space::s));
     emptyText.setBounds (hint.removeFromTop (4 * (juce::roundToInt (TextSize::body) + Space::xs)));
 
     // The rows' scroll bar over the lanes' right edge, thin and see-through, as FL Studio's is: it takes no room of their own.
@@ -790,6 +790,12 @@ void Playlist::setHeaderWidth (int width)
         resized();
         repaint();
     }
+}
+
+void Playlist::lookAndFeelChanged()
+{
+    updateScrollBarColours();
+    emptyTitle.setFont (getVoiceTitleFont (*this));
 }
 
 void Playlist::updateScrollBarColours()

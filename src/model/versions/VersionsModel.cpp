@@ -518,12 +518,6 @@ std::vector<VersionChange> getChangesSinceLastVersion (const ProjectContext& con
     return history != nullptr ? toLines (history->getChanges()) : std::vector<VersionChange>();
 }
 
-bool hasChangesSinceLastVersion (const ProjectContext& context)
-{
-    auto* history = findHistory (context);
-    return history != nullptr && history->hasChanges();
-}
-
 int countChanges (const ProjectContext& context)
 {
     auto* history = findHistory (context);

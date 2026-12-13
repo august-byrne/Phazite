@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <initializer_list>
 #include <utility>
 
 #include <PhaziteText/model-transport.h>
@@ -40,6 +41,13 @@ void TopBar::JoinedButton::buttonStateChanged()
 
     if (partner != nullptr)
         partner->repaint();
+}
+
+TopBar::DisplayField::DisplayField (const juce::String& title, double minimum, double maximum, double step, double defaultValue)
+    : NumberField (title, minimum, maximum, step, defaultValue)
+{
+    // Its text box made again, now that it is a part of the display: NumberField's constructor made it before it was one.
+    sendLookAndFeelChange();
 }
 
 // Hears every press in the app while what the tempo stretches shows: one anywhere but on it or on the tempo field hides it.
@@ -550,8 +558,50 @@ void TopBar::paint (juce::Graphics& g)
     const auto& p = getPalette (*this);
     g.fillAll (p.surface);
 
+    // The display: one box from the tempo to the last readout shown, in a number field's fill and edge, with a faint line
+    // between neighbours, inset from its top and bottom; the readouts on it draw no box of their own (DisplayPart).
+    if (const auto box = getDisplayArea().toFloat(); ! box.isEmpty())
+    {
+        g.setColour (tempoField.findColour (juce::Slider::textBoxBackgroundColourId));
+        g.fillRoundedRectangle (box, cornerRadius);
+        g.setColour (p.controlBorder);
+        g.drawRoundedRectangle (box.reduced (0.5f), cornerRadius, 1.0f);
+        g.setColour (p.border);
+        const auto [readouts, count] = getShownReadouts();
+
+        for (size_t i = 1; i < count; ++i)
+        {
+            const auto x = (readouts[i - 1]->getRight() + readouts[i]->getX()) / 2;
+            g.fillRect (x, juce::roundToInt (box.getY()) + Shell::displayDividerInset, 1,
+                        juce::roundToInt (box.getHeight()) - 2 * Shell::displayDividerInset);
+        }
+    }
+
     // Before the master's meter and volume, a speaker, that they are what is heard: the bar said nothing of whose they were.
     masterIcon.draw (g, masterIconArea.toFloat(), p.textMuted);
+}
+
+std::pair<std::array<const juce::Component*, 4>, size_t> TopBar::getShownReadouts() const
+{
+    std::array<const juce::Component*, 4> shown {};
+    size_t count = 0;
+
+    for (const auto* readout :
+         std::initializer_list<const juce::Component*> { &tempoField, &timeSignatureButton, &positionField, &timeField })
+        if (readout->isVisible())
+            shown[count++] = readout;
+
+    return { shown, count };
+}
+
+juce::Rectangle<int> TopBar::getDisplayArea() const
+{
+    const auto [readouts, count] = getShownReadouts();
+
+    if (count == 0)
+        return {};
+
+    return readouts[0]->getBounds().getUnion (readouts[count - 1]->getBounds());
 }
 
 void TopBar::resized()
@@ -595,6 +645,7 @@ void TopBar::resized()
 
     // Where the playhead is, while there is room for it before what compares versions: in a narrow window the time goes
     // first, then the bars, as VS Code's status bar drops its items.
+    const auto displayBefore = getDisplayArea();
     const auto comparing = compareButton.isVisible() || hearing.isVisible();
     const auto compareRoom = comparing ? transportGroupGap + Shell::transportCompareWidth : 0;
     const auto showsPosition = area.getWidth() >= transportGroupGap + Shell::transportPositionWidth + compareRoom;
@@ -608,6 +659,11 @@ void TopBar::resized()
 
     if (showsTime)
         place (timeField, transportGap, Shell::transportTimeWidth);
+
+    // A readout shown or hidden with the bar's size unchanged (A/B coming or going) repaints only its own place: the box and
+    // dividers paint() draws around the readouts are drawn again whole.
+    if (const auto displayNow = getDisplayArea(); displayNow != displayBefore)
+        repaint (displayBefore.getUnion (displayNow));
 
     // A/B, and what is heard beside it.
     if (! comparing)

@@ -118,6 +118,18 @@ enum ColourIds
     numberFieldEdgeColourId = 0x7fa50003
 };
 
+// A part of the transport's display (ui/shell/TopBar.h: the tempo, the time signature, where the playhead is and its time),
+// which draws one box behind them all, a faint line between neighbours: a number field (ui::NumberField) or a text button that
+// is one too is drawn without a box of its own, its text in the display's font (getDisplayFont()), a button washed under the
+// pointer, and either outlined in the focus colour while it has the keyboard focus, inside the display's box. A readout of
+// the display, not a field of a form (2026-12-12).
+struct DisplayPart
+{
+    virtual ~DisplayPart() = default;
+};
+
+bool isDisplayPart (const juce::Component&);
+
 // Phazite's look: the design tokens applied to JUCE's components, and the Inter typeface; JUCE's controls drawn as VS Code's
 // Modern UI draws its own (docs/vscode-look.md). While it lives (the app's, for the whole session), it keeps every one of
 // JUCE's standard mouse pointers: JUCE keeps a pointer only while something holds it, so a view that switches between two (a
@@ -126,10 +138,10 @@ enum ColourIds
 class LookAndFeel : public juce::LookAndFeel_V4
 {
 public:
-    LookAndFeel(); // with Inter from fonts/Inter next to the app, where the build copies it
+    LookAndFeel(); // with Inter from fonts/Inter next to the app, where the build copies it, and Newsreader from fonts/Newsreader
 
-    // With Inter's files from that folder: the tests have none next to them, so the README's picture
-    // (tests/ReadmePicture.cpp) takes the source tree's.
+    // With Inter's files from that folder, and Newsreader's from the folder beside it (Newsreader): the tests have none next to
+    // them, so the README's picture (tests/ReadmePicture.cpp) takes the source tree's.
     explicit LookAndFeel (const juce::File& interFolder);
 
     void setTheme (ThemeName);
@@ -139,8 +151,17 @@ public:
     // A font for numbers that change (tempo, time, levels): fixed-width digits, so they don't jitter.
     static juce::Font getNumberFont (float height);
 
+    // The transport's display's font (DisplayPart): its readouts at the title size, in Inter's Medium, with fixed-width digits.
+    static juce::Font getDisplayFont();
+
     // True if Inter's files were found; otherwise the system font is used.
     bool hasInter() const noexcept { return regular != nullptr; }
+
+    // Phazite's second font, a serif, Newsreader, for where it speaks to you rather than shows a control: an empty song's title
+    // (ui/playlist/Playlist.h). Its title's font: Newsreader's Medium at Serif::titleSize, or, where its file wasn't found,
+    // Inter's SemiBold at the heading size.
+    bool hasSerif() const noexcept { return serif != nullptr; }
+    juce::Font getVoiceTitleFont() const;
 
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
 
@@ -261,12 +282,16 @@ private:
     ThemeName theme = ThemeName::dark;
     bool transparencyReduced = false, motionReduced = false;
     Palette palette;
-    juce::Typeface::Ptr regular, medium, semiBold;
+    juce::Typeface::Ptr regular, medium, semiBold, serif;
     std::vector<juce::MouseCursor> standardPointers;
 };
 
 // The palette of the LookAndFeel a component uses (the dark theme if that isn't Phazite's).
 const Palette& getPalette (const juce::Component&);
+
+// The font of a title in Phazite's voice (LookAndFeel::getVoiceTitleFont()) of the LookAndFeel a component uses, or Inter's
+// SemiBold at the heading size if that isn't Phazite's.
+juce::Font getVoiceTitleFont (const juce::Component&);
 
 // Whether the LookAndFeel a component uses shows less motion (LookAndFeel::isMotionReduced(); false if that isn't Phazite's).
 bool isMotionReduced (const juce::Component&);
