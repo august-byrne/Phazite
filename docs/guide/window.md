@@ -1,6 +1,6 @@
 ---
 title: The window
-description: The title bar, the transport bar, the left panel, the two areas of views, the inspector, the status bar, layouts, themes and interface size.
+description: The title bar, the transport bar, the left panel, the two areas of views, the inspector, the status bar, layouts, looks, modes and interface size.
 sidebar:
   order: 2
 ---
@@ -76,20 +76,20 @@ that shows hides the panel.
 - **Versions:** the song's versions ([Versions](versions.md)).
 
 **The gear** at the bottom of the activity bar opens a menu with **Search Commands**, **Settings**, **Audio Settings**,
-**MIDI Settings**, **Keyboard Shortcuts**, **Scan for Plug-ins**, **Theme**, **Keymap**, **Startup Sound** and **Check
+**MIDI Settings**, **Keyboard Shortcuts**, **Scan for Plug-ins**, **Look**, **Mode**, **Keymap**, **Startup Sound** and **Check
 for Updates...**.
 
 **Settings** opens in a card over the window, which dims behind it. It is one page of every preference Phazite keeps,
 grouped: **Audio** (the driver, the output and input devices, their channels, the sample rate, the buffer size with the
 delay it makes, a test sound, and **Render Ahead**), **MIDI** (each MIDI input, and the computer keyboard), **Recording**, **Appearance** (the
-theme and the interface's size), **Help**, **Editing** (how far Undo goes back, scrolling while the song plays), **Files**
+look, the mode and the interface's size), **Help**, **Editing** (how far Undo goes back, scrolling while the song plays), **Files**
 (Auto Save), **Versions** and **Updates**. Type in the search at the top to see only the settings with those words; the
 list at the left counts what each group has left, and a click there scrolls to a group. Drag the line beside that list
 to widen it; a double-click puts it back. The funnel at the search's end has **Modified**, which shows only the settings
 changed from their defaults. A setting changed from its default has a thin line at its left; its gear, a right-click, or
 Shift+F9 has **Reset Setting**. **Shortcuts**, at the foot of that list, shows the keymap and every command's keys. Audio
 Settings, MIDI Settings and Keyboard Shortcuts open it at their group. The settings that a menu also switches (Overdub,
-Auto Save, the theme...) show the same in both places. A setting that needs an open song, such as Count-In, is greyed
+Auto Save, the look...) show the same in both places. A setting that needs an open song, such as Count-In, is greyed
 while none is open.
 
 Close the settings with the X in the card's corner, a click on the dimmed window around it, or Escape in the list (in the
@@ -193,10 +193,16 @@ seconds while Phazite is in front; a problem stays until you close it.
 Phazite keeps the panels' sizes and opens with them as you left them. The window opens where you closed it, at its
 size, maximized if it was, unless the screen it was on is gone: then it opens on the main screen.
 
-## Themes and interface size
+## Looks, modes and interface size
 
-**Theme**, in the gear's menu, has **Dark**, **Light**, **High Contrast** and **Follow System**, which takes the dark or
-the light theme as your operating system is set and changes with it.
+**Look**, in the gear's menu and in the settings' Appearance group, has **Classic**, **Porcelain** and **Slate**: what
+the window's surfaces are made of. For now Porcelain and Slate draw as Classic does; each gets its own look in a
+coming version. **Mode** has **Dark**, **Light**, **High Contrast** and **Follow System**,
+which takes dark or light as your operating system is set and changes with it. High contrast always draws the Classic
+way: while it is on, the looks are greyed, and the look you chose comes back when you leave it.
+
+A track's colour is one of eight, named (orange, sky blue, bluish green, yellow, blue, vermilion, reddish purple,
+grey), and each look draws them in its own shades; colours from another DAW's project take the nearest of the eight.
 
 **View > Interface Size** makes everything larger or smaller, from three quarters of the normal size to twice it:
 **Larger Interface** (**Ctrl+=**), **Smaller Interface** (**Ctrl+-**) and **Normal Interface Size** (**Ctrl+0**).

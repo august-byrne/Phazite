@@ -8,6 +8,28 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Three looks, the second step: the look apart from its mode (2026-12-12)
+
+Nothing looks new yet: Porcelain and Slate draw as Classic until their own steps. Whether a person has seen each part
+is in the hand checks TH9 to TH14.
+
+- **A look and a mode:** Look (Classic, Porcelain, Slate) and Mode (dark, light, high contrast, Follow System) are two
+  settings, in the settings' Appearance group and the gear's menu. High contrast always draws the Classic way, and the
+  chosen look comes back when it goes.
+- **Surfaces by material, buttons by intent:** every surface asks one function for its material (a panel's plate, a
+  key, what is lit and its ink, a field, a lamp, a slot, a knob's body), and every button says what a click does (act,
+  toggle, pick, open, add), so that the next two looks change one place each, not the window's components.
+- **Track colours by key:** a track's, a section's and a branch's colour is one of eight, saved by its name, and each
+  look draws it in its own hue; a DAWproject's colours take the nearest of the eight, and an export writes Classic's.
+- **One border for every mark:** tick boxes and radios share one edge and fill, a chosen radio shows by its dot; the
+  record sign, a muted track's ring and a device's power switch read at least 3:1 on every track colour.
+- **Labels that fit:** a device graph's labels never meet or leave the graph (the Compressor's and the Multiband's
+  curves, the EQ's frequencies and gains), "LMH Delay" shows whole, a drum pad's name wraps, and every text is one of
+  the four sizes.
+- **Fixes from CI:** a JSON file (a preset, a theme file) with a minus sign that no digit follows is refused before
+  JUCE's reader can read past its end (JUCE workaround W74); two tests that failed on loaded runners wait for what they
+  check.
+
 ## Three looks, the first step: one structure in the Classic look (2026-12-12)
 
 The owner asked for three looks on one structure: Classic (today's colours, corners and outlines), Porcelain and Slate.

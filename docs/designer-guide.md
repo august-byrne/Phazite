@@ -17,18 +17,27 @@ is the token `s` in the group `Space`. The code reads the same token as `Space::
 
 ## The files
 
-The tokens are in `resources/design/`, in four files ([its README](../resources/design/README.md) has the details):
+The tokens are in `resources/design/`, in eight files ([its README](../resources/design/README.md) has the details):
 
 | File | What it holds |
 |---|---|
 | `base.tokens.json` | Everything no theme changes: sizes, spacings, corners, text sizes, line weights, times, and the few colours that are the same in every theme. |
-| `dark.tokens.json` | The dark theme's colours. |
-| `light.tokens.json` | The light theme's colours. |
-| `high-contrast.tokens.json` | The high contrast theme's colours. |
+| `dark.tokens.json`, `light.tokens.json` | The Classic look's dark and light colours. |
+| `high-contrast.tokens.json` | The high contrast colours, which every look shares: high contrast always draws the Classic way. |
+| `porcelain-dark.tokens.json`, `porcelain-light.tokens.json` | The Porcelain look's dark and light colours (for now Classic's). |
+| `slate-dark.tokens.json`, `slate-light.tokens.json` | The Slate look's dark and light colours (for now Classic's). |
 
-The three theme files hold the same names, in three groups: `palette` (the colours of text, backgrounds, borders,
-buttons, selection and so on), `family` (the colours of the kinds of device: dynamics, tone, drive...) and `change`
-(the colours of what was added, changed and taken away, in the Versions view).
+A look (Classic, Porcelain, Slate) and a mode (dark, light, high contrast) are two settings; each pair but high
+contrast has a theme file of its own. The seven theme files hold the same names, in four groups: `palette` (the colours
+of text, backgrounds, borders, buttons, selection and so on), `family` (the colours of the kinds of device: dynamics,
+tone, drive...), `change` (the colours of what was added, changed and taken away, in the Versions view) and `track`
+(the hue a look draws each of the eight track colours in: a song saves which of the eight a track has, by its word,
+`orange` to `gray`, never the hue, so that each look gives them hues of its own; Classic's are Okabe and Ito's
+colour-blind-safe palette, which a test keeps equal to the colours an export writes).
+
+How a look draws its controls, beyond its colours (a panel's plate, a key, what is lit, a field, a lamp), is in the
+code, one function per material (`src/ui/theme/Materials.h`), not in the tokens: a contributor who writes C++ changes
+it there, in one place for the whole window.
 
 They are JSON in the Design Tokens Community Group's format, version 2025.10
 (https://www.designtokens.org/TR/2025.10/format/), which design tools such as Figma's token plug-ins and Style
@@ -120,7 +129,7 @@ on the one this was measured on, 2026-12-07; a minute and a half for Phazite its
 
 ## What shows at once and what needs a build
 
-- **Colours show at once.** The gallery watches the three theme files in the repository's `resources/design/` and,
+- **Colours show at once.** The gallery watches the seven theme files in the repository's `resources/design/` and,
   as one is saved, reads it and shows its colours. To try colours from another folder (a copy, say), choose File >
   Open Tokens Folder; File > Open the Repository's Tokens goes back.
 - **Everything in `base.tokens.json` needs a build**: sizes, spacings, corners, text sizes, line weights, times, and
@@ -191,11 +200,18 @@ It refuses:
   one in front with a line), every choice by another (`ChoiceTint`: one frame, a chip for the option in effect), and a
   knob's marks in lanes (`KnobLane`), so a change to one of those groups reaches every tab, choice or knob. A tab never
   takes a switch's colours (`switchedOn`): the look is what tells a page from a value.
+- **Four text sizes.** Text is small, body, title or heading (`TextSize` in `base.tokens.json`), and nothing between: a text
+  sized by its box takes the largest of them that fits and is cut with an ellipsis rather than shrunk
+  (`LookAndFeel::getTextSizeFor()`), and a graph leaves out a label that doesn't fit rather than shrink it. The Tuner's
+  note, a display, has its own size (`TunerTint.noteSize`).
+- **One edge for every mark.** A tick box and a radio share their edge (`checkboxBorder`, `ButtonTint.markEdge`) and
+  fill (`checkbox`); a lamp's mark while off (a muted track's ring, the record sign) is drawn in the ink of what it sits
+  on at `TrackTint.markInk`, so that it reads at least 3:1 on every track colour, which a test checks.
 - **Name by purpose**, and give every new token a `$description` that says where it is used.
 
 ## Sending your change
 
-1. Check it: in the gallery, look at every page in each of the three themes, and at 100 % and 200 %. Build Phazite
+1. Check it: in the gallery, look at every page in each of the seven themes, and at 100 % and 200 %. Build Phazite
    and look at the window too. The tests check the contrasts and record every value (`ctest --preset windows-debug`
    runs them; a contributor can run them for you).
 2. Make a pull request on GitHub, as [CONTRIBUTING.md](../CONTRIBUTING.md) describes ("Sending a change"): fork the

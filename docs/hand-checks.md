@@ -669,6 +669,17 @@ that no step of theirs went missing where a control moves.
 | TH7 | Start an empty song; look at text across the window, the view titles and a settings group | The empty song's title is in a serif; text sizes step clearly (small, body, title, heading), with no size between them | |
 | TH8 | Look at the activity bar's Versions icon and the status bar on a branch with changes; pick another branch from the Versions view and from the command search (Ctrl+K, "branch") | A clock turning back; the status bar names no branch; both ways pick a branch | |
 
+## Three looks, the second step: the look apart from its mode (2026-12-12)
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| TH9 | Choose each look in the gear's menu (Look) and in Settings > Appearance, in dark and light; then Mode: High Contrast, then back to Dark; restart Phazite | Both places show the same look; Porcelain and Slate draw as Classic; in high contrast the looks are greyed with the chosen one still ticked, and it comes back after; the look and the mode survive the restart | |
+| TH10 | Give eight tracks, a section and a branch each colour; switch between dark and light; save, close and reopen the song | Every colour is told apart from its neighbours; switching recolours tracks, clips, headers, sections and branches at once; reopened, each has the colour it had | |
+| TH11 | Import a DAWproject with coloured tracks and markers from another DAW; export one and open it there | Each colour comes in as the nearest of the eight; the exported tracks keep their colours in the other DAW | |
+| TH12 | Look at Settings' tick boxes, the welcome's radio list and a device's tick box (the Delay's), in dark, light and high contrast; hover one, Tab to one, and look at a disabled one | One edge everywhere, a chosen radio only by its dot; the edge brightens under the pointer and takes the focus colour with the keyboard; a disabled one is the same control, fainter | |
+| TH13 | On tracks of every colour, look at the record sign of an unarmed track and a muted track's ring, in the header, then in the mixer with the strip selected; switch an effect off and look at its power switch | Each off mark reads clearly on every colour and on the selected strip; the record sign and the muted ring are the same weight | |
+| TH14 | Open the Compressor, the Multiband and the EQ at the default dock and a narrow one; open the Drum Sampler with long pad names | No label overlaps another or is cut but the Compressor's Look-Ahead; the EQ shows 100, 1k and 10k; a long pad name wraps to two lines and ends in an ellipsis | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

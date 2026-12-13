@@ -60,7 +60,7 @@ Each palette entry (`ui::Palette`) is the VS Code colour named beside it, in 202
 
 Each 2026 theme `include`s `dark_modern.json` or `light_modern.json`, which VS Code loads first and the 2026 file's own keys then overwrite: a colour the 2026 file doesn't set comes from the Modern theme where that sets it, and only then from the registry's default (`colorThemeData.ts`). The settings' heading and modified line were read as the registry's defaults until 2026-11-19, which was wrong.
 
-Phazite's own colours (the loop, modulation, frost, a level brought up, a track's switches, the devices' families, the parts' colours) stay as they were: VS Code has nothing like them. Every pair still meets WCAG 2.2's contrast (`tests/DesignTokenTests.cpp`): text 4.5:1 on everything it is drawn on, controls' parts 3:1. For that, a button that needs attention is mixed with the warning colour 20 % now, not 35 % (`attentionTint`), and text that was in the accent (the top bar's "hearing", the lesson card's kind) is in the focus colour.
+Phazite's own colours (the loop, modulation, frost, a level brought up, a track's switches, the devices' families, the parts' colours) stay as they were: VS Code has nothing like them. The tracks' eight hues (the theme files' `track` group) are Okabe and Ito's palette (2008), not VS Code's. Every pair still meets WCAG 2.2's contrast (`tests/DesignTokenTests.cpp`): text 4.5:1 on everything it is drawn on, controls' parts 3:1. For that, a button that needs attention is mixed with the warning colour 20 % now, not 35 % (`attentionTint`), and text that was in the accent (the top bar's "hearing", the lesson card's kind) is in the focus colour.
 
 ## Layout
 

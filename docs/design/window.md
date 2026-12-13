@@ -47,7 +47,8 @@ arranged, and the look they share.
 | The window opens where it was closed | Built | Only on a screen that still exists |
 | Layouts: Beat, Mix, Full | Built | |
 | Layouts of the user's own | Planned | No roadmap step |
-| Dark, light and high-contrast themes, Follow System | Built | |
+| Dark, light and high-contrast modes, Follow System | Built | |
+| Three looks on one structure: Classic, Porcelain, Slate | Started | The look is a setting apart from the mode, and every surface is drawn by its material; Porcelain and Slate draw as Classic until their steps |
 | Frosted popups | Built | Solid in the high-contrast theme and where the system reduces transparency |
 | Interface size, 75 % to 200 % | Built | |
 | Inter with fixed-width digits | Built | |
@@ -390,7 +391,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   do not jitter as they change. Three weights (regular, medium, semibold) and four sizes, each a step a reader tells
   from the next (2026-12-12): small 12 (labels, page tabs, badges), body 14 (text, view tabs, buttons that fit it),
   title 17 (view titles, the display) and heading 24 (a settings group); every other size in the tokens is one of
-  these, so that a size says what kind of text it is. If the font files are missing, Phazite uses the system font.
+  these, so that a size says what kind of text it is. A text sized by its box takes the largest of the four that fits
+  and never goes under small, cut with an ellipsis rather than shrunk; a graph's labels are placed so that none meets
+  another or leaves the graph, and one that doesn't fit is left out (the EQ's decades and gains go first). The Tuner's
+  note is a display of its own, 72 px. If the font files are missing, Phazite uses the system font.
 - **Phazite's voice: Newsreader,** a serif (SIL Open Font License 1.1, its Medium at 16 pt optical size, shipped beside
   Inter), only where Phazite speaks to you rather than shows a control: the empty song's title in the playlist. One
   face for controls and one for speech keeps the two apart without a box or a colour; where its file is missing, the
@@ -398,10 +402,27 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - **Colour:** every colour is a named token read from the theme, never a literal in a component. The tokens are data,
   in the Design Tokens Community Group's format (`resources/design/`), made into C++ as Phazite builds; a designer
   changes them and sees each theme's colours at once in the gallery, `PhaziteGallery`
-  ([../designer-guide.md](../designer-guide.md)). There are three themes, dark, light and high-contrast, and **Theme:
-  Follow System** takes the dark or the light one as the operating system is set and changes with it. Tracks take
-  their colours from an eight-colour palette that colour-blind users can tell apart. A track's header and every clip
-  on it are in its colour; the header is tinted enough that the eight stay apart there too.
+  ([../designer-guide.md](../designer-guide.md)). The **look** (Classic, Porcelain, Slate) and the **mode** (dark,
+  light, high contrast) are two settings, in the settings' Appearance group and the gear's menu; each pair has a theme
+  file of its own, but high contrast, which always draws the Classic way (its look's choices grey, and the chosen look
+  comes back when it goes). **Mode: Follow System** takes dark or light as the operating system is set and changes
+  with it. A track's, a section's and a version branch's colour is one of eight keys (orange, sky blue, bluish green,
+  yellow, blue, vermilion, reddish purple, grey), saved by its word; each look draws a key in a hue of its own, from
+  its theme file's `track` group, Classic's being Okabe and Ito's palette, which colour-blind users can tell apart.
+  Colours from outside (a DAWproject) take the nearest key, measured in OKLab, and an export writes Classic's. A
+  track's header and every clip on it are in its colour; the header is tinted enough that the eight stay apart there
+  too.
+- **Materials:** every surface asks one function for its material (`src/ui/theme/Materials.h`): the plate a panel
+  stands on, a key, what is lit and the ink on it, a field, a lamp, a slot and a knob's body. A look changes how a
+  material is drawn in that one place, never in a component, so that the three looks keep one structure. Every button
+  declares what a click on it does (act, toggle, pick, open, add: `ButtonRole.h`), so that a look can draw an opener
+  apart from a switch; a test walks the window for a button that declares nothing.
+- **Marks:** a tick box and a radio share one edge (1 px, `checkboxBorder`; the text colour under the pointer, the
+  focus colour with the keyboard's focus) and one fill; a chosen radio shows by its dot, a ticked box by its tick, and a
+  disabled one is the whole control at half its alpha. A lamp's mark while off (the arm's record sign, a muted track's
+  ring, a device's power switch) is 1 px in the ink of what it sits on, at 70 %: the header's ink on a track's header,
+  else the text colour, so that it reads at least 3:1 on every track colour and on a selected strip, where a fixed grey
+  read 1.7:1.
 - **Words:** the text the window shows goes in the strings table (`resources/strings/`, in i18next's JSON format; moved
   area by area, as the status above says), one file an area, made into C++ as Phazite builds, so that a writer changes a
   text in one place and a sentence stays whole for a translator. Only English is written; the table is built so that
@@ -496,9 +517,13 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - The dark and light themes copy VS Code's values under its MIT notice; its name, icons and Segoe UI are not taken.
   Its tabs and its toggled options are no longer copied where they said less than Phazite's rule of tabs, choices and
   knobs (2026-12-12): a tab joined to its view on a box of its own and a button chosen in a row looked alike.
-- Three looks are planned on this one structure (the owner, 2026-12-12): Classic, today's colours, corners and
-  outlines; Porcelain; and Slate. The structure (what is a tab, a choice, a knob's lanes, the four text sizes, one
-  display) is shared, and a look changes only materials: colours, corners, edges and light.
+- Three looks on this one structure (the owner, 2026-12-12): Classic, today's colours, corners and outlines;
+  Porcelain; and Slate. The structure (what is a tab, a choice, a knob's lanes, the four text sizes, one display) is
+  shared, and a look changes only materials: colours, corners, edges and light. The look and the mode are two
+  settings, so that each look has its dark and its light; high contrast is Classic's alone, as the most contrast is
+  one drawing, not a style.
+- A track's colour is saved as one of eight keys, not as a colour: a user picks one of eight, and each look owns its
+  hues, so a song opened in another look keeps which colour each track is.
 - Popups open inside the main window, so that they can blur what is behind them.
 
 ## Not built
@@ -525,7 +550,9 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - `src/ui/mixer/Inspector.h`.
 - `src/ui/components/ToolRow.h`, `PowerSwitch.h`, `ScrollBarFade.h`.
 - `resources/design/*.tokens.json` (the tokens), `cmake/DesignTokens.cmake` (made into C++), `src/ui/theme/DesignTokens.h`,
-  `ThemeFile.h`, `LookAndFeel.h`, `Popups.h`, `Icons.h`; `src/gallery/` (the gallery); `resources/logo/phazite.svg`;
+  `ThemeFile.h`, `LookAndFeel.h`, `Materials.h` (the materials), `ButtonRole.h` (a button's role and intent), `TrackHue.h`
+  (a track colour's hue in a look), `Popups.h`, `Icons.h`; `src/model/arrangement/TrackColours.h` (the eight keys);
+  `src/gallery/` (the gallery); `resources/logo/phazite.svg`;
   `src/model/engine/StartupSound.h`.
 - `resources/strings/en/*.json` (the strings table), `cmake/Strings.cmake` (made into C++), `src/text/Text.h`.
 - `src/services/Settings.h`: the keys that keep the theme, the panels' layout and the views' places.
