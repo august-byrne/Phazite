@@ -43,8 +43,8 @@ void TopBar::JoinedButton::buttonStateChanged()
         partner->repaint();
 }
 
-TopBar::DisplayField::DisplayField (const juce::String& title, double minimum, double maximum, double step, double defaultValue)
-    : NumberField (title, minimum, maximum, step, defaultValue)
+TopBar::DisplayField::DisplayField (const juce::String& title, double minimum, double maximum, double stepToUse, double defaultValue)
+    : NumberField (title, minimum, maximum, stepToUse, defaultValue)
 {
     // Its text box made again, now that it is a part of the display: NumberField's constructor made it before it was one.
     sendLookAndFeelChange();

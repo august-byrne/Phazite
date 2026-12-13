@@ -90,7 +90,7 @@ private:
     struct DisplayField : public NumberField,
                           public DisplayPart
     {
-        DisplayField (const juce::String& title, double minimum, double maximum, double step, double defaultValue);
+        DisplayField (const juce::String& title, double minimum, double maximum, double stepToUse, double defaultValue);
     };
 
     struct DisplayButton : public juce::TextButton,
