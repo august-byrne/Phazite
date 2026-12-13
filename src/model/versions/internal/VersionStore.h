@@ -23,9 +23,10 @@
 #include "PieceStore.h"
 #include "SongMerge.h"
 #include "SongPieces.h"
+#include "model/arrangement/TrackColours.h"
 #include "model/base/internal/ElementView.h"
 
-#include <juce_graphics/juce_graphics.h>
+#include <juce_core/juce_core.h>
 
 #include <vector>
 
@@ -59,9 +60,9 @@ struct VersionRecord
 struct BranchRecord
 {
     juce::String id, name;
-    juce::Colour colour;
-    juce::String head;       // its last version on that computer, or none before its first
-    juce::String computer;   // whose record it is
+    TrackColourKey colour {}; // a palette colour (the window draws its look's hue)
+    juce::String head;        // its last version on that computer, or none before its first
+    juce::String computer;    // whose record it is
     juce::int64 changed = 0; // when its name or color were last set, or it was deleted (milliseconds since 1970): the newest computer's win
     bool deleted = false;    // Delete Branch, on that computer (Schema.h: branchDeleted)
 

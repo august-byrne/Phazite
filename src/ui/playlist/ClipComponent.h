@@ -36,9 +36,10 @@ public:
     // or nullptr.
     void showWaveform (ClipWaveform*);
 
-    // Shows it in its track's color, whether it is selected, frosted if its track is frozen, and faint, as a muted clip is, while
-    // its track isn't heard (muted, or kept quiet by other tracks' solos).
-    void showLook (juce::Colour, bool isSelected, bool isFrozen = false, bool trackSilent = false);
+    // Shows it in its track's colour (drawn in the look's hue; unknownTrackColour's grey for nothing), whether it is selected,
+    // frosted if its track is frozen, and faint, as a muted clip is, while its track isn't heard (muted, or kept quiet by other
+    // tracks' solos).
+    void showLook (std::optional<TrackColourKey>, bool isSelected, bool isFrozen = false, bool trackSilent = false);
 
     // While its render is being made (model/arrangement/AudioClipModel.h), how far it has come, from 0 to 1: its waveform
     // faint, as it is silent until then, and a bar along its bottom edge; nothing once it plays.
@@ -49,7 +50,7 @@ public:
     // of the render's progress: its waveform faint, as it is silent, and a bar along its bottom edge in the warning colour.
     void showRenderFailed (bool);
     bool hasRenderFailed() const noexcept { return renderFailed; }
-    juce::Colour getColour() const noexcept { return colour; }
+    juce::Colour getColour() const noexcept { return colour; } // its track colour's hue in its look
     bool isFrozen() const noexcept { return frozen; }
     bool isFaint() const noexcept { return info.muted || trackSilent; } // muted, or on a track that isn't heard
     juce::Colour getInk() const;                                        // what is drawn on it: its notes, its waveform
@@ -73,6 +74,7 @@ public:
     void showRecordingEnd (std::optional<float>);
 
     void paint (juce::Graphics&) override;
+    void lookAndFeelChanged() override; // its track colour in the new look's hue
 
     // How many times it has painted itself, rather than been drawn from its picture (for the speed gates).
     int countPaints() const noexcept { return paints; }
@@ -82,7 +84,8 @@ private:
     const ClipID id;
     ClipInfo info;
     std::vector<NoteShape> notes; // a MIDI clip's
-    juce::Colour colour;
+    std::optional<TrackColourKey> colourKey;
+    juce::Colour colour; // colourKey's hue, worked out as it is shown and again when the look changes
     bool selected = false, frozen = false, trackSilent = false, renderFailed = false;
     int recordingTake = 0;             // while it shows a recording: the take it is on, from 1
     std::optional<float> recordingEnd; // showRecordingEnd()

@@ -64,7 +64,7 @@ namespace
         if (track->isMaster())
         {
             row.name = words::names::master;
-            row.colour = getTrackColours().back().colour;
+            row.colour = TrackColourKey::gray;
             row.kind = TrackType::master;
             return row;
         }
@@ -153,7 +153,7 @@ std::vector<TrackRow> getPlaylistRows (const ProjectContext& context)
 
     const auto ids = getTrackIDs (*song);
     std::vector<TrackRow> returns;
-    std::vector<juce::Colour> folders; // the colors of the folders the row goes in, by depth: each folder comes before its tracks
+    std::vector<TrackColourKey> folders; // the colours of the folders the row goes in, by depth: each folder comes before its tracks
 
     for (size_t i = 0; i < ids.size(); ++i)
     {
@@ -274,7 +274,7 @@ void renameTrack (ProjectContext& context, TrackID id, const juce::String& name)
         renameTrack (*song, id, name);
 }
 
-void setTrackColours (ProjectContext& context, const std::vector<TrackID>& ids, juce::Colour colour)
+void setTrackColours (ProjectContext& context, const std::vector<TrackID>& ids, TrackColourKey colour)
 {
     if (auto* song = findSong (context))
         setTrackColours (*song, ids, colour);
@@ -739,7 +739,7 @@ void renameSection (ProjectContext& context, SectionID id, const juce::String& n
         renameSection (*song, id, name);
 }
 
-void setSectionColour (ProjectContext& context, SectionID id, juce::Colour colour)
+void setSectionColour (ProjectContext& context, SectionID id, TrackColourKey colour)
 {
     if (auto* song = findSong (context))
         setSectionColour (*song, id, colour);

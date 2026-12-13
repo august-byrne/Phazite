@@ -249,8 +249,9 @@ TEST_CASE ("A DAWproject's markers are the song's sections, by their starts, eac
 
     {
         const phazite::UndoStep step (model, "Sections");
-        phazite::insertSection (model, phazite::BeatPosition::fromBeats (28.0),
-                                { .name = "Outro", .length = phazite::BeatDuration::fromBeats (4.0), .colour = juce::Colour (0xff112233) });
+        phazite::insertSection (
+            model, phazite::BeatPosition::fromBeats (28.0),
+            { .name = "Outro", .length = phazite::BeatDuration::fromBeats (4.0), .colour = phazite::TrackColourKey::reddishPurple });
         phazite::insertSection (model, phazite::BeatPosition::fromBeats (12.0),
                                 { .name = "Drop", .length = phazite::BeatDuration::fromBeats (16.0), .role = "drop" });
     }
@@ -264,7 +265,7 @@ TEST_CASE ("A DAWproject's markers are the song's sections, by their starts, eac
         written.add (marker->getStringAttribute ("time") + " " + marker->getStringAttribute ("name") + " "
                      + marker->getStringAttribute ("color", "none"));
 
-    CHECK (written.joinIntoString (", ") == "0 Intro none, 12 Drop none, 28 Outro #112233");
+    CHECK (written.joinIntoString (", ") == "0 Intro none, 12 Drop none, 28 Outro #cc79a7");
 }
 
 namespace
@@ -1871,6 +1872,53 @@ TEST_CASE ("A DAWproject shaped as Bitwig Studio writes one: notes, an audio cli
     // What it left out, by track: the instrument, and the group's own channel.
     CHECK (said.joinIntoString ("\n").contains ("Bass: its devices (Surge XT)"));
     CHECK (said.joinIntoString ("\n").contains ("Drums"));
+}
+
+TEST_CASE ("A DAWproject's colours open as the palette's nearest keys, and its export writes each key's exchange colour")
+{
+    Song song;
+    auto& model = *phazite::findSong (song.s.context);
+
+    {
+        const phazite::UndoStep step (model, "Colours");
+        phazite::setTrackColour (model, song.bass, phazite::TrackColourKey::bluishGreen);
+        phazite::insertSection (
+            model, phazite::BeatPosition::fromBeats (12.0),
+            { .name = "Hook", .length = phazite::BeatDuration::fromBeats (4.0), .colour = phazite::TrackColourKey::yellow });
+    }
+
+    // Written: each key as its exchange colour (Classic's hue, Okabe and Ito's value).
+    auto content = song.describe();
+    content.bounces.clear(); // what another DAW would play of Lead, not rendered here
+    auto* bass = const_cast<juce::XmlElement*> (find (*content.project, "Track", "id", id ("t", song.bass)));
+    REQUIRE (bass != nullptr);
+    CHECK (bass->getStringAttribute ("color") == "#009e73");
+    auto* hook = const_cast<juce::XmlElement*> (find (*content.project, "Marker", "name", "Hook"));
+    REQUIRE (hook != nullptr);
+    CHECK (hook->getStringAttribute ("color") == "#f0e442");
+
+    // Read: a colour another DAW wrote, off the palette, as the key nearest to it, a track's and a marker's alike.
+    bass->setAttribute ("color", "#ff1a1a");
+    hook->setAttribute ("color", "#5ab0f0");
+    TemporaryFolder folder;
+    const auto file = folder.folder.getChildFile ("Colours.dawproject");
+    REQUIRE (phazite::writeDawProject (content, {}, file).wasOk());
+    const auto read = phazite::readDawProject (file);
+    REQUIRE (read.project != nullptr);
+    TestSong into;
+    phazite::takeDawProject (*phazite::findSong (into.context), read);
+    const auto& imported = *phazite::findSong (into.context);
+    phazite::test::checkSong (imported);
+
+    const auto bassTrack = findTrack (imported, "Bass");
+    REQUIRE (bassTrack.isValid());
+    const auto bassValue = phazite::findTrack (imported, bassTrack);
+    REQUIRE (bassValue);
+    CHECK (bassValue->colour == std::optional (phazite::TrackColourKey::vermilion));
+    const auto sections = phazite::getSections (imported);
+    const auto found = std::find_if (sections.begin(), sections.end(), [] (const auto& section) { return section.name == "Hook"; });
+    REQUIRE (found != sections.end());
+    CHECK (found->colour == phazite::TrackColourKey::skyBlue);
 }
 
 TEST_CASE ("A DAWproject shaped as Studio One writes one: one copy of a recording three clips play, and what it left out")

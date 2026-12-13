@@ -265,14 +265,15 @@ std::vector<TrackPad> getPadTracks (const Song&);
 void setTrackMuted (Song&, TrackID, bool, bool inHistory = false);
 void setTrackSoloed (Song&, TrackID, bool);
 
-// A track's name and color, in the caller's undo step (renameTrack() and setTrackColours() are steps of their own).
+// A track's name and color, in the caller's undo step (renameTrack() and setTrackColours() are steps of their own); no colour
+// for its row's in the palette (TrackValue::colour), as a preset of a track without one of its own loads.
 void setTrackName (Song&, TrackID, const juce::String&);
-void setTrackColour (Song&, TrackID, juce::Colour);
+void setTrackColour (Song&, TrackID, std::optional<TrackColourKey>);
 
-// A track's color: its own, or else the palette's color for its row, so every track has one. And the same of a track's
-// own color as its value holds it (TrackValue::colour), for a reader that holds the value.
-juce::Colour getTrackColour (const Song&, TrackID, int row);
-juce::Colour getTrackColour (std::optional<juce::uint32> own, int row);
+// A track's colour: its own, or else the palette's for its row (getTrackColourInTurn()), so every track has one. And the
+// same of a track's own colour as its value holds it (TrackValue::colour), for a reader that holds the value.
+TrackColourKey getTrackColour (const Song&, TrackID, int row);
+TrackColourKey getTrackColour (std::optional<TrackColourKey> own, int row);
 
 // A track's view (base/internal/TracksOutside.h: its height, collapsed, pinned, drum mode and drum rows, lanes), the master's
 // by its ID, as the song's view holds it (SongValues.h: tracksOutside): one lookup and a look in a map; an empty view for an
@@ -428,7 +429,7 @@ void renameTrack (Song&, TrackID, const juce::String& name);
 TrackID addTrackAtEnd (Song&, bool folder, Selection*);
 
 // Gives tracks a color, as one undo step ("Change Track Color", or "Colors" for several).
-void setTrackColours (Song&, const std::vector<TrackID>&, juce::Colour);
+void setTrackColours (Song&, const std::vector<TrackID>&, TrackColourKey);
 
 // Moves tracks, in their order, to right after another (none: to the start), as one undo step ("Move Track(s)").
 void moveTracksAfter (Song&, const std::vector<TrackID>& moving, TrackID previous);

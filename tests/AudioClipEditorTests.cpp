@@ -123,7 +123,7 @@ TEST_CASE ("The audio clip editor paints its clip in its track's colour as the s
     };
 
     const auto before = paint();
-    phazite::setTrackColours (screen.context, { screen.b }, juce::Colour (0xff20c060));
+    phazite::setTrackColours (screen.context, { screen.b }, phazite::TrackColourKey::bluishGreen);
     phazite::test::dispatchPendingMessages();
     CHECK (differing (before, paint()) > 0);
     phazite::undo (*screen.song);

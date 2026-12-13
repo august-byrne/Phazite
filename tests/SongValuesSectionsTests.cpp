@@ -210,7 +210,7 @@ TEST_CASE ("Song values' sections: each edit through the model tells the section
     check ("Add Section", [&] { bridge = phazite::appendSection (w.song, nullptr); }, [&] { return idsOf ({ bridge }); }, 1, 1);
     check ("Rename Section", [&] { phazite::renameSection (w.song, verse, "Intro"); }, [&] { return idsOf ({ verse }); });
     check (
-        "Change Section Color", [&] { phazite::setSectionColour (w.song, chorus, juce::Colours::orange); },
+        "Change Section Color", [&] { phazite::setSectionColour (w.song, chorus, phazite::TrackColourKey::orange); },
         [&] { return idsOf ({ chorus }); });
     check ("Resize Section", [&] { phazite::resizeSection (w.song, bridge, lasting (12.0), false); }, [&] { return idsOf ({ bridge }); });
 
@@ -357,7 +357,7 @@ TEST_CASE ("Song values' sections: the SECTIONS its first section makes goes wit
     edit ("Add Section", [&] { bridge = phazite::appendSection (song, nullptr); });
     edit ("Rename Section", [&] { phazite::renameSection (song, chorus, "  Hook  "); });
     CHECK (phazite::getSection (song, chorus)->name == "Hook");
-    edit ("Change Section Color", [&] { phazite::setSectionColour (song, chorus, juce::Colours::red); });
+    edit ("Change Section Color", [&] { phazite::setSectionColour (song, chorus, phazite::TrackColourKey::vermilion); });
     edit ("Resize Section", [&] { phazite::resizeSection (song, verse, lasting (24.0), false); });
     edit ("Resize Section", [&] { phazite::resizeSection (song, verse, lasting (40.0), false); }); // up to the next at most
     CHECK (phazite::getSection (song, verse)->range.getEnd() == phazite::getSection (song, chorus)->range.getStart());

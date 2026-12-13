@@ -183,7 +183,7 @@ TEST_CASE ("A strip shows itself again only where what it shows changed: another
 
     // Another track's edits that show nothing on it.
     CHECK_FALSE (showsOnFirst ([&] { phazite::setTrackName (song, tracks[1], "Bass"); }));
-    CHECK_FALSE (showsOnFirst ([&] { phazite::setTrackColour (song, tracks[1], juce::Colours::orange); }));
+    CHECK_FALSE (showsOnFirst ([&] { phazite::setTrackColour (song, tracks[1], phazite::TrackColourKey::orange); }));
     CHECK_FALSE (showsOnFirst ([&] { phazite::setTrackMuted (song, tracks[1], true); }));
     CHECK_FALSE (showsOnFirst ([&] { phazite::test::addOwnDevice (song, tracks[1], phazite::devices::Reverb::typeID); }));
 
@@ -197,7 +197,7 @@ TEST_CASE ("A strip shows itself again only where what it shows changed: another
     CHECK (out->getButtonText().contains ("Drums"));
     CHECK (showsOnFirst ([&] { phazite::setTrackName (song, tracks[2], "Kick"); }));
     CHECK (anyTooltipContains (strip, "Listens to Kick"));
-    CHECK (showsOnFirst ([&] { phazite::setTrackColour (song, tracks[2], juce::Colours::purple); }));
+    CHECK (showsOnFirst ([&] { phazite::setTrackColour (song, tracks[2], phazite::TrackColourKey::reddishPurple); }));
 
     // A track that sends to the return renamed: the return's "from".
     CHECK (showsAgain ([&] { phazite::setTrackName (song, tracks[1], "Pad"); }, returnStrip));
@@ -205,7 +205,7 @@ TEST_CASE ("A strip shows itself again only where what it shows changed: another
 
     // Its own: shown.
     CHECK (showsOnFirst ([&] { phazite::setTrackName (song, tracks[0], "Lead"); }));
-    CHECK (showsOnFirst ([&] { phazite::setTrackColour (song, tracks[0], juce::Colours::green); }));
+    CHECK (showsOnFirst ([&] { phazite::setTrackColour (song, tracks[0], phazite::TrackColourKey::bluishGreen); }));
     CHECK (showsOnFirst ([&] { phazite::setTrackMuted (song, tracks[0], true); }));
     CHECK (showsOnFirst ([&] { phazite::setTrackSoloed (song, tracks[0], true); }));
     CHECK (showsOnFirst ([&] { phazite::test::addOwnDevice (song, tracks[0], phazite::devices::Reverb::typeID); }));

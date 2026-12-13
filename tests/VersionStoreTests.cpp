@@ -118,7 +118,7 @@ juce::File getVersionsFolder (const TemporaryFolder& temporary)
 const juce::String thisComputer = phazite::getThisComputer();
 
 // A branch as this computer's record of it.
-phazite::BranchRecord makeBranch (const juce::String& name, juce::Colour colour, const juce::String& head)
+phazite::BranchRecord makeBranch (const juce::String& name, phazite::TrackColourKey colour, const juce::String& head)
 {
     phazite::BranchRecord branch;
     branch.id = juce::Uuid().toString();
@@ -420,8 +420,8 @@ TEST_CASE ("The branches and the current one are kept, each computer's record of
     CHECK (store.readBranches().empty());
     CHECK (store.readCurrentBranch().isEmpty());
 
-    const auto main = makeBranch ("Main", juce::Colour (0xff56b4e9), "abc");
-    auto idea = makeBranch ("Idea 2", juce::Colour (0xff009e73), "def");
+    const auto main = makeBranch ("Main", phazite::TrackColourKey::skyBlue, "abc");
+    auto idea = makeBranch ("Idea 2", phazite::TrackColourKey::bluishGreen, "def");
     idea.working = "123";
     REQUIRE (store.writeBranch (main));
     REQUIRE (store.writeBranch (idea));
@@ -487,7 +487,7 @@ TEST_CASE (
 
     const auto record = [] (const char* computer, const char* head, juce::int64 changed, const char* name)
     {
-        auto branch = makeBranch (name, juce::Colours::red, head);
+        auto branch = makeBranch (name, phazite::TrackColourKey::vermilion, head);
         branch.id = "branch";
         branch.computer = computer;
         branch.changed = changed;
@@ -528,7 +528,7 @@ TEST_CASE ("A branch's name is kept as typed, spaces and all, in its record's fi
 {
     TemporaryFolder temporary;
     phazite::VersionStore store (getVersionsFolder (temporary), thisComputer);
-    auto branch = makeBranch ("Half time  feel / take 2", juce::Colours::red, "a");
+    auto branch = makeBranch ("Half time  feel / take 2", phazite::TrackColourKey::vermilion, "a");
     REQUIRE (store.writeBranch (branch));
 
     const auto read = store.readBranches();
@@ -546,8 +546,8 @@ TEST_CASE ("A branch's name read from a record anyone may have written is made a
     version.id = "a";
     versions.emplace (version.id, version);
 
-    auto broken = makeBranch ("Verse\nidea\t2" + juce::String::repeatedString ("x", 200), juce::Colours::red, "a");
-    auto empty = makeBranch (juce::String::charToString (0x200b) + "  ", juce::Colours::blue, "a");
+    auto broken = makeBranch ("Verse\nidea\t2" + juce::String::repeatedString ("x", 200), phazite::TrackColourKey::vermilion, "a");
+    auto empty = makeBranch (juce::String::charToString (0x200b) + "  ", phazite::TrackColourKey::blue, "a");
     const auto joined = phazite::joinBranchRecords ({ broken, empty }, versions, thisComputer);
     REQUIRE (joined.size() == 2);
 
@@ -819,7 +819,7 @@ TEST_CASE ("A branch's file keeps what this build doesn't know when the branch i
 {
     TemporaryFolder temporary;
     phazite::VersionStore store (getVersionsFolder (temporary), thisComputer);
-    const auto main = makeBranch ("main", juce::Colour (0xff56b4e9), "abc");
+    const auto main = makeBranch ("main", phazite::TrackColourKey::skyBlue, "abc");
     REQUIRE (store.writeBranch (main));
 
     // A field a later Phazite added to the file.
@@ -841,6 +841,33 @@ TEST_CASE ("A branch's file keeps what this build doesn't know when the branch i
     REQUIRE (again != nullptr);
     CHECK (again->getStringAttribute ("name") == "trunk");
     CHECK (again->getStringAttribute ("laterField") == "kept");
+}
+
+TEST_CASE ("A branch's colour is kept as the palette's word; a word in another case reads as its key, and one of no colour as gray")
+{
+    TemporaryFolder temporary;
+    phazite::VersionStore store (getVersionsFolder (temporary), thisComputer);
+    const auto main = makeBranch ("main", phazite::TrackColourKey::skyBlue, "abc");
+    REQUIRE (store.writeBranch (main));
+
+    const auto file = getVersionsFolder (temporary).getChildFile ("branches").getChildFile (main.id).getChildFile (thisComputer + ".xml");
+    auto xml = juce::parseXML (file);
+    REQUIRE (xml != nullptr);
+    CHECK (xml->getStringAttribute ("colour") == "skyBlue");
+
+    // As another computer's Phazite, or a person, could write it (docs/versions-format.md).
+    const auto readAs = [&] (const juce::String& word)
+    {
+        xml->setAttribute ("colour", word);
+        REQUIRE (xml->writeTo (file));
+        const auto read = store.readBranches();
+        REQUIRE (read.size() == 1);
+        return read[0].colour;
+    };
+
+    CHECK (readAs ("VERMILION") == phazite::TrackColourKey::vermilion);
+    CHECK (readAs ("magenta") == phazite::TrackColourKey::gray);
+    CHECK (readAs ("") == phazite::TrackColourKey::gray);
 }
 
 TEST_CASE ("Where two lines parted is found by the graph, whatever the computers' clocks said")
@@ -904,8 +931,8 @@ TEST_CASE ("A history whose current branch is gone opens on the branch made firs
     const auto firstID = store.writeVersion (first, firstPieces), laterID = store.writeVersion (later, laterPieces);
 
     // Written in the other order, and named so that the folder lists the later one first.
-    auto laterBranch = makeBranch ("a-later", juce::Colours::red, laterID),
-         firstBranch = makeBranch ("b-first", juce::Colours::blue, firstID);
+    auto laterBranch = makeBranch ("a-later", phazite::TrackColourKey::vermilion, laterID),
+         firstBranch = makeBranch ("b-first", phazite::TrackColourKey::blue, firstID);
     laterBranch.id = "later";
     firstBranch.id = "first";
     REQUIRE (store.writeBranch (laterBranch));
@@ -1033,8 +1060,8 @@ TEST_CASE ("The store's records are read as a project file is: one damaged so is
     TemporaryFolder temporary;
     const auto versions = getVersionsFolder (temporary);
     phazite::VersionStore store (versions, thisComputer);
-    auto main = makeBranch ("Main", juce::Colour (0xff56b4e9), "abc");
-    auto idea = makeBranch ("Idea", juce::Colour (0xff009e73), "def");
+    auto main = makeBranch ("Main", phazite::TrackColourKey::skyBlue, "abc");
+    auto idea = makeBranch ("Idea", phazite::TrackColourKey::bluishGreen, "def");
     main.working = "111";
     idea.working = "222";
     REQUIRE (store.writeBranch (main));
@@ -1244,7 +1271,7 @@ TEST_CASE ("The store's records are written byte for byte as they were, whatever
         phazite::BranchRecord branch;
         branch.id = "idea-2";
         branch.name = awkwardText;
-        branch.colour = juce::Colour (0xff12abef);
+        branch.colour = phazite::TrackColourKey::skyBlue;
         branch.head = "c0ffee";
         branch.computer = thisComputer;
         branch.changed = past32Bits;
@@ -1256,14 +1283,14 @@ TEST_CASE ("The store's records are written byte for byte as they were, whatever
 
         phazite::BranchRecord plain; // no head, not deleted, an empty name
         plain.id = "main";
-        plain.colour = juce::Colours::blue;
+        plain.colour = phazite::TrackColourKey::blue;
         plain.computer = thisComputer;
         REQUIRE (store.writeBranch (plain));
 
         juce::ValueTree expected (versions::BRANCH);
         expected.setProperty (versions::branchID, branch.id, nullptr);
         expected.setProperty (versions::branchName, branch.name, nullptr);
-        expected.setProperty (versions::branchColour, branch.colour.toString(), nullptr);
+        expected.setProperty (versions::branchColour, juce::String ("skyBlue"), nullptr);
         expected.setProperty (versions::branchChanged, branch.changed, nullptr);
         expected.setProperty (versions::branchHead, branch.head, nullptr);
         expected.setProperty (versions::branchDeleted, true, nullptr);
@@ -1282,7 +1309,7 @@ TEST_CASE ("The store's records are written byte for byte as they were, whatever
         juce::ValueTree expectedPlain (versions::BRANCH);
         expectedPlain.setProperty (versions::branchID, plain.id, nullptr);
         expectedPlain.setProperty (versions::branchName, plain.name, nullptr);
-        expectedPlain.setProperty (versions::branchColour, plain.colour.toString(), nullptr);
+        expectedPlain.setProperty (versions::branchColour, juce::String ("blue"), nullptr);
         expectedPlain.setProperty (versions::branchChanged, plain.changed, nullptr);
         checkWrittenAsBefore (fileOf ("main"), expectedPlain);
 

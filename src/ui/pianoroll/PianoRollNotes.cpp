@@ -4,6 +4,7 @@
 #include "PianoRollParts.h"
 #include "model/chords/ChordModel.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-pianoroll.h>
 
@@ -39,7 +40,7 @@ namespace
 } // namespace
 
 //==============================================================================
-std::map<ClipID, juce::Colour> getNoteColours (const ProjectContext& context, const std::vector<NoteData>& notes)
+std::map<ClipID, TrackColourKey> getNoteColours (const ProjectContext& context, const std::vector<NoteData>& notes)
 {
     // Each clip's notes in its track's color, as in the playlist.
     std::vector<ClipID> ids;
@@ -48,7 +49,7 @@ std::map<ClipID, juce::Colour> getNoteColours (const ProjectContext& context, co
         if (std::find (ids.begin(), ids.end(), note.clip) == ids.end())
             ids.push_back (note.clip);
 
-    std::map<ClipID, juce::Colour> colours;
+    std::map<ClipID, TrackColourKey> colours;
 
     for (const auto& clip : getNoteClips (context, ids))
         colours[clip.id] = clip.colour;
@@ -267,9 +268,10 @@ void PianoRoll::NoteGrid::paint (juce::Graphics& g)
     {
         const auto left = timeline.beatToColumn (clip.range.getStart());
         const auto right = timeline.beatToColumn (clip.range.getEnd());
-        g.setColour (clip.colour.withAlpha (0.06f));
+        const auto hue = getTrackHue (clip.colour, *this);
+        g.setColour (hue.withAlpha (0.06f));
         g.fillRect (left, area.getY(), right - left, area.getHeight());
-        g.setColour (clip.colour.withAlpha (0.6f));
+        g.setColour (hue.withAlpha (0.6f));
         g.fillRect (left, area.getY(), 1, area.getHeight());
         g.fillRect (right - 1, area.getY(), 1, area.getHeight());
     }
@@ -284,10 +286,11 @@ void PianoRoll::NoteGrid::paint (juce::Graphics& g)
     const auto& drawn = getDrawnGhosts();
     const auto& ghosts = drawn.notes;
     const auto& ghostColours = drawn.colours;
-    const auto colourOf = [&ghostColours, &p] (ClipID clip)
+    const auto hues = getTrackHues (*this); // once a paint, not once a note
+    const auto colourOf = [&hues, &ghostColours, &p] (ClipID clip)
     {
         const auto found = ghostColours.find (clip);
-        return found != ghostColours.end() ? found->second : p.textMuted;
+        return found != ghostColours.end() ? hues[(size_t) found->second] : p.textMuted;
     };
 
     for (const auto& note : ghosts)
@@ -378,6 +381,7 @@ void PianoRoll::NoteGrid::paintNotes (juce::Graphics& g)
     const auto preview = roll.getPreview();
     const auto previewing = roll.transformOpen;
     const auto& [notes, colours, selected] = roll.getDrawnNotes();
+    const auto hues = getTrackHues (*this); // once a paint, not once a note
 
     for (const auto& note : notes)
     {
@@ -390,7 +394,7 @@ void PianoRoll::NoteGrid::paintNotes (juce::Graphics& g)
         // along its foot as long as its velocity's part of the most (drawn below).
         const auto isSelected = selected.contains (note.getRef());
         const auto found = colours.find (note.clip);
-        const auto colour = found != colours.end() ? found->second : p.textMuted;
+        const auto colour = found != colours.end() ? hues[(size_t) found->second] : p.textMuted;
         const auto loudness = (float) juce::jlimit (1, 127, note.velocity) / 127.0f;
         const auto shaded = colour.interpolatedWith (p.background, (1.0f - loudness) * quietPaleness);
         auto fill = isSelected ? shaded.brighter (0.35f) : shaded;
@@ -456,8 +460,8 @@ void PianoRoll::NoteGrid::paintNotes (juce::Graphics& g)
         if (bounds.getHeight() >= 11.0f && text.getWidth() >= 24.0f)
         {
             g.setColour (ink);
-            g.setFont (juce::FontOptions (std::min (TextSize::small, bounds.getHeight() - 2.0f)));
-            g.drawText (juce::MidiMessage::getMidiNoteName (note.pitch, true, true, 4), text, juce::Justification::centredLeft, false);
+            g.setFont (juce::FontOptions (TextSize::small)); // never smaller (LookAndFeel::getTextSizeFor()), cut short where long
+            g.drawText (juce::MidiMessage::getMidiNoteName (note.pitch, true, true, 4), text, juce::Justification::centredLeft, true);
         }
     }
 

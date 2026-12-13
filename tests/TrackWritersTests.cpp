@@ -223,7 +223,7 @@ TEST_CASE ("Track writers: the setters write nothing for what the song holds, re
 
     auto changed = held (song, second);
     changed.name = juce::String ("Changed");
-    changed.colour = 0xff112233u;
+    changed.colour = phazite::TrackColourKey::reddishPurple;
     changed.key = phazite::Key { 4, phazite::Scale::minor };
     changed.parent = folder;
     inStep (song, "Set", [&] { CHECK (phazite::setTrack (song, changed, 0)); })();
@@ -311,10 +311,10 @@ TEST_CASE ("Track writers: tracks and folders added, renamed, coloured and moved
     CHECK (lastStep (song) == juce::String ("Rename Track"));
     CHECK (held (song, added).name == juce::String ("Bass"));
 
-    undo.check ("Change Track Colors", [&] { phazite::setTrackColours (song, { first, added }, juce::Colour (0xff336699)); });
+    undo.check ("Change Track Colors", [&] { phazite::setTrackColours (song, { first, added }, phazite::TrackColourKey::blue); });
     CHECK (lastStep (song) == juce::String ("Change Track Colors"));
-    CHECK (held (song, first).colour == 0xff336699u);
-    CHECK (held (song, added).colour == 0xff336699u);
+    CHECK (held (song, first).colour == phazite::TrackColourKey::blue);
+    CHECK (held (song, added).colour == phazite::TrackColourKey::blue);
 
     undo.check ("Move Track", [&] { phazite::moveTracksAfter (song, { first }, added); });
     CHECK (lastStep (song) == juce::String ("Move Track"));
@@ -355,7 +355,7 @@ TEST_CASE ("Track writers: three tracks grouped into a folder and ungrouped, and
     TrackID folder;
     undo.check ("Group", inStep (song, "Group into Folder", [&] { folder = phazite::groupIntoFolder (song, { b, c, d }, &selection); }));
     CHECK (phazite::getTrackIDs (song) == std::vector { a, folder, b, c, d });
-    CHECK (held (song, folder).colour == phazite::getTrackColour (song, b, 1).getARGB());
+    CHECK (held (song, folder).colour == phazite::getTrackColour (song, b, 1));
     CHECK (held (song, folder).bus);
     CHECK (selection.isSelected (folder));
     undo.check ("Ungroup", inStep (song, "Ungroup Folder", [&] { phazite::ungroupFolders (song, { folder }); }));
@@ -482,7 +482,7 @@ TEST_CASE ("Track writers: a pad given its own track and brought back, a return 
     auto& song = *phazite::findSong (s.context);
     const auto drums = s.firstTrack;
     const auto sampler = s.setInstrument (drums, dev::DrumSampler::typeID);
-    inStep (song, "Colour", [&] { phazite::setTrackColour (song, drums, juce::Colour (0xff445566)); })();
+    inStep (song, "Colour", [&] { phazite::setTrackColour (song, drums, phazite::TrackColourKey::gray); })();
     phazite::test::UndoCheck undo (s.context);
 
     // A pad's own track: after the sampler's, named, in its colour, playing the pad.
@@ -493,7 +493,7 @@ TEST_CASE ("Track writers: a pad given its own track and brought back, a return 
         const auto value = held (song, pad);
         CHECK (value.padDevice == sampler);
         CHECK (value.pad == 36);
-        CHECK (value.colour == 0xff445566u);
+        CHECK (value.colour == phazite::TrackColourKey::gray);
         CHECK (value.getOwnName().isNotEmpty());
         CHECK (phazite::getTrackIDs (song) == std::vector { drums, pad });
     }
@@ -541,7 +541,7 @@ TEST_CASE ("Track writers: a pad given its own track and brought back, a return 
     undo.check ("Back", inStep (song, "Mixer", [&] { phazite::setChannelVolume (song, keyed, 0.00001f); }));
     CHECK (phazite::test::getTrackProperty (song, keyed, schema::channelVolume).isVoid()); // at its default: none
 
-    // A track without a colour of its own, its preset loaded: none written (its preset holds "0", which reads as none).
+    // A track without a colour of its own, its preset loaded: none written (its preset holds no colour, which loads as none).
     TrackID plain;
     inStep (song, "Plain", [&] { plain = phazite::insertPlainTrack (song, {}); })();
     REQUIRE (plain.isValid());

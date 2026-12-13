@@ -109,5 +109,25 @@
             "$description": "What changed" },
         "removed": { "$value": { "colorSpace": "srgb", "components": [0.6784, 0.0275, 0.0275], "hex": "#ad0707" }, "$extensions": { "phazite": { "vscode": ["gitDecoration.deletedResourceForeground"] } },
             "$description": "What was taken away" }
+    },
+    "track": {
+        "$type": "color",
+        "$description": "The eight colours a track, a section and a version branch take (phazite::TrackColourKey, by its word: the song saves the key, never the colour), in this look's hues. Classic's are Okabe and Ito's palette (2008), which colour-blind users tell apart, with grey for black so that it shows on dark backgrounds: the same in every mode, and the keys' exchange colours (model/arrangement/TrackColours.h), which tests/DesignTokenTests.cpp keeps equal.",
+        "orange": { "$value": { "colorSpace": "srgb", "components": [0.902, 0.6235, 0], "hex": "#e69f00" },
+            "$description": "Orange: a new song's first track" },
+        "skyBlue": { "$value": { "colorSpace": "srgb", "components": [0.3373, 0.7059, 0.9137], "hex": "#56b4e9" },
+            "$description": "Sky blue: synths, leads, pads and keys, by a file's name; a section of no known role" },
+        "bluishGreen": { "$value": { "colorSpace": "srgb", "components": [0, 0.6196, 0.451], "hex": "#009e73" },
+            "$description": "Bluish green: guitars, strings and brass, by a file's name; a solo" },
+        "yellow": { "$value": { "colorSpace": "srgb", "components": [0.9412, 0.8941, 0.2588], "hex": "#f0e442" },
+            "$description": "Yellow: effects and risers, by a file's name; a pre-chorus, a build-up" },
+        "blue": { "$value": { "colorSpace": "srgb", "components": [0, 0.4471, 0.698], "hex": "#0072b2" },
+            "$description": "Blue: bass, by a file's name; a verse" },
+        "vermilion": { "$value": { "colorSpace": "srgb", "components": [0.8353, 0.3686, 0], "hex": "#d55e00" },
+            "$description": "Vermilion: drums, by a file's name; a chorus, a hook, a drop" },
+        "reddishPurple": { "$value": { "colorSpace": "srgb", "components": [0.8, 0.4745, 0.6549], "hex": "#cc79a7" },
+            "$description": "Reddish purple: vocals, by a file's name; a bridge, a breakdown" },
+        "gray": { "$value": { "colorSpace": "srgb", "components": [0.6, 0.6, 0.6], "hex": "#999999" },
+            "$description": "Grey: the master's row; an intro, an outro" }
     }
 }

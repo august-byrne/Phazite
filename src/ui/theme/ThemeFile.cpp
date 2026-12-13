@@ -17,7 +17,7 @@ namespace mistakes = words::themeFile::mistakes;
 
 namespace
 {
-    const juce::StringArray groupNames { "palette", "family", "change" };
+    const juce::StringArray groupNames { "palette", "family", "change", "track" };
 
     // Where each line of a text starts (the index of its first character), read once, so that a token's line is found by a
     // binary search rather than by counting from the start for each.
@@ -194,6 +194,16 @@ namespace
                 colours.changes.emplace_back (token.kind, *colour);
             }
 
+            for (const auto& token : trackTokens)
+            {
+                const auto colour = resolve ("track." + juce::String (token.name)); // not user text: a token's path
+
+                if (! colour.has_value())
+                    return { std::nullopt, mistake };
+
+                colours.tracks.emplace_back (token.key, *colour);
+            }
+
             return { std::move (colours), std::nullopt };
         }
 
@@ -244,8 +254,11 @@ namespace
             else if (group == "family")
                 for (const auto& token : familyTokens)
                     names.add (token.name);
-            else
+            else if (group == "change")
                 for (const auto& token : changeTokens)
+                    names.add (token.name);
+            else
+                for (const auto& token : trackTokens)
                     names.add (token.name);
 
             return names;

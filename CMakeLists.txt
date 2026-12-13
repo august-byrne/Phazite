@@ -1391,6 +1391,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/Popups.h
     src/ui/theme/ThemeFile.cpp
     src/ui/theme/ThemeFile.h
+    src/ui/theme/TrackHue.cpp
+    src/ui/theme/TrackHue.h
     src/ui/timeline/EditorView.cpp
     src/ui/timeline/EditorView.h
     src/ui/timeline/FrameLog.cpp

@@ -6,6 +6,7 @@
 #include "ui/playlist/ClipWaveform.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 #include "ui/timeline/TimelineGesture.h"
 
 #include <algorithm>
@@ -318,7 +319,7 @@ struct AudioClipEditor::Waveform : public juce::Component
         }
 
         const auto& shown = *editor.info;
-        const auto colour = editor.trackColour.value_or (p.accent);
+        const auto colour = editor.trackColour.has_value() ? getTrackHue (*editor.trackColour, *this) : p.accent;
         const auto clipArea = getClipArea();
         const auto audioArea = getLocalBounds().reduced (0, Space::s);
 

@@ -7,8 +7,6 @@
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/Visits.h"
 
-#include <juce_graphics/juce_graphics.h>
-
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -84,39 +82,32 @@ namespace
         return roundToWhole<int> (readDescribed (held, property));
     }
 
-    // A colour's text as juce::Colour::fromString() reads it, none where that is transparent (getTrackColour()'s rule: a
-    // text that is no colour reads so).
-    std::optional<juce::uint32> readColourOf (const Held& held)
+    // A colour by its word (TrackColours.h: findTrackColourKey()), none for none and for a word that is none of the palette's
+    // (getTrackColour()'s rule: the track takes its row's).
+    std::optional<TrackColourKey> readColourOf (const Held& held)
     {
-        if (held.isNone())
-            return std::nullopt;
-
-        const auto colour = juce::Colour::fromString (held.text());
-        return colour.isTransparent() ? std::nullopt : std::optional<juce::uint32> (colour.getARGB());
+        return held.isNone() ? std::nullopt : findTrackColourKey (held.text());
     }
 
-    // Whether a colour's text is what juce::Colour::toString() writes of a colour (its ARGB in lowercase hexadecimal digits,
-    // without leading zeros), without a text made of it.
-    bool isColourAsWritten (const juce::var& there, juce::uint32 argb)
+    // A colour's word as the writer gives it (getTrackColourWord()), made once for each key: nothing allocated.
+    const juce::var& getColourWord (TrackColourKey key)
     {
-        if (! there.isString())
-            return false;
-
-        const auto text = there.toString();
-        std::uint64_t value = 0;
-        int digits = 0;
-
-        for (auto* c = text.toRawUTF8(); *c != 0; ++c, ++digits)
+        static const auto words = []
         {
-            const auto digit = *c >= '0' && *c <= '9' ? *c - '0' : *c >= 'a' && *c <= 'f' ? *c - 'a' + 10 : -1;
+            std::vector<juce::var> made;
 
-            if (digit < 0 || digits >= 8 || (digits == 0 && digit == 0 && c[1] != 0))
-                return false;
+            for (const auto& colour : getTrackColours())
+            {
+                if ((size_t) colour.key >= made.size())
+                    made.resize ((size_t) colour.key + 1);
 
-            value = value * 16 + (std::uint64_t) digit;
-        }
+                made[(size_t) colour.key] = colour.word;
+            }
 
-        return digits > 0 && value == argb;
+            return made;
+        }();
+
+        return words[std::min ((size_t) key, words.size() - 1)];
     }
 
     // A kind by its word (Schema.h: trackKind): a folder, a return, else a track.
@@ -333,8 +324,7 @@ namespace
     //==============================================================================
     // Each of an element's own properties as Phazite's writers write it (writeTrackElementTree(): which, and when), given to `each`
     // as its name and its value, in the writer's order: the one list of them, which the writer and the held rule
-    // (keepTrackAsHeld()) both go by. Nothing allocated (a text shares its own). A colour is given as its ARGB value, which
-    // the writer writes as its text (juce::Colour::toString()) and the rule compares with the text it holds.
+    // (keepTrackAsHeld()) both go by. Nothing allocated (a text shares its own). A colour is given as its word (getColourWord()).
     template <typename Each>
     void forEachWrittenProperty (const TrackValue& value, Each&& each)
     {
@@ -347,7 +337,7 @@ namespace
             each (schema::trackName.getName(), juce::var (*value.name));
 
         if (value.colour.has_value() && ! value.isMaster())
-            each (schema::trackColour.getName(), juce::var ((juce::int64) *value.colour));
+            each (schema::trackColour.getName(), getColourWord (*value.colour));
 
         if (value.bus && ! value.isMaster())
             each (schema::folderBus.getName(), juce::var (true));
@@ -415,25 +405,10 @@ namespace
                           &schema::trackOutput.getName() });
     }
 
-    // Whether an element's property holds what the writer writes of it (a colour by its ARGB value: forEachWrittenProperty()).
-    bool isAsWritten (const juce::var* there, const juce::Identifier& property, const juce::var& written)
+    // Whether an element's property holds what the writer writes of it (forEachWrittenProperty()).
+    bool isAsWritten (const juce::var* there, const juce::var& written)
     {
-        if (there == nullptr)
-            return false;
-
-        if (property == schema::trackColour.getName())
-            return isColourAsWritten (*there, (juce::uint32) (juce::int64) written);
-
-        return isSameValue (*there, written);
-    }
-
-    // What the writer writes into an element of a property (a colour as its text).
-    juce::var toWritten (const juce::Identifier& property, const juce::var& written)
-    {
-        if (property == schema::trackColour.getName())
-            return juce::Colour ((juce::uint32) (juce::int64) written).toString();
-
-        return written;
+        return there != nullptr && isSameValue (*there, written);
     }
 
     // Whether an element's own properties the value covers are those the writer writes of what it holds, and no other.
@@ -446,7 +421,7 @@ namespace
         forEachWrittenProperty (held,
                                 [&element, &written, &same] (const juce::Identifier& property, const juce::var& value)
                                 {
-                                    same = same && isAsWritten (element.getPropertyPointer (property), property, value);
+                                    same = same && isAsWritten (element.getPropertyPointer (property), value);
                                     ++written;
                                 });
 
@@ -474,9 +449,9 @@ namespace
                                 {
                                     written.push_back (property);
 
-                                    if (! isAsWritten (element.getPropertyPointer (property), property, value))
+                                    if (! isAsWritten (element.getPropertyPointer (property), value))
                                     {
-                                        element.setProperty (property, toWritten (property, value));
+                                        element.setProperty (property, value);
                                         changed = true;
                                     }
                                 });
@@ -1053,8 +1028,7 @@ std::optional<TrackValue> readHeldTrack (const View& element)
 template <ElementSink Sink>
 void writeTrackProperties (Sink& out, const TrackValue& value)
 {
-    forEachWrittenProperty (value, [&out] (const juce::Identifier& property, const juce::var& written)
-                            { out.set (property, toWritten (property, written)); });
+    forEachWrittenProperty (value, [&out] (const juce::Identifier& property, const juce::var& written) { out.set (property, written); });
 }
 
 ElementTree writeTrackElementTree (const TrackValue& value)

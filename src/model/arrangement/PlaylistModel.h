@@ -7,10 +7,11 @@
 #pragma once
 
 #include "PlaylistValues.h"
+#include "TrackColours.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 
-#include <juce_graphics/juce_graphics.h>
+#include <juce_core/juce_core.h>
 
 #include <functional>
 #include <optional>
@@ -35,15 +36,15 @@ struct TrackRow
 {
     TrackID id {};
     juce::String name {};
-    juce::Colour colour {}; // its own, or else its row's in the palette
+    TrackColourKey colour {}; // its own, or else its row's in the palette (TrackColours.h; the window draws its look's hue)
     TrackType kind = TrackType::track;
-    int depth = 0;                              // how many folders it is in
-    std::vector<juce::Colour> folderColours {}; // those folders' colors, the outermost first
-    bool pinned = false;                        // it stays in view while the others scroll
-    bool collapsed = false;                     // a thin row, a folder whose tracks are hidden, or the master with thin lanes
-    std::optional<int> savedHeight;             // as the project keeps it, in pixels (view state); the playlist keeps it in range
-    bool hasInstrument = false;                 // a double-click on it adds a MIDI clip
-    bool frozen = false;                        // it plays a file of its sound (model/mixer/FreezeModel.h): its clips look frosted
+    int depth = 0;                                // how many folders it is in
+    std::vector<TrackColourKey> folderColours {}; // those folders' colours, the outermost first
+    bool pinned = false;                          // it stays in view while the others scroll
+    bool collapsed = false;                       // a thin row, a folder whose tracks are hidden, or the master with thin lanes
+    std::optional<int> savedHeight;               // as the project keeps it, in pixels (view state); the playlist keeps it in range
+    bool hasInstrument = false;                   // a double-click on it adds a MIDI clip
+    bool frozen = false;                          // it plays a file of its sound (model/mixer/FreezeModel.h): its clips look frosted
 
     // Every field compared: two reads of a row that didn't change are equal, so a view that keeps the one it showed shows it
     // again only when it differs.
@@ -67,7 +68,7 @@ bool isInside (const ProjectContext&, TrackID track, TrackID folder);
 struct FolderClip
 {
     BeatRange range {};
-    juce::Colour colour {};
+    TrackColourKey colour {};
     int lane = 0; // its track's place among the folder's tracks that hold clips, from 0 at the top
     bool muted = false;
 };
@@ -91,7 +92,7 @@ bool isAnyRowExpanded (const ProjectContext&);
 // nothing moving where a folder would go into itself (canMoveTracksTo() tells); and a track or folder added after the
 // last, and selected.
 void renameTrack (ProjectContext&, TrackID, const juce::String& name);
-void setTrackColours (ProjectContext&, const std::vector<TrackID>&, juce::Colour);
+void setTrackColours (ProjectContext&, const std::vector<TrackID>&, TrackColourKey);
 bool canMoveTracksTo (const ProjectContext&, const std::vector<TrackID>& moving, TrackID target, TrackDrop);
 void moveTracksTo (ProjectContext&, const std::vector<TrackID>& moving, TrackID target, TrackDrop);
 TrackID addTrackAtEnd (ProjectContext&, bool folder);
@@ -265,9 +266,9 @@ struct SongSection
     SectionID id {};
     juce::String name {};
     BeatRange range {};
-    juce::Colour colour {}; // its own, or its role's
-    juce::String tip;       // a one-line suggestion of what to put in it, for the hint bar
-    float energy = 0.5f;    // how intense it is, from 0 to 1, as the inspector shows it
+    TrackColourKey colour {}; // its own, or its role's
+    juce::String tip;         // a one-line suggestion of what to put in it, for the hint bar
+    float energy = 0.5f;      // how intense it is, from 0 to 1, as the inspector shows it
 };
 
 std::vector<SongSection> getSongSections (const ProjectContext&);
@@ -277,7 +278,7 @@ std::optional<SongSection> getSongSection (const ProjectContext&, SectionID);
 // (an empty ID if there is no room); renamed (an empty name or the same one changes nothing); or given another color.
 SectionID addSectionAt (ProjectContext&, BeatPosition);
 void renameSection (ProjectContext&, SectionID, const juce::String& name);
-void setSectionColour (ProjectContext&, SectionID, juce::Colour);
+void setSectionColour (ProjectContext&, SectionID, TrackColourKey);
 
 // Edits of a section and everything in it, on every track. The destinations are section boundaries: the start of each
 // section and the end of the last, places in the song as it is before the edit. A copy is returned; with asAliases, its

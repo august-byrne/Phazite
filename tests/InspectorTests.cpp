@@ -874,7 +874,7 @@ TEST_CASE ("The inspector's track and section pages take another track or sectio
     // Tracks unlike each other: a name, a colour and a volume of its own, a send to the return, and a bus folder, which sends
     // nothing.
     phazite::renameTrack (screen.context, screen.track (0), "Bass");
-    phazite::setTrackColours (screen.context, { screen.track (0) }, juce::Colours::orange);
+    phazite::setTrackColours (screen.context, { screen.track (0) }, phazite::TrackColourKey::orange);
     phazite::getVolume (screen.context, screen.track (0)).setValue (0.3f);
     phazite::getSendLevelTo (screen.context, screen.track (0), reverb).setValue (0.5f);
     const auto bass = screen.track (0), keys = screen.track (1);

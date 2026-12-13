@@ -529,23 +529,23 @@ std::optional<ImportedFile> readForImport (const juce::File& file, const juce::F
     return read;
 }
 
-std::optional<juce::Colour> getColourForName (const juce::String& name)
+std::optional<TrackColourKey> getColourForName (const juce::String& name)
 {
     struct Family
     {
-        const char* colourName; // its key in getTrackColours()
+        TrackColourKey colour;
         juce::StringArray words;
     };
 
     // The first family with a word in the name wins, so the more specific words come first.
     static const Family families[] = {
-        { trackColourKeys::blue, { "bass", "808", "sub" } },
-        { trackColourKeys::vermilion,
+        { TrackColourKey::blue, { "bass", "808", "sub" } },
+        { TrackColourKey::vermilion,
           { "kick", "snare", "clap", "hihat", "hi-hat", "hat", "perc", "drum", "cymbal", "crash", "shaker", "conga", "bongo" } },
-        { trackColourKeys::reddishPurple, { "vocal", "vox", "voice", "choir", "acapella", "adlib" } },
-        { trackColourKeys::yellow, { "fx", "riser", "impact", "sweep", "noise", "uplifter", "downlifter", "whoosh" } },
-        { trackColourKeys::bluishGreen, { "guitar", "gtr", "string", "violin", "cello", "brass", "horn", "flute" } },
-        { trackColourKeys::skyBlue, { "synth", "lead", "pad", "chord", "keys", "piano", "pluck", "arp", "bell", "organ" } },
+        { TrackColourKey::reddishPurple, { "vocal", "vox", "voice", "choir", "acapella", "adlib" } },
+        { TrackColourKey::yellow, { "fx", "riser", "impact", "sweep", "noise", "uplifter", "downlifter", "whoosh" } },
+        { TrackColourKey::bluishGreen, { "guitar", "gtr", "string", "violin", "cello", "brass", "horn", "flute" } },
+        { TrackColourKey::skyBlue, { "synth", "lead", "pad", "chord", "keys", "piano", "pluck", "arp", "bell", "organ" } },
     };
 
     const auto lower = name.toLowerCase();
@@ -553,8 +553,7 @@ std::optional<juce::Colour> getColourForName (const juce::String& name)
     for (const auto& family : families)
         for (const auto& word : family.words)
             if (lower.contains (word))
-                if (const auto colour = findTrackColour (family.colourName))
-                    return colour;
+                return family.colour;
 
     return std::nullopt;
 }

@@ -15,6 +15,7 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
+#include "model/arrangement/TrackColours.h"
 
 #include <juce_graphics/juce_graphics.h>
 
@@ -22,6 +23,7 @@
 #include <cmath>
 #include <iterator>
 #include <optional>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -193,8 +195,8 @@ struct ThemeColourValues
     juce::uint32 dark = 0, light = 0, highContrast = 0, porcelainDark = 0, porcelainLight = 0, slateDark = 0, slateLight = 0;
 };
 
-// The theme files' colours, as the build makes them into tables (paletteTokens, familyTokens and changeTokens, below): each
-// with its name in its group of the files, what it colours here, its value in each theme and its description.
+// The theme files' colours, as the build makes them into tables (paletteTokens, familyTokens, changeTokens and trackTokens,
+// below): each with its name in its group of the files, what it colours here, its value in each theme and its description.
 struct PaletteToken
 {
     const char* name;
@@ -219,6 +221,15 @@ struct ChangeToken
     const char* description;
 };
 
+// A track colour's hue: its key's word is its name in the files' track group.
+struct TrackToken
+{
+    const char* name;
+    TrackColourKey key;
+    ThemeColourValues values;
+    const char* description;
+};
+
 // What forEachDesignToken() and forEachComputedToken() tell of a token beside its value: its name as C++ reads it
 // ("Space::xs", "partColours[2]"), its type in the files (color, dimension, number or duration), its unit (px, ms, s, or
 // none) and its description.
@@ -239,6 +250,8 @@ namespace phazite::ui
 {
 static_assert (std::size (paletteTokens) * sizeof (juce::Colour) == sizeof (Palette),
                "Every field of Palette has a colour of its name in each theme file's palette group, and only those");
+static_assert (std::size (trackTokens) == std::tuple_size_v<std::remove_cvref_t<decltype (getTrackColours())>>,
+               "Every track colour has a hue of its word in each theme file's track group, and only those");
 
 // The tokens worked out from others: these are code, not data.
 
@@ -295,17 +308,23 @@ std::optional<juce::Colour> getFamilyColour (DeviceFamily, ThemeName);
 // A kind of change's colour in a theme.
 juce::Colour getChangeColour (ChangeKind, ThemeName);
 
+// The hue a theme draws a track colour in (a track's, a section's, a version branch's): what every view draws for a palette's
+// key, never its exchange colour (model/arrangement/TrackColours.h). ui/theme/TrackHue.h has it by a component's theme.
+juce::Colour getTrackHue (TrackColourKey, ThemeName);
+
 // A theme's colours, as a theme file gives them (resources/design/<theme>.tokens.json; ui/theme/ThemeFile.h reads one): its
-// palette, and its device families' and its changes' colours.
+// palette, and its device families', its changes' and its track colours' colours.
 struct ThemeColours
 {
     Palette palette;
     std::vector<std::pair<DeviceFamily, juce::Colour>> families;
     std::vector<std::pair<ChangeKind, juce::Colour>> changes;
+    std::vector<std::pair<TrackColourKey, juce::Colour>> tracks;
 };
 
 // Puts a theme's colours in place of the ones Phazite was built with, or puts those back (nullopt): what getPalette(),
-// getFamilyColour() and getChangeColour() give for the theme from then on, which a LookAndFeel takes at its next setTheme().
+// getFamilyColour(), getChangeColour() and getTrackHue() give for the theme from then on, which a LookAndFeel takes at its next
+// setTheme().
 // For the gallery (src/gallery/), which shows a theme file's colours as it is saved; the app never reads a token file. On
 // the message thread.
 void replaceThemeColours (ThemeName, std::optional<ThemeColours>);

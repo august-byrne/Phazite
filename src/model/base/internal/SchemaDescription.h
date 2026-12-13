@@ -45,8 +45,7 @@ enum class ValueType
 // ID of another item, which it names (a send's return, a lane's device), as a number (std::int64_t) or written as text, its
 // decimal digits (juce::String: a lane's, a curve's, a modulation's and a MIDI link's device, "1042"), each read as readID()
 // reads an ID (Schema.h); words, one of a list of words; hexID, lowercase
-// hexadecimal digits, so many of them; colour, as juce::Colour::toString() writes it; numbers, numbers separated by
-// spaces.
+// hexadecimal digits, so many of them; numbers, numbers separated by spaces.
 enum class Form
 {
     plain,
@@ -55,7 +54,6 @@ enum class Form
     idName,
     words,
     hexID,
-    colour,
     numbers
 };
 

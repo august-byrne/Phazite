@@ -335,7 +335,7 @@ TEST_CASE ("Listening to a key, a dynamics history shows the sound's dips under 
     phazite::ui::LevelHistoryView history ("History", -60.0f, 24.0f);
     phazite::test::TestWindow window (history, 400, 160);
     const phazite::ui::LevelHistoryView::SongTime song {};
-    const juce::Colour keyColour (0xff20c060); // no red in it: red is how far it turned down
+    const auto keyColour = phazite::TrackColourKey::bluishGreen; // no red in it: red is how far it turned down
 
     for (int reading = 0; reading <= 80; ++reading)
     {

@@ -91,7 +91,7 @@ std::optional<SectionValue> readHeldSection (const View& element)
     section.energy = readHeldEnergy (element[schema::sectionEnergy]);
 
     if (const auto colour = element[schema::sectionColour]; ! colour.isNone())
-        section.colour = colour.text();
+        section.colour = findTrackColourKey (colour.text());
 
     return section;
 }
@@ -167,7 +167,7 @@ bool setSectionProperty (SectionValue& section, const juce::Identifier& property
     else if (property == schema::sectionEnergy)
         section.energy = juce::jlimit (0.0f, 1.0f, value.isVoid() ? 0.5f : (float) static_cast<double> (value));
     else if (property == schema::sectionColour)
-        section.colour = value.isVoid() ? std::nullopt : std::optional<juce::String> (value.toString());
+        section.colour = value.isVoid() ? std::nullopt : findTrackColourKey (value.toString());
     else
         return false;
 
@@ -192,7 +192,7 @@ void writeSection (Sink& out, const SectionValue& section)
     out.set (schema::sectionEnergy, section.energy); // a float, as the value holds it: its fewest digits
 
     if (section.colour.has_value())
-        out.set (schema::sectionColour, *section.colour);
+        out.set (schema::sectionColour, juce::String (getTrackColourWord (*section.colour)));
 
     out.end();
 }

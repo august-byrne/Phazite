@@ -6,6 +6,7 @@
 #include "model/transport/RecordingModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 #include "ui/timeline/TimelineGesture.h"
 
 #include <memory>
@@ -26,9 +27,9 @@ namespace
     constexpr int kindIconRoom = 180;   // a header narrower than this gives its folder's or return's icon's room to its name
     constexpr float inputAlpha = 0.75f; // what an armed track records is in the header's ink, a little muted
 
-    juce::Colour getHeaderTint (const juce::Component& component, juce::Colour colour, float tint)
+    juce::Colour getHeaderTint (const juce::Component& component, TrackColourKey colour, float tint)
     {
-        return getPalette (component).surface.interpolatedWith (colour, tint);
+        return getPalette (component).surface.interpolatedWith (getTrackHue (colour, component), tint);
     }
 } // namespace
 
@@ -48,12 +49,12 @@ void paintTrackStrips (juce::Graphics& g, const juce::Component& component, cons
     {
         g.setColour (getHeaderTint (component, colour, TrackTint::header));
         g.fillRect (x, 0, TrackStrip::indent, height);
-        g.setColour (colour);
+        g.setColour (getTrackHue (colour, component));
         g.fillRect (x, 0, TrackStrip::width, height);
         x += TrackStrip::indent;
     }
 
-    g.setColour (row.colour);
+    g.setColour (getTrackHue (row.colour, component));
     g.fillRect (x, 0, TrackStrip::width, height);
 }
 
@@ -249,7 +250,7 @@ void TrackHeader::updateColours()
     // The arm's sign and a muted track's light while off: in the ink too, muted, as they read on every track colour.
     muteSolo.setMarkInk (ink);
     arm.setMarkInk (ink);
-    peak.setFillColour (row.colour);
+    peak.setFillColour (getTrackHue (row.colour, *this));
     repaint();
 }
 

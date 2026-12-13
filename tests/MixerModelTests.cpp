@@ -185,7 +185,12 @@ TEST_CASE ("A channel, a device's slot and a send's knob read twice of an unchan
     using Channel = phazite::Channel;
     CHECK (differs (*channel, [] (Channel& c) { c.id = phazite::TrackID::fromRaw (c.id.getRaw() + 1); }));
     CHECK (differs (*channel, [] (Channel& c) { c.name = "Other"; }));
-    CHECK (differs (*channel, [] (Channel& c) { c.colour = c.colour == juce::Colours::red ? juce::Colours::blue : juce::Colours::red; }));
+    CHECK (differs (*channel,
+                    [] (Channel& c)
+                    {
+                        c.colour = c.colour == phazite::TrackColourKey::vermilion ? phazite::TrackColourKey::blue
+                                                                                  : phazite::TrackColourKey::vermilion;
+                    }));
     CHECK (differs (*channel, [] (Channel& c) { c.kind = phazite::ChannelKind::bus; }));
     CHECK (differs (*channel, [] (Channel& c) { c.hasEffects = ! c.hasEffects; }));
     CHECK (differs (*channel, [] (Channel& c) { c.needsInstrument = ! c.needsInstrument; }));
@@ -212,8 +217,12 @@ TEST_CASE ("A channel, a device's slot and a send's knob read twice of an unchan
     CHECK (differs (slot, [] (Slot& s) { s.hasSidechain = ! s.hasSidechain; }));
     CHECK (differs (slot, [] (Slot& s) { s.sidechain.track = {}; }));
     CHECK (differs (slot, [] (Slot& s) { s.sidechain.name = "Other"; }));
-    CHECK (differs (slot, [] (Slot& s)
-                    { s.sidechain.colour = s.sidechain.colour == juce::Colours::red ? juce::Colours::blue : juce::Colours::red; }));
+    CHECK (differs (slot,
+                    [] (Slot& s)
+                    {
+                        s.sidechain.colour = s.sidechain.colour == phazite::TrackColourKey::vermilion ? phazite::TrackColourKey::blue
+                                                                                                      : phazite::TrackColourKey::vermilion;
+                    }));
     CHECK (differs (slot, [] (Slot& s) { s.sidechain.whyNot = "A loop"; }));
 
     using Target = phazite::SendTarget;

@@ -5,6 +5,7 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 
@@ -281,7 +282,6 @@ void BranchPicker::addLostRows (const juce::String& typed)
         row.name =
             lost.numVersions > 0 || lost.lastName.isEmpty() ? lost.lastName : juce::String (words::rows::changesLeftOn (lost.branch));
         row.about = describeLost (lost, now);
-        row.branch.colour = getPalette (*this).textMuted;
 
         if (typed.isEmpty() || row.name.containsIgnoreCase (typed) || row.about.containsIgnoreCase (typed))
             rows.push_back (std::move (row));
@@ -547,7 +547,8 @@ void BranchPicker::paintListBoxItem (int index, juce::Graphics& g, int width, in
     auto& icon = row.kind == Row::Kind::newBranch                                  ? plusIcon
                  : row.kind == Row::Kind::rename || row.kind == Row::Kind::message ? nameIcon
                                                                                    : branchIcon;
-    icon.draw (g, iconArea (true), isBranch && ! selected ? row.branch.colour.withMultipliedAlpha (alpha) : textColour);
+    icon.draw (g, iconArea (true),
+               isBranch && ! selected ? getTrackHue (row.branch.colour, *this).withMultipliedAlpha (alpha) : textColour);
     area.removeFromLeft (Space::s);
 
     if (row.current)

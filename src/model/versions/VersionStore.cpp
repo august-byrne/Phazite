@@ -489,7 +489,7 @@ std::vector<BranchRecord> VersionStore::readBranches() const
             BranchRecord branch;
             branch.id = record[versions::branchID].text();
             branch.name = record[versions::branchName].text();
-            branch.colour = juce::Colour::fromString (record[versions::branchColour].text());
+            branch.colour = findTrackColourKey (record[versions::branchColour].text()).value_or (TrackColourKey::gray);
             branch.head = record[versions::branchHead].text();
             branch.changed = record[versions::branchChanged].text().getLargeIntValue();
             branch.deleted = readSwitch (record[versions::branchDeleted]);
@@ -519,7 +519,7 @@ bool VersionStore::writeBranch (const BranchRecord& branch)
     Record element { versions::BRANCH, {}, {} };
     element.set (versions::branchID, branch.id);
     element.set (versions::branchName, branch.name);
-    element.set (versions::branchColour, branch.colour.toString());
+    element.set (versions::branchColour, juce::String (getTrackColourWord (branch.colour)));
     element.set (versions::branchChanged, branch.changed);
 
     if (branch.head.isNotEmpty())

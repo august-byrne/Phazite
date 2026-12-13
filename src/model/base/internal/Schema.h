@@ -14,6 +14,7 @@
 // SongLoader.h: makeDocumentConsistent()), the consistency check (tests/SongCheck.h) and the rules below read the descriptions.
 #pragma once
 
+#include "model/arrangement/TrackColours.h"
 #include "model/base/Song.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Held.h"
@@ -220,8 +221,23 @@ inline const Property<juce::String> trackKind { "kind", on (TRACK), oneOf (track
 // On TRACK: its name; empty or none for a track's number, "Track 3", as it is counted among the tracks and returns.
 inline const Property<juce::String> trackName { "name", on (TRACK), Kind::song };
 
-// On TRACK: its color, as juce::Colour::toString() writes it; none for its row's in the palette (TrackColours.h).
-inline const Property<juce::String> trackColour { "colour", on (TRACK), Form::colour, Kind::song };
+// The palette's colours' words, as the song saves a track's and a section's colour (model/arrangement/TrackColours.h:
+// TrackColourKey, getTrackColourWord()): "orange", "skyBlue", "bluishGreen", "yellow", "blue", "vermilion", "reddishPurple"
+// or "gray". Made from the palette's own list, so that each word is written once, and apart from the descriptions, so that
+// each is declared on one line, as tests/GoldenProjectTests.cpp reads each name of this header.
+inline Words getTrackColourWords()
+{
+    Words words;
+
+    for (const auto& colour : getTrackColours())
+        words.list.push_back (colour.word);
+
+    return words;
+}
+
+// On TRACK: its colour, one of the palette's words (getTrackColourWords()), which each look of the window draws in a hue of
+// its own; none, or any other word, which goes as the song is read, for its row's in the palette.
+inline const Property<juce::String> trackColour { "colour", on (TRACK), getTrackColourWords(), Kind::song };
 
 // On TRACK. bool, default false: it is muted; and it is soloed. Neither is an undo step (as in many DAWs). song
 inline const Property<bool> trackMute { "mute", on (TRACK), byDefault (false), Kind::song };
@@ -803,7 +819,7 @@ namespace versions
     inline const juce::Identifier renumberedClip { "clip" }, renumberedFrom { "from" }, renumberedTo { "to" };
 
     // A branch as one computer last had it, in a file of its own that only that computer writes: its id (a juce::Uuid's 32
-    // hexadecimal digits), its name and its color (as juce::Colour::toString() writes it), when they were last set
+    // hexadecimal digits), its name and its colour (one of the palette's words: getTrackColourWords()), when they were last set
     // (changed, milliseconds since 1970: the newest computer's win), and its last version there (head; none before its
     // first). The computers' records together make the branch: where one's last version follows every other's, that is the
     // branch's; where not, the lines went their own ways, to be merged (model/versions/internal/VersionHistory.h). Deleted
@@ -929,9 +945,9 @@ inline const Property<juce::String> sectionTip { "tip", on (SECTION), Kind::song
 // On SECTION. float 0..1, default 0.5: how intense it is, as the inspector shows it. Always written, as every section has one.
 inline const Property<float> sectionEnergy { "energy", on (SECTION), within (0.0, 1.0), byDefault (0.5f), Kind::song };
 
-// On SECTION, if it was given a color of its own: the color, as juce::Colour::toString() writes it. Without it, its
-// role's.
-inline const Property<juce::String> sectionColour { "colour", on (SECTION), Form::colour, Kind::song };
+// On SECTION, if it was given a colour of its own: one of the palette's words (getTrackColourWords()). Without it, or with
+// any other word, which goes as the song is read, its role's.
+inline const Property<juce::String> sectionColour { "colour", on (SECTION), getTrackColourWords(), Kind::song };
 
 //==============================================================================
 // The chord lane (model/chords/ChordModel.h; docs/design.md, section 14): the song's chords, each a Roman numeral in the
@@ -1279,9 +1295,9 @@ inline bool isSoundFileProperty (const juce::Identifier& property)
 //   CHAIN: { "name", "volume": in decibels, "pan": -1 to 1, "mute", "solo", "crossover": in hertz (a band's),
 //            "lowKey", "highKey", "lowVelocity", "highVelocity" (an instrument container's), "devices": [ DEVICE, ... ] }
 //   MACRO: { "name", "value": 0 to 1, "modulates": [ TARGET, ... ] }
-//   TRACK: { "name", "colour": its ARGB in hex, "volume": in decibels, "pan": -1 to 1, "drumMode", "drumOrder",
-//            "drumHidden" (its drum rows' view state, as the project keeps them), "instrument": DEVICE or
-//            { "container": CONTAINER }, "effects": [ DEVICE or { "container": CONTAINER }, ... ],
+//   TRACK: { "name", "colour": a palette colour's word (none for its row's), "volume": in decibels, "pan": -1 to 1,
+//            "drumMode", "drumOrder", "drumHidden" (its drum rows' view state, as the project keeps them), "instrument":
+//            DEVICE or { "container": CONTAINER }, "effects": [ DEVICE or { "container": CONTAINER }, ... ],
 //            "modulators": [ MODULATOR, ... ], "macros": [ MACRO, ... ] }
 //   MODULATOR: { "type": one of modulatorTypeNames, "parameters": { parameter ID: value, ... },
 //                "steps": [ value, ... ] (a step sequencer's), "modulates": [ TARGET, ... ] }

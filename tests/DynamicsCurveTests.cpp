@@ -476,7 +476,7 @@ TEST_CASE ("A dynamics history draws a duck's release as a line, not as stairs, 
             CAPTURE (fine);
             CAPTURE (width);
             phazite::ui::LevelHistoryView history ("History", -60.0f, 24.0f);
-            history.setKey ("Kick", juce::Colours::magenta);
+            history.setKey ("Kick", phazite::TrackColourKey::reddishPurple);
             phazite::test::TestWindow window (history, width, 160);
             constexpr double tick = 1000.0 / 30.0;
             double last = 0.0;
@@ -542,5 +542,41 @@ TEST_CASE ("A dynamics history draws a duck's release as a line, not as stairs, 
 
             CHECK (jumps == 0);
         }
+    }
+}
+
+TEST_CASE ("The dynamics curve's labels never meet: its axes' names in their corners, and the numbers that fit clear of them")
+{
+    // 2026-12-12: its numbers up the left and along the bottom were drawn every 12 dB whatever the width, "0" over OUT and IN
+    // and "-48-36-24-12" run together on the Multiband's narrow curve (graph::placeLabel()).
+    Song song;
+    const auto device = song.getDevice();
+    phazite::ui::CompressorEditor editor (device);
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto& curve = editor.getCurve();
+
+    for (const auto size : { 400, 240, 160, 120, 90 })
+    {
+        CAPTURE (size);
+        curve.setSize (size, size);
+        const auto labels = curve.getLabels();
+        REQUIRE (labels.size() >= 2);
+        CHECK (labels[0].text == "OUT");
+        CHECK (labels[1].text == "IN");
+
+        for (size_t i = 0; i < labels.size(); ++i)
+        {
+            CAPTURE (labels[i].text);
+            CHECK (curve.getLocalBounds().toFloat().contains (labels[i].box));
+
+            for (auto j = i + 1; j < labels.size(); ++j)
+                CHECK_FALSE (labels[i].box.expanded ((float) phazite::ui::Space::xs - 0.5f).intersects (labels[j].box));
+        }
+
+        // Every number at a size where there is room for all of them, along both axes; some give way on the smallest.
+        if (size >= 400)
+            CHECK (labels.size() == 2 + 2 * 5);
+        else
+            CHECK (labels.size() > 2);
     }
 }

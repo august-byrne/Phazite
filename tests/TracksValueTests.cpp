@@ -380,7 +380,7 @@ struct Counted
 };
 
 // A song's file whose tracks and master hold what Phazite doesn't write, as another program could: of its first track, a
-// volume in more digits than its float, a pan of 0, a colour in capitals, a root without a scale, a switch written off, an
+// volume in more digits than its float, a pan of 0, a colour's word, a root without a scale, a switch written off, an
 // empty input, monitoring of no word, an empty name and drum order, an element Phazite doesn't know; of a folder, numbers off
 // their ranges, a colour that is no colour, a property Phazite doesn't know; of the track in it, a volume of 0, a scale of
 // no word, a frozen switch written off, a height in more digits; of the master, its default volume, a write mode of no word,
@@ -408,7 +408,7 @@ DamagedFile makeDamagedFile()
     auto a = phazite::test::findTrackIn (file, tracks[0]);
     a.setProperty (schema::channelVolume, "-6.0000001", nullptr);
     a.setProperty (schema::channelPan, "0", nullptr);
-    a.setProperty (schema::trackColour, "FF00FF00", nullptr);
+    a.setProperty (schema::trackColour, "bluishGreen", nullptr);
     a.setProperty (schema::keyRoot, "3", nullptr);
     a.setProperty (schema::trackMute, "0", nullptr);
     a.setProperty (schema::trackInput, "", nullptr);
@@ -539,7 +539,7 @@ TEST_CASE ("Tracks' values: the golden project's tracks and master read the same
     CHECK (snare.padDevice.getRaw() == 90);
     CHECK (snare.pad == std::optional (38));
     CHECK (snare.key == std::optional (phazite::Key { .root = 2, .scale = phazite::Scale::minor }));
-    CHECK (snare.colour == std::optional<juce::uint32> (0xff56b4e9));
+    CHECK (snare.colour == std::optional (phazite::TrackColourKey::skyBlue));
 
     const auto read = phazite::readSongTree (whole);
     const auto& switches = read.trackSwitches;
@@ -608,7 +608,7 @@ TEST_CASE ("Tracks' values: the benchmark song's 200 tracks, which Phazite's own
 TEST_CASE ("Tracks' values: the lenient reader reads what the getters it replaced read, for what a file can hold")
 {
     // A song's tree as another program could write it, read as it is (no loader): a number as text, out of its range, a scale
-    // and a kind of no word of theirs, a colour that is no colour and one with a sign before it, a folder with a fader, a track
+    // and a kind of no word of theirs, a colour that is no colour and one in capitals, a folder with a fader, a track
     // with a VCA, a MASTER in a folder, and the master's view of a track's.
     const auto tree = parse (R"(<PHAZITE nextID="100"><TRACKS>)"
                              R"(<TRACK id="10" kind="track" volume="loud" pan="-3" colour="not a colour" keyRoot="14" keyScale="bebop")"
@@ -616,7 +616,7 @@ TEST_CASE ("Tracks' values: the lenient reader reads what the getters it replace
                              R"(<TRACK id="20" kind="folder" fader="21" pan="0.5" collapsed="1">)"
                              R"(<TRACK id="30" kind="return" volume="7.5" fader="31" solo="1" name="" height="500"/>)"
                              R"(<MASTER id="40" fader="41"/></TRACK>)"
-                             R"(<TRACK id="50" kind="whatever" fader="51" colour="#FF336699" automationMode="skip"/>)"
+                             R"(<TRACK id="50" kind="whatever" fader="51" colour="BLUE" automationMode="skip"/>)"
                              R"(</TRACKS><MASTER id="1" fader="2" volume="0" automationMode="latch" pinned="1" drumMode="1"/></PHAZITE>)");
 
     // The getters read a song's values: a song given, outside the history, what the lenient readers read of the tree as it is
@@ -638,7 +638,7 @@ TEST_CASE ("Tracks' values: the lenient reader reads what the getters it replace
     // As Phazite's getters always read them (each expected value worked out from the code before the tracks' values).
     CHECK (juce::exactlyEqual (phazite::getChannelVolume (*song, id (10)), 0.0f)); // a text's leading number: none
     CHECK (juce::exactlyEqual (phazite::getChannelPan (*song, id (10)), -3.0f));   // as it is, out of range
-    CHECK (phazite::getTrackColour (*song, id (10), 0) == palette[0].colour);      // no colour: its row's
+    CHECK (phazite::getTrackColour (*song, id (10), 0) == palette[0].key);         // no colour: its row's
     CHECK (phazite::getTrackKey (*song, id (10)) == std::optional (phazite::Key { .root = 11, .scale = phazite::Scale::major }));
     CHECK (phazite::getFader (*song, id (10)).getRaw() == 12); // its VCA
     CHECK (phazite::getVolumeParameterID (*song, id (10)) == schema::vcaVolume);
@@ -668,7 +668,7 @@ TEST_CASE ("Tracks' values: the lenient reader reads what the getters it replace
     CHECK (phazite::areAnyTracksSoloed (*song));
 
     CHECK_FALSE (phazite::isFolder (*song, id (50))); // a kind of no word: a track
-    CHECK (phazite::getTrackColour (*song, id (50), 3) == juce::Colour (0xff336699));
+    CHECK (phazite::getTrackColour (*song, id (50), 3) == phazite::TrackColourKey::blue);
     CHECK (phazite::getAutomationMode (*song, id (50)) == phazite::AutomationMode::read);
 
     const auto master = phazite::getMasterID (*song);
@@ -696,7 +696,7 @@ TEST_CASE ("Tracks' values: the lenient reader reads what the getters it replace
     CHECK (tracks.find (id (30))->name == std::optional<juce::String> (""));
     CHECK (tracks.find (id (30))->parent == id (20));
     CHECK (tracks.find (id (50))->kind == Kind::track);
-    CHECK (tracks.find (id (50))->colour == std::optional<juce::uint32> (0xff336699));
+    CHECK (tracks.find (id (50))->colour == std::optional (phazite::TrackColourKey::blue));
     CHECK (juce::exactlyEqual (tracks.master.volume, 0.0f));
     CHECK (tracks.find (id (40)) == nullptr);
     CHECK (describeOrder (tracks) == "10 20 30 50");
@@ -1011,7 +1011,7 @@ TEST_CASE ("Tracks' values: damaged tracks open as the song holds them, written 
     // The loader makes each track and the master hold what the song holds of them (keepTrackAsHeld(), keepSwitchesAsHeld(),
     // keepViewAsHeld()), so that both readers read one song and what is written from the values is what the file holds. What
     // a file Phazite didn't write loses at its first save: a volume at its default (0 dB, the master's -3) and a pan of 0;
-    // a number in more digits than its float; a colour written otherwise, as Phazite writes it, and one that is no colour; a
+    // a number in more digits than its float; a colour that is no colour's word; a
     // switch written off; an empty input; a scale of no word (major where it has a root), a scale without a root; a lane's
     // switch written off. What Phazite doesn't know on a TRACK or the MASTER goes, since the tracks' switch (roadmap step
     // S5.20: the song's values hold the tracks; it stayed before).
@@ -1028,7 +1028,7 @@ TEST_CASE ("Tracks' values: damaged tracks open as the song holds them, written 
     const auto first = phazite::test::findTrackIn (whole, tracks[0]);
     CHECK (phazite::writeValue (first[schema::channelVolume]) == "-6");
     CHECK_FALSE (first.hasProperty (schema::channelPan));
-    CHECK (first[schema::trackColour].toString() == "ff00ff00");
+    CHECK (first[schema::trackColour].toString() == "bluishGreen");
     CHECK (first[schema::keyScale].toString() == "major"); // a root without its scale
     CHECK_FALSE (first.hasProperty (schema::trackMute));
     CHECK_FALSE (first.hasProperty (schema::trackInput));

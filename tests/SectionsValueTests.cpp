@@ -88,8 +88,7 @@ phazite::Section makeSectionAsBefore (const juce::ValueTree& state)
     section.role = state[schema::sectionRole].toString();
     section.tip = state[schema::sectionTip].toString();
     section.energy = juce::jlimit (0.0f, 1.0f, (float) static_cast<double> (state.getProperty (schema::sectionEnergy, 0.5)));
-    section.colour = state.hasProperty (schema::sectionColour) ? juce::Colour::fromString (state[schema::sectionColour].toString())
-                                                               : phazite::getRoleColour (section.role);
+    section.colour = phazite::findTrackColourKey (state[schema::sectionColour].toString()).value_or (phazite::getRoleColour (section.role));
     return section;
 }
 
@@ -170,7 +169,7 @@ TEST_CASE ("Sections value: the readers on a song opened with damaged sections r
                                  R"(<SECTION name="Nothing"/>)"
                                  R"(<SECTION id="9" start="16" length="8" name="Late" role="drop" energy="3" colour=""/>)"
                                  R"(<OTHER id="12" start="2"/>)"
-                                 R"(<SECTION id="10" start="4" length="4" name="First at 4" role="verse" tip="Hm." colour="ff112233"/>)"
+                                 R"(<SECTION id="10" start="4" length="4" name="First at 4" role="verse" tip="Hm." colour="skyBlue"/>)"
                                  R"(<SECTION id="11" start="4" length="2" name="Second at 4" energy="-1" shape="round"/>)"
                                  R"(<SECTION id="9" start="40" length="4" name="Same ID"/>)"
                                  R"(</SECTIONS>)");
@@ -193,7 +192,7 @@ TEST_CASE ("Sections value: sections read as the song holds them keep what their
     // What enters the song's sections (SectionsValue.h: readHeldSections()): a section without an ID the song can count on from
     // goes, as does a second of one ID (the first stays); a start and a length by their descriptions (within their ranges, and
     // their fallbacks where they have none or no finite number: a length of four beats); an energy within 0 to 1, 0.5 where it
-    // has none or no number; a colour as written, none where it has none.
+    // has none or no number; a colour by its word, none where it has none or a word that is no colour's.
     const auto sections = parse (R"(<SECTIONS colour="red"><SECTION name="No ID" start="0" length="4"/>)"
                                  R"(<SECTION id="0" name="Zero" start="0" length="4"/>)"
                                  R"(<SECTION id="9" name="Damaged" start="-4" energy="nan"/><OTHER id="11"/>)"
@@ -215,7 +214,7 @@ TEST_CASE ("Sections value: sections read as the song holds them keep what their
     CHECK (text.start == beat (2.0));
     CHECK (text.length > phazite::BeatDuration());
     CHECK (juce::exactlyEqual (text.energy, 1.0f));
-    CHECK (text.colour == std::optional<juce::String> (juce::String()));
+    CHECK_FALSE (text.colour.has_value());
     CHECK (text.tip == "Hm.");
     CHECK (phazite::holdsSectionsHeld (value));
     CHECK_FALSE (phazite::holdsSectionsHeld ({ value.sections.push_back (damaged) }));
@@ -235,30 +234,27 @@ TEST_CASE ("Sections value: sections read as the song holds them keep what their
     CHECK (written.getChild (1).hasProperty (schema::sectionTip));
 }
 
-TEST_CASE ("Sections value: a colour written empty and none round-trip as they were, and show as they did")
+TEST_CASE ("Sections value: a colour's word round-trips, and a section without one shows its role's colour")
 {
-    // One written empty stays empty (not "0", which juce::Colour().toString() is); one without stays without. The readers show
-    // the first as juce::Colour::fromString() reads "" (transparent black), the second in its role's colour.
+    // A section's colour is a palette's key, saved as its word (Schema.h: sectionColour); one without shows its role's.
     const auto sections = parse (R"(<SECTIONS>)"
-                                 R"(<SECTION id="3" start="0" length="4" name="Empty" role="drop" energy="0.5" colour=""/>)"
+                                 R"(<SECTION id="3" start="0" length="4" name="Coloured" role="drop" energy="0.5" colour="vermilion"/>)"
                                  R"(<SECTION id="4" start="4" length="4" name="None" role="drop" energy="0.5"/>)"
                                  R"(</SECTIONS>)");
 
     const auto value = phazite::readHeldSections (sections);
     REQUIRE (value.sections.size() == 2);
-    CHECK (value.sections[0].colour == std::optional<juce::String> (juce::String()));
+    CHECK (value.sections[0].colour == phazite::TrackColourKey::vermilion);
     CHECK_FALSE (value.sections[1].colour.has_value());
 
     const auto written = writeSections (value);
     REQUIRE (written.getNumChildren() == 2);
-    CHECK (written.getChild (0).hasProperty (schema::sectionColour));
-    CHECK (written.getChild (0)[schema::sectionColour].toString() == juce::String());
+    CHECK (written.getChild (0)[schema::sectionColour].toString() == juce::String ("vermilion"));
     CHECK_FALSE (written.getChild (1).hasProperty (schema::sectionColour));
     const auto differences = findElementDifferences (sections, written);
     CHECK_MESSAGE (differences.isEmpty(), differences.joinIntoString ("\n"));
 
-    // A song opened with them (the loader leaves both colours as they are, and may give the sections other IDs, which the
-    // song's own items have).
+    // A song opened with them (the loader may give the sections other IDs, which the song's own items have).
     auto state = phazite::writeSongTree (phazite::makeNewSong());
     state.appendChild (sections.createCopy(), nullptr);
     const auto song = phazite::makeSong (state);
@@ -266,7 +262,7 @@ TEST_CASE ("Sections value: a colour written empty and none round-trip as they w
     checkReadersAsBefore (*song, phazite::test::copyWholeSong (*song).getChildWithName (schema::SECTIONS));
     const auto shown = phazite::getSections (*song);
     REQUIRE (shown.size() == 2);
-    CHECK (shown[0].colour == juce::Colour());
+    CHECK (shown[0].colour == phazite::TrackColourKey::vermilion);
     CHECK (shown[1].colour == phazite::getRoleColour ("drop"));
 }
 
@@ -281,7 +277,7 @@ TEST_CASE ("Sections value: a merge's clash sets each property of a section as t
     section.role = "verse";
     section.tip = "Tell the story.";
     section.energy = 0.25f;
-    section.colour = "ff445566";
+    section.colour = phazite::TrackColourKey::gray;
 
     // Each property given a value, taken away (a void value) and, for a number, given one beyond its range: what the section
     // then holds, written out by hand (an element that held it would read as this).
@@ -319,8 +315,9 @@ TEST_CASE ("Sections value: a merge's clash sets each property of a section as t
         { &energy, 4.0, [] (SectionValue& s) { s.energy = 1.0f; } },
         { &energy, -2.0, [] (SectionValue& s) { s.energy = 0.0f; } },
         { &energy, juce::var(), [] (SectionValue& s) { s.energy = 0.5f; } },
-        { &colour, "ff000000", [] (SectionValue& s) { s.colour = juce::String ("ff000000"); } },
-        { &colour, "", [] (SectionValue& s) { s.colour = juce::String(); } },
+        { &colour, "vermilion", [] (SectionValue& s) { s.colour = phazite::TrackColourKey::vermilion; } },
+        { &colour, "SKYBLUE", [] (SectionValue& s) { s.colour = phazite::TrackColourKey::skyBlue; } },
+        { &colour, "ff000000", [] (SectionValue& s) { s.colour = std::nullopt; } },
         { &colour, juce::var(), [] (SectionValue& s) { s.colour = std::nullopt; } },
     };
 

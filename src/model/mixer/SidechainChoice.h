@@ -4,9 +4,10 @@
 // can't be picked.
 #pragma once
 
+#include "model/arrangement/TrackColours.h"
 #include "model/base/IDs.h"
 
-#include <juce_graphics/juce_graphics.h>
+#include <juce_core/juce_core.h>
 
 namespace phazite
 {
@@ -14,7 +15,7 @@ struct SidechainChoice
 {
     TrackID track;
     juce::String name;
-    juce::Colour colour {};
+    TrackColourKey colour {};
     juce::String whyNot {}; // empty for a track that can be picked
 
     bool operator== (const SidechainChoice&) const = default;

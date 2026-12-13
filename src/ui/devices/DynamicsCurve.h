@@ -87,6 +87,14 @@ public:
     // of its grid's lines and of their numbers: what shares its scale (the Multiband's Monitor) takes them.
     static float getShareForDecibels (float decibels);
     static constexpr float gridDecibels = 6.0f, numberedDecibels = 12.0f;
+
+    // The labels it draws, each in its box: the axes' names, OUT at the top left and IN at the bottom right, then the numbers
+    // every numberedDecibels up the left and along the bottom where each is clear of the others and inside the area
+    // (graph::placeLabel()): on a narrow curve, numbers give way. Placed again only at a new size and with another look's
+    // fonts (resized(), lookAndFeelChanged()), not at each paint.
+    const std::vector<graph::PlacedText>& getLabels() const noexcept { return labels; }
+    void resized() override;
+    void lookAndFeelChanged() override;
     std::optional<juce::Point<float>> getTensionPosition (int point) const;
 
     int getCount() const;
@@ -162,7 +170,9 @@ private:
     ParameterHandle keyedAcross, keyedUp;        // a run of arrow presses: the point's, whose gesture holds the step,
     int keyedPoint = -1;                         // and which point it moves
     std::unique_ptr<TypedField> valuesField;     // Type Values...'s, while it is open and until a message after it closed
+    std::vector<graph::PlacedText> labels;       // as placeLabels() placed them at its size
 
+    void placeLabels();
     std::optional<int> getShownPoint() const; // the point the corner reads: dragged, under the pointer, or chosen
     void movePointBy (int point, float inDecibels, float outDecibels);
     void endKeyRun();

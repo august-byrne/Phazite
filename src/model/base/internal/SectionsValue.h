@@ -11,6 +11,7 @@
 // model's alone (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
+#include "model/arrangement/TrackColours.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/base/internal/ElementSink.h"
@@ -27,9 +28,9 @@ namespace phazite
 class Song;
 
 // A section as the song holds it (Schema.h: SECTION): its ID, where it starts and how long it lasts, in beats; its name, its
-// role ("intro", "verse"...: empty for none) and its tip (empty for none); its energy (0 to 1); and its colour as written
-// (juce::Colour::toString(): an empty one stays empty), none where the element has none (it shows its role's then:
-// model/arrangement/internal/Sections.h; one written empty shows as juce::Colour::fromString() reads it, transparent black).
+// role ("intro", "verse"...: empty for none) and its tip (empty for none); its energy (0 to 1); and its colour, the palette's key
+// its word names (model/arrangement/TrackColours.h), none where the element has none or a word that is none of the
+// palette's (it shows its role's then: model/arrangement/internal/Sections.h).
 struct SectionValue
 {
     SectionID id;
@@ -37,7 +38,7 @@ struct SectionValue
     BeatDuration length = BeatDuration::fromBeats (4.0);
     juce::String name, role, tip;
     float energy = 0.5f;
-    std::optional<juce::String> colour;
+    std::optional<TrackColourKey> colour;
 
     // Written out, not defaulted: a defaulted one would compare the energy with a floating-point ==, which GCC's -Wfloat-equal
     // refuses.
@@ -79,8 +80,8 @@ extern template SectionsValue readHeldSections (const ElementTree&);
 // One section read so from its SECTION element: its ID as readID() reads one, text or a number; its start and its length
 // each by its description (SongText.h: readDescribed(): within its range, and its fallback where it has none or what it has
 // is no finite number, so that a length is more than 0); its energy within 0 to 1, its description's default (0.5) where it
-// has none or no finite number; its name, role and tip as text; its colour as written (an empty one empty, none where it has
-// none). None for an element that is no SECTION, and for one without an ID the song can count on from (0, or at or past
+// has none or no finite number; its name, role and tip as text; its colour by its word (none where it has none, or a word that
+// is none of the palette's). None for an element that is no SECTION, and for one without an ID the song can count on from (0, or at or past
 // schema::maxID), which no section holds.
 template <ElementView View>
 std::optional<SectionValue> readHeldSection (const View& sectionElement);
@@ -105,16 +106,15 @@ std::uint64_t countSectionsRead() noexcept;
 
 // A section with a property given a value as the section would read it from an element that held it, or taken away (a void
 // value: as if the element hadn't it): an ID, a start or a length absent reads as 0; a name, a role or a tip as empty; an
-// energy as 0.5, and any kept within 0 to 1; a colour as it is written (one written empty stays empty, so that it isn't taken
-// for none), absent as none. What a merge's clash on a section's property chosen sets (model/arrangement/Sections.cpp:
+// energy as 0.5, and any kept within 0 to 1; a colour by its word, absent or a word that is none of the palette's as
+// none. What a merge's clash on a section's property chosen sets (model/arrangement/Sections.cpp:
 // chooseSectionClash()). Nothing else is kept within a range here, which the loader does
 // (model/project/internal/SongLoader.h, makeDocumentConsistent()). Whether the property is one of a section's (else nothing changes).
 bool setSectionProperty (SectionValue&, const juce::Identifier& property, const juce::var& value);
 
 // A section as a SECTION element, as the sections' code writes one: its ID, start, length, name and energy always, its role
-// and tip only where it has one, and its colour where it has one, as written (an empty one empty: the sections' code writes
-// none empty), as the model's own tree (ElementTree.h). And the song's sections, each so, in their order, into any sink
-// (ElementSink.h), in the SECTIONS begun last.
+// and tip only where it has one, and its colour where it has one, as its word, as the model's own tree (ElementTree.h). And
+// the song's sections, each so, in their order, into any sink (ElementSink.h), in the SECTIONS begun last.
 ElementTree writeSectionElementTree (const SectionValue&);
 template <ElementSink Sink>
 void writeSectionEntries (Sink&, const SectionsValue&);

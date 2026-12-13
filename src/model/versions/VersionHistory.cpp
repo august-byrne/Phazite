@@ -2058,7 +2058,7 @@ juce::String VersionHistory::recoverLine (const juce::String& key)
     BranchRecord branch;
     branch.id = juce::Uuid().toString();
     branch.name = toBranchName (name);
-    branch.colour = getTrackColours()[(branches.size() + 1) % getTrackColours().size()].colour;
+    branch.colour = getTrackColourInTurn ((int) branches.size() + 1);
     branch.head = line->head;
     branch.computer = getThisComputer();
     branch.changed = stampNow();
@@ -2364,7 +2364,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
     {
         branch.id = juce::Uuid().toString();
         branch.name = "main";
-        branch.colour = getTrackColours()[1].colour;
+        branch.colour = TrackColourKey::skyBlue;
         branch.changed = stampNow();
     }
 
@@ -3723,7 +3723,7 @@ BranchRecord VersionHistory::makeBranchRecord (const juce::String& head) const
     BranchRecord branch;
     branch.id = juce::Uuid().toString();
     branch.name = words::ideaNumbered (number);
-    branch.colour = getTrackColours()[(branches.size() + 1) % getTrackColours().size()].colour;
+    branch.colour = getTrackColourInTurn ((int) branches.size() + 1);
     branch.head = head;
     branch.computer = getThisComputer();
     branch.changed = stampNow();

@@ -1160,8 +1160,8 @@ void RandomEdits::edit()
 
         default:
         {
-            const auto colour = (juce::uint32) random.nextInt();
-            setTrackColour (song, track, juce::Colour (colour | 0xff000000u));
+            const auto& palette = getTrackColours();
+            setTrackColour (song, track, palette[(size_t) random.nextInt ((int) palette.size())].key);
             break;
         }
     }

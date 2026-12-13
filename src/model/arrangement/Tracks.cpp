@@ -188,25 +188,19 @@ namespace
             placeTrack (song, track, {}, 0);
     }
 
-    // The palette's next color after the track a new one goes below (the last track if that is none), so that neighbours
+    // The palette's next colour after the track a new one goes below (the last track if that is none), so that neighbours
     // differ.
-    juce::Colour getNextColour (const Song& song, TrackID after)
+    TrackColourKey getNextColour (const Song& song, TrackID after)
     {
         const auto& order = getTrackOrder (song).order;
-        const auto& colours = getTrackColours();
-        size_t next = 0;
 
         if (const auto above = after.isValid() ? after : (order.empty() ? TrackID() : order.back()); above.isValid())
         {
             const auto row = (int) (std::find (order.begin(), order.end(), above) - order.begin());
-            const auto aboveColour = getTrackColour (song, above, row);
-
-            for (size_t i = 0; i < colours.size(); ++i)
-                if (colours[i].colour == aboveColour)
-                    next = (i + 1) % colours.size();
+            return getTrackColourInTurn ((int) getTrackColour (song, above, row) + 1);
         }
 
-        return colours[next].colour;
+        return getTrackColourInTurn (0);
     }
 
     // The playlist track before (direction -1) or after (1) this one in its folder, or among the top-level tracks.
@@ -259,12 +253,12 @@ namespace
     // A new track's value, of a kind, with an ID of the song's (Song::makeID()) and its fader's (a folder starts as a bus:
     // design question 11), in a colour where it has one; and where it goes, after another track (in that one's folder), or
     // else at the end of the list: its folder, and its place in that folder's list.
-    TrackValue makeTrack (Song& song, TrackValue::Kind kind, std::optional<juce::Colour> colour)
+    TrackValue makeTrack (Song& song, TrackValue::Kind kind, std::optional<TrackColourKey> colour)
     {
         TrackValue value;
         value.id = TrackID::fromRaw (song.makeID());
         value.kind = kind;
-        value.colour = colour.has_value() ? std::optional (colour->getARGB()) : std::nullopt;
+        value.colour = colour;
         value.fader = DeviceID::fromRaw (song.makeID());
         return value;
     }
@@ -604,12 +598,10 @@ void setTrackName (Song& song, TrackID id, const juce::String& name)
         setTrackFields (song, id, [&name] (TrackValue& value) { value.name = name; });
 }
 
-void setTrackColour (Song& song, TrackID id, juce::Colour colour)
+void setTrackColour (Song& song, TrackID id, std::optional<TrackColourKey> colour)
 {
-    // A transparent colour is none (TrackValue::colour): the track takes its row's in the palette, as every reader read it.
     if (! isMaster (song, id))
-        setTrackFields (song, id, [colour] (TrackValue& value)
-                        { value.colour = colour.isTransparent() ? std::nullopt : std::optional (colour.getARGB()); });
+        setTrackFields (song, id, [colour] (TrackValue& value) { value.colour = colour; });
 }
 
 TrackID insertPlainTrack (Song& song, TrackID after)
@@ -620,19 +612,15 @@ TrackID insertPlainTrack (Song& song, TrackID after)
 }
 
 //==============================================================================
-juce::Colour getTrackColour (const Song& song, TrackID id, int row)
+TrackColourKey getTrackColour (const Song& song, TrackID id, int row)
 {
     const auto track = findTrack (song, id);
     return getTrackColour (track ? track->colour : std::nullopt, row);
 }
 
-juce::Colour getTrackColour (std::optional<juce::uint32> own, int row)
+TrackColourKey getTrackColour (std::optional<TrackColourKey> own, int row)
 {
-    if (own.has_value())
-        return juce::Colour (*own);
-
-    const auto& colours = getTrackColours();
-    return colours[(size_t) (std::max (0, row) % (int) colours.size())].colour;
+    return own.value_or (getTrackColourInTurn (std::max (0, row)));
 }
 
 //==============================================================================
@@ -1336,7 +1324,7 @@ TrackID addTrackAtEnd (Song& song, bool folder, Selection* selection)
     return insertTrack (song, {}, selection);
 }
 
-void setTrackColours (Song& song, const std::vector<TrackID>& tracks, juce::Colour colour)
+void setTrackColours (Song& song, const std::vector<TrackID>& tracks, TrackColourKey colour)
 {
     if (tracks.empty())
         return;

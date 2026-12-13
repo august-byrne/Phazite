@@ -381,7 +381,7 @@ Recorded addTakes (phazite::Song& song, phazite::ProjectContext& context)
     const auto voice = phazite::addTrackAtEnd (song, false, nullptr);
     REQUIRE (voice.isValid());
     phazite::setTrackName (song, voice, "Voice");
-    phazite::setTrackColour (song, voice, juce::Colour (0xff3366cc));
+    phazite::setTrackColour (song, voice, phazite::TrackColourKey::blue);
 
     const auto guitar = phazite::addTrackAtEnd (song, false, nullptr);
     REQUIRE (guitar.isValid());
@@ -499,7 +499,7 @@ void addRepresentativeContent (phazite::Project& project, phazite::ProjectContex
     // Sections: two from an outline, and one of their own.
     const auto outline = phazite::Outline::fromJSON (R"({ "id": "golden", "name": "Golden", "sections": [
         { "name": "Intro", "role": "intro", "bars": 2, "energy": 0.25, "tip": "Set the mood." },
-        { "name": "Drop", "role": "drop", "bars": 4, "energy": 0.9, "colour": "Yellow", "tip": "Everything at once." } ] })");
+        { "name": "Drop", "role": "drop", "bars": 4, "energy": 0.9, "colour": "yellow", "tip": "Everything at once." } ] })");
     REQUIRE (outline.has_value());
     phazite::applyOutline (song, *outline);
     const phazite::SectionInfo outro { .name = "Outro",

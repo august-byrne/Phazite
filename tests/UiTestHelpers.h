@@ -8,7 +8,9 @@
 
 #include "TestHelpers.h"
 
+#include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <set>
 #include <thread>
 #include <vector>
 
@@ -129,9 +131,21 @@ double getMarkContrast (juce::Component& root, juce::Component& mark);
 // quotes, a list's own text not at all (the list counts), anything else without one as "(untitled)".
 juce::StringArray findCutControls (juce::Component&);
 
+// The labels showing in a component, one line tall, whose words don't fit them even squeezed as far as they squeeze them, so
+// that they are cut short with an ellipsis: each by its words in quotes.
+juce::StringArray findCutWords (juce::Component&);
+
 // The same in a device's editor, its layout's pages each shown in turn and, on each, each part of a column under tabs (a
 // side tab's too): each title once. The page and the parts shown before show again after.
 juce::StringArray findCutOnEveryPage (juce::Component& editor, ui::DeviceLayout&);
+
+// Calls look with each of a device's layout's pages shown in turn and, on each, each part of a column under tabs (a side
+// tab's too); the page and the parts shown before show again after.
+void forEveryPage (ui::DeviceLayout&, const std::function<void()>& look);
+
+// The heights of the fonts a component draws its letters in, painted whole (with its children) into an image, as
+// juce::Font::getHeight() gives them: a font that took its size from its box shows here where it falls between the steps.
+std::set<float> findFontHeights (juce::Component&);
 
 // While it lives, JUCE has a display, as a screen gives, where the machine has none (Linux CI's), for what JUCE places
 // or scales by its display: a drag's image let go, which a test mouse's release fades out through a copy that JUCE's

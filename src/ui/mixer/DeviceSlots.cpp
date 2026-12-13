@@ -11,6 +11,7 @@
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-mixer.h>
@@ -221,7 +222,7 @@ struct DeviceSlots::Slot : public juce::Component
 
         if (shown.sidechain.track.isValid())
         {
-            g.setColour (shown.sidechain.colour);
+            g.setColour (getTrackHue (shown.sidechain.colour, *this));
             g.fillRect (getLocalBounds().removeFromLeft (strip::sidechainStripeWidth));
         }
     }

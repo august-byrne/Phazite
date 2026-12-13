@@ -243,7 +243,7 @@ TEST_CASE ("The versions make the song's tracks a version's through the tracks' 
     const auto added = s.addTrack ("Added");
     phazite::deleteTracks (song, { deleted }, nullptr);
     phazite::renameTrack (song, renamed, "Renamed Since");
-    phazite::setTrackColours (song, { mixed }, juce::Colours::orange);
+    phazite::setTrackColours (song, { mixed }, phazite::TrackColourKey::orange);
     s.setVolume (mixed, -9.0f);
     s.setPan (mixed, 0.5f);
     phazite::moveTracksAfter (song, { mixed }, first);
@@ -609,8 +609,9 @@ TEST_CASE ("A merge's clash on a track's or the master's own field is chosen thr
     CHECK (held (song, track).volume == doctest::Approx (-12.0f));
     CHECK (choose ("Pan", propertyClash (trackPath, schema::channelPan, {}, 0.25f, -0.5f), 2) == phazite::AreaChoice::chosen);
     CHECK (held (song, track).pan == doctest::Approx (-0.5f));
-    CHECK (choose ("Colour", propertyClash (trackPath, schema::trackColour, {}, "ff00ff00", "ffff0000"), 2) == phazite::AreaChoice::chosen);
-    CHECK (held (song, track).colour == std::optional (juce::Colours::red.getARGB()));
+    CHECK (choose ("Colour", propertyClash (trackPath, schema::trackColour, {}, "bluishGreen", "vermilion"), 2)
+           == phazite::AreaChoice::chosen);
+    CHECK (held (song, track).colour == std::optional (phazite::TrackColourKey::vermilion));
     CHECK (choose ("Key", propertyClash (trackPath, schema::keyRoot, {}, 2, 7), 2) == phazite::AreaChoice::chosen);
     REQUIRE (held (song, track).key.has_value());
     CHECK (held (song, track).key->root == 7);

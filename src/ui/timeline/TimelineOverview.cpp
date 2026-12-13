@@ -3,6 +3,7 @@
 #include "TimelineEditor.h"
 #include "TimelineGesture.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 #include <memory>
@@ -166,7 +167,7 @@ void TimelineOverview::drawPicture (float scale)
         const auto left = (float) ((mark.start - drawnRange.getStart()) / drawnRange.getLength() * wide);
         const auto right = std::max (left + 1.0f, (float) ((mark.end - drawnRange.getStart()) / drawnRange.getLength() * wide));
         const auto y = top + mark.top * tall, bottom = std::max (y + 1.0f, top + mark.bottom * tall);
-        g.setColour (mark.colour.withAlpha (mark.faint ? OverviewTint::muted : OverviewTint::clip));
+        g.setColour (getTrackHue (mark.colour, *this).withAlpha (mark.faint ? OverviewTint::muted : OverviewTint::clip));
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (left, y, right, bottom));
     }
 }

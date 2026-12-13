@@ -59,7 +59,7 @@ juce::String writeThemeText (const std::map<juce::String, juce::String>& values 
             into.add ("\"" + name + "\": { \"$value\": " + given->second + " }");
     };
 
-    juce::StringArray palette, families, changes;
+    juce::StringArray palette, families, changes, tracks;
 
     for (const auto& entry : paletteTokens)
         token (palette, "palette." + juce::String (entry.name), entry.name, dark.*(entry.role));
@@ -73,9 +73,13 @@ juce::String writeThemeText (const std::map<juce::String, juce::String>& values 
     for (const auto& entry : changeTokens)
         token (changes, "change." + juce::String (entry.name), entry.name, juce::Colour (entry.values.dark));
 
+    for (const auto& entry : trackTokens)
+        token (tracks, "track." + juce::String (entry.name), entry.name, juce::Colour (entry.values.dark));
+
     group ("palette", palette, false);
     group ("family", families, false);
-    group ("change", changes, true);
+    group ("change", changes, false);
+    group ("track", tracks, true);
     lines.add ("}");
     return lines.joinIntoString ("\n");
 }
@@ -147,6 +151,11 @@ TEST_CASE ("Each theme's token file reads into the colours Phazite was built wit
 
         for (const auto& [kind, colour] : reading.colours->changes)
             CHECK (colour == getChangeColour (kind, theme));
+
+        REQUIRE (reading.colours->tracks.size() == std::size (trackTokens));
+
+        for (const auto& [key, colour] : reading.colours->tracks)
+            CHECK (colour == getTrackHue (key, theme));
     }
 }
 

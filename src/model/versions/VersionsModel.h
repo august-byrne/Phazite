@@ -4,10 +4,11 @@
 // listeners (ProjectContext::Listener::versionsChanged()).
 #pragma once
 
+#include "model/arrangement/TrackColours.h"
 #include "model/base/IDs.h"
 #include "model/project/ProjectContext.h"
 
-#include <juce_graphics/juce_graphics.h>
+#include <juce_core/juce_core.h>
 
 #include <functional>
 #include <memory>
@@ -38,8 +39,8 @@ struct VersionInfo
 struct BranchInfo
 {
     juce::String id, name;
-    juce::Colour colour;
-    juce::String head; // its last version's id; none before its first
+    TrackColourKey colour {}; // a palette colour (the window draws its look's hue)
+    juce::String head;        // its last version's id; none before its first
 
     bool operator== (const BranchInfo&) const = default;
 };

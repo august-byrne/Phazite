@@ -685,7 +685,7 @@ TEST_CASE ("Views hear which tracks, curves, modulators and sections changed, an
             [&]
             {
                 phazite::setTrackName (*song, tracks[2], "Keys");
-                phazite::setTrackColour (*song, tracks[0], juce::Colours::red);
+                phazite::setTrackColour (*song, tracks[0], phazite::TrackColourKey::vermilion);
             },
             names (sorted (Tracks { tracks[0], tracks[2] })));
 
@@ -822,8 +822,8 @@ TEST_CASE ("Views hear which tracks, curves, modulators and sections changed, an
             "Colour Both",
             [&]
             {
-                phazite::setSectionColour (*song, chorus, juce::Colours::blue);
-                phazite::setSectionColour (*song, verse, juce::Colours::green);
+                phazite::setSectionColour (*song, chorus, phazite::TrackColourKey::blue);
+                phazite::setSectionColour (*song, verse, phazite::TrackColourKey::bluishGreen);
             },
             names (sorted (Sections { verse, chorus })));
         checkEdit (

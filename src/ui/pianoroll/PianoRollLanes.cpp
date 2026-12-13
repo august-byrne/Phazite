@@ -4,6 +4,7 @@
 #include "PianoRollParts.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <map>
 #include <unordered_map>
@@ -227,7 +228,7 @@ void PianoRoll::Keys::paint (juce::Graphics& g)
         if (pitch % 12 == 0 && height >= 9)
         {
             g.setColour (getInkFor (white).withAlpha (0.8f));
-            g.setFont (juce::FontOptions (std::min (TextSize::small, (float) height)));
+            g.setFont (juce::FontOptions (TextSize::small)); // never smaller (LookAndFeel::getTextSizeFor())
             g.drawText (juce::MidiMessage::getMidiNoteName (pitch, true, true, 4), area.reduced (Space::xs, 0),
                         juce::Justification::centredRight, false);
         }
@@ -390,6 +391,7 @@ void PianoRoll::VelocityLane::paint (juce::Graphics& g)
     const auto& timeline = roll.getView();
     const auto usable = (float) getHeight() - 4.0f;
     const auto& [notes, colours, selected] = roll.getDrawnNotes();
+    const auto hues = getTrackHues (*this); // once a paint, not once a note
 
     for (const auto& note : notes)
     {
@@ -401,7 +403,7 @@ void PianoRoll::VelocityLane::paint (juce::Graphics& g)
         const auto height = usable * (float) note.velocity / 127.0f;
         const auto top = 2.0f + usable - height;
         const auto found = colours.find (note.clip);
-        auto colour = selected.contains (note.getRef()) ? p.accent : (found != colours.end() ? found->second : p.textMuted);
+        auto colour = selected.contains (note.getRef()) ? p.accent : (found != colours.end() ? hues[(size_t) found->second] : p.textMuted);
 
         if (note.muted)
             colour = colour.withAlpha (0.4f);

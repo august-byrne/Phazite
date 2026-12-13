@@ -119,7 +119,8 @@ this one at its first save:
   in the song's order (a link made goes after the others), each link's four properties, its `device`'s ID as text; the
   element is written only while the song has a link, and an empty one is read as none;
 - `SECTIONS`: the song's parts (`SECTION`: `id`, `start`, `length`, `name` and `energy`, always written, and `role`, `tip`
-  and `colour` each written only where the section has one, a `colour` written empty kept so). Read in any order (the
+  and `colour` each written only where the section has one; a `colour` is one of the track palette's words (section 3), and one
+  that is none of them goes as the song opens, the section taking its role's colour). Read in any order (the
   sections' readers sort them by their starts, two at one start in the file's order), each ID once (a second section of
   one ID, and one without an ID the song can count on from, is kept and given a new ID as the song opens, as a track or
   a clip would be: section 7, "IDs"); a number that is absent or none reads as its description says (a `start` of 0, a
@@ -155,6 +156,14 @@ MIDI files and DAWproject count it, so that the song keeps its notes on their be
 (`bpm` on `TEMPO`) counts quarter notes a minute, and a time signature (`TIMESIGNATURE`) only makes its bars
 `numerator` x 4 / `denominator` beats long (3 in 6/8, 3.5 in 7/8). An audio clip's part of its file is in seconds of
 the file.
+
+**Track colours.** A track's, a section's and a version branch's `colour` is a key of the track palette, written as
+its word: `orange`, `skyBlue`, `bluishGreen`, `yellow`, `blue`, `vermilion`, `reddishPurple` or `gray` (Okabe and Ito's
+colours, in the order new tracks take them). The file holds what the colour means, not a shade: each look of the window draws
+a key in a hue of its own. A track without one shows its row's place in the palette, counted round; a section without one,
+its role's. A track preset keeps its track's word where the track has a colour of its own. Another DAW gets each key's
+exchange colour (Okabe and Ito's value: `skyBlue` is `#56b4e9`), and a colour from another DAW opens as the key nearest to
+it, measured in OKLab.
 
 **MIDI channels.** A MIDI clip's `NOTE` and `CONTROL` (a controller event: a controller, the pitch wheel, pressure or a
 program change) each play on a MIDI channel, `channel`, from 1 to 16 as musicians count them; one without it is on
@@ -225,7 +234,9 @@ parameter IDs, written after its other children and sorted by their parameters (
 
 A preset (`.phazitepreset`) is JSON of its own, made to outlive changes inside the song: a device by its type, every
 parameter by its ID (a choice by its name), a plug-in by its identity with its state as above, and containers, modulators
-and macros as Phazite names them. Phazite makes new IDs as it loads one.
+and macros as Phazite names them. Phazite makes new IDs as it loads one. A track preset holds its track's colour as the
+palette's word (`"colour": "skyBlue"`), none where the track has none of its own: that preset loads as a track that shows
+its row's colour.
 
 ## 6. Other DAWs
 
@@ -337,9 +348,8 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
     `keyRoot`, `keyScale`, `input`, `monitoring`, `padDevice` and `pad`; the master's `id`, `fader`, `vca`, `volume` and `pan`): one
     at its default goes (a `volume` of `0`, or the master's of `-3`, its level where it has none; a `pan` of `0`, `bus="0"`,
     an empty `input`); a number in more digits than its float holds is written in the fewest that read back as it
-    (`volume="-6.0000001"` as `-6`); a `colour` is written as Phazite writes it (lowercase, `FF00FF00` as `ff00ff00`), and
-    one that reads as no colour (transparent: no hexadecimal digits, `pink`, or too few for an alpha, `red`, whose `e`
-    and `d` read as `000000ed`) goes, the track taking its row's colour as it did; a `keyRoot` without a `keyScale` gets `major`, as the track's key read it, and a `keyScale` without a
+    (`volume="-6.0000001"` as `-6`); a `colour` that is none of the track palette's words (section 3; `ff00ff00`, `red`,
+    `SkyBlue`, which is in another case) goes, the track taking its row's colour; a `keyRoot` without a `keyScale` gets `major`, as the track's key read it, and a `keyScale` without a
     `keyRoot`, which no key read, goes; a `name` stays as written, empty too;
   - its switches (a track's `mute`, `solo` and `frozen`, a track's and the master's `automationMode`): one written off
     (`mute="0"`) goes;

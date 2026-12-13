@@ -1191,8 +1191,8 @@ juce::var makeTrackPreset (Song& song, TrackID track)
     auto saved = makeObject();
     set (saved, keys::name, getTrackName (song, track));
 
-    if (const auto value = findTrack (song, track))
-        set (saved, keys::colour, juce::Colour (value->colour.value_or (0)).toString());
+    if (const auto value = findTrack (song, track); value && value->colour.has_value())
+        set (saved, keys::colour, juce::String (getTrackColourWord (*value->colour)));
 
     const auto view = getTrackView (song, track);
 
@@ -1416,8 +1416,9 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
 
     setTrackName (song, track, saved[keys::name].toString());
 
-    if (const auto colour = saved[keys::colour].toString(); colour.isNotEmpty())
-        setTrackColour (song, track, juce::Colour::fromString (colour));
+    // Its own colour by its word; none (its row's) where the preset holds no word of the palette, as makeTrackPreset() writes
+    // none for a track without a colour of its own.
+    setTrackColour (song, track, findTrackColourKey (saved[keys::colour].toString()));
 
     // Its drum view, view state outside the history (Tracks.h: setTrackView()), each as the view's reader reads it from a
     // file (TracksOutside.h: a switch as a cast's bool, the rows as text); an empty order or hidden list as none, as the drum

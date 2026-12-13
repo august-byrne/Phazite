@@ -8,6 +8,7 @@
 #include "text/Text.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -72,6 +73,7 @@ namespace
             label.setFont (juce::FontOptions (TextSize::small));
             label.setJustificationType (juce::Justification::centred);
             label.setMinimumHorizontalScale (0.8f);
+            label.setBorderSize ({ 1, Space::xs / 2, 1, Space::xs / 2 }); // as ParameterControls' names: half the gap at each side
             label.setInterceptsMouseClicks (false, false);
             addAndMakeVisible (content);
             addAndMakeVisible (label);
@@ -201,7 +203,7 @@ public:
 
     // The track the selected band hears through its Key, which its heard trace shows in its colour and names; none while it
     // hears itself (or what comes in, with no track picked).
-    void setKey (const juce::String& name, juce::Colour colour)
+    void setKey (const juce::String& name, TrackColourKey colour)
     {
         if (name == keyName && colour == keyColour)
             return;
@@ -257,7 +259,7 @@ private:
     std::vector<double> times;                // each column's moment, 0 for none
     int newest = 0, sameInARow = historySize; // how many columns in a row came in alike: at first, all of them
     juce::String keyName;
-    juce::Colour keyColour;
+    TrackColourKey keyColour {};
 
     static Column getSilence()
     {
@@ -343,9 +345,10 @@ private:
 
             if (keyName.isNotEmpty())
             {
-                g.setColour (keyColour.withAlpha (GraphTint::partCurve));
+                const auto hue = getTrackHue (keyColour, *this);
+                g.setColour (hue.withAlpha (GraphTint::partCurve));
                 g.fillPath (trace (heardOf, true));
-                g.setColour (keyColour);
+                g.setColour (hue);
                 g.strokePath (trace (heardOf, false), juce::PathStrokeType (1.5f));
                 g.setFont (juce::FontOptions (TextSize::small));
                 g.drawText (keyName, area.reduced ((float) Space::xs).toNearestInt(), juce::Justification::bottomLeft, true);

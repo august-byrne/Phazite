@@ -308,7 +308,7 @@ namespace
         }
 
         // The boxes: filled in their roles' colours, brighter as they are lit; hollow while off; ringed under the pointer.
-        const auto font = juce::Font (juce::FontOptions (std::min (TextSize::small, boxHeight - 2.0f))).boldened();
+        const auto font = juce::Font (juce::FontOptions (TextSize::small)).boldened(); // never smaller (getTextSizeFor())
 
         for (int op = 0; op < count; ++op)
         {

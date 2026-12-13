@@ -61,6 +61,23 @@ void paintReadout (juce::Graphics&, const Palette&, juce::Rectangle<float> area,
 // its least they never overlap.
 void paintReadouts (juce::Graphics&, const Palette&, juce::Rectangle<float> area, const juce::String& left, const juce::String& right);
 
+// A graph's label, such as a number of its grid or an axis's name, in the box it is drawn in (in the graph's coordinates).
+struct PlacedText
+{
+    juce::String text;
+    juce::Rectangle<float> box;
+};
+
+// Adds a label, its box as wide as its text in the font given, where the box lies inside the area and a gap (Space::xs) clear
+// of the labels placed before it; false where it gives way. A box that runs past the area's right or bottom edge moves back
+// inside first, as near its place as it fits. A graph places what matters most first (an axis's name before its numbers),
+// so that where it is narrow the numbers give way rather than meet one another or run past its edge.
+bool placeLabel (std::vector<PlacedText>&, const juce::Font&, const juce::String& text, juce::Point<float> topLeft,
+                 juce::Rectangle<float> within);
+
+// The labels, each in its box, in the colour and font set.
+void paintLabels (juce::Graphics&, const std::vector<PlacedText>&);
+
 // "1.2 kHz", "350 Hz"; "+3.0 dB", "-12 dB".
 juce::String formatFrequency (double hertz);
 juce::String formatDecibels (float decibels);

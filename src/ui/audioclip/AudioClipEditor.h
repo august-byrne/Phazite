@@ -92,8 +92,8 @@ private:
     ClipWaveformMaker* const waveformMaker; // the clip's waveform's, if any
     int shownProject = -1;                  // the project shown (ProjectContext::getProjectNumber()), to tell another one from the same one
     ClipID clip;
-    std::optional<AudioClipInfo> info;       // the clip as it was shown last
-    std::optional<juce::Colour> trackColour; // and its track's colour then
+    std::optional<AudioClipInfo> info;         // the clip as it was shown last
+    std::optional<TrackColourKey> trackColour; // and its track's colour then
 
     // The row's settings (TimelineEditor::getToolRow()), each field's unit its name ("-3.0 dB", "+2 st", "+10 ct", "120 BPM").
     NumberField gainField, pitchField, fineField, tempoField;

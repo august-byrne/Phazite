@@ -51,7 +51,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::examples;
-namespace colours = trackColourKeys;
+using colours = TrackColourKey;
 
 namespace
 {
@@ -296,7 +296,7 @@ namespace
                 takeTempoChanges (*song, tempos, BeatPosition());
         }
 
-        TrackID addTrack (const juce::String& name, const char* colour)
+        TrackID addTrack (const juce::String& name, TrackColourKey colour)
         {
             const auto track = addTrackAtEnd (context, false);
             nameTrack (track, name, colour);
@@ -304,7 +304,7 @@ namespace
         }
 
         // A bus: a folder whose tracks, these moved into it in their order, mix through its own effects and fader.
-        TrackID addBus (const juce::String& name, const char* colour, const std::vector<TrackID>& tracks)
+        TrackID addBus (const juce::String& name, TrackColourKey colour, const std::vector<TrackID>& tracks)
         {
             const auto bus = addTrackAtEnd (context, true);
             nameTrack (bus, name, colour);
@@ -556,7 +556,7 @@ namespace
 
         // A part that plays the chord lane's chords over bars in a style (ChordValues.h: makePartNotes()), on a new track at the
         // end with Phazite's synth, named and played with a preset.
-        TrackID addPart (PartStyle style, int fromBar, int toBar, const juce::String& name, const char* colour, const char* preset)
+        TrackID addPart (PartStyle style, int fromBar, int toBar, const juce::String& name, TrackColourKey colour, const char* preset)
         {
             const auto track = addTrack (name, colour);
             setInstrument (track, devices::Synth::typeID, preset);
@@ -601,12 +601,10 @@ namespace
             return {};
         }
 
-        void nameTrack (TrackID track, const juce::String& trackName, const char* colour)
+        void nameTrack (TrackID track, const juce::String& trackName, TrackColourKey colour)
         {
             renameTrack (context, track, trackName);
-
-            if (const auto found = findTrackColour (colour))
-                setTrackColours (context, { track }, *found);
+            setTrackColours (context, { track }, colour);
         }
     };
 

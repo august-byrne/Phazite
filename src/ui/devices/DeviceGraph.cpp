@@ -147,6 +147,34 @@ void paintReadouts (juce::Graphics& g, const Palette& p, juce::Rectangle<float> 
         paintReadout (g, p, area, right, juce::Justification::topRight);
 }
 
+bool placeLabel (std::vector<PlacedText>& placed, const juce::Font& font, const juce::String& text, juce::Point<float> topLeft,
+                 juce::Rectangle<float> within)
+{
+    auto box = juce::Rectangle<float> (topLeft.x, topLeft.y, std::ceil (juce::GlyphArrangement::getStringWidth (font, text)) + 1.0f,
+                                       font.getHeight());
+
+    // One that runs past the right or the bottom edge moves back inside, as near its place as it fits (the top decade's
+    // number, 10k, whose line is near the right edge); one that doesn't fit even so is refused.
+    box.setPosition (std::min (box.getX(), within.getRight() - box.getWidth()),
+                     std::min (box.getY(), within.getBottom() - box.getHeight()));
+
+    if (! within.contains (box))
+        return false;
+
+    for (const auto& other : placed)
+        if (other.box.expanded ((float) Space::xs).intersects (box))
+            return false;
+
+    placed.push_back ({ text, box });
+    return true;
+}
+
+void paintLabels (juce::Graphics& g, const std::vector<PlacedText>& labels)
+{
+    for (const auto& label : labels)
+        g.drawText (label.text, label.box, juce::Justification::centredLeft, false);
+}
+
 juce::String formatFrequency (double hertz)
 {
     if (hertz >= 1000.0)

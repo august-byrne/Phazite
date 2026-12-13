@@ -13,9 +13,12 @@ Every colour, size, spacing, corner, text size, line weight and time of Phazite'
 | `slate-dark.tokens.json`, `slate-light.tokens.json` | The Slate look's dark and light themes' colours: for now the same as `dark` and `light`. |
 
 Classic, the look of the first three, Porcelain and Slate are the window's looks (the Look setting); dark, light and high
-contrast its modes, high contrast Classic's alone. The seven theme files hold the same names: three groups, `palette` (the colours every component takes, `ui::Palette`),
-`family` (the device families' colours) and `change` (the colours of what was added, changed and taken away, in the
-Versions view).
+contrast its modes, high contrast Classic's alone. The seven theme files hold the same names: four groups, `palette` (the
+colours every component takes, `ui::Palette`), `family` (the device families' colours), `change` (the colours of what was
+added, changed and taken away, in the Versions view) and `track` (the hue each look draws a track colour in: eight colours
+named by the palette's keys' words, `orange` to `gray`, `phazite::TrackColourKey`; a song saves the key, and each look
+draws it in its own hue, which `ui::getTrackHue()` reads; Classic's hues equal the keys' exchange colours, Okabe and
+Ito's, which a test keeps so).
 
 ## The format
 

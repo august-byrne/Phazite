@@ -49,6 +49,7 @@
 #include "ui/playlist/TrackHeader.h"
 #include "ui/playlist/TrackHeights.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 #include <array>
@@ -684,7 +685,7 @@ TEST_CASE ("The playlist paints its sections, its chords and its automation as t
 
     SUBCASE ("a section recoloured")
     {
-        phazite::setSectionColour (screen.context, section, juce::Colour (0xff20c060));
+        phazite::setSectionColour (screen.context, section, phazite::TrackColourKey::bluishGreen);
     }
 
     SUBCASE ("a chord added")
@@ -798,7 +799,7 @@ TEST_CASE ("A clip shown again as it was keeps its picture and reads nothing aga
     const auto info = phazite::getClip (screen.context, clip);
     REQUIRE (info.has_value());
     component.showClip (*info);
-    component.showLook (juce::Colour (0xff3080e0), false);
+    component.showLook (phazite::TrackColourKey::blue, false);
     const auto before = window.paintEverything (juce::SoftwareImageType());
 
     // A note added in the song: the clip as it was, what it holds the same as far as it is told, paints nothing again and
@@ -1332,7 +1333,8 @@ TEST_CASE ("Every clip shows in its track's color, and the rows themselves aren'
 
     const auto clipComponents = phazite::test::findAll<phazite::ui::ClipComponent> (screen.playlist);
     REQUIRE (clipComponents.size() == 1);
-    CHECK (clipComponents[0]->getColour() == phazite::getTrackColour (screen.getSong(), screen.tracks[0], 0));
+    CHECK (clipComponents[0]->getColour()
+           == phazite::ui::getTrackHue (phazite::getTrackColour (screen.getSong(), screen.tracks[0], 0), screen.playlist));
 
     // An empty stretch of an unselected track's row is the playlist's background, between grid lines.
     const auto image = screen.window.paintEverything();
@@ -1362,7 +1364,7 @@ TEST_CASE ("A clip fills its row down to the line under it, and the grid shows t
     { return lanesAt.x + juce::roundToInt (screen.playlist.getView().beatToX (beats (beat))); };
     const auto y = lanesAt.y + screen.at (0.0, 0).y; // under its name
     const auto row = image.getPixelAt (xOf (10.37), y);
-    const auto colour = phazite::getTrackColour (screen.getSong(), screen.tracks[0], 0);
+    const auto colour = phazite::ui::getTrackHue (phazite::getTrackColour (screen.getSong(), screen.tracks[0], 0), screen.playlist);
     const auto expected = row.overlaidWith (colour.withAlpha (phazite::ui::ClipTint::body));
     const auto shown = image.getPixelAt (xOf (2.37), y);
     CHECK (std::abs ((int) shown.getRed() - (int) expected.getRed()) <= 2);
@@ -1384,7 +1386,7 @@ TEST_CASE ("Clips side by side on a track have a line of what is behind them bet
     const auto lanesAt = screen.lanesArea().getPosition();
     const auto y = lanesAt.y + screen.at (0.0, 0).y;
     const auto boundary = lanesAt.x + juce::roundToInt (screen.playlist.getView().beatToX (beats (4.0)));
-    const auto colour = phazite::getTrackColour (screen.getSong(), screen.tracks[0], 0);
+    const auto colour = phazite::ui::getTrackHue (phazite::getTrackColour (screen.getSong(), screen.tracks[0], 0), screen.playlist);
     const auto row = image.getPixelAt (lanesAt.x + juce::roundToInt (screen.playlist.getView().beatToX (beats (10.37))), y);
     const auto near = [] (juce::Colour a, juce::Colour b)
     {
@@ -1422,7 +1424,7 @@ TEST_CASE ("A folder's row shows its tracks' clips in their colors, collapsed to
     const auto xOf = [&screen, lanesAt] (double beat)
     { return lanesAt.x + juce::roundToInt (screen.playlist.getView().beatToX (beats (beat))); };
     const auto y = lanesAt.y + row.getCentreY();
-    const auto trackColour = phazite::getTrackRow (screen.context, screen.tracks[1])->colour;
+    const auto trackColour = phazite::ui::getTrackHue (phazite::getTrackRow (screen.context, screen.tracks[1])->colour, screen.playlist);
     const auto background = phazite::ui::getPalette (screen.playlist).background;
     const auto expected = background.overlaidWith (trackColour.withAlpha (phazite::ui::FolderTint::clip));
     const auto shown = image.getPixelAt (xOf (5.37), y);
@@ -2037,7 +2039,7 @@ TEST_CASE ("A clip with a tag stays a picture while the view's top edge cuts it,
     const auto tag = screen.window.paintEverything().getPixelAt (lanesAt.x + shown.getX() + phazite::ui::ClipLabelTint::margin + 2,
                                                                  lanesAt.y + phazite::ui::ClipLabelTint::margin
                                                                      + phazite::ui::ClipLabelTint::height / 2);
-    const auto colour = phazite::getTrackColour (screen.getSong(), screen.tracks[1], 1);
+    const auto colour = phazite::ui::getTrackHue (phazite::getTrackColour (screen.getSong(), screen.tracks[1], 1), screen.playlist);
     CHECK (std::abs ((int) tag.getRed() - (int) colour.getRed()) <= 2);
     CHECK (std::abs ((int) tag.getGreen() - (int) colour.getGreen()) <= 2);
     CHECK (std::abs ((int) tag.getBlue() - (int) colour.getBlue()) <= 2);
@@ -3542,9 +3544,10 @@ phazite::ui::ClipComponent* findClipComponent (PlaylistScreen& screen, phazite::
 TEST_CASE ("A clip dragged to another track takes that track's look, as a playlist made afresh shows it, and back with Undo and Redo")
 {
     PlaylistScreen screen;
-    const auto red = juce::Colour (0xffd04040), blue = juce::Colour (0xff4060d0);
-    phazite::setTrackColours (screen.context, { screen.tracks[0] }, red);
-    phazite::setTrackColours (screen.context, { screen.tracks[1] }, blue);
+    using Key = phazite::TrackColourKey;
+    phazite::setTrackColours (screen.context, { screen.tracks[0] }, Key::vermilion);
+    phazite::setTrackColours (screen.context, { screen.tracks[1] }, Key::blue);
+    const auto red = phazite::ui::getTrackHue (Key::vermilion, *screen.lanes), blue = phazite::ui::getTrackHue (Key::blue, *screen.lanes);
     phazite::toggleMute (screen.context, screen.tracks[2]); // not heard
     const auto dragged = screen.addClip (0, 0.0, 4.0);
     const auto unheard = screen.addClip (2, 8.0, 4.0);
@@ -4087,8 +4090,8 @@ TEST_CASE ("A track header's marks while off, the arm's sign and a muted light's
         for (const auto& colour : phazite::getTrackColours())
         {
             CAPTURE (static_cast<int> (theme));
-            CAPTURE (colour.name);
-            phazite::setTrackColours (screen.context, screen.tracks, colour.colour);
+            CAPTURE (colour.word);
+            phazite::setTrackColours (screen.context, screen.tracks, colour.key);
             phazite::test::dispatchPendingMessages();
             auto offArms = 0;
 

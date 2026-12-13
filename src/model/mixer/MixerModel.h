@@ -8,11 +8,12 @@
 #include "DeviceType.h"
 #include "LevelSource.h"
 #include "MixHandle.h"
+#include "model/arrangement/TrackColours.h"
 #include "model/base/IDs.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/ParameterHandle.h"
 
-#include <juce_graphics/juce_graphics.h>
+#include <juce_core/juce_core.h>
 
 #include <functional>
 #include <optional>
@@ -45,7 +46,7 @@ struct Channel
 {
     TrackID id;
     juce::String name;
-    juce::Colour colour;
+    TrackColourKey colour {}; // its own, or its row's in the palette (the window draws its look's hue)
     ChannelKind kind = ChannelKind::track;
     bool hasEffects = false;      // a bus with effects stays one
     bool needsInstrument = false; // it has notes but no instrument to play them

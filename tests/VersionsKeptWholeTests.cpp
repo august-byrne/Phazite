@@ -834,7 +834,7 @@ juce::String writeOthersCommit (TestSong& s, const juce::ValueTree& song, const 
         phazite::BranchRecord branch;
         branch.id = record.branch;
         branch.name = branchName;
-        branch.colour = juce::Colours::orange;
+        branch.colour = phazite::TrackColourKey::orange;
         branch.head = id;
         branch.computer = "another-computer";
         branch.changed = record.saved;

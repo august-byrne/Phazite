@@ -237,7 +237,7 @@ TEST_CASE ("The DAWproject export writes every track with its name, colour, kind
         phazite::setChannelPan (song, {}, -0.5f); // the master's
     }
 
-    phazite::setTrackColours (song, { bass }, juce::Colour (0xff336699));
+    phazite::setTrackColours (song, { bass }, phazite::TrackColourKey::blue);
     phazite::toggleTracksMuted (song, { keys });
     phazite::toggleTracksSoloed (song, { bass });
 
@@ -249,7 +249,7 @@ TEST_CASE ("The DAWproject export writes every track with its name, colour, kind
     const auto* bassTrack = findTrackNamed (*structure, "Bass");
     REQUIRE (bassTrack != nullptr);
     CHECK (bassTrack->getStringAttribute ("contentType") == "notes");
-    CHECK (bassTrack->getStringAttribute ("color").containsIgnoreCase ("336699"));
+    CHECK (bassTrack->getStringAttribute ("color").containsIgnoreCase ("0072b2")); // blue's exchange colour
     CHECK (bassTrack->getChildByName ("Channel")->getStringAttribute ("solo") == "true");
     CHECK (bassTrack->getChildByName ("Channel")->getStringAttribute ("role") == "regular");
     CHECK (getChannelParameter (*bassTrack, "Mute") == "false");
@@ -419,14 +419,14 @@ TEST_CASE ("A track's preset keeps its name, colour, drum view, volume, pan and 
     s.addEffect (drums, dev::Equalizer::typeID);
     s.setVolume (drums, -4.5f);
     s.setPan (drums, -0.25f);
-    phazite::setTrackColours (song, { drums }, juce::Colour (0xff996633));
+    phazite::setTrackColours (song, { drums }, phazite::TrackColourKey::yellow);
     phazite::setDrumTrack (song, drums, true);
     phazite::setDrumRowOrder (song, drums, { 38, 36 });
     phazite::hideDrumRow (song, drums, 42);
 
     const auto preset = phazite::makeTrackPreset (song, drums)[keys::track];
     CHECK (preset[keys::name].toString() == "Drums");
-    CHECK (juce::Colour::fromString (preset[keys::colour].toString()) == juce::Colour (0xff996633));
+    CHECK (preset[keys::colour].toString() == "yellow");
     CHECK ((bool) preset[keys::drumMode]);
     CHECK (preset[keys::drumOrder].toString().isNotEmpty());
     CHECK (preset[keys::drumHidden].toString().isNotEmpty());

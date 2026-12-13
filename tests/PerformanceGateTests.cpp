@@ -935,7 +935,7 @@ TEST_CASE ("Performance gate: a track's own edit among many brings only its stri
     for (const auto& [what, edit] :
          std::vector<std::pair<const char*, std::function<void()>>> {
              { "a rename", [&] { phazite::setTrackName (*song, own, "Bass"); } },
-             { "a colour", [&] { phazite::setTrackColour (*song, own, juce::Colours::orange); } },
+             { "a colour", [&] { phazite::setTrackColour (*song, own, phazite::TrackColourKey::orange); } },
              { "a mute", [&] { phazite::setTrackMuted (*song, own, true); } },
              { "an effect added", [&] { phazite::test::addOwnDevice (*song, own, dev::Delay::typeID); } } })
     {
@@ -1532,7 +1532,7 @@ TEST_CASE ("Performance gate: the plan after a track's rename, colour, mute, hei
 
     const std::vector<Edit> edits {
         { "a track renamed", [&] { phazite::renameTrack (*song, track, "Renamed"); }, 5653 },
-        { "a track's colour", [&] { phazite::setTrackColours (*song, { track }, juce::Colour (0xff336699)); }, 5653 },
+        { "a track's colour", [&] { phazite::setTrackColours (*song, { track }, phazite::TrackColourKey::blue); }, 5653 },
         { "a track muted", [&] { phazite::toggleTracksMuted (*song, { track }); }, 5643 },
         { "a track's height", [&] { phazite::setSavedTrackHeight (*song, track, 120); }, 5643 },
         { "a track's volume set",
@@ -4436,7 +4436,7 @@ TEST_CASE ("Performance gate: a track's own edit has the versions compare that t
 
     const std::vector<Edit> edits {
         { "a track renamed", [&] { phazite::renameTrack (song, track, "Renamed"); } },
-        { "a track's colour", [&] { phazite::setTrackColours (song, { track }, juce::Colour (0xff336699)); } },
+        { "a track's colour", [&] { phazite::setTrackColours (song, { track }, phazite::TrackColourKey::blue); } },
         { "a track muted", [&] { phazite::toggleMute (s.context, track); } },
         { "a track's volume", [&] { s.setVolume (track, -6.0f); } },
         { "the master's volume",

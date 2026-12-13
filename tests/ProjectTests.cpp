@@ -3,6 +3,7 @@
 #include "GoldenFiles.h"
 #include "HeldFile.h"
 #include "PlanCheck.h"
+#include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
@@ -205,6 +206,68 @@ TEST_CASE ("A project saves and reopens with Phazite's own data")
     CHECK (reopened->getSong().getCacheFolder() == reopened->getCacheFolder()); // where its frozen files are
 }
 
+TEST_CASE ("Each track colour, and a section's, opens as it was saved, by its word; a word of no colour gives a track its row's")
+{
+    TemporaryFolder temp;
+    auto project = createProject (temp.folder, "Colours");
+    auto& song = project->getSong();
+    const auto& palette = phazite::getTrackColours();
+    const auto tracks = phazite::ensureTracks (song, (int) palette.size());
+    REQUIRE (tracks.size() == palette.size());
+    const auto ownOf = [&palette] (size_t i) { return palette[palette.size() - 1 - i].key; }; // each another than its row's
+    phazite::SectionID section;
+    {
+        const phazite::UndoStep step (song, "Colours");
+
+        for (size_t i = 0; i < tracks.size(); ++i)
+            phazite::setTrackColour (song, tracks[i], ownOf (i));
+
+        section = phazite::insertSection (
+            song, {},
+            { .name = "Verse", .length = phazite::BeatDuration::fromBeats (16.0), .colour = phazite::TrackColourKey::reddishPurple });
+    }
+
+    REQUIRE (project->save().wasOk());
+    const auto file = project->getFile();
+    const auto text = file.loadFileAsString();
+    CHECK (text.contains ("colour=\"reddishPurple\""));
+    CHECK (text.contains ("colour=\"skyBlue\""));
+    project = nullptr;
+
+    {
+        auto reopened = openProject (file);
+        REQUIRE (reopened != nullptr);
+        auto& opened = reopened->getSong();
+        phazite::test::checkSong (opened);
+
+        for (size_t i = 0; i < tracks.size(); ++i)
+        {
+            CAPTURE (i);
+            const auto found = phazite::findTrack (opened, tracks[i]);
+            REQUIRE (found);
+            CHECK (found->colour == std::optional (ownOf (i)));
+        }
+
+        REQUIRE (phazite::getSection (opened, section).has_value());
+        CHECK (phazite::getSection (opened, section)->colour == phazite::TrackColourKey::reddishPurple);
+    }
+
+    // A word that is none of the palette's, as another program could write: dropped as the song opens, so the track shows its
+    // row's colour.
+    const juce::String grayWord ("colour=\"gray\""); // the first track's alone
+    REQUIRE (text.indexOf (grayWord) == text.lastIndexOf (grayWord));
+    REQUIRE (file.replaceWithText (text.replace (grayWord, "colour=\"magenta\"")));
+    auto damaged = openProject (file);
+    REQUIRE (damaged != nullptr);
+    auto& opened = damaged->getSong();
+    phazite::test::checkSong (opened);
+    const auto first = phazite::findTrack (opened, tracks[0]);
+    REQUIRE (first);
+    CHECK_FALSE (first->colour.has_value());
+    const auto row = (int) phazite::getTrackPlace (opened, tracks[0]).index;
+    CHECK (phazite::getTrackColour (opened, tracks[0], row) == phazite::getTrackColourInTurn (row));
+}
+
 TEST_CASE ("The project file holds each property on a line of its own, in the order of their names")
 {
     namespace schema = phazite::schema;
@@ -223,7 +286,7 @@ TEST_CASE ("The project file holds each property on a line of its own, in the or
         const phazite::UndoStep step (song, "Edit Track");
         phazite::setTrackName (song, track, "Bass");
         phazite::setChannelVolume (song, track, -6.0f);
-        phazite::setTrackColour (song, track, juce::Colour (0xff336699));
+        phazite::setTrackColour (song, track, phazite::TrackColourKey::blue);
     }
 
     REQUIRE (project->save().wasOk());
@@ -2229,7 +2292,7 @@ TEST_CASE ("View settings are saved, but changing them isn't an unsaved change")
     const auto section = phazite::insertSection (reopened, {}, { .name = "Verse", .length = phazite::BeatDuration::fromBeats (16.0) });
     REQUIRE (section.isValid());
     CHECK (isUnsavedChange ([&reopened, section] { phazite::renameSection (reopened, section, "Chorus"); }));
-    CHECK (isUnsavedChange ([&reopened, section] { phazite::setSectionColour (reopened, section, juce::Colours::orange); }));
+    CHECK (isUnsavedChange ([&reopened, section] { phazite::setSectionColour (reopened, section, phazite::TrackColourKey::orange); }));
 
     // Its role and its energy, which no model function changes once it is made: the song made like a copy of itself whole with
     // one of them changed (ApplySong.h), in an undo step, is an unsaved change; undone, the project is as it was saved.

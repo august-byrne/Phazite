@@ -308,20 +308,12 @@ TEST_CASE ("A MIDI file's quarter notes are a song's in 6/8: at 120 BPM, a note 
 
 TEST_CASE ("Track colors follow the words in a file's name")
 {
-    const auto colourNamed = [] (const char* name)
-    {
-        for (const auto& colour : phazite::getTrackColours())
-            if (juce::String (colour.name) == name)
-                return colour.colour;
-
-        return juce::Colour();
-    };
-
-    CHECK (phazite::getColourForName ("Kick 01") == colourNamed ("Vermilion"));
-    CHECK (phazite::getColourForName ("OpenHat_02") == colourNamed ("Vermilion"));
-    CHECK (phazite::getColourForName ("808 Bass") == colourNamed ("Blue")); // bass before drums
-    CHECK (phazite::getColourForName ("Lead Synth") == colourNamed ("Sky blue"));
-    CHECK (phazite::getColourForName ("Vox Chop") == colourNamed ("Reddish purple"));
+    using Key = phazite::TrackColourKey;
+    CHECK (phazite::getColourForName ("Kick 01") == Key::vermilion);
+    CHECK (phazite::getColourForName ("OpenHat_02") == Key::vermilion);
+    CHECK (phazite::getColourForName ("808 Bass") == Key::blue); // bass before drums
+    CHECK (phazite::getColourForName ("Lead Synth") == Key::skyBlue);
+    CHECK (phazite::getColourForName ("Vox Chop") == Key::reddishPurple);
     CHECK_FALSE (phazite::getColourForName ("Recording 3").has_value());
 }
 

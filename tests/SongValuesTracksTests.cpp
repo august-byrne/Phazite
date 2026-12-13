@@ -532,7 +532,8 @@ TEST_CASE ("Song values' tracks: each edit of tracks, its Undo and its Redo tell
     CHECK (toldAny (renamed[0], second, TrackChange::name));
     CHECK_FALSE (toldAny (renamed[0], second, TrackChange::made));
 
-    checkHeard ("Colour", w.hearEach ("Colour", [&] { phazite::setTrackColours (song, { second, third }, juce::Colour (0xff336699)); }));
+    checkHeard ("Colour",
+                w.hearEach ("Colour", [&] { phazite::setTrackColours (song, { second, third }, phazite::TrackColourKey::blue); }));
     checkHeard ("Key", w.hearEach ("Key", [&] { phazite::setTrackKey (song, second, phazite::Key { 2, phazite::Scale::minor }); }));
     checkHeard ("Volume", w.hearEach ("Volume", [&] { phazite::setChannelVolume (song, second, -6.0f); }));
     checkHeard ("Pan", w.hearEach ("Pan", [&] { phazite::setChannelPan (song, second, 0.25f); }));
@@ -757,7 +758,7 @@ TEST_CASE ("Song values' tracks: what plays makes the plans it made for each edi
         { "a solo", [&] { phazite::toggleTracksSoloed (song, { other }); }, 0 },
         { "a height", [&] { phazite::setSavedTrackHeight (song, track, 100); }, 0 },
         { "a rename", inStep ("Rename", [&] { phazite::renameTrack (song, track, "Lead"); }), 1 },
-        { "a colour", inStep ("Colour", [&] { phazite::setTrackColours (song, { track }, juce::Colour (0xff112233)); }), 1 },
+        { "a colour", inStep ("Colour", [&] { phazite::setTrackColours (song, { track }, phazite::TrackColourKey::reddishPurple); }), 1 },
         { "an automation mode", [&] { phazite::setAutomationMode (song, track, phazite::AutomationMode::latch); }, 1 },
         { "a track added", inStep ("Add", [&] { phazite::insertTrack (song, track, nullptr); }), 1 },
         { "its Undo", [&] { phazite::undo (song); }, 1 },

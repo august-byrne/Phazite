@@ -4,6 +4,7 @@
 #include "PianoRollParts.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 #include <cmath>
@@ -723,9 +724,10 @@ void PianoRoll::ControlLaneView::paint (juce::Graphics& g)
     for (const auto& clip : shown.clips)
     {
         const auto left = timeline.beatToColumn (clip.range.getStart()), right = timeline.beatToColumn (clip.range.getEnd());
-        g.setColour (clip.colour.withAlpha (ControlLaneTint::clipWash));
+        const auto hue = getTrackHue (clip.colour, *this);
+        g.setColour (hue.withAlpha (ControlLaneTint::clipWash));
         g.fillRect (left, area.getY(), right - left, area.getHeight());
-        g.setColour (clip.colour.withAlpha (ControlLaneTint::clipEdge));
+        g.setColour (hue.withAlpha (ControlLaneTint::clipEdge));
         g.fillRect (left, area.getY(), 1, area.getHeight());
         g.fillRect (right - 1, area.getY(), 1, area.getHeight());
     }
@@ -781,11 +783,12 @@ void PianoRoll::ControlLaneView::paintValues (juce::Graphics& g, const Drawn& sh
     const auto viewStart = timeline.xToBeat (area.getX()), viewEnd = timeline.xToBeat (area.getRight() + 1);
     auto it = std::lower_bound (begin, end, viewStart, [] (const ControlPoint& point, BeatPosition beat) { return point.beat < beat; });
     const auto& p = getPalette (*this);
+    const auto hue = getTrackHue (clip.colour, *this);
 
     // A note's pressure: a stem for each value, as the velocities show, since the notes' values overlap.
     if (shown.lane.kind == ControlKind::aftertouch)
     {
-        g.setColour (clip.colour);
+        g.setColour (hue);
 
         for (; it != end && it->beat <= viewEnd; ++it)
         {
@@ -809,7 +812,7 @@ void PianoRoll::ControlLaneView::paintValues (juce::Graphics& g, const Drawn& sh
         for (; it != end && it->beat <= viewEnd; ++it)
         {
             const auto x = timeline.beatToColumn (it->beat);
-            g.setColour (clip.colour);
+            g.setColour (hue);
             g.fillRect ((float) x, 0.0f, ControlLaneTint::programLine, (float) getHeight());
             g.setColour (p.text);
             g.drawText (juce::String (it->value + 1), x + Space::xs, Space::xs / 2, getWidth(),
@@ -830,9 +833,9 @@ void PianoRoll::ControlLaneView::paintValues (juce::Graphics& g, const Drawn& sh
     {
         const auto left = (float) each.left, width = (float) (each.right - each.left);
         const auto y = yOf (each.value);
-        g.setColour (clip.colour.withAlpha (ControlLaneTint::fill));
+        g.setColour (hue.withAlpha (ControlLaneTint::fill));
         g.fillRect (juce::Rectangle<float> (left, std::min (y, base), width, std::abs (base - y)));
-        g.setColour (clip.colour);
+        g.setColour (hue);
         g.fillRect (juce::Rectangle<float> (left, y - line / 2.0f, width, line));
 
         // Up and down its column, from the value before it, through every value in the column.

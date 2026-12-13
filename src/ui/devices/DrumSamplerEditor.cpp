@@ -35,6 +35,43 @@ namespace
     constexpr float lightFall = 0.08f; // of a pad's full light, per refresh: about 0.4 s to go out
     constexpr std::array handleFields { Field::start, Field::attack, Field::hold, Field::decay };
 
+    // A name in up to so many lines in the font set, centred in an area, broken between its words, its last line cut short with
+    // an ellipsis where the name is longer: never in a smaller font, as drawFittedText() shrinks a name that doesn't fit its
+    // lines (down to 8 px, between the scale's steps).
+    void drawLines (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, int maxLines)
+    {
+        const auto font = g.getCurrentFont();
+        const auto lineHeight = font.getHeight();
+        const auto shownLines = std::clamp ((int) (area.getHeight() / lineHeight), 1, maxLines);
+        juce::StringArray lines;
+        juce::String line;
+
+        for (const auto& word : juce::StringArray::fromTokens (text, false))
+        {
+            const auto longer = line.isEmpty() ? word : line + juce::String::charToString (' ') + word;
+
+            if (line.isEmpty() || lines.size() == shownLines - 1
+                || juce::GlyphArrangement::getStringWidth (font, longer) <= area.getWidth())
+            {
+                line = longer;
+            }
+            else
+            {
+                lines.add (line);
+                line = word;
+            }
+        }
+
+        lines.add (line);
+        auto top = area.getCentreY() - 0.5f * lineHeight * (float) lines.size();
+
+        for (const auto& each : lines)
+        {
+            g.drawText (each, juce::Rectangle<float> (area.getX(), top, area.getWidth(), lineHeight), juce::Justification::centred, true);
+            top += lineHeight;
+        }
+    }
+
     // A pad as titles name it: "Pad 36 (C2)", its note and the note's name.
     juce::String getPadTitle (int pad)
     {
@@ -202,7 +239,7 @@ public:
         }
 
         g.setColour (empty ? palette.textMuted.withMultipliedAlpha (SwitchTint::partOff) : palette.text);
-        g.drawFittedText (empty ? getGeneralMidiDrum (pad) : shownName, inside.toNearestInt(), juce::Justification::centred, 2);
+        drawLines (g, empty ? getGeneralMidiDrum (pad) : shownName, inside, 2);
     }
 
     // From the browser: a sound file (never an SFZ instrument, which a Sampler plays).
@@ -1022,8 +1059,8 @@ public:
         g.setColour (p.textMuted);
         g.drawText (juce::String (layer + 1), inside, juce::Justification::topLeft);
         g.setColour (shownName.isEmpty() ? p.textMuted.withMultipliedAlpha (SwitchTint::partOff) : p.text);
-        g.drawFittedText (shownName.isEmpty() ? juce::String (words::drumSamplerEditor::texts::dropASound) : shownName,
-                          inside.withTrimmedTop (TextSize::small).toNearestInt(), juce::Justification::centred, 2);
+        drawLines (g, shownName.isEmpty() ? juce::String (words::drumSamplerEditor::texts::dropASound) : shownName,
+                   inside.withTrimmedTop (TextSize::small), 2);
     }
 
     void resized() override

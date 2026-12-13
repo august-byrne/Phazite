@@ -5,12 +5,13 @@
 #pragma once
 
 #include "AudioWork.h"
+#include "model/arrangement/TrackColours.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
 #include "model/engine/AudioFiles.h"
 
-#include <juce_graphics/juce_graphics.h>
+#include <juce_core/juce_core.h>
 
 #include <functional>
 #include <memory>
@@ -42,9 +43,9 @@ inline bool isClipFile (FileKind kind)
 // name. Returns the original if the song has no project file (Song::getFile()) or the copy fails.
 juce::File copyIntoProject (Song&, const juce::File&);
 
-// A color for a track named after a file, by the words in its name: warm colors for drums, blue for bass,
+// A colour for a track named after a file, by the words in its name: warm colors for drums, blue for bass,
 // and so on (docs/design.md, section 5). Nothing if the name says nothing about the sound.
-std::optional<juce::Colour> getColourForName (const juce::String&);
+std::optional<TrackColourKey> getColourForName (const juce::String&);
 
 // Adds a file as a clip starting at a beat: an audio clip, from the project's copy of the file (a loop that knows its
 // tempo stretched to the song's, as the browser previews it), or a MIDI clip. Returns none for other files, or if the

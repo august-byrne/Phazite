@@ -3137,7 +3137,8 @@ TEST_CASE ("Damaged sections open as a whole value, each section as its descript
         for (const auto& section : phazite::getSectionsValue (song).sections)
             lines.push_back (section.name + " " + juce::String (section.start.inBeats(), 3) + " "
                              + juce::String (section.length.inBeats(), 3) + " " + juce::String (section.energy, 2) + " "
-                             + (section.colour.has_value() ? "\"" + *section.colour + "\"" : juce::String ("none")));
+                             + (section.colour.has_value() ? "\"" + juce::String (phazite::getTrackColourWord (*section.colour)) + "\""
+                                                           : juce::String ("none")));
 
         return lines;
     };
@@ -3149,13 +3150,13 @@ TEST_CASE ("Damaged sections open as a whole value, each section as its descript
         { "what Phazite doesn't know",
           R"(<SECTIONS colour="red"><LINE/><SECTION id="900002" start="0" length="4" name="Intro" shape="round"/></SECTIONS>)",
           { "sections", "Intro 0.000 4.000 0.50 none" } },
-        { "no length, an energy beyond its range, a colour written empty",
+        { "no length, an energy beyond its range, a colour written empty (no colour's word: none)",
           R"(<SECTIONS><SECTION id="900003" start="4" name="Short" energy="3" colour=""/></SECTIONS>)",
-          { "sections", "Short 4.000 4.000 1.00 \"\"" } },
+          { "sections", "Short 4.000 4.000 1.00 none" } },
         { "two at one start, in the file's order",
-          R"(<SECTIONS><SECTION id="900005" start="8" length="4" name="Second" colour="ff112233"/>)"
+          R"(<SECTIONS><SECTION id="900005" start="8" length="4" name="Second" colour="skyBlue"/>)"
           R"(<SECTION id="900004" start="8" length="2" name="First"/></SECTIONS>)",
-          { "sections", "Second 8.000 4.000 0.50 \"ff112233\"", "First 8.000 2.000 0.50 none" } },
+          { "sections", "Second 8.000 4.000 0.50 \"skyBlue\"", "First 8.000 2.000 0.50 none" } },
         { "two of one ID, and one without an ID: each given an ID of its own",
           R"(<SECTIONS><SECTION id="900006" start="0" length="4" name="A"/><SECTION id="900006" start="4" length="4" name="B"/>)"
           R"(<SECTION start="8" length="4" name="C"/><SECTION id="" start="12" length="4" name="D"/></SECTIONS>)",

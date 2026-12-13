@@ -1177,7 +1177,7 @@ TEST_CASE ("A track given notes while it records keeps them, and the take goes o
     auto& song = *phazite::findSong (context);
     const auto track = studio.song.firstTrack;
     phazite::renameTrack (song, track, "Vox");
-    phazite::setTrackColours (song, { track }, juce::Colours::orange);
+    phazite::setTrackColours (song, { track }, phazite::TrackColourKey::orange);
     context.getSongHistory()->clear();
     const auto tracksBefore = phazite::getTrackIDs (song);
 
@@ -1202,7 +1202,7 @@ TEST_CASE ("A track given notes while it records keeps them, and the take goes o
     REQUIRE (index + 1 < tracks.size());
     const auto takeTrack = tracks[index + 1];
     CHECK (phazite::getTrackName (song, takeTrack) == juce::String ("Vox (audio)"));
-    CHECK (phazite::getTrackColour (song, takeTrack, 0) == juce::Colours::orange);
+    CHECK (phazite::getTrackColour (song, takeTrack, 0) == phazite::TrackColourKey::orange);
     CHECK (phazite::getClips (song, track) == std::vector { notes });
     const auto taken = phazite::getClips (song, takeTrack);
     REQUIRE (taken.size() == 1);
@@ -1312,14 +1312,14 @@ TEST_CASE ("A take's new track below a track without a colour of its own takes t
 {
     // A track with none shows its row's in the palette (getTrackColour()); the new track, a row below, would show the next.
     auto song = phazite::createSong();
-    const auto track = phazite::getTrackIDs (*song).front();
-    phazite::setTrackColour (*song, track, juce::Colours::transparentBlack);
+    const auto track = phazite::insertPlainTrack (*song, phazite::getTrackIDs (*song).back());
     {
         const auto found = phazite::findTrack (*song, track);
         REQUIRE (found);
         REQUIRE_FALSE (found->colour.has_value());
     }
-    const auto shown = phazite::getTrackColour (*song, track, (int) phazite::getTrackPlace (*song, track).index);
+    const auto place = (int) phazite::getTrackPlace (*song, track).index;
+    const auto shown = phazite::getTrackColour (*song, track, place);
     REQUIRE (phazite::test::addMidiClip (*song, track, { phazite::test::at (0.0), phazite::test::at (2.0) }).isValid());
 
     const phazite::test::TemporaryFolder temporary;
@@ -1333,8 +1333,8 @@ TEST_CASE ("A take's new track below a track without a colour of its own takes t
     }
 
     const auto tracks = phazite::getTrackIDs (*song);
-    REQUIRE (tracks.size() == 2);
-    CHECK (phazite::getTrackColour (*song, tracks[1], 1) == shown);
+    REQUIRE (tracks.size() == 3);
+    CHECK (phazite::getTrackColour (*song, tracks[(size_t) place + 1], place + 1) == shown);
 }
 
 TEST_CASE ("A take round a looped range, and one punched in, on a track given notes go on one new track below it, each one step")

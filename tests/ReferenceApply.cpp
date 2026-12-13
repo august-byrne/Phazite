@@ -194,7 +194,7 @@ namespace
             full.id = TrackID::fromRaw (1);
             full.kind = ofMaster ? TrackValue::Kind::master : TrackValue::Kind::folder;
             full.name = juce::String ("Name");
-            full.colour = 0xff102030u;
+            full.colour = TrackColourKey::bluishGreen;
             full.bus = true;
             full.volume = -1.0f;
             full.pan = 0.5f;

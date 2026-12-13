@@ -29,8 +29,6 @@ namespace
     constexpr double landing = 0.25;    // in cents: so near what is measured that the marker stays, and nothing repaints
     constexpr double scaleCents = 50.0; // the scale's each way
     constexpr double tickCents = 10.0;  // between its ticks
-    constexpr float noteShare = 0.85f;  // of the note's area that its name's height takes, up to the largest it is drawn
-    constexpr float largestNote = 3.0f; // times the headings' size
     constexpr float arrowShare = 0.35f; // of the note's area's height: an arrow's
     constexpr float tickShare = 0.35f;  // of the scale's height: a tick's, the middle's twice as long
 
@@ -264,7 +262,7 @@ private:
         }
 
         // The note's name, large, with its octave after it, smaller; a dash with no pitch.
-        const auto height = std::min (area.getHeight() * noteShare, TextSize::heading * largestNote);
+        const auto height = TunerTint::noteSize; // a display's size of its own, whatever the area
         const juce::Font noteFont { juce::FontOptions (height, juce::Font::bold) };
         const juce::Font octaveFont { juce::FontOptions (TextSize::title) };
         g.setColour (shown.inTune ? p.playing : p.text);

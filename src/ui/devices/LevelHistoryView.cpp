@@ -2,6 +2,7 @@
 #include "LevelHistoryView.h"
 #include "DeviceTint.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -238,7 +239,7 @@ void LevelHistoryView::setGainAroundMiddle (float decibels)
     repaint();
 }
 
-void LevelHistoryView::setKey (const juce::String& name, juce::Colour colour)
+void LevelHistoryView::setKey (const juce::String& name, TrackColourKey colour)
 {
     if (name == keyName && colour == keyColour)
         return;
@@ -385,7 +386,7 @@ void LevelHistoryView::paint (juce::Graphics& g)
             // the sound dips: how far it turned down is the dips themselves.
             else if (! showsReduction())
             {
-                g.setColour (keyColour);
+                g.setColour (getTrackHue (keyColour, *this));
                 g.strokePath (makeTrace (&Reading::key, yFor), juce::PathStrokeType (1.5f));
                 g.setFont (juce::FontOptions (TextSize::small));
                 g.drawText (keyName, inner.reduced ((float) Space::xs), juce::Justification::bottomLeft, true);

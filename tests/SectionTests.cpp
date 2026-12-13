@@ -165,12 +165,12 @@ TEST_CASE ("The built-in outlines are the design's four and four more, with thei
     CHECK_FALSE (phazite::Outline::fromJSON (R"({ "id": "a", "name": "A", "sections": [] })").has_value());
     CHECK (phazite::Outline::fromJSON (R"({ "id": "a", "name": "A", "sections": [ { "name": "A", "bars": 4 } ] })").has_value());
 
-    // A section's color is a palette color's name, whatever its case; another name gives none, so the role's is used.
+    // A section's colour is a palette colour's word, whatever its case; another word gives none, so the role's is used.
     const auto coloured = phazite::Outline::fromJSON (R"({ "id": "a", "name": "A", "sections": [
-        { "name": "A", "bars": 4, "colour": "sky BLUE" }, { "name": "B", "bars": 4, "colour": "Magenta" } ] })");
+        { "name": "A", "bars": 4, "colour": "SKYblue" }, { "name": "B", "bars": 4, "colour": "Magenta" } ] })");
     REQUIRE (coloured.has_value());
     REQUIRE (coloured->sections.size() == 2);
-    CHECK (coloured->sections[0].colour == phazite::findTrackColour ("Sky blue"));
+    CHECK (coloured->sections[0].colour == phazite::TrackColourKey::skyBlue);
     CHECK_FALSE (coloured->sections[1].colour.has_value());
 }
 
@@ -555,15 +555,14 @@ TEST_CASE ("Sections are kept in the project itself, with IDs no track, clip or 
 
 TEST_CASE ("Each role has its palette colour")
 {
-    const auto colourOf = [] (const char* name) { return phazite::findTrackColour (name).value_or (juce::Colours::black); };
-
-    CHECK (phazite::getRoleColour ("intro") == colourOf ("Gray"));
-    CHECK (phazite::getRoleColour ("verse") == colourOf ("Blue"));
-    CHECK (phazite::getRoleColour ("buildUp") == colourOf ("Yellow"));
-    CHECK (phazite::getRoleColour ("drop") == colourOf ("Vermilion"));
-    CHECK (phazite::getRoleColour ("bridge") == colourOf ("Reddish purple"));
-    CHECK (phazite::getRoleColour ("solo") == colourOf ("Bluish green"));
-    CHECK (phazite::getRoleColour ("something else") == colourOf ("Sky blue"));
+    using Key = phazite::TrackColourKey;
+    CHECK (phazite::getRoleColour ("intro") == Key::gray);
+    CHECK (phazite::getRoleColour ("verse") == Key::blue);
+    CHECK (phazite::getRoleColour ("buildUp") == Key::yellow);
+    CHECK (phazite::getRoleColour ("drop") == Key::vermilion);
+    CHECK (phazite::getRoleColour ("bridge") == Key::reddishPurple);
+    CHECK (phazite::getRoleColour ("solo") == Key::bluishGreen);
+    CHECK (phazite::getRoleColour ("something else") == Key::skyBlue);
 }
 
 TEST_CASE ("Section edits made with the mouse are undo steps of their own, and new sections don't overlap")
@@ -593,8 +592,8 @@ TEST_CASE ("Section edits made with the mouse are undo steps of their own, and n
     phazite::renameSection (song.getSong(), song.id (0), "Opening");
     CHECK_FALSE (undo.canUndo());
 
-    phazite::setSectionColour (song.getSong(), song.id (0), juce::Colours::orange);
-    CHECK (song.section (0).colour == juce::Colours::orange);
+    phazite::setSectionColour (song.getSong(), song.id (0), phazite::TrackColourKey::orange);
+    CHECK (song.section (0).colour == phazite::TrackColourKey::orange);
     CHECK (undo.getUndoName() == juce::String ("Change Section Color"));
 
     // Every beat of the song is in a section, so there is no room for a new one in it; after it, a new one starts at the
@@ -652,7 +651,7 @@ TEST_CASE ("Every edit of the sections is one exact undo step, and the walk back
     inStep ("Append Section", [&] { REQUIRE (phazite::appendSection (model, &song.selection).isValid()); });
     inStep ("Add Section", [&] { REQUIRE (phazite::addSectionAt (model, at (450), &song.selection).isValid()); });
     inStep ("Rename Section", [&] { phazite::renameSection (model, song.id (0), "Opening"); });
-    inStep ("Section Colour", [&] { phazite::setSectionColour (model, song.id (1), juce::Colour (0xff336699)); });
+    inStep ("Section Colour", [&] { phazite::setSectionColour (model, song.id (1), phazite::TrackColourKey::blue); });
     inStep ("Move Section", [&] { phazite::moveSection (model, song.id (2), at (0)); });
     inStep ("Copy Section", [&] { REQUIRE (phazite::copySection (model, song.id (1), at (384), false).isValid()); });
     inStep ("Duplicate Section as Aliases", [&] { REQUIRE (phazite::duplicateSection (model, song.id (0), true).isValid()); });

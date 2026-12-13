@@ -418,15 +418,14 @@ juce::StringArray findCutControls (juce::Component& within)
     return cut;
 }
 
-juce::StringArray findCutOnEveryPage (juce::Component& editor, ui::DeviceLayout& layout)
+void forEveryPage (ui::DeviceLayout& layout, const std::function<void()>& look)
 {
-    juce::StringArray cut;
     const auto shownPage = layout.getShownPage();
 
     for (int page = 0; page < std::max (1, layout.getNumPages()); ++page)
     {
         layout.showPage (page);
-        cut.addArray (findCutControls (editor));
+        look();
 
         for (int column = 0; column < layout.getNumColumns(); ++column)
         {
@@ -439,7 +438,7 @@ juce::StringArray findCutOnEveryPage (juce::Component& editor, ui::DeviceLayout&
             for (int part = 0; part < layout.getNumParts (column); ++part)
             {
                 layout.showPart (column, part);
-                cut.addArray (findCutControls (editor));
+                look();
             }
 
             layout.showPart (column, shown);
@@ -447,8 +446,75 @@ juce::StringArray findCutOnEveryPage (juce::Component& editor, ui::DeviceLayout&
     }
 
     layout.showPage (shownPage);
+}
+
+juce::StringArray findCutWords (juce::Component& within)
+{
+    juce::StringArray cut;
+
+    for (auto* label : findAll<juce::Label> (within))
+    {
+        if (! label->isShowing() || label->getText().isEmpty() || dynamic_cast<juce::ComboBox*> (label->getParentComponent()) != nullptr)
+            continue;
+
+        // Wider, squeezed as far as the label squeezes its words, than what its border leaves of it, on a label one line tall (a
+        // taller one breaks its words into lines).
+        const auto font = label->getFont();
+        const auto room = label->getBorderSize().subtractedFrom (label->getLocalBounds());
+        const auto width = juce::GlyphArrangement::getStringWidth (font, label->getText());
+
+        if (room.getHeight() < 2 * juce::roundToInt (font.getHeight())
+            && width * label->getMinimumHorizontalScale() > (float) room.getWidth())
+            cut.add (label->getText().quoted());
+    }
+
+    return cut;
+}
+
+juce::StringArray findCutOnEveryPage (juce::Component& editor, ui::DeviceLayout& layout)
+{
+    juce::StringArray cut;
+    forEveryPage (layout, [&] { cut.addArray (findCutControls (editor)); });
     cut.removeDuplicates (false);
     return cut;
+}
+
+namespace
+{
+    // A software renderer that notes the height of the font of each run of letters it draws. JUCE workaround T13
+    // (docs/juce-workarounds.md).
+    class FontHeightRecorder final : public juce::LowLevelGraphicsSoftwareRenderer
+    {
+    public:
+        FontHeightRecorder (const juce::Image& image, std::set<float>& h)
+            : juce::LowLevelGraphicsSoftwareRenderer (image),
+              heights (h)
+        {
+        }
+
+        void drawGlyphs (juce::Span<const uint16_t> glyphs, juce::Span<const juce::Point<float>> positions,
+                         const juce::AffineTransform& transform) override
+        {
+            if (! glyphs.empty())
+                heights.insert (getFont().getHeight());
+
+            juce::LowLevelGraphicsSoftwareRenderer::drawGlyphs (glyphs, positions, transform);
+        }
+
+    private:
+        std::set<float>& heights;
+    };
+} // namespace
+
+std::set<float> findFontHeights (juce::Component& component)
+{
+    std::set<float> heights;
+    const juce::Image image (juce::Image::ARGB, std::max (1, component.getWidth()), std::max (1, component.getHeight()), true,
+                             juce::SoftwareImageType());
+    FontHeightRecorder recorder (image, heights);
+    juce::Graphics g (recorder);
+    component.paintEntireComponent (g, false);
+    return heights;
 }
 
 //==============================================================================

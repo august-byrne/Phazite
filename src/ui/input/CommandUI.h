@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CommandBridge.h"
+#include "model/arrangement/TrackColours.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -27,7 +28,8 @@ juce::String getCommandName (const CommandBridge&, const juce::String& commandID
 void addCommandItem (juce::PopupMenu&, CommandBridge&, const juce::String& id);
 void addCommandItems (juce::PopupMenu&, CommandBridge&, std::initializer_list<const char*> ids);
 
-// A menu of the track palette's colors (phazite::getTrackColours()), with the current one ticked. Calls back
-// with the color chosen, unless the menu is dismissed or the target has been deleted by then.
-void showColourMenu (juce::Component& target, juce::Colour current, std::function<void (juce::Colour)> onChosen);
+// A menu of the track palette's colours (phazite::getTrackColours()), each drawn in the target's look's hue, with the current
+// one ticked (none where it is nothing). Calls back with the key chosen, unless the menu is dismissed or the target has been
+// deleted by then.
+void showColourMenu (juce::Component& target, std::optional<TrackColourKey> current, std::function<void (TrackColourKey)> onChosen);
 } // namespace phazite::ui

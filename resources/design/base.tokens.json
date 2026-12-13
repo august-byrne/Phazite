@@ -40,7 +40,7 @@
         "$description": "The accent color's alpha behind something selected: a device's slot in the mixer, or a browser row while the browser hasn't the keyboard focus." },
     "linkedPlayheadAlpha": { "$type": "number", "$value": 0.5, "$extensions": { "phazite": { "cpp": "float" } } },
     "unknownTrackColour": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.502, 0.502, 0.502], "hex": "#808080" },
-        "$description": "Track colors are saved in projects, so their palette is in the model: phazite::getTrackColours(). A view that shows a track's colour where it doesn't know the track (one gone while the view still names it) shows grey, in every theme as the track colours are (as juce::Colour takes it)." },
+        "$description": "A track's colour is a key of the palette the song saves (phazite::getTrackColours()), which each theme draws in a hue of its own (its track group: ui::getTrackHue()). A view that shows a track's colour where it doesn't know the track (one gone while the view still names it) shows this grey, the same in every theme (as juce::Colour takes it)." },
     "TextSize": {
         "$description": "Text sizes at 100 % scale (JUCE font heights, in pixels): four, each a step from the next that reads as one (the owner, 2026-12-12: of the seven before, 12 and 13 carried most of the text, too close to read as a hierarchy, and 10 and 11 were too small). Small for labels, values, menus, the status bar and badges; body for what is read and typed; title for a view's title and the transport's readouts; heading for what heads a page (a group of the Settings). Every other text size in these tokens is one of the four, by its alias. Three weights: regular, Medium and semibold (Inter's SemiBold, what a bold font is). Medium for two things alone: the transport's readouts, whose digits are figures of a display, and a view's tabs, whose names stand bare, with no box, and need a little more weight than the body text beside them to read as places to go, without a heading's semibold (ui/theme/LookAndFeel.cpp: barTab).",
         "small": { "$type": "dimension", "$value": { "value": 12.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
@@ -486,6 +486,10 @@
         "tickBoxCorner": { "$type": "dimension", "$value": { "value": 3.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "markEdge": { "$type": "dimension", "$value": { "value": 1.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "disabledAlpha": { "$type": "number", "$value": 0.5, "$extensions": { "phazite": { "cpp": "float" } } }
+    },
+    "TunerTint": {
+        "$description": "The Tuner's dial (ui/devices/TunerEditor.h): the note's name, a display read from across the room while a hand is on the instrument, at one size of its own, three times the heading's, the largest it grew to with its area before (2026-12-12: a size that grew with the area fell between the scale's steps), in Inter's bold, its octave after it at the title size. The dial at its least height (150 px) still leaves the name 80 px.",
+        "noteSize": { "$type": "dimension", "$value": { "value": 72.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "GraphTint": {
         "$description": "A device editor's graph, such as the EQ's: the analyzer's fill and line, the grid, the line at 0 dB and a selected part's own curve (alphas), then the curve's width, the dots' radius and the graph's height.",

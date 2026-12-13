@@ -674,7 +674,8 @@ TEST_CASE ("The sidechain's menu lists None and every other track, greys one tha
     };
 
     // The drums' bus too, which mixes the kick.
-    auto menu = phazite::ui::makeSidechainMenu (mix.context, compressor);
+    juce::Component over;
+    auto menu = phazite::ui::makeSidechainMenu (over, mix.context, compressor);
     auto items = itemsOf (menu);
     REQUIRE (items.size() == 6);
     CHECK (items[0].text == juce::String ("None (its own sound)"));
@@ -697,7 +698,7 @@ TEST_CASE ("The sidechain's menu lists None and every other track, greys one tha
     CHECK (slots[0].sidechain.name == juce::String ("Kick"));
 
     // Duck Under, from the track's menu: the keys can't (their sound comes from the bass); Kick adds a second compressor.
-    auto duck = phazite::ui::makeDuckUnderMenu (mix.context, mix.bass);
+    auto duck = phazite::ui::makeDuckUnderMenu (over, mix.context, mix.bass);
     auto ducks = itemsOf (duck);
     REQUIRE (ducks.size() == 5);
     CHECK (ducks[0].text == juce::String ("Drums"));

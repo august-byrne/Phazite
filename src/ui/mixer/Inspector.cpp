@@ -27,6 +27,7 @@
 #include "ui/playlist/ChordLane.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-mixer.h>
@@ -91,7 +92,7 @@ namespace
         return restText.isEmpty() ? barsText : juce::String (words::inspector::place::barsAndBeats (barsText, beatsText));
     }
 
-    // A color, which a click on offers the palette's others.
+    // A track colour, drawn in the look's hue, which a click on offers the palette's others.
     struct ColourButton : public juce::Button
     {
         explicit ColourButton (const juce::String& title)
@@ -104,13 +105,17 @@ namespace
         void paintButton (juce::Graphics& g, bool highlighted, bool) override
         {
             const auto area = getLocalBounds().toFloat().reduced (1.0f).withWidth ((float) controlHeight * 2.0f);
-            g.setColour (colour);
-            g.fillRoundedRectangle (area, cornerRadius);
+            if (colour.has_value())
+            {
+                g.setColour (getTrackHue (*colour, *this));
+                g.fillRoundedRectangle (area, cornerRadius);
+            }
+
             g.setColour (highlighted ? getPalette (*this).text : getPalette (*this).border);
             g.drawRoundedRectangle (area, cornerRadius, 1.0f);
         }
 
-        juce::Colour colour;
+        std::optional<TrackColourKey> colour; // nothing while nothing is shown
     };
 
     // A row's text, in the text color, cut short with dots when it doesn't fit.
@@ -462,9 +467,8 @@ struct Inspector::Page : public juce::Component
         bool visible = true;
     };
 
-    Page (const juce::String& kindName, juce::Colour stripe)
-        : kind (kindName),
-          colour (stripe)
+    explicit Page (const juce::String& kindName)
+        : kind (kindName)
     {
         setTitle (kindName);
     }
@@ -561,8 +565,8 @@ struct Inspector::Page : public juce::Component
     }
 
     juce::String kind;
-    juce::Colour colour;
-    ViewTitle title { {} }; // the inspector shows it, over the rows, which scroll
+    std::optional<TrackColourKey> colour; // the track colour of what it shows, drawn beside its title; nothing for none
+    ViewTitle title { {} };               // the inspector shows it, over the rows, which scroll
     std::vector<Row> rows;
 };
 
@@ -573,7 +577,7 @@ namespace
     struct TrackPage : public Inspector::Page
     {
         TrackPage (CommandBridge& bridge, ProjectContext& c, TrackID id)
-            : Page (words::inspector::texts::track, juce::Colours::transparentBlack),
+            : Page (words::inspector::texts::track),
               commands (bridge),
               context (c),
               track (id),
@@ -591,7 +595,7 @@ namespace
             colourButton.setTooltip (words::inspector::tooltips::theTracksColorWhich);
             colourButton.onClick = [this]
             {
-                showColourMenu (colourButton, colourButton.colour, [&projectContext = context, shownTrack = track] (juce::Colour chosen)
+                showColourMenu (colourButton, colourButton.colour, [&projectContext = context, shownTrack = track] (TrackColourKey chosen)
                                 { setTrackColours (projectContext, { shownTrack }, chosen); });
             };
 
@@ -810,7 +814,7 @@ namespace
     struct ClipsPage : public Inspector::Page
     {
         ClipsPage (CommandBridge& bridge, ProjectContext& c, std::vector<ClipID> shown)
-            : Page (shown.size() == 1 ? words::inspector::texts::clip : words::inspector::texts::clips, juce::Colours::transparentBlack),
+            : Page (shown.size() == 1 ? words::inspector::texts::clip : words::inspector::texts::clips),
               commands (bridge),
               context (c),
               clips (std::move (shown))
@@ -939,7 +943,7 @@ namespace
 
             const auto& first = infos.front();
             const auto row = getTrackRow (context, first.track);
-            colour = row.has_value() ? row->colour : juce::Colours::transparentBlack;
+            colour = row.has_value() ? std::optional (row->colour) : std::nullopt;
             title.setText (infos.size() == 1 ? (first.name.isNotEmpty() ? first.name : juce::String (words::inspector::clips::clip))
                                              : juce::String (words::inspector::clips::clipCount (infos.size())));
 
@@ -1073,7 +1077,7 @@ namespace
     struct NotesPage : public Inspector::Page
     {
         NotesPage (CommandBridge& bridge, ProjectContext& c, std::vector<NoteRef> shown)
-            : Page (shown.size() == 1 ? words::inspector::texts::note : words::inspector::texts::notes, juce::Colours::transparentBlack),
+            : Page (shown.size() == 1 ? words::inspector::texts::note : words::inspector::texts::notes),
               commands (bridge),
               context (c),
               notes (std::move (shown))
@@ -1183,7 +1187,7 @@ namespace
 
             // Their clip's (the first's, of several), in its track's color.
             const auto clip = getNoteClip (context, shown.front().clip);
-            colour = clip.has_value() ? clip->colour : juce::Colours::transparentBlack;
+            colour = clip.has_value() ? std::optional (clip->colour) : std::nullopt;
             clipLabel.setText (clip.has_value() ? clip->name : juce::String(), juce::dontSendNotification);
             repaint();
         }
@@ -1209,7 +1213,7 @@ namespace
     struct AutomationPage : public Inspector::Page
     {
         AutomationPage (ProjectContext& c, const ParameterRef& ref, std::vector<int> shown)
-            : Page (words::inspector::texts::automation, juce::Colours::transparentBlack),
+            : Page (words::inspector::texts::automation),
               context (c),
               parameter (ref),
               indices (std::move (shown)),
@@ -1364,7 +1368,7 @@ namespace
     struct SectionPage : public Inspector::Page
     {
         SectionPage (ProjectContext& c, SectionID id)
-            : Page (words::inspector::texts::section, juce::Colours::transparentBlack),
+            : Page (words::inspector::texts::section),
               context (c),
               section (id),
               colourButton (words::inspector::texts::color)
@@ -1380,7 +1384,8 @@ namespace
             colourButton.setTooltip (words::inspector::tooltips::theSectionsColorBehind);
             colourButton.onClick = [this]
             {
-                showColourMenu (colourButton, colourButton.colour, [&projectContext = context, shownSection = section] (juce::Colour chosen)
+                showColourMenu (colourButton, colourButton.colour,
+                                [&projectContext = context, shownSection = section] (TrackColourKey chosen)
                                 { setSectionColour (projectContext, shownSection, chosen); });
             };
 
@@ -1443,7 +1448,7 @@ namespace
     struct SongPage : public Inspector::Page
     {
         explicit SongPage (ProjectContext& c)
-            : Page (words::inspector::texts::song, juce::Colours::transparentBlack),
+            : Page (words::inspector::texts::song),
               context (c)
         {
             title.setText (words::inspector::labels::song);
@@ -1657,9 +1662,9 @@ void Inspector::paint (juce::Graphics& g)
 
     // The color of what it shows, beside its title, as a track's header has its track's: along the panel's edge, as tall as
     // the name, in the room before it.
-    if (page != nullptr && ! page->colour.isTransparent())
+    if (page != nullptr && page->colour.has_value())
     {
-        g.setColour (page->colour);
+        g.setColour (getTrackHue (*page->colour, *this));
         g.fillRect (getTitleRow().withWidth (colourBarHeight).reduced (0, Space::s));
     }
 }

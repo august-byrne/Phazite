@@ -502,6 +502,7 @@ TrackTint::selectedStrip float 0.15
 TrackTint::shownHeader float 0.45
 TrackTint::shownOutline float 1
 TrackTint::shownStrip float 0.07
+TunerTint::noteSize float 72
 VelocityTint::ball float 6
 VelocityTint::stem float 2
 ViewDropTint::line float 2
@@ -588,6 +589,14 @@ theme dark palette.textOnAccent ffffffff
 theme dark palette.toolbarActive 33ffffff
 theme dark palette.toolbarHover 505a5d5e
 theme dark palette.warning ffe5ba7d
+theme dark track.blue ff0072b2
+theme dark track.bluishGreen ff009e73
+theme dark track.gray ff999999
+theme dark track.orange ffe69f00
+theme dark track.reddishPurple ffcc79a7
+theme dark track.skyBlue ff56b4e9
+theme dark track.vermilion ffd55e00
+theme dark track.yellow fff0e442
 theme highContrast change.added ffa1e3ad
 theme highContrast change.changed ffe2c08d
 theme highContrast change.removed ffff6b6b
@@ -638,6 +647,14 @@ theme highContrast palette.textOnAccent ff000000
 theme highContrast palette.toolbarActive 4dffffff
 theme highContrast palette.toolbarHover 33ffffff
 theme highContrast palette.warning ffffb000
+theme highContrast track.blue ff0072b2
+theme highContrast track.bluishGreen ff009e73
+theme highContrast track.gray ff999999
+theme highContrast track.orange ffe69f00
+theme highContrast track.reddishPurple ffcc79a7
+theme highContrast track.skyBlue ff56b4e9
+theme highContrast track.vermilion ffd55e00
+theme highContrast track.yellow fff0e442
 theme light change.added ff587c0c
 theme light change.changed ff667309
 theme light change.removed ffad0707
@@ -688,6 +705,14 @@ theme light palette.textOnAccent ffffffff
 theme light palette.toolbarActive ffd6d6d8
 theme light palette.toolbarHover 1f000000
 theme light palette.warning ff895503
+theme light track.blue ff0072b2
+theme light track.bluishGreen ff009e73
+theme light track.gray ff999999
+theme light track.orange ffe69f00
+theme light track.reddishPurple ffcc79a7
+theme light track.skyBlue ff56b4e9
+theme light track.vermilion ffd55e00
+theme light track.yellow fff0e442
 theme porcelainDark change.added ff73c991
 theme porcelainDark change.changed ffe5ba7d
 theme porcelainDark change.removed fff48771
@@ -738,6 +763,14 @@ theme porcelainDark palette.textOnAccent ffffffff
 theme porcelainDark palette.toolbarActive 33ffffff
 theme porcelainDark palette.toolbarHover 505a5d5e
 theme porcelainDark palette.warning ffe5ba7d
+theme porcelainDark track.blue ff0072b2
+theme porcelainDark track.bluishGreen ff009e73
+theme porcelainDark track.gray ff999999
+theme porcelainDark track.orange ffe69f00
+theme porcelainDark track.reddishPurple ffcc79a7
+theme porcelainDark track.skyBlue ff56b4e9
+theme porcelainDark track.vermilion ffd55e00
+theme porcelainDark track.yellow fff0e442
 theme porcelainLight change.added ff587c0c
 theme porcelainLight change.changed ff667309
 theme porcelainLight change.removed ffad0707
@@ -788,6 +821,14 @@ theme porcelainLight palette.textOnAccent ffffffff
 theme porcelainLight palette.toolbarActive ffd6d6d8
 theme porcelainLight palette.toolbarHover 1f000000
 theme porcelainLight palette.warning ff895503
+theme porcelainLight track.blue ff0072b2
+theme porcelainLight track.bluishGreen ff009e73
+theme porcelainLight track.gray ff999999
+theme porcelainLight track.orange ffe69f00
+theme porcelainLight track.reddishPurple ffcc79a7
+theme porcelainLight track.skyBlue ff56b4e9
+theme porcelainLight track.vermilion ffd55e00
+theme porcelainLight track.yellow fff0e442
 theme slateDark change.added ff73c991
 theme slateDark change.changed ffe5ba7d
 theme slateDark change.removed fff48771
@@ -838,6 +879,14 @@ theme slateDark palette.textOnAccent ffffffff
 theme slateDark palette.toolbarActive 33ffffff
 theme slateDark palette.toolbarHover 505a5d5e
 theme slateDark palette.warning ffe5ba7d
+theme slateDark track.blue ff0072b2
+theme slateDark track.bluishGreen ff009e73
+theme slateDark track.gray ff999999
+theme slateDark track.orange ffe69f00
+theme slateDark track.reddishPurple ffcc79a7
+theme slateDark track.skyBlue ff56b4e9
+theme slateDark track.vermilion ffd55e00
+theme slateDark track.yellow fff0e442
 theme slateLight change.added ff587c0c
 theme slateLight change.changed ff667309
 theme slateLight change.removed ffad0707
@@ -888,4 +937,12 @@ theme slateLight palette.textOnAccent ffffffff
 theme slateLight palette.toolbarActive ffd6d6d8
 theme slateLight palette.toolbarHover 1f000000
 theme slateLight palette.warning ff895503
+theme slateLight track.blue ff0072b2
+theme slateLight track.bluishGreen ff009e73
+theme slateLight track.gray ff999999
+theme slateLight track.orange ffe69f00
+theme slateLight track.reddishPurple ffcc79a7
+theme slateLight track.skyBlue ff56b4e9
+theme slateLight track.vermilion ffd55e00
+theme slateLight track.yellow fff0e442
 unknownTrackColour uint32 ff808080

@@ -2,6 +2,7 @@
 #include "ClipComponent.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 #include "ui/timeline/TimelineEditor.h"
 
 #include <cmath>
@@ -105,11 +106,12 @@ void ClipComponent::showRecordingEnd (std::optional<float> end)
     }
 }
 
-void ClipComponent::showLook (juce::Colour newColour, bool isSelected, bool isFrozen, bool isTrackSilent)
+void ClipComponent::showLook (std::optional<TrackColourKey> newColour, bool isSelected, bool isFrozen, bool isTrackSilent)
 {
-    if (colour != newColour || selected != isSelected || frozen != isFrozen || trackSilent != isTrackSilent)
+    if (colourKey != newColour || selected != isSelected || frozen != isFrozen || trackSilent != isTrackSilent)
     {
-        colour = newColour;
+        colourKey = newColour;
+        colour = getTrackHue (colourKey, *this);
         selected = isSelected;
         frozen = isFrozen;
 
@@ -118,6 +120,12 @@ void ClipComponent::showLook (juce::Colour newColour, bool isSelected, bool isFr
 
         repaint();
     }
+}
+
+void ClipComponent::lookAndFeelChanged()
+{
+    colour = getTrackHue (colourKey, *this);
+    repaint();
 }
 
 void ClipComponent::describe()

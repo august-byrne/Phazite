@@ -99,7 +99,7 @@ namespace
     }
 
     //==============================================================================
-    // Colours: each theme's palette, the device families' and the changes' colours, with what each is for, and the
+    // Colours: each theme's palette, the device families', the changes' and the track colours' hues, with what each is for, and the
     // contrast each pair DesignTokenTests.cpp checks has in the theme shown.
     struct ContrastPair
     {
@@ -161,9 +161,9 @@ namespace
         int getHeightFor (int) const override
         {
             const auto pairs = getContrastPairs (ui::getPalette (ThemeName::dark), ThemeName::dark).size();
-            const auto rows =
-                std::size (ui::paletteTokens) + std::size (ui::familyTokens) + 1 + std::size (ui::changeTokens) + fixedColours.size();
-            return 5 * getHeadingHeight() + 4 * lineHeight + (int) rows * rowHeight + (int) pairs * contrastRowHeight + margin;
+            const auto rows = std::size (ui::paletteTokens) + std::size (ui::familyTokens) + 1 + std::size (ui::changeTokens)
+                              + std::size (ui::trackTokens) + fixedColours.size();
+            return 6 * getHeadingHeight() + 4 * lineHeight + (int) rows * rowHeight + (int) pairs * contrastRowHeight + margin;
         }
 
         void paint (juce::Graphics& g) override
@@ -190,6 +190,11 @@ namespace
             for (const auto& token : ui::changeTokens)
                 y = drawColourRow (g, p, juce::String ("change.") + token.name, ui::getChangeColour (token.kind, theme), token.description,
                                    y);
+
+            y = drawHeading (g, p, "Track colours", y, width);
+
+            for (const auto& token : ui::trackTokens)
+                y = drawColourRow (g, p, juce::String ("track.") + token.name, ui::getTrackHue (token.key, theme), token.description, y);
 
             y = drawHeading (g, p, "Colours no theme changes", y, width);
             y = drawNote (g, p, "In base.tokens.json: compiled in, so a change shows after a build.", y, width);

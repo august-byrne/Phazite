@@ -414,7 +414,7 @@ TEST_CASE ("A track's preset makes a new track with its devices, mix and modulat
         auto& context = first.context;
         const auto track = first.track (0);
         phazite::renameTrack (first.getSong(), track, "Bass");
-        phazite::setTrackColour (first.getSong(), track, juce::Colours::orange);
+        phazite::setTrackColour (first.getSong(), track, phazite::TrackColourKey::orange);
         phazite::chooseInstrument (context, track, first.find ("phaziteSynth"));
         const auto eq = first.addEffect (track, "phaziteEq");
         const auto reverb = first.addEffect (track, "phaziteReverb");
@@ -454,7 +454,7 @@ TEST_CASE ("A track's preset makes a new track with its devices, mix and modulat
     REQUIRE (tracks.size() == 3);
     const auto track = tracks[1];
     CHECK (phazite::getTrackName (song, track) == juce::String ("Bass"));
-    CHECK (phazite::getTrackColour (song, track, 1) == juce::Colours::orange);
+    CHECK (phazite::getTrackColour (song, track, 1) == phazite::TrackColourKey::orange);
     CHECK (phazite::getClips (song, track).empty());
     CHECK (phazite::getSends (context, track).empty());
     CHECK (phazite::getVolume (context, track).getValue() == doctest::Approx (0.6f));
@@ -1626,7 +1626,7 @@ TEST_SUITE ("golden")
             const auto swell = phazite::addMacro (s, lead, "Swell");
             phazite::setMacroValue (s, swell, 0.4f);
             phazite::setModulation (s, swell, { phazite::getFader (s, lead), phazite::getVolumeParameterID (s, lead) }, -0.5f);
-            phazite::setTrackColour (s, lead, juce::Colours::orange);
+            phazite::setTrackColour (s, lead, phazite::TrackColourKey::orange);
         }
 
         const auto folder = temp.folder.getChildFile ("Saved");

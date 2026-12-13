@@ -56,7 +56,7 @@ void Playlist::showRulerMenu (BeatPosition where)
         sectionsStrip.showMenuAt (where);
 }
 
-void Playlist::setColourOfSelectedTracks (juce::Colour colour)
+void Playlist::setColourOfSelectedTracks (TrackColourKey colour)
 {
     setTrackColours (context, selection.getTracks(), colour);
 }
@@ -129,7 +129,7 @@ void Playlist::showTrackMenu (TrackID track)
     // A track's sound ducking under another's, as one step: a compressor listening to that track (SidechainMenus.h).
     if (row >= 0 && rows[(size_t) row].track.kind == TrackType::track)
     {
-        const auto duck = makeDuckUnderMenu (context, track);
+        const auto duck = makeDuckUnderMenu (*this, context, track);
         menu.addSubMenu (words::playlistTracks::trackMenu::duckUnder, duck, duck.getNumItems() > 0);
     }
 
@@ -143,8 +143,8 @@ void Playlist::showTrackMenu (TrackID track)
 void Playlist::showColourMenu (TrackID track, juce::Component& target)
 {
     const auto row = getRowOf (track);
-    ui::showColourMenu (target, row >= 0 ? rows[(size_t) row].track.colour : juce::Colour (unknownTrackColour),
-                        [safeThis = juce::Component::SafePointer<Playlist> (this)] (juce::Colour colour)
+    ui::showColourMenu (target, row >= 0 ? std::optional (rows[(size_t) row].track.colour) : std::nullopt,
+                        [safeThis = juce::Component::SafePointer<Playlist> (this)] (TrackColourKey colour)
                         {
                             if (safeThis != nullptr)
                                 safeThis->setColourOfSelectedTracks (colour);

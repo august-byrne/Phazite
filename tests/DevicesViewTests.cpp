@@ -36,6 +36,7 @@
 #include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceLayout.h"
 #include "ui/devices/DeviceMenus.h"
+#include "ui/devices/DynamicsCurve.h"
 #include "ui/devices/EqEditor.h"
 #include "ui/devices/ModulatorEditor.h"
 #include "ui/devices/SidechainMenus.h"
@@ -50,6 +51,7 @@
 #include "ui/mixer/StripParts.h"
 #include "ui/playlist/TrackHeader.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 #include <functional>
@@ -62,6 +64,18 @@ namespace
 {
 using phazite::DeviceID;
 using phazite::TrackID;
+
+// Whether a font's height is one of the scale's four sizes (TextSize), or the Tuner's note's own (TunerTint::noteSize).
+bool isTextStep (float height)
+{
+    namespace ui = phazite::ui;
+
+    for (const auto step : { ui::TextSize::small, ui::TextSize::body, ui::TextSize::title, ui::TextSize::heading, ui::TunerTint::noteSize })
+        if (juce::exactlyEqual (height, step))
+            return true;
+
+    return false;
+}
 
 // The editors of a kind in a panel.
 template <typename Editor>
@@ -1049,7 +1063,7 @@ TEST_CASE (
         slot->paint (g); // its own picture, under its name
     }
 
-    CHECK (picture.getPixelAt (1, slot->getHeight() / 2) == other->colour);
+    CHECK (picture.getPixelAt (1, slot->getHeight() / 2) == phazite::ui::getTrackHue (other->colour, *slot));
 }
 
 TEST_CASE ("A mixer slot of a device that turns the sound down shows how far, beside its switch, as the sound plays")
@@ -1231,10 +1245,78 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     // clang-format on
     std::map<std::string, juce::StringArray> cutThere;
 
+    // The names cut short at the default dock's width, on every page and under every tab (findCutWords()), by the editor's key
+    // as above: two knobs' and switches' names in columns narrowed to a knob's or a switch's width (docs/backlog.md: a
+    // column as wide as its control cuts a long name); every other name shows whole there.
+    const std::map<std::string, juce::String> cutWordsAtDefault {
+        { "phaziteCompressor Compress", "\"Look-Ahead\"" },
+        { "phaziteDrums", "\"Cut Itself\"" },
+    };
+    std::map<std::string, juce::StringArray> cutWords;
+
+    // The labels of the graphs showing in an editor that meet one another or reach past their graph's edge, by their words:
+    // the dynamics curves' (the Compressor's, the Multiband's), which always show their axes' names and a number, and the
+    // EQ's (graph::placeLabel() lets a number give way). Each must show something; at the default dock the EQ shows its
+    // decades' numbers, 100, 1k and 10k (a high shelf is set by the top one), and its gains'.
+    const auto findMeetingLabels = [] (juce::Component& editor, bool atDefault)
+    {
+        juce::StringArray meeting;
+        const auto check = [&meeting] (const std::vector<phazite::ui::graph::PlacedText>& labels, juce::Rectangle<float> within)
+        {
+            for (size_t i = 0; i < labels.size(); ++i)
+            {
+                if (! within.contains (labels[i].box))
+                    meeting.add (labels[i].text.quoted() + " past the edge");
+
+                for (auto j = i + 1; j < labels.size(); ++j)
+                    if (labels[i].box.intersects (labels[j].box))
+                        meeting.add (labels[i].text.quoted() + " on " + labels[j].text.quoted());
+            }
+        };
+
+        for (auto* curve : phazite::test::findAll<phazite::ui::DynamicsCurve> (editor))
+        {
+            if (! curve->isShowing())
+                continue;
+
+            const auto labels = curve->getLabels();
+            CHECK (labels.size() >= 3);
+            check (labels, curve->getLocalBounds().toFloat());
+        }
+
+        for (auto* eq : phazite::test::findAll<phazite::ui::EqEditor> (editor))
+        {
+            if (! eq->getGraph().isShowing())
+                continue;
+
+            const auto labels = eq->getGraphLabels();
+            CHECK_FALSE (labels.empty());
+            check (labels, eq->getGraph().getLocalBounds().toFloat());
+
+            if (! atDefault)
+                continue;
+
+            juce::StringArray texts;
+
+            for (const auto& label : labels)
+                texts.add (label.text);
+
+            CAPTURE (texts.joinIntoString (" "));
+
+            for (const auto* mustShow : { "100", "1k", "10k", "-18", "-12", "-6", "+6", "+12", "+18" })
+            {
+                CAPTURE (std::string (mustShow));
+                CHECK (texts.contains (mustShow));
+            }
+        }
+
+        return meeting;
+    };
+
     // The device that shows beside the column shows whole: no scroll bar up and down, nothing cut off at its side; every
     // control of its editor whole, on every page and under every tab, there at the default dock's width, and at a third of it
     // but for what cutAtAThird lists.
-    const auto checkWhole = [&screen, &cutThere] (const char* type)
+    const auto checkWhole = [&screen, &cutThere, &cutWords, &findMeetingLabels] (const char* type)
     {
         CAPTURE (std::string (type));
         phazite::test::dispatchPendingMessages();
@@ -1281,7 +1363,27 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
                     CAPTURE (key);
                     const auto size = editor->getBounds();
                     CHECK (phazite::test::findCutOnEveryPage (*editor, editor->getLayout()).joinIntoString (", ") == juce::String());
+                    CHECK (findMeetingLabels (*editor, true).joinIntoString (", ") == juce::String());
+
+                    // No label's words cut short (a knob's name, "LMH Delay"), and every letter in a size of the scale (a
+                    // list's, a menu button's, the FM's boxes' numbers, a pad's name), or the Tuner's note's own, on every
+                    // page and under every tab.
+                    phazite::test::forEveryPage (editor->getLayout(),
+                                                 [editor, &cutWords, &key]
+                                                 {
+                                                     cutWords[key].addArray (phazite::test::findCutWords (*editor));
+                                                     const auto heights = phazite::test::findFontHeights (*editor);
+                                                     CHECK_FALSE (heights.empty()); // letters seen (JUCE workaround T13)
+
+                                                     for (const auto height : heights)
+                                                     {
+                                                         CAPTURE (height);
+                                                         CHECK (isTextStep (height));
+                                                     }
+                                                 });
+
                     editor->setSize (size.getWidth() / 3, size.getHeight());
+                    CHECK (findMeetingLabels (*editor, false).joinIntoString (", ") == juce::String());
                     cutThere[key].addArray (phazite::test::findCutOnEveryPage (*editor, editor->getLayout()));
                     cutThere[key].removeDuplicates (false);
                     editor->setBounds (size);
@@ -1372,6 +1474,14 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     {
         CAPTURE (listed.first);
         CHECK (cutThere.count (listed.first) == 1);
+    }
+
+    for (auto& [type, cut] : cutWords)
+    {
+        CAPTURE (type);
+        cut.removeDuplicates (false);
+        const auto listed = cutWordsAtDefault.find (type);
+        CHECK (cut.joinIntoString (", ") == (listed != cutWordsAtDefault.end() ? listed->second : juce::String()));
     }
 }
 

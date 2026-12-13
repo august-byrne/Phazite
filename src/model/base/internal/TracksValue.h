@@ -23,6 +23,7 @@
 // (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
+#include "model/arrangement/TrackColours.h"
 #include "model/base/IDs.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
@@ -72,9 +73,9 @@ struct TrackValue
     // but the versions compare the text, so it is held as written). None or empty: its number ("Track 3").
     std::optional<juce::String> name {};
 
-    // trackColour as an ARGB value, none for its row's in the palette: what juce::Colour::fromString() reads of its text, but
-    // none where that is transparent (which a text that is no colour reads as), as Phazite's code always took it.
-    std::optional<juce::uint32> colour {};
+    // trackColour: the palette's key its word names (model/arrangement/TrackColours.h: findTrackColourKey()), none for its
+    // row's in the palette (and for a word that is none of the palette's, which the loader takes away).
+    std::optional<TrackColourKey> colour {};
 
     bool bus = false;    // folderBus: a folder made a bus with the bus switch
     float volume = 0.0f; // channelVolume, in decibels: defaultVolume (kind) where the element has none
@@ -287,7 +288,7 @@ void addChannelsRouted (std::uint64_t) noexcept;
 // model/mixer/Mixer.cpp's channels, Buses.cpp, model/notes/Notes.cpp's key, model/transport/RecordingModel.cpp before the
 // value): its ID and its pad's device as a cast reads them (0 for what is none); its kind by its word (a folder, a return,
 // else a track; the master by its element); its folder the TRACK it is in (none for the master, wherever it is); its name
-// where it has one; its colour as juce::Colour::fromString() reads it, none for a transparent one; its bus switch, a cast's;
+// where it has one; its colour by its word (findTrackColourKey()), none for a word that is none of the palette's; its bus switch, a cast's;
 // its volume and pan as a number reads (juce::var's, a text's leading number), each held within a float's range, its
 // default for none and for what is no finite number; its fader and VCA as its ID; a key where it has a root, the root as an
 // int truncates it within 0 to 11, its scale by its saved name, else major; its input as text; its monitoring by its word;
@@ -314,7 +315,7 @@ extern template std::optional<TrackValue> readHeldTrack (const ElementTree&);
 // A TRACK's element (the MASTER's for kind master), new, with its own properties as Phazite's writers write them
 // (model/arrangement/Tracks.cpp, model/mixer/Mixer.cpp, Buses.cpp, model/notes/Notes.cpp, model/transport/RecordingModel.cpp,
 // model/devices/DrumKit.cpp) and nothing else: its ID always; a TRACK's kind always; its name where it has one (empty too);
-// its colour as juce::Colour::toString() writes it, where it has one; its bus switch only while on; its volume only off its
+// its colour as its word (getTrackColourWord()), where it has one; its bus switch only while on; its volume only off its
 // default (defaultVolume()), its pan only off 0, each the float it is (SongText.h: writeValue()); its fader and its VCA
 // where it has them; its key's root and scale (its saved name) where it has one; its input where it has one; its monitoring
 // but while armed; its pad's device and its pad where it has them; its output where it has one.
@@ -349,7 +350,7 @@ bool setTrackProperty (TrackValue&, const juce::Identifier& property, const juce
 
 // The element made to hold what the song holds of the track (writeTrackElementTree() of what readHeldTrack() reads of it), each
 // property it covers compared as text (SongText.h: isSameValue()): set where it holds another text than the writer writes
-// (a number in more digits than its float, "-6.0000001" for -6; a colour in capitals; a switch written otherwise), added
+// (a number in more digits than its float, "-6.0000001" for -6; a switch written otherwise), added
 // where the writer writes one it hasn't (a key's scale for a root without one: major), taken away where the writer writes
 // none (a volume at its default, a pan at 0, a bus switch that is off, an empty input, a scale without a root, a colour that
 // is none). First, every property the tracks' three values cover (this value's, the switches' and the view's) that isn't

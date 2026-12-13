@@ -784,8 +784,6 @@ namespace schema
                     return "words";
                 case Form::hexID:
                     return "hexID";
-                case Form::colour:
-                    return "colour";
                 case Form::numbers:
                     return "numbers";
             }

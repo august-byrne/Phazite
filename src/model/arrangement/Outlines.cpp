@@ -58,7 +58,7 @@ std::optional<Outline> Outline::fromJSON (const juce::String& text)
             section.tip = entry["tip"].toString();
             section.bars = static_cast<int> (entry["bars"]); // not user text: a key of the outline's file
             section.energy = juce::jlimit (0.0f, 1.0f, (float) static_cast<double> (entry.getProperty ("energy", 0.5)));
-            section.colour = findTrackColour (entry["colour"].toString());
+            section.colour = findTrackColourKey (entry["colour"].toString());
 
             if (section.name.isEmpty() || section.bars <= 0)
                 return {};

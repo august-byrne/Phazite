@@ -130,7 +130,7 @@
              role="intro"
              start="0"
              tip="Set the mood."/>
-    <SECTION colour="fff0e442"
+    <SECTION colour="yellow"
              energy="0.9"
              id="6"
              length="16"
@@ -199,7 +199,7 @@
                 pad38SoundFile2="Audio/Snare Top.wav"/>
       </DEVICE>
     </TRACK>
-    <TRACK colour="ff56b4e9"
+    <TRACK colour="skyBlue"
            fader="92"
            id="91"
            keyRoot="2"
@@ -210,13 +210,13 @@
            padDevice="90"/>
     <TRACK bus="1"
            collapsed="1"
-           colour="ff56b4e9"
+           colour="skyBlue"
            fader="28"
            id="27"
            kind="folder"
            name="Group">
       <TRACK automationMode="touch"
-             colour="ff56b4e9"
+             colour="skyBlue"
              fader="14"
              height="96"
              id="13"
@@ -300,7 +300,7 @@
               to="32"/>
       </TRACK>
       <TRACK automationMode="latch"
-             colour="ff009e73"
+             colour="bluishGreen"
              fader="23"
              id="22"
              keyRoot="2"
@@ -445,7 +445,7 @@
       </TRACK>
     </TRACK>
     <TRACK bus="1"
-           colour="fff0e442"
+           colour="yellow"
            fader="30"
            id="29"
            kind="folder"
@@ -455,7 +455,7 @@
             level="-6"
             to="32"/>
       <TRACK automationMode="write"
-             colour="fff0e442"
+             colour="yellow"
              fader="25"
              id="24"
              keyRoot="2"
@@ -596,7 +596,7 @@
               to="32"/>
       </TRACK>
     </TRACK>
-    <TRACK colour="ff0072b2"
+    <TRACK colour="blue"
            fader="33"
            id="32"
            keyRoot="2"
@@ -622,12 +622,12 @@
                value="0.25"/>
       </DEVICE>
     </TRACK>
-    <TRACK colour="ff3366cc"
+    <TRACK colour="blue"
            id="109"
            kind="folder"
            name="Takes"
            vca="111">
-      <TRACK colour="ff3366cc"
+      <TRACK colour="blue"
              fader="105"
              frozen="1"
              id="104"
@@ -649,7 +649,7 @@
               takes="3"
               tempo="120"/>
       </TRACK>
-      <TRACK colour="ffe69f00"
+      <TRACK colour="vermilion"
              fader="107"
              id="106"
              input="2"
@@ -659,7 +659,7 @@
              monitoring="always"
              name="Guitar"/>
     </TRACK>
-    <TRACK colour="ff56b4e9"
+    <TRACK colour="reddishPurple"
            fader="114"
            id="113"
            keyRoot="2"

@@ -8,6 +8,7 @@
 #include "ui/input/PresetPick.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-mixer.h>
 
@@ -215,7 +216,7 @@ void ChannelStrip::show (Shown now)
 {
     refreshDue = needDue = false;
     ++refreshes;
-    const auto shownColour = shown.channel.has_value() ? shown.channel->colour : juce::Colour();
+    const auto shownColour = shown.channel.has_value() ? std::optional (shown.channel->colour) : std::nullopt;
     shown = std::move (now);
 
     showChannel();
@@ -228,7 +229,7 @@ void ChannelStrip::show (Shown now)
     layOutSlots();
 
     // The color bar, when the track's color changes (it follows the track's place in the palette unless it has its own).
-    if ((shown.channel.has_value() ? shown.channel->colour : juce::Colour()) != shownColour)
+    if ((shown.channel.has_value() ? std::optional (shown.channel->colour) : std::nullopt) != shownColour)
         repaint (getLocalBounds().removeFromTop (colourBarHeight));
 }
 
@@ -383,7 +384,7 @@ void ChannelStrip::paint (juce::Graphics& g)
     // The track's color along the top, as in the playlist.
     if (shown.channel.has_value())
     {
-        g.setColour (shown.channel->colour);
+        g.setColour (getTrackHue (shown.channel->colour, *this));
         g.fillRect (area.removeFromTop (colourBarHeight));
     }
 

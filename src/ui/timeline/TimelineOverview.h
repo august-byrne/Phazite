@@ -6,9 +6,12 @@
 // part into view, centred, and drags on from there; the wheel scrolls. It takes the place of a scroll bar under the editor.
 #pragma once
 
+#include "model/arrangement/TrackColours.h"
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace phazite::ui
@@ -19,10 +22,10 @@ class TimelineGesture;
 // A mark of the overview (TimelineEditor::getOverviewMarks()).
 struct OverviewMark
 {
-    double start = 0.0, end = 0.0;   // in beats, from the song's start
-    float top = 0.0f, bottom = 1.0f; // its share of the overview's height, from the top
-    juce::Colour colour;
-    bool faint = false; // muted
+    double start = 0.0, end = 0.0;        // in beats, from the song's start
+    float top = 0.0f, bottom = 1.0f;      // its share of the overview's height, from the top
+    std::optional<TrackColourKey> colour; // its track's, drawn in the look's hue (ui::getTrackHue()); nothing for one unknown
+    bool faint = false;                   // muted
 };
 
 class TimelineOverview : public juce::Component

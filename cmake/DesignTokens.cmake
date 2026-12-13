@@ -10,8 +10,8 @@
 # juce::uint32, 0xAARRGGBB), each top-level token one of ui itself; a group marked { "phazite": { "array": true } } becomes
 # an array, its tokens named 0, 1, 2... in order. The theme files (dark, light, high-contrast, porcelain-dark, porcelain-light,
 # slate-dark and slate-light .tokens.json, in ui::ThemeName's order) hold each theme's colours under the same names: palette
-# (ui::Palette's fields), family (devices::DeviceFamily's) and change (ui::ChangeKind's), written as tables of the seven themes'
-# values. An alias ("{Space.s}") takes the value of the token it
+# (ui::Palette's fields), family (devices::DeviceFamily's), change (ui::ChangeKind's) and track (phazite::TrackColourKey's,
+# by their words), written as tables of the seven themes' values. An alias ("{Space.s}") takes the value of the token it
 # names, in its file.
 #
 # It refuses, failing the build with the file, the token and why: a file that isn't JSON; a token without a type or of a
@@ -29,7 +29,7 @@ if(NOT DEFINED TOKENS_DIR OR NOT DEFINED OUTPUT)
 endif()
 
 set(_themeFiles dark light high-contrast porcelain-dark porcelain-light slate-dark slate-light) # in ui::ThemeName's order
-set(_themeGroups palette family change)
+set(_themeGroups palette family change track)
 
 # --- Refusals ---
 
@@ -664,8 +664,8 @@ endforeach()
 # The themes have the same groups and the same names in each; every one is a colour.
 foreach(theme IN LISTS _themeFiles)
     foreach(path IN LISTS _tokens_${theme})
-        if(NOT path MATCHES "^(palette|family|change)\\.[^.]+$")
-            _tokens_fail("${theme}.tokens.json" "${path}" "a theme file holds colours in its groups palette, family and change, and nothing else.")
+        if(NOT path MATCHES "^(palette|family|change|track)\\.[^.]+$")
+            _tokens_fail("${theme}.tokens.json" "${path}" "a theme file holds colours in its groups palette, family, change and track, and nothing else.")
         endif()
 
         if(NOT "${_t_${theme}_${path}_type}" STREQUAL "color")
@@ -682,14 +682,14 @@ endforeach()
 
 foreach(group IN LISTS _themeGroups)
     if(NOT "${_tokens_dark}" MATCHES "(^|;)${group}\\.")
-        _tokens_fail("dark.tokens.json" "${group}" "a theme file has its colours in three groups, palette, family and change, none of them empty.")
+        _tokens_fail("dark.tokens.json" "${group}" "a theme file has its colours in four groups, palette, family, change and track, none of them empty.")
     endif()
 endforeach()
 
 set(header "// SPDX-License-Identifier: AGPL-3.0-or-later\n")
 string(APPEND header "// Phazite's design tokens, made from resources/design/*.tokens.json by cmake/DesignTokens.cmake as Phazite builds.\n")
 string(APPEND header "// Don't edit this file: edit the token files (docs/designer-guide.md). src/ui/theme/DesignTokens.h includes it, after\n")
-string(APPEND header "// the types it fills (Palette, PaletteToken, FamilyToken, ChangeToken, TokenFacts).\n")
+string(APPEND header "// the types it fills (Palette, PaletteToken, FamilyToken, ChangeToken, TrackToken, TokenFacts).\n")
 string(APPEND header "#pragma once\n\nnamespace phazite::ui\n{\n")
 
 set(visits "")
@@ -766,6 +766,10 @@ foreach(group IN LISTS _themeGroups)
         set(type FamilyToken)
         set(table familyTokens)
         set(about "The device families' colours")
+    elseif(group STREQUAL "track")
+        set(type TrackToken)
+        set(table trackTokens)
+        set(about "The track colours' hues")
     else()
         set(type ChangeToken)
         set(table changeTokens)
@@ -785,6 +789,8 @@ foreach(group IN LISTS _themeGroups)
             set(key "&Palette::${name}")
         elseif(group STREQUAL "family")
             set(key "DeviceFamily::${name}")
+        elseif(group STREQUAL "track")
+            set(key "TrackColourKey::${name}")
         else()
             set(key "ChangeKind::${name}")
         endif()

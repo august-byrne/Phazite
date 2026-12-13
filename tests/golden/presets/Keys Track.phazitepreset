@@ -2,7 +2,6 @@
   "kind": "track",
   "track": {
     "name": "Track 2",
-    "colour": "0",
     "volume": 0.0,
     "pan": 0.0,
     "instrument": {

@@ -8,6 +8,7 @@
 // written outside it. A song without sections has none: whole state writes no empty SECTIONS (SongState.h).
 #pragma once
 
+#include "model/arrangement/TrackColours.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
@@ -15,7 +16,6 @@
 #include "model/base/internal/Selection.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_graphics/juce_graphics.h>
 
 #include <cstdint>
 #include <optional>
@@ -30,10 +30,10 @@ struct SectionInfo
 {
     juce::String name {};
     BeatDuration length = BeatDuration::fromBeats (32.0);
-    juce::String role {};                  // "intro", "verse", "drop"...: what the section does in the song
-    juce::String tip {};                   // a one-line suggestion of what to put in it
-    float energy = 0.5f;                   // how intense it is, from 0 to 1, as the inspector shows it
-    std::optional<juce::Colour> colour {}; // the role's color if not given
+    juce::String role {};                    // "intro", "verse", "drop"...: what the section does in the song
+    juce::String tip {};                     // a one-line suggestion of what to put in it
+    float energy = 0.5f;                     // how intense it is, from 0 to 1, as the inspector shows it
+    std::optional<TrackColourKey> colour {}; // the role's colour if not given
 };
 
 // A section as it is.
@@ -43,7 +43,7 @@ struct Section
     BeatRange range {};
     juce::String name {}, role {}, tip {};
     float energy = 0.5f;
-    juce::Colour colour {}; // its own, if it was given one, or else its role's
+    TrackColourKey colour {}; // its own, if it was given one, or else its role's
 };
 
 // The sections, in song order.
@@ -66,10 +66,10 @@ bool hasSelectedSections (const Selection&);
 
 std::vector<SectionID> getIDs (const std::vector<Section>&);
 
-// The color sections with a role get: intros and outros grey, verses blue, build-ups yellow, choruses,
-// hooks and drops vermilion, bridges and breakdowns purple and solos green (Okabe and Ito's palette, as
-// tracks use). Other roles get sky blue.
-juce::Colour getRoleColour (const juce::String& role);
+// The colour sections with a role get: intros and outros grey, verses blue, build-ups yellow, choruses,
+// hooks and drops vermilion, bridges and breakdowns purple and solos green (the palette tracks use). Other
+// roles get sky blue.
+TrackColourKey getRoleColour (const juce::String& role);
 
 // Adds a section, without moving anything else, and returns its ID.
 SectionID insertSection (Song&, BeatPosition start, const SectionInfo&);
@@ -94,7 +94,7 @@ SectionID addSectionAt (Song&, BeatPosition, Selection*);
 void renameSection (Song&, SectionID, const juce::String& name);
 
 // Gives a section another color, as one undo step.
-void setSectionColour (Song&, SectionID, juce::Colour);
+void setSectionColour (Song&, SectionID, TrackColourKey);
 
 // From the earliest section's start to the latest one's end: an empty range for none.
 BeatRange getSectionsRange (const std::vector<Section>&);

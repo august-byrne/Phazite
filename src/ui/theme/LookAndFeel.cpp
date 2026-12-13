@@ -461,9 +461,20 @@ juce::Font LookAndFeel::getTextButtonFont (juce::TextButton& button, int buttonH
         return getDisplayFont();
 
     // The body size where the button's height holds it on one line inside the margins drawButtonText() leaves above and below,
-    // else the small size: a size of the scale (TextSize), never one between.
+    // else the small size (getTextSizeFor()).
     const auto margins = 2 * juce::jmin (4, juce::roundToInt ((float) buttonHeight * 0.3f));
-    return juce::FontOptions ((float) (buttonHeight - margins) >= TextSize::body ? TextSize::body : TextSize::small);
+    return juce::FontOptions (getTextSizeFor ((float) (buttonHeight - margins)));
+}
+
+float LookAndFeel::getTextSizeFor (float room, float largest)
+{
+    auto size = TextSize::small;
+
+    for (const auto step : { TextSize::body, TextSize::title, TextSize::heading })
+        if (step <= largest && step <= room)
+            size = step;
+
+    return size;
 }
 
 void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool)
@@ -650,7 +661,8 @@ void LookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool, 
 
 juce::Font LookAndFeel::getComboBoxFont (juce::ComboBox& box)
 {
-    return juce::FontOptions (juce::jmin (TextSize::body, (float) box.getHeight() * 0.85f));
+    // The body size where the list's line holds it (85 % of the box's height, as JUCE's own list takes), else the small size.
+    return juce::FontOptions (getTextSizeFor ((float) box.getHeight() * 0.85f));
 }
 
 void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)

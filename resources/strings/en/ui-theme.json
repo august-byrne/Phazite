@@ -9,7 +9,7 @@
       "notJson_note": "{{reason}} is what the JSON reader says, in English.",
       "notJson": "it isn't JSON: {{reason}}",
       "notAnObject": "a token file is a JSON object of groups and tokens.",
-      "otherGroup": "{{group}}: a theme's file holds the groups palette, family and change, and nothing else.",
+      "otherGroup": "{{group}}: a theme's file holds the groups palette, family, change and track, and nothing else.",
       "missing": "{{token}}: it is missing: every theme has every color.",
       "groupNotAnObject": "{{group}}: a group is an object of tokens.",
       "noSuchColour": "{{token}}: Phazite has no such color; its names are in the theme files it was built with.",

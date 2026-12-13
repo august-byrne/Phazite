@@ -177,8 +177,8 @@ TEST_CASE ("Tracks by ID are renamed, colored, moved and added, each as one undo
     CHECK (phazite::getTrackName (song.getSong(), song.a) == juce::String ("Lead"));
     CHECK (undo.getUndoName() == juce::String ("Rename Track"));
 
-    phazite::setTrackColours (context, { song.a, song.b }, juce::Colours::red);
-    CHECK (phazite::getPlaylistRows (context)[1].colour == juce::Colours::red);
+    phazite::setTrackColours (context, { song.a, song.b }, phazite::TrackColourKey::vermilion);
+    CHECK (phazite::getPlaylistRows (context)[1].colour == phazite::TrackColourKey::vermilion);
     CHECK (undo.getUndoName() == juce::String ("Change Track Colors"));
 
     phazite::moveTracksTo (context, { song.a }, song.b, phazite::TrackDrop::after);
@@ -245,15 +245,15 @@ TEST_CASE ("Each row knows the colors of the folders it is in, outermost first")
     REQUIRE (inner.isValid());
     const auto outer = phazite::groupIntoFolder (song.getSong(), { inner }, nullptr);
     REQUIRE (outer.isValid());
-    phazite::setTrackColours (context, { outer }, juce::Colours::red);
-    phazite::setTrackColours (context, { inner }, juce::Colours::blue);
+    phazite::setTrackColours (context, { outer }, phazite::TrackColourKey::vermilion);
+    phazite::setTrackColours (context, { inner }, phazite::TrackColourKey::blue);
 
     const auto rows = phazite::getPlaylistRows (context); // A, outer, inner, B
     REQUIRE (rows.size() == 4);
     CHECK (rows[0].folderColours.empty());
     CHECK (rows[1].folderColours.empty());
-    CHECK (rows[2].folderColours == std::vector { juce::Colours::red });
-    CHECK (rows[3].folderColours == std::vector { juce::Colours::red, juce::Colours::blue });
+    CHECK (rows[2].folderColours == std::vector { phazite::TrackColourKey::vermilion });
+    CHECK (rows[3].folderColours == std::vector { phazite::TrackColourKey::vermilion, phazite::TrackColourKey::blue });
     CHECK (phazite::getTrackRow (context, song.b)->folderColours == rows[3].folderColours);
 }
 
@@ -374,10 +374,15 @@ TEST_CASE ("A row and a clip read twice of an unchanged song are equal, and diff
     using Row = phazite::TrackRow;
     CHECK (differs (*row, [] (Row& r) { r.id = phazite::TrackID::fromRaw (r.id.getRaw() + 1); }));
     CHECK (differs (*row, [] (Row& r) { r.name = "Other"; }));
-    CHECK (differs (*row, [] (Row& r) { r.colour = r.colour == juce::Colours::red ? juce::Colours::blue : juce::Colours::red; }));
+    CHECK (differs (*row,
+                    [] (Row& r)
+                    {
+                        r.colour = r.colour == phazite::TrackColourKey::vermilion ? phazite::TrackColourKey::blue
+                                                                                  : phazite::TrackColourKey::vermilion;
+                    }));
     CHECK (differs (*row, [] (Row& r) { r.kind = phazite::TrackType::folder; }));
     CHECK (differs (*row, [] (Row& r) { ++r.depth; }));
-    CHECK (differs (*row, [] (Row& r) { r.folderColours.push_back (juce::Colours::red); }));
+    CHECK (differs (*row, [] (Row& r) { r.folderColours.push_back (phazite::TrackColourKey::vermilion); }));
     CHECK (differs (*row, [] (Row& r) { r.pinned = ! r.pinned; }));
     CHECK (differs (*row, [] (Row& r) { r.collapsed = ! r.collapsed; }));
     CHECK (differs (*row, [] (Row& r) { r.savedHeight = r.savedHeight.value_or (0) + 10; }));
@@ -601,8 +606,8 @@ TEST_CASE ("Sections by ID are added, renamed, colored, moved, copied and resize
     phazite::renameSection (context, first, "Intro");
     CHECK (phazite::getSongSection (context, first)->name == juce::String ("Intro"));
     CHECK (undo.getUndoName() == juce::String ("Rename Section"));
-    phazite::setSectionColour (context, first, juce::Colours::red);
-    CHECK (phazite::getSongSection (context, first)->colour == juce::Colours::red);
+    phazite::setSectionColour (context, first, phazite::TrackColourKey::vermilion);
+    CHECK (phazite::getSongSection (context, first)->colour == phazite::TrackColourKey::vermilion);
     CHECK (undo.getUndoName() == juce::String ("Change Section Color"));
 
     // Moved after the second, with the clip in it; the second makes room.

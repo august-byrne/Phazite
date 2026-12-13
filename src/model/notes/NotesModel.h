@@ -7,8 +7,9 @@
 #pragma once
 
 #include "NoteValues.h"
+#include "model/arrangement/TrackColours.h"
 
-#include <juce_graphics/juce_graphics.h>
+#include <juce_core/juce_core.h>
 
 #include <functional>
 #include <memory>
@@ -30,7 +31,7 @@ struct NoteClip
     juce::String name {};
     BeatRange range {};           // where it is in the song
     BeatPosition contentStart {}; // where its notes count from: bar 1 while the piano roll shows it
-    juce::Colour colour {};       // its notes' color: its track's, as the playlist shows it
+    TrackColourKey colour {};     // its notes' colour: its track's, as the playlist shows it
 
     // The latest a note of it can start and still play, where the next clip on its track keeps it from growing to hold
     // the note; none while it can grow. The edits keep a note that plays no later (Notes.h: moveNote()), and a drag does too.

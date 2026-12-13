@@ -54,6 +54,7 @@ public:
     void selectBand (int band);
 
     juce::Component& getGraph();
+    std::vector<graph::PlacedText> getGraphLabels() const; // its grid's numbers, each in the box it is drawn in
 
     // A band's tab, in one row beside the graph: the graph's numbered dot for the band, filled while it is on, which shows its
     // controls; and whether its dot shows the band on.

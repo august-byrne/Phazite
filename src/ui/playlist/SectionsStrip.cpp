@@ -5,6 +5,7 @@
 #include "model/transport/TempoModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 
@@ -291,7 +292,7 @@ void SectionsStrip::paint (juce::Graphics& g)
         const auto selected = isSelectedAsShown (section.id);
         const auto body = block.toFloat().reduced (0.5f, 1.5f);
 
-        g.setColour (section.colour.withAlpha (selected ? 0.6f : 0.3f));
+        g.setColour (getTrackHue (section.colour, *this).withAlpha (selected ? 0.6f : 0.3f));
         g.fillRoundedRectangle (body, SectionTint::corner);
 
         if (selected)
@@ -574,7 +575,7 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
 
                           if (const auto shown = getSongSection (safeThis->context, id))
                               showColourMenu (*safeThis, shown->colour,
-                                              [safeThis, id] (juce::Colour colour)
+                                              [safeThis, id] (TrackColourKey colour)
                                               {
                                                   if (safeThis != nullptr)
                                                   {

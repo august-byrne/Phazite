@@ -92,7 +92,7 @@ namespace
         section.role = value.role;
         section.tip = value.tip;
         section.energy = value.energy;
-        section.colour = value.colour.has_value() ? juce::Colour::fromString (*value.colour) : getRoleColour (section.role);
+        section.colour = value.colour.value_or (getRoleColour (section.role));
         return section;
     }
 
@@ -207,15 +207,15 @@ std::vector<SectionID> getIDs (const std::vector<Section>& sections)
     return ids;
 }
 
-juce::Colour getRoleColour (const juce::String& role)
+TrackColourKey getRoleColour (const juce::String& role)
 {
     struct RoleColour
     {
         const char* role;
-        const char* colour;
+        TrackColourKey colour;
     };
 
-    namespace keys = trackColourKeys;
+    using keys = TrackColourKey;
 
     static constexpr RoleColour roleColours[] = { { "intro", keys::gray },           { "outro", keys::gray },
                                                   { "verse", keys::blue },           { "preChorus", keys::yellow },
@@ -224,13 +224,11 @@ juce::Colour getRoleColour (const juce::String& role)
                                                   { "bridge", keys::reddishPurple }, { "breakdown", keys::reddishPurple },
                                                   { "solo", keys::bluishGreen } };
 
-    const auto skyBlue = getTrackColours()[1].colour;
-
     for (const auto& entry : roleColours)
         if (role == entry.role)
-            return findTrackColour (entry.colour).value_or (skyBlue);
+            return entry.colour;
 
-    return skyBlue;
+    return TrackColourKey::skyBlue;
 }
 
 SectionID insertSection (Song& song, BeatPosition start, const SectionInfo& info)
@@ -244,8 +242,7 @@ SectionID insertSection (Song& song, BeatPosition start, const SectionInfo& info
     section.tip = info.tip;
     section.energy = juce::jlimit (0.0f, 1.0f, info.energy);
 
-    if (info.colour.has_value())
-        section.colour = info.colour->toString();
+    section.colour = info.colour;
 
     setSections (song, { getSectionsValue (song).sections.push_back (section) });
     return section.id;
@@ -318,7 +315,7 @@ void renameSection (Song& song, SectionID id, const juce::String& name)
     setSections (song, { value.sections.set (*place, std::move (section)) });
 }
 
-void setSectionColour (Song& song, SectionID id, juce::Colour colour)
+void setSectionColour (Song& song, SectionID id, TrackColourKey colour)
 {
     const auto value = getSectionsValue (song);
 
@@ -326,7 +323,7 @@ void setSectionColour (Song& song, SectionID id, juce::Colour colour)
     {
         const UndoStep step (song, words::steps::changeSectionColor);
         auto section = value.sections[*place];
-        section.colour = colour.toString();
+        section.colour = colour;
         setSections (song, { value.sections.set (*place, std::move (section)) });
     }
 }

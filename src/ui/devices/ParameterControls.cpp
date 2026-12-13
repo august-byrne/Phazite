@@ -30,6 +30,9 @@ namespace
         label->setJustificationType (juce::Justification::centred);
         label->setFont (juce::FontOptions (TextSize::small));
         label->setMinimumHorizontalScale (0.8f);
+        // Its words centred in the column, with half the gap between neighbours at each side (JUCE gives 5 px), so that two long
+        // names side by side keep Space::xs between them.
+        label->setBorderSize ({ 1, Space::xs / 2, 1, Space::xs / 2 });
         label->setInterceptsMouseClicks (false, false);
         return label;
     }

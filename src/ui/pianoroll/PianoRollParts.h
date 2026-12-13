@@ -17,7 +17,7 @@
 namespace phazite::ui
 {
 // The colors the notes of these clips are drawn in: each clip's, its track's.
-std::map<ClipID, juce::Colour> getNoteColours (const ProjectContext&, const std::vector<NoteData>&);
+std::map<ClipID, TrackColourKey> getNoteColours (const ProjectContext&, const std::vector<NoteData>&);
 
 //==============================================================================
 // Down the left: the piano keys, which play their note while held and select its notes, as in Live and Logic Pro, or
@@ -73,7 +73,7 @@ struct PianoRoll::NoteGrid : public juce::Component
     struct DrawnGhosts
     {
         std::vector<NoteData> notes;
-        std::map<ClipID, juce::Colour> colours;
+        std::map<ClipID, TrackColourKey> colours;
         int songVersion = 0;
         BeatRange range;
         std::vector<ClipID> clips;
@@ -219,7 +219,7 @@ struct PianoRoll::ControlLaneView : public juce::Component
         {
             ClipID id;
             BeatRange range;
-            juce::Colour colour;
+            TrackColourKey colour;
             size_t first = 0, end = 0; // its values' place among the points
         };
 

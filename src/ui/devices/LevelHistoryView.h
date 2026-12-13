@@ -17,6 +17,7 @@
 
 #include "DeviceGraph.h"
 #include "devices/core/LevelTrail.h"
+#include "model/arrangement/TrackColours.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/ParameterHandle.h"
 #include "ui/components/DisplayTicker.h"
@@ -107,7 +108,7 @@ public:
     // under what came in, and the key as a line in its colour beside the threshold's, as Kickstart and ShaperBox draw the
     // kick over what it ducks (the owner, 2026-11-11: the key with how far it turned down, red from the top, "just shows
     // the duck envelope mirrored"). Without one, how far it turned down hangs from the top in red, as Pro-C's does.
-    void setKey (const juce::String& name, juce::Colour);
+    void setKey (const juce::String& name, TrackColourKey);
     juce::String getKeyName() const { return keyName; }
     bool showsReduction() const noexcept { return keyName.isEmpty(); }
 
@@ -145,7 +146,7 @@ private:
     graph::HandleDrag drag { *this }; // what moves the line
     juce::String lineName, keyName;
     LineKind lineKind = LineKind::threshold;
-    juce::Colour keyColour;
+    TrackColourKey keyColour {};
     float placedLevel = 0.0f; // the line's value its handle was placed at
 
     void describe(); // for screen readers: what it shows, and how its line moves

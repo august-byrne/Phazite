@@ -152,6 +152,12 @@ public:
     // The transport's display's font (DisplayPart): its readouts at the title size, in Inter's Medium, with fixed-width digits.
     static juce::Font getDisplayFont();
 
+    // The largest size of the scale (TextSize: small, body, title, heading) no larger than largest that a line of text fits in
+    // so many pixels up and down; the small size where none fits, never a size between the steps or under the small one (a
+    // text too long for its box then is cut short with an ellipsis, never shrunk). A text button's, a list's and every font that
+    // takes its size from its box take it so.
+    static float getTextSizeFor (float room, float largest = TextSize::body);
+
     // True if Inter's files were found; otherwise the system font is used.
     bool hasInter() const noexcept { return regular != nullptr; }
 

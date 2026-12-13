@@ -715,7 +715,7 @@ TEST_CASE ("Fuzz: a project's versions' records, branches, logs, messages and lo
         phazite::BranchRecord branch;
         branch.id = "branch-1";
         branch.name = "main";
-        branch.colour = juce::Colours::orange;
+        branch.colour = phazite::TrackColourKey::orange;
         branch.head = versionID;
         branch.changed = 1793800000000;
         REQUIRE (store.writeBranch (branch));
@@ -2351,8 +2351,9 @@ TEST_CASE ("Fuzz: a theme's token file is read into every colour, or refused wit
 
                    if (reading.colours.has_value()
                        && (reading.colours->families.size() != std::size (phazite::ui::familyTokens)
-                           || reading.colours->changes.size() != std::size (phazite::ui::changeTokens)))
-                       return "a theme read has every family's and every change's colour";
+                           || reading.colours->changes.size() != std::size (phazite::ui::changeTokens)
+                           || reading.colours->tracks.size() != std::size (phazite::ui::trackTokens)))
+                       return "a theme read has every family's, every change's and every track colour's colour";
 
                    return {};
                });

@@ -7,6 +7,7 @@
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 #include <utility>
@@ -58,8 +59,9 @@ void Playlist::Lanes::paint (juce::Graphics& g)
 
         if (! wash.isEmpty())
         {
-            g.setColour (section.colour.withAlpha (playlist.sectionsStrip.isSelectedAsShown (section.id) ? SectionTint::selectedWash
-                                                                                                         : SectionTint::wash));
+            g.setColour (
+                getTrackHue (section.colour, *this)
+                    .withAlpha (playlist.sectionsStrip.isSelectedAsShown (section.id) ? SectionTint::selectedWash : SectionTint::wash));
             g.fillRect (wash);
         }
     }
@@ -105,7 +107,7 @@ void Playlist::Lanes::paint (juce::Graphics& g)
 
             const auto laneTop = std::round (top + laneHeight * (float) folded.lane);
             const auto laneBottom = std::max (laneTop + 1.0f, std::round (top + laneHeight * (float) (folded.lane + 1)) - 1.0f);
-            g.setColour (folded.colour.withAlpha (folded.muted ? FolderTint::mutedClip : FolderTint::clip));
+            g.setColour (getTrackHue (folded.colour, *this).withAlpha (folded.muted ? FolderTint::mutedClip : FolderTint::clip));
             g.fillRect (juce::Rectangle<float>::leftTopRightBottom (left, laneTop, std::max (left + 1.0f, right - 1.0f), laneBottom));
         }
     }
@@ -125,13 +127,13 @@ void Playlist::Lanes::paint (juce::Graphics& g)
     // Where each section starts, and where the last one ends: lines in their colors, over the grid.
     for (const auto& section : sections)
     {
-        g.setColour (section.colour.withAlpha (SectionTint::edge));
+        g.setColour (getTrackHue (section.colour, *this).withAlpha (SectionTint::edge));
         g.fillRect (xOf (section.range.getStart()), clip.getY(), 1, clip.getHeight());
     }
 
     if (! sections.empty())
     {
-        g.setColour (sections.back().colour.withAlpha (SectionTint::edge));
+        g.setColour (getTrackHue (sections.back().colour, *this).withAlpha (SectionTint::edge));
         g.fillRect (xOf (sections.back().range.getEnd()), clip.getY(), 1, clip.getHeight());
     }
 }
@@ -638,7 +640,7 @@ std::vector<OverviewMark> Playlist::readOverviewMarks (TrackID track) const
     // In its colour, its row's place in the overview set as the marks are given (getOverviewMarks()).
     std::vector<OverviewMark> marks;
     const auto shown = getTrackRow (context, track);
-    const auto colour = shown.has_value() ? shown->colour : juce::Colour (unknownTrackColour);
+    const auto colour = shown.has_value() ? std::optional (shown->colour) : std::nullopt;
 
     for (const auto& clip : getClips (context, track))
         marks.push_back ({ clip.range.getStart().inBeats(), clip.range.getEnd().inBeats(), 0.0f, 1.0f, colour, clip.muted });

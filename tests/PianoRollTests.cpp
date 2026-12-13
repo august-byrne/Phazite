@@ -23,6 +23,8 @@
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <set>
+
 namespace
 {
 phazite::BeatPosition beats (double b)
@@ -434,7 +436,7 @@ TEST_CASE ("The piano roll paints the clips it shows where and in what colour th
 
     SUBCASE ("its track's colour")
     {
-        phazite::setTrackColours (screen.song, { screen.tracks[0] }, juce::Colour (0xff20c060));
+        phazite::setTrackColours (screen.song, { screen.tracks[0] }, phazite::TrackColourKey::bluishGreen);
     }
 
     SUBCASE ("its end")
@@ -469,7 +471,7 @@ TEST_CASE ("The piano roll paints the ghost notes in their track's colour after 
     const auto paint = [&screen] { return screen.window.paintEverything (juce::SoftwareImageType()); };
     const auto before = paint();
 
-    phazite::setTrackColours (screen.song, { screen.tracks[1] }, juce::Colour (0xffe02020));
+    phazite::setTrackColours (screen.song, { screen.tracks[1] }, phazite::TrackColourKey::vermilion);
     phazite::test::dispatchPendingMessages(); // told
     phazite::addNote (screen.song, other, 60, beats (17.0), phazite::BeatDuration::fromBeats (1.0), 100);
     phazite::test::dispatchPendingMessages(); // told
@@ -1737,4 +1739,43 @@ TEST_CASE ("Where the system shows less motion, the piano roll's view arrives wh
     roll.showFrame (100.0);
     CHECK (roll.getView().start == target);
     CHECK (juce::exactlyEqual (roll.getTimelineParts().getShift(), 0.0f));
+}
+
+TEST_CASE ("The piano roll names its keys and its notes in the small size at every row height, never in a size between the steps")
+{
+    // 2026-12-12: the names took their size from their rows (min (small, height)), sizes between the scale's steps on short
+    // rows; now the small size, the keys' names shown on rows of 9 pixels and more and the notes' on notes of 11 and more,
+    // as before, a note's name cut short where the note is narrow.
+    // In the app's look, whose fonts its buttons take (JUCE's own sizes a button's text from its height).
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    PianoRollScreen screen;
+    const auto clip = screen.addClip (0, 0.0, 16.0);
+
+    for (int pitch = 36; pitch < 96; pitch += 3)
+        phazite::addNote (screen.song, clip, pitch, beats ((pitch - 36) / 8.0), phazite::BeatDuration::fromBeats (2.0), 100);
+
+    screen.select (clip);
+    phazite::test::Mouse mouse (*screen.notes);
+    std::set<float> heights;
+
+    // The rows at their default height, then a pixel shorter a notch of the wheel with Alt down to the least, then taller to
+    // the most.
+    for (int notch = 0; notch < 40; ++notch)
+    {
+        const auto drawn = phazite::test::findFontHeights (screen.pianoRoll);
+        heights.insert (drawn.begin(), drawn.end());
+        mouse.wheel (screen.at (1.0), notch < 10 ? -1.0f : 1.0f, juce::ModifierKeys::altModifier);
+    }
+
+    CHECK (heights.count (phazite::ui::TextSize::small) == 1);
+
+    for (const auto height : heights)
+    {
+        CAPTURE (height);
+        CHECK ((juce::exactlyEqual (height, phazite::ui::TextSize::small) || juce::exactlyEqual (height, phazite::ui::TextSize::body)
+                || juce::exactlyEqual (height, phazite::ui::TextSize::title)
+                || juce::exactlyEqual (height, phazite::ui::TextSize::heading)));
+    }
 }

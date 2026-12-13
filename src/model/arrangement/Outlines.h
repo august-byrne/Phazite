@@ -5,7 +5,9 @@
 // CMakeLists.txt.
 #pragma once
 
-#include <juce_graphics/juce_graphics.h>
+#include "model/arrangement/TrackColours.h"
+
+#include <juce_core/juce_core.h>
 
 #include <optional>
 #include <vector>
@@ -19,7 +21,7 @@ struct Outline
         juce::String name {}, role {}, tip {};
         int bars = 8;
         float energy = 0.5f;
-        std::optional<juce::Colour> colour {}; // from the file (a palette color's name), or else the role's
+        std::optional<TrackColourKey> colour {}; // from the file (a palette colour's word, "skyBlue"), or else the role's
     };
 
     juce::String id, name, description;

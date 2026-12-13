@@ -767,10 +767,8 @@ void DynamicsCurve::paint (juce::Graphics& g)
     const auto area = getArea();
     graph::paintBackground (g, p, getLocalBounds().toFloat());
 
-    // The grid, the same across and up: a line every 6 dB, the 0 dB lines stronger, and level in equalling level out; numbers
-    // every 12 dB, up the left and along the bottom.
-    g.setFont (juce::FontOptions (TextSize::small));
-
+    // The grid, the same across and up: a line every 6 dB, the 0 dB lines stronger, and level in equalling level out; its
+    // labels (getLabels()).
     for (auto decibels = curves::bottomDecibels + gridStep; decibels < curves::topDecibels - 0.5f * gridStep; decibels += gridStep)
     {
         const auto place = curves::axisForDecibels (decibels);
@@ -779,26 +777,13 @@ void DynamicsCurve::paint (juce::Graphics& g)
         g.setColour (p.text.withAlpha (isZero ? GraphTint::zeroLine : GraphTint::grid));
         g.drawVerticalLine (juce::roundToInt (at.x), area.getY(), area.getBottom());
         g.drawHorizontalLine (juce::roundToInt (at.y), area.getX(), area.getRight());
-
-        if (std::abs (std::remainder (decibels, numberStep)) < 0.5f)
-        {
-            const auto text = juce::String (juce::roundToInt (decibels));
-            const auto textWidth = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), text) + 1.0f;
-            g.setColour (p.textMuted);
-            g.drawText (text, juce::Rectangle<float> (area.getX() + (float) Space::xs, at.y - TextSize::small, textWidth, TextSize::small),
-                        juce::Justification::centredLeft, false);
-            g.drawText (text,
-                        juce::Rectangle<float> (at.x + (float) Space::xs, area.getBottom() - TextSize::small - (float) Space::xs, textWidth,
-                                                TextSize::small),
-                        juce::Justification::centredLeft, false);
-        }
     }
 
     g.setColour (p.text.withAlpha (GraphTint::zeroLine));
     g.drawLine ({ getPosition (0.0f, 0.0f), getPosition (1.0f, 1.0f) });
     g.setColour (p.textMuted);
-    g.drawText (words::dynamicsCurve::texts::out, area.reduced (Space::xs).toNearestInt(), juce::Justification::topLeft);
-    g.drawText (words::dynamicsCurve::texts::in, area.reduced (Space::xs).toNearestInt(), juce::Justification::bottomRight);
+    g.setFont (juce::FontOptions (TextSize::small));
+    graph::paintLabels (g, getLabels());
 
     // The curve, over a wash of the area under it, lit up to the level its compressor hears now.
     const auto line = getLine();
@@ -838,6 +823,47 @@ void DynamicsCurve::paint (juce::Graphics& g)
 
     for (const auto& row : readout)
         graph::paintReadout (g, p, corner.removeFromTop (TextSize::small + (float) Space::xs), row, juce::Justification::topRight);
+}
+
+void DynamicsCurve::resized()
+{
+    placeLabels();
+}
+
+void DynamicsCurve::lookAndFeelChanged()
+{
+    placeLabels();
+}
+
+void DynamicsCurve::placeLabels()
+{
+    const juce::Font font { juce::FontOptions (TextSize::small) };
+    const auto area = getArea();
+    const auto inset = (float) Space::xs;
+    std::vector<graph::PlacedText> placedNow;
+
+    // The axes' names first, in their corners, then the numbers where they are clear of them and of one another: up the left at
+    // their lines, and along the bottom right of theirs.
+    const juce::String out (words::dynamicsCurve::texts::out), in (words::dynamicsCurve::texts::in);
+    graph::placeLabel (placedNow, font, out, area.reduced (inset).getTopLeft(), area);
+    graph::placeLabel (placedNow, font, in,
+                       area.reduced (inset).getBottomRight()
+                           - juce::Point (juce::GlyphArrangement::getStringWidth (font, in) + 1.0f, font.getHeight()),
+                       area);
+
+    for (auto decibels = curves::bottomDecibels + gridStep; decibels < curves::topDecibels - 0.5f * gridStep; decibels += gridStep)
+    {
+        if (std::abs (std::remainder (decibels, numberStep)) >= 0.5f)
+            continue;
+
+        const auto place = curves::axisForDecibels (decibels);
+        const auto at = getPosition (place, place);
+        const auto text = juce::String (juce::roundToInt (decibels));
+        graph::placeLabel (placedNow, font, text, { area.getX() + inset, at.y - font.getHeight() }, area);
+        graph::placeLabel (placedNow, font, text, { at.x + inset, area.getBottom() - font.getHeight() - inset }, area);
+    }
+
+    labels = std::move (placedNow);
 }
 
 juce::Path DynamicsCurve::getLine() const

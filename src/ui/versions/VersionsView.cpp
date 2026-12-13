@@ -3,6 +3,7 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 #include <utility>
@@ -552,9 +553,9 @@ public:
                 continue;
 
             const auto isCurrent = branch.id == view.shown.getBranchID();
-            area.removeFromRight (drawBadge (g, area, branch.name,
-                                             isCurrent ? branch.colour : branch.colour.withAlpha (History::branchBadgeAlpha),
-                                             isCurrent ? p.background : branch.colour)
+            const auto hue = getTrackHue (branch.colour, view);
+            area.removeFromRight (drawBadge (g, area, branch.name, isCurrent ? hue : hue.withAlpha (History::branchBadgeAlpha),
+                                             isCurrent ? p.background : hue)
                                   + Space::xs);
         }
 
@@ -1344,7 +1345,7 @@ juce::Colour VersionsView::getBranchColour (const juce::String& id) const
 {
     for (const auto& branch : shown.branches)
         if (branch.id == id)
-            return branch.colour;
+            return getTrackHue (branch.colour, *this);
 
     return getPalette (*this).textMuted;
 }
@@ -1561,7 +1562,7 @@ void VersionsView::showThemeColours()
     // prompt in the theme's muted text.
     const auto& p = getPalette (*this);
     branchButton->setBranch (shown.branch.has_value() ? shown.branch->name : juce::String(),
-                             shown.branch.has_value() ? shown.branch->colour : p.textMuted);
+                             shown.branch.has_value() ? getTrackHue (shown.branch->colour, *this) : p.textMuted);
     messageField->setTextToShowWhenEmpty (shown.fieldPrompt, p.textMuted);
 }
 

@@ -327,8 +327,8 @@ namespace
                 marker->setAttribute ("time", number (section.start.inBeats()));
                 marker->setAttribute ("name", section.name);
 
-                if (const auto colour = juce::Colour::fromString (section.colour.value_or (juce::String())); ! colour.isTransparent())
-                    marker->setAttribute ("color", toColourText (colour));
+                if (section.colour.has_value())
+                    marker->setAttribute ("color", toColourText (getExchangeColour (*section.colour)));
             }
         }
 
@@ -347,7 +347,7 @@ namespace
             const auto id = track.id.getRaw();
             const auto trackID = track.id;
             const auto name = getTrackName (song, trackID);
-            const auto colour = getTrackColour (song, trackID, (int) getTrackRow (trackID));
+            const auto colour = getExchangeColour (getTrackColour (song, trackID, (int) getTrackRow (trackID)));
             const auto isFolder = track.isFolder(), isReturn = track.isReturn();
             const auto bus = isFolder && track.bus;
             const auto why = isFolder ? juce::String() : findWhyBounced (song, trackID);
@@ -1494,6 +1494,18 @@ namespace
         return value.isNone() ? otherwise : value.whole();
     }
 
+    // The palette's colour nearest to an element's ("#rrggbb", DAWproject's), none where it has none or no colour (TrackColours.h:
+    // getNearestTrackColour(): the song holds a palette's key, which each look draws in a hue of its own).
+    template <typename View>
+    std::optional<TrackColourKey> attributeColour (const View& element)
+    {
+        if (! holdsAttribute (element, "color"))
+            return std::nullopt;
+
+        const auto colour = juce::Colour::fromString ("ff" + attributeText (element, "color").trimCharactersAtStart ("#"));
+        return colour.isTransparent() ? std::nullopt : std::optional (getNearestTrackColour (colour));
+    }
+
     // An element of what the song is written as (describeDawProject()), viewed as a NodeView views one a file's text was read
     // into: the song's own side of an import, read by the readers of the file's side, its text never written nor read again.
     // A view of the element, which outlives it.
@@ -2156,9 +2168,8 @@ namespace
 
             setTrackName (song, id, name);
 
-            if (const auto colour = juce::Colour::fromString ("ff" + attributeText (track, "color").trimCharactersAtStart ("#"));
-                holdsAttribute (track, "color") && ! colour.isTransparent())
-                setTrackColour (song, id, colour);
+            if (const auto colour = attributeColour (track))
+                setTrackColour (song, id, *colour);
 
             const auto channel = childOfType (track, "Channel");                          // not user text: DAWproject's names
             setChannelVolume (song, id, toDecibels (readValue (channel, "Volume", 1.0))); // not user text: DAWproject's names
@@ -2355,6 +2366,7 @@ namespace
                 SectionInfo section;
                 section.name = attributeText (all[i], "name");
                 section.length = BeatDuration::fromBeats (std::max (1.0, end - start));
+                section.colour = attributeColour (all[i]);
                 insertSection (song, BeatPosition::fromBeats (start), section);
             }
         }

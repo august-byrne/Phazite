@@ -113,6 +113,10 @@ juce::StringArray describeEveryToken()
 
         for (const auto& [kind, kindName] : changes)
             lines.add (prefix + "change." + kindName + " " + describeColour (getChangeColour (kind, theme)));
+
+        // By the model's words, which the track group's names are (DesignTokenTests.cpp checks that).
+        for (const auto& trackColour : phazite::getTrackColours())
+            lines.add (prefix + "track." + trackColour.word + " " + describeColour (getTrackHue (trackColour.key, theme)));
     }
 
     lines.sort (false);

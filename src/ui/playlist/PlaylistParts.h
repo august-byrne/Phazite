@@ -81,7 +81,8 @@ struct Playlist::AutomationLaneView : public juce::Component,
 {
     AutomationLaneView (Playlist&, TrackID, const ParameterRef&);
 
-    void update (juce::Colour, bool isCollapsed); // its color, whether it is a thin row, and what it shows now
+    void update (TrackColourKey, bool isCollapsed); // its track's colour, whether it is a thin row, and what it shows now
+    void lookAndFeelChanged() override;             // its track colour in the new look's hue
 
     // A click's point where nothing is: on the grid unless Alt is held, as its own undo step, and selected.
     void addPointAt (juce::Point<float>, const juce::ModifierKeys&);
@@ -111,7 +112,8 @@ struct Playlist::AutomationLaneView : public juce::Component,
     ParameterHandle handle;                // its range, value and texts
     juce::NormalisableRange<float> travel; // its range as read when the lane was made or shown again (update()), which it paints
     ParameterKind kind = ParameterKind::other;
-    juce::Colour colour;
+    TrackColourKey colourKey {};
+    juce::Colour colour; // colourKey's hue, worked out as it is shown and again when the look changes
     bool collapsed = false;
     std::vector<AutomationPoint> points; // as shown: read again by its own edits, and as the playlist hears of the curve's changes
     float shownValue = 0.0f;             // without points: the parameter's value its dashed line shows

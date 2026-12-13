@@ -247,7 +247,7 @@ private:
     struct DrawnNotes
     {
         std::vector<NoteData> notes;
-        std::map<ClipID, juce::Colour> colours;
+        std::map<ClipID, TrackColourKey> colours;
         std::unordered_set<NoteRef> selected;
     };
 

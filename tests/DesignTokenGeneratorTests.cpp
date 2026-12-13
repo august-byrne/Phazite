@@ -26,7 +26,8 @@ const char* const baseText = R"({
 const char* const themeText = R"({
     "palette": { "$type": "color", "text": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#ffffff" } } },
     "family": { "$type": "color", "drive": { "$value": { "colorSpace": "srgb", "components": [1, 0, 0], "alpha": 0.5 } } },
-    "change": { "$type": "color", "added": { "$value": "{palette.text}" } }
+    "change": { "$type": "color", "added": { "$value": "{palette.text}" } },
+    "track": { "$type": "color", "skyBlue": { "$value": { "colorSpace": "srgb", "components": [0, 0, 1] } } }
 }
 )";
 
@@ -108,6 +109,8 @@ TEST_CASE ("The design tokens' generator writes each token as C++, and leaves a 
         R"({ "drive", DeviceFamily::drive, { 0x80ff0000, 0x80ff0000, 0x80ff0000, 0x80ff0000, 0x80ff0000, 0x80ff0000, 0x80ff0000 }, "" })"));
     CHECK (text.contains (
         R"({ "added", ChangeKind::added, { 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff }, "" })"));
+    CHECK (text.contains (
+        R"({ "skyBlue", TrackColourKey::skyBlue, { 0xff0000ff, 0xff0000ff, 0xff0000ff, 0xff0000ff, 0xff0000ff, 0xff0000ff, 0xff0000ff }, "" })"));
     CHECK (
         text.contains (R"(visit (TokenFacts { "Space::s", "dimension", "px", "Between controls, ending in a backslash\\" }, Space::s);)"));
 
@@ -163,6 +166,7 @@ TEST_CASE ("The design tokens' generator refuses each mistake, naming the file, 
         { { "dark", "\"#ffffff\"", "\"#fffffe\"" }, "dark.tokens.json: palette.text: its hex, #fffffe, isn't the colour its components give, #ffffff" },
         { { "dark", "{palette.text}", "{change.added}" }, "dark.tokens.json: change.added: its alias goes round: change.added -> change.added." },
         { { "light", "\"drive\"", "\"motion\"" }, "dark.tokens.json: family.drive: light.tokens.json has no family.drive: every theme has the same colours." },
+        { { "dark", "\"track\"", "\"tracks\"" }, "dark.tokens.json: tracks.skyBlue: a theme file holds colours in its groups palette, family, change and track, and nothing else." },
     };
     // clang-format on
 

@@ -10,6 +10,7 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 #include <map>
@@ -428,9 +429,16 @@ void Playlist::AutomationLaneView::tick()
     }
 }
 
-void Playlist::AutomationLaneView::update (juce::Colour newColour, bool isCollapsed)
+void Playlist::AutomationLaneView::lookAndFeelChanged()
 {
-    colour = newColour;
+    colour = getTrackHue (colourKey, *this);
+    repaint();
+}
+
+void Playlist::AutomationLaneView::update (TrackColourKey newColour, bool isCollapsed)
+{
+    colourKey = newColour;
+    colour = getTrackHue (colourKey, *this);
     collapsed = isCollapsed;
     handle = getParameter (playlist.context, parameter);
     travel = handle.getRange();
@@ -1273,14 +1281,15 @@ void Playlist::AutomationLaneHeader::updateColours()
     const auto& p = getPalette (*this);
     const auto mode = getAutomationMode (playlist.context, track);
     modeButton.setColour (juce::TextButton::textColourOffId, mode == AutomationMode::read ? p.textMuted : p.danger);
-    nameLabel.setColour (juce::Label::textColourId, getInkFor (p.surface.interpolatedWith (row.colour, LaneTint::header)));
+    nameLabel.setColour (juce::Label::textColourId,
+                         getInkFor (p.surface.interpolatedWith (getTrackHue (row.colour, *this), LaneTint::header)));
 }
 
 void Playlist::AutomationLaneHeader::paint (juce::Graphics& g)
 {
     const auto& p = getPalette (*this);
     auto area = getLocalBounds().withTrimmedLeft (getTrackStripsWidth (row));
-    g.setColour (p.surface.interpolatedWith (row.colour, LaneTint::header));
+    g.setColour (p.surface.interpolatedWith (getTrackHue (row.colour, *this), LaneTint::header));
     g.fillRect (area);
     paintTrackStrips (g, *this, row);
     g.setColour (p.border);

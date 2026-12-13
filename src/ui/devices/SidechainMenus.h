@@ -28,10 +28,11 @@ juce::String getOwnSoundMeaning();
 
 // The menus, built when they open: a device's sidechain (None, then the tracks), and the tracks a track can duck under.
 // Choosing an item makes the change; `changed` is called after it. None's item says what the device hears then, as given
-// ("None (its own sound)", getOwnSoundMeaning()'s, unless another is given); without a meaning, "None" alone.
-juce::PopupMenu makeSidechainMenu (ProjectContext&, DeviceID, const std::function<void()>& changed = {},
+// ("None (its own sound)", getOwnSoundMeaning()'s, unless another is given); without a meaning, "None" alone. Each track's dot is in
+// the hue of its colour in the look of the component the menu opens over (`over`).
+juce::PopupMenu makeSidechainMenu (const juce::Component& over, ProjectContext&, DeviceID, const std::function<void()>& changed = {},
                                    const juce::String& noneMeaning = getOwnSoundMeaning());
-juce::PopupMenu makeDuckUnderMenu (ProjectContext&, TrackID ducked);
+juce::PopupMenu makeDuckUnderMenu (const juce::Component& over, ProjectContext&, TrackID ducked);
 
 // The word for what a sidechain listens to, on the label beside the drop-down and as its title for screen readers: the word
 // every DAW prints on its source picker (Ableton Live, FL Studio, Logic, Cubase, Studio One). "Key", Pro Tools' word, was

@@ -183,7 +183,8 @@ Phazite that made it (`phazite`). Its children:
 A version's id is its piece's name. Its record never changes.
 
 **A branch** is each computer's record of it, `branches/<branch>/<computer>.xml`, a `BRANCH` element with its `id`, its
-`name`, its `colour` (8 hexadecimal digits, ARGB), when the name or color were last set or the branch was deleted
+`name`, its `colour` (one of the track palette's eight words, as a track's in the project file: `orange`, `skyBlue`,
+`bluishGreen`, `yellow`, `blue`, `vermilion`, `reddishPurple` or `gray`, in any case; another reads as `gray`), when the name or color were last set or the branch was deleted
 (`changed`, milliseconds since 1970), its last version there (`head`), and `deleted="1"` once that computer deleted it. A
 reader keeps the properties it doesn't know and writes them back. The computers' records together make the branch:
 - its name and color are the record's whose `changed` is newest;

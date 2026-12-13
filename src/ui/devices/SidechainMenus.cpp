@@ -3,6 +3,7 @@
 #include "model/mixer/MixerModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-devices.h>
@@ -28,11 +29,12 @@ namespace
     }
 
     // A track to listen to, with its colour; one that can't be picked, greyed, with why.
-    juce::PopupMenu::Item makeTrackItem (const SidechainChoice& choice, bool ticked, std::function<void()> action)
+    juce::PopupMenu::Item makeTrackItem (const juce::Component& over, const SidechainChoice& choice, bool ticked,
+                                         std::function<void()> action)
     {
         juce::PopupMenu::Item item (
             choice.whyNot.isEmpty() ? choice.name : juce::String (words::sidechainMenus::trackUnavailable (choice.name, choice.whyNot)));
-        item.setImage (makeDot (choice.colour));
+        item.setImage (makeDot (getTrackHue (choice.colour, over)));
         item.setEnabled (choice.whyNot.isEmpty());
         item.setTicked (ticked);
         item.setAction (std::move (action));
@@ -56,8 +58,8 @@ juce::String getSidechainLabel()
     return words::sidechainMenus::sidechain;
 }
 
-juce::PopupMenu makeSidechainMenu (ProjectContext& context, DeviceID device, const std::function<void()>& changed,
-                                   const juce::String& noneMeaning)
+juce::PopupMenu makeSidechainMenu (const juce::Component& over, ProjectContext& context, DeviceID device,
+                                   const std::function<void()>& changed, const juce::String& noneMeaning)
 {
     juce::PopupMenu menu;
     const auto source = getSidechainSource (context, device);
@@ -76,17 +78,17 @@ juce::PopupMenu makeSidechainMenu (ProjectContext& context, DeviceID device, con
     menu.addSeparator();
 
     for (const auto& choice : getSidechainChoices (context, device))
-        menu.addItem (makeTrackItem (choice, choice.track == source, choose (choice.track)));
+        menu.addItem (makeTrackItem (over, choice, choice.track == source, choose (choice.track)));
 
     return menu;
 }
 
-juce::PopupMenu makeDuckUnderMenu (ProjectContext& context, TrackID ducked)
+juce::PopupMenu makeDuckUnderMenu (const juce::Component& over, ProjectContext& context, TrackID ducked)
 {
     juce::PopupMenu menu;
 
     for (const auto& choice : getDuckUnderChoices (context, ducked))
-        menu.addItem (makeTrackItem (choice, false, [&context, ducked, key = choice.track] { duckUnder (context, ducked, key); }));
+        menu.addItem (makeTrackItem (over, choice, false, [&context, ducked, key = choice.track] { duckUnder (context, ducked, key); }));
 
     return menu;
 }
@@ -148,7 +150,7 @@ juce::PopupMenu SidechainButton::getMenu()
 {
     const juce::Component::SafePointer<SidechainButton> safeThis (this);
     return makeSidechainMenu (
-        context, device,
+        *this, context, device,
         [safeThis]
         {
             if (safeThis == nullptr)
@@ -196,7 +198,7 @@ void SidechainButton::paintButton (juce::Graphics& g, bool isHighlighted, bool i
 
     if (source.track.isValid())
     {
-        g.setColour (source.colour.withMultipliedAlpha (alpha));
+        g.setColour (getTrackHue (source.colour, *this).withMultipliedAlpha (alpha));
         g.fillEllipse (dot);
     }
     else
@@ -206,8 +208,8 @@ void SidechainButton::paintButton (juce::Graphics& g, bool isHighlighted, bool i
     }
 
     g.setColour ((source.track.isValid() ? p.text : p.textMuted).withMultipliedAlpha (alpha));
-    g.setFont (juce::FontOptions (std::min (TextSize::body, (float) getHeight() * 0.85f)));
-    g.drawFittedText (getButtonText(), area, juce::Justification::centredLeft, 1);
+    g.setFont (juce::FontOptions (LookAndFeel::getTextSizeFor ((float) getHeight() * 0.85f))); // as a list's (getComboBoxFont())
+    g.drawText (getButtonText(), area, juce::Justification::centredLeft, true);
 }
 
 void SidechainButton::clicked()

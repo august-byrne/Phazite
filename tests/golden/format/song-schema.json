@@ -506,7 +506,17 @@
         "SECTION"
       ],
       "type": "text",
-      "form": "colour",
+      "form": "words",
+      "words": [
+        "orange",
+        "skyBlue",
+        "bluishGreen",
+        "yellow",
+        "blue",
+        "vermilion",
+        "reddishPurple",
+        "gray"
+      ],
       "kind": "song",
       "counted": true
     },
@@ -516,7 +526,17 @@
         "TRACK"
       ],
       "type": "text",
-      "form": "colour",
+      "form": "words",
+      "words": [
+        "orange",
+        "skyBlue",
+        "bluishGreen",
+        "yellow",
+        "blue",
+        "vermilion",
+        "reddishPurple",
+        "gray"
+      ],
       "kind": "song",
       "counted": true
     },

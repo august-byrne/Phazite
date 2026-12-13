@@ -158,10 +158,29 @@ TEST_CASE ("Track names and handles stay readable on their headers, in every the
                 CAPTURE ((int) theme);
                 CAPTURE (trackColour.name);
                 CAPTURE (tint);
-                const auto background = p.surface.interpolatedWith (trackColour.colour, tint);
+                const auto background = p.surface.interpolatedWith (getTrackHue (trackColour.key, theme), tint);
                 CHECK (getContrastRatio (getInkFor (background), background) >= 4.5);
             }
         }
+    }
+}
+
+TEST_CASE ("Classic draws each track colour in its exchange colour, and every theme gives each key a hue")
+{
+    // The palette's exchange colours are Classic's hues (the dark, light and high-contrast themes' track groups), so that what a
+    // DAWproject exports is what Classic shows; and each theme's group names every key once, by its word (in the order CMake
+    // reads the file's members, by name).
+    REQUIRE (std::size (trackTokens) == phazite::getTrackColours().size());
+
+    for (const auto& colour : phazite::getTrackColours())
+    {
+        CAPTURE (colour.word);
+        const auto rows = std::count_if (std::begin (trackTokens), std::end (trackTokens), [&] (const auto& token)
+                                         { return token.key == colour.key && juce::String (token.name) == juce::String (colour.word); });
+        CHECK (rows == 1);
+
+        for (auto theme : { ThemeName::dark, ThemeName::light, ThemeName::highContrast })
+            CHECK (getTrackHue (colour.key, theme) == colour.exchange);
     }
 }
 
@@ -182,8 +201,9 @@ TEST_CASE ("The track colours stay apart on their headers, in every theme")
                 CAPTURE ((int) theme);
                 CAPTURE (colours[i].name);
                 CAPTURE (colours[j].name);
-                const auto distance = getColourDistance (p.surface.interpolatedWith (colours[i].colour, TrackTint::header),
-                                                         p.surface.interpolatedWith (colours[j].colour, TrackTint::header));
+                const auto distance =
+                    getColourDistance (p.surface.interpolatedWith (getTrackHue (colours[i].key, theme), TrackTint::header),
+                                       p.surface.interpolatedWith (getTrackHue (colours[j].key, theme), TrackTint::header));
                 CAPTURE (distance);
                 CHECK (distance >= 10.0);
             }
@@ -301,6 +321,38 @@ TEST_CASE ("A switch that is on shows the keyboard's focus in every theme: the f
         CHECK (isAbout (image.getPixelAt (edge - 1, y), p.surface));
         CHECK (isAbout (image.getPixelAt (edge, y), p.switchedOnEdge));
     }
+}
+
+TEST_CASE ("A font that takes its size from its box takes the largest step of the scale that fits, and never less than the small")
+{
+    using phazite::ui::LookAndFeel;
+
+    // The rule (LookAndFeel::getTextSizeFor()): the largest of the four sizes that the room holds, no larger than asked.
+    CHECK (juce::exactlyEqual (LookAndFeel::getTextSizeFor (40.0f, TextSize::heading), TextSize::heading));
+    CHECK (juce::exactlyEqual (LookAndFeel::getTextSizeFor (20.0f, TextSize::heading), TextSize::title));
+    CHECK (juce::exactlyEqual (LookAndFeel::getTextSizeFor (16.9f, TextSize::heading), TextSize::body));
+    CHECK (juce::exactlyEqual (LookAndFeel::getTextSizeFor (40.0f), TextSize::body)); // the body size unless asked for more
+    CHECK (juce::exactlyEqual (LookAndFeel::getTextSizeFor (13.9f), TextSize::small));
+    CHECK (juce::exactlyEqual (LookAndFeel::getTextSizeFor (4.0f), TextSize::small)); // never less: cut short instead
+
+    // A text button's and a list's, at the heights they take: a size of the scale at every height, never one between.
+    LookAndFeel lookAndFeel;
+    juce::TextButton button ("Button");
+    juce::ComboBox box;
+
+    for (int height = 8; height <= 48; ++height)
+    {
+        CAPTURE (height);
+        box.setSize (100, height);
+
+        for (const auto size :
+             { lookAndFeel.getTextButtonFont (button, height).getHeight(), lookAndFeel.getComboBoxFont (box).getHeight() })
+            CHECK ((juce::exactlyEqual (size, TextSize::small) || juce::exactlyEqual (size, TextSize::body)));
+    }
+
+    // A list as tall as the controls keeps the body size, as it had (85 % of 28 is 23.8).
+    box.setSize (100, phazite::ui::controlHeight);
+    CHECK (juce::exactlyEqual (lookAndFeel.getComboBoxFont (box).getHeight(), TextSize::body));
 }
 
 TEST_CASE ("A text button's text stays on one line where the button is one line tall, cut short rather than broken in two")

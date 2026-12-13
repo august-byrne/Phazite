@@ -91,6 +91,23 @@ juce::Colour getChangeColour (ChangeKind kind, ThemeName theme)
     return {};
 }
 
+juce::Colour getTrackHue (TrackColourKey key, ThemeName theme)
+{
+    if (const auto* replaced = findReplacedColours (theme))
+    {
+        for (const auto& [replacedKey, colour] : replaced->tracks)
+            if (replacedKey == key)
+                return colour;
+    }
+
+    for (const auto& token : trackTokens)
+        if (token.key == key)
+            return pick (token.values, theme);
+
+    jassertfalse; // every key has a hue in the theme files
+    return getExchangeColour (key);
+}
+
 void replaceThemeColours (ThemeName theme, std::optional<ThemeColours> colours)
 {
     JUCE_ASSERT_MESSAGE_THREAD

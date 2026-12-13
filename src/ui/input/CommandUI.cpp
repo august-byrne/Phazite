@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CommandUI.h"
-#include "model/arrangement/TrackColours.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-input.h>
 
@@ -74,7 +74,7 @@ void addCommandItems (juce::PopupMenu& menu, CommandBridge& commands, std::initi
         addCommandItem (menu, commands, id);
 }
 
-void showColourMenu (juce::Component& target, juce::Colour current, std::function<void (juce::Colour)> onChosen)
+void showColourMenu (juce::Component& target, std::optional<TrackColourKey> current, std::function<void (TrackColourKey)> onChosen)
 {
     const auto& colours = getTrackColours();
     juce::PopupMenu menu;
@@ -84,11 +84,11 @@ void showColourMenu (juce::Component& target, juce::Colour current, std::functio
         auto swatch = std::make_unique<juce::DrawableRectangle>();
         swatch->setRectangle (juce::Parallelogram<float> (juce::Rectangle<float> (16.0f, 16.0f)));
         swatch->setCornerSize ({ 3.0f, 3.0f });
-        swatch->setFill (colours[i].colour);
+        swatch->setFill (getTrackHue (colours[i].key, target));
 
         juce::PopupMenu::Item item (colours[i].name);
         item.itemID = (int) i + 1;
-        item.isTicked = colours[i].colour == current;
+        item.isTicked = colours[i].key == current;
         item.image = std::move (swatch);
         menu.addItem (std::move (item));
     }
@@ -97,7 +97,7 @@ void showColourMenu (juce::Component& target, juce::Colour current, std::functio
                         [safeTarget = juce::Component::SafePointer<juce::Component> (&target), callback = std::move (onChosen)] (int result)
                         {
                             if (safeTarget != nullptr && result > 0 && result <= (int) getTrackColours().size()) // 0: dismissed
-                                callback (getTrackColours()[(size_t) result - 1].colour);
+                                callback (getTrackColours()[(size_t) result - 1].key);
                         });
 }
 } // namespace phazite::ui

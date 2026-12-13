@@ -23,6 +23,7 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-mixer.h>
 
@@ -1798,7 +1799,7 @@ void DevicesView::paint (juce::Graphics& g)
     if (channel.has_value() && channel->isValid())
         if (const auto shown = phazite::getChannel (context, *channel))
         {
-            g.setColour (shown->colour);
+            g.setColour (getTrackHue (shown->colour, *this));
             g.fillRect (0, 0, colourBarHeight, getHeight());
         }
 

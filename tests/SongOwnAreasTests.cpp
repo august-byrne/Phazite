@@ -406,7 +406,7 @@ TEST_CASE ("Song's own areas: a version whose song's root holds what Phazite doe
         phazite::BranchRecord branch;
         branch.id = record.branch;
         branch.name = "later";
-        branch.colour = juce::Colours::orange;
+        branch.colour = phazite::TrackColourKey::orange;
         branch.head = id;
         branch.computer = "another-computer";
         branch.changed = record.saved;

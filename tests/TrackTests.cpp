@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TestHelpers.h"
 #include "TestTracks.h"
+#include "UndoCheck.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Selection.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -78,10 +79,10 @@ struct Tracks
 
     juce::String getUndoName() const { return song->getHistory().getUndoName(); }
 
-    // A track's own color, as the song keeps it: transparent while it has none.
-    juce::Colour getOwnColour (phazite::TrackID track) const
+    // A track's own colour, as the song keeps it (its word): nothing while it has none.
+    std::optional<phazite::TrackColourKey> getOwnColour (phazite::TrackID track) const
     {
-        return juce::Colour::fromString (phazite::test::getTrackProperty (*song, track, phazite::schema::trackColour).toString());
+        return phazite::findTrackColourKey (phazite::test::getTrackProperty (*song, track, phazite::schema::trackColour).toString());
     }
 
     // How the playlist shows a track's height, through the model's row of it.
@@ -98,18 +99,83 @@ struct Tracks
 };
 } // namespace
 
-TEST_CASE ("The track palette has eight distinct, named colors")
+TEST_CASE ("The track palette has eight keys, in their order, each with its own word, name and exchange colour")
 {
     const auto& colours = phazite::getTrackColours();
+    const char* const words[] { "orange", "skyBlue", "bluishGreen", "yellow", "blue", "vermilion", "reddishPurple", "gray" };
+    REQUIRE (colours.size() == std::size (words));
 
     for (size_t i = 0; i < colours.size(); ++i)
     {
+        CAPTURE (i);
+        CHECK (colours[i].key == (phazite::TrackColourKey) i);
+        CHECK (juce::String (colours[i].word) == juce::String (words[i]));
+        CHECK (juce::String (phazite::getTrackColourWord (colours[i].key)) == juce::String (words[i]));
         CHECK (juce::String (colours[i].name).isNotEmpty());
-        CHECK (colours[i].colour.isOpaque());
+        CHECK (juce::String (phazite::getTrackColourName (colours[i].key)) == juce::String (colours[i].name));
+        CHECK (colours[i].exchange.isOpaque());
+        CHECK (phazite::getExchangeColour (colours[i].key) == colours[i].exchange);
+        CHECK (phazite::getTrackColourInTurn ((int) i) == colours[i].key);
+        CHECK (phazite::getTrackColourInTurn ((int) (i + colours.size())) == colours[i].key); // counted round
 
         for (auto j = i + 1; j < colours.size(); ++j)
-            CHECK (colours[i].colour != colours[j].colour);
+        {
+            CHECK (colours[i].exchange != colours[j].exchange);
+            CHECK (juce::String (colours[i].name) != juce::String (colours[j].name));
+        }
     }
+
+    CHECK (phazite::getTrackColourInTurn (-1) == phazite::TrackColourKey::gray);
+}
+
+TEST_CASE ("The key nearest to a colour from outside is found in OKLab")
+{
+    using Key = phazite::TrackColourKey;
+
+    // Each exchange colour finds its own key, whatever its alpha.
+    for (const auto& colour : phazite::getTrackColours())
+    {
+        CHECK (phazite::getNearestTrackColour (colour.exchange) == colour.key);
+        CHECK (phazite::getNearestTrackColour (colour.exchange.withAlpha (0.25f)) == colour.key);
+    }
+
+    // Colours of other programs' palettes, by what a person sees: pure red is vermilion, a mid grey gray, a deep navy blue, a pink
+    // reddish purple, black blue (the palette's darkest: it has no black), web orange orange.
+    CHECK (phazite::getNearestTrackColour (juce::Colour (0xffff0000)) == Key::vermilion);
+    CHECK (phazite::getNearestTrackColour (juce::Colour (0xff808080)) == Key::gray);
+    CHECK (phazite::getNearestTrackColour (juce::Colour (0xff1a3a8a)) == Key::blue);
+    CHECK (phazite::getNearestTrackColour (juce::Colour (0xffff69b4)) == Key::reddishPurple);
+    CHECK (phazite::getNearestTrackColour (juce::Colour (0xff000000)) == Key::blue);
+    CHECK (phazite::getNearestTrackColour (juce::Colour (0xffffa500)) == Key::orange);
+}
+
+TEST_CASE ("A track's colour, set to a key and back to its row's, is an exact undo step each time")
+{
+    using Key = phazite::TrackColourKey;
+    Tracks tracks (3);
+    auto& song = *tracks.song;
+    const auto ids = phazite::ensureTracks (song, 3);
+    phazite::test::UndoCheck check (tracks.context);
+
+    // The window's colour menu: one step for every track it colours.
+    check.check ("two tracks coloured", [&] { phazite::setTrackColours (tracks.context, { ids[0], ids[2] }, Key::reddishPurple); });
+    CHECK (phazite::getTrackColour (song, ids[0], 0) == Key::reddishPurple);
+    CHECK (phazite::getTrackColour (song, ids[1], 1) == phazite::getTrackColourInTurn (1));
+    CHECK (phazite::getTrackColour (song, ids[2], 2) == Key::reddishPurple);
+
+    // The same key again is no change, and makes no step.
+    const auto steps = check.getNumSteps();
+    check.check ("the same colour again", [&] { phazite::setTrackColours (tracks.context, { ids[0] }, Key::reddishPurple); });
+    CHECK (check.getNumSteps() == steps);
+
+    // A preset's track without a colour of its own takes its row's again, in the caller's step.
+    check.checkSeveral ("back to its row's", [&] { phazite::setTrackColour (song, ids[2], std::nullopt); });
+    const auto found = phazite::findTrack (song, ids[2]);
+    REQUIRE (found);
+    CHECK_FALSE (found->colour.has_value());
+    CHECK (phazite::getTrackColour (song, ids[2], 2) == phazite::getTrackColourInTurn (2));
+
+    check.walkBackAndForth();
 }
 
 TEST_CASE ("The playlist shows tracks and folders, each folder before its tracks, in their rows' colors")
@@ -127,12 +193,13 @@ TEST_CASE ("The playlist shows tracks and folders, each folder before its tracks
 
     CHECK (tracks.getOrder() == juce::String ("A Folder Inside"));
 
-    // A track without a color of its own shows its row's color from the palette.
+    // A track without a colour of its own shows its row's colour from the palette.
     const auto& colours = phazite::getTrackColours();
-    CHECK (phazite::getTrackColour (song, tracks["A"], 0) == colours[0].colour);
-    CHECK (phazite::getTrackColour (song, tracks["A"], 9) == colours[1].colour);
-    phazite::setTrackColour (song, tracks["A"], colours[4].colour);
-    CHECK (phazite::getTrackColour (song, tracks["A"], 0) == colours[4].colour);
+    const auto plain = phazite::insertPlainTrack (song, {});
+    CHECK (phazite::getTrackColour (song, plain, 0) == colours[0].key);
+    CHECK (phazite::getTrackColour (song, plain, 9) == colours[1].key);
+    phazite::setTrackColour (song, plain, colours[4].key);
+    CHECK (phazite::getTrackColour (song, plain, 0) == colours[4].key);
 }
 
 TEST_CASE ("A new track goes below the selected one, in the next color, and is selected")
@@ -148,12 +215,12 @@ TEST_CASE ("A new track goes below the selected one, in the next color, and is s
     phazite::setTrackName (song, added, "New");
     CHECK (tracks.getOrder() == juce::String ("A B New"));
     CHECK (tracks.getSelectedNames() == juce::String ("New"));
-    CHECK (tracks.getOwnColour (added) == colours[2].colour); // B shows the palette's second color
+    CHECK (tracks.getOwnColour (added) == colours[2].key); // B shows the palette's second colour
 
     // Below the selected track.
     tracks.select ({ "A" });
     REQUIRE (tracks.registry.invoke ("track.add"));
-    CHECK (tracks.getOwnColour (phazite::getTrackIDs (song)[1]) == colours[1].colour);
+    CHECK (tracks.getOwnColour (phazite::getTrackIDs (song)[1]) == colours[1].key);
     CHECK (phazite::getSelectedTracks (tracks.selection).front() == phazite::getTrackIDs (song)[1]);
 
     phazite::undo (song);
@@ -700,14 +767,23 @@ TEST_CASE ("The selected tracks, or all of them")
     tracks.selection.setSong (tracks.song.get());
 }
 
-TEST_CASE ("Palette colours are found by name, whatever the case")
+TEST_CASE ("Palette colours are found by their words, whatever the case, and each word reads back as its key")
 {
-    const auto& colours = phazite::getTrackColours();
-    CHECK (phazite::findTrackColour ("Sky blue") == colours[1].colour);
-    CHECK (phazite::findTrackColour ("sky BLUE") == colours[1].colour);
-    CHECK (phazite::findTrackColour ("GRAY") == colours[7].colour);
-    CHECK_FALSE (phazite::findTrackColour ("Magenta").has_value());
-    CHECK_FALSE (phazite::findTrackColour ("").has_value());
+    using Key = phazite::TrackColourKey;
+
+    for (const auto& colour : phazite::getTrackColours())
+    {
+        const juce::String word (colour.word);
+        CHECK (phazite::findTrackColourKey (word) == colour.key);
+        CHECK (phazite::findTrackColourKey (word.toUpperCase()) == colour.key);
+        CHECK (phazite::findTrackColourKey (word.toLowerCase()) == colour.key);
+    }
+
+    CHECK (phazite::findTrackColourKey ("SkyBlue") == Key::skyBlue);
+    CHECK_FALSE (phazite::findTrackColourKey ("Sky blue").has_value()); // a name, not a word
+    CHECK_FALSE (phazite::findTrackColourKey ("Magenta").has_value());
+    CHECK_FALSE (phazite::findTrackColourKey ("ff56b4e9").has_value());
+    CHECK_FALSE (phazite::findTrackColourKey ("").has_value());
 }
 
 TEST_CASE ("Renaming a track is an undo step, and an empty name gives it its number back")
@@ -747,11 +823,11 @@ TEST_CASE ("Adding a track at the end, coloring tracks and moving them are undo 
     CHECK (t.getUndoName() == juce::String ("Add Folder"));
     phazite::setTrackName (song, folder, "F");
 
-    phazite::setTrackColours (song, { t["A"], t["B"] }, juce::Colours::red);
-    CHECK (t.getOwnColour (t["A"]) == juce::Colours::red);
-    CHECK (t.getOwnColour (t["B"]) == juce::Colours::red);
+    phazite::setTrackColours (song, { t["A"], t["B"] }, phazite::TrackColourKey::vermilion);
+    CHECK (t.getOwnColour (t["A"]) == phazite::TrackColourKey::vermilion);
+    CHECK (t.getOwnColour (t["B"]) == phazite::TrackColourKey::vermilion);
     CHECK (t.getUndoName() == juce::String ("Change Track Colors"));
-    phazite::setTrackColours (song, { t["C"] }, juce::Colours::red);
+    phazite::setTrackColours (song, { t["C"] }, phazite::TrackColourKey::vermilion);
     CHECK (t.getUndoName() == juce::String ("Change Track Color"));
 
     // To the start, in the order given; then after another track.
