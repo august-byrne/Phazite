@@ -439,7 +439,8 @@ over Voice; Unison and Modulation.
 - **The matrix on the knobs.** Each knob a slot can move (the oscillators' Position, Warp Amount, Pitch and Level, the
   sub's and the noise's levels, Cutoff, Resonance, Level, Unison Detune, and the slots' own amounts; Pitch moves both
   oscillators' Pitch knobs; Pan has no knob) shows a ring on its inner disc's rim, in the modulation colour, inside its
-  value's arc, where a track's modulators draw theirs outside it, so that where it is says whose it is, over the range
+  value's arc, where a track's modulators draw theirs outside it, so that where it is says whose it is (a slot's Amount
+  knob, smaller than 32 pixels, has one ring lane, outside its arcs, which the two share), over the range
   the slots on it move it: the sum of the slots, each by its amount over its source's range (the envelopes, velocity,
   the mod wheel and Random from 0 to 1, the LFOs and Drift from -1 to 1, the note across the keys), a slot's amount
   itself as far as the slots on it can move it (held within -100 % to 100 %, as the synth holds it). While a note plays,

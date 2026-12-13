@@ -87,7 +87,7 @@ The setup takes a few minutes to an hour, and the build a few minutes. [Building
 - **Ctrl+K** finds any command by name, and the bar along the bottom says what the control under the pointer does.
 - **Scan for Plug-ins**, in the menu of the gear at the bottom left, finds your VST3 plug-ins. If you hear nothing, choose your output in **Audio Settings**, in the same menu.
 - **Ctrl+S** saves: the first time, Phazite asks for a name and suggests `Documents\Phazite\Projects`, and from then on Auto Save keeps the project saved. **File > Export Song** renders it to a file.
-- **Versions**, the branch icon down the left, saves a version of the song with a name (**Ctrl+Alt+S**, or Ctrl+N with FL Studio's shortcuts), shows what changed since, track by track, and takes you back to any version.
+- **Versions**, the clock icon down the left, saves a version of the song with a name (**Ctrl+Alt+S**, or Ctrl+N with FL Studio's shortcuts), shows what changed since, track by track, and takes you back to any version.
 
 ## Get involved
 

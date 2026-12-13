@@ -840,8 +840,8 @@ void AppShell::addCommands (CommandRegistry& registry)
 
     layout.addLeftViewCommands (registry);
 
-    // The versions' quick inputs, as the Versions view's branch button, its menus and the status bar's branch open them, and
-    // Bounce Each Version, as Save Version's menu shows it.
+    // The versions' quick inputs, as the Versions view's branch button and its menus open them, and Bounce Each Version, as
+    // Save Version's menu shows it.
     registry.add ({ .id = "version.pickBranch",
                     .name = words::commands::version::pickBranch::name,
                     .category = categories::versions,

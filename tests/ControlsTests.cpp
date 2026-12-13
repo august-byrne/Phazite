@@ -1303,6 +1303,8 @@ TEST_CASE ("A knob's lanes, from its middle out, never overlap at the sizes knob
                 CHECK (lanes.own - dot / 2.0f > lanes.pointerFrom);
                 CHECK (lanes.pointerTo + KnobLane::pointerClear
                        <= lanes.own - ModulationRing::width / 2.0f + 1.0e-4f); // clear of the own arc
+                CHECK (lanes.pointerTo + KnobLane::pointerClear
+                       <= lanes.own - dot / 2.0f + 1.0e-4f); // and of its dot, where it sits at the knob's value
             }
             else
             {

@@ -27,6 +27,7 @@
 #include "ui/shell/TopBar.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
+#include "ui/timeline/SongPlaceText.h"
 
 #include <algorithm>
 #include <initializer_list>
@@ -266,11 +267,17 @@ TEST_CASE ("The tempo, the time signature and where the playhead is are one disp
            "tempo typed still sets it, and the keyboard's focus still shows")
 {
     // 2026-12-12: readouts of one display, not four fields of a form. The fonts as they are next to the app, so that what is
-    // measured below is Inter's Medium, not the system's font.
+    // measured below is Inter's Medium, not the system's font; JUCE's cache of typefaces emptied as the look is set and
+    // unset, as a case before this one may have filled it with the system's font for the same family and style.
     phazite::ui::LookAndFeel lookAndFeel { phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile (
         "resources/fonts/Inter") };
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    juce::Typeface::clearTypefaceCache();
+    const juce::ScopeGuard noLook { []
+                                    {
+                                        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+                                        juce::Typeface::clearTypefaceCache();
+                                    } };
     TopBarScreen screen (phazite::ui::Shell::transportBarHeight);
     auto& tempo = screen.getTempoField();
     auto* timeSignature = dynamic_cast<juce::TextButton*> (phazite::test::findComponentWithTitle (screen.topBar, "Time signature"));
@@ -351,9 +358,10 @@ TEST_CASE ("The tempo, the time signature and where the playhead is are one disp
 
     // Their digits at the title size, in Inter's Medium with fixed-width figures; the widest each shows fits inside the room
     // its text is drawn in, unsqueezed: a field's text box less its label's border, the button less drawButtonText()'s margins.
-    const auto typefaceOf = [&lookAndFeel] (const juce::Font& font)
+    // The typeface each font draws with, as JUCE finds it (through its cache), which is what is measured.
+    const auto typefaceOf = [] (const juce::Font& font)
     {
-        const auto typeface = lookAndFeel.getTypefaceForFont (font);
+        const auto typeface = font.getTypefacePtr();
         return typeface != nullptr ? typeface->getName() + " " + typeface->getStyle() : juce::String();
     };
     const auto isInterMedium = [&typefaceOf] (const juce::Font& font)
@@ -365,28 +373,42 @@ TEST_CASE ("The tempo, the time signature and where the playhead is are one disp
     CHECK (buttonFont.getHeight() == doctest::Approx (phazite::ui::TextSize::title));
     CHECK_MESSAGE (isInterMedium (buttonFont), typefaceOf (buttonFont));
 
-    for (const auto& [field, widest] : { std::pair<phazite::ui::NumberField*, const char*> { &tempo, "999.99 BPM" },
-                                         std::pair<phazite::ui::NumberField*, const char*> { bars, "999.4.4" },
-                                         std::pair<phazite::ui::NumberField*, const char*> { time, "99:59.9" } })
-    {
-        const std::string shown (widest);
-        CAPTURE (shown);
-        const auto labels = phazite::test::findAll<juce::Label> (*field);
-        REQUIRE (labels.size() == 1);
-        const auto* label = labels.getFirst();
-        CHECK_MESSAGE (isInterMedium (label->getFont()), typefaceOf (label->getFont()));
-        const auto room = label->getBorderSize().subtractedFrom (label->getLocalBounds()).getWidth();
-        CHECK (juce::GlyphArrangement::getStringWidth (label->getFont(), widest) <= (float) room);
-    }
-
-    // The button's: the widest time signature a song can hold, from a file or an import as well as from its menu: every
-    // numerator and note value the schema's description allows (schema::numerator, schema::denominator). drawButtonText()'s
-    // margins: the smaller of 60 % of the font's height and 2 px and a quarter of the button's height, at each side.
+    // The time signatures a song can hold, from a file or an import as well as from the menu: every numerator and note value
+    // the schema's description allows (schema::numerator, schema::denominator).
     const auto& numerators = phazite::schema::numerator.getRange();
     const auto& denominators = phazite::schema::denominator.getRange();
     REQUIRE (numerators.has_value());
     REQUIRE (denominators.has_value());
     REQUIRE (denominators->powersOfTwo);
+
+    // The widest place: the last beat of the widest numerator, the last sixteenth of the longest beat (x/2's eight), in bar
+    // 999, whole; past bar 999 (or 99 minutes), squeezed as a label squeezes what doesn't fit, never cut. Inter's figures are
+    // all one width, so nines are as wide as any.
+    const auto placeIn = [&] (int bar)
+    {
+        const auto sixteenths = (int) (4.0 / denominators->low / phazite::ui::sixteenthBeats);
+        return juce::String (bar) + "." + juce::String ((int) numerators->high) + "." + juce::String (sixteenths);
+    };
+    const auto squeezed = juce::Font::getDefaultMinimumHorizontalScaleFactor();
+
+    for (const auto& [field, whole, squeezedAtMost] :
+         { std::tuple<phazite::ui::NumberField*, juce::String, juce::String> { &tempo, "999.99 BPM", "999.99 BPM" },
+           std::tuple<phazite::ui::NumberField*, juce::String, juce::String> { bars, placeIn (999), placeIn (9999) },
+           std::tuple<phazite::ui::NumberField*, juce::String, juce::String> { time, "99:59.9", "999:59.9" } })
+    {
+        CAPTURE (whole);
+        const auto labels = phazite::test::findAll<juce::Label> (*field);
+        REQUIRE (labels.size() == 1);
+        const auto* label = labels.getFirst();
+        CHECK_MESSAGE (isInterMedium (label->getFont()), typefaceOf (label->getFont()));
+        CHECK (juce::exactlyEqual (label->getMinimumHorizontalScale(), 0.0f)); // JUCE's least squeeze, below
+        const auto room = (float) label->getBorderSize().subtractedFrom (label->getLocalBounds()).getWidth();
+        CHECK (juce::GlyphArrangement::getStringWidth (label->getFont(), whole) <= room);
+        CHECK (juce::GlyphArrangement::getStringWidth (label->getFont(), squeezedAtMost) * squeezed <= room);
+    }
+
+    // The button's: the widest time signature. drawButtonText()'s margins: the smaller of 60 % of the font's height and 2 px
+    // and a quarter of the button's height, at each side.
     juce::String widestSignature;
     float widestWidth = 0.0f;
 

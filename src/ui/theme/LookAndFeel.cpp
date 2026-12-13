@@ -295,9 +295,10 @@ KnobLanes getKnobLanes (juce::Rectangle<float> bounds, bool canShowOwnModulation
 
     lanes.ownLane = true;
     lanes.own = std::max (0.0f, lanes.disc - ModulationRing::dotSize / 2.0f);
-    // Never into the device's own modulation's arc, shown or not, so that a knob looks the same when a route is added.
+    // Never into the device's own modulation's arc or its dot, shown or not, so that a knob looks the same when a route is
+    // added and the dot, where it sits at the knob's value, never covers the pointer's tip.
     lanes.pointerTo = std::min (std::max (lanes.disc * KnobLane::pointerLeast, lanes.disc - KnobLane::pointerShort),
-                                lanes.own - ModulationRing::width / 2.0f - KnobLane::pointerClear);
+                                lanes.own - std::max (ModulationRing::width, ModulationRing::dotSize) / 2.0f - KnobLane::pointerClear);
     return lanes;
 }
 
