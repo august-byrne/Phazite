@@ -513,7 +513,10 @@ TEST_CASE ("The library's going waits for the read of the index kept from the la
 
             --*walkHolding;
         });
-    REQUIRE (phazite::test::runTimersUntil ([&heldRead] { return heldRead.state->holding.load() == 1; }));
+    // Both held before the library goes: a walk not yet at its hook stops at its next step as the going begins, within
+    // microseconds, so that the two it counts last less than the read's hook takes to look (linux-release, 2026-12-13).
+    REQUIRE (phazite::test::runTimersUntil ([&heldRead, walkHolding]
+                                            { return heldRead.state->holding.load() == 1 && walkHolding->load() == 1; }));
 
     library = nullptr;
     CAPTURE (heldRead.state->seen.load());
