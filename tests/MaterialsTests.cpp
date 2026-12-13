@@ -256,8 +256,10 @@ TEST_CASE ("What is on or chosen differs from what is off by 3:1 at least, paint
     // what shows a state reads 3:1 against its neighbour, here the same place in the other state). Enough of them: half the
     // pixels round what is painted, as many as an edge a pixel wide round half of it (a rim round a glaze, an edge round a
     // wash), so that the state reads by a line that follows the control's shape, not by a tint or a few pixels of its legend.
-    // A look that falls short is listed here, with how many of its pixels read 3:1 and how many are needed, until it is fixed:
-    // the test fails if one starts reading or another stops. High contrast's switches: off edged in white, on in its yellow
+    // A look that falls short is listed here, with how many of its pixels read 3:1 and how many are needed on Windows, until it
+    // is fixed: the test fails if one starts reading or another stops. What is listed is checked to fall short, not by its
+    // counts, which hold a chip's words: Linux draws them a few pixels differently (52 of the high-contrast chip's read on
+    // Windows, another count on CI's Linux, 2026-12-13). High contrast's switches: off edged in white, on in its yellow
     // (#ffd400, 1.4:1 from white) over a wash of it at 12 %, their words yellow on it, so that no pixel reads 3:1 (a backlog row
     // for the owner, 2026-12-13); its set filter chip the same, edged white unset and yellow set (1.4:1), tinted in yellow at
     // 22 % (1.6:1), so that only its cross and some of its words' pixels read 3:1 (it passed while its picture held two widths
@@ -286,8 +288,8 @@ TEST_CASE ("What is on or chosen differs from what is off by 3:1 at least, paint
             CAPTURE (enough);
             MESSAGE (getThemeName (theme) << ", " << control.name << ": " << readable << " pixels differ by 3:1 (" << enough << " needed)");
 
-            if (const auto shortfall = shortfalls.find ({ control.name, theme }); shortfall != shortfalls.end())
-                CHECK (std::pair (readable, enough) == shortfall->second);
+            if (shortfalls.contains ({ control.name, theme }))
+                CHECK (readable < enough);
             else
                 CHECK (readable >= enough);
         }
@@ -368,9 +370,9 @@ TEST_CASE ("A chosen option, a tool that is on and a set filter chip with the ke
           } },
     };
 
-    // What falls short, with how many of its pixels read 3:1 and how many are needed, as in the on/off test: Classic light's
-    // set chip, a pill whose inner edge, the one line that changes where the focus colour is the edge's, is soft round its
-    // ends, where too few of its pixels are covered enough to read 3:1.
+    // What falls short, with how many of its pixels read 3:1 and how many are needed on Windows, checked to fall short as in
+    // the on/off test: Classic light's set chip, a pill whose inner edge, the one line that changes where the focus colour is
+    // the edge's, is soft round its ends, where too few of its pixels are covered enough to read 3:1.
     const std::map<std::pair<std::string, ThemeName>, std::pair<int, int>> shortfalls {
         { { "a set filter chip", ThemeName::light }, { 65, 67 } },
     };
@@ -391,8 +393,8 @@ TEST_CASE ("A chosen option, a tool that is on and a set filter chip with the ke
             MESSAGE (getThemeName (theme) << ", " << focusable.name << " with the focus: " << readable << " pixels differ by 3:1 ("
                                           << enough << " needed)");
 
-            if (const auto shortfall = shortfalls.find ({ focusable.name, theme }); shortfall != shortfalls.end())
-                CHECK (std::pair (readable, enough) == shortfall->second);
+            if (shortfalls.contains ({ focusable.name, theme }))
+                CHECK (readable < enough);
             else
                 CHECK (readable >= enough);
         }
