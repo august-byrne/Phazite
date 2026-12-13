@@ -1628,7 +1628,9 @@ namespace
             if (glowsLeftOut > 0 || strength <= 0.0f || (float) width < 2.0f * scale)
                 return;
 
-            const auto& glow = getGlow ({ .width = width, .height = width, .scale = scale, .middle = Slate::glowMiddle });
+            // The key named, not a temporary: what getGlow() returns is the keeper's, which GCC can't tell from the key's.
+            const GlowKey key { .width = width, .height = width, .scale = scale, .middle = Slate::glowMiddle };
+            const auto& glow = getGlow (key);
             drawMask (g, glow, centre, colour.withAlpha (strength));
         }
 
@@ -1645,11 +1647,12 @@ namespace
                 return;
 
             const auto scale = getScale (g);
-            const auto& bloom = getGlow ({ .width = (int) std::floor (area.getWidth() * scale),
-                                           .height = (int) std::floor (area.getHeight() * scale),
-                                           .scale = scale,
-                                           .bloom = true,
-                                           .middle = (light ? Slate::bloomLightHalf : Slate::bloomDarkHalf) / most });
+            const GlowKey key { .width = (int) std::floor (area.getWidth() * scale),
+                                .height = (int) std::floor (area.getHeight() * scale),
+                                .scale = scale,
+                                .bloom = true,
+                                .middle = (light ? Slate::bloomLightHalf : Slate::bloomDarkHalf) / most };
+            const auto& bloom = getGlow (key);
             drawMask (g, bloom, area.getCentre(), colour.withMultipliedAlpha (most * alpha));
         }
 
