@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The new-project window (roadmap step 1.9, src/ui/shell/NewProjectPanel.h): the tempo, time signature, key, song outline
 // and starting tracks it shows are what it asks the app to make the project with. Its name comes with its first save.
+#include "ButtonIntentWalk.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/Outlines.h"
 #include "ui/shell/NewProjectPanel.h"
@@ -43,6 +44,7 @@ TEST_CASE ("The new-project window makes a project with the choices it shows")
 {
     NewProjectWindow w;
     phazite::test::checkChildrenApart (w.panel);
+    phazite::test::checkButtonIntents (w.panel, "the new-project window");
 
     // Its defaults: 120 BPM in 4/4, no key and no outline (and no tracks: a new project starts empty).
     const auto defaults = w.panel.getSettings();

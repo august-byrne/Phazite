@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArmButton.h"
 #include "model/transport/RecordingModel.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/Popups.h"
 
 #include <PhaziteText/ui-components.h>
@@ -17,6 +19,7 @@ ArmButton::ArmButton (ProjectContext& projectContext)
       DisplayTicker::Display (static_cast<juce::Component&> (*this)),
       context (projectContext)
 {
+    setButtonIntent (*this, ButtonIntent::toggle);
     setTitle (words::armButton::arm);
     setComponentID ("track.arm"); // what lessons point at (Lessons::Step::target)
     setMouseClickGrabsKeyboardFocus (false);
@@ -162,31 +165,35 @@ void ArmButton::showMenu (bool atPointer)
     menu.showMenuAsync (atPointer ? getContextMenuOptions (*this) : juce::PopupMenu::Options().withTargetComponent (this));
 }
 
+void ArmButton::setMarkInk (std::optional<juce::Colour> ink)
+{
+    if (ink != markInk)
+    {
+        markInk = ink;
+        repaint();
+    }
+}
+
 void ArmButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
 {
     const auto& p = getPalette (*this);
     const auto size = (float) std::min (getWidth(), getHeight()) * ArmTint::dot;
     const auto dot = getLocalBounds().toFloat().withSizeKeepingCentre (size, size);
+    const auto bounds = getLocalBounds().toFloat();
 
-    if (isHighlighted || isDown)
-    {
-        g.setColour (isDown ? p.background : p.surface);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), cornerRadius);
-    }
-
-    // Lit: a red dot, as record buttons are; off: its outline with a dot inside, the record sign, so that it isn't the hollow
-    // ring of a muted track's light beside it (TrackSwitch.h).
-    if (getToggleState())
-    {
-        g.setColour (p.danger);
-        g.fillEllipse (dot);
-    }
-    else
-    {
-        g.setColour (isHighlighted ? p.text : p.textMuted);
-        g.drawEllipse (dot.reduced (ArmTint::outline / 2.0f), ArmTint::outline);
-        g.fillEllipse (dot.withSizeKeepingCentre (size * ArmTint::inner, size * ArmTint::inner));
-    }
+    // A lamp (ui/theme/Materials.h). Lit: a red dot, as record buttons are; off: its outline with a dot inside, the record sign, so
+    // that it isn't the hollow ring of a muted track's light beside it (TrackSwitch.h), in the same colour: the ink of the surface
+    // it sits on, muted (Materials.h).
+    drawLamp (g, getLook (*this), p,
+              { .sign = LampSign::record,
+                .holder = { .enabled = isEnabled(), .over = isHighlighted, .down = isDown, .on = getToggleState() },
+                .holderShape = MaterialShape::rounded (bounds, cornerRadius),
+                .light = dot,
+                .bounds = bounds,
+                .colour = p.danger,
+                .lit = getToggleState(),
+                .hot = isHighlighted,
+                .markInk = markInk });
 }
 
 juce::String describeArmedInput (const ProjectContext& context, TrackID id)

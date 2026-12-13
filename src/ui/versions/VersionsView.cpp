@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "VersionsView.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
@@ -167,6 +168,7 @@ public:
     BranchButton()
         : juce::Button (words::branchTitle)
     {
+        setButtonIntent (*this, ButtonIntent::open); // the branch picker
         setTitle (words::branchTitle);
     }
 
@@ -830,6 +832,7 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
 
     roomText.setTitle (words::titles::room);
     branchButton->onClick = [this] { commands.invoke ("version.pickBranch"); };
+    setButtonIntent (moreButton, ButtonIntent::open);
     moreButton.setQuiet (true);
     moreButton.onClick = [this] { makeMoreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton)); };
     title.addAction (moreButton);
@@ -848,6 +851,7 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
     };
 
     // Save Version across the view in the accent color, its menu's part joined at its right end.
+    setButtonIntent (saveButton, ButtonIntent::act);
     saveButton.setAccented (true);
     saveButton.setConnectedEdges (juce::Button::ConnectedOnRight);
     saveButton.onClick = [this]
@@ -856,6 +860,7 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
         commands.invoke ("version.save");
     };
 
+    setButtonIntent (saveMenuButton, ButtonIntent::open);
     saveMenuButton.setAccented (true);
     saveMenuButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
     saveMenuButton.onClick = [this] { makeSaveMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&saveMenuButton)); };
@@ -875,13 +880,17 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
             undoList.scrollToEnsureRowIsOnscreen (now); // opened, the row the song is at in view
     };
 
+    setButtonIntent (doneButton, ButtonIntent::act);
     doneButton.setButtonText (::phazite::text::ui::components::buttons::done);
     doneButton.onClick = [this] { commands.invoke ("version.showChanges"); };
+    setButtonIntent (mergeButton, ButtonIntent::act);
     mergeButton.setButtonText (words::buttons::merge);
     mergeButton.onClick = [this] { commands.invoke ("version.finishMerge"); };
+    setButtonIntent (cancelButton, ButtonIntent::act);
     cancelButton.setButtonText (::phazite::text::ui::components::buttons::cancel);
     cancelButton.onClick = [this] { commands.invoke ("version.cancelMerge"); };
     newerText.setTitle (words::titles::newer);
+    setButtonIntent (newerButton, ButtonIntent::act);
     newerButton.onClick = [this] { commands.invoke ("version.takeNewer"); };
 
     // The bar of the version open in the song's place: what it is, and the ways on from it.
@@ -889,14 +898,17 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
     openText.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
     openText.setJustificationType (juce::Justification::topLeft);
     setThemeColour (openText, juce::Label::textColourId, &Palette::focus); // reads as text (4.5:1), as the transport bar's
+    setButtonIntent (backButton, ButtonIntent::act);
     backButton.setButtonText (words::buttons::backToNow);
     backButton.onClick = [this] { commands.invoke ("version.backToNow"); };
+    setButtonIntent (branchHereButton, ButtonIntent::act);
     branchHereButton.setButtonText (words::buttons::branchHere);
     branchHereButton.onClick = [this]
     {
         selectVersion (context, getVersionOpen());
         commands.invoke ("version.newBranch");
     };
+    setButtonIntent (openBounceButton, ButtonIntent::act);
     openBounceButton.setButtonText (words::buttons::hearBounce);
     openBounceButton.onClick = [this]
     {

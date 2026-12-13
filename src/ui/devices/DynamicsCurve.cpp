@@ -8,6 +8,7 @@
 #include "model/base/Utf8.h"
 #include "text/Text.h"
 #include "ui/components/TypedField.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -1059,11 +1060,14 @@ DynamicsCurveTools::DynamicsCurveTools (DynamicsCurve& c)
       freezeButton (words::dynamicsCurve::tools::freeze, Icon::frozen),
       snapButton (words::dynamicsCurve::tools::snap, Icon::magnet)
 {
+    setButtonIntent (menuButton, ButtonIntent::open);
     menuButton.setTooltip (words::dynamicsCurve::tooltips::theCurvesMenuShapes);
     menuButton.onClick = [this] { showMenu(); };
+    setButtonIntent (freezeButton, ButtonIntent::toggle);
     freezeButton.setClickingTogglesState (true);
     freezeButton.setTooltip (words::dynamicsCurve::tooltips::freezeTheCurveCant);
     freezeButton.onClick = [this] { curve.setFrozen (freezeButton.getToggleState()); };
+    setButtonIntent (snapButton, ButtonIntent::toggle);
     snapButton.setClickingTogglesState (true);
     snapButton.setToggleState (curve.snaps, juce::dontSendNotification);
     snapButton.setTooltip (words::dynamicsCurve::tooltips::snapPointsDraggedNear);

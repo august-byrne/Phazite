@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The command palette (src/ui/shell/CommandPalette.h), as someone uses it: typed into, the arrow keys, Enter, a click on a
 // row. Its search's ranking is CommandTests.cpp's.
+#include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/commands/CommandRegistry.h"
@@ -70,6 +71,7 @@ struct PaletteScreen : Commands
 TEST_CASE ("The command palette lists the commands as it is typed into, and Enter runs the first, once")
 {
     PaletteScreen screen;
+    phazite::test::checkButtonIntents (screen.palette, "the command palette");
     CHECK (screen.list->getListBoxModel()->getNumRows() == 4); // nothing typed: every command
     CHECK (screen.list->getSelectedRow() == 0);
 

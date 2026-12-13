@@ -55,7 +55,7 @@ TEST_CASE ("The contrast ratio matches WCAG's reference values")
 
 TEST_CASE ("Every theme meets WCAG 2.2's contrast for text and controls")
 {
-    for (auto theme : { ThemeName::dark, ThemeName::light, ThemeName::highContrast })
+    for (auto theme : everyTheme)
     {
         CAPTURE ((int) theme);
         const auto p = getPalette (theme);
@@ -147,7 +147,7 @@ TEST_CASE ("Every theme meets WCAG 2.2's contrast for text and controls")
 
 TEST_CASE ("Track names and handles stay readable on their headers, in every theme and track color")
 {
-    for (auto theme : { ThemeName::dark, ThemeName::light, ThemeName::highContrast })
+    for (auto theme : everyTheme)
     {
         const auto p = getPalette (theme);
 
@@ -171,7 +171,7 @@ TEST_CASE ("The track colours stay apart on their headers, in every theme")
     // in the dark theme, 8 in the light one.
     const auto& colours = phazite::getTrackColours();
 
-    for (auto theme : { ThemeName::dark, ThemeName::light, ThemeName::highContrast })
+    for (auto theme : everyTheme)
     {
         const auto p = getPalette (theme);
 
@@ -282,7 +282,7 @@ TEST_CASE ("A switch that is on shows the keyboard's focus in every theme: the f
     snap.setToggleState (true, juce::dontSendNotification);
     setShownFocused (snap);
 
-    for (auto theme : { ThemeName::dark, ThemeName::light, ThemeName::highContrast })
+    for (auto theme : everyTheme)
     {
         CAPTURE ((int) theme);
         lookAndFeel.setTheme (theme);
@@ -445,4 +445,61 @@ TEST_CASE ("Every text size is one of four, small 12, body 14, title 17 and head
     for (const auto* name : { "TextSize::badge", "KeyCap::textSize", "SettingsTint::countTextSize", "SettingsTint::groupTitleSize",
                               "History::letterSize", "FaderScaleTint::textSize", "Serif::titleSize" })
         CHECK (sizes.contains (name));
+}
+
+TEST_CASE ("Each theme names its look and whether it is light, and a look and a mode make it again, high contrast Classic's alone")
+{
+    struct Expected
+    {
+        ThemeName theme;
+        Look look;
+        ThemeMode mode;
+        bool light;
+    };
+
+    constexpr Expected expected[] { { ThemeName::dark, Look::classic, ThemeMode::dark, false },
+                                    { ThemeName::light, Look::classic, ThemeMode::light, true },
+                                    { ThemeName::highContrast, Look::classic, ThemeMode::highContrast, false },
+                                    { ThemeName::porcelainDark, Look::porcelain, ThemeMode::dark, false },
+                                    { ThemeName::porcelainLight, Look::porcelain, ThemeMode::light, true },
+                                    { ThemeName::slateDark, Look::slate, ThemeMode::dark, false },
+                                    { ThemeName::slateLight, Look::slate, ThemeMode::light, true } };
+    static_assert (std::size (expected) == std::size (everyTheme));
+
+    for (size_t i = 0; i < std::size (expected); ++i)
+    {
+        const auto& each = expected[i];
+        CAPTURE ((int) each.theme);
+        CHECK (everyTheme[i] == each.theme); // in ThemeName's order, as the token tables' columns are
+        CHECK (getLook (each.theme) == each.look);
+        CHECK (getMode (each.theme) == each.mode);
+        CHECK (isLightTheme (each.theme) == each.light);
+        CHECK (getThemeFor (each.look, each.mode) == each.theme);
+    }
+
+    // High contrast is always Classic's: a look can't be chosen there, and any look with it makes it.
+    for (const auto look : { Look::classic, Look::porcelain, Look::slate })
+        CHECK (getThemeFor (look, ThemeMode::highContrast) == ThemeName::highContrast);
+
+    CHECK_FALSE (canChooseLook (ThemeMode::highContrast));
+    CHECK (canChooseLook (ThemeMode::dark));
+    CHECK (canChooseLook (ThemeMode::light));
+}
+
+TEST_CASE ("Until Porcelain and Slate are built, each of their themes has its mode's Classic colours in every token")
+{
+    for (const auto theme : everyTheme)
+    {
+        CAPTURE ((int) theme);
+        const auto classic = getThemeFor (Look::classic, getMode (theme));
+
+        for (const auto& token : paletteTokens)
+            CHECK (getPalette (theme).*(token.role) == getPalette (classic).*(token.role));
+
+        for (const auto& token : familyTokens)
+            CHECK (getFamilyColour (token.family, theme) == getFamilyColour (token.family, classic));
+
+        for (const auto& token : changeTokens)
+            CHECK (getChangeColour (token.kind, theme) == getChangeColour (token.kind, classic));
+    }
 }

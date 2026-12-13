@@ -4,6 +4,7 @@
 #include "model/project/ProjectContext.h"
 #include "text/Text.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <juce_audio_basics/juce_audio_basics.h> // MidiMessage::getMidiNoteName()
@@ -442,6 +443,7 @@ ChordLaneHeader::ChordLaneHeader (TimelineEditor& e)
     nameLabel.setFont (juce::FontOptions (TextSize::small, juce::Font::bold));
     addAndMakeVisible (nameLabel);
 
+    setButtonIntent (moreButton, ButtonIntent::open);
     moreButton.setTitle (words::header::menuTitle);
     moreButton.setTooltip (words::header::menuTip);
     moreButton.onClick = [this] { getMoreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton)); };

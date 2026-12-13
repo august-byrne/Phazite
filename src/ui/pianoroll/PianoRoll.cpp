@@ -5,6 +5,7 @@
 #include "model/mixer/MixerModel.h"
 #include "ui/devices/DeviceMenus.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-pianoroll.h>
@@ -110,6 +111,7 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
 
     // The row's settings, after the tools. First, only while the track shown has no instrument, a button that chooses one, in
     // the warning colour: its notes make no sound. (With one, the Devices tab beside this one shows it.)
+    setButtonIntent (instrumentButton, ButtonIntent::open);
     instrumentButton.setTitle (words::pianoRoll::instrument::title);
     instrumentButton.setTooltip (words::pianoRoll::instrument::tooltip);
     instrumentButton.onClick = [this]
@@ -127,6 +129,7 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
 
     // Ghost notes' switch runs its command, so the palette, the keys and the button agree. (Drum mode has no button: it comes
     // with drum tracks, and the notes' menu has it.)
+    setButtonIntent (ghostButton, ButtonIntent::toggle);
     ghostButton.setClickingTogglesState (true);
     ghostButton.setQuiet (true);
     ghostButton.onClick = [this] { getCommands().invoke ("pianoRoll.ghostNotes"); };
@@ -176,6 +179,7 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
 
     // The lane under the notes folds by its chevron to a thin row, and sizes by its edge; its chooser, beside the chevron,
     // picks what it shows.
+    setButtonIntent (velocityFoldButton, ButtonIntent::toggle);
     velocityFoldButton.setQuiet (true);
     velocityFoldButton.setMouseClickGrabsKeyboardFocus (false);
     velocityFoldButton.onClick = [this] { setVelocityFolded (! velocityFolded); };

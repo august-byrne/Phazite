@@ -76,9 +76,9 @@
         "settingsDropdownBorder": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#ffffff" },
             "$description": "The edge of a list to pick from in the settings (settings.dropdownBorder)" },
         "checkbox": { "$value": { "colorSpace": "srgb", "components": [0.102, 0.102, 0.102], "hex": "#1a1a1a" },
-            "$description": "A tick box in the settings (settings.checkboxBackground)" },
+            "$description": "A tick box's and a radio's fill (settings.checkboxBackground)" },
         "checkboxBorder": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#ffffff" },
-            "$description": "The edge of a tick box in the settings (settings.checkboxBorder)" },
+            "$description": "The edge of a tick box and a radio (settings.checkboxBorder)" },
         "checkboxTick": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#ffffff" },
             "$description": "The tick in a tick box in the settings (settings.checkboxForeground)" }
     },

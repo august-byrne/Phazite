@@ -2,6 +2,7 @@
 #include "ShortcutsEditor.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/KeyShares.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
@@ -94,6 +95,7 @@ ShortcutsEditor::ShortcutsEditor (CommandBridge& bridge, const ComputerKeyboard&
         return false;
     };
 
+    setButtonIntent (recordButton, ButtonIntent::toggle);
     recordButton.setClickingTogglesState (true);
     recordButton.setTooltip (words::shortcutsEditor::tooltips::recordKeysAKey);
     recordButton.onClick = [this]
@@ -112,14 +114,19 @@ ShortcutsEditor::ShortcutsEditor (CommandBridge& bridge, const ComputerKeyboard&
     help.setMinimumHorizontalScale (1.0f);
     setThemeColour (help, juce::Label::textColourId, &Palette::textMuted);
 
+    setButtonIntent (changeButton, ButtonIntent::act);
     changeButton.setTooltip (words::shortcutsEditor::tooltips::changesTheSelectedKey);
     changeButton.onClick = [this] { changeSelectedKey(); };
+    setButtonIntent (addButton, ButtonIntent::add);
     addButton.setTooltip (words::shortcutsEditor::tooltips::givesTheSelectedCommand);
     addButton.onClick = [this] { addKeyToSelected(); };
+    setButtonIntent (removeButton, ButtonIntent::act);
     removeButton.setTooltip (words::shortcutsEditor::tooltips::takesTheSelectedKey);
     removeButton.onClick = [this] { removeSelectedKey(); };
+    setButtonIntent (resetButton, ButtonIntent::act);
     resetButton.setTooltip (words::shortcutsEditor::tooltips::givesTheSelectedCommand2);
     resetButton.onClick = [this] { resetSelected(); };
+    setButtonIntent (resetAllButton, ButtonIntent::act);
     resetAllButton.setTooltip (words::shortcutsEditor::tooltips::givesEveryCommandIts);
     resetAllButton.onClick = [this]
     {
@@ -588,6 +595,7 @@ ShortcutsEditor::KeyCapture::KeyCapture (ShortcutsEditor& owner, const Command& 
     heading.setInterceptsMouseClicks (false, false);
     share.setInterceptsMouseClicks (false, false);
 
+    setButtonIntent (assignButton, ButtonIntent::act);
     assignButton.setTooltip (said::assignTip (command.name));
     assignButton.setEnabled (false);
     setPrimary (assignButton, true);
@@ -600,6 +608,7 @@ ShortcutsEditor::KeyCapture::KeyCapture (ShortcutsEditor& owner, const Command& 
         editor.closeKeyCapture();
     };
 
+    setButtonIntent (cancelButton, ButtonIntent::act);
     cancelButton.setTooltip (words::shortcutsEditor::tooltips::closesThisWithoutChanging);
     cancelButton.onClick = [this] { editor.closeKeyCapture(); };
 

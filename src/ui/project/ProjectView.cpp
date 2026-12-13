@@ -9,6 +9,7 @@
 #include "ui/input/CommandUI.h"
 #include "ui/input/PresetPick.h"
 #include "ui/mixer/DeviceSlots.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/model-project.h>
@@ -501,6 +502,7 @@ ProjectView::ProjectView (CommandBridge& bridge, ProjectContext& projectContext)
     unusedText.setJustificationType (juce::Justification::centredLeft);
     unusedText.setTitle (words::projectView::titles::unusedAudioFiles);
 
+    setButtonIntent (cleanUpButton, ButtonIntent::open);
     cleanUpButton.setButtonText (words::projectView::buttons::cleanUp);
     cleanUpButton.onClick = [this] { commands.invoke ("project.cleanUpAudio"); };
     addChildComponent (cleanUpButton);

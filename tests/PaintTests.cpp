@@ -19,6 +19,7 @@
 #include "ui/playlist/Playlist.h"
 #include "ui/project/ProjectView.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/ThemeFile.h"
 #include "ui/versions/VersionsView.h"
 
 #include <optional>
@@ -53,11 +54,9 @@ TEST_CASE ("Every view of the window paints, in each theme, over a song with som
     REQUIRE (notes.has_value());
     REQUIRE (audio.has_value());
 
-    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::highContrast })
+    for (const auto theme : phazite::ui::everyTheme)
     {
-        const auto themeName = juce::String (theme == phazite::ui::ThemeName::dark    ? "dark"
-                                             : theme == phazite::ui::ThemeName::light ? "light"
-                                                                                      : "high contrast");
+        const auto themeName = phazite::ui::getThemeFileName (theme).upToFirstOccurrenceOf (".", false, false);
         CAPTURE (themeName.toStdString());
         lookAndFeel.setTheme (theme);
         phazite::ui::refreshTheme (screen.window);

@@ -4,6 +4,7 @@
 #include "model/mixer/FreezeModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/transport/RecordingModel.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/timeline/TimelineGesture.h"
 
@@ -20,8 +21,7 @@ namespace
 {
     constexpr int resizeEdgeHeight = 5; // the bottom edge, which resizes the track when dragged
     constexpr int buttonSize = 24;
-    constexpr int minButtonSize = 16;     // the switches shrink to fit a short row, down to this
-    constexpr float kindIconAlpha = 0.6f; // a folder's or a return's icon is drawn in the header's ink, a little muted
+    constexpr int minButtonSize = 16; // the switches shrink to fit a short row, down to this
     constexpr float kindIconSize = 14.0f;
     constexpr int kindIconRoom = 180;   // a header narrower than this gives its folder's or return's icon's room to its name
     constexpr float inputAlpha = 0.75f; // what an armed track records is in the header's ink, a little muted
@@ -141,6 +141,7 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
     showArmedInput();
 
     // While the track is frozen, a snowflake that plays it live again.
+    setButtonIntent (frozenButton, ButtonIntent::act);
     frozenButton.setQuiet (true);
     frozenButton.setMouseClickGrabsKeyboardFocus (false);
     frozenButton.onClick = [this] { unfreezeTrack (context, row.id); };
@@ -245,6 +246,9 @@ void TrackHeader::updateColours()
     nameLabel.setColour (juce::Label::textColourId, ink);
     inputLabel.setColour (juce::Label::textColourId,
                           isRecordingOnto (context, row.id) ? getPalette (*this).danger : ink.withAlpha (inputAlpha));
+    // The arm's sign and a muted track's light while off: in the ink too, muted, as they read on every track colour.
+    muteSolo.setMarkInk (ink);
+    arm.setMarkInk (ink);
     peak.setFillColour (row.colour);
     repaint();
 }
@@ -292,10 +296,10 @@ void TrackHeader::paint (juce::Graphics& g)
         g.fillRect (getColourArea());
     }
 
-    // A folder's or a return's icon, before its name, in the header's ink.
+    // A folder's or a return's icon, before its name, in the header's ink, muted as its other secondary marks.
     if (kindIcon != nullptr && ! kindIconArea.isEmpty())
     {
-        if (const auto ink = getInkFor (background).withAlpha (kindIconAlpha); ink != kindIconColour)
+        if (const auto ink = getInkFor (background).withAlpha (TrackTint::markInk); ink != kindIconColour)
         {
             kindIcon->replaceColour (kindIconColour, ink);
             kindIconColour = ink;

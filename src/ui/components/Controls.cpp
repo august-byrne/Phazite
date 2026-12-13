@@ -12,6 +12,7 @@
 #include "model/mixer/MixerModel.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/Popups.h"
 
 #include <PhaziteText/ui-components.h>
@@ -1428,13 +1429,14 @@ void LevelMeter::paint (juce::Graphics& g)
     const auto& p = getPalette (*this);
     auto area = getLocalBounds().toFloat();
 
-    g.setColour (p.background);
-    g.fillRoundedRectangle (area, cornerRadius);
-
-    // In the control border, as a field is: in the light theme its trough is all but the surface's white, and a silent meter
-    // showed nothing (the top bar's master meter).
-    g.setColour (p.controlBorder);
-    g.drawRoundedRectangle (area.reduced (0.5f), cornerRadius, 1.0f);
+    // A field's well (ui/theme/Materials.h), in the control border, as a field is: in the light theme its trough is all but
+    // the surface's white, and a silent meter showed nothing (the top bar's master meter).
+    drawField (g, getLook (*this), p,
+               { .kind = FieldKind::meter,
+                 .shape = MaterialShape::rounded (area, cornerRadius),
+                 .bounds = area,
+                 .fill = p.background,
+                 .edge = p.controlBorder });
 
     const bool vertical = getHeight() > getWidth();
     area.reduce (1.0f, 1.0f);
@@ -1572,8 +1574,10 @@ void ValueMeter::paint (juce::Graphics& g)
 {
     const auto& p = getPalette (*this);
     const auto area = getLocalBounds().toFloat();
-    g.setColour (p.background);
-    g.fillRoundedRectangle (area, cornerRadius);
+    // A field's well (ui/theme/Materials.h), without an edge.
+    drawFieldBody (
+        g, getLook (*this), p,
+        { .kind = FieldKind::meter, .shape = MaterialShape::rounded (area, cornerRadius), .bounds = area, .fill = p.background });
 
     const auto proportion = (value - lowest) / (highest - lowest);
     const auto length = area.getHeight() * proportion;

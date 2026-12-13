@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ProgressPanel.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-components.h>
@@ -27,6 +28,7 @@ ProgressPanel::ProgressPanel (std::unique_ptr<ProgressItem> toShow)
                    juce::dontSendNotification);
     title.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
     progressBar.setTitle (words::progressPanel::titles::progress);
+    setButtonIntent (cancelButton, ButtonIntent::act);
     cancelButton.setTooltip (words::progressPanel::tooltips::stopsItLeavingThe);
     cancelButton.onClick = [this] { cancel(); };
 
@@ -37,6 +39,7 @@ ProgressPanel::ProgressPanel (std::unique_ptr<ProgressItem> toShow)
     // dropping the command); and Escape is Cancel.
     if (const auto name = item != nullptr ? item->getGoOnName() : juce::String(); name.isNotEmpty())
     {
+        setButtonIntent (goOnButton, ButtonIntent::act);
         goOnButton.setButtonText (name);
         goOnButton.setTooltip (words::progressPanel::tooltips::goesOnWithThe);
         goOnButton.onClick = [this] { goOn(); };

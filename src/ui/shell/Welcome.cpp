@@ -6,6 +6,7 @@
 #include "ui/components/Controls.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/Keymap.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-components.h>
@@ -75,6 +76,7 @@ ComingFromPage::ComingFromPage (const juce::String& keymapName, std::function<vo
     for (const auto& choice : comingFromChoices)
     {
         auto* button = choices.add (new juce::ToggleButton (choice.name));
+        setButtonIntent (*button, ButtonIntent::pick);
         button->setRadioGroupId (comingFromGroup);
         button->setToggleState (keymapName != Keymap::defaultName && juce::String (choice.keymap) == keymapName,
                                 juce::dontSendNotification);
@@ -151,6 +153,7 @@ SoundPage::SoundPage (juce::AudioDeviceManager& manager, std::function<bool()> i
     for (auto* label : { &about, &help, &warning })
         label->setJustificationType (juce::Justification::topLeft);
 
+    setButtonIntent (testButton, ButtonIntent::act);
     testButton.setTooltip (words::welcome::tooltips::playsABeepThrough);
     testButton.onClick = [this] { deviceManager.playTestSound(); };
 
@@ -245,6 +248,7 @@ SoundPackPage::SoundPackPage (SoundPacks& packs)
         addAndMakeVisible (row);
     }
 
+    setButtonIntent (more, ButtonIntent::open);
     more.setButtonText (said::moreSoundPacks);
     more.setTitle (said::moreSoundPacks);
     more.setTooltip (said::moreSoundPacksTip);
@@ -302,6 +306,7 @@ StartPage::StartPage (std::function<void (const juce::String&)> runCommand)
                                    const juce::String& commandID)
     {
         auto* button = buttons.add (new juce::TextButton (name));
+        setButtonIntent (*button, ButtonIntent::act); // an example song or a lesson, opened
         button->setTooltip (tooltip);
         button->onClick = [this, commandID]
         {
@@ -413,8 +418,11 @@ WelcomePanel::WelcomePanel (SoundPacks& packs, juce::AudioDeviceManager& deviceM
                        : juce::String (words::welcome::labels::threeThingsToSetAlone),
                    juce::dontSendNotification);
 
+    setButtonIntent (closeButton, ButtonIntent::act);
     closeButton.onClick = [this] { close(); };
+    setButtonIntent (backButton, ButtonIntent::act);
     backButton.onClick = [this] { showPage ((Page) juce::jmax (0, (int) page - 1)); };
+    setButtonIntent (nextButton, ButtonIntent::act);
     nextButton.onClick = [this] { showPage ((Page) juce::jmin (numPages - 1, (int) page + 1)); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &heading, &intro, &stepLabel, &backButton, &closeButton, &nextButton })

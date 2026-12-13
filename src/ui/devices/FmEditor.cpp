@@ -6,7 +6,9 @@
 #include "devices/fm/FmSynth.h"
 #include "model/base/Utf8.h"
 #include "text/Text.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/Popups.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -356,18 +358,18 @@ namespace
     class ParameterStrip : public ValueSlider
     {
     public:
-        enum class Look
+        enum class StripStyle
         {
             field,
             amount,
             bend
         };
 
-        ParameterStrip (const DeviceHandle& device, devices::DeviceParameter parameter, const juce::String& shownName, Look shownAs)
+        ParameterStrip (const DeviceHandle& device, devices::DeviceParameter parameter, const juce::String& shownName, StripStyle shownAs)
             : ValueSlider (RotaryHorizontalVerticalDrag, getParameterName (parameter),
                            FmSynth::info.parameters[(size_t) parameter.getIndex()].defaultValue),
               caption (shownName),
-              look (shownAs)
+              style (shownAs)
         {
             const auto& info = FmSynth::info.parameters[(size_t) parameter.getIndex()];
             setTextBoxStyle (NoTextBox, false, 0, 0);
@@ -394,7 +396,7 @@ namespace
             g.setColour (p.surface);
             g.fillRoundedRectangle (box, cornerRadius);
 
-            if (look == Look::amount)
+            if (style == StripStyle::amount)
             {
                 const auto at = (float) valueToProportionOfLength (getValue());
                 const auto from = bipolar ? (float) valueToProportionOfLength (0.0) : 0.0f;
@@ -406,7 +408,7 @@ namespace
                 g.setColour ((fillColour != nullptr ? fillColour() : getDeviceTint (*this)).withMultipliedAlpha (0.45f * shown));
                 g.fillRect (box.withX (box.getX() + left * box.getWidth()).withWidth (std::max (1.0f, (right - left) * box.getWidth())));
             }
-            else if (look == Look::bend)
+            else if (style == StripStyle::bend)
             {
                 // The stage across the strip, bent as it plays.
                 const auto area = box.reduced (6.0f, 4.0f);
@@ -433,7 +435,7 @@ namespace
             g.setColour (hasKeyboardFocus (false) ? p.focus : under ? p.textMuted : p.controlBorder);
             g.drawRoundedRectangle (box, cornerRadius, 1.0f);
 
-            if (look == Look::bend)
+            if (style == StripStyle::bend)
                 return;
 
             const auto text = box.reduced (5.0f, 0.0f);
@@ -464,7 +466,7 @@ namespace
 
     private:
         const juce::String caption;
-        const Look look;
+        const StripStyle style;
         bool bipolar = false;
         ParameterAttachment attachment { *this };
     };
@@ -516,7 +518,7 @@ namespace
                 buttons[i]->setToggleState (i == played, juce::dontSendNotification);
         }
 
-        void paint (juce::Graphics& g) override { paintChoiceFrame (g, getPalette (*this), getChoiceFrame (*this).toFloat()); }
+        void paint (juce::Graphics& g) override { paintChoiceFrame (g, *this, getChoiceFrame (*this).toFloat()); }
 
         void resized() override
         {
@@ -536,6 +538,7 @@ namespace
                 : juce::Button ({}),
                   shape ((FmSynth::Wave) shownWave)
             {
+                setButtonIntent (*this, ButtonIntent::pick);
             }
 
             void paintButton (juce::Graphics& g, bool over, bool down) override
@@ -545,7 +548,7 @@ namespace
                 const auto box = getLocalBounds().toFloat();
                 const auto on = getToggleState();
                 const ChoiceChip chip { p.selected, getDeviceTint (*this), p.textBright };
-                paintChoiceOption (g, p, box, chip, on, over, down, isDrawnFocused (*this));
+                paintChoiceOption (g, *this, box, chip, on, over, down, isDrawnFocused (*this));
 
                 const auto area = box.reduced (ChoiceTint::chipInset).reduced (4.0f, 5.0f);
                 juce::Path line;
@@ -568,7 +571,9 @@ namespace
                         line.lineTo (at);
                 }
 
-                g.setColour (on ? chip.ink : over ? p.text : p.textMuted);
+                const auto ink =
+                    getLitInk (getLook (*this), p, { .kind = LitKind::chosen, .intent = getButtonIntent (*this), .ink = chip.ink });
+                g.setColour (on ? ink : over ? p.text : p.textMuted);
                 g.strokePath (line, juce::PathStrokeType (1.25f));
             }
 
@@ -613,6 +618,7 @@ public:
           editor (e),
           group (tabGroup)
     {
+        setButtonRole (*this, ButtonRole::tab); // it shows a group's controls
         setTitle (name);
         setTooltip (tooltip);
         setRadioGroupId (0x464d0001);
@@ -860,6 +866,7 @@ private:
             : juce::Button (forward ? words::fmEditor::texts::nextAlgorithm : words::fmEditor::texts::previousAlgorithm),
               right (forward)
         {
+            setButtonIntent (*this, ButtonIntent::act);
             setTitle (getName());
             setTooltip (forward ? words::fmEditor::tooltips::playsTheNextAlgorithm : words::fmEditor::tooltips::playsTheAlgorithmBefore);
         }
@@ -1027,9 +1034,10 @@ public:
           phaseMode (getParameterOf (e.getDevice(), FmSynth::phase))
     {
         const auto& handle = e.getDevice();
-        const auto make = [this, &handle, &e] (Field field, const juce::String& caption, ParameterStrip::Look look) -> ParameterStrip&
+        const auto make = [this, &handle, &e] (Field field, const juce::String& caption,
+                                               ParameterStrip::StripStyle style) -> ParameterStrip&
         {
-            auto& strip = e.keep (std::make_unique<ParameterStrip> (handle, FmSynth::getParameterIndex (op, field), caption, look));
+            auto& strip = e.keep (std::make_unique<ParameterStrip> (handle, FmSynth::getParameterIndex (op, field), caption, style));
             e.addControl (FmSynth::getParameterIndex (op, field), strip);
             strips.push_back (&strip);
             return strip;
@@ -1057,11 +1065,11 @@ public:
                              getParameterOf (handle, FmSynth::getParameterIndex (op, Field::releaseCurve)));
         content.addAndMakeVisible (*envelope);
 
-        level = &make (Field::level, words::fmEditor::texts::level, ParameterStrip::Look::amount);
+        level = &make (Field::level, words::fmEditor::texts::level, ParameterStrip::StripStyle::amount);
         level->fillColour = [this] { return getRoleColour (*level, FmSynth::isCarrier (std::max (0, shownAlgorithm), op)); };
-        ratio = &make (Field::ratio, words::fmEditor::texts::ratio, ParameterStrip::Look::field);
-        fine = &make (Field::fine, {}, ParameterStrip::Look::field);
-        frequency = &make (Field::frequency, words::fmEditor::texts::hz, ParameterStrip::Look::field);
+        ratio = &make (Field::ratio, words::fmEditor::texts::ratio, ParameterStrip::StripStyle::field);
+        fine = &make (Field::fine, {}, ParameterStrip::StripStyle::field);
+        frequency = &make (Field::frequency, words::fmEditor::texts::hz, ParameterStrip::StripStyle::field);
         ratio->textFromValueFunction = [] (double value)
         { return juce::String (units::multiple (juce::String (value, juce::exactlyEqual (value, std::round (value)) ? 0 : 1))); };
         fine->textFromValueFunction = [] (double value)
@@ -1077,15 +1085,15 @@ public:
 
         // The groups: the envelope's times, sustain and bends; the wave, the feedback and where the wave starts; Fixed and
         // the detune; velocity and key scaling.
-        attack = &make (Field::attack, "A", ParameterStrip::Look::field);
-        decay = &make (Field::decay, "D", ParameterStrip::Look::field);
-        sustain = &make (Field::sustain, "S", ParameterStrip::Look::field);
-        release = &make (Field::release, "R", ParameterStrip::Look::field);
-        attackBend = &make (Field::attackCurve, {}, ParameterStrip::Look::bend);
-        decayBend = &make (Field::decayCurve, {}, ParameterStrip::Look::bend);
-        releaseBend = &make (Field::releaseCurve, {}, ParameterStrip::Look::bend);
+        attack = &make (Field::attack, "A", ParameterStrip::StripStyle::field);
+        decay = &make (Field::decay, "D", ParameterStrip::StripStyle::field);
+        sustain = &make (Field::sustain, "S", ParameterStrip::StripStyle::field);
+        release = &make (Field::release, "R", ParameterStrip::StripStyle::field);
+        attackBend = &make (Field::attackCurve, {}, ParameterStrip::StripStyle::bend);
+        decayBend = &make (Field::decayCurve, {}, ParameterStrip::StripStyle::bend);
+        releaseBend = &make (Field::releaseCurve, {}, ParameterStrip::StripStyle::bend);
         decayBend->rises = releaseBend->rises = false;
-        feedback = &make (Field::feedback, {}, ParameterStrip::Look::amount);
+        feedback = &make (Field::feedback, {}, ParameterStrip::StripStyle::amount);
         feedback->textFromValueFunction = [] (double value)
         {
             const auto percent = juce::roundToInt (std::abs (value) * 100.0);
@@ -1094,10 +1102,10 @@ public:
                    : value < -0.005 ? juce::String (said::square (units::percent (percent)))
                                     : juce::String (said::none);
         };
-        startPhase = &make (Field::startPhase, words::fmEditor::texts::phase, ParameterStrip::Look::field);
-        detune = &make (Field::detune, words::fmEditor::texts::detune, ParameterStrip::Look::field);
-        velocity = &make (Field::velocity, words::fmEditor::texts::velocity, ParameterStrip::Look::amount);
-        keyScale = &make (Field::keyScale, words::fmEditor::texts::key, ParameterStrip::Look::amount);
+        startPhase = &make (Field::startPhase, words::fmEditor::texts::phase, ParameterStrip::StripStyle::field);
+        detune = &make (Field::detune, words::fmEditor::texts::detune, ParameterStrip::StripStyle::field);
+        velocity = &make (Field::velocity, words::fmEditor::texts::velocity, ParameterStrip::StripStyle::amount);
+        keyScale = &make (Field::keyScale, words::fmEditor::texts::key, ParameterStrip::StripStyle::amount);
 
         wave = &e.keep (std::make_unique<WaveChoice> (handle, op));
         e.addControl (FmSynth::getParameterIndex (op, Field::wave), *wave);

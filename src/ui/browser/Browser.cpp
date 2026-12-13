@@ -10,6 +10,7 @@
 #include "ui/components/ValueText.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/input/PresetPick.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/model-commands.h>
@@ -939,8 +940,10 @@ struct Browser::SwapStrip : public juce::Component
         : browser (b)
     {
         setTitle (words::browser::titles::swap);
+        setButtonIntent (keepButton, ButtonIntent::act);
         keepButton.setTooltip (words::browser::tooltips::keepsWhatIsIn);
         keepButton.onClick = [this] { browser.keepSwap(); };
+        setButtonIntent (putBackButton, ButtonIntent::act);
         putBackButton.setTooltip (words::browser::tooltips::putsBackWhatWas);
         putBackButton.onClick = [this] { browser.putBackSwap(); };
         addAndMakeVisible (keepButton);
@@ -1074,6 +1077,7 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
     // JUCE workaround W20 (docs/juce-workarounds.md).
     tree->getViewport()->setWantsKeyboardFocus (false);
 
+    setButtonIntent (previewButton, ButtonIntent::toggle);
     previewButton.setClickingTogglesState (true);
     previewButton.setToggleState (isPreviewOn(), juce::dontSendNotification);
     previewButton.setTooltip (words::browser::tooltips::playsEachSoundAs);

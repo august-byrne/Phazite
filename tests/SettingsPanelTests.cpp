@@ -471,8 +471,9 @@ TEST_CASE ("A preference switched in a menu shows in its row at once, as the men
         CHECK (button->getToggleState() == ticked());
     }
 
-    // The main window's own (a theme, Hover Help, the startup sound, the update check) aren't registered here: no rows for them.
-    CHECK (s.panel.findRow ("Theme") == nullptr);
+    // The main window's own (the look and the mode, Hover Help, the startup sound, the update check) aren't registered here: no rows for them.
+    CHECK (s.panel.findRow ("Look") == nullptr);
+    CHECK (s.panel.findRow ("Mode") == nullptr);
     CHECK (s.panel.findRow ("Startup Sound") == nullptr);
 }
 

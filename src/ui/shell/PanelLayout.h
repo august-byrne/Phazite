@@ -13,11 +13,13 @@
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
+#include "ui/theme/Materials.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
 #include <optional>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -227,8 +229,8 @@ private:
 
 //==============================================================================
 // The panels as VS Code's Modern UI shows its parts, each a card (Shell::cardGap apart on the window's frame): over the panels,
-// it rounds off their corners in the frame's colour and outlines each in the border colour. It takes no clicks, and paints
-// only where something under it repaints, from paths made as the layout changes.
+// it rounds off their corners in the frame's colour and outlines each in the border colour: each card's rim, a plate
+// (ui/theme/Materials.h). It takes no clicks, and paints only the cards where something under it repaints.
 class PanelCards : public juce::Component
 {
 public:
@@ -243,6 +245,6 @@ public:
 
 private:
     juce::Array<juce::Rectangle<int>> cards;
-    juce::Path corners, edges; // every card's, the corners filled in the frame's colour and the edges in the border's
+    std::vector<PlatePaths> paths; // a card's rim's, made again only when it moves or the look changes
 };
 } // namespace phazite::ui

@@ -7,6 +7,7 @@
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/notes/NoteValues.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -86,6 +87,7 @@ public:
         : juce::Button (words::drumSamplerEditor::texts::pad),
           editor (e)
     {
+        setButtonIntent (*this, ButtonIntent::pick); // it selects its pad (and plays it)
         setTooltip (words::drumSamplerEditor::tooltips::playsThePadAs);
         setWantsKeyboardFocus (true);
     }
@@ -877,10 +879,12 @@ public:
         setThemeColour (name, juce::Label::textColourId, &Palette::text);
         addAndMakeVisible (name);
 
+        setButtonIntent (reverseButton, ButtonIntent::toggle);
         reverseButton.setClickingTogglesState (true);
         reverseButton.setTooltip (words::drumSamplerEditor::tooltips::playsThePadsSound);
         addAndMakeVisible (reverseButton);
 
+        setButtonIntent (resetButton, ButtonIntent::act);
         resetButton.setTooltip (words::drumSamplerEditor::tooltips::putsTheKitsOwn);
         resetButton.onClick = [this]
         {
@@ -889,6 +893,7 @@ public:
         };
         addAndMakeVisible (resetButton);
 
+        setButtonIntent (swapButton, ButtonIntent::open);
         swapButton.setClickingTogglesState (false);
         swapButton.onClick = [this]
         {
@@ -981,6 +986,7 @@ public:
           layer (index)
     {
         setTitle (words::drumSamplerEditor::layers::title (layer + 1));
+        setButtonIntent (clearButton, ButtonIntent::act);
         clearButton.setQuiet (true);
         clearButton.setTooltip (words::drumSamplerEditor::tooltips::takesThisSoundOff);
         clearButton.onClick = [this]
@@ -1138,6 +1144,7 @@ public:
           level (levelControl)
     {
         addAndMakeVisible (level);
+        setButtonIntent (ownTrack, ButtonIntent::act);
         ownTrack.setClickingTogglesState (false);
         ownTrack.onClick = [this]
         {

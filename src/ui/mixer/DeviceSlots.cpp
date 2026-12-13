@@ -8,6 +8,7 @@
 #include "ui/components/PowerSwitch.h"
 #include "ui/devices/DeviceMenus.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
@@ -255,6 +256,7 @@ DeviceSlots::DeviceSlots (Kind k, ProjectContext& projectContext, CommandBridge&
       commands (bridge)
 {
     setTitle (kind == Kind::instrument ? words::deviceSlots::instrument : words::deviceSlots::effects);
+    setButtonIntent (addButton, ButtonIntent::add);
     addButton.onClick = [this] { showAddMenu(); };
     addAndMakeVisible (addButton);
     updateAddButton();

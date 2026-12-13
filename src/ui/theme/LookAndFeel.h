@@ -63,10 +63,11 @@ ChoiceChip getChoiceChip (const Palette&);
 // their one frame, round all of them (a hairline in the control border, corners of itemCornerRadius), and each option paints
 // itself in its area: on a chip inset ChoiceTint::chipInset from it while it is the one in effect, else the hover wash on the
 // chip's place under the pointer (the selection's while pressed); the focus colour on the chip's outline while it has the
-// keyboard focus. Half as opaque while disabled.
-void paintChoiceFrame (juce::Graphics&, const Palette&, juce::Rectangle<float> frame, float alpha = 1.0f);
-void paintChoiceOption (juce::Graphics&, const Palette&, juce::Rectangle<float> area, const ChoiceChip&, bool chosen, bool isMouseOver,
-                        bool isMouseDown, bool focused, float alpha = 1.0f);
+// keyboard focus. Half as opaque while disabled. Each in the look of the component that paints it: the frame a field of the
+// group kind, the chip a key (ui/theme/Materials.h).
+void paintChoiceFrame (juce::Graphics&, const juce::Component& group, juce::Rectangle<float> frame, float alpha = 1.0f);
+void paintChoiceOption (juce::Graphics&, const juce::Component& option, juce::Rectangle<float> area, const ChoiceChip&, bool chosen,
+                        bool isMouseOver, bool isMouseDown, bool focused, float alpha = 1.0f);
 
 // The smallest rectangle round a choice's options that show: where its group paints its frame.
 juce::Rectangle<int> getChoiceFrame (const juce::Component& group);
@@ -107,14 +108,11 @@ KnobLanes getKnobLanes (juce::Rectangle<float> bounds, bool canShowOwnModulation
 void setOwnModulationLane (juce::Component& knob, bool);
 bool hasOwnModulationLane (const juce::Component& knob);
 
-// Colours Phazite's look takes from a control where they are set on it (setThemeColour()), beyond JUCE's own IDs: a tick box's
-// fill and edge (with an edge set, it doesn't brighten under the pointer, as VS Code's settings' tick boxes don't), and a
-// number field's edge (ui::NumberField, whose fill is juce::Slider::textBoxBackgroundColourId). The settings' controls take
-// the settings' colours so (ui/shell/SettingsPanel.h).
+// A colour Phazite's look takes from a control where it is set on it (setThemeColour()), beyond JUCE's own IDs: a number field's
+// edge (ui::NumberField, whose fill is juce::Slider::textBoxBackgroundColourId). The settings' controls take the settings'
+// colours so (ui/shell/SettingsPanel.h). Every tick box and radio has the settings' fill and edge (drawTickBox()).
 enum ColourIds
 {
-    tickBoxFillColourId = 0x7fa50001,
-    tickBoxEdgeColourId = 0x7fa50002,
     numberFieldEdgeColourId = 0x7fa50003
 };
 

@@ -3,6 +3,7 @@
 // written whole or not at all (src/model/project/Export.h), and the window that does it (src/ui/shell/ExportPanel.h). And
 // its stems (step 2.11): a file for each channel that reaches the master, lined up, into a folder written whole or not
 // at all.
+#include "ButtonIntentWalk.h"
 #include "TestClips.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
@@ -950,6 +951,7 @@ struct ExportWindow
 TEST_CASE ("The export window exports with the choices it shows, and keeps them")
 {
     ExportWindow w;
+    phazite::test::checkButtonIntents (w.panel, "the export window");
     phazite::test::checkChildrenApart (w.panel);
     CHECK (w.panel.getFile() == w.file);
     CHECK_FALSE (w.panel.getShowButton().isVisible());

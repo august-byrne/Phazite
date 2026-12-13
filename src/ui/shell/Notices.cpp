@@ -3,6 +3,7 @@
 #include "model/midi/MidiLinkModel.h"
 #include "model/versions/VersionsModel.h"
 #include "ui/components/Controls.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -61,6 +62,7 @@ public:
         // were (the editor's, for Space to play).
         if (notice.actionName.isNotEmpty())
         {
+            setButtonIntent (actionButton, ButtonIntent::act);
             actionButton.setButtonText (notice.actionName);
             setPrimary (actionButton, true);
             actionButton.onClick = [this]
@@ -73,6 +75,7 @@ public:
             addAndMakeVisible (actionButton);
         }
 
+        setButtonIntent (closeButton, ButtonIntent::act);
         closeButton.setTooltip (words::notices::tooltips::closesTheNotice);
         closeButton.onClick = [this]
         {

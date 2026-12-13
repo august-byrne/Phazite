@@ -2,6 +2,7 @@
 // Clean Up Unused Audio... (model/project/UnusedAudio.h and its window, ui/shell/CleanUpPanel.h): the audio files in a
 // project's Audio and Generated folders that neither its song, nor a version, nor a branch's song as it was left plays, and
 // those ticked deleted.
+#include "ButtonIntentWalk.h"
 #include "HeldFile.h"
 #include "TestClips.h"
 #include "TestSong.h"
@@ -696,6 +697,7 @@ TEST_CASE ("Clean Up reads nothing of the versions on the message thread, howeve
 
     phazite::ui::CleanUpPanel panel (s.context, phazite::Removal::outright);
     TestWindow window (panel, phazite::ui::CleanUpPanel::width, phazite::ui::CleanUpPanel::height);
+    phazite::test::checkButtonIntents (panel, "the Clean Up window");
     REQUIRE (dispatchMessagesUntil ([&panel] { return ! panel.isLooking(); }));
     REQUIRE (panel.getNumFiles() == 1);
     Mouse buttons (panel);

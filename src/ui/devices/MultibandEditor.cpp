@@ -412,6 +412,7 @@ public:
         setTitle (words::multibandEditor::titles::monitor);
         addAndMakeVisible (*editor.analysis);
 
+        setButtonIntent (tracesButton, ButtonIntent::toggle);
         tracesButton.setTooltip (words::multibandEditor::tooltips::whichTracesMonitorShows);
         tracesButton.onClick = [this]
         { editor.getTracesMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&tracesButton)); };
@@ -904,6 +905,7 @@ public:
             addAndMakeVisible (*picker);
         }
 
+        setButtonIntent (listen, ButtonIntent::toggle);
         listen.setTitle (words::multibandEditor::titles::listen);
         listen.setTooltip (words::multibandEditor::tooltips::playsTheSidechainAs);
         listen.setClickingTogglesState (true);
@@ -1031,6 +1033,7 @@ public:
         sidechainTab.onClick = [this] { showSidechain (true); };
         addChildComponent (sidechainTab);
 
+        setButtonIntent (monitorButton, ButtonIntent::toggle);
         monitorButton.setClickingTogglesState (true);
         monitorButton.setTooltip (words::multibandEditor::tooltips::monitorShowsTheBands);
         monitorButton.onClick = [this] { showMonitor (monitorButton.getToggleState()); };

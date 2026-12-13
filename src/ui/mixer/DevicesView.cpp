@@ -19,8 +19,10 @@
 #include "ui/devices/SidechainMenus.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-mixer.h>
 
@@ -99,6 +101,7 @@ namespace
               context (c),
               id (d)
         {
+            setButtonIntent (*this, ButtonIntent::open);
             setClickingTogglesState (false);
             showOpening (false);
             onClick = [this]
@@ -167,6 +170,7 @@ namespace
                 {
                     const auto title = control.getName();
                     auto* each = switches.add (new Switch (getParameter (context, control.getRef())));
+                    setButtonIntent (each->button, ButtonIntent::toggle);
                     each->button.setTitle (title);
                     each->button.setTooltip (title);
                     each->attachment.setParameter (std::move (control));
@@ -410,6 +414,7 @@ namespace
         Crumb()
             : juce::Button ({})
         {
+            setButtonIntent (*this, ButtonIntent::pick); // it shows its level of the container
             setMouseCursor (juce::MouseCursor::PointingHandCursor);
         }
 
@@ -518,6 +523,7 @@ struct DevicesView::Slot : public juce::Component,
         if (! device.isContainer)
         {
             presetsButton = std::make_unique<juce::TextButton> (words::devicesView::texts::presets);
+            setButtonIntent (*presetsButton, ButtonIntent::open);
             presetsButton->setTitle (words::devicesView::titles::presets);
             presetsButton->setTooltip (words::devicesView::tooltips::phazitesPresetsForIt);
             presetsButton->onClick = [this]
@@ -535,6 +541,7 @@ struct DevicesView::Slot : public juce::Component,
         else if (device.popsOut)
         {
             windowButton = std::make_unique<IconButton> (words::devicesView::texts::openInAWindow, Icon::detach);
+            setButtonIntent (*windowButton, ButtonIntent::open);
             windowButton->setClickingTogglesState (false);
             windowButton->onClick = [this] { view.popOut (shown); };
         }
@@ -734,6 +741,7 @@ DevicesView::DeviceList::DeviceList (DevicesView& v, TrackID channelTrack)
       track (channelTrack)
 {
     setTitle (words::devicesView::titles::effects);
+    setButtonIntent (addButton, ButtonIntent::add);
     addButton.onClick = [this] { showEffectMenu (view.context, track, addButton); };
     addButton.setTitle (words::devicesView::titles::addEffect);
     addButton.setTooltip (words::shared::addEffectTip);
@@ -859,6 +867,7 @@ struct DevicesView::Column : public juce::Component
     {
         setTitle (words::devicesView::titles::devicesAndModulators);
 
+        setButtonIntent (instrumentButton, ButtonIntent::add);
         instrumentButton.onClick = [this]
         {
             if (view.channel.has_value())
@@ -1780,8 +1789,10 @@ bool DevicesView::windowsChanged() const
 
 void DevicesView::paint (juce::Graphics& g)
 {
+    // Its ground and its column, plates (ui/theme/Materials.h).
     const auto& p = getPalette (*this);
-    g.fillAll (p.surface);
+    const auto look = getLook (*this);
+    drawPlate (g, look, p, { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = p.surface });
 
     // The channel's color, along the column, as a track's header has it; and the line between the column and the rest.
     if (channel.has_value() && channel->isValid())
@@ -1791,8 +1802,10 @@ void DevicesView::paint (juce::Graphics& g)
             g.fillRect (0, 0, colourBarHeight, getHeight());
         }
 
-    g.setColour (p.border);
-    g.fillRect (columnWidth - 1, 0, 1, getHeight());
+    drawPlate (g, look, p,
+               { .kind = PlateKind::column,
+                 .area = juce::Rectangle<int> (colourBarHeight, 0, columnWidth - colourBarHeight, getHeight()).toFloat(),
+                 .divider = { columnWidth - 1, 0, 1, getHeight() } });
 }
 
 void DevicesView::dragOperationStarted (const juce::DragAndDropTarget::SourceDetails& details)

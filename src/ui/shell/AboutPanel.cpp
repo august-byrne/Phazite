@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AboutPanel.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -47,8 +48,10 @@ AboutPanel::AboutPanel (juce::File licencesFolder)
     for (auto* label : { &version, &copyright, &legal, &trademarks })
         label->setFont (juce::FontOptions (label == &legal ? TextSize::body : TextSize::small));
 
+    setButtonIntent (sourceButton, ButtonIntent::open);
     sourceButton.setTooltip (words::aboutPanel::sourceTip (getSourceCodeAddress()));
     sourceButton.onClick = [] { juce::URL (getSourceCodeAddress()).launchInDefaultBrowser(); };
+    setButtonIntent (copyButton, ButtonIntent::act);
     copyButton.setTooltip (words::aboutPanel::tooltips::copiesPhazitesVersion);
     copyButton.onClick = [] { juce::SystemClipboard::copyTextToClipboard (describeVersion()); };
 

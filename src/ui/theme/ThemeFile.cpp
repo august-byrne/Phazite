@@ -438,6 +438,14 @@ juce::String getThemeFileName (ThemeName theme)
             return "light.tokens.json";
         case ThemeName::highContrast:
             return "high-contrast.tokens.json";
+        case ThemeName::porcelainDark:
+            return "porcelain-dark.tokens.json";
+        case ThemeName::porcelainLight:
+            return "porcelain-light.tokens.json";
+        case ThemeName::slateDark:
+            return "slate-dark.tokens.json";
+        case ThemeName::slateLight:
+            return "slate-light.tokens.json";
         case ThemeName::dark:
         default:
             return "dark.tokens.json";

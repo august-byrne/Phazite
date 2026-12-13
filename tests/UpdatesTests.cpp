@@ -2,6 +2,7 @@
 // The update check (src/services/Updates.h) and its window (src/ui/shell/UpdatePanel.h): releases in a temporary folder, as
 // GitHub would serve them, read through local files' addresses as the sound pack's tests do. Nothing here reaches the
 // internet, and no installer runs: the tests' launch only says what would have started.
+#include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "services/Updates.h"
@@ -348,6 +349,7 @@ TEST_CASE ("The Updates window says what the check found and takes the next step
     auto installs = 0;
     phazite::ui::UpdatePanel panel (updates, [&installs] { ++installs; });
     phazite::test::TestWindow window (panel, phazite::ui::UpdatePanel::width, phazite::ui::UpdatePanel::height);
+    phazite::test::checkButtonIntents (panel, "the Updates window");
 
     CHECK (panel.getStatus().contains ("hasn't looked"));
     CHECK (panel.getActionButton().getButtonText() == "Check Now");

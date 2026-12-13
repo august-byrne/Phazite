@@ -14,6 +14,7 @@
 #include "text/Text.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -90,6 +91,7 @@ public:
 
         handles = getAllParameters (editor.getDevice(), Sampler::info);
         values = getDefaultValues (Sampler::info);
+        setButtonIntent (slicesToClip, ButtonIntent::act);
         slicesToClip.setButtonText (words::samplerEditor::buttons::slicesToClip);
         slicesToClip.setTooltip (words::samplerEditor::tooltips::writesTheSlicesAs);
         slicesToClip.onClick = [this] { editor.getDevice().writeSliceNotes(); };
@@ -765,12 +767,14 @@ public:
           reverse (r),
           controls (c)
     {
+        setButtonIntent (soundButton, ButtonIntent::open);
         soundButton.setTitle (words::samplerEditor::titles::soundChoice);
         soundButton.setTooltip (words::samplerEditor::tooltips::choosesTheSoundThe);
         soundButton.onClick = [this]
         { editor.getSoundMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&soundButton)); };
 
         // Its menu where it names one; else Choose at once.
+        setButtonIntent (instrumentButton, ButtonIntent::open);
         instrumentButton.setTitle (instrumentButtonTitle);
         instrumentButton.setTooltip (instrumentButtonTip);
         instrumentButton.onClick = [this]

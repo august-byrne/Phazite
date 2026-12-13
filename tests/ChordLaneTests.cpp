@@ -2,6 +2,7 @@
 // The chord lane in the playlist (src/ui/playlist/ChordLane.h), its header, the Chord Progressions window
 // (src/ui/shell/ProgressionsPanel.h), and the song's key in the inspector, driven as the user would: the mouse on the lane,
 // and the items of the menus it shows.
+#include "ButtonIntentWalk.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
@@ -198,6 +199,7 @@ TEST_CASE ("The Chord Progressions window: browse by mood and genre, play one, a
     {
         phazite::ui::ProgressionsPanel panel (context, *previewer);
         phazite::test::TestWindow window (panel, 640, 560);
+        phazite::test::checkButtonIntents (panel, "the progressions panel");
         CHECK (panel.getShown().size() == phazite::getBuiltInProgressions().size());
         CHECK (panel.getList().getNumRowsOnScreen() > 3);
 

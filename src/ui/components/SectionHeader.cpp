@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SectionHeader.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <utility>
@@ -46,6 +47,7 @@ SectionHeader::SectionHeader (const juce::String& name, Style shownAs)
       style (shownAs),
       hover (std::make_unique<Hover> (*this))
 {
+    setButtonIntent (*this, ButtonIntent::toggle); // it folds and unfolds its section
     setTitle (name);
     setClickingTogglesState (true);
     setToggleable (true);
@@ -77,6 +79,7 @@ void SectionHeader::set (const juce::String& newHeading, const juce::String& new
 void SectionHeader::addAction (Icon icon, const juce::String& name, std::function<void()> run)
 {
     auto action = std::make_unique<IconButton> (name, icon);
+    setButtonIntent (*action, ButtonIntent::act);
     action->setQuiet (true);
     action->setTooltip (name);
     action->onClick = std::move (run);

@@ -2,6 +2,7 @@
 // Phazite's notices (resources/licenses/notices.json, model/engine/AppInfo.h), as the build writes them next to the app
 // (cmake/PhaziteNotices.cmake: PHAZITE_NOTICES_DIR is that folder, the tests' build of it), and the About window that shows
 // them (ui/shell/AboutPanel.h).
+#include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/engine/AppInfo.h"
@@ -147,6 +148,7 @@ TEST_CASE ("The About window shows Phazite's version, copyright and license noti
 {
     phazite::ui::AboutPanel panel (getLicencesFolder());
     phazite::test::TestWindow window (panel, phazite::ui::AboutPanel::width, phazite::ui::AboutPanel::height);
+    phazite::test::checkButtonIntents (panel, "the About window");
 
     CHECK (panel.getVersionText() == "Version " + phazite::getVersionString());
     CHECK (panel.getLegalNotice().contains ("GNU Affero General Public License"));

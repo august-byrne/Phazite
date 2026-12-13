@@ -119,6 +119,11 @@ juce::Array<ComponentType*> findAll (juce::Component& root)
 // Checks that a component's visible children are inside it and don't overlap.
 void checkChildrenApart (juce::Component&);
 
+// How well a small mark (a switch's light out) reads where it sits: the most contrast (WCAG's ratio) of any pixel of its bounds
+// against the pixel at their left edge, the surface behind, its holder clear at rest. Painted at twice the size of `root`, which
+// holds it, where a 1 px ring covers whole pixels.
+double getMarkContrast (juce::Component& root, juce::Component& mark);
+
 // The controls showing in a component (whatever takes the keyboard, and every button, knob, list, text and label) that
 // aren't whole inside each component that holds them, up to that one, by their titles: a label without one by its words in
 // quotes, a list's own text not at all (the list counts), anything else without one as "(untitled)".

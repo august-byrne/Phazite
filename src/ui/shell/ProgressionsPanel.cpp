@@ -5,6 +5,7 @@
 #include "model/engine/Preview.h"
 #include "model/project/ProjectContext.h"
 #include "text/Text.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-shell.h>
@@ -93,9 +94,11 @@ ProgressionsPanel::ProgressionsPanel (ProjectContext& c, Previewer& p)
     list.setRowHeight (rowHeight);
     list.setMultipleSelectionEnabled (false);
 
+    setButtonIntent (playButton, ButtonIntent::toggle);
     playButton.setTooltip (words::progressionsPanel::tooltips::playsTheSelectedProgression);
     playButton.onClick = [this] { isPlaying() ? stop() : play(); };
 
+    setButtonIntent (applyButton, ButtonIntent::act);
     applyButton.setTooltip (words::progressionsPanel::tooltips::laysTheSelectedProgression);
     applyButton.onClick = [this] { apply(); };
 

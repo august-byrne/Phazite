@@ -76,9 +76,9 @@
         "settingsDropdownBorder": { "$value": { "colorSpace": "srgb", "components": [0.2353, 0.2353, 0.2353], "hex": "#3c3c3c" }, "$extensions": { "phazite": { "vscode": ["settings.dropdownBorder"] } },
             "$description": "The edge of a list to pick from in the settings (settings.dropdownBorder)" },
         "checkbox": { "$value": { "colorSpace": "srgb", "components": [0.1412, 0.1451, 0.149], "hex": "#242526" }, "$extensions": { "phazite": { "vscode": ["settings.checkboxBackground"] } },
-            "$description": "A tick box in the settings (settings.checkboxBackground)" },
+            "$description": "A tick box's and a radio's fill (settings.checkboxBackground)" },
         "checkboxBorder": { "$value": { "colorSpace": "srgb", "components": [0.4392, 0.4392, 0.4392], "hex": "#707070" }, "$extensions": { "phazite": { "vscode": ["settings.checkboxBorder"] } },
-            "$description": "The edge of a tick box in the settings (settings.checkboxBorder)" },
+            "$description": "The edge of a tick box and a radio (settings.checkboxBorder)" },
         "checkboxTick": { "$value": { "colorSpace": "srgb", "components": [0.549, 0.549, 0.549], "hex": "#8c8c8c" }, "$extensions": { "phazite": { "vscode": ["settings.checkboxForeground"] } },
             "$description": "The tick in a tick box in the settings (settings.checkboxForeground)" }
     },

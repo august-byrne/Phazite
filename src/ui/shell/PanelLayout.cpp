@@ -2,7 +2,9 @@
 #include "PanelLayout.h"
 #include "model/base/Json.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-shell.h>
 #include <cmath>
@@ -444,8 +446,11 @@ PanelButtons::PanelButtons (CommandBridge& bridge, Panel shownPanel)
       hideButton (words::panelLayout::texts::hide, Icon::close) // VS Code's X, which hides its panel
 {
     setTitle (words::panelLayout::titles::panelButtons);
+    setButtonIntent (maximizeButton, ButtonIntent::toggle);
     maximizeButton.onClick = [this] { commands.invoke (getPanelCommandID ("maximize", panel)); };
+    setButtonIntent (detachButton, ButtonIntent::act);
     detachButton.onClick = [this] { commands.invoke (getPanelCommandID ("detach", panel)); };
+    setButtonIntent (hideButton, ButtonIntent::act);
     hideButton.onClick = [this] { commands.invoke (getPanelCommandID ("toggle", panel)); };
 
     for (auto* button : getButtons())
@@ -585,35 +590,25 @@ void PanelCards::setCards (const juce::Array<juce::Rectangle<int>>& newCards)
         return;
 
     cards = newCards;
-    corners.clear();
-    edges.clear();
-
-    for (const auto& card : cards)
-    {
-        if (card.isEmpty())
-            continue;
-
-        // The corners: what lies between the card's rectangle and its rounded shape.
-        const auto area = card.toFloat();
-        corners.addRectangle (area);
-        corners.addRoundedRectangle (area, cardCornerRadius);
-
-        juce::Path edge;
-        edge.addRoundedRectangle (area.reduced (0.5f), cardCornerRadius);
-        juce::PathStrokeType (1.0f).createStrokedPath (edge, edge);
-        edges.addPath (edge);
-    }
-
-    corners.setUsingNonZeroWinding (false);
+    paths.resize ((size_t) cards.size()); // each card's paths made at its next paint, from its new place
     repaint();
 }
 
 void PanelCards::paint (juce::Graphics& g)
 {
+    // Each card's rim, a plate (ui/theme/Materials.h): its corners in the frame's colour, its edge in the border's; only the
+    // cards where something under them repaints, from the paths kept for each, which the playhead's and the meters' repaints
+    // under it don't make again.
     const auto& p = getPalette (*this);
-    g.setColour (p.surface);
-    g.fillPath (corners);
-    g.setColour (p.border);
-    g.fillPath (edges);
+    const auto look = getLook (*this);
+
+    for (int i = 0; i < cards.size(); ++i)
+        if (const auto& card = cards.getReference (i); ! card.isEmpty() && g.clipRegionIntersects (card))
+            drawPlate (g, look, p,
+                       { .kind = PlateKind::panelRim,
+                         .area = card.toFloat(),
+                         .fill = p.surface,
+                         .radius = cardCornerRadius,
+                         .paths = &paths[(size_t) i] });
 }
 } // namespace phazite::ui

@@ -10,6 +10,7 @@
 #include "ui/components/TrackSwitch.h"
 #include "ui/components/ValueText.h"
 #include "ui/devices/DeviceMenus.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
@@ -69,6 +70,7 @@ ChainSwitch::ChainSwitch (ProjectContext& projectContext)
     : juce::Button (words::containerEditor::muteAndSolo),
       context (projectContext)
 {
+    setButtonIntent (*this, ButtonIntent::toggle);
     setMouseClickGrabsKeyboardFocus (false);
 }
 
@@ -448,6 +450,7 @@ struct ContainerEditor::ChainCard : public juce::Component,
         name.addMouseListener (this, false);
         addAndMakeVisible (name);
 
+        setButtonIntent (menuButton, ButtonIntent::open);
         menuButton.setTooltip (words::containerEditor::card::menuTooltip);
         menuButton.onClick = [this] { showMenu (menuButton); };
         addAndMakeVisible (menuButton);
@@ -481,12 +484,14 @@ struct ContainerEditor::ChainCard : public juce::Component,
             }
 
             chooseButton = std::make_unique<juce::TextButton> (words::containerEditor::card::addInstrumentButton);
+            setButtonIntent (*chooseButton, ButtonIntent::add);
             chooseButton->setTitle (words::containerEditor::card::addInstrument);
             chooseButton->setTooltip (words::containerEditor::card::addInstrumentTooltip);
             chooseButton->onClick = [this] { showChainInstrumentMenu (context, chain, *chooseButton); };
             addChildComponent (*chooseButton);
         }
 
+        setButtonIntent (addEffectButton, ButtonIntent::add);
         addEffectButton.setTitle (words::containerEditor::card::addEffect);
         addEffectButton.setTooltip (words::containerEditor::card::addEffectTooltip);
         addEffectButton.onClick = [this] { showChainEffectMenu (context, chain, addEffectButton); };
@@ -791,6 +796,7 @@ ContainerEditor::ContainerEditor (ProjectContext& projectContext, CommandBridge&
     hint.setText (instrument ? words::containerEditor::instrumentHint : words::containerEditor::effectsHint, juce::dontSendNotification);
     addChildComponent (hint);
 
+    setButtonIntent (addButton, ButtonIntent::add);
     addButton.setTitle (words::containerEditor::addChain);
     addButton.setTooltip (instrument ? words::containerEditor::addInstrumentChainTooltip : words::containerEditor::addChainTooltip);
     addButton.onClick = [this] { addChain (context, container); };

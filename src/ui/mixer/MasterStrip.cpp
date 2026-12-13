@@ -4,6 +4,7 @@
 #include "model/presets/PresetModel.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/input/PresetPick.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-mixer.h>
@@ -39,6 +40,7 @@ MasterStrip::MasterStrip (CommandBridge& bridge, ProjectContext& projectContext)
     loudness.setTitle (words::masterStrip::loudness);
     loudness.setTooltip (words::masterStrip::loudnessTooltip);
 
+    setButtonIntent (resetButton, ButtonIntent::act);
     resetButton.setTooltip (words::masterStrip::resetTooltip);
     resetButton.onClick = [this] { resetLoudness (context); };
 

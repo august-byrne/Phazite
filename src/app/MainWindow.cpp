@@ -46,12 +46,15 @@ namespace
     using ui::interfaceScales;
     constexpr int firstRecentItemID = 100;
 
-    // Each theme by the word the settings keep it by (Settings::theme), and the word they keep while the theme follows the
-    // system's (MainWindow::followSystemTheme()).
-    constexpr std::pair<ui::ThemeName, const char*> themeWords[] { { ui::ThemeName::dark, "dark" },
-                                                                   { ui::ThemeName::light, "light" },
-                                                                   { ui::ThemeName::highContrast, "highContrast" } };
+    // Each mode by the word the settings keep it by (Settings::theme), and the word they keep while the mode follows the
+    // system's (MainWindow::followSystemTheme()); each look by its word (Settings::look).
+    constexpr std::pair<ui::ThemeMode, const char*> themeWords[] { { ui::ThemeMode::dark, "dark" },
+                                                                   { ui::ThemeMode::light, "light" },
+                                                                   { ui::ThemeMode::highContrast, "highContrast" } };
     constexpr const char* systemThemeName = "system";
+    constexpr std::pair<ui::Look, const char*> lookWords[] { { ui::Look::classic, "classic" },
+                                                             { ui::Look::porcelain, "porcelain" },
+                                                             { ui::Look::slate, "slate" } };
 
     constexpr bool areThemeWordsTaken()
     {
@@ -59,27 +62,33 @@ namespace
             if (! Settings::theme.allows (entry.second))
                 return false;
 
+        for (const auto& entry : lookWords)
+            if (! Settings::look.allows (entry.second))
+                return false;
+
         return Settings::theme.allows (systemThemeName);
     }
 
-    static_assert (areThemeWordsTaken(), "each theme's word is one Settings::theme takes");
+    static_assert (areThemeWordsTaken(), "each mode's and look's word is one Settings::theme or Settings::look takes");
 
-    juce::String toString (ui::ThemeName theme)
+    template <typename Value, size_t size>
+    juce::String toWord (const std::pair<Value, const char*> (&words)[size], Value value, const char* fallback)
     {
-        for (const auto& entry : themeWords)
-            if (entry.first == theme)
+        for (const auto& entry : words)
+            if (entry.first == value)
                 return entry.second;
 
-        return Settings::theme.defaultValue;
+        return fallback;
     }
 
-    ui::ThemeName themeFromString (const juce::String& name)
+    template <typename Value, size_t size>
+    Value fromWord (const std::pair<Value, const char*> (&words)[size], const juce::String& word)
     {
-        for (const auto& entry : themeWords)
-            if (name == entry.second)
+        for (const auto& entry : words)
+            if (word == entry.second)
                 return entry.first;
 
-        return ui::ThemeName::dark;
+        return words[0].first;
     }
 
     // The plug-ins scanning found, in the plug-in list's window (JUCE's), which keeps the folders it scans in Phazite's
@@ -191,10 +200,12 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     lookAndFeel.setTransparencyReduced (ui::isTransparencyReducedBySystem());
     lookAndFeel.setMotionReduced (ui::isMotionReducedBySystem());
 
+    look = fromWord (lookWords, services.settings.get (Settings::look));
+
     if (const auto theme = services.settings.get (Settings::theme); theme == systemThemeName)
         followSystemTheme();
     else
-        setTheme (themeFromString (theme));
+        setTheme (fromWord (themeWords, theme));
 
     juce::Desktop::getInstance().addDarkModeSettingListener (this);
     setHoverHelp (services.settings.get (Settings::hoverHelp));
@@ -656,30 +667,57 @@ void MainWindow::addCommands()
                         .isTicked = [this, name] { return commands.getKeymap().name == name; } });
     }
 
+    // The looks, before the modes, as the settings and the Manage menu show them: what the window is made of, then how light.
+    struct LookChoice
+    {
+        ui::Look value;
+        const char* id;
+        text::Text name;
+        text::Text description;
+    };
+
+    for (const auto& choice : { LookChoice { ui::Look::classic, "options.look.classic", words::commands::options::look::classic::name,
+                                             words::commands::options::look::classic::description },
+                                LookChoice { ui::Look::porcelain, "options.look.porcelain", words::commands::options::look::porcelain::name,
+                                             words::commands::options::look::porcelain::description },
+                                LookChoice { ui::Look::slate, "options.look.slate", words::commands::options::look::slate::name,
+                                             words::commands::options::look::slate::description } })
+    {
+        const auto chosen = choice.value;
+        registry.add ({ .id = choice.id,
+                        .name = choice.name,
+                        .category = categories::options,
+                        .description = choice.description,
+                        .synonyms = phazite::splitSynonyms (words::commands::options::look::synonyms),
+                        .perform = [this, chosen] { setLook (chosen); },
+                        .isEnabled = [this] { return canChooseLookNow(); },
+                        .isTicked = [this, chosen] { return isLookChosen (chosen); } });
+    }
+
     struct ThemeChoice
     {
-        ui::ThemeName theme;
+        ui::ThemeMode value;
         const char* id;
         text::Text name;
         text::Text description;
     };
 
     for (const auto& choice :
-         { ThemeChoice { ui::ThemeName::dark, "options.theme.dark", words::commands::options::theme::dark::name,
+         { ThemeChoice { ui::ThemeMode::dark, "options.theme.dark", words::commands::options::theme::dark::name,
                          words::commands::options::theme::dark::description },
-           ThemeChoice { ui::ThemeName::light, "options.theme.light", words::commands::options::theme::light::name,
+           ThemeChoice { ui::ThemeMode::light, "options.theme.light", words::commands::options::theme::light::name,
                          words::commands::options::theme::light::description },
-           ThemeChoice { ui::ThemeName::highContrast, "options.theme.highcontrast", words::commands::options::theme::highContrast::name,
+           ThemeChoice { ui::ThemeMode::highContrast, "options.theme.highcontrast", words::commands::options::theme::highContrast::name,
                          words::commands::options::theme::highContrast::description } })
     {
-        const auto theme = choice.theme;
+        const auto chosen = choice.value;
         registry.add ({ .id = choice.id,
                         .name = choice.name,
                         .category = categories::options,
                         .description = choice.description,
                         .synonyms = phazite::splitSynonyms (words::commands::options::theme::synonyms),
-                        .perform = [this, theme] { setTheme (theme); },
-                        .isTicked = [this, theme] { return ! followsSystemTheme && lookAndFeel.getTheme() == theme; } });
+                        .perform = [this, chosen] { setTheme (chosen); },
+                        .isTicked = [this, chosen] { return isModeChosen (chosen); } });
     }
 
     registry.add ({ .id = "options.theme.followsystem",
@@ -1147,18 +1185,45 @@ void MainWindow::changeListenerCallback (juce::ChangeBroadcaster* source)
     shell->refreshShortcutTexts();
 }
 
-void MainWindow::setTheme (ui::ThemeName theme)
+void MainWindow::setTheme (ui::ThemeMode newMode)
 {
     followsSystemTheme = false;
-    applyTheme (theme);
-    services.settings.set (Settings::theme, toString (theme));
+    mode = newMode;
+    applyTheme();
+    services.settings.set (Settings::theme, toWord (themeWords, mode, Settings::theme.defaultValue));
     menuItemsChanged();
+}
+
+void MainWindow::setLook (ui::Look newLook)
+{
+    look = newLook;
+    applyTheme();
+    services.settings.set (Settings::look, toWord (lookWords, look, Settings::look.defaultValue));
+    menuItemsChanged();
+}
+
+// A greyed control keeps its value, which comes back when what greys it goes: in high contrast the look chosen stays ticked,
+// greyed, as the settings' Look row shows it.
+bool MainWindow::isLookChosen (ui::Look chosen) const
+{
+    return look == chosen;
+}
+
+bool MainWindow::canChooseLookNow() const
+{
+    return ui::canChooseLook (mode);
+}
+
+bool MainWindow::isModeChosen (ui::ThemeMode chosen) const
+{
+    return ! followsSystemTheme && mode == chosen;
 }
 
 void MainWindow::followSystemTheme()
 {
     followsSystemTheme = true;
-    applyTheme (juce::Desktop::getInstance().isDarkModeActive() ? ui::ThemeName::dark : ui::ThemeName::light);
+    mode = juce::Desktop::getInstance().isDarkModeActive() ? ui::ThemeMode::dark : ui::ThemeMode::light;
+    applyTheme();
     services.settings.set (Settings::theme, juce::String (systemThemeName));
     menuItemsChanged();
 }
@@ -1166,13 +1231,16 @@ void MainWindow::followSystemTheme()
 void MainWindow::darkModeSettingChanged()
 {
     if (followsSystemTheme)
-        applyTheme (juce::Desktop::getInstance().isDarkModeActive() ? ui::ThemeName::dark : ui::ThemeName::light);
+    {
+        mode = juce::Desktop::getInstance().isDarkModeActive() ? ui::ThemeMode::dark : ui::ThemeMode::light;
+        applyTheme();
+    }
 }
 
-void MainWindow::applyTheme (ui::ThemeName theme)
+void MainWindow::applyTheme()
 {
     const auto oldSurface = lookAndFeel.getPalette().surface;
-    lookAndFeel.setTheme (theme);
+    lookAndFeel.setTheme (ui::getThemeFor (look, mode));
     const auto surface = lookAndFeel.getPalette().surface;
     setBackgroundColour (surface); // the window's frame, as the shell paints it
 

@@ -1089,6 +1089,10 @@ add_custom_command(OUTPUT "${_phazite_design_tokens_header}"
         resources/design/dark.tokens.json
         resources/design/high-contrast.tokens.json
         resources/design/light.tokens.json
+        resources/design/porcelain-dark.tokens.json
+        resources/design/porcelain-light.tokens.json
+        resources/design/slate-dark.tokens.json
+        resources/design/slate-light.tokens.json
         cmake/DesignTokens.cmake
     COMMENT "Making the design tokens' header from resources/design"
     VERBATIM)
@@ -1381,6 +1385,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/KeptText.h
     src/ui/theme/LookAndFeel.cpp
     src/ui/theme/LookAndFeel.h
+    src/ui/theme/Materials.cpp
+    src/ui/theme/Materials.h
     src/ui/theme/Popups.cpp
     src/ui/theme/Popups.h
     src/ui/theme/ThemeFile.cpp
@@ -1674,6 +1680,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/BrowserModelTests.cpp
         tests/BrowserTests.cpp
         tests/BrowserTreeStateTests.cpp
+        tests/ButtonIntentTests.cpp
+        tests/ButtonIntentWalk.h
         tests/CatalogueInstallTests.cpp
         tests/CatalogueOnlineTests.cpp
         tests/CataloguePackTests.cpp

@@ -8,9 +8,10 @@
 # base.tokens.json holds what no theme changes: each top-level group becomes a namespace of ui (TextSize, Shell...), each
 # token in it an inline constexpr of the C++ type its $extensions' phazite.cpp names (int, float or double; a colour is a
 # juce::uint32, 0xAARRGGBB), each top-level token one of ui itself; a group marked { "phazite": { "array": true } } becomes
-# an array, its tokens named 0, 1, 2... in order. dark.tokens.json, light.tokens.json and high-contrast.tokens.json hold
-# each theme's colours under the same names: palette (ui::Palette's fields), family (devices::DeviceFamily's) and change
-# (ui::ChangeKind's), written as tables of the three themes' values. An alias ("{Space.s}") takes the value of the token it
+# an array, its tokens named 0, 1, 2... in order. The theme files (dark, light, high-contrast, porcelain-dark, porcelain-light,
+# slate-dark and slate-light .tokens.json, in ui::ThemeName's order) hold each theme's colours under the same names: palette
+# (ui::Palette's fields), family (devices::DeviceFamily's) and change (ui::ChangeKind's), written as tables of the seven themes'
+# values. An alias ("{Space.s}") takes the value of the token it
 # names, in its file.
 #
 # It refuses, failing the build with the file, the token and why: a file that isn't JSON; a token without a type or of a
@@ -27,7 +28,7 @@ if(NOT DEFINED TOKENS_DIR OR NOT DEFINED OUTPUT)
     message(FATAL_ERROR "Run as: cmake -DTOKENS_DIR=<folder of the token files> -DOUTPUT=<header> -P DesignTokens.cmake")
 endif()
 
-set(_themeFiles dark light high-contrast)
+set(_themeFiles dark light high-contrast porcelain-dark porcelain-light slate-dark slate-light) # in ui::ThemeName's order
 set(_themeGroups palette family change)
 
 # --- Refusals ---
@@ -771,7 +772,7 @@ foreach(group IN LISTS _themeGroups)
         set(about "The changes' colours")
     endif()
 
-    string(APPEND header "\n// ${about} in each theme (dark, light, high contrast).\ninline constexpr ${type} ${table}[] = {\n")
+    string(APPEND header "\n// ${about} in each theme (ui::ThemeName's order: dark, light, high contrast, Porcelain's dark and light, Slate's).\ninline constexpr ${type} ${table}[] = {\n")
 
     foreach(path IN LISTS _tokens_dark)
         if(NOT path MATCHES "^${group}\\.(.+)$")
@@ -789,7 +790,14 @@ foreach(group IN LISTS _themeGroups)
         endif()
 
         _tokens_cpp_text("${_t_dark_${path}_description}" text)
-        string(APPEND header "    { \"${name}\", ${key}, { ${_t_dark_${path}_value}, ${_t_light_${path}_value}, ${_t_high-contrast_${path}_value} }, \"${text}\" },\n")
+        set(values "")
+
+        foreach(theme IN LISTS _themeFiles)
+            list(APPEND values "${_t_${theme}_${path}_value}")
+        endforeach()
+
+        list(JOIN values ", " values)
+        string(APPEND header "    { \"${name}\", ${key}, { ${values} }, \"${text}\" },\n")
     endforeach()
 
     string(APPEND header "};\n")

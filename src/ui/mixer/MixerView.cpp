@@ -2,6 +2,7 @@
 #include "MixerView.h"
 #include "model/mixer/MixerModel.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-input.h>
@@ -46,6 +47,7 @@ MixerView::MixerView (CommandBridge& bridge, ProjectContext& projectContext)
     verticalView.setScrollBarsShown (true, false);
     content.addAndMakeVisible (viewport);
     content.addAndMakeVisible (master);
+    setButtonIntent (addReturnButton, ButtonIntent::add);
     addReturnButton.onClick = [this] { commands.invoke ("track.addReturn"); };
     addReturnButton.setEnabled (false);
     stripHolder.addAndMakeVisible (addReturnButton);

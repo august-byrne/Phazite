@@ -761,7 +761,7 @@ TEST_CASE ("Each of the instrument part's states paints in each theme")
 
     const auto paintAll = [&screen]
     {
-        for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::highContrast })
+        for (const auto theme : phazite::ui::everyTheme)
         {
             dynamic_cast<phazite::ui::LookAndFeel&> (juce::LookAndFeel::getDefaultLookAndFeel()).setTheme (theme);
             phazite::ui::refreshTheme (*screen.window);

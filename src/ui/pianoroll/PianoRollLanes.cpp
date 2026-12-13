@@ -2,6 +2,7 @@
 // The piano roll's keys, velocity lane and transform bar.
 #include "DrumRows.h"
 #include "PianoRollParts.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <map>
@@ -571,8 +572,11 @@ PianoRoll::TransformBar::TransformBar (PianoRoll& r)
         slider->onDragCancelled = [this] { controlsChanged(); }; // Escape: the preview with the value from before the drag
     }
 
+    setButtonIntent (option, ButtonIntent::toggle);
     option.onClick = [this] { controlsChanged(); };
+    setButtonIntent (applyButton, ButtonIntent::act);
     applyButton.onClick = [this] { roll.applyTransform(); };
+    setButtonIntent (cancelButton, ButtonIntent::act);
     cancelButton.onClick = [this] { roll.closeTransform(); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &title, &info, &first, &second, &option, &applyButton, &cancelButton })

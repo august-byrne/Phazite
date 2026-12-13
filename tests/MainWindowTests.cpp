@@ -60,6 +60,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <array>
+#include <tuple>
 #include <vector>
 
 namespace
@@ -488,6 +489,87 @@ TEST_CASE ("The welcome window's More sound packs... closes it and shows the cat
     CHECK (page->getShown() == phazite::ui::CataloguePage::Show::soundPacks);
 }
 
+TEST_CASE ("The look commands choose what the window is made of in each mode, each ticked alone, kept in the settings, and "
+           "greyed with the look kept still ticked while the mode is high contrast")
+{
+    using phazite::ui::ThemeName;
+    MainScreen screen;
+    const auto ticked = [&screen] (const char* id) { return screen.registry.find (id)->isTicked(); };
+    const auto enabled = [&screen] (const char* id) { return phazite::CommandRegistry::isEnabled (*screen.registry.find (id)); };
+    const char* const looks[] { "options.look.classic", "options.look.porcelain", "options.look.slate" };
+    const auto checkTicked = [&] (const char* id)
+    {
+        for (const auto* other : looks)
+            CHECK (ticked (other) == (juce::String (other) == id));
+    };
+
+    REQUIRE (screen.registry.invoke ("options.theme.dark"));
+    CHECK (screen.services.settings.get (phazite::Settings::look) == "classic");
+    CHECK (screen.lookAndFeel.getTheme() == ThemeName::dark);
+    checkTicked ("options.look.classic");
+
+    // Each look in the dark mode, then the light: the theme the two make, the window re-themed at once.
+    const std::tuple<const char*, const char*, ThemeName, ThemeName> each[] {
+        { "options.look.porcelain", "porcelain", ThemeName::porcelainDark, ThemeName::porcelainLight },
+        { "options.look.slate", "slate", ThemeName::slateDark, ThemeName::slateLight },
+        { "options.look.classic", "classic", ThemeName::dark, ThemeName::light },
+    };
+
+    for (const auto& [id, word, dark, light] : each)
+    {
+        INFO ("command " << std::string (id));
+        REQUIRE (screen.registry.invoke ("options.theme.dark"));
+        REQUIRE (screen.registry.invoke (id));
+        dispatchPendingMessages();
+        CHECK (screen.lookAndFeel.getTheme() == dark);
+        CHECK (screen.services.settings.get (phazite::Settings::look) == word);
+        checkTicked (id);
+
+        for (const auto* other : looks)
+            CHECK (enabled (other));
+
+        REQUIRE (screen.registry.invoke ("options.theme.light"));
+        CHECK (screen.lookAndFeel.getTheme() == light);
+        checkTicked (id);
+        phazite::test::checkPaints (screen.window->getShell(), id);
+    }
+
+    // High contrast draws the Classic way whatever the look: every look greyed, the chosen look still ticked (a greyed control
+    // keeps its value, as the settings' row shows it), kept, and back with another mode.
+    REQUIRE (screen.registry.invoke ("options.look.slate"));
+    REQUIRE (screen.registry.invoke ("options.theme.highcontrast"));
+    CHECK (screen.lookAndFeel.getTheme() == ThemeName::highContrast);
+    checkTicked ("options.look.slate");
+
+    for (const auto* id : looks)
+        CHECK_FALSE (enabled (id));
+
+    CHECK (screen.services.settings.get (phazite::Settings::look) == "slate");
+    REQUIRE (screen.registry.invoke ("options.theme.dark"));
+    CHECK (screen.lookAndFeel.getTheme() == ThemeName::slateDark);
+    checkTicked ("options.look.slate");
+}
+
+TEST_CASE ("A look kept in the settings is the one the window opens in, with the mode kept beside it")
+{
+    using phazite::ui::ThemeName;
+
+    for (const auto& [look, theme, expected] :
+         { std::tuple { "porcelain", "light", ThemeName::porcelainLight }, std::tuple { "slate", "dark", ThemeName::slateDark },
+           std::tuple { "slate", "highContrast", ThemeName::highContrast }, std::tuple { "classic", "light", ThemeName::light } })
+    {
+        INFO (look << ", " << theme);
+        MainScreen screen (
+            [&] (phazite::Settings& settings)
+            {
+                settings.set (phazite::Settings::look, look);
+                settings.set (phazite::Settings::theme, theme);
+            });
+        CHECK (screen.lookAndFeel.getTheme() == expected);
+        CHECK (screen.services.settings.get (phazite::Settings::look) == look);
+    }
+}
+
 TEST_CASE ("The main window's commands switch the theme, the interface size, the keymap, hover help and the computer keyboard")
 {
     MainScreen screen;
@@ -515,6 +597,8 @@ TEST_CASE ("The main window's commands switch the theme, the interface size, the
     CHECK (screen.lookAndFeel.getTheme() == (desktop.isDarkModeActive() ? phazite::ui::ThemeName::dark : phazite::ui::ThemeName::light));
     CHECK (screen.services.settings.get (phazite::Settings::theme) == "system");
     REQUIRE (screen.registry.invoke ("options.theme.dark"));
+
+    CHECK (screen.lookAndFeel.getTheme() == phazite::ui::ThemeName::dark);
 
     // The interface sizes, larger to the largest and smaller to the smallest, each kept in the settings; painted at both.
     REQUIRE (screen.registry.invoke ("view.interfaceNormal"));
@@ -1664,7 +1748,7 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
 
     // The main window's own preferences have rows here.
     for (const auto* title :
-         { "Theme", "Interface Size", "Hover Help", "Startup Sound", "Check for Updates When Phazite Opens", "Render Ahead" })
+         { "Look", "Mode", "Interface Size", "Hover Help", "Startup Sound", "Check for Updates When Phazite Opens", "Render Ahead" })
     {
         INFO (title);
         CHECK (panel->findRow (title) != nullptr);
@@ -1727,18 +1811,46 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     CHECK (layoutLooks <= 5);
 
     // The theme: picked here, the command runs; run from its menu, the row shows it.
-    auto* theme = dynamic_cast<juce::ComboBox*> (panel->findRow ("Theme")->getControl());
+    auto* theme = dynamic_cast<juce::ComboBox*> (panel->findRow ("Mode")->getControl());
     REQUIRE (theme != nullptr);
     CHECK (theme->getText() == "Dark");
     theme->setText ("Light", juce::sendNotificationSync);
     dispatchPendingMessages();
     CHECK (screen.lookAndFeel.getTheme() == phazite::ui::ThemeName::light);
     CHECK (ticked ("options.theme.light"));
-    CHECK (panel->findRow ("Theme")->isModified());
+    CHECK (panel->findRow ("Mode")->isModified());
     REQUIRE (screen.registry.invoke ("options.theme.dark"));
     dispatchPendingMessages();
     CHECK (theme->getText() == "Dark");
-    CHECK_FALSE (panel->findRow ("Theme")->isModified());
+    CHECK_FALSE (panel->findRow ("Mode")->isModified());
+
+    // The look: picked here, its command runs. In high contrast the row is greyed and says why, and shows the look kept, as
+    // the Manage menu ticks it: a greyed control keeps its value, which comes back with another mode.
+    auto& lookRow = *panel->findRow ("Look");
+    auto* look = dynamic_cast<juce::ComboBox*> (lookRow.getControl());
+    REQUIRE (look != nullptr);
+    CHECK (look->getText() == "Classic");
+    const auto lookDescription = lookRow.getDescriptionText();
+    look->setText ("Slate", juce::sendNotificationSync);
+    dispatchPendingMessages();
+    CHECK (screen.lookAndFeel.getTheme() == phazite::ui::ThemeName::slateDark);
+    CHECK (ticked ("options.look.slate"));
+    CHECK (lookRow.isModified());
+    REQUIRE (screen.registry.invoke ("options.theme.highcontrast"));
+    dispatchPendingMessages();
+    CHECK_FALSE (lookRow.isEnabled());
+    CHECK_FALSE (look->isEnabled());
+    CHECK (look->getText() == "Slate");
+    CHECK (ticked ("options.look.slate"));
+    CHECK (lookRow.getDescriptionText() != lookDescription);
+    CHECK (lookRow.getDescriptionText().startsWith ("High contrast always draws the Classic way"));
+    REQUIRE (screen.registry.invoke ("options.theme.dark"));
+    REQUIRE (screen.registry.invoke ("options.look.classic"));
+    dispatchPendingMessages();
+    CHECK (lookRow.isEnabled());
+    CHECK (look->getText() == "Classic");
+    CHECK (lookRow.getDescriptionText() == lookDescription);
+    CHECK_FALSE (lookRow.isModified());
 
     // Hover Help, switched off in the Help menu: off here, modified, and Reset Setting turns it on again.
     auto& hover = *panel->findRow ("Hover Help");

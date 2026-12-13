@@ -7,6 +7,7 @@
 #include "devices/eq/Equalizer.h"
 #include "model/base/Utf8.h"
 #include "text/Text.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -765,6 +766,7 @@ public:
         : juce::Button (juce::String (band + 1)),
           colour (getBandColour (band))
     {
+        setButtonRole (*this, ButtonRole::tab); // it shows a band's controls
     }
 
     // Whether the band is on, as its dot shows.

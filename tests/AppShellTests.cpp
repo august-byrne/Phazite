@@ -3,6 +3,7 @@
 // services, AppShell and the commands, in the app's order. Nothing here may open a dialog, popup or window (the palette,
 // the plug-in picker, Detach, New, Open or Save As): Linux CI has no display.
 #include "AppScreen.h"
+#include "ButtonIntentWalk.h"
 #include "GoldenFiles.h"
 #include "InstrumentFiles.h"
 #include "PaintCheck.h"
@@ -1347,6 +1348,7 @@ TEST_CASE ("While the window holds its input, a key runs only what runs while a 
 
     bool gone = false;
     phazite::ui::ProgressPanel panel (std::make_unique<Hold> (gone));
+    phazite::test::checkButtonIntents (panel, "the progress panel");
     juce::Array<juce::KeyPress> passedOn;
     panel.onHeldKey = [&passedOn] (const juce::KeyPress& key)
     {

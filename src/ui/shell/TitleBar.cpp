@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TitleBar.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/ui-components.h>
@@ -21,6 +23,7 @@ struct TitleBar::SearchBox : public juce::Button
           commands (bridge),
           icon (createIcon (Icon::search))
     {
+        setButtonIntent (*this, ButtonIntent::open); // the command palette
         setTitle (words::titleBar::search::name);
         setMouseClickGrabsKeyboardFocus (false);
         onClick = [this] { commands.invoke ("view.commandPalette"); };
@@ -98,6 +101,7 @@ struct TitleBar::WindowButton : public juce::Button
         : juce::Button (title),
           closes (isClose)
     {
+        setButtonIntent (*this, ButtonIntent::act);
         setTitle (title);
         setMouseClickGrabsKeyboardFocus (false);
         setWantsKeyboardFocus (false); // Windows' own keys (Alt+F4, Win+Up) do what they do
@@ -151,6 +155,7 @@ struct TitleBar::PanelSwitch : public juce::Button
           commands (bridge),
           panel (shownPanel)
     {
+        setButtonIntent (*this, ButtonIntent::toggle);
         setTitle (getTitleOf (shownPanel));
         setClickingTogglesState (false);
         setMouseClickGrabsKeyboardFocus (false);
@@ -236,14 +241,18 @@ TitleBar::TitleBar (CommandBridge& bridge)
 
     // Lessons point at controls by the commands they run (Lessons::Step::target).
     searchBox->setComponentID ("view.commandPalette");
+    setButtonIntent (menuButton, ButtonIntent::open);
     menuButton.setComponentID ("view.menus");
 
     projectName.setFont (juce::FontOptions (TextSize::body));
     projectName.setMinimumHorizontalScale (1.0f);
 
     menuButton.onClick = [this] { showFoldedMenus(); };
+    setButtonIntent (undoButton, ButtonIntent::act);
     undoButton.onClick = [this] { commands.invoke ("edit.undo"); };
+    setButtonIntent (redoButton, ButtonIntent::act);
     redoButton.onClick = [this] { commands.invoke ("edit.redo"); };
+    setButtonIntent (layoutButton, ButtonIntent::open);
     layoutButton.onClick = [this] { showLayoutMenu(); };
 
     for (auto* button : std::initializer_list<IconButton*> { &menuButton, &undoButton, &redoButton, &layoutButton })
@@ -502,7 +511,9 @@ juce::Component::WindowControlKind TitleBar::getControlAt (juce::Point<int> poin
 void TitleBar::paint (juce::Graphics& g)
 {
     // On the window's frame, as VS Code's title bar in its Modern UI.
-    g.fillAll (getPalette (*this).surface);
+    // Its ground, a plate (ui/theme/Materials.h).
+    drawPlate (g, getLook (*this), getPalette (*this),
+               { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = getPalette (*this).surface });
 
     // The logo, unless only a control's part of the bar repaints.
     if (isLogoShown() && g.clipRegionIntersects (logoArea))

@@ -4,6 +4,7 @@
 #include "ui/input/CommandUI.h"
 #include "ui/playlist/ClipComponent.h"
 #include "ui/playlist/ClipWaveform.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/timeline/TimelineGesture.h"
 
@@ -881,11 +882,14 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
     tempoField.valueFromTextFunction = [this] (const juce::String& text) { return parseTempo (text).value_or (tempoField.getValue()); };
 
     gainField.setTooltip (words::tooltips::gain);
+    setButtonIntent (normalizeButton, ButtonIntent::act);
     normalizeButton.setTooltip (words::tooltips::normalize (units::decibels (juce::String (normalizedPeak, 0))));
     pitchField.setTooltip (words::tooltips::pitch);
     fineField.setTooltip (words::tooltips::fine);
     tempoField.setTooltip (words::tooltips::tempo);
+    setButtonIntent (reverseButton, ButtonIntent::act);
     reverseButton.setTooltip (words::tooltips::reverse);
+    setButtonIntent (followButton, ButtonIntent::toggle);
     followButton.setTooltip (words::tooltips::followTempo);
 
     // Each drag of a field is one undo step; a typed value, a notch of the wheel and a key press are one each.

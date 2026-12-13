@@ -7,7 +7,7 @@ namespace phazite::gallery
 {
 namespace
 {
-    constexpr ui::ThemeName everyTheme[] { ui::ThemeName::dark, ui::ThemeName::light, ui::ThemeName::highContrast };
+    using ui::everyTheme;
     constexpr int checkMilliseconds = 500;
 } // namespace
 

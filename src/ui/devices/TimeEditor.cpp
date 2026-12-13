@@ -8,6 +8,7 @@
 #include "devices/time/Time.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -436,6 +437,7 @@ TimeEditor::TimeEditor (const DeviceHandle& handle)
 
     // Engage, large, in every mode.
     auto& engageButton = keep (std::make_unique<juce::TextButton> (words::timeEditor::texts::engage));
+    setButtonIntent (engageButton, ButtonIntent::toggle);
     engageButton.setClickingTogglesState (true);
     engageButton.setTitle (words::timeEditor::titles::engage);
     engageButton.setTooltip (words::timeEditor::tooltips::engageOnItPlays);

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "FilterBar.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <cmath>
 #include <utility>
@@ -108,6 +110,7 @@ public:
           bar (b),
           filter (f)
     {
+        setButtonIntent (*this, ButtonIntent::open); // a menu of the filter's values
         setTooltip (getTooltipFor (filter));
         setWantsKeyboardFocus (true);
         refresh();
@@ -145,23 +148,20 @@ public:
         const auto set = isSet();
         const auto corner = std::min (FilterChipTint::corner, area.getHeight() / 2.0f);
 
-        if (set)
-        {
-            g.setColour (p.accent.withAlpha (FilterChipTint::setFill));
-            g.fillRoundedRectangle (area, corner);
-        }
-
-        if (highlighted || down)
-        {
-            g.setColour (p.hover);
-            g.fillRoundedRectangle (area, corner);
-        }
-
-        g.setColour (hasKeyboardFocus (false) ? p.focus : set ? p.accent : p.controlBorder);
-        g.drawRoundedRectangle (area, corner, 1.0f);
+        // A key (ui/theme/Materials.h): tinted while set, washed under the pointer, its edge the focus's, the accent while set.
+        drawKey (g, getLook (*this), p,
+                 { .intent = getButtonIntent (*this),
+                   .face = KeyFace::filterChip,
+                   .state = { .enabled = isEnabled(), .over = highlighted, .down = down, .on = set, .focused = hasKeyboardFocus (false) },
+                   .shape = MaterialShape::rounded (area, corner),
+                   .bounds = getLocalBounds().toFloat(),
+                   .edge = hasKeyboardFocus (false) ? p.focus
+                           : set                    ? p.accent
+                                                    : p.controlBorder,
+                   .mark = p.accent.withAlpha (FilterChipTint::setFill) });
 
         auto inside = getLocalBounds().reduced (FilterChipTint::textInset, 0);
-        const auto ink = set ? p.textBright : p.text;
+        const auto ink = set ? getLitInk (getLook (*this), p, { .kind = LitKind::set, .intent = getButtonIntent (*this) }) : p.text;
 
         if (set)
         {
@@ -224,6 +224,7 @@ FilterBar::FilterBar()
         addAndMakeVisible (*chip);
     }
 
+    setButtonIntent (clearButton, ButtonIntent::act);
     clearButton.setTitle (words::filterBar::titles::clearTheFiltersAnd);
     clearButton.setTooltip (words::filterBar::tooltips::takesEveryFilterAway);
     clearButton.onClick = [this]

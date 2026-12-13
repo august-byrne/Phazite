@@ -1587,3 +1587,79 @@ TEST_CASE ("A control marked to show the keyboard focus draws its outline in the
         CHECK (countFocusPixels (*control) > 0);
     }
 }
+
+TEST_CASE ("Tick boxes and radios share one border in every theme: at rest the same edge and fill, a chosen radio's edge an "
+           "unchosen one's, and disabled the same control at half alpha")
+{
+    // A tick box and a radio 24 pixels high: the box 18 across from x 1, its edge in the pixel column x = 1 (the straight side
+    // of the tick box, the leftmost point of the radio, beside row 12 where the radio is widest), its fill at x = 4, clear of
+    // a chosen radio's dot.
+    const auto paint = [] (phazite::ui::LookAndFeel& lookAndFeel, bool radio, bool on, bool enabled)
+    {
+        juce::ToggleButton button;
+        button.setLookAndFeel (&lookAndFeel);
+        button.setRadioGroupId (radio ? 1 : 0);
+        button.setToggleState (on, juce::dontSendNotification);
+        button.setEnabled (enabled);
+        button.setSize (24, 24);
+        juce::Image image (juce::Image::ARGB, 24, 24, true, juce::SoftwareImageType());
+
+        {
+            juce::Graphics g (image);
+            button.paintEntireComponent (g, false);
+        }
+
+        button.setLookAndFeel (nullptr);
+        return image;
+    };
+
+    const auto isWithin = [] (juce::Colour a, juce::Colour b, int most)
+    {
+        return std::abs (a.getRed() - b.getRed()) <= most && std::abs (a.getGreen() - b.getGreen()) <= most
+               && std::abs (a.getBlue() - b.getBlue()) <= most && std::abs (a.getAlpha() - b.getAlpha()) <= most;
+    };
+
+    for (const auto theme : phazite::ui::everyTheme)
+    {
+        INFO ("theme " << static_cast<int> (theme));
+        phazite::ui::LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        const auto& p = lookAndFeel.getPalette();
+
+        const auto tickBox = paint (lookAndFeel, false, false, true);
+        const auto radio = paint (lookAndFeel, true, false, true);
+        const auto chosen = paint (lookAndFeel, true, true, true);
+
+        // At rest: the tick box's edge and fill exactly the palette's; the radio's the same (its edge as near as a circle's
+        // pixel beside its widest row comes, a few hundredths of the pixel short).
+        CHECK (tickBox.getPixelAt (1, 11) == p.checkboxBorder);
+        CHECK (tickBox.getPixelAt (4, 11) == p.checkbox);
+        CHECK (radio.getPixelAt (4, 11) == p.checkbox);
+        CHECK (isWithin (radio.getPixelAt (1, 11), p.checkboxBorder, 16));
+
+        // Chosen, a radio shows by its dot alone: its edge the same as an unchosen one's, its dot in the accent.
+        CHECK (chosen.getPixelAt (1, 11) == radio.getPixelAt (1, 11));
+        CHECK (chosen.getPixelAt (4, 11) == radio.getPixelAt (4, 11));
+        CHECK (isWithin (chosen.getPixelAt (9, 11), p.accent, 2));
+
+        // Disabled: each pixel the enabled control's, half as opaque, for the tick box, the radio and the chosen radio.
+        for (const auto& [enabledImage, isRadio, isOn] :
+             { std::tuple { tickBox, false, false }, std::tuple { radio, true, false }, std::tuple { chosen, true, true } })
+        {
+            const auto disabled = paint (lookAndFeel, isRadio, isOn, false);
+            auto differing = 0;
+
+            for (int y = 0; y < 24; ++y)
+                for (int x = 0; x < 24; ++x)
+                {
+                    const auto full = enabledImage.getPixelAt (x, y);
+                    const auto half = disabled.getPixelAt (x, y);
+                    const auto alphaRight = std::abs ((int) half.getAlpha() - (int) full.getAlpha() / 2) <= 2;
+                    const auto colourRight = full.getAlpha() < 128 || isWithin (half.withAlpha (full.getAlpha()), full, 4);
+                    differing += alphaRight && colourRight ? 0 : 1;
+                }
+
+            CHECK (differing == 0);
+        }
+    }
+}

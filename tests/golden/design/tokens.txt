@@ -3,7 +3,6 @@
 # change to how Phazite looks: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.
 ArmTint::dot float 0.55
 ArmTint::inner float 0.4
-ArmTint::outline float 1.5
 AudioClipTint::bendPerHalfHeight float 1
 AudioClipTint::bendRadius float 5
 AudioClipTint::bracketLength float 10
@@ -24,12 +23,13 @@ AudioClipTint::trimmedAudio float 0.35
 AudioClipTint::warpFlag float 8
 AudioClipTint::warpLine float 0.7
 AudioClipTint::warpStrip int 16
+ButtonTint::disabledAlpha float 0.5
 ButtonTint::focusGap float 2
+ButtonTint::markEdge float 1
 ButtonTint::tickBoxCorner float 3
 ButtonTint::tickBoxSize float 18
 ChoiceTint::chipInset float 2
 ChoiceTint::radioDot float 0.46
-ChoiceTint::radioRing float 1.5
 ChordTint::block float 0.16
 ChordTint::edge float 0.7
 ChordTint::grabDistance int 6
@@ -494,6 +494,7 @@ TrackStrip::hoverWash float 0.35
 TrackStrip::indent int 12
 TrackStrip::width int 8
 TrackTint::header float 0.4
+TrackTint::markInk float 0.7
 TrackTint::selectedHeader float 0.5
 TrackTint::selectedOutline float 2
 TrackTint::selectedRow float 0.06
@@ -687,4 +688,204 @@ theme light palette.textOnAccent ffffffff
 theme light palette.toolbarActive ffd6d6d8
 theme light palette.toolbarHover 1f000000
 theme light palette.warning ff895503
+theme porcelainDark change.added ff73c991
+theme porcelainDark change.changed ffe5ba7d
+theme porcelainDark change.removed fff48771
+theme porcelainDark family.drive ffff5f73
+theme porcelainDark family.dynamics ffff9a5c
+theme porcelainDark family.instrument none
+theme porcelainDark family.motion ff5fd38d
+theme porcelainDark family.space ff6fa8ff
+theme porcelainDark family.stereo ff26d4a8
+theme porcelainDark family.tone ff3ecbe0
+theme porcelainDark family.voice ffff7fd0
+theme porcelainDark palette.accent ff297aa0
+theme porcelainDark palette.background ff121314
+theme porcelainDark palette.boost ff6fdc8c
+theme porcelainDark palette.border ff2a2b2c
+theme porcelainDark palette.checkbox ff242526
+theme porcelainDark palette.checkboxBorder ff707070
+theme porcelainDark palette.checkboxTick ff8c8c8c
+theme porcelainDark palette.controlBorder ff333536
+theme porcelainDark palette.danger fff48771
+theme porcelainDark palette.focus ff3994bc
+theme porcelainDark palette.frozen ffa8dcff
+theme porcelainDark palette.heading ffffffff
+theme porcelainDark palette.hover 14ffffff
+theme porcelainDark palette.indentGuide ff585858
+theme porcelainDark palette.loop ff3fbf8f
+theme porcelainDark palette.modified 66bb8009
+theme porcelainDark palette.modulation ffb48cff
+theme porcelainDark palette.panelBorder ff2a2b2c
+theme porcelainDark palette.playing ff4fd47c
+theme porcelainDark palette.scrollThumb 85a8a9aa
+theme porcelainDark palette.selected 22ffffff
+theme porcelainDark palette.selectedInactive ff2c2d2e
+theme porcelainDark palette.settingsDropdown ff313131
+theme porcelainDark palette.settingsDropdownBorder ff3c3c3c
+theme porcelainDark palette.settingsField ff191a1b
+theme porcelainDark palette.settingsFieldBorder ff333536
+theme porcelainDark palette.soloed fff7c948
+theme porcelainDark palette.surface ff191a1b
+theme porcelainDark palette.surfaceRaised ff202122
+theme porcelainDark palette.switchedOn 333994bc
+theme porcelainDark palette.switchedOnEdge ff297aa0
+theme porcelainDark palette.switchedOnInk ff7cc0df
+theme porcelainDark palette.text ffbfbfbf
+theme porcelainDark palette.textBright ffededed
+theme porcelainDark palette.textMuted ff8c8c8c
+theme porcelainDark palette.textOnAccent ffffffff
+theme porcelainDark palette.toolbarActive 33ffffff
+theme porcelainDark palette.toolbarHover 505a5d5e
+theme porcelainDark palette.warning ffe5ba7d
+theme porcelainLight change.added ff587c0c
+theme porcelainLight change.changed ff667309
+theme porcelainLight change.removed ffad0707
+theme porcelainLight family.drive ffc42540
+theme porcelainLight family.dynamics ffb4501c
+theme porcelainLight family.instrument none
+theme porcelainLight family.motion ff3b7d12
+theme porcelainLight family.space ff2f5fd0
+theme porcelainLight family.stereo ff0b7d64
+theme porcelainLight family.tone ff00708a
+theme porcelainLight family.voice ffb3317d
+theme porcelainLight palette.accent ff0069cc
+theme porcelainLight palette.background ffffffff
+theme porcelainLight palette.boost ff1e7d3c
+theme porcelainLight palette.border ffe4e5e6
+theme porcelainLight palette.checkbox ffeaeaea
+theme porcelainLight palette.checkboxBorder ff868686
+theme porcelainLight palette.checkboxTick ff606060
+theme porcelainLight palette.controlBorder ffd8d8d8
+theme porcelainLight palette.danger ffad0707
+theme porcelainLight palette.focus ff0069cc
+theme porcelainLight palette.frozen ff2b8fd6
+theme porcelainLight palette.heading ff1f1f1f
+theme porcelainLight palette.hover 14000000
+theme porcelainLight palette.indentGuide ffa9a9a9
+theme porcelainLight palette.loop ff1a7f5a
+theme porcelainLight palette.modified 66bb8009
+theme porcelainLight palette.modulation ff7b3fd4
+theme porcelainLight palette.panelBorder fff0f1f2
+theme porcelainLight palette.playing ff1f8a43
+theme porcelainLight palette.scrollThumb c0646464
+theme porcelainLight palette.selected 25000000
+theme porcelainLight palette.selectedInactive ffe7e7e8
+theme porcelainLight palette.settingsDropdown ffffffff
+theme porcelainLight palette.settingsDropdownBorder ffcecece
+theme porcelainLight palette.settingsField ffffffff
+theme porcelainLight palette.settingsFieldBorder ffcecece
+theme porcelainLight palette.soloed ffb07d00
+theme porcelainLight palette.surface fffafafd
+theme porcelainLight palette.surfaceRaised fff0f0f3
+theme porcelainLight palette.switchedOn 1f0069cc
+theme porcelainLight palette.switchedOnEdge ff0069cc
+theme porcelainLight palette.switchedOnInk ff00509c
+theme porcelainLight palette.text ff202020
+theme porcelainLight palette.textBright ff202020
+theme porcelainLight palette.textMuted ff606060
+theme porcelainLight palette.textOnAccent ffffffff
+theme porcelainLight palette.toolbarActive ffd6d6d8
+theme porcelainLight palette.toolbarHover 1f000000
+theme porcelainLight palette.warning ff895503
+theme slateDark change.added ff73c991
+theme slateDark change.changed ffe5ba7d
+theme slateDark change.removed fff48771
+theme slateDark family.drive ffff5f73
+theme slateDark family.dynamics ffff9a5c
+theme slateDark family.instrument none
+theme slateDark family.motion ff5fd38d
+theme slateDark family.space ff6fa8ff
+theme slateDark family.stereo ff26d4a8
+theme slateDark family.tone ff3ecbe0
+theme slateDark family.voice ffff7fd0
+theme slateDark palette.accent ff297aa0
+theme slateDark palette.background ff121314
+theme slateDark palette.boost ff6fdc8c
+theme slateDark palette.border ff2a2b2c
+theme slateDark palette.checkbox ff242526
+theme slateDark palette.checkboxBorder ff707070
+theme slateDark palette.checkboxTick ff8c8c8c
+theme slateDark palette.controlBorder ff333536
+theme slateDark palette.danger fff48771
+theme slateDark palette.focus ff3994bc
+theme slateDark palette.frozen ffa8dcff
+theme slateDark palette.heading ffffffff
+theme slateDark palette.hover 14ffffff
+theme slateDark palette.indentGuide ff585858
+theme slateDark palette.loop ff3fbf8f
+theme slateDark palette.modified 66bb8009
+theme slateDark palette.modulation ffb48cff
+theme slateDark palette.panelBorder ff2a2b2c
+theme slateDark palette.playing ff4fd47c
+theme slateDark palette.scrollThumb 85a8a9aa
+theme slateDark palette.selected 22ffffff
+theme slateDark palette.selectedInactive ff2c2d2e
+theme slateDark palette.settingsDropdown ff313131
+theme slateDark palette.settingsDropdownBorder ff3c3c3c
+theme slateDark palette.settingsField ff191a1b
+theme slateDark palette.settingsFieldBorder ff333536
+theme slateDark palette.soloed fff7c948
+theme slateDark palette.surface ff191a1b
+theme slateDark palette.surfaceRaised ff202122
+theme slateDark palette.switchedOn 333994bc
+theme slateDark palette.switchedOnEdge ff297aa0
+theme slateDark palette.switchedOnInk ff7cc0df
+theme slateDark palette.text ffbfbfbf
+theme slateDark palette.textBright ffededed
+theme slateDark palette.textMuted ff8c8c8c
+theme slateDark palette.textOnAccent ffffffff
+theme slateDark palette.toolbarActive 33ffffff
+theme slateDark palette.toolbarHover 505a5d5e
+theme slateDark palette.warning ffe5ba7d
+theme slateLight change.added ff587c0c
+theme slateLight change.changed ff667309
+theme slateLight change.removed ffad0707
+theme slateLight family.drive ffc42540
+theme slateLight family.dynamics ffb4501c
+theme slateLight family.instrument none
+theme slateLight family.motion ff3b7d12
+theme slateLight family.space ff2f5fd0
+theme slateLight family.stereo ff0b7d64
+theme slateLight family.tone ff00708a
+theme slateLight family.voice ffb3317d
+theme slateLight palette.accent ff0069cc
+theme slateLight palette.background ffffffff
+theme slateLight palette.boost ff1e7d3c
+theme slateLight palette.border ffe4e5e6
+theme slateLight palette.checkbox ffeaeaea
+theme slateLight palette.checkboxBorder ff868686
+theme slateLight palette.checkboxTick ff606060
+theme slateLight palette.controlBorder ffd8d8d8
+theme slateLight palette.danger ffad0707
+theme slateLight palette.focus ff0069cc
+theme slateLight palette.frozen ff2b8fd6
+theme slateLight palette.heading ff1f1f1f
+theme slateLight palette.hover 14000000
+theme slateLight palette.indentGuide ffa9a9a9
+theme slateLight palette.loop ff1a7f5a
+theme slateLight palette.modified 66bb8009
+theme slateLight palette.modulation ff7b3fd4
+theme slateLight palette.panelBorder fff0f1f2
+theme slateLight palette.playing ff1f8a43
+theme slateLight palette.scrollThumb c0646464
+theme slateLight palette.selected 25000000
+theme slateLight palette.selectedInactive ffe7e7e8
+theme slateLight palette.settingsDropdown ffffffff
+theme slateLight palette.settingsDropdownBorder ffcecece
+theme slateLight palette.settingsField ffffffff
+theme slateLight palette.settingsFieldBorder ffcecece
+theme slateLight palette.soloed ffb07d00
+theme slateLight palette.surface fffafafd
+theme slateLight palette.surfaceRaised fff0f0f3
+theme slateLight palette.switchedOn 1f0069cc
+theme slateLight palette.switchedOnEdge ff0069cc
+theme slateLight palette.switchedOnInk ff00509c
+theme slateLight palette.text ff202020
+theme slateLight palette.textBright ff202020
+theme slateLight palette.textMuted ff606060
+theme slateLight palette.textOnAccent ffffffff
+theme slateLight palette.toolbarActive ffd6d6d8
+theme slateLight palette.toolbarHover 1f000000
+theme slateLight palette.warning ff895503
 unknownTrackColour uint32 ff808080

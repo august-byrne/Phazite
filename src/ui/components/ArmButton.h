@@ -19,6 +19,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <optional>
 
 namespace phazite
 {
@@ -40,6 +41,10 @@ public:
     bool isShown() const noexcept { return shown; } // the track can record
     bool recordsMidi() const noexcept { return midi; }
 
+    // On a tinted place (a track's header), its ink, which the record sign takes while off, muted, and full under the pointer;
+    // none elsewhere (a mixer strip), where it takes the text colour. The place sets it again as its tint changes.
+    void setMarkInk (std::optional<juce::Colour>);
+
     // Called when what it shows changes (shown or not, armed or not, its input, recording or not), for what lays it out and
     // shows what the track records.
     std::function<void()> onChange;
@@ -54,6 +59,7 @@ private:
     ProjectContext& context;
     TrackID track;
     bool shown = false, midi = false, recording = false;
+    std::optional<juce::Colour> markInk;
     juce::String shownInput;
 
     using juce::Button::clicked;

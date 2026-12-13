@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "UiTestHelpers.h"
 #include "ui/devices/DeviceLayout.h"
+#include "ui/theme/DesignTokens.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -341,6 +342,21 @@ void TestWindow::resized()
 {
     if (auto* content = getChildComponent (0))
         content->setBounds (getLocalBounds());
+}
+
+double getMarkContrast (juce::Component& root, juce::Component& mark)
+{
+    constexpr float scale = 2.0f;
+    const auto picture = root.createComponentSnapshot (root.getLocalBounds(), true, scale);
+    const auto area = (root.getLocalArea (&mark, mark.getLocalBounds()).toFloat() * scale).toNearestInt();
+    const auto background = picture.getPixelAt (area.getX() + 1, area.getCentreY());
+    auto most = 1.0;
+
+    for (int y = area.getY(); y < area.getBottom(); ++y)
+        for (int x = area.getX(); x < area.getRight(); ++x)
+            most = std::max (most, ui::getContrastRatio (picture.getPixelAt (x, y), background));
+
+    return most;
 }
 
 void checkChildrenApart (juce::Component& parent)

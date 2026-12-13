@@ -7,6 +7,7 @@
 #include "model/devices/Sfz.h"
 #include "text/Text.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/model-devices.h>
@@ -566,14 +567,19 @@ SamplerInstrumentView::SamplerInstrumentView (const DeviceHandle& handle, std::f
     button (leftOutButton, {}, leftOutTip);
     button (copyButton, copyText, copyTip);
     button (closeButton, closeText, closeTip);
+    setButtonIntent (chooseButton, ButtonIntent::open);
     chooseButton.onClick = [this]
     {
         if (choose != nullptr)
             choose();
     };
+    setButtonIntent (reloadButton, ButtonIntent::act);
     reloadButton.onClick = [this] { device.reloadInstrument(); };
+    setButtonIntent (leftOutButton, ButtonIntent::open);
     leftOutButton.onClick = [this] { openCard(); };
+    setButtonIntent (copyButton, ButtonIntent::act);
     copyButton.onClick = [this] { juce::SystemClipboard::copyTextToClipboard (card.getText()); };
+    setButtonIntent (closeButton, ButtonIntent::act);
     closeButton.onClick = [this] { closeCard(); };
 
     sizeLabel.setTitle (sizeTitle);

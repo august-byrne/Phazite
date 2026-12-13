@@ -4,9 +4,10 @@
 //
 // The tokens' values are data, in resources/design/*.tokens.json (the Design Tokens Community Group's format; the guide is
 // docs/designer-guide.md), made into C++ as Phazite builds (cmake/DesignTokens.cmake) and included below: base.tokens.json
-// holds what no theme changes, each of its groups a namespace here (TextSize, Space, Shell...), and dark.tokens.json,
-// light.tokens.json and high-contrast.tokens.json each theme's colours. This header holds what isn't data: the types the
-// colours fill, the tokens worked out from others, and the functions that read them.
+// holds what no theme changes, each of its groups a namespace here (TextSize, Space, Shell...), and the seven theme files each
+// theme's colours (ThemeName: dark.tokens.json, light.tokens.json, high-contrast.tokens.json, porcelain-dark.tokens.json...).
+// This header holds what isn't data: the types the colours fill, the tokens worked out from others, and the functions that
+// read them.
 //
 // The dark and light themes are VS Code's 2026 Dark and 2026 Light, and the sizes those of its Modern UI (docs/vscode-look.md,
 // where each value comes from): VS Code's source is under the MIT licence, whose notice ships next to the app
@@ -26,12 +27,102 @@
 
 namespace phazite::ui
 {
+// A theme file (resources/design/<theme>.tokens.json): Classic's three, then Porcelain's and Slate's dark and light ones. A
+// look changes surfaces and colour only, never layout or meaning; high contrast is Classic's alone (getThemeFor()).
 enum class ThemeName
+{
+    dark,
+    light,
+    highContrast,
+    porcelainDark,
+    porcelainLight,
+    slateDark,
+    slateLight
+};
+
+// Every theme, in ThemeName's order: the gallery's list, the tokens' golden file.
+inline constexpr ThemeName everyTheme[] { ThemeName::dark,          ThemeName::light,          ThemeName::highContrast,
+                                          ThemeName::porcelainDark, ThemeName::porcelainLight, ThemeName::slateDark,
+                                          ThemeName::slateLight };
+
+// The window's look (services/Settings.h: Settings::look): what its surfaces are made of. Classic is flat, outlined, as a code
+// editor draws its controls; Porcelain matte plates and glazed keys; Slate cut stone lit amber. Drawn by the materials
+// (ui/theme/Materials.h), which each look draws its own way.
+enum class Look
+{
+    classic,
+    porcelain,
+    slate
+};
+
+// What the window is drawn in apart from its look (Settings::theme, shown as "Mode"): dark, light or high contrast.
+enum class ThemeMode
 {
     dark,
     light,
     highContrast
 };
+
+// A theme's look: Classic's for its three.
+constexpr Look getLook (ThemeName theme) noexcept
+{
+    switch (theme)
+    {
+        case ThemeName::porcelainDark:
+        case ThemeName::porcelainLight:
+            return Look::porcelain;
+        case ThemeName::slateDark:
+        case ThemeName::slateLight:
+            return Look::slate;
+        case ThemeName::dark:
+        case ThemeName::light:
+        case ThemeName::highContrast:
+            break;
+    }
+
+    return Look::classic;
+}
+
+// Whether a theme is a light one, dark text on light surfaces (in every look); high contrast is dark.
+constexpr bool isLightTheme (ThemeName theme) noexcept
+{
+    return theme == ThemeName::light || theme == ThemeName::porcelainLight || theme == ThemeName::slateLight;
+}
+
+// A theme's mode: dark, light or high contrast.
+constexpr ThemeMode getMode (ThemeName theme) noexcept
+{
+    return theme == ThemeName::highContrast ? ThemeMode::highContrast : isLightTheme (theme) ? ThemeMode::light : ThemeMode::dark;
+}
+
+// Whether the look can be chosen in a mode: not in high contrast, which always draws the Classic way (the look's commands and
+// the settings' Look row are disabled then, and say why, rather than hidden).
+constexpr bool canChooseLook (ThemeMode mode) noexcept
+{
+    return mode != ThemeMode::highContrast;
+}
+
+// The theme a look draws in a mode. High contrast is always Classic's: it is there for legibility, and a material's shades and
+// glazes lower contrast.
+constexpr ThemeName getThemeFor (Look look, ThemeMode mode) noexcept
+{
+    if (mode == ThemeMode::highContrast)
+        return ThemeName::highContrast;
+
+    const auto light = mode == ThemeMode::light;
+
+    switch (look)
+    {
+        case Look::porcelain:
+            return light ? ThemeName::porcelainLight : ThemeName::porcelainDark;
+        case Look::slate:
+            return light ? ThemeName::slateLight : ThemeName::slateDark;
+        case Look::classic:
+            break;
+    }
+
+    return light ? ThemeName::light : ThemeName::dark;
+}
 
 // Each with the colour of VS Code's it is (in the dark theme). The theme files have a colour of each name in their
 // palette group (resources/design/<theme>.tokens.json), and only those.
@@ -96,10 +187,10 @@ enum class ChangeKind
     removed
 };
 
-// A colour in each theme, as the theme files give it (as juce::Colour takes it: 0xAARRGGBB).
+// A colour in each theme, as the theme files give it (as juce::Colour takes it: 0xAARRGGBB), in ThemeName's order.
 struct ThemeColourValues
 {
-    juce::uint32 dark = 0, light = 0, highContrast = 0;
+    juce::uint32 dark = 0, light = 0, highContrast = 0, porcelainDark = 0, porcelainLight = 0, slateDark = 0, slateLight = 0;
 };
 
 // The theme files' colours, as the build makes them into tables (paletteTokens, familyTokens and changeTokens, below): each

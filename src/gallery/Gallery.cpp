@@ -10,7 +10,7 @@ namespace phazite::gallery
 {
 namespace
 {
-    constexpr ui::ThemeName everyTheme[] { ui::ThemeName::dark, ui::ThemeName::light, ui::ThemeName::highContrast };
+    using ui::everyTheme;
     constexpr std::array<float, 4> scales { 1.0f, 1.25f, 1.5f, 2.0f };
 
     enum MenuItem
@@ -31,7 +31,7 @@ Gallery::Gallery (ui::LookAndFeel& lookToUse, const juce::File& tokensFolder)
     addAndMakeVisible (menuBar);
 
     themeList.setTitle ("Theme");
-    themeList.addItemList ({ "Dark", "Light", "High contrast" }, 1);
+    themeList.addItemList ({ "Dark", "Light", "High contrast", "Porcelain dark", "Porcelain light", "Slate dark", "Slate light" }, 1);
     themeList.setSelectedId (1 + (int) look.getTheme(), juce::dontSendNotification);
     themeList.onChange = [this] { setTheme ((ui::ThemeName) (themeList.getSelectedId() - 1)); };
     addAndMakeVisible (themeList);
@@ -98,7 +98,9 @@ void Gallery::showPage (int index)
 bool Gallery::paintEveryPage()
 {
     const auto themeBefore = look.getTheme();
-    auto painted = true;
+
+    // The theme list names every theme, in ThemeName's order (its ids are a theme's number and one).
+    auto painted = themeList.getNumItems() == (int) std::size (everyTheme);
 
     for (const auto theme : everyTheme)
     {

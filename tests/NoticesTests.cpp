@@ -2,6 +2,7 @@
 // What Phazite tells without asking anything (src/ui/shell/Notices.h; the owner's UX audit, 2026-11-12): news and problems in
 // cards over the window's corner, where VS Code shows its notifications, rather than dialogs that stop everything.
 #include "AppScreen.h"
+#include "ButtonIntentWalk.h"
 #include "TestSong.h"
 #include "devices/synth/Synth.h"
 #include "model/commands/CommandRegistry.h"
@@ -47,6 +48,7 @@ TEST_CASE ("A notice tells news or a problem with a button for what to do next; 
     // A problem, with no button but its X, and news over it; time passing takes the news and leaves the problem.
     notices.show ({ .title = "Autosave failed", .text = "Phazite couldn't save your changes automatically.", .isProblem = true });
     notices.show ({ .title = "Imported a.mid", .text = "Its notes are on a new track." });
+    phazite::test::checkButtonIntents (notices, "the notices");
     REQUIRE (notices.getNumNotices() == 2);
     CHECK (notices.getActionButton (0) == nullptr);
     CHECK (notices.isProblem (0));

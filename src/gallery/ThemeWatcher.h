@@ -42,7 +42,7 @@ private:
     };
 
     juce::File folder;
-    std::array<Watched, 3> watched; // by ui::ThemeName
+    std::array<Watched, std::size (ui::everyTheme)> watched; // by ui::ThemeName
 
     void timerCallback() override;
     bool check (ui::ThemeName, bool always); // true if what it gave changed

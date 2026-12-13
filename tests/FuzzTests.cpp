@@ -2331,7 +2331,7 @@ TEST_CASE ("Fuzz: a theme's token file is read into every colour, or refused wit
 {
     std::vector<juce::MemoryBlock> seeds;
 
-    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::highContrast })
+    for (const auto theme : phazite::ui::everyTheme)
         seeds.push_back (
             readBytes (getRepository().getChildFile ("resources/design").getChildFile (phazite::ui::getThemeFileName (theme))));
 

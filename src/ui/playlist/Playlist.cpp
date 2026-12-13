@@ -4,7 +4,9 @@
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "services/Settings.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <algorithm>
 #include <utility>
@@ -227,6 +229,7 @@ Playlist::AddTrackRow::AddTrackRow (Playlist& p)
     : juce::Button (words::addTrackRow::title),
       playlist (p)
 {
+    setButtonIntent (*this, ButtonIntent::add);
     setTitle (words::addTrackRow::title);
     setDescription (words::addTrackRow::description);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
@@ -235,17 +238,17 @@ Playlist::AddTrackRow::AddTrackRow (Playlist& p)
 
 void Playlist::AddTrackRow::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
-    // A dashed outline, as a place for a track to be.
+    // A slot (ui/theme/Materials.h), as a place for a track to be.
     const auto& p = getPalette (*this);
     const auto area = getLocalBounds().reduced (Space::s, Space::s).toFloat();
-    g.setColour (highlighted || down ? p.text : p.textMuted);
+    const auto ink = highlighted || down ? p.text : p.textMuted;
+    drawSlot (g, getLook (*this), p,
+              { .state = { .enabled = isEnabled(), .over = highlighted, .down = down },
+                .shape = MaterialShape::rounded (area, cornerRadius),
+                .bounds = getLocalBounds().toFloat(),
+                .edge = ink });
 
-    juce::Path outline, dashed;
-    outline.addRoundedRectangle (area, cornerRadius);
-    const float dashes[] = { 4.0f, 3.0f };
-    juce::PathStrokeType (1.0f).createDashedStroke (dashed, outline, dashes, 2);
-    g.fillPath (dashed);
-
+    g.setColour (ink);
     g.setFont (juce::FontOptions (TextSize::body));
     static const juce::String label (words::addTrackRow::label); // made once, not at each paint
     g.drawText (label, area, juce::Justification::centred);
@@ -320,6 +323,7 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
 
     // What lessons point at (Lessons::Step::target): controls by the commands they run, others by names of their own.
     setComponentID ("playlist");
+    setButtonIntent (addTrackButton, ButtonIntent::add);
     addTrackButton.setComponentID ("track.add");
     sectionsStrip.setComponentID ("sections");
     tempoLane.setComponentID ("tempoLane");
@@ -328,6 +332,7 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
     addTrackButton.setButtonText (words::addTrack::label);
     addTrackButton.onClick = [this] { getCommands().invoke ("track.add"); };
     addTrackButton.setEnabled (false); // until a project is open
+    setButtonIntent (collapseAllButton, ButtonIntent::toggle);
     collapseAllButton.setComponentID ("track.collapseAll");
     collapseAllButton.setQuiet (true);
     collapseAllButton.setMouseClickGrabsKeyboardFocus (false);

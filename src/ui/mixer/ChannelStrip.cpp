@@ -6,6 +6,7 @@
 #include "ui/input/CommandUI.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/input/PresetPick.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-mixer.h>
@@ -54,9 +55,11 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
         label->setInterceptsMouseClicks (false, false);
     }
 
+    setButtonIntent (outputButton, ButtonIntent::open);
     outputButton.setTitle (words::channelStrip::output);
     outputButton.onClick = [this] { showOutputMenu (context, commands, track, outputButton); };
 
+    setButtonIntent (busButton, ButtonIntent::toggle);
     busButton.setTitle (words::channelStrip::mixAsABus);
     busButton.onClick = [this]
     {
@@ -73,6 +76,7 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
     volume.setTooltip (words::shared::volumeTip);
     pan.setTooltip (words::shared::panTip);
 
+    setButtonIntent (addSendButton, ButtonIntent::add);
     addSendButton.setTooltip (describeNewSend());
     addSendButton.onClick = [this] { showSendMenu(); };
 

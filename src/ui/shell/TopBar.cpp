@@ -5,7 +5,9 @@
 #include "model/transport/RecordingModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/timeline/SongPlaceText.h"
 
 #include <algorithm>
@@ -96,8 +98,11 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
     setTitle (words::topBar::titles::transport);
 
     // Lessons point at controls by the commands they run (Lessons::Step::target).
+    setButtonIntent (playButton, ButtonIntent::toggle);
     playButton.setComponentID ("transport.playStop");
+    setButtonIntent (recordButton, ButtonIntent::toggle);
     recordButton.setComponentID ("transport.record");
+    setButtonIntent (metronomeButton, ButtonIntent::toggle);
     metronomeButton.setComponentID ("transport.metronome");
 
     playButton.onClick = [this] { commands.invoke ("transport.playStop"); };
@@ -113,7 +118,9 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
         commands.invoke ("transport.record");
         recordButton.setToggleState (isCommandTicked ("transport.record"), juce::dontSendNotification);
     };
+    setButtonIntent (captureButton, ButtonIntent::act);
     captureButton.onClick = [this] { commands.invoke ("transport.capture"); };
+    setButtonIntent (loopButton, ButtonIntent::toggle);
     loopButton.onClick = [this] { commands.invoke ("transport.loop"); };
     metronomeButton.onClicked = [this] (bool isMenuClick)
     {
@@ -126,11 +133,14 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
         commands.invoke ("transport.metronome");
         metronomeButton.setToggleState (isCommandTicked ("transport.metronome"), juce::dontSendNotification);
     };
+    setButtonIntent (keyboardButton, ButtonIntent::toggle);
     keyboardButton.onClick = [this] { commands.invoke ("input.computerKeyboard"); };
 
     // Each options arrow joined to its button's right, as one split button.
+    setButtonIntent (recordMenuButton, ButtonIntent::open);
     recordMenuButton.onClick = [this] { showRecordMenu(); };
     recordMenuButton.setTooltip (words::topBar::tooltips::recordsOptionsTheCount);
+    setButtonIntent (metronomeMenuButton, ButtonIntent::open);
     metronomeMenuButton.onClick = [this] { showMetronomeMenu(); };
     metronomeMenuButton.setTooltip (words::topBar::tooltips::theMetronomesOptions);
 
@@ -163,6 +173,7 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
     };
     tempoField.setTooltip (words::topBar::tooltips::tempoInBeatsPer);
 
+    setButtonIntent (timeSignatureButton, ButtonIntent::open);
     timeSignatureButton.setTitle (words::topBar::titles::timeSignature);
     timeSignatureButton.setTooltip (words::topBar::tooltips::timeSignatureTheBeats);
     timeSignatureButton.onClick = [this] { showTimeSignatureMenu(); };
@@ -254,6 +265,7 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
         addAndMakeVisible (c);
 
     // A/B, and nothing hidden: while a version is open in the song's place, or its bounce heard, the bar says so.
+    setButtonIntent (compareButton, ButtonIntent::toggle);
     compareButton.setTitle (words::topBar::titles::aB);
     compareButton.setMouseClickGrabsKeyboardFocus (false);
     compareButton.onClick = [this] { commands.invoke ("version.compare"); };
@@ -556,16 +568,19 @@ void TopBar::paint (juce::Graphics& g)
 {
     // On the window's frame, under the title bar, as one with it: the panels' cards begin under it.
     const auto& p = getPalette (*this);
-    g.fillAll (p.surface);
+    // Its ground, a plate (ui/theme/Materials.h).
+    drawPlate (g, getLook (*this), p, { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = p.surface });
 
     // The display: one box from the tempo to the last readout shown, in a number field's fill and edge, with a faint line
     // between neighbours, inset from its top and bottom; the readouts on it draw no box of their own (DisplayPart).
     if (const auto box = getDisplayArea().toFloat(); ! box.isEmpty())
     {
-        g.setColour (tempoField.findColour (juce::Slider::textBoxBackgroundColourId));
-        g.fillRoundedRectangle (box, cornerRadius);
-        g.setColour (p.controlBorder);
-        g.drawRoundedRectangle (box.reduced (0.5f), cornerRadius, 1.0f);
+        drawField (g, getLook (*this), p,
+                   { .kind = FieldKind::display,
+                     .shape = MaterialShape::rounded (box, cornerRadius),
+                     .bounds = getLocalBounds().toFloat(),
+                     .fill = tempoField.findColour (juce::Slider::textBoxBackgroundColourId),
+                     .edge = p.controlBorder });
         g.setColour (p.border);
         const auto [readouts, count] = getShownReadouts();
 

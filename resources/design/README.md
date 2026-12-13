@@ -9,8 +9,11 @@ Every colour, size, spacing, corner, text size, line weight and time of Phazite'
 | `dark.tokens.json` | The dark theme's colours: VS Code's 2026 Dark (`docs/vscode-look.md`). |
 | `light.tokens.json` | The light theme's colours: VS Code's 2026 Light. |
 | `high-contrast.tokens.json` | The high contrast theme's colours, Phazite's own. |
+| `porcelain-dark.tokens.json`, `porcelain-light.tokens.json` | The Porcelain look's dark and light themes' colours (`ui::Look`): for now the same as `dark` and `light`, until the look is built. |
+| `slate-dark.tokens.json`, `slate-light.tokens.json` | The Slate look's dark and light themes' colours: for now the same as `dark` and `light`. |
 
-The three theme files hold the same names: three groups, `palette` (the colours every component takes, `ui::Palette`),
+Classic, the look of the first three, Porcelain and Slate are the window's looks (the Look setting); dark, light and high
+contrast its modes, high contrast Classic's alone. The seven theme files hold the same names: three groups, `palette` (the colours every component takes, `ui::Palette`),
 `family` (the device families' colours) and `change` (the colours of what was added, changed and taken away, in the
 Versions view).
 
@@ -43,7 +46,7 @@ Phazite's own facts about a token go under `$extensions`, in its `phazite` key:
 
 ## How they become C++
 
-`cmake/DesignTokens.cmake` reads the four files as Phazite builds (`cmake -P`, with CMake's own JSON reader: nothing to
+`cmake/DesignTokens.cmake` reads the eight files as Phazite builds (`cmake -P`, with CMake's own JSON reader: nothing to
 install) and writes `PhaziteDesignTokens.h` into the build folder, which `src/ui/theme/DesignTokens.h` includes: a group
 at the top is a C++ namespace, a token an `inline constexpr` value (`Space.s` is `ui::Space::s`), the themes' colours
 the tables that `ui::getPalette()`, `ui::getFamilyColour()` and `ui::getChangeColour()` read. It runs only when a token

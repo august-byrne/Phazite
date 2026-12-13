@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PackCard.h"
 #include "ui/components/Controls.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-components.h>
@@ -33,6 +34,7 @@ PackCard::PackCard (SoundPack& pack, const juce::String& preset, int own)
         juce::dontSendNotification);
     message.setJustificationType (juce::Justification::topLeft);
     setThemeColour (message, juce::Label::textColourId, &Palette::text);
+    setButtonIntent (cancelButton, ButtonIntent::act);
     cancelButton.setButtonText (buttons::cancel);
     cancelButton.onClick = [this]
     {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TempoStretchPanel.h"
 #include "model/transport/TransportModel.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-shell.h>
@@ -58,7 +59,9 @@ TempoStretchPanel::TempoStretchPanel (CommandBridge& bridge, ProjectContext& c)
     setTitle (headingText);
     setWantsKeyboardFocus (false);
 
+    setButtonIntent (samples, ButtonIntent::toggle);
     samples.setTitle (words::tempoStretchPanel::titles::samplesFollowTheTempo);
+    setButtonIntent (patterns, ButtonIntent::toggle);
     patterns.setTitle (words::tempoStretchPanel::titles::patternsFollowTheTempo);
     samples.onClick = [this]
     {

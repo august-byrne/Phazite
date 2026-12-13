@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PowerSwitch.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-components.h>
 
@@ -16,6 +18,7 @@ PowerSwitch::PowerSwitch()
 PowerSwitch::PowerSwitch (const juce::String& name)
     : juce::Button (name)
 {
+    setButtonIntent (*this, ButtonIntent::toggle);
     setTitle (name);
     setClickingTogglesState (true);
 }
@@ -27,31 +30,19 @@ void PowerSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDow
     const auto size = (float) std::min (std::min (getWidth(), getHeight()), SwitchTint::size) * SwitchTint::light;
     const auto light = getLocalBounds().toFloat().withSizeKeepingCentre (size, size);
 
-    if ((isHighlighted || isDown) && isEnabled())
-    {
-        g.setColour (isDown ? p.background : p.surface);
-        g.fillRoundedRectangle (light.expanded (size * 0.5f), cornerRadius);
-    }
-
-    if (isDrawnFocused (*this))
-    {
-        g.setColour (p.focus);
-        g.drawRoundedRectangle (light.expanded (size * 0.5f).reduced (0.5f), cornerRadius, 1.0f);
-    }
-
-    const auto alpha = isEnabled() ? 1.0f : SwitchTint::silenced;
-
-    // Off: a hollow ring. On: lit, on an edge that keeps it apart from a tinted background.
-    if (! getToggleState())
-    {
-        g.setColour ((isHighlighted ? p.text : p.textMuted).withMultipliedAlpha (alpha));
-        g.drawEllipse (light.reduced (SwitchTint::ring / 2.0f), SwitchTint::ring);
-        return;
-    }
-
-    g.setColour (p.background.withMultipliedAlpha (alpha));
-    g.fillEllipse (light.expanded (SwitchTint::edge));
-    g.setColour (p.playing.withMultipliedAlpha (alpha));
-    g.fillEllipse (light);
+    // A lamp (ui/theme/Materials.h). Off: a hollow ring. On: lit, on an edge that keeps it apart from a tinted background.
+    drawLamp (g, getLook (*this), p,
+              { .holder = { .enabled = isEnabled(),
+                            .over = isHighlighted && isEnabled(),
+                            .down = isDown && isEnabled(),
+                            .on = getToggleState(),
+                            .focused = isDrawnFocused (*this) },
+                .holderShape = MaterialShape::rounded (light.expanded (size * 0.5f), cornerRadius),
+                .light = light,
+                .bounds = getLocalBounds().toFloat(),
+                .colour = p.playing,
+                .lit = getToggleState(),
+                .hot = isHighlighted,
+                .alpha = isEnabled() ? 1.0f : SwitchTint::silenced });
 }
 } // namespace phazite::ui

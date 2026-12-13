@@ -2,6 +2,7 @@
 #include "LookAndFeel.h"
 #include "ButtonRole.h"
 #include "Icons.h"
+#include "Materials.h"
 #include "Popups.h"
 
 #include <algorithm>
@@ -54,17 +55,6 @@ namespace
         tick.lineTo (area.getX() + area.getWidth() * 0.38f, area.getBottom() - area.getHeight() * 0.15f);
         tick.lineTo (area.getRight(), area.getY() + area.getHeight() * 0.15f);
         g.strokePath (tick, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    }
-
-    // A rectangle's outline as a path, rounded but where it joins another button (setConnectedEdges()), as the two parts of
-    // Commit do.
-    juce::Path getButtonShape (const juce::Button& button, juce::Rectangle<float> area)
-    {
-        const auto left = ! button.isConnectedOnLeft(), right = ! button.isConnectedOnRight();
-        juce::Path path;
-        path.addRoundedRectangle (area.getX(), area.getY(), area.getWidth(), area.getHeight(), cornerRadius, cornerRadius, left, right,
-                                  left, right);
-        return path;
     }
 
     juce::TextLayout layOutTooltip (const juce::String& text, juce::Colour colour)
@@ -218,6 +208,18 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
     const auto arcRadius = lanes.arc;
     const auto angle = startAngle + sliderPos * (endAngle - startAngle);
 
+    // Its body (ui/theme/Materials.h), under everything else: Classic has none.
+    drawKnobBody (g, getLook (theme), p,
+                  { .state = { .enabled = slider.isEnabled(),
+                               .over = slider.isMouseOverOrDragging(),
+                               .down = slider.isMouseButtonDown(),
+                               .focused = isDrawnFocused (slider) },
+                    .centre = centre,
+                    .disc = lanes.disc,
+                    .arc = arcRadius,
+                    .bounds = slider.getLocalBounds().toFloat(),
+                    .value = slider.findColour (juce::Slider::rotarySliderFillColourId) });
+
     const auto strokeArc = [&] (float from, float to, juce::Colour colour)
     {
         juce::Path arc;
@@ -319,24 +321,27 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
         const auto box = juce::Rectangle<int> (x, y, width, height).toFloat();
         const bool focused = isDrawnFocused (slider, true);
 
-        // A readout of the transport's display, whose box its parent draws: only its focus outline, inside that box.
-        if (isDisplayPart (slider))
-        {
-            if (focused)
-            {
-                g.setColour (palette.focus);
-                g.drawRoundedRectangle (box.reduced (0.5f), cornerRadius, 1.0f);
-            }
+        // A field (ui/theme/Materials.h). A readout of the transport's display, whose box its parent draws: only its focus
+        // outline, inside that box.
+        const FieldSpec field { .kind = isDisplayPart (slider) ? FieldKind::display : FieldKind::number,
+                                .state = { .enabled = slider.isEnabled(), .over = slider.isMouseOver (true), .focused = focused },
+                                .shape = MaterialShape::rounded (box, cornerRadius),
+                                .bounds = box };
 
+        if (field.kind == FieldKind::display)
+        {
+            auto display = field;
+            display.edge = focused ? palette.focus : juce::Colours::transparentBlack;
+            drawField (g, getLook (theme), palette, display);
             return;
         }
 
-        g.setColour (slider.findColour (juce::Slider::textBoxBackgroundColourId));
-        g.fillRoundedRectangle (box, cornerRadius);
-        g.setColour (focused                                              ? palette.focus
-                     : slider.isColourSpecified (numberFieldEdgeColourId) ? slider.findColour (numberFieldEdgeColourId)
-                                                                          : palette.controlBorder);
-        g.drawRoundedRectangle (box.reduced (0.5f), cornerRadius, 1.0f);
+        auto number = field;
+        number.fill = slider.findColour (juce::Slider::textBoxBackgroundColourId);
+        number.edge = focused                                              ? palette.focus
+                      : slider.isColourSpecified (numberFieldEdgeColourId) ? slider.findColour (numberFieldEdgeColourId)
+                                                                           : palette.controlBorder;
+        drawField (g, getLook (theme), palette, number);
         return;
     }
 
@@ -410,7 +415,6 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
     const auto& p = palette;
     const auto bounds = button.getLocalBounds().toFloat();
     const bool focused = isDrawnFocused (button);
-    const bool clear = backgroundColour.isTransparent(); // a button that isn't the main one, nor on, as VS Code's secondary ones
     const auto enabledAlpha = button.isEnabled() ? 1.0f : 0.5f;
 
     // A tab, a page's: its line in its own colour where it has one (a band's).
@@ -426,79 +430,29 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
     }
     else if (role == ButtonRole::choiceOption) // one option of a choice, in the frame its group paints
     {
-        paintChoiceOption (g, p, bounds, getChoiceChip (p), button.getToggleState(), button.isEnabled() && isHighlighted,
+        paintChoiceOption (g, button, bounds, getChoiceChip (p), button.getToggleState(), button.isEnabled() && isHighlighted,
                            button.isEnabled() && isDown, focused, enabledAlpha);
         return;
     }
 
-    // While it has the keyboard focus, its outline in the focus colour at its edge, and its fill inside it, as VS Code draws its
-    // focus outline outside the button.
-    const auto fillArea = focused ? bounds.reduced (ButtonTint::focusGap) : bounds;
-
-    if (isDisplayPart (button))
-    {
-        // A button of the transport's display (the time signature): its text alone on the display's box, washed under the
-        // pointer, outlined while it has the keyboard focus.
-        if (button.isEnabled() && (isDown || isHighlighted))
-        {
-            g.setColour (isDown ? p.selected : p.hover);
-            g.fillPath (getButtonShape (button, fillArea));
-        }
-    }
-    else if (isDrawnAsSwitch (button))
-    {
-        // A switch that is on: its wash, the hover's or the selection's over it under the pointer, and its edge around the
-        // wash, inside the focus outline while it has the keyboard: where the focus colour is the edge's (the light and the
-        // high-contrast themes), the outline alone in its place showed no focus.
-        g.setColour (p.switchedOn.withMultipliedAlpha (enabledAlpha));
-        g.fillPath (getButtonShape (button, fillArea));
-
-        if (button.isEnabled() && (isDown || isHighlighted))
-        {
-            g.setColour (isDown ? p.selected : p.hover);
-            g.fillPath (getButtonShape (button, fillArea));
-        }
-
-        g.setColour (p.switchedOnEdge.withMultipliedAlpha (enabledAlpha));
-        g.strokePath (getButtonShape (button, fillArea.reduced (0.5f)), juce::PathStrokeType (1.0f));
-    }
-    else if (clear)
-    {
-        if (button.isEnabled() && (isDown || isHighlighted))
-        {
-            g.setColour (isDown ? p.selected : p.hover);
-            g.fillPath (getButtonShape (button, fillArea));
-        }
-
-        if (! focused)
-        {
-            g.setColour (p.controlBorder.withMultipliedAlpha (enabledAlpha));
-            g.strokePath (getButtonShape (button, bounds.reduced (0.5f)), juce::PathStrokeType (1.0f));
-        }
-    }
-    else
-    {
-        auto colour = backgroundColour.withMultipliedAlpha (enabledAlpha);
-
-        if (button.isEnabled() && (isDown || isHighlighted))
-            colour = isDown ? colour.darker (0.1f) : colour.brighter (0.05f);
-
-        g.setColour (colour);
-        g.fillPath (getButtonShape (button, fillArea));
-
-        // Where two filled parts join (Commit and its menu), a faint line between them, as VS Code's split buttons have.
-        if (button.isConnectedOnLeft())
-        {
-            g.setColour (button.findColour (juce::TextButton::textColourOnId).withAlpha (0.4f));
-            g.fillRect (fillArea.withWidth (1.0f).reduced (0.0f, (float) Space::xs));
-        }
-    }
-
-    if (focused)
-    {
-        g.setColour (p.focus);
-        g.strokePath (getButtonShape (button, bounds.reduced (0.5f)), juce::PathStrokeType (1.0f));
-    }
+    // A key (ui/theme/Materials.h): a button of the transport's display (the time signature) its text alone on the display's
+    // box; a switch that is on lit; a button that isn't the main one, nor on, clear in a border, as VS Code's secondary ones;
+    // else filled in its colour. Washed under the pointer, outlined in the focus colour while it has the keyboard.
+    drawKey (g, getLook (theme), p,
+             { .intent = getButtonIntent (button),
+               .face = isDisplayPart (button) ? KeyFace::displayPart : KeyFace::button,
+               .legend = dynamic_cast<const IconButton*> (&button) != nullptr ? KeyLegend::icon : KeyLegend::words,
+               .state = { .enabled = button.isEnabled(),
+                          .over = isHighlighted,
+                          .down = isDown,
+                          .on = button.getToggleState(),
+                          .focused = focused,
+                          .alpha = enabledAlpha },
+               .shape = MaterialShape::joined (bounds, cornerRadius, button.isConnectedOnLeft(), button.isConnectedOnRight()),
+               .bounds = bounds,
+               .fill = backgroundColour,
+               .joinLine = button.findColour (juce::TextButton::textColourOnId).withAlpha (0.4f),
+               .lit = isDrawnAsSwitch (button) });
 }
 
 juce::Font LookAndFeel::getTextButtonFont (juce::TextButton& button, int buttonHeight)
@@ -519,12 +473,19 @@ void LookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& button, b
     if (role == ButtonRole::tab) // paintTab() drew its name
         return;
 
+    // Lit, in a lit key's ink (ui/theme/Materials.h): the chosen option on its chip, a switch that is on, a button that is on.
     const auto font = getTextButtonFont (button, button.getHeight());
-    const auto ink = role == ButtonRole::choiceOption
-                         ? (button.getToggleState() ? getChoiceChip (palette).ink : button.findColour (juce::TextButton::textColourOffId))
-                     : isDrawnAsSwitch (button) ? palette.switchedOnInk
-                                                : button.findColour (button.getToggleState() ? juce::TextButton::textColourOnId
-                                                                                             : juce::TextButton::textColourOffId);
+    const auto look = getLook (theme);
+    const auto intent = getButtonIntent (button);
+    const auto on = button.getToggleState();
+    const auto ink =
+        role == ButtonRole::choiceOption
+            ? (on ? getLitInk (look, palette, { .kind = LitKind::chosen, .intent = intent, .ink = getChoiceChip (palette).ink })
+                  : button.findColour (juce::TextButton::textColourOffId))
+        : isDrawnAsSwitch (button) ? getLitInk (look, palette, { .kind = LitKind::switchedOn, .intent = intent })
+        : on ? getLitInk (look, palette,
+                          { .kind = LitKind::filled, .intent = intent, .ink = button.findColour (juce::TextButton::textColourOnId) })
+             : button.findColour (juce::TextButton::textColourOffId);
     g.setFont (font);
     g.setColour (ink.withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
 
@@ -548,7 +509,8 @@ void LookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& butto
     drawTickBox (g, button, box.getX(), box.getY(), box.getWidth(), box.getHeight(), button.getToggleState(), button.isEnabled(),
                  isHighlighted, isDown);
 
-    g.setColour (button.findColour (juce::ToggleButton::textColourId).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.5f));
+    g.setColour (
+        button.findColour (juce::ToggleButton::textColourId).withMultipliedAlpha (button.isEnabled() ? 1.0f : ButtonTint::disabledAlpha));
     g.setFont (juce::FontOptions (TextSize::body));
     g.drawFittedText (button.getButtonText(), button.getLocalBounds().withTrimmedLeft (juce::roundToInt (box.getRight()) + Space::s),
                       juce::Justification::centredLeft, 10);
@@ -557,47 +519,64 @@ void LookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& butto
 void LookAndFeel::drawTickBox (juce::Graphics& g, juce::Component& component, float x, float y, float width, float height, bool ticked,
                                bool isEnabled, bool isHighlighted, bool)
 {
-    // As VS Code's tick boxes: a rounded box on the raised surface in the muted text colour (brighter under the pointer, the
-    // focus colour while it has the keyboard focus), its tick in the text colour; or in the colours set on it (the settings'),
-    // the same under the pointer.
+    // As VS Code's settings' tick boxes: a rounded box in the checkbox colour, edged in checkboxBorder (the text colour under the
+    // pointer, the focus colour while it has the keyboard focus), its tick in the tick colour. One border for every tick box and
+    // radio, as wide as a switch's light out (ButtonTint::markEdge). Disabled, the whole of it half as opaque, as one layer (its
+    // fill, its edge and its mark together) as large as the box, whatever component it is drawn for (a panel draws its rows'
+    // boxes itself: CleanUpPanel), with no colour of its own.
     const auto& p = palette;
     const auto box = juce::Rectangle<float> (x, y, width, height);
-    const auto alpha = isEnabled ? 1.0f : 0.5f;
-    const auto edgeSet = component.isColourSpecified (tickBoxEdgeColourId);
+    const auto focused = isDrawnFocused (component);
+    const auto edge = focused ? p.focus : isHighlighted && isEnabled ? p.text : p.checkboxBorder;
 
-    // One of a list of which one is chosen (a radio group's) is round, with a dot in the accent while chosen: a tick box says
-    // "any number of these".
-    if (const auto* button = dynamic_cast<const juce::Button*> (&component); button != nullptr && button->getRadioGroupId() != 0)
+    if (! isEnabled)
     {
-        g.setColour ((isDrawnFocused (component)   ? p.focus
-                      : ticked                     ? p.accent
-                      : edgeSet                    ? component.findColour (tickBoxEdgeColourId)
-                      : isHighlighted && isEnabled ? p.text
-                                                   : p.textMuted)
-                         .withMultipliedAlpha (alpha));
-        g.drawEllipse (box.reduced (ChoiceTint::radioRing / 2.0f), ChoiceTint::radioRing);
+        g.saveState();
+        g.reduceClipRegion (box.getSmallestIntegerContainer());
+        g.beginTransparencyLayer (ButtonTint::disabledAlpha);
+    }
 
-        if (ticked)
-        {
-            g.setColour (p.accent.withMultipliedAlpha (alpha));
-            g.fillEllipse (box.withSizeKeepingCentre (box.getWidth() * ChoiceTint::radioDot, box.getHeight() * ChoiceTint::radioDot));
-        }
+    const juce::ScopeGuard endLayer { [&g, isEnabled]
+                                      {
+                                          if (! isEnabled)
+                                          {
+                                              g.endTransparencyLayer();
+                                              g.restoreState();
+                                          }
+                                      } };
 
+    // One of a list of which one is chosen (a radio group's) is round, with a dot in the accent while chosen, its edge the same
+    // chosen or not: a tick box says "any number of these".
+    const auto* button = dynamic_cast<const juce::Button*> (&component);
+    const MaterialState state { .enabled = isEnabled, .over = isHighlighted, .on = ticked, .focused = focused };
+    const auto intent = button != nullptr ? getButtonIntent (*button) : std::nullopt;
+
+    if (button != nullptr && button->getRadioGroupId() != 0)
+    {
+        drawKey (g, getLook (theme), p,
+                 { .intent = intent,
+                   .face = KeyFace::radio,
+                   .state = state,
+                   .shape = MaterialShape::round (box),
+                   .bounds = component.getLocalBounds().toFloat(),
+                   .fill = p.checkbox,
+                   .edge = edge,
+                   .mark = p.accent });
         return;
     }
 
-    g.setColour (component.isColourSpecified (tickBoxFillColourId) ? component.findColour (tickBoxFillColourId) : p.surfaceRaised);
-    g.fillRoundedRectangle (box, ButtonTint::tickBoxCorner);
-    g.setColour ((isDrawnFocused (component)   ? p.focus
-                  : edgeSet                    ? component.findColour (tickBoxEdgeColourId)
-                  : isHighlighted && isEnabled ? p.text
-                                               : p.textMuted)
-                     .withMultipliedAlpha (alpha));
-    g.drawRoundedRectangle (box.reduced (0.5f), ButtonTint::tickBoxCorner, 1.0f);
+    drawKey (g, getLook (theme), p,
+             { .intent = intent,
+               .face = KeyFace::tickBox,
+               .state = state,
+               .shape = MaterialShape::rounded (box, ButtonTint::tickBoxCorner),
+               .bounds = component.getLocalBounds().toFloat(),
+               .fill = p.checkbox,
+               .edge = edge });
 
     if (ticked)
     {
-        g.setColour (component.findColour (juce::ToggleButton::tickColourId).withMultipliedAlpha (alpha));
+        g.setColour (component.findColour (juce::ToggleButton::tickColourId));
         drawTick (g, box.reduced (box.getWidth() * 0.25f));
     }
 }
@@ -628,37 +607,42 @@ void LookAndFeel::drawScrollbar (juce::Graphics& g, juce::ScrollBar& bar, int x,
 //==============================================================================
 void LookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, int height, juce::TextEditor& editor)
 {
-    const auto colour = editor.findColour (juce::TextEditor::backgroundColourId);
-
-    if (colour.isTransparent())
-        return;
-
-    g.setColour (colour);
-    g.fillRoundedRectangle (juce::Rectangle<int> (width, height).toFloat(), cornerRadius);
+    // A field (ui/theme/Materials.h): its body under the text, its edge over it (drawTextEditorOutline()).
+    const auto area = juce::Rectangle<int> (width, height).toFloat();
+    drawFieldBody (g, getLook (theme), palette,
+                   { .kind = FieldKind::text,
+                     .state = { .enabled = editor.isEnabled() },
+                     .shape = MaterialShape::rounded (area, cornerRadius),
+                     .bounds = area,
+                     .fill = editor.findColour (juce::TextEditor::backgroundColourId) });
 }
 
 void LookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int height, juce::TextEditor& editor)
 {
     const bool focused = isDrawnFocused (editor, true) && ! editor.isReadOnly();
-    const auto colour = editor.findColour (focused ? juce::TextEditor::focusedOutlineColourId : juce::TextEditor::outlineColourId);
-
-    if (colour.isTransparent())
-        return;
-
-    g.setColour (colour.withMultipliedAlpha (editor.isEnabled() ? 1.0f : 0.5f));
-    g.drawRoundedRectangle (juce::Rectangle<int> (width, height).toFloat().reduced (0.5f), cornerRadius, 1.0f);
+    const auto area = juce::Rectangle<int> (width, height).toFloat();
+    drawFieldEdge (g, getLook (theme), palette,
+                   { .kind = FieldKind::text,
+                     .state = { .enabled = editor.isEnabled(), .focused = focused, .alpha = editor.isEnabled() ? 1.0f : 0.5f },
+                     .shape = MaterialShape::rounded (area, cornerRadius),
+                     .bounds = area,
+                     .edge = editor.findColour (focused ? juce::TextEditor::focusedOutlineColourId : juce::TextEditor::outlineColourId) });
 }
 
 void LookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool, int, int, int, int, juce::ComboBox& box)
 {
     const auto bounds = juce::Rectangle<int> (width, height).toFloat();
     const auto alpha = box.isEnabled() ? 1.0f : 0.5f;
+    const auto focused = isDrawnFocused (box, true);
 
-    g.setColour (box.findColour (juce::ComboBox::backgroundColourId));
-    g.fillRoundedRectangle (bounds, cornerRadius);
-    g.setColour (box.findColour (isDrawnFocused (box, true) ? juce::ComboBox::focusedOutlineColourId : juce::ComboBox::outlineColourId)
-                     .withMultipliedAlpha (alpha));
-    g.drawRoundedRectangle (bounds.reduced (0.5f), cornerRadius, 1.0f);
+    // A field of the list kind (ui/theme/Materials.h), and its chevron.
+    drawField (g, getLook (theme), palette,
+               { .kind = FieldKind::list,
+                 .state = { .enabled = box.isEnabled(), .over = box.isMouseOver (true), .focused = focused, .alpha = alpha },
+                 .shape = MaterialShape::rounded (bounds, cornerRadius),
+                 .bounds = bounds,
+                 .fill = box.findColour (juce::ComboBox::backgroundColourId),
+                 .edge = box.findColour (focused ? juce::ComboBox::focusedOutlineColourId : juce::ComboBox::outlineColourId) });
 
     g.setColour (box.findColour (juce::ComboBox::arrowColourId).withMultipliedAlpha (alpha));
     drawChevron (g, { bounds.getRight() - (float) Space::m, bounds.getCentreY() }, 8.0f, true);
@@ -1068,36 +1052,32 @@ ChoiceChip getChoiceChip (const Palette& p)
     return { p.switchedOn, p.switchedOnEdge, p.switchedOnInk };
 }
 
-void paintChoiceFrame (juce::Graphics& g, const Palette& p, juce::Rectangle<float> frame, float alpha)
+void paintChoiceFrame (juce::Graphics& g, const juce::Component& group, juce::Rectangle<float> frame, float alpha)
 {
-    g.setColour (p.controlBorder.withMultipliedAlpha (alpha));
-    g.drawRoundedRectangle (frame.reduced (0.5f), itemCornerRadius, 1.0f);
+    const auto& p = getPalette (group);
+    drawField (g, getLook (group), p,
+               { .kind = FieldKind::group,
+                 .state = { .enabled = alpha >= 1.0f, .alpha = alpha },
+                 .shape = MaterialShape::rounded (frame, itemCornerRadius),
+                 .bounds = group.getLocalBounds().toFloat(),
+                 .edge = p.controlBorder });
 }
 
-void paintChoiceOption (juce::Graphics& g, const Palette& p, juce::Rectangle<float> area, const ChoiceChip& chip, bool chosen,
+void paintChoiceOption (juce::Graphics& g, const juce::Component& option, juce::Rectangle<float> area, const ChoiceChip& chip, bool chosen,
                         bool isMouseOver, bool isMouseDown, bool focused, float alpha)
 {
     // The chip inset from the frame, with a control's corners: the frame's (a menu item's) less the inset, one centre for both.
-    const auto chipArea = area.reduced (ChoiceTint::chipInset);
-
-    if (chosen)
-    {
-        g.setColour (chip.fill.withMultipliedAlpha (alpha));
-        g.fillRoundedRectangle (chipArea, cornerRadius);
-        g.setColour (chip.edge.withMultipliedAlpha (alpha));
-        g.drawRoundedRectangle (chipArea.reduced (0.5f), cornerRadius, 1.0f);
-    }
-    else if (isMouseOver || isMouseDown)
-    {
-        g.setColour ((isMouseDown ? p.selected : p.hover).withMultipliedAlpha (alpha));
-        g.fillRoundedRectangle (chipArea, cornerRadius);
-    }
-
-    if (focused)
-    {
-        g.setColour (p.focus);
-        g.drawRoundedRectangle (chipArea.reduced (0.5f), cornerRadius, 1.0f);
-    }
+    const auto* button = dynamic_cast<const juce::Button*> (&option);
+    drawKey (
+        g, getLook (option), getPalette (option),
+        { .intent = button != nullptr ? getButtonIntent (*button) : std::optional (ButtonIntent::pick),
+          .face = KeyFace::choiceOption,
+          .state = { .enabled = alpha >= 1.0f, .over = isMouseOver, .down = isMouseDown, .on = chosen, .focused = focused, .alpha = alpha },
+          .shape = MaterialShape::rounded (area.reduced (ChoiceTint::chipInset), cornerRadius),
+          .bounds = option.getLocalBounds().toFloat(),
+          .lit = chosen,
+          .litFill = chip.fill,
+          .litEdge = chip.edge });
 }
 
 juce::Rectangle<int> getChoiceFrame (const juce::Component& group)

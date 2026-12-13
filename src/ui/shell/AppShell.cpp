@@ -14,6 +14,7 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/input/PresetPick.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/ui-shell.h>
@@ -429,8 +430,16 @@ TimelineEditor* AppShell::getTimelineEditorInUse()
 //==============================================================================
 void AppShell::paint (juce::Graphics& g)
 {
-    // The window's frame, as VS Code's Modern UI's shell: behind the bars, and between the panels' cards (PanelCards).
-    g.fillAll (getPalette (*this).surface);
+    // The window's frame, as VS Code's Modern UI's shell: behind the bars, and between the panels' cards (PanelCards). Its
+    // ground, a plate (ui/theme/Materials.h), and under each card what a look draws there (its shadow on the ground); the
+    // cards' rims are drawn over the panels (PanelCards::paint()). The cards are in this component's coordinates.
+    const auto& p = getPalette (*this);
+    const auto look = getLook (*this);
+    drawPlate (g, look, p, { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = p.surface });
+
+    for (const auto& card : cards.getCards())
+        if (! card.isEmpty())
+            drawPlate (g, look, p, { .kind = PlateKind::panel, .area = card.toFloat(), .fill = p.surface, .radius = cardCornerRadius });
 }
 
 void AppShell::keepOverlaysInFront()

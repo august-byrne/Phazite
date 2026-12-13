@@ -2,6 +2,7 @@
 // The piano roll's controller lane, in the velocity lane's place while a controller is chosen, and the chooser of what the
 // lane under the notes shows (docs/design/piano-roll.md, "Controller lanes").
 #include "PianoRollParts.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
@@ -150,6 +151,7 @@ struct PianoRoll::ControlLaneView::DrawNothing : public TimelineDrag
 PianoRoll::LaneButton::LaneButton()
     : juce::TextButton (words::shared::velocity)
 {
+    setButtonIntent (*this, ButtonIntent::open); // a menu of the lanes
     // The lane shown, for a screen reader (PianoRoll::updateLaneButton()).
     setTitle (words::controlLane::chooser::title (words::shared::velocity));
     setDescription (words::controlLane::chooser::description);

@@ -25,6 +25,7 @@
 #include "ui/input/CommandUI.h"
 #include "ui/input/TextFieldRelease.h"
 #include "ui/playlist/ChordLane.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-components.h>
@@ -96,6 +97,7 @@ namespace
         explicit ColourButton (const juce::String& title)
             : juce::Button (title)
         {
+            setButtonIntent (*this, ButtonIntent::open);
             setTitle (title);
         }
 
@@ -598,7 +600,9 @@ namespace
             showAsPan (pan);
             pan.setTooltip (words::shared::panTip);
 
+            setButtonIntent (instrumentButton, ButtonIntent::open);
             instrumentButton.onClick = [this] { instrumentClicked(); };
+            setButtonIntent (effectsButton, ButtonIntent::open);
             effectsButton.setTooltip (words::inspector::tooltips::showsTheTracksEffects);
             effectsButton.onClick = [this]
             {
@@ -609,6 +613,7 @@ namespace
                 }
             };
 
+            setButtonIntent (addSendButton, ButtonIntent::add);
             addSendButton.setTooltip (describeNewSend());
             addSendButton.onClick = [this] { showNewSendMenu (context, track, addSendButton); }; // the returns there are have rows
 
@@ -618,6 +623,7 @@ namespace
             modeBox.setTitle (words::inspector::titles::automationMode);
             modeBox.setTooltip (::phazite::text::ui::playlist::playlistAutomation::header::modeTip);
             modeBox.onChange = [this] { setAutomationMode (context, track, (AutomationMode) (modeBox.getSelectedId() - 1)); };
+            setButtonIntent (lanesButton, ButtonIntent::open);
             lanesButton.setTooltip (words::inspector::tooltips::showsTheTracksAutomation);
             lanesButton.onClick = [this]
             {
@@ -625,6 +631,7 @@ namespace
                 commands.invoke ("automation.showLanes");
             };
 
+            setButtonIntent (outputButton, ButtonIntent::open);
             outputButton.setTitle (words::inspector::titles::output);
             outputButton.onClick = [this] { strip::showOutputMenu (context, commands, track, outputButton); };
 
@@ -846,9 +853,11 @@ namespace
                                          + juce::String (semitones, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."));
             };
 
+            setButtonIntent (mutedToggle, ButtonIntent::toggle);
             mutedToggle.setTitle (words::inspector::titles::muted);
             mutedToggle.setTooltip (words::inspector::tooltips::aMutedClipDoesnt);
             mutedToggle.onClick = [this] { toggleClipsMuted (context, clips); };
+            setButtonIntent (makeUniqueButton, ButtonIntent::act);
             makeUniqueButton.setTooltip (words::inspector::tooltips::makesTheClipsCopies);
             makeUniqueButton.onClick = [this] { invokeOnClips ("clip.makeUnique"); };
 
@@ -1104,6 +1113,7 @@ namespace
             setUp (channelField, NoteProperty::channel, words::inspector::texts::theNotesMidiChannel);
             channelField.format = [] (double channel) { return juce::String ((int) std::lround (channel)); };
 
+            setButtonIntent (mutedToggle, ButtonIntent::toggle);
             mutedToggle.setTitle (words::inspector::titles::muted);
             mutedToggle.setTooltip (words::inspector::tooltips::aMutedNoteDoesnt);
             mutedToggle.onClick = [this] { commands.invoke ("edit.mute"); }; // the selected notes, which these are
@@ -1442,6 +1452,7 @@ namespace
                 setUpValueLabel (*label);
 
             // The key the chord lane's chords are in, from the song's start (a change of key further on is the lane's).
+            setButtonIntent (keyButton, ButtonIntent::open);
             keyButton.setTitle (words::inspector::titles::key);
             keyButton.setTooltip (words::inspector::tooltips::theSongsKeyThe);
             keyButton.onClick = [this]

@@ -6,6 +6,7 @@
 #include "ui/components/WheelBurst.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -207,6 +208,7 @@ ParameterControls::ParameterControls (const DeviceHandle& device, const std::vec
         else if (parameter.unit == devices::Unit::toggle)
         {
             control->toggle = std::make_unique<juce::ToggleButton>();
+            setButtonIntent (*control->toggle, ButtonIntent::toggle);
             control->toggle->setTitle (fullName);
             control->toggleAttachment = std::make_unique<ToggleAttachment> (*control->toggle);
             control->toggleAttachment->setParameter (std::move (handle));
@@ -501,6 +503,7 @@ ParameterSwitch::ParameterSwitch (const DeviceHandle& device, devices::DevicePar
     : juce::TextButton (buttonText),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
+    setButtonIntent (*this, ButtonIntent::toggle);
     if (const auto* info = findParameterInfo (device, parameter))
         setTitle (toString (info->name));
 
@@ -584,7 +587,7 @@ void ChoiceButtons::refresh()
 
 void ChoiceButtons::paint (juce::Graphics& g)
 {
-    paintChoiceFrame (g, getPalette (*this), getChoiceFrame (*this).toFloat(), isEnabled() ? 1.0f : 0.5f);
+    paintChoiceFrame (g, *this, getChoiceFrame (*this).toFloat(), isEnabled() ? 1.0f : 0.5f);
 }
 
 void ChoiceButtons::resized()
@@ -644,6 +647,7 @@ namespace
         explicit ModeOption (const juce::String& name)
             : juce::Button (name)
         {
+            setButtonIntent (*this, ButtonIntent::pick);
         }
 
         static juce::Font getFont() { return juce::Font (juce::FontOptions (TextSize::body)); }
@@ -658,9 +662,11 @@ namespace
             const auto& p = getPalette (*this);
             const auto alpha = isEnabled() ? 1.0f : 0.5f;
             const auto chip = getChoiceChip (p);
-            paintChoiceOption (g, p, getLocalBounds().toFloat(), chip, getToggleState(), isMouseOver, isMouseDown, isDrawnFocused (*this),
-                               alpha);
-            g.setColour ((getToggleState() ? chip.ink : p.text).withMultipliedAlpha (alpha));
+            paintChoiceOption (g, *this, getLocalBounds().toFloat(), chip, getToggleState(), isMouseOver, isMouseDown,
+                               isDrawnFocused (*this), alpha);
+            const auto ink =
+                getLitInk (getLook (*this), p, { .kind = LitKind::chosen, .intent = getButtonIntent (*this), .ink = chip.ink });
+            g.setColour ((getToggleState() ? ink : p.text).withMultipliedAlpha (alpha));
             g.setFont (getFont());
             g.drawText (getButtonText(), getLocalBounds(), juce::Justification::centred, false);
         }
@@ -718,7 +724,7 @@ void ChoiceTabs::refresh()
 
 void ChoiceTabs::paint (juce::Graphics& g)
 {
-    paintChoiceFrame (g, getPalette (*this), getChoiceFrame (*this).toFloat(), isEnabled() ? 1.0f : 0.5f);
+    paintChoiceFrame (g, *this, getChoiceFrame (*this).toFloat(), isEnabled() ? 1.0f : 0.5f);
 }
 
 void ChoiceTabs::resized()

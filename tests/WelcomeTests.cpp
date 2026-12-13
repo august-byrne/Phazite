@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The welcome window, which Phazite opens the first time it starts (docs/design.md, section 13): the keymap of the app
 // the user comes from, the audio output with a test sound, and Phazite Sounds.
+#include "ButtonIntentWalk.h"
 #include "TestCataloguePacks.h"
 #include "TestPacks.h"
 #include "UiTestHelpers.h"
@@ -57,6 +58,7 @@ TEST_CASE ("The welcome window asks which app the user comes from, and uses that
 {
     phazite::test::PackRelease source;
     Welcome w (source.release);
+    phazite::test::checkButtonIntents (w.panel, "the welcome window");
     auto& page = w.panel.getComingFromPage();
     CHECK (w.panel.getPage() == phazite::ui::WelcomePanel::comingFrom);
     CHECK (page.isVisible());

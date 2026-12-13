@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The browser and the plug-in picker, driven as the user would: places and folders, previews, search, favorites, and
 // putting items into the song with Enter, a drop or the picker (roadmap step 1.5).
+#include "ButtonIntentWalk.h"
 #include "EditorScreens.h"
 #include "InstrumentFiles.h"
 #include "SoundPackTestHelpers.h"
@@ -1644,6 +1645,7 @@ TEST_CASE ("The plug-in picker finds a device as its name is typed, and Enter ad
     std::optional<phazite::LibraryItem> chosen;
     phazite::ui::PluginPicker picker (library, [&chosen] (const phazite::LibraryItem& item) { chosen = item; });
     phazite::test::TestWindow window (picker, 520, 400);
+    phazite::test::checkButtonIntents (picker, "the plug-in picker");
 
     // Instruments, then effects.
     const auto& all = picker.getResults();

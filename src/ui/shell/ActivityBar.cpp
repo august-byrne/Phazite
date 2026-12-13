@@ -2,7 +2,9 @@
 #include "ActivityBar.h"
 #include "model/versions/VersionsModel.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-shell.h>
 
@@ -93,6 +95,7 @@ public:
           shownIcon (icon),
           tabIcon (icon)
     {
+        setButtonRole (*this, ButtonRole::tab); // it shows its view in the left panel
         setTitle (getLeftViewName (view));
         setComponentID (getLeftViewCommandID (view)); // what lessons point at (Lessons::Step::target)
         setClickingTogglesState (false);              // the command decides what shows
@@ -163,6 +166,7 @@ public:
         : juce::Button (name),
           drawable (createIcon (icon))
     {
+        setButtonIntent (*this, ButtonIntent::open);
         setTitle (name);
         setMouseClickGrabsKeyboardFocus (false);
     }
@@ -303,15 +307,23 @@ juce::PopupMenu ActivityBar::makeSettingsMenu()
                        "options.scanPlugins", "browser.getMore" });
     menu.addSeparator();
 
-    juce::PopupMenu themes, keymaps;
+    juce::PopupMenu looks, themes, keymaps;
 
     for (const auto* command : commands.getRegistry().getAll())
     {
-        if (command->id.startsWith ("options.theme."))
+        if (command->id.startsWith ("options.look."))
+            addCommandItem (looks, commands, command->id);
+        else if (command->id.startsWith ("options.theme."))
             addCommandItem (themes, commands, command->id);
         else if (command->id.startsWith ("options.keymap."))
             addCommandItem (keymaps, commands, command->id);
     }
+
+    // While the mode is high contrast, which always draws the Classic way, the submenu still opens: its looks greyed, the look
+    // chosen still ticked, which comes back with another mode, rather than gone without a word.
+    // (Where no look is registered, it is left out.)
+    if (looks.getNumItems() > 0)
+        menu.addSubMenu (words::activityBar::menu::look, looks, true);
 
     menu.addSubMenu (words::activityBar::menu::theme, themes, themes.containsAnyActiveItems());
     menu.addSubMenu (words::activityBar::menu::keymap, keymaps, keymaps.containsAnyActiveItems());
@@ -333,7 +345,8 @@ void ActivityBar::paint (juce::Graphics& g)
     // As the left panel beside it, in the same card, the line between them its own, as VS Code joins its activity bar to its
     // side bar.
     const auto& p = getPalette (*this);
-    g.fillAll (p.surface);
+    // Its ground, a plate (ui/theme/Materials.h).
+    drawPlate (g, getLook (*this), p, { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = p.surface });
     g.setColour (p.border);
     g.fillRect (getLocalBounds().removeFromRight (1));
 }

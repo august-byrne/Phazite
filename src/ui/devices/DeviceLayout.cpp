@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceLayout.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -41,6 +43,11 @@ namespace
             : juce::Button (name),
               more (isMoreTab)
         {
+            if (more)
+                setButtonIntent (*this, ButtonIntent::open); // the More tab opens a menu of the pages
+            else
+                setButtonRole (*this, ButtonRole::tab);
+
             setWantsKeyboardFocus (true);
             setMouseClickGrabsKeyboardFocus (false); // a click leaves the keys where they were: Space still plays
 
@@ -116,6 +123,7 @@ namespace
             : juce::TextButton (name),
               partSwitch (switchOfPart)
         {
+            setButtonRole (*this, ButtonRole::tab);
             setTitle (name);
             setTooltip (words::deviceLayout::shows (name));
         }
@@ -1022,12 +1030,15 @@ void DeviceLayout::paint (juce::Graphics& g) const
     {
         const auto& state = *states[i];
 
-        // A line before each column but the first in its row or on its page.
-        if (! state.leads && ! state.area.isEmpty())
-        {
-            g.setColour (p.border);
-            g.fillRect (state.area.getX() - columnGap / 2, state.area.getY(), 1, state.area.getHeight());
-        }
+        // Each column a plate (ui/theme/Materials.h): in Classic a line before each column but the first in its row or on its
+        // page.
+        if (! state.area.isEmpty())
+            drawPlate (g, getLook (editor), p,
+                       { .kind = PlateKind::column,
+                         .area = state.area.toFloat(),
+                         .divider = state.leads ? juce::Rectangle<int>()
+                                                : juce::Rectangle<int> (state.area.getX() - columnGap / 2, state.area.getY(), 1,
+                                                                        state.area.getHeight()) });
 
         // Its parts' titles as given, in Title Case, as the look's pane headers are (SectionHeader.h): semibold, in the text
         // colour; faint while the part is off.

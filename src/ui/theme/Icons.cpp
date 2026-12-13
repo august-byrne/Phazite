@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Icons.h"
 #include "LookAndFeel.h"
+#include "Materials.h"
 
 #include <PhaziteData.h>
 
@@ -421,38 +422,30 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
         getLookAndFeel().drawButtonBackground (g, *this, p.surfaceRaised.interpolatedWith (p.warning, attentionTint), isHighlighted,
                                                isDown);
     }
-    else if (toolbar && ! on)
+    else if ((toolbar || quiet) && (! on || getButtonRole (*this) == ButtonRole::neither))
     {
+        // A key of a toolbar (ui/theme/Materials.h): as VS Code's toolbars' buttons, no border, the hover wash under the
+        // pointer, the focus outline with the keyboard; the window's toolbars' in their own washes, with a menu item's corners.
+        // On, it is drawn as a button that is on is (LookAndFeel::drawButtonBackground()): lit while it is a switch, else
+        // filled in its on colour, in the button's shape.
         const auto bounds = getLocalBounds().toFloat();
-
-        if (isEnabled() && (isHighlighted || isDown))
-        {
-            g.setColour (isDown ? p.toolbarActive : p.toolbarHover);
-            g.fillRoundedRectangle (bounds, itemCornerRadius);
-        }
-
-        if (isDrawnFocused (*this))
-        {
-            g.setColour (p.focus);
-            g.drawRoundedRectangle (bounds.reduced (0.5f), itemCornerRadius, 1.0f);
-        }
-    }
-    else if (quiet && ! on)
-    {
-        // As VS Code's toolbars' buttons: no border, the hover wash under the pointer, the focus outline with the keyboard.
-        const auto bounds = getLocalBounds().toFloat();
-
-        if (isEnabled() && (isHighlighted || isDown))
-        {
-            g.setColour (isDown ? p.selected : p.hover);
-            g.fillRoundedRectangle (bounds, cornerRadius);
-        }
-
-        if (isDrawnFocused (*this))
-        {
-            g.setColour (p.focus);
-            g.drawRoundedRectangle (bounds.reduced (0.5f), cornerRadius, 1.0f);
-        }
+        const auto focused = isDrawnFocused (*this);
+        drawKey (g, getLook (*this), p,
+                 { .intent = getButtonIntent (*this),
+                   .face = toolbar ? KeyFace::toolbar : KeyFace::quiet,
+                   .legend = KeyLegend::icon,
+                   .state = { .enabled = isEnabled(),
+                              .over = isHighlighted,
+                              .down = isDown,
+                              .on = on,
+                              .focused = focused,
+                              .alpha = isEnabled() ? 1.0f : 0.5f },
+                   .shape = on ? MaterialShape::joined (bounds, cornerRadius, isConnectedOnLeft(), isConnectedOnRight())
+                               : MaterialShape::rounded (bounds, toolbar ? itemCornerRadius : cornerRadius),
+                   .bounds = bounds,
+                   .fill = on ? findColour (juce::TextButton::buttonOnColourId) : juce::Colour(),
+                   .joinLine = findColour (juce::TextButton::textColourOnId).withAlpha (0.4f),
+                   .lit = on && isDrawnAsSwitch (*this) });
     }
     else
     {
@@ -460,7 +453,13 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
             g, *this, findColour (on ? juce::TextButton::buttonOnColourId : juce::TextButton::buttonColourId), isHighlighted, isDown);
     }
 
-    const auto ink = isDrawnAsSwitch (*this) ? p.switchedOnInk : on ? p.textOnAccent : toolbar ? p.textMuted : p.text;
+    // Lit, in a lit key's ink (ui/theme/Materials.h): a switch that is on, or a key filled in its on colour.
+    const auto look = getLook (*this);
+    const auto intent = getButtonIntent (*this);
+    const auto ink = isDrawnAsSwitch (*this) ? getLitInk (look, p, { .kind = LitKind::switchedOn, .intent = intent })
+                     : on                    ? getLitInk (look, p, { .kind = LitKind::filled, .intent = intent, .ink = p.textOnAccent })
+                     : toolbar               ? p.textMuted
+                                             : p.text;
     const auto colour = ink.withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f);
     const auto label = getButtonText();
     const auto font = juce::Font (juce::FontOptions (TextSize::body));

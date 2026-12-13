@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CleanUpPanel.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-components.h>
@@ -35,8 +36,10 @@ CleanUpPanel::CleanUpPanel (ProjectContext& c, Removal r)
     list.setRowHeight (controlHeight);
     list.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
     list.setTooltip (words::cleanUpPanel::tooltips::filesInTheProjects);
+    setButtonIntent (deleteButton, ButtonIntent::act);
     deleteButton.setTooltip (words::cleanUpPanel::tooltips::movesTheTickedFiles);
     deleteButton.onClick = [this] { deleteTicked(); };
+    setButtonIntent (cancelButton, ButtonIntent::act);
     cancelButton.onClick = [this] { close(); };
 
     for (auto* component : std::initializer_list<juce::Component*> { &title, &summary, &list, &deleteButton, &cancelButton })

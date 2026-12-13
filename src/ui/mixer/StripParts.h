@@ -9,6 +9,7 @@
 #include "model/mixer/MixerModel.h"
 #include "ui/components/Controls.h"
 #include "ui/components/KeptComponents.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <functional>
@@ -51,6 +52,8 @@ namespace strip
     // A button that tells a right-click (which opens a menu) from a click.
     struct MenuButton : public juce::TextButton
     {
+        MenuButton() { setButtonIntent (*this, ButtonIntent::open); } // what it names: its editor, or its menu
+
         using juce::TextButton::clicked;
         std::function<void (bool isMenuClick)> onClicked;
         std::function<void (const juce::ModifierKeys&)> onClickedWith; // in place of onClicked, for clicks with Ctrl or Shift

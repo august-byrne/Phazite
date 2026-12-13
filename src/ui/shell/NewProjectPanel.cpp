@@ -2,6 +2,7 @@
 #include "NewProjectPanel.h"
 #include "model/arrangement/Outlines.h"
 #include "ui/components/ValueText.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-components.h>
@@ -102,7 +103,9 @@ NewProjectPanel::NewProjectPanel (Create createProject)
     outlineBox.setSelectedId (noneID, juce::dontSendNotification);
     outlineBox.onChange = [this] { updateOutlineText(); };
 
+    setButtonIntent (cancelButton, ButtonIntent::act);
     cancelButton.onClick = [this] { close(); };
+    setButtonIntent (createButton, ButtonIntent::act);
     createButton.onClick = [this] { createClicked(); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &heading, &saveText, &tempoLabel, &tempoField, &timeSignatureLabel,

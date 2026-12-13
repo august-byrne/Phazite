@@ -6,6 +6,7 @@
 #include "model/mixer/MixerModel.h"
 #include "model/transport/TransportModel.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
@@ -142,7 +143,8 @@ namespace
     }
 
     // A control and what it holds in the settings' own colours, as VS Code's settings colour theirs (settings.dropdown*,
-    // settings.textInput* and numberInput*, settings.checkbox*), set again as the theme changes.
+    // settings.textInput* and numberInput*, settings.checkboxForeground: every tick box has their fill and edge), set again as the
+    // theme changes.
     void takeSettingsColours (juce::Component& component)
     {
         if (auto* box = dynamic_cast<juce::ComboBox*> (&component))
@@ -152,8 +154,6 @@ namespace
         }
         else if (auto* tick = dynamic_cast<juce::ToggleButton*> (&component))
         {
-            setThemeColour (*tick, tickBoxFillColourId, &Palette::checkbox);
-            setThemeColour (*tick, tickBoxEdgeColourId, &Palette::checkboxBorder);
             setThemeColour (*tick, juce::ToggleButton::tickColourId, &Palette::checkboxTick);
         }
         else if (auto* slider = dynamic_cast<juce::Slider*> (&component); slider != nullptr && slider->isBar())
@@ -180,6 +180,14 @@ namespace
     const juce::StringArray themeCommands { "options.theme.dark", "options.theme.light", "options.theme.highcontrast",
                                             "options.theme.followsystem" };
     static_assert (std::size (Settings::themeWords) == 4, "a name and a command for each of the theme's words");
+
+    // The looks' names and commands, in the order of Settings::look's words.
+    const juce::StringArray lookValues = Settings::look.getWords();
+    const juce::StringArray lookNames { juce::String (words::settingsPanel::texts::classic),
+                                        juce::String (words::settingsPanel::texts::porcelain),
+                                        juce::String (words::settingsPanel::texts::slate) };
+    const juce::StringArray lookCommands { "options.look.classic", "options.look.porcelain", "options.look.slate" };
+    static_assert (std::size (Settings::lookWords) == 3, "a name and a command for each of the look's words");
 } // namespace
 
 //==============================================================================
@@ -269,6 +277,7 @@ SettingRow::SettingRow (SettingsGroup groupOf, const juce::String& name, const j
     // The gear, in the gutter at its left, which shows under the pointer or with the keyboard focus (VS Code's
     // setting-toolbar-container): the keys reach its menu with Shift+F10 instead.
     auto button = std::make_unique<IconButton> (words::settingsPanel::gear (title), Icon::settings);
+    setButtonIntent (*button, ButtonIntent::open); // its menu
     button->setQuiet (true);
     button->setWantsKeyboardFocus (false);
     button->setTooltip (words::settingsPanel::tooltips::resetSetting);
@@ -317,6 +326,7 @@ juce::ToggleButton& SettingRow::makeSwitch()
 {
     auto button = std::make_unique<juce::ToggleButton>();
     auto& made = *button;
+    setButtonIntent (made, ButtonIntent::toggle);
     switchRow = true;
     setControl (std::move (button), (int) ButtonTint::tickBoxSize);
     return made;
@@ -761,6 +771,7 @@ private:
               group (groupOf),
               panel (p)
         {
+            setButtonIntent (*this, ButtonIntent::pick); // it shows its group
             setTitle (getName());
             setDescription (group == SettingsPanel::shortcuts ? juce::String (words::settingsPanel::contents::shortcuts)
                                                               : juce::String (words::settingsPanel::contents::group (getName())));
@@ -882,6 +893,7 @@ namespace
                 for (int i = 0; i < names.size(); ++i)
                 {
                     auto* button = buttons.add (std::make_unique<juce::ToggleButton> (names[i]));
+                    setButtonIntent (*button, ButtonIntent::toggle);
                     button->setTitle (names[i]);
                     takeSettingsColours (*button);
                     button->onClick = [this, i, button]
@@ -1029,6 +1041,7 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
         };
     }
 
+    setButtonIntent (clearButton, ButtonIntent::act);
     clearButton.setEnabled (false);
     resetSearchStop();
     clearButton.onClick = [this]
@@ -1036,9 +1049,11 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
         search ({});
         searchField.grabKeyboardFocus();
     };
+    setButtonIntent (filterButton, ButtonIntent::open);
     filterButton.onClick = [this] { getFilterMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&filterButton)); };
 
     // Contents, in the narrow layout (resized()), first in Tab's order.
+    setButtonIntent (contentsButton, ButtonIntent::toggle);
     contentsButton.setToolbarStyle (true);
     contentsButton.setTooltip (contentsButton.getTitle());
     contentsButton.setDescription (words::settingsPanel::descriptions::listsTheGroupsOf);
@@ -1259,6 +1274,7 @@ void SettingsPanel::addAudioRows()
 
     a.testSound = &addRow (audio, words::settingsPanel::rows::testSound, words::settingsPanel::rows::playsAShortTone);
     auto test = std::make_unique<juce::TextButton> (words::settingsPanel::texts::testSound);
+    setButtonIntent (*test, ButtonIntent::act);
     test->changeWidthToFitText (SettingsTint::controlHeight);
     const auto testWidth = test->getWidth();
     test->onClick = [this] { engine.playTestSound(); };
@@ -1266,6 +1282,7 @@ void SettingsPanel::addAudioRows()
 
     a.controlPanel = &addRow (audio, words::settingsPanel::rows::driverControlPanel, words::settingsPanel::rows::theDriversOwnSettings);
     auto panelButton = std::make_unique<juce::TextButton> (words::settingsPanel::texts::controlPanel);
+    setButtonIntent (*panelButton, ButtonIntent::open);
     panelButton->changeWidthToFitText (SettingsTint::controlHeight);
     const auto panelWidth = panelButton->getWidth();
     panelButton->onClick = [this]
@@ -1512,7 +1529,42 @@ void SettingsPanel::addPreferenceRows()
         row.setControl (std::move (field), SettingsTint::numberWidth);
     }
 
-    // Appearance: the theme, as its commands set it, and the interface's size.
+    // Appearance: the look and the mode (the theme), as their commands set them, and the interface's size. The look's row is
+    // disabled while the mode is high contrast, which always draws the Classic way, and its description says so: a row that
+    // vanished would leave no word of why the choice had gone.
+    if (commands.getRegistry().find (lookCommands[0]) != nullptr)
+    {
+        auto& row = addRow (appearance, words::settingsPanel::rows::look, words::settingsPanel::rows::whatTheWindowsSurfaces);
+        auto box = std::make_unique<juce::ComboBox>();
+        auto& made = *box;
+        made.addItemList (lookNames, 1);
+        made.onChange = [this, &made, &row]
+        {
+            const auto index = made.getSelectedItemIndex();
+
+            if (juce::isPositiveAndBelow (index, lookCommands.size()))
+                commands.invoke (lookCommands[index]);
+
+            row.update();
+            refreshSoon();
+        };
+        row.refresh = [this, &made, &row]
+        {
+            const auto choosable = isCommandEnabled (lookCommands[0]);
+            made.setSelectedItemIndex (juce::jmax (0, lookValues.indexOf (settings.get (Settings::look))), juce::dontSendNotification);
+            row.setEnabled (choosable);
+            row.setDescriptionText (choosable ? juce::String (words::settingsPanel::rows::whatTheWindowsSurfaces)
+                                              : juce::String (words::settingsPanel::rows::highContrastDrawsClassic));
+        };
+        row.isModified = [this] { return settings.get (Settings::look) != Settings::look.defaultValue; };
+        row.reset = [this]
+        {
+            commands.invoke (lookCommands[lookValues.indexOf (Settings::look.defaultValue)]);
+            refreshSoon();
+        };
+        row.setControl (std::move (box), SettingsTint::choiceWidth);
+    }
+
     if (commands.getRegistry().find (themeCommands[0]) != nullptr)
     {
         auto& row = addRow (appearance, words::settingsPanel::rows::theme, words::settingsPanel::rows::darkOrLightHigh);

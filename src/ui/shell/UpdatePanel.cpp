@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "UpdatePanel.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-components.h>
@@ -51,13 +52,16 @@ UpdatePanel::UpdatePanel (Updates& u, std::function<void()> installUpdate)
     privacy.setJustificationType (juce::Justification::topLeft);
     privacy.setFont (juce::FontOptions (TextSize::small));
 
+    setButtonIntent (action, ButtonIntent::act);
     action.onClick = [this] { runAction(); };
+    setButtonIntent (release, ButtonIntent::open);
     release.onClick = [this]
     {
         const auto found = updates.getAvailable();
         (found.has_value() ? found->notes : updates.getSource().releasesPage).launchInDefaultBrowser();
     };
 
+    setButtonIntent (checkAtStart, ButtonIntent::toggle);
     checkAtStart.setTooltip (words::updatePanel::tooltips::offUntilYouTurn);
     checkAtStart.onClick = [this] { updates.setChecksAtStart (checkAtStart.getToggleState()); };
 

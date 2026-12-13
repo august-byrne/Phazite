@@ -8,6 +8,7 @@
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -134,6 +135,7 @@ public:
         parameters = getAllParameters (device, Reverb::info);
         values = getDefaultValues (Reverb::info);
 
+        setButtonIntent (choose, ButtonIntent::open);
         choose.setButtonText (words::reverbEditor::buttons::chooseSound);
         choose.setTitle (words::reverbEditor::titles::chooseSound);
         choose.setTooltip (words::reverbEditor::tooltips::choosesASoundFile);

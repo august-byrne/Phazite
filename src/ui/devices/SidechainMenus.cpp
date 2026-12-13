@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SidechainMenus.h"
 #include "model/mixer/MixerModel.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-components.h>
@@ -96,6 +97,7 @@ SidechainButton::SidechainButton (ProjectContext& c, DeviceID id)
       context (c),
       device (id)
 {
+    setButtonIntent (*this, ButtonIntent::open);
     setTitle (getSidechainLabel());
     refresh();
 }

@@ -628,7 +628,7 @@ TEST_CASE ("The settings sit alone at the foot of the activity bar, their menu h
     // As VS Code's Manage menu: the command search, the settings' windows (the app's, of which this screen has Settings alone), the looks.
     const auto menu = bar.makeSettingsMenu();
     CHECK (phazite::test::findMenuItem (menu, { "Search Commands" }) != nullptr);
-    CHECK (phazite::test::findMenuItem (menu, { "Theme" }) != nullptr);
+    CHECK (phazite::test::findMenuItem (menu, { "Mode" }) != nullptr);
     CHECK (phazite::test::findMenuItem (menu, { "Keymap" }) != nullptr);
 }
 

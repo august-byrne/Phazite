@@ -3,6 +3,7 @@
 #include "ProgressPanel.h"
 #include "model/base/RealPath.h"
 #include "ui/components/ValueText.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <cmath>
@@ -161,11 +162,14 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
     ceilingField.setTooltip (words::exportPanel::tooltips::normalizingNeverTakes);
 
     fileName.setTitle (words::exportPanel::titles::file);
+    setButtonIntent (changeFileButton, ButtonIntent::open);
     changeFileButton.setTooltip (words::exportPanel::tooltips::choosesAnotherFileOr);
     changeFileButton.onClick = [this] { chooseFile(); };
+    setButtonIntent (showButton, ButtonIntent::open);
     showButton.setButtonText (getShowInFolderText());
     showButton.setTooltip (words::exportPanel::tooltips::showsWhatWasExported);
     showButton.onClick = [this] { exportedTo.revealToUser(); };
+    setButtonIntent (closeButton, ButtonIntent::act);
     closeButton.onClick = [this]
     {
         if (isExporting())
@@ -180,6 +184,7 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
         if (auto* window = findParentComponentOfClass<juce::DialogWindow>())
             window->exitModalState (0); // which deletes it
     };
+    setButtonIntent (exportButton, ButtonIntent::act);
     exportButton.onClick = [this] { exportClicked(); };
     progressBar.setTitle (words::exportPanel::titles::exportProgress);
 

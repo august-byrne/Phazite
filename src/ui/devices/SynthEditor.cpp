@@ -9,6 +9,7 @@
 #include "model/base/Utf8.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -375,6 +376,7 @@ public:
         : view (editor, osc, getParameterOf (editor.getDevice(), Synth::getParameter (osc, Synth::oscPosition)))
     {
         setTitle (words::synthEditor::oscillators::table (getOscillatorName (osc)));
+        setButtonIntent (button, ButtonIntent::open); // a menu of the tables
         button.setTitle (words::synthEditor::oscillators::wavetableChoice (getOscillatorName (osc)));
         button.setTooltip (words::synthEditor::tooltips::choosesTheTableThis);
         button.onClick = [&editor, osc, this]

@@ -7,7 +7,9 @@
 #include "devices/saturation/Saturator.h"
 #include "model/base/Utf8.h"
 #include "text/Text.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -320,7 +322,7 @@ public:
     // Where a button draws its name, in its own coordinates.
     juce::Rectangle<float> getNameArea (int index) const { return buttons[index]->getNameArea(); }
 
-    void paint (juce::Graphics& g) override { paintChoiceFrame (g, getPalette (*this), getChoiceFrame (*this).toFloat()); }
+    void paint (juce::Graphics& g) override { paintChoiceFrame (g, *this, getChoiceFrame (*this).toFloat()); }
 
     void resized() override
     {
@@ -347,6 +349,7 @@ private:
             : juce::Button (name),
               curve (s)
         {
+            setButtonIntent (*this, ButtonIntent::pick);
             setTitle (name);
             setTooltip (describe (s, name));
         }
@@ -390,12 +393,14 @@ private:
             const auto& p = getPalette (*this);
             const auto tint = getDeviceTint (*this);
             const auto area = getLocalBounds().toFloat();
-            paintChoiceOption (g, p, area, ChoiceChip { tint.withAlpha (GraphTint::partCurve), tint, tint }, getToggleState(), highlighted,
-                               down, isDrawnFocused (*this));
+            paintChoiceOption (g, *this, area, ChoiceChip { tint.withAlpha (GraphTint::partCurve), tint, tint }, getToggleState(),
+                               highlighted, down, isDrawnFocused (*this));
 
             auto inner = area.reduced (labelInset + ChoiceTint::chipInset);
             const auto label = inner.removeFromBottom (TextSize::small); // getNameArea()
-            g.setColour (getToggleState() ? tint : p.textMuted);
+            g.setColour (getToggleState()
+                             ? getLitInk (getLook (*this), p, { .kind = LitKind::chosen, .intent = getButtonIntent (*this), .ink = tint })
+                             : p.textMuted);
             // Driven as far as shows its bend, Crush as far as shows its steps.
             g.strokePath (makeShape (curve, curve == Saturator::Shape::crush ? 24.0f : 8.0f, 0.0f, inner, 1.0f),
                           juce::PathStrokeType (1.5f));
@@ -654,6 +659,7 @@ public:
         : picture (view),
           controls (c)
     {
+        setButtonIntent (listen, ButtonIntent::toggle);
         listen.setTitle (words::saturatorEditor::titles::listen);
         listen.setTooltip (words::saturatorEditor::tooltips::playsTheBandAlone);
         listen.setClickingTogglesState (true);

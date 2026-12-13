@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ToolRow.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-components.h>
 
@@ -16,6 +18,7 @@ RowMenuButton::RowMenuButton (const juce::String& title)
     : juce::Button (title),
       arrow (createIcon (Icon::expanded))
 {
+    setButtonIntent (*this, ButtonIntent::open);
     setTitle (title);
 }
 
@@ -62,17 +65,12 @@ void RowMenuButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isD
     const auto& p = getPalette (*this);
     const auto bounds = getLocalBounds().toFloat();
 
-    if (isEnabled() && (isHighlighted || isDown))
-    {
-        g.setColour (isDown ? p.selected : p.hover);
-        g.fillRoundedRectangle (bounds, cornerRadius);
-    }
-
-    if (hasKeyboardFocus (false))
-    {
-        g.setColour (p.focus);
-        g.drawRoundedRectangle (bounds.reduced (0.5f), cornerRadius, 1.0f);
-    }
+    drawKey (g, getLook (*this), p,
+             { .intent = getButtonIntent (*this),
+               .face = KeyFace::quiet,
+               .state = { .enabled = isEnabled(), .over = isHighlighted, .down = isDown, .focused = hasKeyboardFocus (false) },
+               .shape = MaterialShape::rounded (bounds, cornerRadius),
+               .bounds = bounds });
 
     // Its text, the quieter word after it, and the arrow of a menu at the right.
     const auto alpha = isEnabled() ? 1.0f : 0.5f;
@@ -114,6 +112,7 @@ ToolRow::ToolRow()
     // Clicks between the controls go to what is behind the row: its area's tab bar.
     setInterceptsMouseClicks (false, true);
 
+    setButtonIntent (moreButton, ButtonIntent::open);
     moreButton.setQuiet (true);
     moreButton.setTooltip (words::toolRow::moreTooltip);
     moreButton.setMouseClickGrabsKeyboardFocus (false);

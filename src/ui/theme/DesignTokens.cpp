@@ -15,6 +15,14 @@ namespace
                 return juce::Colour (values.light);
             case ThemeName::highContrast:
                 return juce::Colour (values.highContrast);
+            case ThemeName::porcelainDark:
+                return juce::Colour (values.porcelainDark);
+            case ThemeName::porcelainLight:
+                return juce::Colour (values.porcelainLight);
+            case ThemeName::slateDark:
+                return juce::Colour (values.slateDark);
+            case ThemeName::slateLight:
+                return juce::Colour (values.slateLight);
             case ThemeName::dark:
             default:
                 return juce::Colour (values.dark);
@@ -22,9 +30,9 @@ namespace
     }
 
     // The colours replaceThemeColours() put in place of each theme's own, by ThemeName.
-    std::array<std::optional<ThemeColours>, 3>& getReplacedColours()
+    std::array<std::optional<ThemeColours>, std::size (everyTheme)>& getReplacedColours()
     {
-        static std::array<std::optional<ThemeColours>, 3> replaced;
+        static std::array<std::optional<ThemeColours>, std::size (everyTheme)> replaced;
         return replaced;
     }
 

@@ -302,7 +302,8 @@
       "activityBar": "Activity bar"
     },
     "menu": {
-      "theme": "Theme",
+      "look": "Look",
+      "theme": "Mode",
       "keymap": "Keymap"
     },
     "changes_note": "The count on the Versions icon's badge, as screen readers say it after its name (\"Versions, 3 changes\").",
@@ -748,6 +749,9 @@
       "light": "Light",
       "highContrast": "High Contrast",
       "followSystem": "Follow System",
+      "classic": "Classic",
+      "porcelain": "Porcelain",
+      "slate": "Slate",
       "resetSetting": "Reset Setting",
       "driver": "Driver",
       "howPhaziteReachesThe": "How Phazite reaches the audio devices. An audio interface's own ASIO driver gives the least delay.",
@@ -807,7 +811,10 @@
       "recordingCorrection": "Recording Correction",
       "movesWhatTheAudio_note": "{{zero}} is no time at all (\"0 ms\").",
       "movesWhatTheAudio": "Moves what the audio inputs record earlier by this much, after the delays the driver reports. Leave it at {{zero}} unless recordings come out late with this audio interface.",
-      "theme": "Theme",
+      "look": "Look",
+      "whatTheWindowsSurfaces": "What the window's surfaces are made of: flat and outlined (Classic), matte porcelain, or cut slate. Each comes dark and light, as the mode below sets.",
+      "highContrastDrawsClassic": "High contrast always draws the Classic way, for the most legible window: choose another mode to choose the look.",
+      "theme": "Mode",
       "darkOrLightHigh": "Dark or light, high contrast, or as the operating system is set, changing when it does.",
       "interfaceSize": "Interface Size",
       "makesEverythingInPhazites_note": "{{larger}} and {{smaller}} are the names of the commands that step through the sizes, {{where}} where they are in the menus (\"View > Interface Size\").",

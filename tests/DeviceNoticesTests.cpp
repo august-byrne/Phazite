@@ -2,6 +2,7 @@
 // The audio devices plugged in while Phazite runs (src/model/engine/AudioDeviceWatch.h), each offered in a notice in the
 // window's corner (src/ui/shell/DeviceNotices.h; the owner, 2026-11-09), which switches to it as the audio settings would,
 // closes, or goes by itself: on a device manager of the tests' own, whose driver's devices a test plugs in and pulls out.
+#include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/engine/AudioDeviceWatch.h"
@@ -243,6 +244,7 @@ TEST_CASE ("A notice offers a device plugged in, switches to it, closes, goes wi
     rig.driver->plug ("Headphones", false);
     phazite::test::dispatchPendingMessages();
     REQUIRE (notices.getNumNotices() == 1);
+    phazite::test::checkButtonIntents (notices, "a device notice");
     CHECK (notices.isVisible());
     CHECK (changes == 1);
     CHECK (notices.getText (0) == "Headphones is connected. Play through it?");

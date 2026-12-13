@@ -22,6 +22,7 @@ namespace
 
     // Each default is a value its setting takes.
     static_assert (Settings::theme.allows (Settings::theme.defaultValue));
+    static_assert (Settings::look.allows (Settings::look.defaultValue));
     static_assert (Settings::exportFormat.allows (Settings::exportFormat.defaultValue));
 
     static_assert (Settings::interfaceScale.range.contains (Settings::interfaceScale.defaultValue));

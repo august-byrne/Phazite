@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceNotices.h"
 #include "ui/components/Controls.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -47,10 +48,12 @@ public:
             detail.setText (words::deviceNotices::labels::bluetoothAddsAbout150, juce::dontSendNotification);
 
         showMessage (getMessageFor (device));
+        setButtonIntent (switchButton, ButtonIntent::act);
         switchButton.setTooltip (device.isInput ? words::deviceNotices::tooltips::recordsFromItFrom
                                                 : words::deviceNotices::tooltips::playsThroughItFrom);
         setPrimary (switchButton, true);
         switchButton.onClick = [this] { switchToIt(); };
+        setButtonIntent (closeButton, ButtonIntent::act);
         closeButton.setTooltip (words::deviceNotices::tooltips::closesTheNoticeThe);
         closeButton.onClick = [this] { owner.close (*this); };
 

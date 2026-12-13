@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LessonCard.h"
 #include "ui/components/Controls.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-components.h>
@@ -89,9 +90,12 @@ LessonCard::LessonCard (Lessons& l, std::function<juce::Component*(const juce::S
     text.setJustificationType (juce::Justification::topLeft);
     text.setMinimumHorizontalScale (1.0f);
 
+    setButtonIntent (backButton, ButtonIntent::act);
     backButton.setTooltip (words::lessonCard::tooltips::goesBackToThe);
     backButton.onClick = [this] { lessons.back(); };
+    setButtonIntent (nextButton, ButtonIntent::act);
     nextButton.onClick = [this] { lessons.next(); };
+    setButtonIntent (closeButton, ButtonIntent::act);
     closeButton.setTooltip (
         words::lessonCard::tooltips::stopsTheLessonHelp (menuWords::menuPath (menuWords::menus::help, menuWords::submenus::lessons)));
     closeButton.onClick = [this] { lessons.stop(); };

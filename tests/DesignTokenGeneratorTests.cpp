@@ -30,7 +30,8 @@ const char* const themeText = R"({
 }
 )";
 
-const char* const themeFiles[] { "dark", "light", "high-contrast" };
+// In ui::ThemeName's order, as the generator reads them.
+const char* const themeFiles[] { "dark", "light", "high-contrast", "porcelain-dark", "porcelain-light", "slate-dark", "slate-light" };
 
 struct Run
 {
@@ -38,7 +39,7 @@ struct Run
     juce::String output; // with every run of white space made one space, as CMake wraps its messages
 };
 
-// The four token files, each as given or with one text in it replaced: by file name ("base", "dark"...), what to replace
+// The eight token files, each as given or with one text in it replaced: by file name ("base", "dark"...), what to replace
 // and what with.
 struct Change
 {
@@ -101,9 +102,12 @@ TEST_CASE ("The design tokens' generator writes each token as C++, and leaves a 
     CHECK (text.contains ("inline constexpr int m = 8;")); // the alias, as the value it names
     CHECK (text.contains ("inline constexpr double fadeMs = 300.0;"));
     CHECK (text.contains ("inline constexpr double holdSeconds = 2.0;"));
-    CHECK (text.contains (R"({ "text", &Palette::text, { 0xffffffff, 0xffffffff, 0xffffffff }, "" })"));
-    CHECK (text.contains (R"({ "drive", DeviceFamily::drive, { 0x80ff0000, 0x80ff0000, 0x80ff0000 }, "" })"));
-    CHECK (text.contains (R"({ "added", ChangeKind::added, { 0xffffffff, 0xffffffff, 0xffffffff }, "" })"));
+    CHECK (text.contains (
+        R"({ "text", &Palette::text, { 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff }, "" })"));
+    CHECK (text.contains (
+        R"({ "drive", DeviceFamily::drive, { 0x80ff0000, 0x80ff0000, 0x80ff0000, 0x80ff0000, 0x80ff0000, 0x80ff0000, 0x80ff0000 }, "" })"));
+    CHECK (text.contains (
+        R"({ "added", ChangeKind::added, { 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff }, "" })"));
     CHECK (
         text.contains (R"(visit (TokenFacts { "Space::s", "dimension", "px", "Between controls, ending in a backslash\\" }, Space::s);)"));
 

@@ -2,6 +2,7 @@
 // The settings' Shortcuts tab (ui/shell/ShortcutsEditor.h), with the app's commands and keys, worked with the mouse and the
 // keys as the user works it: searching by name and by key, giving a command a key another has, and the changes saved.
 #include "AppScreen.h"
+#include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "TestKeyboardLayouts.h"
 #include "UiTestHelpers.h"
@@ -124,6 +125,7 @@ TEST_CASE ("The shortcuts editor gives a command a key another has, and both kee
     // keymaps share on purpose (Esc, Up, Down...) couldn't be set up again.
     Shortcuts s;
     const auto shared = keyOf ("command + shift + K");
+    phazite::test::checkButtonIntents (*s.tab, "the shortcuts editor");
 
     s.selectRow ("Test Tracks", "test.tracks");
     CHECK (s.giveKey (s.editor().getChangeButton(), shared) == "No other command has this key.");

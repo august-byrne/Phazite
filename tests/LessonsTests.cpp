@@ -3,6 +3,7 @@
 // show one at a time with the keys of the keymap in use, each going on when its command runs, when the song shows it done,
 // or with the card's Next or Skip; the card rings the control a step is about, and a lesson finished is kept as done.
 #include "AppScreen.h"
+#include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/CommandRegistry.h"
@@ -187,6 +188,7 @@ TEST_CASE ("The lesson card shows the step and rings its control, and its button
     phazite::test::dispatchPendingMessages();
     REQUIRE (card.isShowing());
     CHECK (card.getText().startsWith ("Press F9 to see the mixer"));
+    phazite::test::checkButtonIntents (card, "the lesson card");
     phazite::test::checkChildrenApart (card);
 
     // In the window's corner, above the status bar; the hint bar keeps its hints.

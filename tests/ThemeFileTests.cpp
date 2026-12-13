@@ -17,8 +17,6 @@ using namespace phazite::ui;
 
 namespace
 {
-constexpr ThemeName everyTheme[] { ThemeName::dark, ThemeName::light, ThemeName::highContrast };
-
 juce::File getTokensFolder()
 {
     return getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile ("resources").getChildFile ("design");

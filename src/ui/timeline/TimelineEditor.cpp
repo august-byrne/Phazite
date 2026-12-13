@@ -6,6 +6,7 @@
 #include "model/transport/TransportModel.h"
 #include "ui/components/Controls.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/model-commands.h>
@@ -680,8 +681,10 @@ TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, 
     // press in the row makes this one first (UseListener). A click leaves the keys where they were, so that Space still plays
     // rather than pressing the button again; Tab still reaches them.
     toolRow.setTitle (words::timelineEditor::titles::tools);
+    setButtonIntent (snapButton, ButtonIntent::toggle);
     snapButton.onClick = [this] { commands.invoke ("grid.snap"); };
     gridButton.onClick = [this] { showGridMenu(); };
+    setButtonIntent (followPlaybackButton, ButtonIntent::toggle);
     followPlaybackButton.onClick = [this]
     {
         // Paused by a scroll while the song plays: following again, from the playhead. Otherwise on or off.
@@ -712,6 +715,7 @@ TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, 
                                                             ? getToolName (toolToShow)
                                                             : juce::String (words::timelineEditor::toolTitle (getToolName (toolToShow))),
                                                         getToolIcon (toolToShow)));
+        setButtonIntent (*button, ButtonIntent::pick);
         button->setRadioGroupId (1);
         button->setClickingTogglesState (true);
         button->setToggleState (toolToShow == toolChoice.get(), juce::dontSendNotification);

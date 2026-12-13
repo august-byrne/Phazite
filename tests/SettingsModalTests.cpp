@@ -4,9 +4,11 @@
 // (AppScreen.h): the card's size and place as the window's change, the window dimmed behind it, the header's and the card's
 // sizes and colours in both themes, what a press and the keys do while it shows, the focus going round it and back, a
 // drop-down opened in it, the narrow layout and its Contents, screen readers, Alt+F4, the window coming forward, what a
-// repaint in the card paints of the window behind it, and the card's joins. And, skipped, pictures of the window with the
-// card open (--test-suite=settings-pictures --no-skip, into the folder PHAZITE_PICTURES names).
+// repaint in the card paints of the window behind it, and the card's joins. And, skipped, pictures of the window before and
+// with the card open, dark, light and high contrast (--test-suite=settings-pictures --no-skip, into the folder
+// PHAZITE_PICTURES names).
 #include "AppScreen.h"
+#include "ButtonIntentWalk.h"
 #include "GoldenFiles.h"
 #include "PaintCheck.h"
 #include "TestAudioDevice.h"
@@ -14,6 +16,7 @@
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/mixer/MixerModel.h"
 #include "model/transport/TransportModel.h"
 #include "services/Settings.h"
 #include "ui/components/ModalCard.h"
@@ -148,6 +151,7 @@ TEST_CASE ("The settings open in a card over the whole window, as VS Code's moda
     ModalScreen s;
     auto& panel = s.open();
     auto& modal = s.modal();
+    phazite::test::checkButtonIntents (modal, "the settings card");
     CHECK (&modal.getContent() == &panel);
     CHECK (modal.isCurrentlyModal (false));
     CHECK (s.screen.shell.getWindowControlAt ({ 300, 10 }) == juce::Component::WindowControlKind::client);
@@ -988,8 +992,22 @@ TEST_CASE ("Pictures of the window with the settings open" * doctest::test_suite
     REQUIRE_MESSAGE (folder.isDirectory(), "set PHAZITE_PICTURES to a folder for the pictures");
     const auto repository = phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory();
 
-    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light })
+    const auto write = [&folder] (const juce::Image& picture, const juce::String& name)
     {
+        const auto file = folder.getChildFile (name);
+        file.deleteFile();
+        juce::FileOutputStream stream (file);
+        REQUIRE (stream.openedOk());
+        REQUIRE (juce::PNGImageFormat().writeImageToStream (picture, stream));
+        MESSAGE (("Wrote " + file.getFullPathName()).toStdString());
+    };
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::highContrast })
+    {
+        const juce::String themeName = theme == phazite::ui::ThemeName::dark    ? "dark"
+                                       : theme == phazite::ui::ThemeName::light ? "light"
+                                                                                : "high-contrast";
+
         for (const auto& size : { juce::Point<int> (1280, 800), juce::Point<int> (1600, 900), juce::Point<int> (800, 500) })
         {
             phazite::ui::LookAndFeel look { repository.getChildFile ("resources/fonts/Inter") };
@@ -1017,9 +1035,28 @@ TEST_CASE ("Pictures of the window with the settings open" * doctest::test_suite
                     phazite::test::addMidiNote (song, clip, 60 + (n * 5) % 12, phazite::test::at (n), phazite::test::lasting (0.5));
             }
 
+            // The first and third tracks play a synth, so their headers show the record sign (the first armed, as the keyboard plays
+            // it, the third not); the second is muted, so its light is out.
+            const auto tracks = phazite::getAllPlaylistTracks (screen.session.getContext());
+            REQUIRE (tracks.size() >= 3);
+
+            for (const auto& type : phazite::getDeviceTypes (screen.session.getContext()))
+                if (type.description.fileOrIdentifier == "phaziteSynth")
+                {
+                    phazite::chooseInstrument (screen.session.getContext(), tracks[0], type);
+                    phazite::chooseInstrument (screen.session.getContext(), tracks[2], type);
+                }
+
+            phazite::toggleMute (screen.session.getContext(), tracks[1]);
+
             screen.services.settings.set (phazite::Settings::undoSteps, 500.0);
             screen.services.settings.set (phazite::Settings::scrollContinuously, true);
             dispatchPendingMessages();
+
+            // The window behind, the track headers' marks among it, before the card dims it.
+            phazite::test::Mouse (screen.window).moveTo ({ -100, -100 });
+            write (screen.window.createComponentSnapshot (screen.window.getLocalBounds(), true, 1.0f),
+                   "window-" + juce::String (size.x) + "x" + juce::String (size.y) + "-" + themeName + ".png");
 
             auto panel = std::make_unique<SettingsPanel> (screen.services.engineContext, screen.commands, screen.keyboard,
                                                           screen.session.getContext(), screen.services.settings,
@@ -1033,16 +1070,9 @@ TEST_CASE ("Pictures of the window with the settings open" * doctest::test_suite
             {
                 shown.search (search);
                 dispatchPendingMessages();
-                const auto picture = screen.window.createComponentSnapshot (screen.window.getLocalBounds(), true, 1.0f);
-                const auto name = juce::String ("settings-") + juce::String (size.x) + "x" + juce::String (size.y) + "-"
-                                  + (theme == phazite::ui::ThemeName::dark ? "dark" : "light")
-                                  + (juce::String (search).isEmpty() ? "-audio" : "-modified") + ".png";
-                const auto file = folder.getChildFile (name);
-                file.deleteFile();
-                juce::FileOutputStream stream (file);
-                REQUIRE (stream.openedOk());
-                REQUIRE (juce::PNGImageFormat().writeImageToStream (picture, stream));
-                MESSAGE (("Wrote " + file.getFullPathName()).toStdString());
+                write (screen.window.createComponentSnapshot (screen.window.getLocalBounds(), true, 1.0f),
+                       juce::String ("settings-") + juce::String (size.x) + "x" + juce::String (size.y) + "-" + themeName
+                           + (juce::String (search).isEmpty() ? "-audio" : "-modified") + ".png");
             }
 
             screen.shell.closeModal();

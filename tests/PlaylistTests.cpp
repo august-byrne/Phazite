@@ -10,6 +10,7 @@
 #include "model/arrangement/Outlines.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TimelineModel.h"
+#include "model/arrangement/TrackColours.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Clips.h"
@@ -37,6 +38,7 @@
 #include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
 #include "ui/audioclip/AudioClipEditor.h"
+#include "ui/components/ArmButton.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/TrackSwitch.h"
@@ -52,6 +54,7 @@
 #include <array>
 #include <optional>
 #include <set>
+#include <utility>
 
 namespace
 {
@@ -4052,4 +4055,72 @@ TEST_CASE ("A section clicked clears the time range selected in the frame of the
 
     phazite::test::dispatchPendingMessages();
     CHECK (countChanged (shown, screen.window.paintEverything (juce::SoftwareImageType()), shown.getBounds()) == 0);
+}
+
+TEST_CASE ("A track header's marks while off, the arm's sign and a muted light's ring, read at least 3:1 on its header in every "
+           "track colour, at rest, selected and shown below, dark and light")
+{
+    // Drawn in the header's ink, muted (TrackTint::markInk): a fixed grey read 1.7:1 on a dark blue header, and none can read
+    // on every tint, as a bright one turns the header's ink dark.
+    phazite::ui::LookAndFeel lookAndFeel;
+    PlaylistScreen screen;
+    screen.window.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window.setLookAndFeel (nullptr); } };
+
+    // Every track muted, the light out; the second and third with an instrument, so that their record signs show, one of them
+    // off (MIDI keyboards arm one track that plays an instrument).
+    for (const auto& type : phazite::getDeviceTypes (screen.context))
+        if (type.description.fileOrIdentifier == "phaziteSynth")
+            for (const auto track : { screen.tracks[1], screen.tracks[2] })
+                phazite::chooseInstrument (screen.context, track, type);
+
+    for (const auto track : screen.tracks)
+        phazite::toggleMute (screen.context, track);
+
+    phazite::test::dispatchPendingMessages();
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light })
+    {
+        lookAndFeel.setTheme (theme);
+        screen.window.sendLookAndFeelChange();
+
+        for (const auto& colour : phazite::getTrackColours())
+        {
+            CAPTURE (static_cast<int> (theme));
+            CAPTURE (colour.name);
+            phazite::setTrackColours (screen.context, screen.tracks, colour.colour);
+            phazite::test::dispatchPendingMessages();
+            auto offArms = 0;
+
+            // Each header at each of its tints: at rest, selected, and shown below (its devices in the lower panel).
+            for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            {
+                const auto row = phazite::getTrackRow (screen.context, header->getTrack());
+                REQUIRE (row.has_value());
+
+                for (const auto& [isSelected, isShownBelow] :
+                     { std::pair (false, false), std::pair (true, false), std::pair (false, true) })
+                {
+                    CAPTURE (isSelected);
+                    CAPTURE (isShownBelow);
+                    header->update (*row, isSelected, isShownBelow);
+
+                    const auto switches = phazite::test::findAll<phazite::ui::TrackSwitch> (*header);
+                    REQUIRE (switches.size() == 1);
+                    CHECK (phazite::test::getMarkContrast (*header, *switches.getFirst()) >= 3.0);
+
+                    for (auto* arm : phazite::test::findAll<phazite::ui::ArmButton> (*header))
+                    {
+                        if (arm->isVisible() && ! arm->getToggleState())
+                        {
+                            CHECK (phazite::test::getMarkContrast (*header, *arm) >= 3.0);
+                            ++offArms;
+                        }
+                    }
+                }
+            }
+
+            CHECK (offArms >= 3);
+        }
+    }
 }

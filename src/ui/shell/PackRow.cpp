@@ -3,6 +3,7 @@
 #include "model/base/RealPath.h"
 #include "ui/components/Controls.h"
 #include "ui/components/ValueText.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <cmath>
@@ -40,13 +41,17 @@ PackRow::PackRow (SoundPack& p, bool isCompact)
     for (auto* label : { &title, &about, &status })
         label->setJustificationType (juce::Justification::topLeft);
 
+    setButtonIntent (mainButton, ButtonIntent::act);
     mainButton.onClick = [this] { mainButtonClicked(); };
+    setButtonIntent (fileButton, ButtonIntent::open);
     fileButton.setButtonText (said::fromFile);
     fileButton.setTooltip (said::fromFileTip (release.zip.getFileName()));
     fileButton.onClick = [this] { chooseFile(); };
+    setButtonIntent (pageButton, ButtonIntent::open);
     pageButton.setButtonText (said::openReleasePage);
     pageButton.setTooltip (said::openReleasePageTip);
     pageButton.onClick = [this] { pack.getRelease().page.launchInDefaultBrowser(); };
+    setButtonIntent (showButton, ButtonIntent::open);
     showButton.setButtonText (getShowInFolderText());
     showButton.setTooltip (said::showTip);
     showButton.onClick = [this] { pack.getFolder().revealToUser(); };

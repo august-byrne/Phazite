@@ -22,6 +22,7 @@
 #include "model/transport/RecordingModel.h"
 #include "ui/components/ArmButton.h"
 #include "ui/components/PowerSwitch.h"
+#include "ui/components/TrackSwitch.h"
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/DeviceSlots.h"
 #include "ui/mixer/MasterStrip.h"
@@ -35,6 +36,7 @@
 #include <functional>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 TEST_CASE ("The mixer's strips keep their parts apart, however short the window is")
 {
@@ -1148,4 +1150,81 @@ TEST_CASE ("When a send makes a loop of another's, the mixer takes that strip's 
     CHECK (phazite::getSends (*song, r3).empty());
 
     setSong (context, nullptr);
+}
+
+TEST_CASE ("A mixer strip's marks while off, the arm's sign, a muted light's ring and a device's power switch, read at least 3:1 "
+           "at rest, selected and shown below, dark and light")
+{
+    // Drawn in the text colour, muted (TrackTint::markInk), as a track header's are in its ink: the strip's accent wash pulled
+    // a tick box's edge under 3:1 on a selected strip.
+    phazite::ui::LookAndFeel lookAndFeel;
+    MixerScreen screen;
+    auto& song = *screen.song;
+    const auto tracks = phazite::ensureTracks (song, 2);
+
+    // Both tracks muted and playing a synth, so that their record signs show, one of them off (MIDI keyboards arm one track
+    // that plays an instrument), with an equalizer switched off.
+    for (const auto& type : phazite::getDeviceTypes (screen.context))
+        if (type.description.fileOrIdentifier == phazite::devices::Synth::typeID)
+            for (const auto track : tracks)
+                phazite::chooseInstrument (screen.context, track, type);
+
+    for (const auto track : tracks)
+    {
+        phazite::toggleMute (screen.context, track);
+        const auto eq = phazite::test::addOwnDevice (song, track, phazite::devices::Equalizer::typeID);
+        REQUIRE (eq.isValid());
+        phazite::setDeviceOn (screen.context, eq, false);
+    }
+
+    screen.open();
+    screen.window->setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window->setLookAndFeel (nullptr); } };
+    screen.showAll();
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light })
+    {
+        CAPTURE (static_cast<int> (theme));
+        lookAndFeel.setTheme (theme);
+        screen.window->sendLookAndFeelChange();
+        auto offArms = 0, offSwitches = 0;
+
+        for (const auto& [isSelected, isShownBelow] : { std::pair (false, false), std::pair (true, false), std::pair (false, true) })
+        {
+            CAPTURE (isSelected);
+            CAPTURE (isShownBelow);
+
+            for (const auto track : tracks)
+            {
+                auto& strip = screen.stripOf (track);
+                strip.setSelected (isSelected);
+                strip.setShownBelow (isShownBelow);
+
+                const auto lights = phazite::test::findAll<phazite::ui::TrackSwitch> (strip);
+                REQUIRE (lights.size() == 1);
+                CHECK (phazite::test::getMarkContrast (strip, *lights.getFirst()) >= 3.0);
+
+                for (auto* arm : phazite::test::findAll<phazite::ui::ArmButton> (strip))
+                {
+                    if (arm->isVisible() && ! arm->getToggleState())
+                    {
+                        CHECK (phazite::test::getMarkContrast (strip, *arm) >= 3.0);
+                        ++offArms;
+                    }
+                }
+
+                for (auto* power : phazite::test::findAll<phazite::ui::PowerSwitch> (strip))
+                {
+                    if (power->isVisible() && ! power->getToggleState())
+                    {
+                        CHECK (phazite::test::getMarkContrast (strip, *power) >= 3.0);
+                        ++offSwitches;
+                    }
+                }
+            }
+        }
+
+        CHECK (offArms >= 3);
+        CHECK (offSwitches >= 6);
+    }
 }

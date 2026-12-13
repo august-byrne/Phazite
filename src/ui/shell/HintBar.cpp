@@ -2,6 +2,7 @@
 #include "HintBar.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/timeline/TimelineEditor.h"
 
 #include <PhaziteText/ui-shell.h>
@@ -33,7 +34,8 @@ void HintBar::paint (juce::Graphics& g)
 {
     // On the status bar's background, the window's frame.
     const auto& p = getPalette (*this);
-    g.fillAll (p.surface);
+    // Its ground, a plate (ui/theme/Materials.h).
+    drawPlate (g, getLook (*this), p, { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = p.surface });
 
     g.setColour (alert.isNotEmpty() ? p.warning : p.textMuted);
     g.setFont (juce::FontOptions (TextSize::small));

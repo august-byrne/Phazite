@@ -4,6 +4,7 @@
 #include "ui/components/ModulatorDrag.h"
 #include "ui/devices/DeviceMenus.h"
 #include "ui/input/CommandBridge.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-components.h>
@@ -141,6 +142,7 @@ namespace strip
         showAsDecibels (*level);
         attachment.setParameter (getSendLevelTo (context, from, target.returnTrack));
 
+        setButtonIntent (prePost, ButtonIntent::toggle);
         prePost.setTooltip (words::stripParts::send::prePostTooltip);
         prePost.onClick = [this]
         {
@@ -167,6 +169,7 @@ namespace strip
         if (style == Style::row)
         {
             remove = std::make_unique<juce::TextButton> (words::stripParts::send::remove);
+            setButtonIntent (*remove, ButtonIntent::act);
             remove->setTooltip (words::stripParts::send::removeTooltip);
             remove->onClick = [this]
             {

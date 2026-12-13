@@ -4,6 +4,7 @@
 #include "model/automation/AutomationModel.h"
 #include "ui/components/ModulatorDrag.h"
 #include "ui/devices/ModulatorEditor.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
@@ -149,6 +150,7 @@ ModulatorSlots::ModulatorSlots (ProjectContext& projectContext)
       addButton (words::modulatorSlots::addModulator)
 {
     setTitle (words::modulatorSlots::modulators);
+    setButtonIntent (addButton, ButtonIntent::add);
     addButton.setTooltip (words::modulatorSlots::addTooltip);
     addButton.onClick = [this] { showAddMenu(); };
     addAndMakeVisible (addButton);

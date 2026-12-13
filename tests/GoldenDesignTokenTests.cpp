@@ -78,7 +78,12 @@ juce::StringArray describeEveryToken()
 
     const std::pair<ThemeName, const char*> themes[] = { { ThemeName::dark, "dark" },
                                                          { ThemeName::light, "light" },
-                                                         { ThemeName::highContrast, "highContrast" } };
+                                                         { ThemeName::highContrast, "highContrast" },
+                                                         { ThemeName::porcelainDark, "porcelainDark" },
+                                                         { ThemeName::porcelainLight, "porcelainLight" },
+                                                         { ThemeName::slateDark, "slateDark" },
+                                                         { ThemeName::slateLight, "slateLight" } };
+    static_assert (std::size (themes) == std::size (everyTheme));
 
     for (const auto& [theme, themeName] : themes)
     {

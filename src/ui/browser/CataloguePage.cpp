@@ -243,11 +243,13 @@ public:
                                                   : juce::String (words::notHere),
                          juce::dontSendNotification);
 
+        setButtonIntent (licence, ButtonIntent::open);
         licence.setButtonText (entry.licence);
         licence.setTitle (words::licenceTitle (entry));
         licence.setTooltip (words::licenceTip);
         licence.onClick = [this] { entry.licenceUrl.launchInDefaultBrowser(); };
 
+        setButtonIntent (action, ButtonIntent::act);
         action.setTitle (entry.name);
         action.onClick = [this] { act(); };
 
@@ -448,11 +450,13 @@ public:
         action.setTitle (release.name);
         action.onClick = [this] { act(); };
 
+        setButtonIntent (pageButton, ButtonIntent::open);
         pageButton.setButtonText (said::openPage);
         pageButton.setTitle (said::openPage);
         pageButton.setTooltip (said::packs::openPageTip (release.name));
         pageButton.onClick = [this] { pack.getRelease().page.launchInDefaultBrowser(); };
 
+        setButtonIntent (fileButton, ButtonIntent::open);
         fileButton.setButtonText (said::packs::fromFile);
         fileButton.setTitle (said::packs::fromFile);
         fileButton.setTooltip (said::packs::fromFileTip (release.name, release.zip.getFileName()));

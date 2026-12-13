@@ -7,8 +7,10 @@
 #include "model/project/ProjectContents.h"
 #include "model/transport/TransportModel.h"
 #include "ui/input/CommandUI.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <algorithm>
 #include <cmath>
@@ -108,6 +110,7 @@ struct StatusBar::Item : public juce::Button
     explicit Item (const juce::String& title)
         : juce::Button (title)
     {
+        setButtonIntent (*this, ButtonIntent::open); // its menu or its window; Low Latency a switch (below)
         setTitle (title);
         setMouseClickGrabsKeyboardFocus (false);
     }
@@ -181,22 +184,24 @@ struct StatusBar::Item : public juce::Button
         const auto on = getToggleState();
 
         if (on)
-        {
-            g.setColour (p.switchedOn);
-            g.fillRoundedRectangle (pill, cornerRadius);
-            g.setColour (p.switchedOnEdge);
-            g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
-        }
+            drawLit (g, getLook (*this), p,
+                     { .shape = MaterialShape::rounded (pill, cornerRadius),
+                       .bounds = getLocalBounds().toFloat(),
+                       .fill = p.switchedOn,
+                       .edge = p.switchedOnEdge });
 
-        // As VS Code's status bar items: a rounded pill under the pointer, as tall as the items, a little in from its sides.
-        if ((isHighlighted || isDown) && onClick != nullptr)
-        {
-            g.setColour (isDown ? p.selected : p.hover);
-            g.fillRoundedRectangle (pill, cornerRadius);
-        }
+        // As VS Code's status bar items: a rounded pill under the pointer, as tall as the items, a little in from its sides; a
+        // quiet key's wash (ui/theme/Materials.h), over the lit one while it is on, where a click does something.
+        drawKey (g, getLook (*this), p,
+                 { .intent = getButtonIntent (*this),
+                   .face = KeyFace::quiet,
+                   // Enabled here means clickable: an item that a click does nothing on shows no wash under the pointer.
+                   .state = { .enabled = onClick != nullptr, .over = isHighlighted, .down = isDown },
+                   .shape = MaterialShape::rounded (pill, cornerRadius),
+                   .bounds = getLocalBounds().toFloat() });
 
         auto area = getLocalBounds().reduced (Space::s, 0);
-        const auto ink = on                              ? p.switchedOnInk
+        const auto ink = on ? getLitInk (getLook (*this), p, { .kind = LitKind::switchedOn, .intent = getButtonIntent (*this) })
                          : emphasis == Emphasis::warning ? p.warning
                          : emphasis == Emphasis::normal  ? p.text
                                                          : p.textMuted;
@@ -262,6 +267,7 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
     delayItem->onClick = [this] { commands.invoke ("options.audioSettings"); };
     audioItem->onClick = [this] { commands.invoke ("options.audioSettings"); };
     lowLatencyItem->setIcon (Icon::lowLatency);
+    setButtonIntent (*lowLatencyItem, ButtonIntent::toggle);
     lowLatencyItem->show (words::statusBar::texts::lowLatency, Item::Emphasis::quiet);
     lowLatencyItem->onClick = [this]
     {
@@ -635,7 +641,9 @@ void StatusBar::tick()
 void StatusBar::paint (juce::Graphics& g)
 {
     // On the window's frame, as VS Code's status bar in its Modern UI, without a line above it.
-    g.fillAll (getPalette (*this).surface);
+    // Its ground, a plate (ui/theme/Materials.h).
+    drawPlate (g, getLook (*this), getPalette (*this),
+               { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = getPalette (*this).surface });
 }
 
 void StatusBar::resized()

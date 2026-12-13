@@ -53,25 +53,41 @@
         "name": "Keymap: {{keymap}}",
         "synonyms": "shortcuts, keys, keyboard, hotkeys"
       },
-      "theme_note": "The themes' commands, by their IDs (options.theme.dark...), and the synonyms they share but Follow System's.",
+      "look_note": "The looks' commands, by their IDs (options.look.classic...), and the synonyms they share: what the window's surfaces are made of, in the dark and the light modes (high contrast always draws the Classic way).",
+      "look": {
+        "synonyms": "theme, style, skin, appearance, materials, design",
+        "classic": {
+          "name": "Look: Classic",
+          "description": "Flat panels and outlined controls, as a code editor draws them."
+        },
+        "porcelain": {
+          "name": "Look: Porcelain",
+          "description": "Matte plates on a grey table: what changes the music a thin tile, what is on under a frosted glaze."
+        },
+        "slate": {
+          "name": "Look: Slate",
+          "description": "Cut slate parted by scored lines: what is on glows amber, the places where new things go are fern."
+        }
+      },
+      "theme_note": "The modes' commands, by their IDs (options.theme.dark...: the setting was the theme before the looks came, and is shown as the mode), and the synonyms they share but Follow System's.",
       "theme": {
-        "synonyms": "colours, colors, appearance, dark mode, accessibility",
+        "synonyms": "theme, colours, colors, appearance, dark mode, accessibility",
         "dark": {
-          "name": "Theme: Dark",
+          "name": "Mode: Dark",
           "description": "Light text on dark panels."
         },
         "light": {
-          "name": "Theme: Light",
+          "name": "Mode: Light",
           "description": "Dark text on light panels."
         },
         "highContrast": {
-          "name": "Theme: High Contrast",
-          "description": "White and yellow on black, for the most contrast."
+          "name": "Mode: High Contrast",
+          "description": "White and yellow on black, for the most contrast. It always draws the Classic way."
         },
         "followSystem": {
-          "name": "Theme: Follow System",
+          "name": "Mode: Follow System",
           "description": "Dark or light as the operating system is set, changing when it does.",
-          "synonyms": "colours, colors, appearance, dark mode, light mode, automatic, os theme"
+          "synonyms": "theme, colours, colors, appearance, dark mode, light mode, automatic, os theme"
         }
       }
     },

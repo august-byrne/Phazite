@@ -150,13 +150,21 @@ private:
     void installUpdate();
     void showUpdateState(); // the settings' icon's badge and the update command's name, as the update check is now
     juce::String shownUpdateName;
-    void setTheme (ui::ThemeName);
+    // The mode (Settings::theme: dark, light or high contrast) and the look (Settings::look), which together say the theme the
+    // window is drawn in (ui::getThemeFor()): high contrast is Classic's whatever the look.
+    void setTheme (ui::ThemeMode);
+    void setLook (ui::Look);
+    bool isLookChosen (ui::Look) const;      // the look kept (ticked, greyed, in high contrast too)
+    bool canChooseLookNow() const;           // not in high contrast, which is Classic's alone
+    bool isModeChosen (ui::ThemeMode) const; // the mode chosen, while the window doesn't follow the system's
+    ui::ThemeMode mode = ui::ThemeMode::dark;
+    ui::Look look = ui::Look::classic;
 
-    // Theme: Follow System: dark or light as the operating system is set, changing with it, as Ableton Live 12's Follow System,
+    // Mode: Follow System: dark or light as the operating system is set, changing with it, as Ableton Live 12's Follow System,
     // VS Code's and Figma's do (the owner's UX audit, 2026-11-12); the settings keep it as "system".
     void followSystemTheme();
     bool followsSystemTheme = false;
-    void applyTheme (ui::ThemeName); // the palette, in every window
+    void applyTheme(); // the look in the mode, in every window
     void darkModeSettingChanged() override;
     void setHoverHelp (bool);
     void setInterfaceScale (float);

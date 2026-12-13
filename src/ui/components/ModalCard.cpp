@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ModalCard.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-components.h>
 
@@ -110,8 +112,10 @@ ModalCard::ModalCard (std::unique_ptr<juce::Component> contentToShow, Options op
         addAndMakeVisible (*button);
     }
 
+    setButtonIntent (maximizeButton, ButtonIntent::toggle);
     maximizeButton.onClick = [this] { setMaximized (! maximized); };
     maximizeButton.setVisible (! options.fitsContent);
+    setButtonIntent (closeButton, ButtonIntent::act);
     closeButton.setTooltip (words::buttons::close);
     closeButton.onClick = [this] { close(); };
     updateMaximizeButton();
@@ -284,10 +288,10 @@ void ModalCard::paintCard (juce::Graphics& g, juce::Rectangle<int> card)
     const auto header = getHeader (card);
     const auto inner = cardCornerRadius - (float) edge;
 
-    // The body, on the editor's background; the header on the title bar's colour, its top corners rounded inside the edge,
-    // with its line under it.
-    g.setColour (p.background);
-    g.fillRoundedRectangle (bounds, cardCornerRadius);
+    // A card plate (ui/theme/Materials.h): the body, on the editor's background, and its edge over what it holds. The header
+    // on the title bar's colour, its top corners rounded inside the edge, with its line under it.
+    const auto look = getLook (*this);
+    drawPlate (g, look, p, { .kind = PlateKind::card, .area = bounds, .fill = p.background, .radius = cardCornerRadius });
 
     juce::Path top;
     top.addRoundedRectangle ((float) header.getX(), (float) header.getY(), (float) header.getWidth(), (float) header.getHeight(), inner,
@@ -306,8 +310,7 @@ void ModalCard::paintCard (juce::Graphics& g, juce::Rectangle<int> card)
     g.setFont (juce::FontOptions (TextSize::small, juce::Font::bold)); // Inter's SemiBold (LookAndFeel)
     g.drawText (options.title, area, juce::Justification::centredLeft, true);
 
-    g.setColour (p.border);
-    g.drawRoundedRectangle (bounds.reduced (0.5f), cardCornerRadius, 1.0f);
+    drawPlate (g, look, p, { .kind = PlateKind::cardEdge, .area = bounds, .radius = cardCornerRadius });
 }
 
 void ModalCard::paintShadow (juce::Graphics& g, juce::Rectangle<int> card)

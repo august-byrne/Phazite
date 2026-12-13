@@ -6,6 +6,7 @@
 #include "devices/dynamics/Compressor.h"
 #include "model/base/Utf8.h"
 #include "model/project/ProjectContext.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -143,6 +144,7 @@ public:
         : controls (c),
           picker (std::move (shownPicker))
     {
+        setButtonIntent (listen, ButtonIntent::toggle);
         listen.setTitle (words::compressorEditor::titles::listen);
         listen.setTooltip (words::compressorEditor::tooltips::playsWhatTheCompressor);
         listen.setClickingTogglesState (true);
