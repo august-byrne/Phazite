@@ -353,33 +353,28 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 
 - **284. A walk or a folder's read of the browser's library stuck on a drive that doesn't answer can run on past the
   program's end as Phazite quits.** As the library goes (`Library::~Library()`, `src/services/Library.cpp`), it waits
-  for its walks under way, the read of the index kept from the last start and its listings' reads (a folder's listing
-  with the record of the pack it is in, and the headers it reads) to end, each at its next step, but not for one inside
-  a call that hasn't returned for `stuckMilliseconds` (three seconds): on a share that went or a disk spinning up, it is
-  left to end by itself, as no thread is ended by force; while none is, it waits for the listing threads' jobs to their
-  ends too. Should a stuck call return while the program's static objects go, after `main()` has returned (the threads
-  left are ended with the process only once they have), it takes its next step with what is gone: a preset's names, or
-  a pack record's, are pooled in JUCE's `StringPool` as they are parsed, the pack records already read are kept in a
-  static of Phazite's own (`getPackRecordsRead()`), and the walk, or the stuck read, lets go of the listings' audio
-  formats, whose leak detector has gone too; beside a stuck read, the listing threads' jobs are left behind with it,
-  and at the end those formats and the jobs' threads (`juce::Thread`s) are reported as leaks in a Debug build. A
-  folder's read takes its pack's record inside the same call as its listing (`runRead()`), with no look at whether the
-  library has gone between the two: a listing that returns as Phazite quits reads the record too, and a listing that
-  took nearly three seconds leaves the record's read less than the rest of them before it counts as stuck. Effect: a
-  crash or a reported leak as Phazite quits, whenever a walk or a read is still inside a call that hung, and only if
-  that call returns in the moment the static objects take to go. One that takes no step for three seconds without being
-  stuck is left so too: a step of a very large
-  library's walk in a Debug build, the parse of a large preset (one that holds a plug-in's state), a thread the system
-  didn't run for that long. What this can't close is the thread inside the call that hung, which nothing can end or wait
-  for to its end. Found while the smoke test's crash as Phazite quit (`PhaziteStarts`, 2026-12-13), which a walk that
-  wasn't stuck made, was fixed; not seen. To fix: when a walk or a read is still left behind
-  (`Library::getWalksUnderWay()`, `Library::endListingsLeftBehind()`) once JUCE's shutdown is done, the app ends the
-  process without the static objects' destructors (`std::quick_exit()`, after the log is written), as nothing of the
-  user's is left to write then; or the steps after a call that may hang use nothing that lasts only as long as the
-  program. The pack record's read alone, a smaller fix (the change's third review, 2026-12-13): after `readEntries()`,
-  under the listings' lock, stop if the library has gone, else mark the record's read as a call of its own
-  (`inCallSince` anew) before `findPackHolding()`; and keep the records read in a static never destroyed, as
-  `getListingsLeftBehind()` is.
+  for its walks under way, the read of the index kept from the last start and its listings' reads (a folder's listing,
+  the record of the pack it is in and the headers it reads, each a call of its own, taken only while the library is
+  there) to end, each at its next step, but not for one inside a call that hasn't returned for `stuckMilliseconds`
+  (three seconds): on a share that went or a disk spinning up, it is left to end by itself, as no thread is ended by
+  force; while none is, it waits for the listing threads' jobs to their ends too. Should a stuck call return while the
+  program's static objects go, after `main()` has returned (the threads left are ended with the process only once they
+  have), it takes its next step with what is gone: a preset's names, or a pack record's, are pooled in JUCE's
+  `StringPool` as they are parsed, and the walk, or the stuck read, lets go of the listings' audio formats, whose leak
+  detector has gone too; beside a stuck read, the listing threads' jobs are left behind with it, and at the end those
+  formats and the jobs' threads (`juce::Thread`s) are reported as leaks in a Debug build. Effect: a crash or a reported
+  leak as Phazite quits, whenever a walk or a read is still inside a call that hung, and only if that call returns in
+  the moment the static objects take to go. One that takes no step for three seconds without being stuck is left so
+  too: a step of a very large library's walk in a Debug build, the parse of a large preset (one that holds a plug-in's
+  state), a thread the system didn't run for that long. What this can't close is the thread inside the call that hung,
+  which nothing can end or wait for to its end. Found while the smoke test's crash as Phazite quit (`PhaziteStarts`,
+  2026-12-13), which a walk that wasn't stuck made, was fixed; not seen. To fix: when a walk or a read is still left
+  behind (`Library::getWalksUnderWay()`, `Library::endListingsLeftBehind()`) once JUCE's shutdown is done, the app ends
+  the process without the static objects' destructors (`std::quick_exit()`, after the log is written), as nothing of
+  the user's is left to write then; or the steps after a call that may hang use nothing that lasts only as long as the
+  program. Done so far: a folder's read takes its pack's record in a call of its own, only while the library is there,
+  and the pack records read, a walk's and a listing's, are kept in a static never destroyed (`getPackRecordsRead()`), as
+  the listings' jobs left behind are (`getListingsLeftBehind()`).
 
 ## Tests
 

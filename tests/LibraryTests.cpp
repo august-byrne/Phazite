@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The browser's model: sounds by folder and by search, tags from names, favorites and recent items, and previews.
 #include "HeldFile.h"
+#include "SoundPackTestHelpers.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/base/WholeFile.h"
@@ -553,6 +554,86 @@ TEST_CASE ("The library's going waits for a listing's header read that isn't stu
     // The listing closed and the library gone, on the message thread: once the read has ended, not before.
     listing = nullptr;
     library = nullptr;
+    CHECK (held.state->waitedFor.load());
+    CHECK (held.state->holding.load() == 0);
+}
+
+namespace
+{
+// A library of a sound pack alone, at rest: the pack's folder, with Phazite's record of it, read from the disk as it is
+// listed (not from the index), so that a listing of it reads its record (Library::findPackHolding()).
+struct PackLibrary
+{
+    PackLibrary()
+    {
+        REQUIRE (pack.createDirectory());
+        REQUIRE (pack.getChildFile ("Bowed.sfz").replaceWithText ("<region> sample=Samples/C3.wav\n"));
+        phazite::test::markInstalled (pack, "Stand-In Strings", 1, { "Bowed.sfz" }, { "Samples" });
+        REQUIRE (phazite::test::runTimersUntil ([] { return phazite::Library::getWalksUnderWay() == 0; }));
+        library = std::make_unique<phazite::Library> (phazite::test::getEngineContext(), settings, juce::File(), presets);
+        library->setPacks ({ pack });
+        library->setListsFromIndex (false);
+        REQUIRE (phazite::test::runTimersUntil ([this] { return ! library->isIndexing(); }));
+    }
+
+    TemporaryFolder temp;
+    const juce::File presets = temp.folder.getChildFile ("Presets"), pack = temp.folder.getChildFile ("Stand-In Strings");
+    phazite::Settings settings;
+    std::unique_ptr<phazite::Library> library;
+};
+} // namespace
+
+TEST_CASE ("The library's going while a folder's listing is held stops its read before the record of the pack it is in")
+{
+    // Known bug 284's review (2026-12-13): a listing that returns as Phazite quits reads no pack record after the library has
+    // gone, as that record's read is a call of its own, taken only while the library is there.
+    const phazite::test::HeldClock clock; // which doesn't move: the listing is never stuck, however long it is held
+    PackLibrary made;
+
+    const HeldUntilWaitedFor held;
+    const auto recordAsked = std::make_shared<std::atomic<bool>> (false);
+    made.library->setBeforeListing (held.makeHook (made.pack, &phazite::Library::getListingReadsWaitedFor));
+    made.library->setBeforePackRecord ([recordAsked, at = made.pack] (const juce::File& folder)
+                                       { recordAsked->store (recordAsked->load() || folder == at); });
+    auto listing = made.library->startListing (made.pack, [] (std::optional<std::vector<phazite::LibraryItem>>) {});
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&held] { return held.state->holding.load() == 1; }));
+
+    listing = nullptr;
+    made.library = nullptr; // waits for the read, which stops at its next step
+    CHECK (held.state->waitedFor.load());
+    CHECK (held.state->holding.load() == 0);
+    CHECK_FALSE (recordAsked->load());
+}
+
+TEST_CASE ("A listing that took nearly three seconds gives the record of the pack its folder is in three seconds of its own")
+{
+    // A pack record's read is a call of its own with its own mark (Read::inCallSince): after a listing of 2.5 s, a record
+    // that takes 1 s more isn't stuck, and the library's going waits for it to end, as it waits for any read not stuck.
+    phazite::test::HeldClock clock;
+    PackLibrary made;
+
+    const HeldUntilWaitedFor held;
+    const auto holdRecord = held.makeHook (made.pack, &phazite::Library::getListingReadsWaitedFor);
+    made.library->setBeforeListing (
+        [&clock, at = made.pack] (const juce::File& folder)
+        {
+            if (folder == at)
+                clock.advance (2500.0);
+        });
+    made.library->setBeforePackRecord (
+        [&clock, holdRecord, at = made.pack] (const juce::File& folder)
+        {
+            if (folder != at)
+                return;
+
+            clock.advance (1000.0);
+            holdRecord (folder);
+        });
+    auto listing = made.library->startListing (made.pack, [] (std::optional<std::vector<phazite::LibraryItem>>) {});
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&held] { return held.state->holding.load() == 1; }));
+
+    listing = nullptr;
+    made.library = nullptr;
     CHECK (held.state->waitedFor.load());
     CHECK (held.state->holding.load() == 0);
 }

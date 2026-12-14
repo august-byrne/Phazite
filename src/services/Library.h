@@ -370,8 +370,11 @@ public:
 
     // Tests: what a patch's thread, or the index's walk, does before it reads a new file's header, and what the walk does
     // before it lists a folder, as the read of the index kept from the last start does before it reads its file (both held
-    // until let go); and how many headers the listings read, since the program started (the gates).
+    // until let go); what a listing's thread does before it reads the record of the pack its folder is in, after its listing
+    // (held, as a pack's folder on a drive that is slow to wake); and how many headers the listings read, since the program
+    // started (the gates).
     void setBeforeHeader (std::function<void (const juce::File&)> before) const;
+    void setBeforePackRecord (std::function<void (const juce::File&)> before) const;
     void setBeforeWalkListing (std::function<void (const juce::File&)> before) const;
     static juce::int64 getHeadersReadByListings() noexcept { return headersReadByListings.load(); }
 
@@ -799,8 +802,8 @@ private:
 
     // The folders among a folder's entries that a pack's record leaves out (PackContents: its instruments' recordings), for
     // the pack that holds the folder, its record as the caller read it (findPackHolding(), which asks the disk: a listing's
-    // read does it inside its call); its other SFZ files stay, as files. And the packs' work folder (isPacksWork()): left out
-    // where it is listed, and what it holds, asked for, is nothing. Asks no disk.
+    // read does it in a call of its own, while the library is there); its other SFZ files stay, as files. And the packs'
+    // work folder (isPacksWork()): left out where it is listed, and what it holds, asked for, is nothing. Asks no disk.
     static void leaveOutPacksOwn (std::vector<Entry>&, const juce::File& folder, const juce::Array<juce::File>& packFolders,
                                   const std::optional<PackContents>& pack);
     static std::optional<std::vector<LibraryItem>> readFolder (const juce::File& folder, const juce::File& root,
@@ -870,7 +873,7 @@ private:
     {
         juce::File folder, root;
         std::vector<Waiter> waiters;
-        std::optional<double> inCallSince; // devices::Clock, while inside the system's call (its listing, a header)
+        std::optional<double> inCallSince; // devices::Clock, while inside the system's call (its listing, its pack's record, a header)
         double createdAt = 0.0;            // devices::Clock: asked for
         bool started = false;              // taken by a thread
         std::int64_t sequence = 0;         // when it listed the folder, among the walk's and the other reads' listings
@@ -889,7 +892,7 @@ private:
         std::set<std::shared_ptr<Read>> inFlight;            // their root's turn given: ready, or taken by a thread
         std::deque<std::shared_ptr<Read>> ready;             // to be taken by the next thread free (takeRead())
         int spareOffered = 0, spareRunning = 0;              // spare threads asked for, and reading
-        std::function<void (const juce::File&)> before, beforeHeader, beforeWalk;
+        std::function<void (const juce::File&)> before, beforeHeader, beforeWalk, beforePackRecord;
         bool fromIndex = true;
 
         // The folders listed for the browser, by path, the newest last, as many as mostShown: the walk reads the loop data of

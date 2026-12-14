@@ -2090,9 +2090,9 @@ Library::~Library()
 
     // The folders' listings: nothing more of the library's from now on. What waits is dropped; each read taken by a thread
     // is waited for until it has let go of it, which is soon, as it stops at its next step (after its folder's listing, after
-    // a header: a preset's parse among them, with JUCE's StringPool again), as a walk is; but not one stuck inside the
-    // system's call (stuckMilliseconds past), or that becomes stuck while it is waited for, which is left behind (known bug
-    // 284).
+    // its pack's record, after a header: a preset's parse among them, with JUCE's StringPool again), as a walk is; but not
+    // one stuck inside the system's call (stuckMilliseconds past), or that becomes stuck while it is waited for, which is
+    // left behind (known bug 284).
     {
         const std::scoped_lock held (listingsShared->lock);
         listingsShared->library = nullptr;
@@ -2171,9 +2171,11 @@ namespace
         std::map<juce::String, PackRecordRead> byFolder;
     };
 
+    // Never destroyed, as a pack record's read (a walk's or a listing's) that hung as Phazite quits may end after the static
+    // objects have gone.
     PackRecordsRead& getPackRecordsRead()
     {
-        static PackRecordsRead read;
+        static auto& read = *new PackRecordsRead();
         return read;
     }
 
@@ -3650,7 +3652,7 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
         return state != nullptr && ! state->cancelled.load();
     };
 
-    std::function<void (const juce::File&)> before;
+    std::function<void (const juce::File&)> before, beforePackRecord;
     juce::Array<juce::File> packFolders;
     auto wanted = true;
 
@@ -3662,6 +3664,7 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
             return;
 
         before = shared->before;
+        beforePackRecord = shared->beforePackRecord;
         packFolders = shared->library->getPacks(); // under its packs' lock, inside this one
         wanted = std::any_of (read->waiters.begin(), read->waiters.end(), isWaitedFor);
         read->started = true;
@@ -3669,15 +3672,36 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
         read->inCallSince = devices::Clock::getMilliseconds();
     }
 
-    // The system's call, which a drive that doesn't answer holds: then nothing more of the library's, once it has gone. With
-    // it, the record of the pack the folder is in (a file in the packs' folder, which may be on the same drive), and not what
-    // that leaves out, as the walk and listFolder() leave it out: outside the call, a read does memory work alone, which the
-    // library's going waits for to its end (~Library()).
+    // The system's call, which a drive that doesn't answer holds: then nothing more of the library's, once it has gone. Then,
+    // a call of its own, the record of the pack the folder is in (a file in the packs' folder, which may be on the same
+    // drive), only while the library is there, with a stuck mark of its own; and not what that leaves out, as the walk and
+    // listFolder() leave it out: outside the calls, a read does memory work alone, which the library's going waits for to
+    // its end (~Library()).
     if (wanted && before != nullptr)
         before (read->folder);
 
     auto entries = wanted ? readEntries (read->folder) : std::nullopt;
-    const auto pack = entries.has_value() ? findPackHolding (read->folder, packFolders) : std::nullopt;
+    std::optional<PackContents> pack;
+
+    if (entries.has_value())
+    {
+        {
+            const std::scoped_lock held (shared->lock);
+
+            if (shared->library == nullptr)
+            {
+                read->inCallSince.reset();
+                return;
+            }
+
+            read->inCallSince = devices::Clock::getMilliseconds();
+        }
+
+        if (beforePackRecord != nullptr)
+            beforePackRecord (read->folder);
+
+        pack = findPackHolding (read->folder, packFolders);
+    }
 
     if (entries.has_value())
         leaveOutPacksOwn (*entries, read->folder, packFolders, pack);
@@ -4029,7 +4053,7 @@ void Library::patch (const Patch& listing, const Facts& fresh)
 {
     // What the record of the pack the folder is in keeps out of the index (its SFZ files that aren't its programs, which
     // the listing shows as files) stays out of it, as the walk leaves it out: never among Instruments, nor found. The record
-    // as the listing read it, inside its call: a patch asks no disk, as the library's going waits for it to its end.
+    // as the listing read it, in a call of its own: a patch asks no disk, as the library's going waits for it to its end.
     auto made = listing;
 
     if (made.pack.has_value())
@@ -4262,6 +4286,12 @@ void Library::setBeforeHeader (std::function<void (const juce::File&)> before) c
     listingsShared->beforeHeader = std::move (before);
 }
 
+void Library::setBeforePackRecord (std::function<void (const juce::File&)> before) const
+{
+    const std::scoped_lock held (listingsShared->lock);
+    listingsShared->beforePackRecord = std::move (before);
+}
+
 void Library::setBeforeWalkListing (std::function<void (const juce::File&)> before) const
 {
     const std::scoped_lock held (listingsShared->lock);
@@ -4281,9 +4311,9 @@ void Library::leaveBehind (std::unique_ptr<BackgroundJobs> jobs)
     // system as the program ends holds the listings' shared state, its AudioFormatManager with it, to the end: JUCE's leak
     // detector says so once, in a Debug build. Nothing to do: the read can't be ended by force. Jobs are left behind only
     // beside a stuck read (~Library() waits for all of them while none is), and what of them runs on after the library has
-    // gone is that read, which, its call ended, takes the step that call was for (a header's parse, or a pack record's read)
-    // and stops, touching nothing of the library (known bug 284), and the ends of the jobs beside it, each letting go of the
-    // read it ran and of the listings' state, which the stuck read still holds (memory work).
+    // gone is that read, which, its call ended, takes the step that call was for (a header's or a pack record's parse; after
+    // a listing, none) and stops, touching nothing of the library (known bug 284), and the ends of the jobs beside it, each
+    // letting go of the read it ran and of the listings' state, which the stuck read still holds (memory work).
     endListingsLeftBehind();
 
     if (jobs != nullptr && jobs->getNumJobs() > 0)

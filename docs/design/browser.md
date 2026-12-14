@@ -238,7 +238,7 @@ does closing Phazite. The roots are asked whether they are there on the walk's t
 As Phazite closes, after its window has gone, the library tells its walks, the read of the index kept from the last
 start and its folders' reads to stop, and waits for each until it has let go of all it holds, which takes
 milliseconds: a walk stops at its next step (between a folder's entries, between files), a read between the system's
-calls (making rows) at its end, and a read inside one (a folder's listing with its pack's record, a preset's header)
+calls (making rows) at its end, and a read inside one (a folder's listing, its pack's record, a preset's header)
 when that call returns.
 One that has made no step for three seconds, or whose call is three seconds old, is stuck on a drive that doesn't answer
 and is left to end by itself, never ended by force (2026-12-13). A thread still running as the program's own objects
