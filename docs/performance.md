@@ -2121,11 +2121,22 @@ its GeForce GTX 1080), each twice the median measured, rounded up to a tenth:
 | Slate, light | 0.969 to 1.065, 1.006 / 2.1 | 1.194 to 1.244, 1.212 / 2.5 |
 
 Classic's own frame in those runs: 1.52 to 1.67 ms scrolling, 10.5 to 10.9 ms for the whole window; a run's ratios
-strayed from the median by 0.059 at most. Through Direct2D on WARP the gate has bounds of its own, set the same way from
-a few runs of the nightly job; until they are, it reports its ratios there and checks nothing, and says so. On JUCE's
-software renderer (Linux's, or JUCE's fallback where Direct2D can't draw) and in a Debug build it reports and checks
-nothing. The run takes about 12 seconds. After a change that makes a look's drawing costlier on purpose, measure again
-and set its bounds the same way.
+strayed from the median by 0.059 at most. Through Direct2D on WARP, from three runs of the nightly job on 2026-12-14
+(`gh workflow run nightly.yml -f only=benchmark-gates`), on GitHub's `windows-2025-vs2026` runners, of 4 processors, set
+the same way:
+
+| A frame against Classic's in its mode | Scrolling: least to most, median / bound | The whole window: least to most, median / bound |
+|---|---|---|
+| Porcelain, dark | 0.993 to 1.015, 1.005 / 2.1 | 1.133 to 1.165, 1.137 / 2.3 |
+| Porcelain, light | 0.996 to 1.012, 1.001 / 2.1 | 1.376 to 1.389, 1.380 / 2.8 |
+| Slate, dark | 0.995 to 1.031, 1.023 / 2.1 | 1.225 to 1.255, 1.252 / 2.6 |
+| Slate, light | 0.982 to 1.009, 0.985 / 2.0 | 1.163 to 1.171, 1.167 / 2.4 |
+
+Classic's own frame there: 1.62 to 2.24 ms scrolling, 7.56 to 10.99 ms for the whole window, from runner to runner;
+the ratios strayed from the median by 0.028 at most, as a runner's speed weighs on Classic's frame and a look's alike.
+On JUCE's software renderer (Linux's, or JUCE's fallback where Direct2D can't draw) and in a Debug build it reports and
+checks nothing. The run takes about 12 seconds. After a change that makes a look's drawing costlier on purpose, measure
+again and set its bounds the same way.
 
 ## The long run
 

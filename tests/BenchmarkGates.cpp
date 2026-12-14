@@ -310,10 +310,14 @@ const std::vector<LookBound> boundsOnGraphicsCard {
 };
 
 // Through Direct2D on WARP, Microsoft's Basic Render Driver, which draws on the processor, as on CI's runners, which
-// have no graphics card: none measured yet, so there the gate reports its ratios and checks nothing. Set them the same
-// way from the nightly job's report (it names the renderer), a row a look as above:
-//     { ThemeName::porcelainDark,  <scrolling>, <the whole window> }, // <the ratios measured>
+// have no graphics card: three runs of the nightly job on 2026-12-14, on GitHub's windows-2025-vs2026 runners (4
+// processors; Classic's frame 1.62 to 2.24 ms scrolling, 7.56 to 10.99 ms the whole window, a runner's speed apart),
+// set the same way as above from the report, which names the renderer.
 const std::vector<LookBound> boundsOnWarp {
+    { ThemeName::porcelainDark,  2.1, 2.3 }, // 0.993 to 1.015, 1.005 / 1.133 to 1.165, 1.137
+    { ThemeName::porcelainLight, 2.1, 2.8 }, // 0.996 to 1.012, 1.001 / 1.376 to 1.389, 1.380
+    { ThemeName::slateDark,      2.1, 2.6 }, // 0.995 to 1.031, 1.023 / 1.225 to 1.255, 1.252
+    { ThemeName::slateLight,     2.0, 2.4 }, // 0.982 to 1.009, 0.985 / 1.163 to 1.171, 1.167
 };
 // clang-format on
 
@@ -358,8 +362,8 @@ TEST_CASE ("Benchmark gate: a frame of the window in Porcelain and in Slate agai
     // the same renderer, so the ratio compares like with like, but how much more a look asks of a renderer than Classic
     // depends on the renderer, so the bounds are checked only on the renderer they were measured on (LookFrames.h:
     // getRenderer()): Direct2D on a graphics card (this PC's, docs/performance.md); Direct2D on WARP, which draws on
-    // the processor (CI's runners, which have no graphics card), with bounds of its own once a nightly run has measured
-    // them; on JUCE's software renderer (Linux's images, or JUCE's fallback where Direct2D can't draw), and in a Debug
+    // the processor (CI's runners, which have no graphics card), with bounds of its own, measured there; on JUCE's
+    // software renderer (Linux's images, or JUCE's fallback where Direct2D can't draw), and in a Debug
     // build, it reports its ratios and checks nothing, and says so. It sees a look that asks more of the renderer for
     // the same window: more paths, layers, images or text, and their making (each Direct2D path geometry is made afresh
     // in every frame). It doesn't see the drawing Direct2D puts off until the frame ends (EndDraw), which the frames'
@@ -404,8 +408,6 @@ TEST_CASE ("Benchmark gate: a frame of the window in Porcelain and in Slate agai
         unchecked = "Not an optimised build: the ratios are reported, not checked.";
     else if (renderer == LookFrames::Renderer::software)
         unchecked = "Drawn by JUCE's software renderer, which no bounds are measured on: the ratios are reported, not checked.";
-    else if (renderer == LookFrames::Renderer::direct2DOnWarp && boundsOnWarp.empty())
-        unchecked = "Drawn by Direct2D on WARP, which no bounds are measured on yet: the ratios are reported, not checked.";
     else
         bounds = renderer == LookFrames::Renderer::direct2DOnWarp ? &boundsOnWarp : &boundsOnGraphicsCard;
 
