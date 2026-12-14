@@ -105,19 +105,6 @@ namespace
     }
 
     //==============================================================================
-    // A track's element in the other song's whole copy by its ID (the master's for its): what the passes read the other's by.
-    juce::ValueTree findTrackIn (const juce::ValueTree& other, std::uint64_t id)
-    {
-        if (const auto master = other.getChildWithName (schema::MASTER); master.isValid() && readID (master[schema::trackID]) == id)
-            return master;
-
-        for (const auto& track : getTrackElements (other))
-            if (readID (track[schema::trackID]) == id)
-                return track;
-
-        return {};
-    }
-
     // The folder a track's element is in, in a whole copy: the TRACK it is in, none for the track list.
     TrackID getFolderThere (const juce::ValueTree& element)
     {
