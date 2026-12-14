@@ -849,7 +849,7 @@ TEST_CASE ("A track brought back from a commit whose clip can't be read comes ba
     // Its line alone.
     {
         const phazite::UndoStep step (*song, "Restore Bass");
-        REQUIRE (phazite::makeTrackLike (*song, tracks[0], then));
+        REQUIRE (phazite::makeTrackLike (*song, { .track = tracks[0] }, then));
         phazite::removeBrokenReferences (*song);
     }
 
@@ -1240,7 +1240,7 @@ void takeLineChecked (phazite::Song& song, UndoCheck& undo, phazite::TrackID tra
                 [&]
                 {
                     const phazite::UndoStep step (song, what);
-                    REQUIRE (phazite::makeTrackLike (song, track, version));
+                    REQUIRE (phazite::makeTrackLike (song, { .track = track }, version));
                     phazite::removeBrokenReferences (song);
                     gives();
                 });

@@ -1182,7 +1182,7 @@ TEST_CASE ("Song values' modulation: a container sent to another track by a line
                        [&]
                        {
                            const phazite::UndoStep step (song, "Restore Track");
-                           REQUIRE (phazite::makeTrackLike (song, track, version));
+                           REQUIRE (phazite::makeTrackLike (song, { .track = track }, version));
                            phazite::removeBrokenReferences (song);
                        });
 
@@ -1266,7 +1266,7 @@ TEST_CASE ("Song values' modulation: a track deleted, then its line brought back
                        [&]
                        {
                            const phazite::UndoStep step (song, "Restore Track");
-                           REQUIRE (phazite::makeTrackLike (song, track, version));
+                           REQUIRE (phazite::makeTrackLike (song, { .track = track }, version));
                            phazite::removeBrokenReferences (song);
                        });
     CHECK (phazite::getModulationValue (song) == before);

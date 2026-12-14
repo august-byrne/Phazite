@@ -30,18 +30,18 @@ inline void makeSongTheSame (Song& song, const juce::ValueTree& other)
     makeSongTheSame (song, read.state, read.standIns);
 }
 
-inline bool makeTrackLike (Song& song, TrackID track, const juce::ValueTree& other)
+inline bool makeTrackLike (Song& song, ChannelRef line, const juce::ValueTree& other)
 {
     const auto read = readSongTreeInPart (other);
     const test::TreeGiven given (read.state, other);
-    return makeTrackLike (song, track, read.state, read.standIns);
+    return makeTrackLike (song, line, read.state, read.standIns);
 }
 
-inline bool givesTrackIDsHeldElsewhere (const Song& song, TrackID track, const juce::ValueTree& other)
+inline bool givesTrackIDsHeldElsewhere (const Song& song, ChannelRef line, const juce::ValueTree& other)
 {
     const auto read = readSongTreeInPart (other);
     const test::TreeGiven given (read.state, other);
-    return givesTrackIDsHeldElsewhere (song, track, read.state, read.standIns);
+    return givesTrackIDsHeldElsewhere (song, line, read.state, read.standIns);
 }
 
 inline void makeSongOwnLike (Song& song, const juce::ValueTree& other)

@@ -601,7 +601,7 @@ TEST_CASE ("A track deleted and brought back by Undo has its clips, sends, modul
                        [&]
                        {
                            const phazite::UndoStep step (song, "Restore Track");
-                           REQUIRE (phazite::makeTrackLike (song, track, version));
+                           REQUIRE (phazite::makeTrackLike (song, { .track = track }, version));
                            phazite::removeBrokenReferences (song);
                        });
     holdsAll();

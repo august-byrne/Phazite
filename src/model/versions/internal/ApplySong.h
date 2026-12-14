@@ -48,8 +48,9 @@ void makeSongTheSame (Song&, const SongState& other, const StandIns& = {});
 // refers to.
 void makeSongAsCopied (Song&, const SongState& now);
 
-// One track (a folder's own part, a return, or the master: named by either song's ID for it, the master is found as the
-// master in each, as a version may give it another ID) like the other's, with what it holds and its devices'
+// One track (a folder's own part, a return), named by either song's ID for it and looked for among the tracks alone, or the
+// master (by its flag: ChannelRef, model/base/IDs.h), the master in each song whatever its ID there (a version may give it
+// another, and a track of the other song hold this one's), like the other's, with what it holds and its devices'
 // automation; one the other hasn't taken away, a folder without the tracks in it, which stay where it was, in their order,
 // as ungrouping it leaves them; and one the song hasn't put back where the other has it (after the track before it there,
 // in the same folder), a folder with the tracks in it that the song hasn't. An item that is on another track in the other
@@ -58,15 +59,15 @@ void makeSongAsCopied (Song&, const SongState& now);
 // somewhere else goes there, as it is now; only where the song has nothing to hold it there (that track deleted since) does
 // it go with the rest, for that track's own line to bring back. False if neither has it; and false, the song as it was (its
 // count of IDs too), where it would give a track an ID the song holds now for another item (givesTrackIDsHeldElsewhere()).
-bool makeTrackLike (Song&, TrackID, const SongState& other, const StandIns& = {});
+bool makeTrackLike (Song&, ChannelRef line, const SongState& other, const StandIns& = {});
 
 // Whether a track's line (makeTrackLike()) would give a track an ID (its own, its fader's or its VCA's) that the song holds now
-// for another item than that track as it is (another track, a fader or a VCA, a device, a container or a chain, a send, a
-// modulator or a macro, a clip, a section): one the line's passes may not reach, so that the song would hold the ID twice.
-// Two lines that counted their IDs on from the same place make it (another computer's branch switched to or restored; a merge
-// gives IDs anew). What a line's restore refuses then, saying why (VersionsModel.cpp: takeBack(), takeInRestoreLine()); the
-// whole song's passes take such an ID (makeSongLike()).
-bool givesTrackIDsHeldElsewhere (const Song&, TrackID, const SongState& other, const StandIns& = {});
+// for another item than that track as it is (another track or the master, a fader or a VCA, a device, a container or a chain,
+// a send, a modulator or a macro, a clip, a section): one the line's passes may not reach, so that the song would hold the ID
+// twice. Two lines that counted their IDs on from the same place make it (another computer's branch switched to or restored;
+// a merge gives IDs anew). What a line's restore refuses then, saying why (VersionsModel.cpp: takeBack(),
+// takeInRestoreLine()); the whole song's passes take such an ID (makeSongLike()).
+bool givesTrackIDsHeldElsewhere (const Song&, ChannelRef line, const SongState& other, const StandIns& = {});
 
 // The song's own like the other's: its own properties, its tempo map, its sections, its chord lane and the order of the
 // tracks both have.
@@ -108,7 +109,7 @@ struct ApplyCall
     ApplyKind kind = ApplyKind::songLike;
     const SongState* other = nullptr;
     const StandIns* standIns = nullptr;
-    TrackID track {};
+    ChannelRef line {}; // a line's track, or the master's line (makeTrackLike(), givesTrackIDsHeldElsewhere())
 };
 
 using ApplyReference = std::function<void (const Song& after, bool answered)> (*) (const Song& before, const ApplyCall&);

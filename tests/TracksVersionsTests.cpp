@@ -13,8 +13,9 @@
 // switches and view; a folder added since around a folder the version holds taken away with a track added since in that
 // folder, the inner folder staying with its tracks; a track added since taken away while the version holds one of its clips
 // and one of its devices on another track; a track the version couldn't read left as the song has it, in the version's
-// place; the master given another ID by a version, then its line put back and taken again; and each kind of a merge's clash
-// on a track or the master chosen through the tracks' setters, and those refused.
+// place; the master given another ID by a version, then its line put back and taken again; a track's line whose ID is a
+// version's master's, and a version's track holding the song's master's ID, each a track's line, never the master's; and each
+// kind of a merge's clash on a track or the master chosen through the tracks' setters, and those refused.
 //   phazite_tests.exe --source-file=*TracksVersionsTests*
 #include "ApplyFromTree.h"
 #include "ReferenceDiff.h"
@@ -93,7 +94,13 @@ void bringBack (phazite::Song& song, const juce::ValueTree& version)
 
 void restoreLine (phazite::Song& song, TrackID track, const juce::ValueTree& version)
 {
-    REQUIRE (phazite::makeTrackLike (song, track, version));
+    REQUIRE (phazite::makeTrackLike (song, { .track = track }, version));
+    phazite::removeBrokenReferences (song);
+}
+
+void restoreMasterLine (phazite::Song& song, const juce::ValueTree& version)
+{
+    REQUIRE (phazite::makeTrackLike (song, { .onMaster = true }, version));
     phazite::removeBrokenReferences (song);
 }
 
@@ -322,7 +329,7 @@ TEST_CASE ("The versions make the song's tracks a version's through the tracks' 
             undo.check ("Restore " + juce::String ((juce::int64) line.getRaw()),
                         inStep (song, "Restore Line", [&song, line, &version] { restoreLine (song, line, version); }));
 
-        undo.check ("Restore Master", inStep (song, "Restore Master", [&] { restoreLine (song, phazite::getMasterID (song), version); }));
+        undo.check ("Restore Master", inStep (song, "Restore Master", [&] { restoreMasterLine (song, version); }));
         undo.check ("Restore Song", inStep (song, "Restore Song", [&] { restoreSongLine (song, version); }));
         checkTracksAsIn (song, version);
         session->update();
@@ -549,15 +556,89 @@ TEST_CASE ("A version gives the master another ID in place, its holdings kept; i
     checkTracksAsIn (song, other);
 
     // The master's line from the version before: its ID that one's again, as its line by its kind; and from the other again.
-    undo.check ("Restore Master", inStep (song, "Restore Master", [&] { restoreLine (song, phazite::getMasterID (song), version); }));
+    undo.check ("Restore Master", inStep (song, "Restore Master", [&] { restoreMasterLine (song, version); }));
     CHECK (phazite::getMasterID (song) == master);
     CHECK (phazite::findDevice (song, eq) != nullptr);
     checkTracksAsIn (song, version);
 
-    undo.check ("Take Master", inStep (song, "Take Master", [&] { restoreLine (song, phazite::getMasterID (song), other); }));
+    undo.check ("Take Master", inStep (song, "Take Master", [&] { restoreMasterLine (song, other); }));
     CHECK (phazite::getMasterID (song) == newID);
     CHECK (phazite::findDevice (song, eq) != nullptr);
     checkTracksAsIn (song, other);
+    undo.walkBackAndForth();
+}
+
+TEST_CASE ("A track's line whose ID is the version's master's restores that track, not the master: added since, taken away, "
+           "the song's master as it is")
+{
+    // A version whose master holds another ID (another computer's, or one whose damaged ID was given anew as it was read), which
+    // a track the song made since holds: the two counted on from the same place.
+    phazite::test::TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto master = phazite::getMasterID (song);
+    const auto volumeThen = phazite::getChannelVolume (song, master);
+    auto version = phazite::test::copyWholeSong (song);
+    const auto keys = s.addTrack ("Keys");
+    version.getChildWithName (schema::MASTER).setProperty (schema::trackID, (juce::int64) keys.getRaw(), nullptr);
+
+    {
+        const phazite::UndoStep step (song, "Since");
+        phazite::setChannelVolume (song, master, -6.0f);
+    }
+
+    phazite::test::UndoCheck undo (s.context);
+    CHECK_FALSE (phazite::givesTrackIDsHeldElsewhere (song, { .track = keys }, version));
+    undo.check ("Restore Keys", inStep (song, "Restore Keys", [&] { restoreLine (song, keys, version); }));
+    CHECK_FALSE (phazite::test::hasTrack (song, keys));
+    CHECK (phazite::getMasterID (song) == master);
+    CHECK (phazite::getChannelVolume (song, master) == doctest::Approx (-6.0f));
+    phazite::test::checkSong (song);
+
+    // Then the master's line, by its flag: the version's master, its ID too, which no track holds now.
+    undo.check ("Restore Master", inStep (song, "Restore Master", [&] { restoreMasterLine (song, version); }));
+    CHECK (phazite::getMasterID (song) == keys);
+    CHECK (phazite::getChannelVolume (song, keys) == doctest::Approx (volumeThen));
+    checkTracksAsIn (song, version);
+    undo.walkBackAndForth();
+}
+
+TEST_CASE ("A version's track holding the song's master's ID, its master given another, is that track's line: refused, as the "
+           "track would take an ID the song's master holds, the song as it was; the whole version brings it back")
+{
+    // The track a version holds under the master's ID the song has (another computer's version, whose master was given a new
+    // ID as its damaged one was read, and whose track then took the old one), deleted since.
+    phazite::test::TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto master = phazite::getMasterID (song);
+    const auto strings = s.addTrack ("Strings");
+    auto version = phazite::test::copyWholeSong (song);
+    phazite::deleteTracks (song, { strings }, nullptr);
+    const auto newMaster = TrackID::fromRaw (song.makeID());
+    version.getChildWithName (schema::MASTER).setProperty (schema::trackID, (juce::int64) newMaster.getRaw(), nullptr);
+    phazite::test::findTrackIn (version, strings).setProperty (schema::trackID, (juce::int64) master.getRaw(), nullptr);
+
+    {
+        const phazite::UndoStep step (song, "Since");
+        phazite::setChannelVolume (song, master, -6.0f);
+    }
+
+    const auto text = phazite::test::writeSong (song, phazite::test::SongPart::whole);
+    phazite::test::UndoCheck undo (s.context);
+    const auto steps = undo.getNumSteps();
+    CHECK (phazite::givesTrackIDsHeldElsewhere (song, { .track = master }, version));
+    undo.check ("Restore Strings",
+                inStep (song, "Restore Strings", [&] { CHECK_FALSE (phazite::makeTrackLike (song, { .track = master }, version)); }));
+    CHECK (undo.getNumSteps() == steps);
+    CHECK (phazite::test::writeSong (song, phazite::test::SongPart::whole) == text);
+    CHECK (phazite::getMasterID (song) == master);
+    CHECK (phazite::getChannelVolume (song, master) == doctest::Approx (-6.0f));
+
+    // The whole version: the track with its ID there, the master with the version's.
+    undo.check ("Bring Back", inStep (song, "Bring Back", [&] { bringBack (song, version); }));
+    CHECK (phazite::getMasterID (song) == newMaster);
+    REQUIRE (phazite::test::hasTrack (song, master));
+    CHECK (phazite::getTrackName (song, master) == "Strings");
+    checkTracksAsIn (song, version);
     undo.walkBackAndForth();
 }
 
@@ -768,12 +849,13 @@ TEST_CASE ("A version's line whose track's ID the song holds as a device on anot
 {
     HeldElsewhere h ("a device's");
     const auto text = phazite::test::writeSong (h.song, phazite::test::SongPart::whole);
-    CHECK (phazite::givesTrackIDsHeldElsewhere (h.song, h.versionTrack, h.version));
-    CHECK_FALSE (phazite::givesTrackIDsHeldElsewhere (h.song, h.first, h.version)); // a track of both, its IDs its own
+    CHECK (phazite::givesTrackIDsHeldElsewhere (h.song, { .track = h.versionTrack }, h.version));
+    CHECK_FALSE (phazite::givesTrackIDsHeldElsewhere (h.song, { .track = h.first }, h.version)); // a track of both, its IDs its own
 
     phazite::test::UndoCheck undo (h.s.context);
     const auto steps = undo.getNumSteps();
-    undo.check ("Restore", inStep (h.song, "Restore", [&h] { CHECK_FALSE (phazite::makeTrackLike (h.song, h.versionTrack, h.version)); }));
+    undo.check ("Restore", inStep (h.song, "Restore",
+                                   [&h] { CHECK_FALSE (phazite::makeTrackLike (h.song, { .track = h.versionTrack }, h.version)); }));
     CHECK (undo.getNumSteps() == steps);
     CHECK (phazite::test::writeSong (h.song, phazite::test::SongPart::whole) == text);
     CHECK_FALSE (phazite::test::hasTrack (h.song, h.versionTrack));

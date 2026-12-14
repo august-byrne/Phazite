@@ -698,7 +698,7 @@ TEST_CASE ("Song values' devices: what takes devices along tells them: a track w
     const auto now = phazite::test::copyWholeSong (song);
     checkHeard ("Make Song Like", w.hearEach ("Make Song Like", [&] { phazite::makeSongLike (song, then); }), true);
     checkHeard ("Make Song Like Again", { w.hear ([&] { phazite::makeSongTheSame (song, now); }) }, true);
-    checkHeard ("Make Track Like", w.hearEach ("Make Track Like", [&] { phazite::makeTrackLike (song, other, then); }), true);
+    checkHeard ("Make Track Like", w.hearEach ("Make Track Like", [&] { phazite::makeTrackLike (song, { .track = other }, then); }), true);
 }
 
 TEST_CASE ("Song values' devices: another area's change and what the devices' value doesn't cover tell nothing of the devices, "

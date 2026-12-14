@@ -153,7 +153,7 @@ TEST_CASE ("Song values' tracks' keeper: a version's line brought back and the m
                 [&]
                 {
                     const phazite::UndoStep step (song, "Line");
-                    phazite::makeTrackLike (song, h.track, version);
+                    phazite::makeTrackLike (song, { .track = h.track }, version);
                 });
     CHECK (phazite::test::getTrackProperty (song, h.track, schema::trackName)
            == phazite::test::findTrackIn (version, h.track)[schema::trackName]);

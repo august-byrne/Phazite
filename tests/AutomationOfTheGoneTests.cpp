@@ -449,7 +449,7 @@ TEST_CASE ("Automation of the gone: a version's line of a track added since take
                     a.inStep ("Restore Track",
                               [&a, &version]
                               {
-                                  REQUIRE (phazite::makeTrackLike (a.getSong(), a.lead, version));
+                                  REQUIRE (phazite::makeTrackLike (a.getSong(), { .track = a.lead }, version));
                                   phazite::removeBrokenReferences (a.getSong());
                               }),
                     a.getLead());

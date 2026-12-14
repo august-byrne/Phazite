@@ -16,6 +16,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -240,12 +241,11 @@ namespace
                || element.hasType (schema::MIDILINK);
     }
 
+    // A track by its ID; never the master, which is matched by its type, whatever its ID on each side (Schema.h:
+    // getElementKey(): a MASTER's key is its type), so that a master whose ID differs between the songs (one the loader gave
+    // a new ID, its own damaged) is never taken for a track, nor a track for the master.
     ElementTree findTrack (const ElementTree& song, std::uint64_t id)
     {
-        if (const auto master = song.getChildWithName (schema::MASTER);
-            master.isValid() && readID (master.getValue (schema::trackID)) == id)
-            return master;
-
         for (const auto& track : getTrackElements (song))
             if (readID (track.getValue (schema::trackID)) == id)
                 return track;
@@ -434,6 +434,12 @@ namespace
         std::map<std::uint64_t, ElementTree> ourItems;
         collectItems (ours, ourItems);
 
+        // The base's master's ID names no item of the base's: the master is matched by its type (findTrack()), so an item of
+        // the other side's with that ID (one the loader left it, giving the master a new one) is one it added, which gets a
+        // new ID where this side has that one (its master's).
+        if (const auto master = base.getChildWithName (schema::MASTER); master.isValid())
+            inBase.erase (readID (master.getValue (schema::trackID)));
+
         const auto newID = [&result, &makeID] (std::uint64_t old)
         {
             auto [found, isNew] = result.ids.emplace (old, 0);
@@ -447,8 +453,9 @@ namespace
         // What the other side added since the base (items, channels' faders and VCAs, alias groups) keeps its ID where this side
         // has nothing with it; where this side has something else with it (both counted on from the same place), it gets a new
         // one. An item this side has too, the same and in the same place, is the same: added on both sides, or taken into both.
-        // Inside what the other side added, nothing is this side's. A lambda handed itself, not a std::function that holds
-        // it, which would allocate on libstdc++ for its references.
+        // Inside what the other side added, nothing is this side's. The master is never added, and its ID is never given anew:
+        // the master is matched by its type, and keeps this side's ID (Merger::mergeProperties()). A lambda handed itself, not
+        // a std::function that holds it, which would allocate on libstdc++ for its references.
         const auto renumber = [&inBase, &inOurs, &ourItems, &newID] (const auto& self, const ElementTree& tree, bool insideAdded) -> void
         {
             for (auto child : tree)
@@ -457,8 +464,9 @@ namespace
                     continue;
 
                 auto added = insideAdded;
+                const auto isMaster = child.hasType (schema::MASTER);
 
-                if (child.hasProperty (schema::trackID) && schema::holdsID (child.getType(), schema::trackID))
+                if (! isMaster && child.hasProperty (schema::trackID) && schema::holdsID (child.getType(), schema::trackID))
                 {
                     const auto id = readID (child.getValue (schema::trackID));
 
@@ -474,7 +482,8 @@ namespace
                 }
 
                 for (const auto* property : { &schema::trackID, &schema::channelFader, &schema::channelVCA, &schema::clipLink })
-                    if (child.hasProperty (*property) && schema::holdsID (child.getType(), *property))
+                    if ((! isMaster || property != &schema::trackID) && child.hasProperty (*property)
+                        && schema::holdsID (child.getType(), *property))
                         if (const auto old = readID (child.getValue (*property)); inBase.count (old) == 0 && inOurs.count (old) > 0)
                             child.setProperty (*property, (juce::int64) newID (old));
 
@@ -816,14 +825,20 @@ namespace
             juce::StringArray names;
             const ElementTree& ours = r;
 
-            // At the song's root, what Phazite doesn't know there is neither merged nor compared (leaveOutUnknownAtRoot()).
+            // At the song's root, what Phazite doesn't know there is neither merged nor compared (leaveOutUnknownAtRoot()). The
+            // master's ID is this side's: the master is matched by its type, whatever its ID on each side (findTrack()).
             const auto isRoot = r.hasType (schema::PHAZITE);
+            const auto isMaster = r.hasType (schema::MASTER);
+            const auto isMerged = [&r, isRoot, isMaster] (const juce::Identifier& name)
+            {
+                return ! schema::isUncountedProperty (r.getType(), name) && (! isRoot || isKnownRootProperty (name))
+                       && (! isMaster || name != schema::trackID);
+            };
 
             for (const auto* tree : { &b, &ours, &t })
                 if (tree->isValid())
                     for (int i = 0; i < tree->getNumProperties(); ++i)
-                        if (const auto name = tree->getPropertyName (i);
-                            ! schema::isUncountedProperty (r.getType(), name) && (! isRoot || isKnownRootProperty (name)))
+                        if (const auto name = tree->getPropertyName (i); isMerged (name))
                             names.addIfNotAlreadyThere (name.toString());
 
             for (const auto& text : names)
@@ -1472,14 +1487,17 @@ namespace
     Merging mergeElements (const ElementTree& base, const ElementTree& ours, const ElementTree& theirs,
                            const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID)
     {
-        // Every line the other side changed: its tracks (the other side's IDs, and the master's) and the song's own.
+        // Every line the other side changed: its tracks (the other side's IDs), the master's (its ID there) and the song's own.
         std::set<std::uint64_t> lineTracks;
+        std::optional<std::uint64_t> masterLine;
         auto songOwn = false;
 
         for (const auto& line : lines)
         {
             if (line.where == SongChange::Where::song)
                 songOwn = true;
+            else if (line.where == SongChange::Where::master)
+                masterLine = line.trackID;
             else
                 lineTracks.insert (line.trackID);
         }
@@ -1518,28 +1536,73 @@ namespace
         collectMovable (result.song, ourItems);
 
         // The lines' tracks in the other side's order, top to bottom, so that a folder it added is here before the tracks it
-        // added in it, which go into it; then those it took away, and the master.
+        // added in it, which go into it; then those it took away, and the master, by their IDs (the master by its ID there).
+        // Each with the ID its line names (the other side's; the base's for a track the other side took away), which a track
+        // the merge gave a new ID (renumberAdditions()) keeps for its clashes, as they are on its line (VersionsModel.cpp:
+        // isOnLine()).
         std::set<std::uint64_t> wanted;
+        std::map<std::uint64_t, std::uint64_t> lineIDs; // each line's track's ID here, to its line's
 
         for (const auto requested : lineTracks)
         {
             const auto found = renumbered.ids.find (requested);
-            wanted.insert (found != renumbered.ids.end() ? found->second : requested);
+            const auto id = found != renumbered.ids.end() ? found->second : requested;
+            wanted.insert (id);
+            lineIDs[id] = requested;
         }
 
-        std::vector<std::uint64_t> tracks;
+        struct Line
+        {
+            std::uint64_t id = 0, lineID = 0;
+            bool isMaster = false;
+        };
+
+        const auto lineOf = [&lineIDs] (std::uint64_t id) { return Line { .id = id, .lineID = lineIDs.at (id) }; };
+        std::vector<Line> tracks;
 
         for (const auto& track : getTrackElements (other))
             if (const auto id = readID (track.getValue (schema::trackID)); wanted.erase (id) > 0)
-                tracks.push_back (id);
+                tracks.push_back (lineOf (id));
 
-        tracks.insert (tracks.end(), wanted.begin(), wanted.end());
+        std::vector<Line> left;
 
-        for (const auto id : tracks)
+        for (const auto id : wanted)
+            left.push_back (lineOf (id));
+
+        if (masterLine.has_value())
+            left.push_back ({ .id = *masterLine, .lineID = *masterLine, .isMaster = true });
+
+        std::stable_sort (left.begin(), left.end(), [] (const Line& x, const Line& y) { return x.id < y.id; });
+        tracks.insert (tracks.end(), left.begin(), left.end());
+
+        for (const auto& each : tracks)
         {
+            const auto id = each.id;
+
+            if (each.isMaster)
+            {
+                // The master, one in every song, matched by its type, whatever its ID on each side (findTrack()): its changes
+                // there merged into this side's, which keeps its ID (Merger::mergeProperties()). Its clashes are on its line,
+                // by its ID there (VersionsModel.cpp: isOnLine()).
+                const auto b = base.getChildWithName (schema::MASTER), t = other.getChildWithName (schema::MASTER);
+                auto o = result.song.getChildWithName (schema::MASTER);
+                Merger merger { result, trackNames::master, each.lineID, baseItems, theirItems, ourItems };
+
+                auto devices = getAutomatableIDs (b);
+                devices.merge (getAutomatableIDs (t));
+                devices.merge (getAutomatableIDs (o));
+
+                if (b.isValid() && t.isValid() && o.isValid())
+                    merger.merge (b, o, t, false);
+
+                mergeCurves (base, result.song, other, devices, merger);
+                continue;
+            }
+
             const auto b = findTrack (base, id), t = findTrack (other, id);
             auto o = findTrack (result.song, id);
-            Merger merger { result, getTrackNameIn (t.isValid() ? other : base, t.isValid() ? t : b), id, baseItems, theirItems, ourItems };
+            Merger merger { result,  getTrackNameIn (t.isValid() ? other : base, t.isValid() ? t : b), each.lineID, baseItems, theirItems,
+                            ourItems };
 
             auto devices = getAutomatableIDs (b);
             devices.merge (getAutomatableIDs (t));

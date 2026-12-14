@@ -14,12 +14,14 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
+#include "TestTracks.h"
 #include "TreeForm.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/WholeState.h"
 #include "model/commands/internal/Undo.h"
@@ -34,10 +36,12 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playback.h"
 #include "model/versions/internal/ApplySong.h"
+#include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/VersionHistory.h"
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <set>
@@ -139,6 +143,42 @@ int countNotes (const juce::ValueTree& clip)
         notes += child.hasType (schema::NOTE) ? 1 : 0;
 
     return notes;
+}
+
+// A song as another computer could write it, loaded as a file is (TestSongTrees.h: makeSong()): its master's ID damaged, so
+// that the loader gives the master a new one (SongLoader.cpp: keepIDs()), and, where a track is given, the master's ID that
+// track's, as the fuzzer's versions from elsewhere hold them (FuzzTests.cpp).
+phazite::Song::Ptr reloadWithMasterGivenNewID (const phazite::Song& song, std::optional<phazite::TrackID> track = {})
+{
+    auto tree = phazite::test::copyWholeSong (song);
+    auto master = tree.getChildWithName (schema::MASTER);
+    const auto masterID = master[schema::trackID];
+
+    if (track.has_value())
+    {
+        auto held = findItems (tree, schema::TRACK, track->getRaw());
+        REQUIRE (held.size() == 1);
+        held.front().setProperty (schema::trackID, masterID, nullptr);
+    }
+
+    master.removeProperty (schema::trackID, nullptr);
+    auto made = phazite::makeSong (tree);
+    REQUIRE (made != nullptr);
+    REQUIRE (phazite::getMasterID (*made).isValid());
+    REQUIRE (phazite::getMasterID (*made) != phazite::getMasterID (song));
+    checkSong (*made);
+    return made;
+}
+
+// The elements of a type anywhere in a song.
+int countElements (const juce::ValueTree& song, const juce::Identifier& type)
+{
+    auto count = 0;
+
+    for (const auto& child : song)
+        count += (child.hasType (type) ? 1 : 0) + countElements (child, type);
+
+    return count;
 }
 
 // The base's two tracks put into a folder named Group, and both sides made from it again.
@@ -263,6 +303,176 @@ TEST_CASE ("What both sides added gets IDs of its own: tracks, devices, clips an
         notes += child.hasType (schema::NOTE) ? 1 : 0;
 
     CHECK (notes == 3);
+}
+
+TEST_CASE ("The other side's master, given a new ID as its damaged one was read, merges as the master: its changes in, in its "
+           "place, this side's ID kept and nothing given anew")
+{
+    Sides sides;
+
+    // This side's new track holds the ID the loader gives the other side's master: both count on from the same place.
+    const auto keys = phazite::insertTrack (*sides.ours, sides.tracks[1], nullptr);
+    phazite::setTrackName (*sides.ours, keys, "Keys");
+    sides.theirs = reloadWithMasterGivenNewID (*sides.theirs);
+    REQUIRE (phazite::getMasterID (*sides.theirs) == keys);
+    phazite::setChannelVolume (*sides.theirs, phazite::getMasterID (*sides.theirs), -9.0f);
+
+    SUBCASE ("Changed there alone: taken")
+    {
+        const auto merged = sides.merge();
+        CHECK (merged.clashes.empty());
+        CHECK (merged.notes.isEmpty());
+        CHECK (merged.renumbered.empty());
+
+        // One master, where the song holds it, with this side's ID and the other side's volume; this side's track as it was.
+        CHECK (countElements (merged.song, schema::MASTER) == 1);
+        const auto master = merged.song.getChildWithName (schema::MASTER);
+        REQUIRE (master.isValid());
+        CHECK (phazite::readID (master[schema::trackID]) == phazite::getMasterID (*sides.ours).getRaw());
+        CHECK ((float) master[schema::channelVolume] == doctest::Approx (-9.0f));
+        REQUIRE (findTrack (merged.song, "Keys").isValid());
+        CHECK (phazite::readID (findTrack (merged.song, "Keys")[schema::trackID]) == keys.getRaw());
+        checkIDs (merged.song);
+    }
+
+    SUBCASE ("Changed on both sides: a clash on the master's line, this side's value kept")
+    {
+        phazite::setChannelVolume (*sides.ours, phazite::getMasterID (*sides.ours), -12.0f);
+        const auto merged = sides.merge();
+        REQUIRE (merged.clashes.size() == 1);
+        const auto& clash = merged.clashes.front();
+        CHECK (clash.line == "Master");
+        CHECK (clash.property == schema::channelVolume);
+
+        // By the master's ID on its line, the other side's (VersionsModel.cpp: isOnLine()).
+        CHECK (clash.trackID == phazite::getMasterID (*sides.theirs).getRaw());
+        CHECK ((float) merged.song.getChildWithName (schema::MASTER)[schema::channelVolume] == doctest::Approx (-12.0f));
+        CHECK (countElements (merged.song, schema::MASTER) == 1);
+
+        // Chosen each way once the merge is in, this song's master by the clash's path whatever its ID on each side
+        // (Tracks.cpp: chooseTrackClash()): the other side's value, then this side's.
+        const auto before = phazite::test::copyWholeSong (*sides.ours);
+        Sides::apply (*sides.ours, merged);
+        const auto mergeSides =
+            phazite::test::sidesOf (phazite::test::copyWholeSong (*sides.base), before, phazite::test::copyWholeSong (*sides.theirs));
+        const auto master = phazite::getMasterID (*sides.ours);
+        const auto choose = [&sides, &clash, &mergeSides] (int value)
+        {
+            const phazite::UndoStep step (*sides.ours, "Choose");
+            return phazite::chooseTrackClash (*sides.ours, clash, value, mergeSides);
+        };
+
+        CHECK (choose (2) == phazite::AreaChoice::chosen);
+        CHECK (phazite::getChannelVolume (*sides.ours, master) == doctest::Approx (-9.0f));
+        CHECK (choose (1) == phazite::AreaChoice::chosen);
+        CHECK (phazite::getChannelVolume (*sides.ours, master) == doctest::Approx (-12.0f));
+        CHECK (phazite::getMasterID (*sides.ours) == master);
+        CHECK (phazite::test::hasTrack (*sides.ours, keys));
+        checkSong (*sides.ours);
+    }
+
+    SUBCASE ("Its automation, written there: taken, once, on this side's master")
+    {
+        const auto theirMaster = phazite::getMasterID (*sides.theirs);
+        const phazite::ParameterRef volume { phazite::getFader (*sides.theirs, theirMaster),
+                                             phazite::getVolumeParameterID (*sides.theirs, theirMaster) };
+
+        {
+            const phazite::UndoStep step (*sides.theirs, "Automate");
+            phazite::addAutomationPoints (*sides.theirs, { { volume, { phazite::BeatPosition::fromBeats (0.0), 0.5f } } });
+        }
+
+        REQUIRE (phazite::getPoints (*sides.theirs, volume).size() == 1);
+
+        // The curve names the master's fader, whose ID the other side's reload left as it was.
+        const auto merged = sides.mergeIntoOurs();
+        CHECK (merged.clashes.empty());
+        CHECK (countElements (merged.song, schema::CURVE) == 1);
+        CHECK (countElements (merged.song, schema::MASTER) == 1);
+        const auto ourMaster = phazite::getMasterID (*sides.ours);
+        CHECK (phazite::getFader (*sides.ours, ourMaster) == volume.device);
+        CHECK (phazite::getPoints (*sides.ours, volume).size() == 1);
+        CHECK (phazite::getChannelVolume (*sides.ours, ourMaster) == doctest::Approx (-9.0f));
+        checkSong (*sides.ours);
+    }
+}
+
+TEST_CASE ("This side's master, given a new ID as its damaged one was read, takes the other side's changes to the master, "
+           "keeping its new ID")
+{
+    Sides sides;
+    sides.ours = reloadWithMasterGivenNewID (*sides.ours);
+    const auto ourMaster = phazite::getMasterID (*sides.ours);
+    phazite::setChannelVolume (*sides.theirs, phazite::getMasterID (*sides.theirs), -9.0f);
+
+    const auto merged = sides.merge();
+    CHECK (merged.clashes.empty());
+    CHECK (merged.notes.isEmpty());
+    CHECK (merged.renumbered.empty());
+
+    // One master, where the song holds it, with this side's ID and the other side's volume.
+    CHECK (countElements (merged.song, schema::MASTER) == 1);
+    CHECK (countElements (merged.song, schema::TRACK) == 2);
+    const auto master = merged.song.getChildWithName (schema::MASTER);
+    REQUIRE (master.isValid());
+    CHECK (phazite::readID (master[schema::trackID]) == ourMaster.getRaw());
+    CHECK ((float) master[schema::channelVolume] == doctest::Approx (-9.0f));
+    checkIDs (merged.song);
+}
+
+TEST_CASE ("A track the other side holds under the base's master's ID, its master given a new one, is a track it added, with an "
+           "ID of its own")
+{
+    Sides sides;
+    const auto strings = phazite::insertTrack (*sides.theirs, sides.tracks[1], nullptr);
+    phazite::setTrackName (*sides.theirs, strings, "Strings");
+    sides.theirs = reloadWithMasterGivenNewID (*sides.theirs, strings);
+    REQUIRE (phazite::getTrackIDs (*sides.theirs).size() == 3);
+
+    const auto merged = sides.merge();
+    CHECK (merged.clashes.empty());
+
+    // The track, once, with a new ID; the master this side's, with its ID, where the song holds it.
+    const auto track = findTrack (merged.song, "Strings");
+    REQUIRE (track.isValid());
+    CHECK (phazite::readID (track[schema::trackID]) != phazite::getMasterID (*sides.ours).getRaw());
+    CHECK (countElements (merged.song, schema::TRACK) == 3);
+    CHECK (countElements (merged.song, schema::MASTER) == 1);
+    CHECK (phazite::readID (merged.song.getChildWithName (schema::MASTER)[schema::trackID]) == phazite::getMasterID (*sides.ours).getRaw());
+    CHECK_FALSE (merged.renumbered.empty());
+    checkIDs (merged.song);
+}
+
+TEST_CASE ("A clash in a track the other side added, which the merge gives a new ID, is on that track's line, by the ID the line "
+           "names")
+{
+    // Both sides add a track, counting on from the same place: the same ID, so the other side's Keys gets a new one. It moved
+    // the base's clip onto Keys and renamed it; this side renamed it where it was: a clash, in Keys.
+    Sides sides;
+    const auto strings = phazite::insertTrack (*sides.ours, sides.tracks[1], nullptr);
+    phazite::setTrackName (*sides.ours, strings, "Strings");
+    const auto keys = phazite::insertTrack (*sides.theirs, sides.tracks[1], nullptr);
+    phazite::setTrackName (*sides.theirs, keys, "Keys");
+    REQUIRE (keys == strings);
+    phazite::moveClip (*sides.theirs, sides.clip, at (0.0), keys);
+    phazite::renameClips (*sides.theirs, { sides.clip }, "Theirs");
+    phazite::renameClips (*sides.ours, { sides.clip }, "Ours");
+
+    const auto merged = sides.merge();
+    checkIDs (merged.song);
+    REQUIRE (findTrack (merged.song, "Keys").isValid());
+    CHECK (phazite::readID (findTrack (merged.song, "Keys")[schema::trackID]) != keys.getRaw());
+    REQUIRE (merged.clashes.size() == 1);
+    const auto& clash = merged.clashes.front();
+    CHECK (clash.line == "Keys");
+    CHECK (clash.property == schema::clipName);
+
+    // By the ID Keys's line names, the other side's, as a line's clashes are found (VersionsModel.cpp: isOnLine()), not the
+    // one the merge gave the track.
+    CHECK (clash.trackID == keys.getRaw());
+    const auto lines = phazite::findChanges (phazite::test::copyWholeSong (*sides.base), phazite::test::copyWholeSong (*sides.theirs));
+    CHECK (std::any_of (lines.begin(), lines.end(), [&clash] (const phazite::SongChange& line)
+                        { return line.where == phazite::SongChange::Where::track && line.trackID == clash.trackID; }));
 }
 
 TEST_CASE ("A macro the other side added and linked to a MIDI controller keeps its link as the merge gives it a new ID")
@@ -411,7 +621,7 @@ TEST_CASE ("Saved outputs that close a loop only together, one on each side, mer
 
     {
         const phazite::UndoStep step (*song, "Restore Line");
-        REQUIRE (phazite::makeTrackLike (*song, drums, after));
+        REQUIRE (phazite::makeTrackLike (*song, { .track = drums }, after));
         removed = phazite::removeBrokenReferences (*song);
     }
 

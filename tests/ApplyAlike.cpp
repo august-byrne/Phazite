@@ -122,9 +122,9 @@ namespace
                 reference::makeSongAsCopied (copy, *call.other);
                 return true;
             case ApplyKind::trackLike:
-                return reference::makeTrackLike (copy, call.track, other);
+                return reference::makeTrackLike (copy, call.line, other);
             case ApplyKind::trackIDsHeldElsewhere:
-                return reference::givesTrackIDsHeldElsewhere (copy, call.track, other);
+                return reference::givesTrackIDsHeldElsewhere (copy, call.line, other);
             case ApplyKind::songOwnLike:
                 reference::makeSongOwnLike (copy, other);
                 return true;
@@ -148,9 +148,9 @@ namespace
                 phazite::makeSongAsCopied (copy, *call.other);
                 return true;
             case ApplyKind::trackLike:
-                return phazite::makeTrackLike (copy, call.track, *call.other, standIns);
+                return phazite::makeTrackLike (copy, call.line, *call.other, standIns);
             case ApplyKind::trackIDsHeldElsewhere:
-                return phazite::givesTrackIDsHeldElsewhere (copy, call.track, *call.other, standIns);
+                return phazite::givesTrackIDsHeldElsewhere (copy, call.line, *call.other, standIns);
             case ApplyKind::songOwnLike:
                 phazite::makeSongOwnLike (copy, *call.other, standIns);
                 return true;

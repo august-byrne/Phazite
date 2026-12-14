@@ -599,7 +599,7 @@ TEST_CASE ("Song values' tracks: each edit of tracks, its Undo and its Redo tell
     const auto now = phazite::test::copyWholeSong (song);
     checkHeard ("Make Song Like", w.hearEach ("Make Song Like", [&] { phazite::makeSongLike (song, then); }), true);
     checkHeard ("Make Song Like Again", { w.hear ([&] { phazite::makeSongTheSame (song, now); }) }, true);
-    checkHeard ("Make Track Like", w.hearEach ("Make Track Like", [&] { phazite::makeTrackLike (song, third, then); }), true);
+    checkHeard ("Make Track Like", w.hearEach ("Make Track Like", [&] { phazite::makeTrackLike (song, { .track = third }, then); }), true);
     phazite::test::checkSong (song);
 }
 

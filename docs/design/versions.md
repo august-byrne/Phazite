@@ -181,6 +181,10 @@ removals of the song's, nor taken out by the next version.
   compared with the song, then the track's line restored.
 - A whole version's restore keeps the song as it is as an automatic save first; a line's restore, as a line's discard, is an
   undo step alone.
+- A track's line is that track's, by its ID, and the master's line the master's, whatever its ID in the version (another
+  computer's version may give it another, and a track of that version hold the song's). A line that would give a track an
+  ID the song holds now for something else, its master's among them, is refused with why; the whole version's restore
+  takes it.
 - A version's menu has Open Version first (Back to Now on the version open), then Restore This Version, Compare with the
   Song, Create Branch, Merge into Current Branch..., Rename Version..., Undo Last Version (on the last), Hear It (greyed
   without a bounce), Bounce, Delete Bounce and Export as DAWproject....
@@ -220,7 +224,8 @@ removals of the song's, nor taken out by the next version.
   is a restore, not a merge: Compare with the Song on that branch's last version, then the track's line restored (above).
 - **A three-way merge by IDs.** An element added on one side is added. One removed on one side and unchanged on the
   other goes; removed on one side and changed on the other, it stays, and a note says so. A property changed on one
-  side takes that side's value.
+  side takes that side's value. The master, one in every song, is matched as the master whatever its ID on each side
+  (a song another computer wrote can hold another), and keeps this branch's ID.
 - **Conflicts.** A property both sides changed to different values is a conflict. It takes this branch's value to
   start with, so a merge never stops on a question, and it keeps all three values until the merge's version is saved:
   **Keep This Branch's**, **Take the Other Branch's**, **Take What Was Before**. Each switch is one undo step, heard at

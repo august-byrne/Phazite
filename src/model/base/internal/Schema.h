@@ -658,11 +658,13 @@ bool isUncountedElement (const juce::Identifier& parentType, const juce::Identif
 // How the versions (model/versions/) compare two songs, merge them, and make one like the other.
 
 // What tells an element of one song for the same element of another, among its parent's children: its type and its key.
-// An item by its ID (each kind's is named "id": TRACK, MASTER, DEVICE, CONTAINER, CHAIN, SEND, MODULATOR, MACRO, CLIP,
-// NOTE, SECTION); a curve, a lane and a modulation by their device and parameter; a plug-in's VALUE by its parameter; a tempo,
-// a time signature, a chord and a key by where they start; and an element there is one of in its parent (TEMPOMAP, TRACKS,
-// VALUES, SOUNDS...) by its type alone. Empty for what has no key of its own: a curve's points and a clip's controller
-// events, which their parent's elements of that kind hold as a whole.
+// An item by its ID (each kind's is named "id": TRACK, DEVICE, CONTAINER, CHAIN, SEND, MODULATOR, MACRO, CLIP, NOTE,
+// SECTION); a curve, a lane and a modulation by their device and parameter; a plug-in's VALUE by its parameter; a tempo, a
+// time signature, a chord and a key by where they start; and an element there is one of in its parent (TEMPOMAP, TRACKS,
+// VALUES, SOUNDS...) by its type alone, the MASTER among them, which holds an ID too but is the one master in its song,
+// whatever its ID on each side (a song another computer wrote, or one whose master was given a new ID as its damaged one
+// was read). Empty for what has no key of its own: a curve's points and a clip's controller events, which their parent's
+// elements of that kind hold as a whole.
 template <ElementView View>
 juce::String getElementKey (const View&);
 extern template juce::String getElementKey (const NodeView&);

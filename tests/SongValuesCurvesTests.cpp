@@ -680,7 +680,7 @@ TEST_CASE ("Song values' curves: a track's line made a version's, and put back, 
                     [&]
                     {
                         const phazite::UndoStep step (song, name);
-                        CHECK (phazite::makeTrackLike (song, track, before));
+                        CHECK (phazite::makeTrackLike (song, { .track = track }, before));
                         phazite::removeBrokenReferences (song);
                     });
     };

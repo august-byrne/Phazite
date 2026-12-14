@@ -22,7 +22,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219, 222 and 224 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271 and 284.
+  271, 284 and 285.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of five editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -232,6 +232,17 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   `chooseClash()` is told that the parting held none; the tempo map does it through its value (`chooseTempoMapClash()`),
   and each other area can as it becomes a value (roadmap step S5.20). `tests/VersionsMergeWaitingTests.cpp` checks the
   tempo map's (the case of a conflict on a tempo's bpm, ramp and a tempo both branches added, "chosen each way").
+
+- **285. A merge's clash in a track inside a folder the other branch added shows on the folder's line, not the
+  track's.** When the other branch adds a folder with a new track in it, the merge walks into the inner track with the
+  folder's line (`Merger::takeOurs()`, `src/model/versions/SongMerge.cpp`: a track inside isn't matched as an item of
+  its own line), so a clash in that track names the folder's line and ID. Effect: in the merge's list, the folder's line
+  is marked as conflicting and the inner track's isn't; choosing the clash still writes the right place, as a choice
+  goes by its path. Example: the other branch moves a clip of the base onto the inner track and renames the clip, and
+  this branch renames it too. Found by the review of the merge's master fix (2026-12-13), which made it consistent (a
+  folder given a new ID marked no line at all before) but not right; not seen in use. To fix: where the child is a
+  track, walk into it with a merger for that track's own line, in the model and in `tests/ReferenceMerge.cpp` alike,
+  with a test in `tests/VersionsMergeTests.cpp`.
 
 ## Devices and playback
 

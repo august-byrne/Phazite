@@ -120,7 +120,7 @@ void bringBack (phazite::Song& song, const juce::ValueTree& version)
 
 void restoreLine (phazite::Song& song, TrackID track, const juce::ValueTree& version)
 {
-    REQUIRE (phazite::makeTrackLike (song, track, version));
+    REQUIRE (phazite::makeTrackLike (song, { .track = track }, version));
     phazite::removeBrokenReferences (song);
 }
 

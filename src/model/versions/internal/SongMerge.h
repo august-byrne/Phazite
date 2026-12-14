@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Two lines of a song merged (docs/design/versions.md: Merging): everything the other side changed since the newest version both
-// have, taken into this side's, a line at a time (a track, the master, the song's own), each element by its key
+// have, taken into this side's, a line at a time (a track by its ID, the master as the master whatever its ID on each side,
+// keeping this side's, the song's own), each element by its key
 // (model/base/internal/Schema.h: getElementKey()), each property on its own. A property changed on one side takes that
 // side's value; changed on both to different values, it is a clash, which keeps this side's value and all three. An element
 // added on one side is added; taken away on one side and unchanged on the other, it goes; taken away on one side and
@@ -38,7 +39,7 @@ namespace phazite
 struct MergeClash
 {
     juce::String line;            // the line it is on: a track's name, "Master" or "Song"
-    std::uint64_t trackID = 0;    // that track's (or the master's) ID, 0 for the song's own
+    std::uint64_t trackID = 0;    // that track's (or the master's) ID as its line names it; 0 for the song's own
     juce::StringArray path;       // the element it is in, from the song down: each element's type and key ("TRACK:12")
     juce::Identifier property;    // its property, or none for the element as a whole (a curve, the chord lane)
     juce::var base, ours, theirs; // the property's three values, void where it had none

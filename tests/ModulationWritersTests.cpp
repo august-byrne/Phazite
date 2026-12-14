@@ -733,7 +733,7 @@ TEST_CASE ("The versions make the song's modulation like a version's through mod
 
     // The first track's line alone put back: its modulators and its container's macros as the version holds them, the
     // second track's as they are now.
-    undo.check ("Restore Track", inStep (song, "Restore Track", [&] { phazite::makeTrackLike (song, track, version); }));
+    undo.check ("Restore Track", inStep (song, "Restore Track", [&] { phazite::makeTrackLike (song, { .track = track }, version); }));
     const auto steppedBack = phazite::getModulatorValue (song, steps);
     REQUIRE (steppedBack.has_value());
     CHECK (idsOf (song, { .track = track }) == std::vector { lfo, steps, macro });
@@ -789,7 +789,7 @@ TEST_CASE ("A folder's line put back brings its tracks back with their modulator
     undo.check ("Restore Folder", inStep (song, "Restore Folder",
                                           [&]
                                           {
-                                              REQUIRE (phazite::makeTrackLike (song, folder, version));
+                                              REQUIRE (phazite::makeTrackLike (song, { .track = folder }, version));
                                               phazite::removeBrokenReferences (song);
                                           }));
     CHECK (phazite::holdTheSame (phazite::test::copyWholeSong (song), version));
@@ -810,7 +810,8 @@ TEST_CASE ("A folder's line put back brings its tracks back with their modulator
         phazite::setModulatorOn (song, lfo, false);
     }
 
-    undo.check ("Restore Master", inStep (song, "Restore Master", [&] { REQUIRE (phazite::makeTrackLike (song, master, version)); }));
+    undo.check ("Restore Master",
+                inStep (song, "Restore Master", [&] { REQUIRE (phazite::makeTrackLike (song, { .onMaster = true }, version)); }));
     CHECK (idsOf (song, { .onMaster = true }) == std::vector { onMaster });
     CHECK (phazite::isModulatorOn (song, onMaster));
     REQUIRE (phazite::getModulatorValue (song, onMaster)->findModulation (masterPan) != nullptr);
@@ -867,7 +868,8 @@ TEST_CASE ("A line put back takes away the modulators and macros added to it sin
     phazite::test::UndoCheck undo (context);
 
     // The track's line: its LFO, its container and their curves gone; the master's as they are.
-    undo.check ("Restore Track", inStep (song, "Restore Track", [&] { REQUIRE (phazite::makeTrackLike (song, track, version)); }));
+    undo.check ("Restore Track",
+                inStep (song, "Restore Track", [&] { REQUIRE (phazite::makeTrackLike (song, { .track = track }, version)); }));
     CHECK_FALSE (phazite::getModulatorValue (song, lfo).has_value());
     CHECK_FALSE (phazite::getModulatorValue (song, macro).has_value());
     CHECK_FALSE (phazite::hasDevice (song, container));
@@ -884,7 +886,8 @@ TEST_CASE ("A line put back takes away the modulators and macros added to it sin
     CHECK (hasNoCurves (onTrack));
 
     // The master's line: its LFO and its curve gone.
-    undo.check ("Restore Master", inStep (song, "Restore Master", [&] { REQUIRE (phazite::makeTrackLike (song, master, version)); }));
+    undo.check ("Restore Master",
+                inStep (song, "Restore Master", [&] { REQUIRE (phazite::makeTrackLike (song, { .onMaster = true }, version)); }));
     CHECK_FALSE (phazite::getModulatorValue (song, onMaster).has_value());
     CHECK (hasNoCurves ({ masterRate }));
     phazite::test::checkSong (song);
@@ -932,7 +935,8 @@ TEST_CASE ("A folder's line put back brings its tracks' curves back with them")
     undo.check ("Delete Folder", inStep (song, "Delete Folder", [&] { phazite::deleteTracks (song, { folder }, nullptr); }));
 
     // Put back: each curve as the version holds it, one point.
-    undo.check ("Restore Folder", inStep (song, "Restore Folder", [&] { REQUIRE (phazite::makeTrackLike (song, folder, version)); }));
+    undo.check ("Restore Folder",
+                inStep (song, "Restore Folder", [&] { REQUIRE (phazite::makeTrackLike (song, { .track = folder }, version)); }));
 
     for (const auto& parameter : curves)
     {

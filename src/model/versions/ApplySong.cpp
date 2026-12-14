@@ -196,15 +196,7 @@ namespace
         // What stands in for the master where the state has none (above).
         StandIn absentMaster { .type = schema::MASTER.getName() };
 
-        // A track by its ID (the first of it), the master's for its ID, or nullptr.
-        const Track* findChannel (TrackID id) const
-        {
-            if (hasMaster && master.id.isValid() && master.id == id)
-                return &master;
-
-            return findTrack (id);
-        }
-
+        // A track by its ID (the first of it), never the master, or nullptr.
         const Track* findTrack (TrackID id) const
         {
             const auto found = std::lower_bound (byID.begin(), byID.end(), id.getRaw(),
@@ -2755,20 +2747,30 @@ namespace
         std::vector<TrackID> tracks {};
     };
 
-    LineTracks readLineTracks (const Song& song, TrackID id, const Other& other)
+    LineTracks readLineTracks (const Song& song, ChannelRef channel, const Other& other)
     {
-        // The song's as the tracks' area holds it (no element read), the other's as its state holds it.
-        LineTracks line { .id = id, .live = findHeldTrack (song, id), .then = other.findChannel (id) };
+        LineTracks line;
 
-        // The master's line by its kind: the master in each song, whichever of their IDs for it the line names (a version may
-        // give the master another ID), never taken for one the other hasn't, added since and taken away, or gone since and
-        // added beside it.
-        if ((line.live.has_value() && line.live->isMaster()) || line.then == &other.master)
+        if (channel.onMaster)
         {
+            // The master's line by its kind: the master in each song, whatever its ID there (a version may give the master
+            // another), never taken for one the other hasn't, added since and taken away, or gone since and added beside it.
             line.live = getHeldTracks (song).master;
             line.then = other.hasMaster ? &other.master : nullptr;
             line.thenIsMaster = true;
             line.id = line.live->id;
+        }
+        else
+        {
+            // A track's line by its ID, among the tracks alone in each song: the song's as the tracks' area holds it (no element
+            // read), the other's as its state holds it; never the master, whose ID in either song a track of the other can hold
+            // (another computer's version, or one whose master was given a new ID as its damaged one was read).
+            line.id = channel.track;
+
+            if (auto live = findHeldTrack (song, channel.track); live.has_value() && ! live->isMaster())
+                line.live = std::move (live);
+
+            line.then = other.findTrack (channel.track);
         }
 
         if (line.then == nullptr || line.then->standIn != nullptr)
@@ -3039,17 +3041,17 @@ namespace
     }
 } // namespace
 
-bool makeTrackLike (Song& song, TrackID id, const SongState& state, const StandIns& standIns)
+bool makeTrackLike (Song& song, ChannelRef line, const SongState& state, const StandIns& standIns)
 {
-    Told told (song, { .kind = ApplyKind::trackLike, .other = &state, .standIns = &standIns, .track = id });
+    Told told (song, { .kind = ApplyKind::trackLike, .other = &state, .standIns = &standIns, .line = line });
     const Other other (state, standIns, true);
-    auto line = readLineTracks (song, id, other);
+    auto tracks = readLineTracks (song, line, other);
     auto done = false;
 
     // Refused before anything is written, the song's count of IDs too.
-    if (! givesIDsHeldElsewhere (song, line))
+    if (! givesIDsHeldElsewhere (song, tracks))
     {
-        done = makeTrackLikeIn (song, std::move (line), other);
+        done = makeTrackLikeIn (song, std::move (tracks), other);
         countIDsPast (song, other);
     }
 
@@ -3057,11 +3059,11 @@ bool makeTrackLike (Song& song, TrackID id, const SongState& state, const StandI
     return done;
 }
 
-bool givesTrackIDsHeldElsewhere (const Song& song, TrackID id, const SongState& state, const StandIns& standIns)
+bool givesTrackIDsHeldElsewhere (const Song& song, ChannelRef line, const SongState& state, const StandIns& standIns)
 {
-    Told told (song, { .kind = ApplyKind::trackIDsHeldElsewhere, .other = &state, .standIns = &standIns, .track = id });
+    Told told (song, { .kind = ApplyKind::trackIDsHeldElsewhere, .other = &state, .standIns = &standIns, .line = line });
     const Other other (state, standIns, true);
-    const auto gives = givesIDsHeldElsewhere (song, readLineTracks (song, id, other));
+    const auto gives = givesIDsHeldElsewhere (song, readLineTracks (song, line, other));
     told.tell (song, gives);
     return gives;
 }

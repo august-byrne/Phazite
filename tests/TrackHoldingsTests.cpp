@@ -284,7 +284,7 @@ TEST_CASE ("Track holdings: a version's line of a track added since takes it awa
         h.checkRemoval ("Restore Track",
                         [&h, &version]
                         {
-                            REQUIRE (phazite::makeTrackLike (h.song, h.track, version));
+                            REQUIRE (phazite::makeTrackLike (h.song, { .track = h.track }, version));
                             phazite::removeBrokenReferences (h.song);
                         },
                         { h.track });
@@ -296,7 +296,7 @@ TEST_CASE ("Track holdings: a version's line of a track added since takes it awa
         h.checkRemoval ("Restore Track",
                         [&h, &version]
                         {
-                            REQUIRE (phazite::makeTrackLike (h.song, h.group, version));
+                            REQUIRE (phazite::makeTrackLike (h.song, { .track = h.group }, version));
                             phazite::removeBrokenReferences (h.song);
                         },
                         { h.group });
@@ -387,7 +387,7 @@ TEST_CASE ("Track holdings: a version's line of a track added since, holding an 
         "Restore Track",
         [&a, &version, added]
         {
-            REQUIRE (phazite::makeTrackLike (a.song, added, version));
+            REQUIRE (phazite::makeTrackLike (a.song, { .track = added }, version));
             phazite::removeBrokenReferences (a.song);
         },
         a.clip);

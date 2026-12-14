@@ -2507,19 +2507,34 @@ namespace
         std::vector<juce::ValueTree> elements {};
     };
 
-    LineTracks readLineTracks (const Song& song, TrackID id, const juce::ValueTree& other)
+    LineTracks readLineTracks (const Song& song, ChannelRef channel, const juce::ValueTree& other)
     {
-        // The song's as the tracks' area holds it (no element read), the other's element in its whole copy.
-        LineTracks line { .id = id, .live = findHeldTrack (song, id), .then = findTrackIn (other, id.getRaw()) };
+        LineTracks line;
 
-        // The master's line by its kind: the master in each song, whichever of their IDs for it the line names (a version may
-        // give the master another ID), never taken for one the other hasn't, added since and taken away, or gone since and
-        // added beside it.
-        if ((line.live.has_value() && line.live->isMaster()) || line.then.hasType (schema::MASTER))
+        if (channel.onMaster)
         {
+            // The master's line by its kind: the master in each song, whatever its ID there (a version may give the master
+            // another), never taken for one the other hasn't, added since and taken away, or gone since and added beside it.
             line.live = getHeldTracks (song).master;
             line.then = other.getChildWithName (schema::MASTER);
             line.id = line.live->id;
+        }
+        else
+        {
+            // A track's line by its ID, among the tracks alone in each song: the song's as the tracks' area holds it (no element
+            // read), the other's element in its whole copy; never the master, whose ID in either song a track of the other can
+            // hold (another computer's version, or one whose master was given a new ID as its damaged one was read).
+            line.id = channel.track;
+
+            if (auto live = findHeldTrack (song, channel.track); live.has_value() && ! live->isMaster())
+                line.live = std::move (live);
+
+            for (const auto& track : getTrackElements (other))
+                if (readID (track[schema::trackID]) == channel.track.getRaw())
+                {
+                    line.then = track;
+                    break;
+                }
         }
 
         if (! line.then.isValid() || isStandIn (line.then))
@@ -2747,9 +2762,9 @@ namespace
     }
 } // namespace
 
-bool makeTrackLike (Song& song, TrackID id, const juce::ValueTree& other)
+bool makeTrackLike (Song& song, ChannelRef channel, const juce::ValueTree& other)
 {
-    auto line = readLineTracks (song, id, other);
+    auto line = readLineTracks (song, channel, other);
 
     // Refused before anything is written, the song's count of IDs too.
     if (givesIDsHeldElsewhere (song, line))
@@ -2760,9 +2775,9 @@ bool makeTrackLike (Song& song, TrackID id, const juce::ValueTree& other)
     return done;
 }
 
-bool givesTrackIDsHeldElsewhere (const Song& song, TrackID id, const juce::ValueTree& other)
+bool givesTrackIDsHeldElsewhere (const Song& song, ChannelRef channel, const juce::ValueTree& other)
 {
-    return givesIDsHeldElsewhere (song, readLineTracks (song, id, other));
+    return givesIDsHeldElsewhere (song, readLineTracks (song, channel, other));
 }
 
 void makeSongOwnLike (Song& song, const juce::ValueTree& other)

@@ -721,6 +721,13 @@ namespace
         if (history.bounceCompared.isNotEmpty() && history.findVersion (history.bounceCompared) == nullptr)
             stopComparing (context, history);
     }
+
+    // What a track's line restores (ApplySong.h: makeTrackLike()): its track, by its ID, looked for among the tracks alone; the
+    // master's by its flag, never by its ID, which a version may give it anew and a track of the other song hold.
+    ChannelRef getLineChannel (const VersionChange& line)
+    {
+        return line.isMaster ? ChannelRef { .onMaster = true } : ChannelRef { .track = line.track };
+    }
 } // namespace
 
 bool editVersionMessage (ProjectContext& context, const juce::String& versionID, const juce::String& name, const juce::String& note)
@@ -904,7 +911,7 @@ bool takeBack (ProjectContext& context, const VersionChange& line)
     }
 
     // Not where it would give a track an ID the song holds now for something else, which it can't take: nothing written.
-    if (! line.isSong && givesTrackIDsHeldElsewhere (*song, line.isMaster ? getMasterID (*song) : line.track, then))
+    if (! line.isSong && givesTrackIDsHeldElsewhere (*song, getLineChannel (line), then))
     {
         history->restoreRefused =
             compared != nullptr
@@ -924,7 +931,7 @@ bool takeBack (ProjectContext& context, const VersionChange& line)
     if (line.isSong)
         makeSongOwnLike (*song, then);
     else
-        done = makeTrackLike (*song, line.isMaster ? getMasterID (*song) : line.track, then); // the master's by its kind
+        done = makeTrackLike (*song, getLineChannel (line), then);
 
     removeBrokenReferences (*song);
     history->selectedChange.reset();
@@ -1053,7 +1060,7 @@ namespace
         }
 
         // Not where it would give a track an ID the song holds now for something else, which it can't take: nothing written.
-        if (! line.isSong && givesTrackIDsHeldElsewhere (*song, line.isMaster ? getMasterID (*song) : line.track, then, read.standIns))
+        if (! line.isSong && givesTrackIDsHeldElsewhere (*song, getLineChannel (line), then, read.standIns))
         {
             history->restoreMissing.clear();
             history->restoreRefused = idsElsewhereRefusal (words::refusals::couldntRestoreFrom (line.name, getDisplayName (*version)),
@@ -1070,7 +1077,7 @@ namespace
         if (line.isSong)
             makeSongOwnLike (*song, then, read.standIns);
         else
-            done = makeTrackLike (*song, line.isMaster ? getMasterID (*song) : line.track, then, read.standIns); // the master's by its kind
+            done = makeTrackLike (*song, getLineChannel (line), then, read.standIns);
 
         removeBrokenReferences (*song); // with the curves of what the song hasn't, one it brought in from a damaged piece too
         return done;

@@ -133,17 +133,17 @@ void checkStep (phazite::Song& song, const juce::String& what, const std::functi
     CHECK (redone.isEmpty());
 }
 
-// Every track of either song, the tracks that stand in, and the master, each once: what a line's restore is asked for. The
-// song's in its order, then the other's in its order, then any other the other's map holds by its ID: never in the map's own
-// order, which is its hash's (std::hash, a different function in each standard library).
-std::vector<phazite::TrackID> getLines (const phazite::Song& song, const phazite::SongState& other, const phazite::StandIns& standIns)
+// Every track of either song, the tracks that stand in, each once by its ID, and the master's line by its flag: what a line's
+// restore is asked for. The song's in its order, then the other's in its order, then any other the other's map holds by its
+// ID: never in the map's own order, which is its hash's (std::hash, a different function in each standard library).
+std::vector<phazite::ChannelRef> getLines (const phazite::Song& song, const phazite::SongState& other, const phazite::StandIns& standIns)
 {
     std::set<std::uint64_t> seen;
-    std::vector<phazite::TrackID> lines;
+    std::vector<phazite::ChannelRef> lines;
     const auto add = [&seen, &lines] (phazite::TrackID id)
     {
         if (seen.insert (id.getRaw()).second)
-            lines.push_back (id);
+            lines.push_back ({ .track = id });
     };
 
     for (const auto id : phazite::getTrackIDs (song))
@@ -163,20 +163,20 @@ std::vector<phazite::TrackID> getLines (const phazite::Song& song, const phazite
         if (standIn.type == phazite::schema::TRACK.getName())
             add (phazite::TrackID::fromRaw (standIn.id));
 
-    add (phazite::getMasterID (song));
+    lines.push_back ({ .onMaster = true });
     return lines;
 }
 
 // The lines a version's stand-ins reach, among getLines()': each track named on a stand-in's path (the channel that holds
 // it), a TRACK stand-in's own, each channel of either song that holds what a CURVE stand-in automates (every line where none
 // does), and the master; and the first line of the rest, which they don't reach.
-std::vector<phazite::TrackID> getLinesReached (const phazite::Song& song, const phazite::SongState& other,
-                                               const phazite::StandIns& standIns)
+std::vector<phazite::ChannelRef> getLinesReached (const phazite::Song& song, const phazite::SongState& other,
+                                                  const phazite::StandIns& standIns)
 {
     const auto all = getLines (song, other, standIns);
     const auto now = phazite::getSongState (song);
-    const auto master = phazite::getMasterID (song);
-    std::set<std::uint64_t> reached { master.getRaw() };
+    std::set<std::uint64_t> reached; // the tracks', by their IDs: the master's line is always reached
+    const auto isReached = [&reached] (phazite::ChannelRef line) { return line.onMaster || reached.count (line.track.getRaw()) > 0; };
 
     for (const auto& standIn : standIns.all)
     {
@@ -197,28 +197,28 @@ std::vector<phazite::TrackID> getLinesReached (const phazite::Song& song, const 
         {
             const auto holds = [&] (const phazite::SongState& state)
             {
-                const auto ids = line == master ? phazite::getMasterAutomatableIDs (state) : phazite::getAutomatableIDs (state, line);
+                const auto ids = line.onMaster ? phazite::getMasterAutomatableIDs (state) : phazite::getAutomatableIDs (state, line.track);
                 return ids.count (device) > 0;
             };
 
             if (holds (now) || holds (other))
             {
-                reached.insert (line.getRaw());
+                reached.insert (line.track.getRaw());
                 found = true;
             }
         }
 
         if (! found)
             for (const auto line : all)
-                reached.insert (line.getRaw());
+                reached.insert (line.track.getRaw());
     }
 
-    std::vector<phazite::TrackID> lines;
+    std::vector<phazite::ChannelRef> lines;
     auto oneNotReached = false;
 
     for (const auto line : all)
     {
-        if (reached.count (line.getRaw()) > 0)
+        if (isReached (line))
             lines.push_back (line);
         else if (! std::exchange (oneNotReached, true))
             lines.push_back (line);
@@ -243,8 +243,10 @@ void makeLikeEveryWay (phazite::Song& song, const phazite::SongState& other, con
 
     for (const auto line : linesReached ? getLinesReached (song, other, standIns) : getLines (song, other, standIns))
     {
+        // Named by its track's ID, the master's line by the song's master's, as the golden file records each step.
         const auto each = copy();
-        checkStep (*each, "the line of track " + juce::String ((juce::uint64) line.getRaw()),
+        const auto named = line.onMaster ? phazite::getMasterID (song) : line.track;
+        checkStep (*each, "the line of track " + juce::String ((juce::uint64) named.getRaw()),
                    [&]
                    {
                        if (! phazite::givesTrackIDsHeldElsewhere (*each, line, other, standIns))
@@ -567,7 +569,7 @@ TEST_CASE ("Applied as values: a state without its master leaves the song's mast
     {
         INFO ("the master's line");
         const phazite::UndoStep step (*song, "Line");
-        phazite::makeTrackLike (*song, master, other);
+        phazite::makeTrackLike (*song, { .onMaster = true }, other);
     }
 
     checkMaster();

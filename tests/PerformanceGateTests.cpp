@@ -1677,7 +1677,7 @@ TEST_CASE ("Performance gate: one track's line of a version a knob apart, restor
     const auto restore = [&song, line, &version]
     {
         const phazite::UndoStep step (*song, "Restore");
-        phazite::makeTrackLike (*song, line, version);
+        phazite::makeTrackLike (*song, { .track = line }, version);
     };
 
     const auto bringBack = [&song, &version]
@@ -1808,7 +1808,7 @@ TEST_CASE ("Performance gate: a version a track's name apart from a song of 40 t
     };
 
     const auto songTaken = measure ([&song, &version] { phazite::makeSongLike (*song, version); });
-    const auto lineTaken = measure ([&song, line, &version] { phazite::makeTrackLike (*song, line, version); });
+    const auto lineTaken = measure ([&song, line, &version] { phazite::makeTrackLike (*song, { .track = line }, version); });
     const auto devices = (std::uint64_t) phazite::getDevicesValue (*song).devices.size();
     MESSAGE ("A version a track's name apart on 40 tracks: tracks read whole "
              << songTaken.tracksRead << " (40 and the master on each side), devices read whole " << songTaken.devicesRead << " (of "

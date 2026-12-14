@@ -1417,7 +1417,7 @@ TEST_CASE ("Song values' sends: a track deleted, then its line brought back from
                        [&]
                        {
                            const phazite::UndoStep step (song, "Restore Track");
-                           REQUIRE (phazite::makeTrackLike (song, track, version));
+                           REQUIRE (phazite::makeTrackLike (song, { .track = track }, version));
                            phazite::removeBrokenReferences (song);
                        });
     CHECK (phazite::getSendsValue (song) == before);
@@ -1538,7 +1538,7 @@ TEST_CASE ("Song values' sends: a version with other sends applied each way, a t
                        [&]
                        {
                            const phazite::UndoStep step (song, "Restore Track");
-                           REQUIRE (phazite::makeTrackLike (song, track, version));
+                           REQUIRE (phazite::makeTrackLike (song, { .track = track }, version));
                            phazite::removeBrokenReferences (song);
                        });
     const auto inVersion = phazite::readSendsValue (version);
@@ -1555,7 +1555,7 @@ TEST_CASE ("Song values' sends: a version with other sends applied each way, a t
                        [&]
                        {
                            const phazite::UndoStep step (song, "Restore Folder");
-                           REQUIRE (phazite::makeTrackLike (song, folder, version));
+                           REQUIRE (phazite::makeTrackLike (song, { .track = folder }, version));
                            phazite::removeBrokenReferences (song);
                        });
     REQUIRE (phazite::getSendValue (song, fromFolder).has_value());

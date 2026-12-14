@@ -211,7 +211,7 @@ TEST_CASE ("Song values' track leaves: a version's track new to the song, whose 
             if (wholeVersion)
                 phazite::makeSongLike (*opened, version);
             else
-                CHECK (phazite::makeTrackLike (*opened, track, version));
+                CHECK (phazite::makeTrackLike (*opened, { .track = track }, version));
         }
 
         REQUIRE (phazite::hasTrack (*opened, track));
@@ -249,7 +249,7 @@ TEST_CASE ("Song values' track leaves: a track a step took away, brought back by
 
     {
         const phazite::UndoStep step (song, "Restore Track");
-        REQUIRE (phazite::makeTrackLike (song, track, version));
+        REQUIRE (phazite::makeTrackLike (song, { .track = track }, version));
     }
 
     REQUIRE (phazite::hasTrack (song, track));
@@ -288,7 +288,7 @@ TEST_CASE ("Song values' track leaves: a track a step took away, brought back by
                 [&]
                 {
                     const phazite::UndoStep step (song, "Restore Track");
-                    REQUIRE (phazite::makeTrackLike (song, other, soloed));
+                    REQUIRE (phazite::makeTrackLike (song, { .track = other }, soloed));
                 });
 
     REQUIRE (phazite::hasTrack (song, other));
