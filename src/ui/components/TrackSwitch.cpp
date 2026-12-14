@@ -119,9 +119,13 @@ void paintMuteSoloLight (juce::Graphics& g, const juce::Component& component, co
     // A lamp (ui/theme/Materials.h), a mark of the header. Muted: the light out, a hollow ring in the colour of the arm's sign
     // beside it (the ink of the surface it sits on, muted: Materials.h). Otherwise lit, on an edge that keeps it
     // apart from a tinted header: faint while others' solos silence it, in the solo colour while it is soloed, with a ring
-    // around it.
+    // around it. Outlined in the focus colour while it has the keyboard, as a key is.
     drawLamp (g, getLook (component), p,
-              { .holder = { .enabled = component.isEnabled(), .over = isHighlighted, .down = isDown, .on = ! state.muted },
+              { .holder = { .enabled = component.isEnabled(),
+                            .over = isHighlighted,
+                            .down = isDown,
+                            .on = ! state.muted,
+                            .focused = isDrawnFocused (component) },
                 .holderShape = MaterialShape::rounded (bounds, cornerRadius),
                 .light = light,
                 .bounds = bounds,

@@ -95,4 +95,13 @@ inline void setButtonIntents (std::initializer_list<juce::Button*> buttons, Butt
     for (auto* button : buttons)
         setButtonIntent (*button, intent);
 }
+
+// The walk of every button in a component, hidden ones included, for one that declares neither an intent nor a tab's
+// role: each found is added to found by its path, the titles of the components it is in from the component given
+// (else their names, as a text button's is its text, else their classes) after path, joined by " > ", and its class.
+// A juce::TabBarButton is a tab by its class. JUCE's own buttons inside its controls (a scroll bar's arrows, a slider's
+// buttons, a combo box's, a tab bar's button for the tabs it has no room for, a document window's title buttons), which
+// Phazite neither makes nor draws as keys, are left out by the control they are in. The tests walk the window with it
+// (tests/ButtonIntentWalk.h), the gallery's smoke test its pages (src/gallery/Gallery.cpp).
+void findButtonsWithoutIntent (juce::Component&, const juce::String& path, juce::StringArray& found);
 } // namespace phazite::ui

@@ -52,9 +52,10 @@ private:
     using juce::Button::clicked;
 };
 
-// The light of a switch for mute and solo, a track's or a container's chain's (ui/mixer/ContainerEditor.h), as it shows
-// a state: lit, hollow while muted, ringed while soloed, faint while others' solos silence it; a wash under the pointer. Its hollow
-// ring in markInk on a tinted place (TrackSwitch::setMarkInk()), else in the text colour.
+// The light of a switch for mute and solo, a track's or a container's chain's (ui/mixer/ContainerEditor.h), as it
+// shows a state: lit, hollow while muted, ringed while soloed, faint while others' solos silence it; a wash under the
+// pointer; the focus outline while it is drawn with the keyboard's focus (ui::isDrawnFocused()). Its hollow ring in
+// markInk on a tinted place (TrackSwitch::setMarkInk()), else in the text colour.
 void paintMuteSoloLight (juce::Graphics&, const juce::Component&, const MuteSolo&, bool isHighlighted, bool isDown,
                          std::optional<juce::Colour> markInk = std::nullopt);
 } // namespace phazite::ui

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "TempoStretchPanel.h"
+#include "TransportDisplay.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContext.h"
 #include "model/transport/TransportModel.h"
@@ -84,21 +85,8 @@ private:
     // switch beside it.
     JoinedButton recordMenuButton, metronomeMenuButton;
 
-    // The tempo, the time signature, where the playhead is and its time are one display (DisplayPart, ui/theme/LookAndFeel.h),
-    // not four fields of a form: one box from the tempo to the last readout shown, which paint() draws with a faint line
-    // between neighbours, the readouts on it without boxes of their own, their digits at the title size (2026-12-12).
-    struct DisplayField : public NumberField,
-                          public DisplayPart
-    {
-        DisplayField (const juce::String& title, double minimum, double maximum, double stepToUse, double defaultValue);
-    };
-
-    struct DisplayButton : public juce::TextButton,
-                           public DisplayPart
-    {
-        using juce::TextButton::TextButton;
-    };
-
+    // The tempo, the time signature, where the playhead is and its time are one display (TransportDisplay.h), which
+    // paint() draws under them (paintDisplay()).
     DisplayField tempoField;              // dragged, scrolled or typed, a drag being one undo step
     TempoHandle tempo;                    // the open project's, which owns those steps
     TempoStretchPanel tempoStretch;       // what a tempo change stretches, under the field while the tempo changes

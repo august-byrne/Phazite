@@ -151,7 +151,9 @@ public:
         // A key (ui/theme/Materials.h): tinted in the accent while set, washed under the pointer, edged as a switch that is on
         // while set (3:1 from the control border of one that isn't); while it has the keyboard focus, inside the focus's
         // outline, which an unset one's edge gives way to, as a clear button's border does (one ring, not two).
-        const auto focused = hasKeyboardFocus (false);
+        // Shown focused as every control is (ui::isDrawnFocused()), so that the gallery shows its focus as it shows
+        // the others'.
+        const auto focused = isDrawnFocused (*this);
         drawKey (g, getLook (*this), p,
                  { .intent = getButtonIntent (*this),
                    .face = KeyFace::filterChip,

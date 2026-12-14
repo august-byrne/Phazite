@@ -451,4 +451,9 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Playlist)
 };
+
+// The row under the last track that adds one, as the playlist draws it over the button's bounds, which the gallery
+// (src/gallery) calls too: a slot (ui/theme/Materials.h) with its words, brighter under the pointer, outlined in the
+// focus colour while the button is drawn with the keyboard's focus (ui::isDrawnFocused()).
+void paintAddTrackRow (juce::Graphics&, const juce::Button&, bool highlighted, bool down);
 } // namespace phazite::ui

@@ -127,6 +127,9 @@ public:
             for (const auto& mistake : gallery->getMistakes())
                 std::cerr << "The gallery's smoke test: " << mistake << std::endl;
 
+            for (const auto& button : gallery->getButtonsWithoutIntent())
+                std::cerr << "The gallery's smoke test: a button declares no intent (ui::setButtonIntent()): " << button << std::endl;
+
             std::cerr << "The gallery's smoke test: " << (painted ? "every page painted in every theme." : "failed.") << std::endl;
             setApplicationReturnValue (painted ? 0 : 1);
             quit();

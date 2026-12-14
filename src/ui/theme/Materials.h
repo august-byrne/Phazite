@@ -330,6 +330,8 @@ void drawLamp (juce::Graphics&, Look, const Palette&, const LampSpec&);
 // dashes in the place's colour, fainter (Porcelain::slot), a pixel inside its outline with continuous corners, a veil under the
 // pointer. Slate: its dashes in the fern of what plays (the playing colour), a pixel inside its outline, cut square: at rest as
 // strong against the raised surface as Classic's outline is against its own (Slate::slotDark, slotLight), whole under the pointer.
+// Every look: while it has the keyboard's focus (state.focused), the focus outline on its outline, as a key's, and
+// its dashes inside the outline's gap (ButtonTint::focusGap), as an add key's are.
 struct SlotSpec
 {
     MaterialState state {};

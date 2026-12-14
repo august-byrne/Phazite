@@ -116,8 +116,8 @@ until it is). Open an issue or a pull request with the token, and say where it s
 ## Building Phazite and starting the gallery
 
 The gallery, `PhaziteGallery`, shows every token: the colours with their contrasts, the text sizes, the sizes drawn to
-scale, the icons, the controls in each of their states, and some pieces of the window, in each theme and at each
-scale.
+scale, the icons, the controls in each of their states, and pieces of the window with every material a look draws, in
+each theme and at each scale.
 
 The first time, set up the tools as [building.md](building.md) describes: on Windows, run `tools\setup-windows.cmd`
 (it installs Visual Studio's build tools, CMake and the rest; it takes a while). Then, in a terminal in the repository's
@@ -131,6 +131,15 @@ cmake --build --preset windows-debug --target PhaziteGallery
 The first takes a minute or two, the second several minutes the first time. Then start
 `build\windows-debug\PhaziteGallery_artefacts\Debug\PhaziteGallery.exe` (double-click it in the Explorer, or type the
 path in the terminal).
+
+The gallery shows each material as the window draws it, by look: choose one of the look's themes in its theme list
+(Porcelain dark or light, say) and open two pages. Controls has every kind of button with the intent the window's
+buttons of that kind declare (what a click does: act, toggle, pick, open or add), which a look draws its key by, each
+in every state it has, with the window's words; the playlist's Add track row on the editor's surface; and a track's
+lamps, its arm and its mute and solo in each state, on a track's header and on a mixer strip. Window pieces has the
+browser's filter chips, the status bar's lit switch, the transport's display and the plates (the window's frame,
+panels' cards, a ground, a column and a modal card). Those the window makes with a project are drawn by the window's
+own code, so they show what it shows.
 
 To see a changed size, close the gallery, run the second command again and start it again. Every part of the window
 reads the sizes, so that build compiles all of it again: about a minute on an 8-core PC (44 seconds for the gallery
@@ -220,7 +229,8 @@ It refuses:
 
 ## Sending your change
 
-1. Check it: in the gallery, look at every page in each of the seven themes, and at 100 % and 200 %. Build Phazite
+1. Check it: in the gallery, look at every page in each of the seven themes, and at 100 % and 200 % (a change to a
+   look's numbers shows on the Controls and Window pieces pages, which have every material it draws). Build Phazite
    and look at the window too. The tests check the contrasts and record every value (`ctest --preset windows-debug`
    runs them; a contributor can run them for you).
 2. Make a pull request on GitHub, as [CONTRIBUTING.md](../CONTRIBUTING.md) describes ("Sending a change"): fork the

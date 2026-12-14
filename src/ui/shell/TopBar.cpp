@@ -14,6 +14,7 @@
 #include <array>
 #include <cmath>
 #include <initializer_list>
+#include <span>
 #include <utility>
 
 #include <PhaziteText/model-transport.h>
@@ -43,13 +44,6 @@ void TopBar::JoinedButton::buttonStateChanged()
 
     if (partner != nullptr)
         partner->repaint();
-}
-
-TopBar::DisplayField::DisplayField (const juce::String& title, double minimum, double maximum, double stepToUse, double defaultValue)
-    : NumberField (title, minimum, maximum, stepToUse, defaultValue)
-{
-    // Its text box made again, now that it is a part of the display: NumberField's constructor made it before it was one.
-    sendLookAndFeelChange();
 }
 
 // Hears every press in the app while what the tempo stretches shows: one anywhere but on it or on the tempo field hides it.
@@ -571,26 +565,10 @@ void TopBar::paint (juce::Graphics& g)
     // Its ground, a plate (ui/theme/Materials.h).
     drawPlate (g, getLook (*this), p, { .kind = PlateKind::frame, .area = getLocalBounds().toFloat(), .fill = p.surface });
 
-    // The display: one box from the tempo to the last readout shown, in a number field's fill and edge, with a faint line
-    // between neighbours, inset from its top and bottom; the readouts on it draw no box of their own (DisplayPart).
-    if (const auto box = getDisplayArea().toFloat(); ! box.isEmpty())
-    {
-        drawField (g, getLook (*this), p,
-                   { .kind = FieldKind::display,
-                     .shape = MaterialShape::rounded (box, cornerRadius),
-                     .bounds = getLocalBounds().toFloat(),
-                     .fill = tempoField.findColour (juce::Slider::textBoxBackgroundColourId),
-                     .edge = p.controlBorder });
-        g.setColour (getDisplayInks (getLook (*this), p).divider);
-        const auto [readouts, count] = getShownReadouts();
-
-        for (size_t i = 1; i < count; ++i)
-        {
-            const auto x = (readouts[i - 1]->getRight() + readouts[i]->getX()) / 2;
-            g.fillRect (x, juce::roundToInt (box.getY()) + Shell::displayDividerInset, 1,
-                        juce::roundToInt (box.getHeight()) - 2 * Shell::displayDividerInset);
-        }
-    }
+    // The display: one box from the tempo to the last readout shown, with a faint line between neighbours; the
+    // readouts on it draw no box of their own (DisplayPart).
+    const auto [readouts, count] = getShownReadouts();
+    paintDisplay (g, *this, getDisplayArea(), std::span<const juce::Component* const> (readouts.data(), count));
 
     // Before the master's meter and volume, a speaker, that they are what is heard: the bar said nothing of whose they were.
     masterIcon.draw (g, masterIconArea.toFloat(), p.textMuted);

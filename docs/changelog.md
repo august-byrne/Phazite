@@ -8,6 +8,23 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Three looks, the fifth step: the gallery by look and a gate on frame times (2026-12-13)
+
+The last step of the three looks. Whether a person has seen the gallery by look is in the hand check TH22.
+
+- **The gallery by look:** every control on the gallery's Controls page says what it is for, as the window's do, so each
+  look draws it as the window does; the lamps, the add slots, the browser's filters, the status bar's lit switch, the
+  transport's display and the panels' plates are there too, drawn by the window's own code, and the gallery's own check
+  fails when a control says nothing.
+- **Focus on lamps, slots and the status bar:** a track's arm, mute and solo lights, the empty slots where things are
+  added and the status bar's switches show the keyboard's focus in every look, as every other control does; a
+  click on them doesn't take it.
+- **A gate on frame times:** a nightly check that a frame of the window in Porcelain or Slate costs no more than twice
+  what it measured against Classic's (scrolling as much as Classic, the whole window 14 to 32 % more).
+- **Merging:** a merge from a computer whose song file had its master track's ID damaged no longer puts the master
+  among the tracks; a track there holding the master's ID gets one of its own. Putting back a track's line from a
+  version whose master had that track's ID no longer touches the master.
+
 ## Three looks, the fourth step: Slate (2026-12-13)
 
 Look: Slate now draws its own. Whether a person has seen it is in the hand checks TH18 to TH21.

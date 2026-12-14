@@ -69,4 +69,10 @@ private:
 // What a track records from while it is armed, for its header and its strip: "In 1", "In 1+2" or "MIDI", and "Recording In 1"
 // while Record records onto it; empty while it isn't armed.
 juce::String describeArmedInput (const ProjectContext&, TrackID);
+
+// An arm switch as ArmButton draws it, over the component's bounds, which the gallery (src/gallery) calls too: a lamp
+// (ui/theme/Materials.h), lit while armed, its holder washed under the pointer and outlined while it is drawn with the
+// keyboard's focus (ui::isDrawnFocused()); markInk as setMarkInk() gives it.
+void paintArmLamp (juce::Graphics&, const juce::Component&, bool armed, bool isHighlighted, bool isDown,
+                   std::optional<juce::Colour> markInk);
 } // namespace phazite::ui

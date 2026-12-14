@@ -450,14 +450,25 @@ namespace
             drawLight (g, p, lamp);
         }
 
-        void drawSlot (juce::Graphics& g, const SlotSpec& slot)
+        // A slot's outline inside the gap the focus outline leaves while it has the keyboard focus, as a key's fill is
+        // (getFocusedFill()), or as it is.
+        MaterialShape getFocusedSlot (const SlotSpec& slot)
         {
-            // A dashed outline, as a place for a thing to be.
+            return slot.state.focused ? slot.shape.withArea (slot.shape.area.reduced (ButtonTint::focusGap)) : slot.shape;
+        }
+
+        void drawSlot (juce::Graphics& g, const Palette& p, const SlotSpec& slot)
+        {
+            // A dashed outline, as a place for a thing to be; while it has the keyboard focus, inside the focus
+            // outline at its edge, as a key's fill is.
             g.setColour (slot.edge);
             juce::Path dashed;
             const float dashes[] = { 4.0f, 3.0f };
-            juce::PathStrokeType (1.0f).createDashedStroke (dashed, slot.shape.getPath(), dashes, 2);
+            juce::PathStrokeType (1.0f).createDashedStroke (dashed, getFocusedSlot (slot).getPath(), dashes, 2);
             g.fillPath (dashed);
+
+            if (slot.state.focused)
+                drawFocus (g, p, { .shape = slot.shape, .bounds = slot.bounds });
         }
     } // namespace classic
 
@@ -2019,7 +2030,11 @@ namespace
 
         void drawSlot (juce::Graphics& g, const Palette& p, const SlotSpec& slot)
         {
-            drawEmpty (g, p, cut (slot.shape, slot.bounds), slot.state);
+            // Its dashes inside the focus outline while it has the keyboard, as an add key's are (drawButton()).
+            drawEmpty (g, p, cut (classic::getFocusedSlot (slot), slot.bounds), slot.state);
+
+            if (slot.state.focused)
+                drawFocus (g, p, { .shape = slot.shape, .bounds = slot.bounds });
         }
 
         void drawKnobBody (juce::Graphics& g, const Palette& p, const KnobBodySpec& knob)
@@ -2182,16 +2197,22 @@ void drawSlot (juce::Graphics& g, Look look, const Palette& p, const SlotSpec& s
 
     if (look != Look::porcelain)
     {
-        classic::drawSlot (g, slot);
+        classic::drawSlot (g, p, slot);
         return;
     }
 
-    // Its dashes in the place's colour, fainter, just inside its outline, with continuous corners; the veil under the pointer.
-    const auto placed = kept::place (slot.shape, slot.bounds, Porcelain::tileCorner);
+    // Its dashes in the place's colour, fainter, just inside its outline, with continuous corners; the veil under the
+    // pointer; all of it inside the focus outline while it has the keyboard, as an add key's is, the outline on the
+    // slot's edge.
+    const auto placed = kept::place (classic::getFocusedSlot (slot), slot.bounds, Porcelain::tileCorner);
     kept::fill (g, kept::getDashes (placed.outline), placed.at, slot.edge.withMultipliedAlpha (Porcelain::slot * slot.state.alpha));
 
     if (slot.state.enabled && (slot.state.over || slot.state.down))
         kept::fill (g, placed.outline.fill, placed.at, porcelain::getVeil (p, slot.state.down));
+
+    if (slot.state.focused)
+        porcelain::drawFocus (g, p, { .shape = slot.shape, .bounds = slot.shape.area },
+                              Porcelain::tileCorner + Porcelain::focusCornerGrowth);
 }
 
 void drawKnobBody (juce::Graphics& g, Look look, const Palette& p, const KnobBodySpec& knob)

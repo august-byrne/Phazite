@@ -20,9 +20,9 @@ namespace words = ::phazite::text::ui::playlist::trackHeader;
 
 namespace
 {
-    constexpr int resizeEdgeHeight = 5; // the bottom edge, which resizes the track when dragged
-    constexpr int buttonSize = 24;
-    constexpr int minButtonSize = 16; // the switches shrink to fit a short row, down to this
+    constexpr int resizeEdgeHeight = 5;                  // the bottom edge, which resizes the track when dragged
+    constexpr int buttonSize = SwitchTint::trackHitSize; // the arm's, as large to click as mute and solo's
+    constexpr int minButtonSize = 16;                    // the switches shrink to fit a short row, down to this
     constexpr float kindIconSize = 14.0f;
     constexpr int kindIconRoom = 180;   // a header narrower than this gives its folder's or return's icon's room to its name
     constexpr float inputAlpha = 0.75f; // what an armed track records is in the header's ink, a little muted

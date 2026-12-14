@@ -24,6 +24,8 @@
 
 namespace phazite::ui
 {
+class StatusItem;
+
 class StatusBar : public juce::Component,
                   private ProjectContext::Listener,
                   private CommandRegistry::Listener,
@@ -75,13 +77,11 @@ public:
     void resized() override;
 
 private:
-    struct Item;
-
     EngineContext& engine;
     CommandBridge& commands;
     ProjectContext& context;
     HintBar hintBar;
-    std::unique_ptr<Item> saveItem, selectionItem, midiItem, renderItem, pluginsItem, delayItem, audioItem, lowLatencyItem, cpuItem;
+    std::unique_ptr<StatusItem> saveItem, selectionItem, midiItem, renderItem, pluginsItem, delayItem, audioItem, lowLatencyItem, cpuItem;
     int shownCpu = -1;         // the percentage shown, to repaint only on changes
     double polledDelay = -1.0; // the engine's delay as the delay shown was worked out, to work it out again only on changes
     bool polledLowLatency = false;

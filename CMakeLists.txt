@@ -1366,16 +1366,21 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/ShortcutsEditor.h
     src/ui/shell/StatusBar.cpp
     src/ui/shell/StatusBar.h
+    src/ui/shell/StatusItem.cpp
+    src/ui/shell/StatusItem.h
     src/ui/shell/TempoStretchPanel.cpp
     src/ui/shell/TempoStretchPanel.h
     src/ui/shell/TitleBar.cpp
     src/ui/shell/TitleBar.h
     src/ui/shell/TopBar.cpp
     src/ui/shell/TopBar.h
+    src/ui/shell/TransportDisplay.cpp
+    src/ui/shell/TransportDisplay.h
     src/ui/shell/UpdatePanel.cpp
     src/ui/shell/UpdatePanel.h
     src/ui/shell/Welcome.cpp
     src/ui/shell/Welcome.h
+    src/ui/theme/ButtonRole.cpp
     src/ui/theme/ButtonRole.h
     src/ui/theme/DesignTokens.cpp
     src/ui/theme/DesignTokens.h
@@ -1508,6 +1513,8 @@ target_sources(PhaziteGallery PRIVATE
     src/gallery/GalleryMain.cpp
     src/gallery/Pages.cpp
     src/gallery/Pages.h
+    src/gallery/StandIns.cpp
+    src/gallery/StandIns.h
     src/gallery/ThemeWatcher.cpp
     src/gallery/ThemeWatcher.h)
 
@@ -1800,6 +1807,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/LessonsTests.cpp
         tests/LiveInputTests.cpp
         tests/LockFreeTests.cpp
+        tests/LookFrames.cpp
+        tests/LookFrames.h
         tests/MidiLinkTests.cpp
         tests/MidiLinksValueTests.cpp
         tests/MainWindowTests.cpp

@@ -48,7 +48,7 @@ arranged, and the look they share.
 | Layouts: Beat, Mix, Full | Built | |
 | Layouts of the user's own | Planned | No roadmap step |
 | Dark, light and high-contrast modes, Follow System | Built | |
-| Three looks on one structure: Classic, Porcelain, Slate | Built | The look is a setting apart from the mode, and every surface is drawn by its material; Porcelain and Slate draw their own (2026-12-13); the gallery by look and a gate on frame times are the last step |
+| Three looks on one structure: Classic, Porcelain, Slate | Built | The look is a setting apart from the mode, and every surface is drawn by its material; Porcelain and Slate draw their own, the gallery shows each look as the window draws it, and a nightly gate keeps their frames within twice what they cost against Classic (2026-12-13) |
 | Frosted popups | Built | Solid in the high-contrast theme and where the system reduces transparency |
 | Interface size, 75 % to 200 % | Built | |
 | Inter with fixed-width digits | Built | |

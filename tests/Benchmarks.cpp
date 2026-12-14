@@ -13,6 +13,7 @@
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "HostedDevice.h"
+#include "LookFrames.h"
 #include "MergeAlike.h"
 #include "PerformanceCounts.h"
 #include "ProcessMemory.h"
@@ -112,6 +113,7 @@
 #include "ui/playlist/Playlist.h"
 #include "ui/playlist/TrackHeader.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/Popups.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -123,11 +125,13 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <optional>
 #include <set>
 #include <span>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <vector>
@@ -3864,6 +3868,197 @@ TEST_CASE ("Benchmark: a song scrolling continuously as it plays, each frame pai
     }
 
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    MESSAGE (report);
+}
+
+namespace
+{
+// A kind of component as typeid() names it, without "class " or "struct " before it.
+juce::String kindName (const std::string& name)
+{
+    return juce::String (name).fromLastOccurrenceOf ("class ", false, false).fromLastOccurrenceOf ("struct ", false, false);
+}
+
+// The value a share of the values lie below, between the two nearest where it falls between them: the median of an
+// even count is the mean of the middle two.
+double percentile (std::vector<double> values, int percent)
+{
+    if (values.empty())
+        return 0.0;
+
+    std::sort (values.begin(), values.end());
+    const auto at = (double) (values.size() - 1) * percent / 100.0;
+    const auto below = (size_t) at;
+    const auto above = std::min (below + 1, values.size() - 1);
+    return values[below] + (values[above] - values[below]) * (at - (double) below);
+}
+} // namespace
+
+TEST_CASE ("Benchmark: a frame of the window in each look and mode, painted as the window paints it" * doctest::test_suite ("benchmark")
+           * doctest::skip())
+{
+    // The three looks (ui::Look: Classic, Porcelain, Slate), each dark and light, switched as Settings switches them
+    // (LookFrames.h: the look and feel's theme, ui::refreshTheme()), so that each warms what it keeps as the app does.
+    // Each frame painted as the window paints it (Direct2D on Windows; each table names what drew it), the window's
+    // paint timed apart from the image's end: the song scrolling continuously as it plays, the window given the
+    // display's frames as the app's window is, what each frame asked to repaint (the time line, and the top bar's
+    // position and time as they change), at the owner's screen (3440 x 1440 at 180 Hz) and at 1920 x 1080 at 60 Hz; and
+    // the whole window at once, as a theme switch or a window brought back repaints it, with the mixer over the Devices
+    // view showing a Synth's editor, so that every material is on screen. The looks take turns, in rounds, each run
+    // starting where the others did after a few frames that warm it up; then, at 3440 x 1440, where each look's paint
+    // goes, by kind of component.
+    using phazite::test::LookFrames;
+    using phazite::ui::Look;
+    using phazite::ui::ThemeMode;
+    LookFrames frames;
+    juce::String report;
+
+    struct Scene
+    {
+        const char* name;
+        LookFrames::Scene scene;
+        int width, height;
+        double framesPerSecond;
+        int framesPerRun;
+        bool breakdown; // where each look's paint goes, by kind of component
+    };
+
+    // Scrolling first: the mixing scene's layout stays.
+    const Scene scenes[] = {
+        { "The song scrolling continuously, 3440 x 1440 at 180 Hz", LookFrames::Scene::scrolling, 3440, 1440, 180.0, 50, true },
+        { "The song scrolling continuously, 1920 x 1080 at 60 Hz", LookFrames::Scene::scrolling, 1920, 1080, 60.0, 50, false },
+        { "The whole window, the mixer over a Synth's editor, 3440 x 1440", LookFrames::Scene::mixing, 3440, 1440, 60.0, 12, true },
+        { "The whole window, the mixer over a Synth's editor, 1920 x 1080", LookFrames::Scene::mixing, 1920, 1080, 60.0, 12, false },
+    };
+
+    constexpr int rounds = 3, warmUp = 4;
+    const std::pair<Look, const char*> looks[] = { { Look::classic, "Classic" },
+                                                   { Look::porcelain, "Porcelain" },
+                                                   { Look::slate, "Slate" } };
+    const std::pair<ThemeMode, const char*> modes[] = { { ThemeMode::dark, "dark" }, { ThemeMode::light, "light" } };
+
+    for (const auto& scene : scenes)
+    {
+        frames.show (scene.scene, scene.width, scene.height, scene.framesPerSecond);
+
+        struct Measured
+        {
+            std::vector<double> paints, withEnds;
+            int made = 0; // what the look made of what it keeps (getMaterialsMade()) while measured: none once warm
+        };
+
+        std::map<phazite::ui::ThemeName, Measured> measured;
+
+        for (int round = 0; round < rounds; ++round)
+        {
+            for (const auto& [mode, modeName] : modes)
+            {
+                for (const auto& [look, lookName] : looks)
+                {
+                    const auto theme = phazite::ui::getThemeFor (look, mode);
+                    auto& m = measured[theme];
+                    frames.setTheme (theme);
+                    frames.startRun();
+
+                    for (int f = 0; f < warmUp; ++f)
+                        frames.paintFrame();
+
+                    const auto before = phazite::ui::getMaterialsMade();
+
+                    for (int f = 0; f < scene.framesPerRun; ++f)
+                    {
+                        const auto frame = frames.paintFrame();
+                        m.paints.push_back (frame.paint);
+                        m.withEnds.push_back (frame.withEnd);
+                    }
+
+                    const auto after = phazite::ui::getMaterialsMade();
+                    m.made += after.outlines - before.outlines + after.knobPictures - before.knobPictures + after.shadows - before.shadows
+                              + after.glows - before.glows;
+                }
+            }
+        }
+
+        report << "\n| " << scene.name << ", " << rounds * scene.framesPerRun << " frames each, painted through "
+               << frames.describeRenderer()
+               << " | The window's paint: median / 95th percentile | Against Classic's in its mode | With the "
+                  "image's end (Direct2D's EndDraw, JUCE's copy back): median | Kept things made once warm |\n"
+                  "|---|---|---|---|---|\n";
+
+        for (const auto& [mode, modeName] : modes)
+        {
+            const auto& classic = measured[phazite::ui::getThemeFor (Look::classic, mode)];
+            const auto classicMedian = percentile (classic.paints, 50), classic95 = percentile (classic.paints, 95);
+
+            for (const auto& [look, lookName] : looks)
+            {
+                const auto& m = measured[phazite::ui::getThemeFor (look, mode)];
+                const auto median = percentile (m.paints, 50), at95 = percentile (m.paints, 95);
+                report << "| " << lookName << ", " << modeName << " | " << milliseconds (median) << " / " << milliseconds (at95) << " | "
+                       << juce::String (median / classicMedian, 2) << " / " << juce::String (at95 / classic95, 2) << " | "
+                       << milliseconds (percentile (m.withEnds, 50)) << " | " << m.made << " |\n";
+            }
+        }
+
+        if (! scene.breakdown)
+            continue;
+
+        // Where each look's paint goes in each mode: the kinds of component whose paint differs most from Classic's.
+        for (const auto& [mode, modeName] : modes)
+        {
+            std::map<Look, std::map<std::string, double>> byKind;
+
+            for (const auto& [look, lookName] : looks)
+            {
+                frames.setTheme (phazite::ui::getThemeFor (look, mode));
+                frames.startRun();
+
+                for (int f = 0; f < warmUp; ++f)
+                    frames.paintFrame();
+
+                byKind[look] = frames.paintByKind (scene.framesPerRun);
+            }
+
+            std::map<std::string, double> difference; // the most a look's own paint exceeds Classic's
+            std::map<Look, double> totals;
+            const auto& classicKinds = byKind[Look::classic];
+
+            for (const auto& [look, kinds] : byKind)
+            {
+                for (const auto& [kind, ms] : kinds)
+                {
+                    totals[look] += ms;
+                    const auto classicMs = classicKinds.contains (kind) ? classicKinds.at (kind) : 0.0;
+                    difference[kind] = std::max (difference[kind], ms - classicMs);
+                }
+            }
+
+            std::vector<std::pair<double, std::string>> ranked;
+
+            for (const auto& [kind, more] : difference)
+                ranked.emplace_back (more, kind);
+
+            std::sort (ranked.rbegin(), ranked.rend());
+            report << "\n| " << scene.name << ", " << modeName
+                   << ": each kind's own paint a frame, and the time between the paints | Classic | Porcelain | Slate |\n"
+                   << "|---|---|---|---|\n";
+
+            for (size_t i = 0; i < std::min<size_t> (12, ranked.size()); ++i)
+            {
+                const auto& kind = ranked[i].second;
+                report << "| " << kindName (kind);
+
+                for (const auto& [look, lookName] : looks)
+                    report << " | " << milliseconds (byKind[look].contains (kind) ? byKind[look][kind] : 0.0, 3);
+
+                report << " |\n";
+            }
+
+            report << "| Every kind | " << milliseconds (totals[Look::classic], 3) << " | " << milliseconds (totals[Look::porcelain], 3)
+                   << " | " << milliseconds (totals[Look::slate], 3) << " |\n";
+        }
+    }
+
     MESSAGE (report);
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "StatusBar.h"
+#include "StatusItem.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/engine/AudioDevices.h"
@@ -95,186 +96,36 @@ namespace
 } // namespace
 
 //==============================================================================
-// One of the bar's items: a short text, lit under the pointer where a click on it does something, and for something that
-// takes a while, a bar of how far it has come after the text. What it says in full is its tooltip, which the hint bar
-// shows too.
-struct StatusBar::Item : public juce::Button
-{
-    enum class Emphasis
-    {
-        quiet,  // as it should be
-        normal, // worth a look: changes not saved
-        warning // needs the user: no audio output, the engine near its limit
-    };
-
-    explicit Item (const juce::String& title)
-        : juce::Button (title)
-    {
-        setButtonIntent (*this, ButtonIntent::open); // its menu or its window; Low Latency a switch (below)
-        setTitle (title);
-        setMouseClickGrabsKeyboardFocus (false);
-    }
-
-    void show (const juce::String& shown, Emphasis shownEmphasis)
-    {
-        if (shown == getButtonText() && shownEmphasis == emphasis)
-            return;
-
-        emphasis = shownEmphasis;
-        setButtonText (shown);
-        setTitle (shown); // what screen readers say
-        repaint();
-    }
-
-    // How far something has come, from 0 to 1, as a bar after the text; or no bar.
-    void showProgress (std::optional<double> shown)
-    {
-        if (shown.has_value() == progress.has_value() && (! shown.has_value() || juce::exactlyEqual (*shown, *progress)))
-            return;
-
-        progress = shown;
-        repaint();
-    }
-
-    // An icon before its text, as VS Code's status bar items have.
-    void setIcon (Icon shownIcon)
-    {
-        icon = std::make_unique<TintedIcon> (shownIcon);
-        measured = false;
-        repaint();
-    }
-
-    juce::Font getFont() const { return LookAndFeel::getNumberFont (TextSize::small); }
-
-    int getWidthFor (const juce::String& shown) const
-    {
-        return (int) std::ceil (juce::GlyphArrangement::getStringWidth (getFont(), shown)) + 2 * Space::s
-               + (icon != nullptr ? Shell::statusIconSize + Space::xs : 0)
-               + (progress.has_value() ? Shell::statusProgressWidth + Space::s : 0);
-    }
-
-    // Its text's width, measured once for each text: the bar asks several times a second whether an item's width changed,
-    // and measuring shapes the text.
-    int getPreferredWidth() const
-    {
-        if (! measured || measuredText != getButtonText() || measuredWithProgress != progress.has_value())
-        {
-            measuredText = getButtonText();
-            measuredWithProgress = progress.has_value();
-            measuredWidth = getWidthFor (measuredText);
-            measured = true;
-        }
-
-        return measuredWidth;
-    }
-
-    void lookAndFeelChanged() override
-    {
-        juce::Button::lookAndFeelChanged();
-        measured = false; // another font, maybe
-    }
-
-    void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
-    {
-        const auto& p = getPalette (*this);
-        const auto pill =
-            getLocalBounds().toFloat().withSizeKeepingCentre ((float) getWidth() - (float) Space::xs, (float) Shell::statusItemHeight);
-
-        // Switched on (Low Latency): washed in its edge, as a switch that is on is (isDrawnAsSwitch()), so that it shows from afar.
-        const auto on = getToggleState();
-
-        if (on)
-            drawLit (g, getLook (*this), p,
-                     { .shape = MaterialShape::rounded (pill, cornerRadius),
-                       .bounds = getLocalBounds().toFloat(),
-                       .fill = p.switchedOn,
-                       .edge = p.switchedOnEdge,
-                       .litIn = LitIn::switchColours });
-
-        // As VS Code's status bar items: a rounded pill under the pointer, as tall as the items, a little in from its sides; a
-        // quiet key's wash (ui/theme/Materials.h), over the lit one while it is on, where a click does something.
-        drawKey (g, getLook (*this), p,
-                 { .intent = getButtonIntent (*this),
-                   .face = KeyFace::quiet,
-                   // Enabled here means clickable: an item that a click does nothing on shows no wash under the pointer.
-                   .state = { .enabled = onClick != nullptr, .over = isHighlighted, .down = isDown },
-                   .shape = MaterialShape::rounded (pill, cornerRadius),
-                   .bounds = getLocalBounds().toFloat() });
-
-        auto area = getLocalBounds().reduced (Space::s, 0);
-        const auto ink = on ? getLitInk (getLook (*this), p, { .kind = LitKind::switchedOn, .intent = getButtonIntent (*this) })
-                         : emphasis == Emphasis::warning ? p.warning
-                         : emphasis == Emphasis::normal  ? p.text
-                                                         : p.textMuted;
-
-        if (icon != nullptr)
-        {
-            icon->draw (g,
-                        area.removeFromLeft (Shell::statusIconSize)
-                            .toFloat()
-                            .withSizeKeepingCentre ((float) Shell::statusIconSize, (float) Shell::statusIconSize),
-                        ink);
-            area.removeFromLeft (Space::xs);
-        }
-
-        if (progress.has_value())
-        {
-            const auto bar = area.removeFromRight (Shell::statusProgressWidth)
-                                 .toFloat()
-                                 .withSizeKeepingCentre ((float) Shell::statusProgressWidth, (float) Shell::statusProgressHeight);
-            area.removeFromRight (Space::s);
-            const auto corner = bar.getHeight() / 2.0f;
-            g.setColour (p.background);
-            g.fillRoundedRectangle (bar, corner);
-            g.setColour (p.accent);
-            g.fillRoundedRectangle (bar.withWidth (std::max (bar.getHeight(), bar.getWidth() * (float) *progress)), corner);
-        }
-
-        g.setColour (ink);
-        g.setFont (getFont());
-        g.drawText (getButtonText(), area, juce::Justification::centred, false);
-    }
-
-    Emphasis emphasis = Emphasis::quiet;
-    std::optional<double> progress;
-
-private:
-    std::unique_ptr<TintedIcon> icon;
-    mutable juce::String measuredText;
-    mutable int measuredWidth = 0;
-    mutable bool measured = false, measuredWithProgress = false;
-};
-
-//==============================================================================
 StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 4.0),
       engine (e),
       commands (bridge),
       context (c),
-      saveItem (std::make_unique<Item> (words::statusBar::texts::saved)),
-      selectionItem (std::make_unique<Item> (words::statusBar::texts::selection)),
-      midiItem (std::make_unique<Item> (words::statusBar::texts::midi)),
-      renderItem (std::make_unique<Item> (words::statusBar::texts::stretching)),
-      pluginsItem (std::make_unique<Item> (words::statusBar::texts::plugInsLoading)),
-      delayItem (std::make_unique<Item> (words::statusBar::texts::delayCompensation)),
-      audioItem (std::make_unique<Item> (words::statusBar::texts::audioOutput)),
-      lowLatencyItem (std::make_unique<Item> (words::statusBar::texts::lowLatency)),
-      cpuItem (std::make_unique<Item> (words::statusBar::texts::cpu))
+      saveItem (std::make_unique<StatusItem> (words::statusBar::texts::saved)),
+      selectionItem (std::make_unique<StatusItem> (words::statusBar::texts::selection)),
+      midiItem (std::make_unique<StatusItem> (words::statusBar::texts::midi)),
+      renderItem (std::make_unique<StatusItem> (words::statusBar::texts::stretching)),
+      pluginsItem (std::make_unique<StatusItem> (words::statusBar::texts::plugInsLoading)),
+      delayItem (std::make_unique<StatusItem> (words::statusBar::texts::delayCompensation)),
+      audioItem (std::make_unique<StatusItem> (words::statusBar::texts::audioOutput)),
+      lowLatencyItem (std::make_unique<StatusItem> (words::statusBar::texts::lowLatency)),
+      cpuItem (std::make_unique<StatusItem> (words::statusBar::texts::cpu))
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (words::statusBar::titles::statusBar);
-    saveItem->onClick = [this] { commands.invoke ("project.save"); };
-    midiItem->onClick = [this] { commands.invoke ("options.midiSettings"); };
-    delayItem->onClick = [this] { commands.invoke ("options.audioSettings"); };
-    audioItem->onClick = [this] { commands.invoke ("options.audioSettings"); };
+    saveItem->setAction ([this] { commands.invoke ("project.save"); });
+    midiItem->setAction ([this] { commands.invoke ("options.midiSettings"); });
+    delayItem->setAction ([this] { commands.invoke ("options.audioSettings"); });
+    audioItem->setAction ([this] { commands.invoke ("options.audioSettings"); });
     lowLatencyItem->setIcon (Icon::lowLatency);
     setButtonIntent (*lowLatencyItem, ButtonIntent::toggle);
-    lowLatencyItem->show (words::statusBar::texts::lowLatency, Item::Emphasis::quiet);
-    lowLatencyItem->onClick = [this]
-    {
-        commands.invoke ("transport.lowLatency");
-        showLowLatency();
-    };
+    lowLatencyItem->show (words::statusBar::texts::lowLatency, StatusItem::Emphasis::quiet);
+    lowLatencyItem->setAction (
+        [this]
+        {
+            commands.invoke ("transport.lowLatency");
+            showLowLatency();
+        });
     selectionItem->setTooltip (words::statusBar::tooltips::whatIsSelectedIn);
     renderItem->setTooltip (words::statusBar::tooltips::audioClipsThatFollow);
     pluginsItem->setTooltip (words::statusBar::tooltips::thisProjectsPlugIns);
@@ -351,7 +202,7 @@ void StatusBar::commandInvoked (const Command& command)
 
 void StatusBar::showSaveState (SaveState state, std::optional<juce::Time> lastAutosave, bool autosaveFailed)
 {
-    using Emphasis = Item::Emphasis;
+    using Emphasis = StatusItem::Emphasis;
     saveItem->setVisible (state != SaveState::none);
 
     if (autosaveFailed && (state == SaveState::unsaved || state == SaveState::neverSaved))
@@ -408,7 +259,7 @@ void StatusBar::showSaveState (SaveState state, std::optional<juce::Time> lastAu
 
 void StatusBar::showAudioOutput (const EngineContext::AudioOutput& output)
 {
-    using Emphasis = Item::Emphasis;
+    using Emphasis = StatusItem::Emphasis;
 
     if (! output.isOpen)
     {
@@ -445,7 +296,7 @@ void StatusBar::showSelection()
     const auto wasVisible = selectionItem->isVisible();
     selectionItem->setVisible (text.isNotEmpty());
     const auto oldWidth = selectionItem->getPreferredWidth();
-    selectionItem->show (text, Item::Emphasis::quiet);
+    selectionItem->show (text, StatusItem::Emphasis::quiet);
 
     if (wasVisible != selectionItem->isVisible() || oldWidth != selectionItem->getPreferredWidth())
         resized();
@@ -462,12 +313,12 @@ void StatusBar::showMidi()
 
     if (channel.has_value())
     {
-        midiItem->show (words::statusBar::midi::toTrack (channel->name), Item::Emphasis::quiet);
+        midiItem->show (words::statusBar::midi::toTrack (channel->name), StatusItem::Emphasis::quiet);
         midiItem->setTooltip (words::statusBar::midi::toTrackTip (channel->name));
     }
     else
     {
-        midiItem->show (words::statusBar::midi::noTrack, Item::Emphasis::quiet);
+        midiItem->show (words::statusBar::midi::noTrack, StatusItem::Emphasis::quiet);
         midiItem->setTooltip (words::statusBar::midi::noTrackTip);
     }
 
@@ -486,7 +337,7 @@ void StatusBar::showRenders()
     if (progress.renders > 0)
     {
         const auto percent = juce::roundToInt (progress.done * 100.0);
-        renderItem->show (words::statusBar::renders::shown (progress.renders), Item::Emphasis::normal);
+        renderItem->show (words::statusBar::renders::shown (progress.renders), StatusItem::Emphasis::normal);
         renderItem->showProgress (percent / 100.0);
         renderItem->setTitle (words::statusBar::renders::title (renderItem->getButtonText(), units::percent (percent)));
     }
@@ -509,7 +360,7 @@ void StatusBar::showPluginsLoading()
     pluginsItem->setVisible (loading > 0);
 
     if (loading > 0)
-        pluginsItem->show (words::statusBar::pluginsLoading (loading), Item::Emphasis::normal);
+        pluginsItem->show (words::statusBar::pluginsLoading (loading), StatusItem::Emphasis::normal);
 
     if (wasVisible != pluginsItem->isVisible() || oldWidth != pluginsItem->getPreferredWidth())
         resized();
@@ -536,7 +387,7 @@ void StatusBar::showDelay()
         for (const auto& [name, seconds] : compensation.devices)
             devices.add (words::shared::lateDevice (name, formatMilliseconds (seconds)));
 
-        delayItem->show (words::statusBar::delay::shown (delay), Item::Emphasis::quiet);
+        delayItem->show (words::statusBar::delay::shown (delay), StatusItem::Emphasis::quiet);
         delayItem->setTooltip (devices.isEmpty()
                                    ? juce::String (words::statusBar::delay::tip (delay, lowLatency))
                                    : juce::String (words::statusBar::delay::tipWithDevices (delay, text::joinList (devices), lowLatency)));
@@ -573,7 +424,7 @@ juce::String StatusBar::getPluginsLoadingText() const
 
 double StatusBar::getRenderProgress() const
 {
-    return renderItem->progress.value_or (0.0);
+    return renderItem->getProgress().value_or (0.0);
 }
 
 juce::String StatusBar::getDelayText() const
@@ -636,7 +487,7 @@ void StatusBar::tick()
 
     shownCpu = percent;
     cpuItem->show (words::statusBar::cpu (units::percent (percent)),
-                   percent >= Shell::busyCpuPercent ? Item::Emphasis::warning : Item::Emphasis::quiet);
+                   percent >= Shell::busyCpuPercent ? StatusItem::Emphasis::warning : StatusItem::Emphasis::quiet);
 }
 
 void StatusBar::paint (juce::Graphics& g)
@@ -659,10 +510,10 @@ void StatusBar::resized()
     // The others as they fit, leaving the hints room: what is selected goes first, then where MIDI goes, the delay
     // compensation, the renders and, last, the plug-ins still loading (while they load, the song is silent where they are);
     // whether the project is saved stays.
-    Item* const optional[] = { pluginsItem.get(), renderItem.get(), delayItem.get(), midiItem.get(),
-                               selectionItem.get() }; // most needed first
+    StatusItem* const optional[] = { pluginsItem.get(), renderItem.get(), delayItem.get(), midiItem.get(),
+                                     selectionItem.get() }; // most needed first
     auto room = area.getWidth() - Shell::statusHintsMinimumWidth - (saveItem->isVisible() ? saveItem->getPreferredWidth() : 0);
-    std::vector<Item*> fitting;
+    std::vector<StatusItem*> fitting;
 
     for (auto* item : optional)
     {
@@ -680,7 +531,7 @@ void StatusBar::resized()
         }
     }
 
-    const auto fits = [&fitting] (Item* item) { return std::find (fitting.begin(), fitting.end(), item) != fitting.end(); };
+    const auto fits = [&fitting] (StatusItem* item) { return std::find (fitting.begin(), fitting.end(), item) != fitting.end(); };
 
     for (auto* item : { delayItem.get(), renderItem.get(), pluginsItem.get() })
         item->setBounds (fits (item) ? area.removeFromRight (item->getPreferredWidth()) : juce::Rectangle<int>());

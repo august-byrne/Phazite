@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Gallery.h"
 
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <algorithm>
@@ -101,6 +102,7 @@ bool Gallery::paintEveryPage()
 
     // The theme list names every theme, in ThemeName's order (its ids are a theme's number and one).
     auto painted = themeList.getNumItems() == (int) std::size (everyTheme);
+    buttonsWithoutIntent.clear();
 
     for (const auto theme : everyTheme)
     {
@@ -112,12 +114,16 @@ bool Gallery::paintEveryPage()
             const auto window = createComponentSnapshot (getLocalBounds());
             const auto whole = page->createComponentSnapshot (page->getLocalBounds());
             painted = painted && window.isValid() && whole.isValid() && page->getHeight() > 0;
+
+            // A page makes the same buttons in every theme: walked in the first.
+            if (theme == everyTheme[0])
+                ui::findButtonsWithoutIntent (*page, {}, buttonsWithoutIntent);
         }
     }
 
     setTheme (themeBefore);
     showPage (0);
-    return painted && watcher.getMistakes().isEmpty();
+    return painted && watcher.getMistakes().isEmpty() && buttonsWithoutIntent.isEmpty();
 }
 
 void Gallery::showModalCard()

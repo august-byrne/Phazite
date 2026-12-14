@@ -4,9 +4,14 @@
 #include "model/project/ProjectContext.h"
 #include "services/BrowserModel.h"
 #include "ui/browser/FilterBar.h"
+#include "ui/components/ArmButton.h"
 #include "ui/components/PowerSwitch.h"
+#include "ui/components/TrackSwitch.h"
 #include "ui/input/CommandBridge.h"
+#include "ui/playlist/Playlist.h"
+#include "ui/playlist/TrackHeights.h"
 #include "ui/shell/StatusBar.h"
+#include "ui/shell/StatusItem.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
@@ -124,6 +129,26 @@ juce::Image paintComponent (LookAndFeel& lookAndFeel, Surface surface, juce::Com
     component.setLookAndFeel (nullptr);
     return image;
 }
+
+// A button painted by one of the window's painters, as the window's own button paints itself with it: a track's arm
+// and its switch for mute and solo (ui::paintArmLamp(), ui::paintMuteSoloLight()), the playlist's Add track row
+// (ui::paintAddTrackRow()).
+class PaintedButton final : public juce::Button
+{
+public:
+    using Painter = std::function<void (juce::Graphics&, const juce::Button&, bool over, bool down)>;
+
+    explicit PaintedButton (Painter painterToUse)
+        : juce::Button ({}),
+          painter (std::move (painterToUse))
+    {
+    }
+
+    void paintButton (juce::Graphics& g, bool over, bool down) override { painter (g, *this, over, down); }
+
+private:
+    Painter painter;
+};
 
 std::vector<OnOffControl> getOnOffControls()
 {
@@ -404,6 +429,254 @@ TEST_CASE ("A chosen option, a tool that is on and a set filter chip with the ke
             else
                 CHECK (readable >= enough);
         }
+    }
+}
+
+TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard focus differ from themselves without it by 3:1 and keep "
+           "their sign")
+{
+    // Arm and mute and solo take the keyboard's focus (WCAG 2.2, 2.4.7), and so does the Add track row: each painted
+    // by the window's own painter (ui::paintArmLamp(), ui::paintMuteSoloLight(), ui::paintAddTrackRow()) with the focus
+    // and without, in a window, compared as the on/off test compares (half the pixels round it differ by 3:1), and its
+    // sign the same in both: a lamp's light (with the edge a lit light keeps apart, and a soloed lamp's ring, the sign
+    // nearest its edge, at the strip's size), the row's words in its middle. Slate's glows left out, as there. Each is
+    // painted on the plate; the window's lamps sit on a track header's tint and a strip's raised surface too, which the
+    // gallery's Focused column shows (hand check TH22).
+    struct Focusable
+    {
+        std::string name {};
+        int width = 0, height = 0;
+        PaintedButton::Painter painter {};
+        float sign = 0.0f; // a lamp's: the width of its sign's circle, round its middle; none: the row's middle third
+    };
+
+    constexpr auto lamp = SwitchTint::trackHitSize;
+    const auto light = (float) std::min (lamp, SwitchTint::size) * SwitchTint::light;
+    const std::vector<Focusable> focusables {
+        { "arm", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
+          { paintArmLamp (g, button, false, over, down, std::nullopt); }, (float) lamp * ArmTint::dot },
+        { "arm, armed", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
+          { paintArmLamp (g, button, true, over, down, std::nullopt); }, (float) lamp * ArmTint::dot },
+        { "mute and solo", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
+          { paintMuteSoloLight (g, button, phazite::MuteSolo {}, over, down, std::nullopt); }, light + 2.0f * SwitchTint::edge },
+        { "mute and solo, muted", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
+          { paintMuteSoloLight (g, button, phazite::MuteSolo { .muted = true }, over, down, std::nullopt); }, light },
+        { "mute and solo, soloed", SwitchTint::size, SwitchTint::size,
+          [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
+          { paintMuteSoloLight (g, button, phazite::MuteSolo { .soloed = true }, over, down, std::nullopt); },
+          (float) SwitchTint::size * SwitchTint::light + 2.0f * (SwitchTint::ringGap + SwitchTint::ring) },
+        { "the Add track row", Space::xl * 6, TrackHeight::standard,
+          [] (juce::Graphics& g, const juce::Button& button, bool over, bool down) { paintAddTrackRow (g, button, over, down); } },
+    };
+
+    const auto paint = [] (LookAndFeel& lookAndFeel, const Focusable& focusable, bool focused)
+    {
+        PaintedButton button { focusable.painter };
+        button.setLookAndFeel (&lookAndFeel);
+        phazite::test::TestWindow window { button, focusable.width, focusable.height };
+
+        if (focused)
+            button.grabKeyboardFocus();
+
+        CHECK (button.hasKeyboardFocus (false) == focused);
+        auto image = paintOn (getSurface (lookAndFeel, Surface::plate), focusable.width, focusable.height,
+                              [&button] (juce::Graphics& g) { button.paintEntireComponent (g, false); });
+        button.setLookAndFeel (nullptr);
+        return image;
+    };
+
+    // The pixels of its sign that differ: a lamp's, each whose middle lies within its sign's circle or half a pixel
+    // outside it, where the circle's soft edge is (its box's corners are the holder's, whose rounded corner the focus
+    // outline follows); the row's, those in its middle third.
+    const auto countSignChanged = [] (const juce::Image& unfocused, const juce::Image& focused, float sign)
+    {
+        const auto middle = unfocused.getBounds().toFloat().getCentre();
+        const auto third = unfocused.getBounds().withSizeKeepingCentre (unfocused.getWidth() / 3, unfocused.getHeight() / 3);
+        auto changed = 0;
+
+        for (int y = 0; y < unfocused.getHeight(); ++y)
+            for (int x = 0; x < unfocused.getWidth(); ++x)
+            {
+                const auto inSign = sign > 0.0f ? middle.getDistanceFrom ({ (float) x + 0.5f, (float) y + 0.5f }) <= sign / 2.0f + 0.5f
+                                                : third.contains (x, y);
+
+                if (inSign && unfocused.getPixelAt (x, y) != focused.getPixelAt (x, y))
+                    ++changed;
+            }
+
+        return changed;
+    };
+
+    // What falls short, with how many of its pixels read 3:1 and how many are needed on Windows, checked to fall
+    // short as in the focus test above, with its outline drawn (some pixels read 3:1): the Add track row in Classic's
+    // themes and Porcelain light, whose focus outline lies where the slot's dashes are at rest: where a dash was, the
+    // focus colour reads under 3:1 from the dash's grey, so only the gaps between the dashes and the dashes moved
+    // inside the outline count (2026-12-13).
+    const GlowsLeftOut noGlows;
+    const std::map<std::pair<std::string, ThemeName>, std::pair<int, int>> shortfalls {
+        { { "the Add track row", ThemeName::dark }, { 156, 162 } },
+        { { "the Add track row", ThemeName::light }, { 160, 162 } },
+        { { "the Add track row", ThemeName::porcelainLight }, { 128, 158 } },
+    };
+
+    for (const auto theme : stateThemes)
+    {
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+
+        for (const auto& focusable : focusables)
+        {
+            CAPTURE (getThemeName (theme));
+            CAPTURE (focusable.name);
+            const auto unfocused = paint (lookAndFeel, focusable, false);
+            const auto focused = paint (lookAndFeel, focusable, true);
+            const auto readable = countReadablePixels (unfocused, focused);
+            const auto enough = getHalfOutline (unfocused, focused, getSurface (lookAndFeel, Surface::plate));
+            MESSAGE (getThemeName (theme) << ", " << focusable.name << " with the focus: " << readable << " pixels differ by 3:1 ("
+                                          << enough << " needed)");
+
+            if (shortfalls.contains ({ focusable.name, theme }))
+            {
+                CHECK (readable > 0);
+                CHECK (readable < enough);
+            }
+            else
+            {
+                CHECK (readable >= enough);
+            }
+
+            CHECK (countSignChanged (unfocused, focused, focusable.sign) == 0);
+        }
+    }
+}
+
+TEST_CASE ("A status bar item that a click does something on takes the keys from Tab and shows their focus, 3:1 from itself "
+           "without it; one without an action doesn't take them")
+{
+    // A status bar item with an action (ui::StatusItem::setAction()) is a key on the window's frame: with the
+    // keyboard's focus it draws the focus outline as the other keys do (WCAG 2.2, 2.4.7), compared as the lamps
+    // above, off and on (Low Latency's switch, lit); one that only says something takes no focus, so that Tab passes
+    // it by. Slate's glows left out, as there.
+    const auto make = [] (bool on)
+    {
+        auto item = std::make_unique<StatusItem> ("Low latency"); // not user text: a test's item
+        item->setIcon (Icon::lowLatency);
+        setButtonIntent (*item, ButtonIntent::toggle);
+        item->show ("Low latency", StatusItem::Emphasis::quiet); // not user text: a test's item
+        item->setAction ([] {});
+        item->setToggleState (on, juce::dontSendNotification);
+        return item;
+    };
+
+    {
+        StatusItem saying ("CPU"); // not user text: a test's item
+        CHECK_FALSE (saying.getWantsKeyboardFocus());
+        saying.setAction ([] {});
+        CHECK (saying.getWantsKeyboardFocus());
+        saying.setAction (nullptr);
+        CHECK_FALSE (saying.getWantsKeyboardFocus());
+    }
+
+    const auto paint = [&make] (LookAndFeel& lookAndFeel, bool on, bool focused)
+    {
+        auto item = make (on);
+        item->setLookAndFeel (&lookAndFeel);
+        const auto width = item->getPreferredWidth(), height = Shell::statusBarHeight;
+        phazite::test::TestWindow window { *item, width, height };
+
+        if (focused)
+            item->grabKeyboardFocus();
+
+        CHECK (item->hasKeyboardFocus (false) == focused);
+        auto image = paintOn (getSurface (lookAndFeel, Surface::frame), width, height,
+                              [&item] (juce::Graphics& g) { item->paintEntireComponent (g, false); });
+        item->setLookAndFeel (nullptr);
+        return image;
+    };
+
+    // Every look reads 3:1 in at least half the outline, off and on: on, the lit pill lies inside the outline's gap
+    // (2026-12-13).
+    const GlowsLeftOut noGlows;
+
+    for (const auto theme : stateThemes)
+    {
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+
+        for (const auto on : { false, true })
+        {
+            CAPTURE (getThemeName (theme));
+            CAPTURE (on);
+            const auto unfocused = paint (lookAndFeel, on, false);
+            const auto focused = paint (lookAndFeel, on, true);
+            const auto readable = countReadablePixels (unfocused, focused);
+            const auto enough = getHalfOutline (unfocused, focused, getSurface (lookAndFeel, Surface::frame));
+            MESSAGE (getThemeName (theme) << ", the status bar's item " << juce::String (on ? "on" : "off")
+                                          << ", with the focus: " << readable << " pixels differ by 3:1 (" << enough << " needed)");
+            CHECK (readable >= enough);
+        }
+    }
+}
+
+TEST_CASE ("An empty slot with the keyboard focus keeps its dashes inside the focus outline's gap, in every look")
+{
+    // As a focused chosen option, chip or etched tool draws inside the focus outline's gap (ButtonTint::focusGap): the
+    // slot's dashes where an unfocused slot that much smaller draws them, the outline on its edge covering none of
+    // them, and the outline there.
+    const auto bounds = juce::Rectangle<float> (0.0f, 0.0f, 120.0f, 32.0f);
+    const auto outline = bounds.reduced (4.0f);
+
+    for (const auto theme : stateThemes)
+    {
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        const auto& p = lookAndFeel.getPalette();
+        const auto surface = getSurface (lookAndFeel, Surface::plate);
+        const auto paint = [&] (bool focused, juce::Rectangle<float> area)
+        {
+            return paintOn (surface, (int) bounds.getWidth(), (int) bounds.getHeight(),
+                            [&] (juce::Graphics& g)
+                            {
+                                drawSlot (g, getLook (theme), p,
+                                          { .state = { .focused = focused },
+                                            .shape = MaterialShape::rounded (area, cornerRadius),
+                                            .bounds = bounds,
+                                            .edge = p.textMuted });
+                            });
+        };
+
+        CAPTURE (getThemeName (theme));
+        const auto focused = paint (true, outline);
+        const auto dashes = paint (false, outline.reduced (ButtonTint::focusGap));
+        // A dash's pixel is kept where it is as it was, and covered where it is nearer the focus colour than it was:
+        // the pixels the outline's edge shares with a dash's round a corner are neither.
+        const auto distance = [] (juce::Colour a, juce::Colour b)
+        {
+            return std::abs (a.getFloatRed() - b.getFloatRed()) + std::abs (a.getFloatGreen() - b.getFloatGreen())
+                   + std::abs (a.getFloatBlue() - b.getFloatBlue());
+        };
+        auto dashPixels = 0, kept = 0, covered = 0;
+
+        for (int y = 0; y < dashes.getHeight(); ++y)
+            for (int x = 0; x < dashes.getWidth(); ++x)
+                if (const auto was = dashes.getPixelAt (x, y); was != surface)
+                {
+                    ++dashPixels;
+                    const auto now = focused.getPixelAt (x, y);
+
+                    if (now == was)
+                        ++kept;
+                    else if (distance (now, p.focus) < distance (now, was))
+                        ++covered;
+                }
+
+        CAPTURE (dashPixels);
+        CAPTURE (kept);
+        CAPTURE (covered);
+        CHECK (dashPixels > 0);
+        CHECK (covered == 0);
+        CHECK (kept * 10 >= dashPixels * 9);
+        CHECK (countReadablePixels (dashes, focused) > 0);
     }
 }
 

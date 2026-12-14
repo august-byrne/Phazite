@@ -18,7 +18,8 @@ As the audit states it: a PC with an Intel Core i9-9900K (8 cores, 16 threads) o
 build (optimised, with symbols) unless a row says otherwise; 48 kHz and blocks of 480 samples, on one audio thread
 unless a row says otherwise. The audit estimates that a mid-range laptop is 1.5 to 2 times slower; no benchmark has run
 on one. The paint times of "the UI's work on a big song" and "scrolling and zooming a big song" are those of JUCE's
-software renderer; the two benchmarks of a song scrolling continuously paint through Direct2D, as the window does.
+software renderer; the two benchmarks of a song scrolling continuously, the looks' frames and their gate paint
+through Direct2D, as the window does.
 The run of 2026-11-16 had the machine to itself; a number measured while other builds loaded it says so where it
 stands. Times depend on the machine and on what else runs: compare runs on one machine only.
 
@@ -31,7 +32,7 @@ the run of 2026-11-16.
 | Target | Met? |
 |---|---|
 | Audio: no dropouts at a buffer of 128 samples (about 3 ms) with a typical electronic project, 20 to 40 tracks and a dozen third-party synths, on a mid-range laptop | On the PC above, 20 tracks of synths with their effects with room to spare (16 % of a block on four threads; 40 tracks and the third-party synths not measured). At 128 samples, 100 busy tracks of Phazite's own devices take 52 to 54 % of a block on four threads on average as an audio device asks for them, and with Render Ahead (on by default) the block it waits for 4 to 5 %, none over its length in nine runs (without it, 0 to 2 blocks of 7,500 over); on eight threads 34 to 37 % (7 to 8 % with Render Ahead); one thread plays about 55 of them; at 512 samples on four, 47 % (none over in nine runs). The devices take 97 % of that time (the song of 100 tracks below, 2026-12-09). Not measured on a laptop |
-| UI: 60 frames a second scrolling and zooming the playlist and the piano roll with 100 tracks or more | Yes: a wheel notch or a zoom takes under 0.7 ms of the message thread and the playlist's paint after it under 1.4 ms; a clip's move 2.4 ms, and its paint 3.2 ms. At 180 frames a second on a 3440 x 1440 screen, no: while the song scrolled continuously a quarter of the frames came a frame late ([the app playing on such a screen](#the-app-playing-on-a-3440-x-1440-screen-at-180-hz)). Text laid out once has since cut the paint by about 37 %; the live log isn't taken again yet |
+| UI: 60 frames a second scrolling and zooming the playlist and the piano roll with 100 tracks or more | Yes: a wheel notch or a zoom takes under 0.7 ms of the message thread and the playlist's paint after it under 1.4 ms; a clip's move 2.4 ms, and its paint 3.2 ms. At 180 frames a second on a 3440 x 1440 screen, no: while the song scrolled continuously a quarter of the frames came a frame late ([the app playing on such a screen](#the-app-playing-on-a-3440-x-1440-screen-at-180-hz)). Text laid out once has since cut the paint by about 37 %; the live log isn't taken again yet. Porcelain and Slate scroll as Classic does (0.93 to 1.06 times its frame's paint, the top bar's position and time included) and paint the whole window in 1.14 to 1.32 times its time ([the looks' frames](#benchmark-a-frame-of-the-window-in-each-look-and-mode-painted-as-the-window-paints-it), 2026-12-13) |
 | UI: near-zero CPU at rest, only what changed repainted | Nothing repaints at rest. The CPU is low, not zero: about 1 % of a core goes to the views' own timers |
 | Startup: under 3 seconds to a project that plays, on an SSD, with the plug-in scan in the background | What Phazite does itself takes under 0.2 s. The whole start, with the process and the audio device, is not timed |
 | Memory: long audio streams from disk rather than loading into memory | Yes |
@@ -1391,6 +1392,77 @@ at once, 16 ms an event and up to 230 ms. What it leaves is mostly the clips' no
 | The first frame's paint, which makes the clips' pictures | 36.3 ms | 2026-11-16 |
 | Frames whose work and paint took more than half a frame (8 ms) | 2 of 600, the first among them | 2026-11-16 |
 
+### Benchmark: a frame of the window in each look and mode, painted as the window paints it
+
+The three looks, each dark and light, switched as Settings switches them, in the example song House Groove
+(`tests/LookFrames.h`), each frame painted as the window paints it and the window's paint timed apart from the image's
+end: the song scrolling continuously as it plays at 22 pixels a beat, the window given the display's frames as the
+app's window is, each frame what it asked to repaint (the time line, the piano roll's playhead, and the top bar's
+position and time as they change), at 3440 x 1440 at 180 Hz and at 1920 x 1080 at 60 Hz; and the whole window at
+once (as a theme switch or a window brought back repaints it) in the Mix layout, the mixer over the Devices view
+showing the lead's Synth. It measures once the clips' waveforms have every level they will have and the library's
+walk of the sounds has ended. The looks take turns, in three rounds, each run after four frames that warm it up: 150
+frames of each look scrolling, 36 of the whole window (the median of an even count is the mean of the middle two).
+Three runs on 2026-12-13, `windows-profile`, on the PC above, every frame drawn by Direct2D on its GeForce GTX 1080
+(each of the benchmark's tables names what drew it), nothing else running; each cell gives the least and the most of
+the three runs.
+
+| The song scrolling, 150 frames | 3440 x 1440: median / 95th percentile | Against Classic's in its mode | 1920 x 1080: median / 95th percentile | Against Classic's in its mode |
+|---|---|---|---|---|
+| Classic, dark | 2.56 to 2.57 / 3.08 to 3.44 ms | 1 | 1.58 to 1.67 / 2.05 to 2.26 ms | 1 |
+| Porcelain, dark | 2.48 to 2.56 / 2.99 to 3.09 ms | 0.96 to 1.00 / 0.87 to 0.97 | 1.55 to 1.57 / 1.92 to 2.04 ms | 0.93 to 0.99 / 0.85 to 0.99 |
+| Slate, dark | 2.51 to 2.53 / 2.88 to 2.97 ms | 0.97 to 0.99 / 0.85 to 0.94 | 1.56 to 1.59 / 1.96 to 2.25 ms | 0.94 to 0.99 / 0.92 to 1.10 |
+| Classic, light | 2.52 to 2.56 / 2.88 to 3.39 ms | 1 | 1.53 to 1.56 / 1.89 to 2.06 ms | 1 |
+| Porcelain, light | 2.51 to 2.53 / 3.00 to 3.12 ms | 0.98 to 1.00 / 0.92 to 1.04 | 1.55 to 1.56 / 1.91 to 2.09 ms | 1.00 to 1.01 / 1.00 to 1.02 |
+| Slate, light | 2.53 to 2.56 / 3.17 to 3.32 ms | 0.99 to 1.02 / 0.95 to 1.10 | 1.56 to 1.64 / 2.00 to 2.30 ms | 1.02 to 1.06 / 0.99 to 1.20 |
+
+| The whole window, 36 frames | 3440 x 1440: median / 95th percentile | Against Classic's in its mode | 1920 x 1080: median / 95th percentile | Against Classic's in its mode |
+|---|---|---|---|---|
+| Classic, dark | 17.0 to 17.2 / 17.6 to 17.7 ms | 1 | 10.7 to 10.8 / 11.0 to 11.9 ms | 1 |
+| Porcelain, dark | 19.3 to 19.6 / 19.9 to 20.7 ms | 1.14 to 1.15 / 1.13 to 1.18 | 12.9 / 13.4 to 14.0 ms | 1.20 to 1.21 / 1.14 to 1.25 |
+| Slate, dark | 19.8 to 20.0 / 20.6 to 21.4 ms | 1.17 to 1.18 / 1.17 to 1.21 | 13.2 / 13.8 to 14.1 ms | 1.23 to 1.24 / 1.16 to 1.26 |
+| Classic, light | 17.1 to 17.2 / 18.7 to 21.0 ms | 1 | 10.8 to 11.0 / 11.4 to 13.8 ms | 1 |
+| Porcelain, light | 20.9 to 21.1 / 21.9 to 22.4 ms | 1.21 to 1.22 / 1.07 to 1.18 | 14.2 / 14.9 to 15.4 ms | 1.29 to 1.32 / 1.11 to 1.31 |
+| Slate, light | 19.4 to 19.8 / 20.1 to 20.3 ms | 1.14 to 1.15 / 0.96 to 1.08 | 12.9 to 13.2 / 13.9 to 16.0 ms | 1.20 to 1.21 / 1.01 to 1.40 |
+
+Once warm, no look made anything it keeps (outlines, knobs' pictures, shadows, glows) in any frame measured. With the
+image's end (Direct2D's EndDraw, as a window's frame ends, and JUCE's copy of the image back to memory, which a
+window's frame doesn't do) a frame took 4.2 to 4.5 ms scrolling at 1920 x 1080 and 8.4 to 8.9 ms at 3440 x 1440, and
+the whole window 3.2 to 6.6 ms more than its paint, alike in every look. Earlier runs that day, before the frames were
+given the display's frames and waited for the waveforms and the library's walk, took six times as long, their image's
+end 33 to 132 ms a frame, and their figures moved from run to run by up to a fifth; these move by a few hundredths.
+Each run takes about 35 seconds.
+
+Scrolling, the looks cost what Classic does (0.93 to 1.06 times its median): the time line's clips, lanes, ruler and
+chord lane are drawn alike in all three, and the top bar's position and time, which the looks draw on displays of
+their own, repaint a few times a second, 0.02 ms a frame. The whole window costs Porcelain and Slate 14 to 32 % more
+than Classic (the gate's median of ten runs: 1.21 to 1.32), where they draw keys, knobs and faders of their own.
+Where that goes, sampled at 1920 x 1080 earlier that day (150 frames of each theme, a sample every 0.2 ms, the samples
+inside the components' paints), and in the benchmark's breakdown by kind at 3440 x 1440:
+- their keys, tiles, fields and faders' thumbs are filled paths (each outline kept, but Direct2D makes a path geometry
+  of it afresh at every fill, and tessellates it): 19 to 27 samples a frame in `Direct2DGraphicsContext::fillPath`
+  against Classic's 3, whose keys are rounded rectangles Direct2D draws as they are; their knobs stroke more arcs
+  (stroked paths in the knobs: 20 in Porcelain's dark mode and 30 in Slate's against Classic's 11);
+- Direct2D puts off much of that drawing and does it where it must, as a clip is taken back or text is drawn, so part
+  of the paths' cost lands outside the looks' code: in Porcelain's light mode 17 samples a frame where clips are taken
+  back, against Classic's 0.5 (the breakdown: 5.9 to 6.2 ms between the components' paints at 3440 x 1440 against
+  Classic's 2.3 to 2.5 ms), and in Porcelain's dark mode in the fader scales' and strips' text (13 samples against
+  0.6);
+- Porcelain's light panels' shadows, nine pieces each drawn through an image of their alpha (Direct2D pushes a layer
+  for each): left out (a switch for the measurement, not kept) Porcelain's light whole window at 1920 x 1080 took
+  17.7 ms instead of 18.6 ms, 1.25 times Classic's instead of 1.34, in a run each;
+- Slate's lights and glows drawn the same way, through an image of their alpha: about 5 samples a frame; and its
+  synth's table and envelope views' lines drawn with a thickness, 1.1 and 1.0 ms a frame against 0.1 in its light
+  mode at 3440 x 1440.
+
+Classic's whole window took 92 samples a frame (dark) and 90 (light), Porcelain's 110 and 113, Slate's 115 and
+114. Drawing a key as Direct2D's own rounded rectangle where its outline is one, or keeping a key's fill as a picture
+as the knobs' are, would take most of the paths' share; a Direct2D geometry kept from frame to frame is JUCE's to
+offer. On Windows the whole window in Porcelain's light mode painted into a JUCE software image took 143 ms against
+Classic's 21 ms (an earlier run of the benchmark had that scene), most likely for the shadows' pieces, which are
+Direct2D images that a software paint reads back; the window doesn't pay it, nor Linux, where the platform's images
+are the software renderer's.
+
 ### Benchmark: the mouse moving over the playlist while the song scrolls continuously, at the display's pace
 
 1,200 frames paced at 60 a second, the mouse moving over the track headers and the lanes, four moves a frame.
@@ -2007,12 +2079,17 @@ They don't see anything that does the same amount of work more slowly: a device 
 paint.
 
 **The benchmark gates** (`tests/BenchmarkGates.cpp`, suite `benchmark-gate`) measure costs as ratios within one run,
-each the least of seven tries, taking turns with what it is compared with:
+each the least of several tries (seven; five for the looks), taking turns with what it is compared with:
 - each of Phazite's devices against a fixed reference workload written in the test (a row of biquad filters on
   noise), which no change to Phazite touches;
 - the benchmark song of 100 tracks against the same song of 10, stopped and playing at 512 samples on one thread, the
   plan's compile, a note added and a save: about ten times the work is allowed (15 or 20 times), far short of the 100
-  times of work that grows as the square of the tracks.
+  times of work that grows as the square of the tracks;
+- a frame of the window in Porcelain and in Slate against Classic's in the same mode (`tests/LookFrames.h`), at
+  1920 x 1080: the song scrolling continuously and the whole window with the mixer over a Synth's editor, each look's
+  frame the median of a try's frames, the least of five tries, the six themes taking turns, checked only on the
+  renderer its bounds were measured on. A look whose drawing becomes about twice as costly as it is now (2.0 to 2.7
+  times Classic's) fails; one that costs the same in every look doesn't show.
 
 Their bounds are twice what a `windows-profile` build measured on the PC above, so they catch a device that has become
 two or three times as costly, not one 30 % slower, and they hold for MSVC's optimised builds only; a Debug build
@@ -2026,6 +2103,29 @@ build\windows-profile\phazite_tests_artefacts\RelWithDebInfo\phazite_tests.exe -
 
 After a change that makes a device costlier on purpose, measure again and set its bound to twice the new ratio, saying
 why in the commit message.
+
+The bounds of the looks' gate are measured on each renderer and checked only on the one that drew the frames (the
+gate's report names it), as a look's drawing weighs differently against Classic's on each: the drawing Direct2D puts
+off until a clip is taken back or text is drawn is the graphics card's on one, and the processor's, within the paint,
+on Microsoft's Basic Render Driver (WARP), which CI's runners, having no graphics card, draw with. Through Direct2D on
+a graphics card (any card is checked against these, though only this PC's was measured), from ten runs on 2026-12-13
+(in the same way as
+[the frames' benchmark](#benchmark-a-frame-of-the-window-in-each-look-and-mode-painted-as-the-window-paints-it), on
+its GeForce GTX 1080), each twice the median measured, rounded up to a tenth:
+
+| A frame against Classic's in its mode | Scrolling: least to most, median / bound | The whole window: least to most, median / bound |
+|---|---|---|
+| Porcelain, dark | 0.944 to 1.030, 0.991 / 2.0 | 1.182 to 1.238, 1.208 / 2.5 |
+| Porcelain, light | 0.961 to 1.041, 1.004 / 2.1 | 1.307 to 1.346, 1.322 / 2.7 |
+| Slate, dark | 0.973 to 1.031, 1.007 / 2.1 | 1.213 to 1.281, 1.235 / 2.5 |
+| Slate, light | 0.969 to 1.065, 1.006 / 2.1 | 1.194 to 1.244, 1.212 / 2.5 |
+
+Classic's own frame in those runs: 1.52 to 1.67 ms scrolling, 10.5 to 10.9 ms for the whole window; a run's ratios
+strayed from the median by 0.059 at most. Through Direct2D on WARP the gate has bounds of its own, set the same way from
+a few runs of the nightly job; until they are, it reports its ratios there and checks nothing, and says so. On JUCE's
+software renderer (Linux's, or JUCE's fallback where Direct2D can't draw) and in a Debug build it reports and checks
+nothing. The run takes about 12 seconds. After a change that makes a look's drawing costlier on purpose, measure again
+and set its bounds the same way.
 
 ## The long run
 

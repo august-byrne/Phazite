@@ -176,22 +176,32 @@ void ArmButton::setMarkInk (std::optional<juce::Colour> ink)
 
 void ArmButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
 {
-    const auto& p = getPalette (*this);
-    const auto size = (float) std::min (getWidth(), getHeight()) * ArmTint::dot;
-    const auto dot = getLocalBounds().toFloat().withSizeKeepingCentre (size, size);
-    const auto bounds = getLocalBounds().toFloat();
+    paintArmLamp (g, *this, getToggleState(), isHighlighted, isDown, markInk);
+}
+
+void paintArmLamp (juce::Graphics& g, const juce::Component& component, bool armed, bool isHighlighted, bool isDown,
+                   std::optional<juce::Colour> markInk)
+{
+    const auto& p = getPalette (component);
+    const auto bounds = component.getLocalBounds().toFloat();
+    const auto size = std::min (bounds.getWidth(), bounds.getHeight()) * ArmTint::dot;
+    const auto dot = bounds.withSizeKeepingCentre (size, size);
 
     // A lamp (ui/theme/Materials.h). Lit: a red dot, as record buttons are; off: its outline with a dot inside, the record sign, so
     // that it isn't the hollow ring of a muted track's light beside it (TrackSwitch.h), in the same colour: the ink of the surface
-    // it sits on, muted (Materials.h).
-    drawLamp (g, getLook (*this), p,
+    // it sits on, muted (Materials.h). Outlined in the focus colour while it has the keyboard, as a key is.
+    drawLamp (g, getLook (component), p,
               { .sign = LampSign::record,
-                .holder = { .enabled = isEnabled(), .over = isHighlighted, .down = isDown, .on = getToggleState() },
+                .holder = { .enabled = component.isEnabled(),
+                            .over = isHighlighted,
+                            .down = isDown,
+                            .on = armed,
+                            .focused = isDrawnFocused (component) },
                 .holderShape = MaterialShape::rounded (bounds, cornerRadius),
                 .light = dot,
                 .bounds = bounds,
                 .colour = p.danger,
-                .lit = getToggleState(),
+                .lit = armed,
                 .hot = isHighlighted,
                 .markInk = markInk });
 }

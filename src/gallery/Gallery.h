@@ -28,8 +28,15 @@ public:
     int getPageShown() const noexcept { return pageShown; }
 
     // The smoke test's: every page in every theme, laid out and painted into an image once, off screen. False if one
-    // couldn't be painted, or a theme file in the tokens folder has a mistake.
+    // couldn't be painted, a theme file in the tokens folder has a mistake, or a button on a page declares no intent.
     bool paintEveryPage();
+
+    // The buttons on the pages, shown or hidden, that paintEveryPage() found declaring neither an intent
+    // (ui::setButtonIntent()) nor a tab's role, each by its path as ui::findButtonsWithoutIntent() gives it (its
+    // page's title, then the titles of what it is in, else their names, else their classes): a look draws a button's
+    // key by its intent (ui/theme/Materials.h), so such a button would show a key the window's buttons of its kind
+    // don't, as the window's own test refuses (tests/ButtonIntentTests.cpp).
+    juce::StringArray getButtonsWithoutIntent() const { return buttonsWithoutIntent; }
 
     juce::StringArray getMistakes() const { return watcher.getMistakes(); }
 
@@ -55,6 +62,7 @@ private:
     juce::Label mistakeBar;
     std::unique_ptr<juce::FileChooser> chooser;
     std::unique_ptr<ui::ModalCard> modal;
+    juce::StringArray buttonsWithoutIntent;
 
     void closeModalCard();
     void setTheme (ui::ThemeName);

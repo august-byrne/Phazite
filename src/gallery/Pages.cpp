@@ -2,19 +2,27 @@
 #include "Pages.h"
 
 #include "Gallery.h"
+#include "StandIns.h"
 
+#include "model/engine/AudioFiles.h"
 #include "model/modulation/ModulationValues.h"
+#include "services/BrowserModel.h"
+#include "ui/browser/FilterBar.h"
 #include "ui/components/Controls.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/components/SectionHeader.h"
 #include "ui/components/ToolRow.h"
 #include "ui/components/ViewTitle.h"
+#include "ui/playlist/TrackHeights.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
+#include "ui/timeline/SmartTool.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <initializer_list>
@@ -22,12 +30,29 @@
 #include <optional>
 #include <utility>
 
+#include <PhaziteText/devices-delay.h>
+#include <PhaziteText/model-transport.h>
+#include <PhaziteText/ui-mixer.h>
+#include <PhaziteText/ui-playlist.h>
+#include <PhaziteText/ui-shell.h>
+#include <PhaziteText/ui-timeline.h>
+#include <PhaziteText/ui-versions.h>
+
 namespace phazite::gallery
 {
 namespace
 {
     using ui::Palette;
     using ui::ThemeName;
+
+    // The window's words for the controls it shows, from the strings table.
+    namespace delayWords = ::phazite::text::devices::delay;
+    namespace mixerWords = ::phazite::text::ui::mixer;
+    namespace playlistWords = ::phazite::text::ui::playlist::playlist;
+    namespace shellWords = ::phazite::text::ui::shell;
+    namespace timelineWords = ::phazite::text::ui::timeline::timelineEditor;
+    namespace transportWords = ::phazite::text::model::transport::commands::transport;
+    namespace versionsWords = ::phazite::text::ui::versions::versionsView::buttons;
 
     const int margin = ui::Space::l;
     const int lineHeight = ui::ListRow::height;
@@ -660,67 +685,137 @@ namespace
     public:
         ControlsPage()
         {
-            // Buttons: their states under the pointer and pressed set by hand (the pointer, moving over one, takes it back).
-            // On, a button that switches something on is washed in blue in its edge, and one chosen of a group filled in the
-            // accent (ui::isDrawnAsSwitch()).
-            addButtonRow ("Button", [] { return std::make_unique<juce::TextButton> ("Bounce"); }, true);
+            // Buttons, each named by its kind and its intent: each declares what the window's buttons of its kind
+            // declare (ui/theme/ButtonRole.h), which a look draws its key by (ui/theme/Materials.h), and every intent
+            // shows on each face whose key it changes, with the words of the window's button its comment names, from
+            // the strings table. Their states under the pointer and pressed set by hand (the pointer, moving over one,
+            // takes it back). On, a button that switches something on is lit, and one chosen of a group filled or
+            // glazed as its look draws it (ui::isDrawnAsSwitch()). An act never stays on: its row has no On.
+            addButtonRow ({ .name = "Button: act", // the versions' Hear Its Bounce
+                            .make = makeTextButton (versionsWords::hearBounce, ui::ButtonIntent::act),
+                            .canBeOn = false });
+            addButtonRow ({ .name = "Button: toggle", // the top bar's A/B
+                            .make = makeTextButton (shellWords::topBar::controls::compare, ui::ButtonIntent::toggle) });
+            addButtonRow ({ .name = "Button: open", // the devices view's Presets
+                            .make = makeTextButton (mixerWords::devicesView::texts::presets, ui::ButtonIntent::open),
+                            .canBeOn = false });
+            // A strip's + Send: a look draws an empty slot by the ground it is on. A strip that has no sends hides it
+            // (ChannelStrip::attachControls()), never disables it.
+            addButtonRow ({ .name = "Button on a mixer strip: add",
+                            .make = makeTextButton (mixerWords::channelStrip::addSend, ui::ButtonIntent::add),
+                            .canBeOn = false,
+                            .canBeDisabled = false,
+                            .ground = Ground::mixerStrip });
+            // The Delay's Character.
+            addButtonRow ({ .name = "Choice option, its chip (its group draws the frame): pick",
+                            .make = []
+                            {
+                                std::unique_ptr<juce::Button> button = std::make_unique<juce::TextButton> (delayWords::characters::clean);
+                                ui::setButtonRole (*button, ui::ButtonRole::choiceOption);
+                                ui::setButtonIntent (*button, ui::ButtonIntent::pick); // as a device's choice declares
+                                return button;
+                            } });
+            // The settings' Count-In, a tick box without words beside its row's.
+            addButtonRow ({ .name = "Tick box: toggle",
+                            .make = []
+                            {
+                                std::unique_ptr<juce::Button> button = std::make_unique<juce::ToggleButton>();
+                                button->setTitle (transportWords::countIn::name);
+                                ui::setButtonIntent (*button, ui::ButtonIntent::toggle);
+                                return button;
+                            } });
+            addButtonRow ({ .name = "Radio, one of a list: pick", // Welcome's DAW you come from
+                            .make = []
+                            {
+                                std::unique_ptr<juce::Button> button =
+                                    std::make_unique<juce::ToggleButton> (shellWords::welcome::comingFrom::flStudio::name);
+                                button->setRadioGroupId (2);
+                                ui::setButtonIntent (*button, ui::ButtonIntent::pick);
+                                return button;
+                            } });
+            addButtonRow ({ .name = "Icon button: act", // the top bar's Capture
+                            .make = makeIconButton (transportWords::capture::name, ui::Icon::capture, ui::ButtonIntent::act),
+                            .canBeOn = false });
+            addButtonRow ({ .name = "Icon button: toggle", // the top bar's Loop
+                            .make = makeIconButton (transportWords::loop::name, ui::Icon::loop, ui::ButtonIntent::toggle) });
             addButtonRow (
-                "Button, one of a group",
-                []
-                {
-                    auto button = std::make_unique<juce::TextButton> ("Draw");
-                    button->setRadioGroupId (1);
-                    return button;
-                },
-                true);
-            addButtonRow ("Tick box", [] { return std::make_unique<juce::ToggleButton> ("Loop"); }, true);
+                { .name = "Icon button: open", // a device's Open in a window, on while its window shows
+                  .make = makeIconButton (mixerWords::devicesView::texts::openInAWindow, ui::Icon::detach, ui::ButtonIntent::open) });
+            addButtonRow ({ .name = "Icon button with words: add", // the playlist's Add track
+                            .make =
+                                []
+                            {
+                                auto button = makeIconButton (playlistWords::addTrack::title, ui::Icon::plus, ui::ButtonIntent::add)();
+                                button->setButtonText (playlistWords::addTrack::label);
+                                return button;
+                            },
+                            .canBeOn = false });
+            addButtonRow ({ .name = "Quiet icon button, one of a group: pick", // an editor's tools
+                            .make = makeIconButton (timelineWords::toolTitle (ui::getToolName (ui::Tool::draw)), ui::Icon::draw,
+                                                    ui::ButtonIntent::pick, Face::quiet, 1) });
             addButtonRow (
-                "Radio, one of a list",
-                []
-                {
-                    auto button = std::make_unique<juce::ToggleButton> ("FL Studio");
-                    button->setRadioGroupId (2);
-                    return button;
-                },
-                true);
-            addButtonRow (
-                "Choice option, its chip (its group draws the frame)",
-                []
-                {
-                    auto button = std::make_unique<juce::TextButton> ("Clean");
-                    ui::setButtonRole (*button, ui::ButtonRole::choiceOption);
-                    return button;
-                },
-                true);
-            addButtonRow ("Icon button", [] { return std::make_unique<ui::IconButton> ("Snap", ui::Icon::magnet); }, true);
-            addButtonRow (
-                "Quiet icon button",
-                []
-                {
-                    auto button = std::make_unique<ui::IconButton> ("Expand", ui::Icon::expanded);
-                    button->setQuiet (true);
-                    return button;
-                },
-                false);
-            addButtonRow (
-                "Toolbar icon button",
-                []
-                {
-                    auto button = std::make_unique<ui::IconButton> ("Filter", ui::Icon::filter);
-                    button->setToolbarStyle (true);
-                    return button;
-                },
-                false);
-            addButtonRow ("Power switch", [] { return std::make_unique<ui::PowerSwitch> ("LFO on"); }, true);
+                { .name = "Quiet icon button: toggle", // an editor's Snap
+                  .make = makeIconButton (timelineWords::titles::snap, ui::Icon::magnet, ui::ButtonIntent::toggle, Face::quiet) });
+            addButtonRow ({ .name = "Toolbar icon button: open", // the settings' filter
+                            .make = makeIconButton (shellWords::settingsPanel::search::filter, ui::Icon::filter, ui::ButtonIntent::open,
+                                                    Face::toolbar),
+                            .canBeOn = false });
+            addButtonRow ({ .name = "Power switch: toggle", // it declares its intent itself
+                            .make = [] { return std::unique_ptr<juce::Button> (std::make_unique<ui::PowerSwitch>()); } });
+
+            // Neither stays on as it shows: the versions' Save Version, accented while there is something to save, is
+            // an act; an editor's Follow, asking to be turned back on, is off.
+            {
+                const auto row = addRow ("Icon button, accented: act", controlRowHeight);
+                auto accented = makeIconButton (versionsWords::save, ui::Icon::check, ui::ButtonIntent::act)();
+                dynamic_cast<ui::IconButton&> (*accented).setAccented (true);
+                place (std::move (accented), row, restColumn);
+            }
 
             {
-                const auto row = addRow ("Icon button, accented or asking", controlRowHeight);
-                auto accented = std::make_unique<ui::IconButton> ("Save Version", ui::Icon::check);
-                accented->setAccented (true);
-                place (std::move (accented), row, onColumn);
-                auto attention = std::make_unique<ui::IconButton> ("Follow", ui::Icon::follow);
-                attention->setAttention (true);
+                const auto row = addRow ("Quiet icon button, asking: toggle", controlRowHeight);
+                auto attention =
+                    makeIconButton (timelineWords::titles::followPlayback, ui::Icon::follow, ui::ButtonIntent::toggle, Face::quiet)();
+                dynamic_cast<ui::IconButton&> (*attention).setAttention (true);
                 place (std::move (attention), row, restColumn);
+            }
+
+            // What adds a track at the playlist's foot, as tall as a track, on the editor's surface: a slot
+            // (AddTrackSlot, StandIns.h).
+            addButtonRow ({ .name = "The playlist's Add track row: add",
+                            .make = [] { return std::unique_ptr<juce::Button> (std::make_unique<AddTrackSlot>()); },
+                            .canBeOn = false,
+                            .canBeDisabled = false,
+                            .ground = Ground::editorSurface,
+                            .height = ui::TrackHeight::standard + ui::Space::s });
+
+            // A track's lamps, on a track's header and on a mixer strip, each at the size the window gives it there
+            // (TrackHeader and ChannelStrip's resized()): its switch for mute and solo in each state it shows, and its
+            // arm switch (ArmLamp, MuteSoloLight: StandIns.h). A track's switches are hidden with their track, never
+            // disabled.
+            for (const auto ground : { Ground::trackHeader, Ground::mixerStrip })
+            {
+                const auto size = ground == Ground::trackHeader ? ui::SwitchTint::trackHitSize : ui::SwitchTint::size;
+                const juce::String where = ground == Ground::trackHeader ? "on a track's header" : "on a mixer strip";
+                addButtonRow ({ .name = "Arm, " + where + " (on: armed): toggle",
+                                .make = [ground] { return std::unique_ptr<juce::Button> (std::make_unique<ArmLamp> (ground)); },
+                                .canBeDisabled = false,
+                                .ground = ground,
+                                .size = size });
+
+                const std::pair<const char*, MuteSolo> lights[] {
+                    { "Mute and solo, ", MuteSolo {} },
+                    { "Mute and solo, soloed, ", MuteSolo { .soloed = true } },
+                    { "Mute and solo, silent while others solo, ", MuteSolo { .silencedBySolo = true } },
+                };
+
+                for (const auto& light : lights)
+                    addButtonRow ({ .name = light.first + where + " (on: muted): toggle",
+                                    .make = [shown = light.second, ground]
+                                    { return std::unique_ptr<juce::Button> (std::make_unique<MuteSoloLight> (shown, ground)); },
+                                    .canBeDisabled = false,
+                                    .ground = ground,
+                                    .size = size });
             }
 
             {
@@ -883,12 +978,16 @@ namespace
                 if (auto* scale = findScaleOf (cell.component))
                     scale->setBounds (area.removeFromLeft (ui::FaderScaleTint::width + ui::Space::xl));
 
+                // A control on a ground fills its cell, as a strip's buttons and the Add track row fill theirs; an icon
+                // button with words is as wide as the playlist's Add track, one without as tall as it is wide.
                 if (dynamic_cast<ui::Knob*> (cell.component) != nullptr)
                     area = area.withSizeKeepingCentre (ui::knobSize, ui::knobSize).withX (area.getX());
                 else if (dynamic_cast<ui::ValueMeter*> (cell.component) != nullptr)
                     area = area.withWidth (ui::Space::m);
                 else if (dynamic_cast<ui::Fader*> (cell.component) != nullptr && row.height > controlRowHeight)
                     area = area.withWidth (ui::Space::xl);
+                else if (auto* icon = dynamic_cast<ui::IconButton*> (cell.component); icon != nullptr && icon->getButtonText().isNotEmpty())
+                    area = area.withWidth (ui::Space::xl * 4);
                 else if (dynamic_cast<juce::Button*> (cell.component) != nullptr
                          && dynamic_cast<juce::TextButton*> (cell.component) == nullptr
                          && dynamic_cast<juce::ToggleButton*> (cell.component) == nullptr)
@@ -907,8 +1006,55 @@ namespace
             "Disabled"
         };
         static constexpr int controlRowHeight = ui::controlHeight + ui::Space::s;
+        static constexpr int groundRowHeight = controlRowHeight + ui::Space::s; // a ground shows round what is on it
         static constexpr int labelWidth = ui::Shell::leftPanelWidth;
         static constexpr int columnWidth = ui::Space::xl * 6;
+
+        using MakeButton = std::function<std::unique_ptr<juce::Button>()>;
+
+        // A row of a kind of button, in the states it has in the window.
+        struct ButtonRow
+        {
+            juce::String name {};
+            MakeButton make {};
+            bool canBeOn = true;             // it stays on: a switch, an option chosen (an act never does)
+            bool canBeDisabled = true;       // the window disables it
+            std::optional<Ground> ground {}; // what it sits on in the window, where its look draws it by that
+            int size = 0;                    // on a ground: its size, square (else across the ground)
+            int height = 0;                  // the row's, where its kind's isn't
+        };
+
+        enum class Face
+        {
+            plain,
+            quiet,
+            toolbar
+        };
+
+        static MakeButton makeTextButton (const juce::String& text, ui::ButtonIntent intent)
+        {
+            return [text, intent]
+            {
+                std::unique_ptr<juce::Button> button = std::make_unique<juce::TextButton> (text);
+                ui::setButtonIntent (*button, intent);
+                return button;
+            };
+        }
+
+        // An icon button, plain, quiet or in a toolbar's style, one of a radio group where it is given one.
+        static MakeButton makeIconButton (const juce::String& title, ui::Icon icon, ui::ButtonIntent intent, Face face = Face::plain,
+                                          int radioGroup = 0)
+        {
+            return [title, icon, intent, face, radioGroup]
+            {
+                auto button = std::make_unique<ui::IconButton> (title, icon);
+                button->setQuiet (face == Face::quiet);
+                button->setToolbarStyle (face == Face::toolbar);
+                button->setRadioGroupId (radioGroup);
+                ui::setButtonIntent (*button, intent);
+                return std::unique_ptr<juce::Button> (std::move (button));
+            };
+        }
 
         struct Row
         {
@@ -936,27 +1082,36 @@ namespace
 
         void place (std::unique_ptr<juce::Component> component, int row, int column)
         {
-            // Drawn with the keyboard focus's outline, which JUCE gives one component at a time, in a window on screen alone.
+            // Drawn with the keyboard focus's outline, which JUCE gives one component at a time, in a window on screen
+            // alone: the control, inside its ground where it is on one.
             if (column == focusedColumn)
-                ui::setShownFocused (*component);
+            {
+                if (auto* onGround = dynamic_cast<OnGround*> (component.get()))
+                    ui::setShownFocused (onGround->getControl());
+                else
+                    ui::setShownFocused (*component);
+            }
 
             addAndMakeVisible (*component);
             cells.push_back ({ component.get(), row, column });
             owned.push_back (std::move (component));
         }
 
-        // A row of a kind of button: at rest, under the pointer, pressed, on (where it can be) and disabled.
-        template <typename Make>
-        void addButtonRow (const juce::String& name, Make make, bool canBeOn)
+        // A row of a kind of button: at rest, under the pointer, pressed, focused, on and disabled, each where it has
+        // it.
+        void addButtonRow (const ButtonRow& spec)
         {
-            const auto row = addRow (name, controlRowHeight);
+            const auto row = addRow (spec.name, spec.height > 0           ? spec.height
+                                                : spec.ground.has_value() ? groundRowHeight
+                                                                          : controlRowHeight);
 
             for (const auto column : { restColumn, overColumn, downColumn, focusedColumn, onColumn, disabledColumn })
             {
-                if (column == onColumn && ! canBeOn)
+                if ((column == onColumn && ! spec.canBeOn) || (column == disabledColumn && ! spec.canBeDisabled))
                     continue;
 
-                std::unique_ptr<juce::Button> button = make();
+                auto button = spec.make();
+                auto& placed = *button;
 
                 if (column == onColumn)
                 {
@@ -964,14 +1119,20 @@ namespace
                     button->setToggleState (true, juce::dontSendNotification);
                 }
 
+                button->setEnabled (column != disabledColumn);
+
+                if (spec.ground.has_value())
+                    place (std::make_unique<OnGround> (*spec.ground, std::move (button), spec.size), row, column);
+                else
+                    place (std::move (button), row, column);
+
+                // Once it shows: a button made visible takes its state from the pointer
+                // (juce::Button::visibilityChanged()).
                 if (column == overColumn)
-                    button->setState (juce::Button::buttonOver);
+                    placed.setState (juce::Button::buttonOver);
 
                 if (column == downColumn)
-                    button->setState (juce::Button::buttonDown);
-
-                button->setEnabled (column != disabledColumn);
-                place (std::move (button), row, column);
+                    placed.setState (juce::Button::buttonDown);
             }
         }
 
@@ -991,9 +1152,12 @@ namespace
     };
 
     //==============================================================================
-    // Window pieces: the parts of the window the tests build without a project. What needs a song (a track's header, the
-    // mixer's strips, the editors, the browser, a device's editor) or the app's commands (the title bar, the transport) isn't
-    // here: making them means making a project, its engine and its commands, which the app does and the gallery doesn't.
+    // Window pieces: the parts of the window the tests build without a project, and those that need one (the
+    // transport's display, the status bar's switch) made of the window's own parts and painters by stand-ins
+    // (StandIns.h): the window's materials each in a place, as the window draws them in the look shown.
+    // What needs a song whole (the editors, the mixer, a device's editor) isn't here: making them means making a
+    // project, its engine and its commands, which the app does and the gallery doesn't. A track's lamps and the Add
+    // track row are on the Controls page.
     class PiecesPage final : public Page
     {
     public:
@@ -1007,6 +1171,7 @@ namespace
             tabs.addTab ("Piano Roll", {}, -1);
             tabs.addTab ("Audio Clip", {}, -1);
             tabs.setCurrentTabIndex (0, false);
+            ui::setButtonIntent (menuButton, ui::ButtonIntent::open);
             menuButton.onClick = [this]
             {
                 juce::PopupMenu menu;
@@ -1021,20 +1186,31 @@ namespace
                 menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&menuButton));
             };
 
+            ui::setButtonIntent (modalButton, ui::ButtonIntent::open);
             modalButton.onClick = [this]
             {
                 if (auto* gallery = findParentComponentOfClass<Gallery>())
                     gallery->showModalCard();
             };
 
-            for (auto* piece : std::initializer_list<juce::Component*> { &title, &groupHeader, &paneHeader, &gridButton, &tabs, &menuButton,
-                                                                         &modalButton })
+            // The browser's filters with Tempo and Key set; Loop's chip under the pointer and Key's focused by the
+            // keyboard.
+            BrowserFilters filters;
+            filters.tempo = 120;
+            filters.key = SoundKey { 9, SoundKey::Mode::minor };
+            filterBar.show (filters, false);
+            filterBar.getChip (ui::FilterBar::Filter::loops).setState (juce::Button::buttonOver);
+            ui::setShownFocused (filterBar.getChip (ui::FilterBar::Filter::key));
+
+            for (auto* piece :
+                 std::initializer_list<juce::Component*> { &title, &groupHeader, &paneHeader, &gridButton, &tabs, &menuButton, &modalButton,
+                                                           &filterBar, &statusStrip, &restingDisplay, &pointedDisplay, &plates })
                 addAndMakeVisible (piece);
         }
 
         int getHeightFor (int) const override
         {
-            return getTop (Piece::painted) + 8 * lineHeight + ui::Popup::tooltipMaximumWidth / 2 + margin;
+            return getTop (Piece::painted) - getHeadingHeight() + 8 * lineHeight + ui::Popup::tooltipMaximumWidth / 2 + margin;
         }
 
         void resized() override
@@ -1047,6 +1223,18 @@ namespace
             tabs.setBounds (margin, getTop (Piece::tabs), width, ui::controlHeight + ui::Space::s);
             menuButton.setBounds (margin, getTop (Piece::menu), ui::Space::xl * 6, ui::controlHeight);
             modalButton.setBounds (menuButton.getRight() + ui::Space::s, getTop (Piece::menu), ui::Space::xl * 7, ui::controlHeight);
+
+            // In the browser, the filters are inset from the side panel's sides (Browser::resized()).
+            const auto filters = getFiltersGround();
+            filterBar.setBounds (filters.getX() + ui::SideBar::fieldLeft, filters.getY() + ui::Space::s, filtersWidth,
+                                 filterBar.getHeightForWidth (filtersWidth));
+
+            statusStrip.setBounds (margin, getTop (Piece::status), width, ui::Shell::statusBarHeight);
+
+            const auto display = getTop (Piece::display);
+            restingDisplay.setBounds (margin, display, DisplayStrip::getPreferredWidth(), DisplayStrip::getPreferredHeight());
+            pointedDisplay.setBounds (restingDisplay.getBounds().translated (0, restingDisplay.getHeight() + ui::Space::s));
+            plates.setBounds (margin, getTop (Piece::plates), width, Plates::getPreferredHeight());
         }
 
         void paint (juce::Graphics& g) override
@@ -1060,9 +1248,21 @@ namespace
             drawHeading (g, p, "A row's menu button", getTop (Piece::rowButton) - getHeadingHeight(), width);
             drawHeading (g, p, "Tabs", getTop (Piece::tabs) - getHeadingHeight(), width);
             drawHeading (g, p, "A menu and the modal card (click to open them)", getTop (Piece::menu) - getHeadingHeight(), width);
+            drawHeading (g, p, "The browser's filters: Tempo and Key set, Loop under the pointer, Key focused",
+                         getTop (Piece::filters) - getHeadingHeight(), width);
+            drawHeading (g, p, "The status bar's switch: off, under the pointer, focused, on, on under the pointer",
+                         getTop (Piece::status) - getHeadingHeight(), width);
+            drawHeading (g, p, "The transport's display: at rest; its time signature pointed at and its position focused",
+                         getTop (Piece::display) - getHeadingHeight(), width);
+            drawHeading (g, p, "Plates: the window's frame, panels' cards, a ground, a column and a modal card",
+                         getTop (Piece::plates) - getHeadingHeight(), width);
 
-            auto y = drawHeading (g, p, "A list's rows: at rest, under the pointer, selected, selected elsewhere", getTop (Piece::painted),
-                                  width);
+            // The browser's ground, the side panel's (Browser::paint()).
+            g.setColour (p.surface);
+            g.fillRect (getFiltersGround());
+
+            auto y = drawHeading (g, p, "A list's rows: at rest, under the pointer, selected, selected elsewhere",
+                                  getTop (Piece::painted) - getHeadingHeight(), width);
             const auto rowWidth = (float) std::min (getWidth() - 2 * margin, ui::Shell::leftPanelWidth);
             const std::pair<bool, bool> states[] { { false, false }, { false, true }, { true, false }, { true, false } };
 
@@ -1100,8 +1300,15 @@ namespace
             rowButton,
             tabs,
             menu,
+            filters,
+            status,
+            display,
+            plates,
             painted
         };
+
+        // The filters as wide as the browser gives them in a side panel of its first width.
+        static constexpr int filtersWidth = ui::Shell::leftPanelWidth - ui::SideBar::fieldLeft - ui::SideBar::fieldRight;
 
         ui::ViewTitle title { "Mixer" };
         ui::SectionHeader groupHeader { "Tracks", ui::SectionHeader::Style::group };
@@ -1110,11 +1317,52 @@ namespace
         juce::TabbedButtonBar tabs { juce::TabbedButtonBar::TabsAtTop };
         juce::TextButton menuButton { "Open a menu" };
         juce::TextButton modalButton { "Open the modal card" };
+        ui::FilterBar filterBar;
+        StatusStrip statusStrip;
+        DisplayStrip restingDisplay { false }, pointedDisplay { true };
+        Plates plates;
 
-        static int getTop (Piece piece)
+        // How tall each piece is, under its heading.
+        int getPieceHeight (Piece piece) const
         {
-            const auto slot = getHeadingHeight() + ui::Shell::titleBarHeight + ui::Space::s;
-            return getHeadingHeight() + slot * (piece == Piece::painted ? 5 : (int) piece) + (piece > Piece::headers ? lineHeight : 0);
+            switch (piece)
+            {
+                case Piece::title:
+                    return ui::Shell::titleBarHeight;
+                case Piece::headers:
+                    return groupHeader.getPreferredHeight() + paneHeader.getPreferredHeight();
+                case Piece::tabs:
+                    return ui::controlHeight + ui::Space::s;
+                case Piece::filters:
+                    return filterBar.getHeightForWidth (filtersWidth) + 2 * ui::Space::s;
+                case Piece::status:
+                    return ui::Shell::statusBarHeight;
+                case Piece::display:
+                    return 2 * DisplayStrip::getPreferredHeight() + ui::Space::s;
+                case Piece::plates:
+                    return Plates::getPreferredHeight();
+                case Piece::rowButton:
+                case Piece::menu:
+                case Piece::painted:
+                default:
+                    return ui::controlHeight;
+            }
+        }
+
+        // The top of a piece, under its heading.
+        int getTop (Piece piece) const
+        {
+            auto top = getHeadingHeight();
+
+            for (auto before = Piece::title; before != piece; before = (Piece) ((int) before + 1))
+                top += getPieceHeight (before) + ui::Space::s + getHeadingHeight();
+
+            return top;
+        }
+
+        juce::Rectangle<int> getFiltersGround() const
+        {
+            return { margin, getTop (Piece::filters), ui::Shell::leftPanelWidth, getPieceHeight (Piece::filters) };
         }
     };
 

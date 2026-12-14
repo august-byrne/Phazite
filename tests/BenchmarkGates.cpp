@@ -6,7 +6,10 @@
 // - each of Phazite's devices, as a multiple of a fixed reference workload written here (biquad filters in a row), which
 //   no change to Phazite touches: a device that becomes much costlier fails, whatever the machine's speed;
 // - the engine playing the benchmark song (BenchmarkSong.h) of 100 tracks against the same song of 10, stopped and
-//   playing, the plan's compile and a save: work that grows as the square of the tracks fails.
+//   playing, the plan's compile and a save: work that grows as the square of the tracks fails;
+// - a frame of the window in Porcelain and in Slate against Classic's in the same mode, the song scrolling and the
+//   whole window (LookFrames.h): a look whose drawing becomes much costlier fails, checked only on the renderer its
+//   bounds were measured on (Direct2D on a graphics card, or on WARP), and reported elsewhere.
 //
 // The bounds are twice what a windows-profile build measured on the PC docs/performance.md describes (rounded up): a
 // generous margin for another processor (each kind of processor favours some code over other), so that they catch a
@@ -23,6 +26,7 @@
 // why in the commit message.
 #include "BenchmarkSong.h"
 #include "EnginePlayback.h"
+#include "LookFrames.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "devices/drums/DrumSampler.h"
@@ -33,6 +37,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playback.h"
+#include "ui/theme/DesignTokens.h"
 
 #include <algorithm>
 #include <array>
@@ -42,6 +47,8 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -268,6 +275,178 @@ TEST_CASE ("Benchmark gate: each device's cost against a fixed reference" * doct
     }
 
     CHECK (std::isfinite (reference.getSink()));
+    MESSAGE (report);
+}
+
+//==============================================================================
+namespace
+{
+using phazite::test::LookFrames;
+using phazite::ui::ThemeName;
+
+// Porcelain's and Slate's themes, each against Classic's in its mode.
+const std::pair<ThemeName, const char*> comparedLooks[] = { { ThemeName::porcelainDark, "Porcelain, dark" },
+                                                            { ThemeName::porcelainLight, "Porcelain, light" },
+                                                            { ThemeName::slateDark, "Slate, dark" },
+                                                            { ThemeName::slateLight, "Slate, light" } };
+
+// A look's frame against Classic's in its mode, at most, in each scene: twice the median of the runs measured on one
+// renderer, rounded up to a tenth. A table that has bounds has one for every look.
+struct LookBound
+{
+    ThemeName theme;
+    double scrolling, mixing;
+};
+
+// clang-format off
+// Through Direct2D on a graphics card, any card (only this PC's measured): ten runs of windows-profile on 2026-12-13,
+// on the PC docs/performance.md describes, through its GeForce GTX 1080 (the ratios measured in the comment, scrolling
+// / the whole window: the least to the most, and the median).
+const std::vector<LookBound> boundsOnGraphicsCard {
+    { ThemeName::porcelainDark,  2.0, 2.5 }, // 0.944 to 1.030, 0.991 / 1.182 to 1.238, 1.208
+    { ThemeName::porcelainLight, 2.1, 2.7 }, // 0.961 to 1.041, 1.004 / 1.307 to 1.346, 1.322
+    { ThemeName::slateDark,      2.1, 2.5 }, // 0.973 to 1.031, 1.007 / 1.213 to 1.281, 1.235
+    { ThemeName::slateLight,     2.1, 2.5 }, // 0.969 to 1.065, 1.006 / 1.194 to 1.244, 1.212
+};
+
+// Through Direct2D on WARP, Microsoft's Basic Render Driver, which draws on the processor, as on CI's runners, which
+// have no graphics card: none measured yet, so there the gate reports its ratios and checks nothing. Set them the same
+// way from the nightly job's report (it names the renderer), a row a look as above:
+//     { ThemeName::porcelainDark,  <scrolling>, <the whole window> }, // <the ratios measured>
+const std::vector<LookBound> boundsOnWarp {
+};
+// clang-format on
+
+const LookBound* findLookBound (const std::vector<LookBound>& bounds, ThemeName theme)
+{
+    const auto found = std::find_if (bounds.begin(), bounds.end(), [theme] (const LookBound& bound) { return bound.theme == theme; });
+    return found != bounds.end() ? &*found : nullptr;
+}
+
+// A series of a look's frames, after a few that warm it up: the median of the window's paints, in milliseconds (of an
+// odd count of frames: the middle one).
+double medianFrame (LookFrames& frames, ThemeName theme, int count)
+{
+    frames.setTheme (theme);
+    frames.startRun();
+
+    for (int f = 0; f < 3; ++f)
+        frames.paintFrame();
+
+    std::vector<double> paints;
+
+    for (int f = 0; f < count; ++f)
+        paints.push_back (frames.paintFrame().paint);
+
+    std::sort (paints.begin(), paints.end());
+    return paints[paints.size() / 2];
+}
+} // namespace
+
+TEST_CASE ("Benchmark gate: a frame of the window in Porcelain and in Slate against Classic's in each mode"
+           * doctest::test_suite ("benchmark-gate") * doctest::skip())
+{
+    // The window's frames in each look (LookFrames.h), switched as Settings switches them, at 1920 x 1080: the song
+    // scrolling continuously as it plays, the window given the display's frames as the app's window is, each frame what
+    // it asked to repaint (the time line, and the top bar's position and time as they change); and the whole window at
+    // once with the mixer over a Synth's editor. A look's frame is the median of a try's frames, the least of five
+    // tries, the six themes taking turns; Porcelain's and Slate's as a multiple of Classic's in the same mode and
+    // scene.
+    //
+    // What it times is the window's paint alone, as the frames' benchmark does (Benchmarks.cpp): what the processor
+    // spends drawing the frame through the platform's renderer, on the message thread. A look and Classic are timed on
+    // the same renderer, so the ratio compares like with like, but how much more a look asks of a renderer than Classic
+    // depends on the renderer, so the bounds are checked only on the renderer they were measured on (LookFrames.h:
+    // getRenderer()): Direct2D on a graphics card (this PC's, docs/performance.md); Direct2D on WARP, which draws on
+    // the processor (CI's runners, which have no graphics card), with bounds of its own once a nightly run has measured
+    // them; on JUCE's software renderer (Linux's images, or JUCE's fallback where Direct2D can't draw), and in a Debug
+    // build, it reports its ratios and checks nothing, and says so. It sees a look that asks more of the renderer for
+    // the same window: more paths, layers, images or text, and their making (each Direct2D path geometry is made afresh
+    // in every frame). It doesn't see the drawing Direct2D puts off until the frame ends (EndDraw), which the frames'
+    // benchmark reports with the image's end, nor what the graphics card does after, nor a cost a look shares with
+    // Classic (a slower window in every look), which the frames' benchmark and the counts in PerformanceGateTests.cpp
+    // see.
+    constexpr int lookTries = 5;
+    LookFrames frames;
+
+    struct Scene
+    {
+        const char* name;
+        LookFrames::Scene scene;
+        int frames;
+        double LookBound::* bound;
+    };
+
+    const Scene scenes[] = { { "the song scrolling", LookFrames::Scene::scrolling, 31, &LookBound::scrolling },
+                             { "the whole window", LookFrames::Scene::mixing, 9, &LookBound::mixing } };
+    const ThemeName themes[] = { ThemeName::dark,  ThemeName::porcelainDark,  ThemeName::slateDark,
+                                 ThemeName::light, ThemeName::porcelainLight, ThemeName::slateLight };
+    std::map<ThemeName, std::array<double, 2>> least;
+
+    for (size_t s = 0; s < std::size (scenes); ++s)
+    {
+        frames.show (scenes[s].scene, 1920, 1080);
+
+        for (const auto theme : themes)
+            least[theme][s] = 1.0e9;
+
+        for (int i = 0; i < lookTries; ++i)
+            for (const auto theme : themes)
+                least[theme][s] = std::min (least[theme][s], medianFrame (frames, theme, scenes[s].frames));
+    }
+
+    // The bounds of the renderer that drew the frames, in an optimised build; or none, and why.
+    const auto renderer = frames.getRenderer();
+    const std::vector<LookBound>* bounds = nullptr;
+    juce::String unchecked;
+
+    if (! isOptimisedBuild())
+        unchecked = "Not an optimised build: the ratios are reported, not checked.";
+    else if (renderer == LookFrames::Renderer::software)
+        unchecked = "Drawn by JUCE's software renderer, which no bounds are measured on: the ratios are reported, not checked.";
+    else if (renderer == LookFrames::Renderer::direct2DOnWarp && boundsOnWarp.empty())
+        unchecked = "Drawn by Direct2D on WARP, which no bounds are measured on yet: the ratios are reported, not checked.";
+    else
+        bounds = renderer == LookFrames::Renderer::direct2DOnWarp ? &boundsOnWarp : &boundsOnGraphicsCard;
+
+    juce::String report;
+    report << "\nPainted through " << frames.describeRenderer() << ", 1920 x 1080\n";
+
+    if (unchecked.isNotEmpty())
+        report << unchecked << "\n";
+
+    report << "\n| A frame against Classic's in its mode | Scrolling | The whole window |\n|---|---|---|\n";
+
+    for (const auto theme : { ThemeName::dark, ThemeName::light })
+        report << "| Classic, " << (theme == ThemeName::dark ? "dark" : "light") << ": its frame | " << juce::String (least[theme][0], 2)
+               << " ms | " << juce::String (least[theme][1], 2) << " ms |\n";
+
+    for (const auto& [theme, name] : comparedLooks)
+    {
+        const auto classic = phazite::ui::isLightTheme (theme) ? ThemeName::light : ThemeName::dark;
+        const auto* bound = bounds != nullptr ? findLookBound (*bounds, theme) : nullptr;
+        report << "| " << name;
+
+        for (size_t s = 0; s < std::size (scenes); ++s)
+        {
+            const auto ratio = least[theme][s] / least[classic][s];
+            report << " | " << juce::String (ratio, 3);
+
+            if (bounds != nullptr)
+                CHECK_MESSAGE (bound != nullptr, name << " has no bound on this renderer");
+
+            if (bound != nullptr)
+            {
+                const auto most = bound->*scenes[s].bound;
+                report << " (bound " << juce::String (most, 1) << ")";
+                INFO (name << ", " << scenes[s].name);
+                CHECK (ratio <= most);
+            }
+        }
+
+        report << " |\n";
+    }
+
     MESSAGE (report);
 }
 

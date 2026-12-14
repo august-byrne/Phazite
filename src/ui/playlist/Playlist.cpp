@@ -235,19 +235,25 @@ Playlist::AddTrackRow::AddTrackRow (Playlist& p)
     setTitle (words::addTrackRow::title);
     setDescription (words::addTrackRow::description);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setMouseClickGrabsKeyboardFocus (false); // a click leaves the keys where they were, as the switches beside it do
     onClick = [this] { playlist.addTrackAtEnd (false); };
 }
 
 void Playlist::AddTrackRow::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
+    paintAddTrackRow (g, *this, highlighted, down);
+}
+
+void paintAddTrackRow (juce::Graphics& g, const juce::Button& button, bool highlighted, bool down)
+{
     // A slot (ui/theme/Materials.h), as a place for a track to be.
-    const auto& p = getPalette (*this);
-    const auto area = getLocalBounds().reduced (Space::s, Space::s).toFloat();
+    const auto& p = getPalette (button);
+    const auto area = button.getLocalBounds().reduced (Space::s, Space::s).toFloat();
     const auto ink = highlighted || down ? p.text : p.textMuted;
-    drawSlot (g, getLook (*this), p,
-              { .state = { .enabled = isEnabled(), .over = highlighted, .down = down },
+    drawSlot (g, getLook (button), p,
+              { .state = { .enabled = button.isEnabled(), .over = highlighted, .down = down, .focused = isDrawnFocused (button) },
                 .shape = MaterialShape::rounded (area, cornerRadius),
-                .bounds = getLocalBounds().toFloat(),
+                .bounds = button.getLocalBounds().toFloat(),
                 .edge = ink });
 
     g.setColour (ink);
@@ -732,7 +738,7 @@ void Playlist::resized()
     auto timeBar = area.removeFromTop (overviewHeight + SectionsStrip::preferredHeight + rulerHeight);
     auto corner = timeBar.removeFromLeft (headerWidth).withTrimmedTop (overviewHeight).reduced (Space::s, Space::s);
     collapseAllButton.setBounds (corner.removeFromRight (corner.getHeight()));
-    addTrackButton.setBounds (corner.withWidth (96));
+    addTrackButton.setBounds (corner.withWidth (Space::xl * 4));
     getOverview().setBounds (timeBar.removeFromTop (overviewHeight));
     placeTimelinePart (sectionsStrip, timeBar.removeFromTop (SectionsStrip::preferredHeight));
     placeTimelinePart (ruler, timeBar);
