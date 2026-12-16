@@ -1190,23 +1190,30 @@ TEST_CASE ("A Porcelain knob's body lands on the same pixels of its window at 12
 }
 
 TEST_CASE ("A panel's rim covers its corners to the edges of the window's pixels its panel fills, at 125 % as at 100 %, wherever the "
-           "card starts in them")
+           "card starts in them and whatever the window's scales across and down")
 {
     // Where a card's edge falls inside a pixel of the window (at 125 %, a component a pixel along it), JUCE clips the panel
-    // under it to the whole pixels round it, which it fills. The rim's corners are filled from those pixels' outer edges, found
-    // from where the cards' overlay lies in its window: otherwise a line of what the panel holds showed along each side of a
-    // rounded corner, where its straight edges would be (the owner's report, 2026-12-16). JUCE workaround W75
-    // (docs/juce-workarounds.md).
-    CHECK (getWholePixelsRound ({ 2.0f, 2.0f, 40.0f, 40.0f }, {}, 1.0f) == juce::Rectangle<float> (2.0f, 2.0f, 40.0f, 40.0f));
-    CHECK (getWholePixelsRound ({ 2.0f, 2.0f, 40.0f, 40.0f }, { 1.0f, 1.0f }, 2.0f) == juce::Rectangle<float> (2.0f, 2.0f, 40.0f, 40.0f));
-    CHECK (getWholePixelsRound ({ 0.0f, 0.0f, 10.0f, 10.0f }, {}, 1.1f).getRight() == doctest::Approx (10.0f));
-    const auto rounded = getWholePixelsRound ({ 2.0f, 2.0f, 40.0f, 40.0f }, { 1.0f, 1.0f }, 1.25f); // 3.75 to 53.75 of the window's
-    CHECK (rounded.getX() == doctest::Approx (3.0f / 1.25f - 1.0f));
-    CHECK (rounded.getRight() == doctest::Approx (54.0f / 1.25f - 1.0f));
-
+    // under it to the whole pixels round it, which it fills. The rim's corners are filled from those pixels' outer edges, read
+    // from the clip JUCE makes for the card: otherwise a line of what the panel holds showed along each side of a rounded
+    // corner, where its straight edges would be (the owner's reports, 2026-12-16). The window's scale down differs a little
+    // from its scale across where its height in pixels isn't its height in units times the scale (ComponentPeer::handlePaint()
+    // stretches it to its pixels), as the owner's window's did at 125 %, where the scale JUCE's Graphics tells, the mean of the
+    // two, put the rim's edges a little short of the pixels' edges. A paint inside a corner, which shows none of the card's edges, draws
+    // the corner's pixels as the whole window's paint did. JUCE workaround W75 (docs/juce-workarounds.md). In Porcelain's light
+    // mode the shadow under the panel lies in its corners too, where the panel hides it: the rim draws it over them again, else
+    // the corners at the panel's foot showed squares of flat table, edged by its sides.
     struct Ground final : juce::Component
     {
-        void paint (juce::Graphics& g) override { g.fillAll (getFrameColour (getLook (*this), getPalette (*this))); }
+        juce::Rectangle<int> card; // in this component's coordinates
+
+        // The frame, and the panel's plate under it (Porcelain's light shadow), as the shell paints them (AppShell::paint()).
+        void paint (juce::Graphics& g) override
+        {
+            const auto& p = getPalette (*this);
+            const auto look = getLook (*this);
+            g.fillAll (getFrameColour (look, p));
+            drawPlate (g, look, p, { .kind = PlateKind::panel, .area = card.toFloat(), .fill = p.surface, .radius = cardCornerRadius });
+        }
     };
 
     struct Filled final : juce::Component
@@ -1215,11 +1222,17 @@ TEST_CASE ("A panel's rim covers its corners to the edges of the window's pixels
         void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::red); }
     };
 
+    // The window's scales across and down: at 100 %; at 125 %; and at 125 % in a window 64 units high and 81 pixels, or as
+    // wide, stretched to them.
+    constexpr float stretched = 81.0f / 64.0f;
+    const std::pair<float, float> scales[] = { { 1.0f, 1.0f }, { 1.25f, 1.25f }, { 1.25f, stretched }, { stretched, 1.25f } };
+
     for (const auto theme : stateThemes)
-        for (const auto scale : { 1.0f, 1.25f })
+        for (const auto& [across, down] : scales)
         {
             CAPTURE (getThemeName (theme));
-            CAPTURE (scale);
+            CAPTURE (across);
+            CAPTURE (down);
             LookAndFeel lookAndFeel;
             lookAndFeel.setTheme (theme);
             Ground window;
@@ -1236,19 +1249,70 @@ TEST_CASE ("A panel's rim covers its corners to the edges of the window's pixels
             panel.setBounds (card);
             cards.setBounds (holder.getLocalBounds());
             cards.setCards ({ card });
+            window.card = card + holder.getPosition();
 
-            // Each corner's outermost pixel of the window, which the panel fills under the rim and its corner covers whole: the
-            // frame's colour, nothing of the panel's.
-            const auto image = window.createComponentSnapshot (window.getLocalBounds(), true, scale);
-            const auto first = (int) std::floor (3.0f * scale), last = (int) std::ceil (43.0f * scale) - 1;
-            const auto frame = image.getPixelAt (1, 1);
+            // The window painted whole, or only where a part of it repaints (in the window's units), as its peer paints it.
+            const auto paint = [&] (std::optional<juce::Rectangle<int>> only)
+            {
+                juce::Image image (juce::Image::ARGB, (int) std::ceil (64.0f * across), (int) std::ceil (64.0f * down), true,
+                                   juce::SoftwareImageType());
+                juce::Graphics g (image);
+                g.addTransform (juce::AffineTransform::scale (across, down));
+
+                if (only.has_value())
+                    g.reduceClipRegion (*only);
+
+                window.paintEntireComponent (g, true);
+                return image;
+            };
+
+            // Within a level: JUCE's renderer rounds a smoothed line's pixel at the edge of a clip a level apart from the same
+            // pixel inside one (Slate's edge, where a repaint's clip cuts it), where a corner drawn elsewhere differs by many.
+            const auto same = [] (juce::Colour a, juce::Colour b)
+            {
+                return std::abs (a.getRed() - b.getRed()) <= 1 && std::abs (a.getGreen() - b.getGreen()) <= 1
+                       && std::abs (a.getBlue() - b.getBlue()) <= 1 && a.getAlpha() == b.getAlpha();
+            };
+
+            // Each corner's outermost pixel of the window, which the panel fills under the rim and its corner covers whole: as
+            // the ground alone shows it (the frame, and Porcelain's light shadow), nothing of the panel's.
+            const auto image = paint ({});
+            holder.setVisible (false);
+            const auto ground = paint ({});
+            holder.setVisible (true);
+            const auto firstX = (int) std::floor (3.0f * across), lastX = (int) std::ceil (43.0f * across) - 1;
+            const auto firstY = (int) std::floor (3.0f * down), lastY = (int) std::ceil (43.0f * down) - 1;
 
             for (const auto corner :
-                 { juce::Point (first, first), juce::Point (last, first), juce::Point (first, last), juce::Point (last, last) })
+                 { juce::Point (firstX, firstY), juce::Point (lastX, firstY), juce::Point (firstX, lastY), juce::Point (lastX, lastY) })
             {
                 CAPTURE (corner.x);
                 CAPTURE (corner.y);
-                CHECK (image.getPixelAt (corner.x, corner.y) == frame);
+                CHECK (same (image.getPixelAt (corner.x, corner.y), ground.getPixelAt (corner.x, corner.y)));
+            }
+
+            // The light shadow is there at the panel's foot, what its corners must show.
+            if (theme == ThemeName::porcelainLight)
+                CHECK (! same (ground.getPixelAt (firstX, lastY), getFrameColour (Look::porcelain, lookAndFeel.getPalette())));
+
+            // A repaint inside a corner, which shows none of the card's edges (a playhead's strip at the panel's end): each pixel
+            // it paints as the whole window's paint did, its corner's curve where it was.
+            for (const auto inside : { juce::Rectangle<int> (4, 4, 6, 6), juce::Rectangle<int> (36, 36, 6, 6) })
+            {
+                CAPTURE (inside.toString());
+                const auto part = paint (inside);
+                auto painted = 0, differ = 0;
+
+                for (int y = 0; y < part.getHeight(); ++y)
+                    for (int x = 0; x < part.getWidth(); ++x)
+                        if (part.getPixelAt (x, y).getAlpha() != 0)
+                        {
+                            ++painted;
+                            differ += same (part.getPixelAt (x, y), image.getPixelAt (x, y)) ? 0 : 1;
+                        }
+
+                CHECK (painted > 0);
+                CHECK (differ == 0);
             }
 
             window.setLookAndFeel (nullptr);

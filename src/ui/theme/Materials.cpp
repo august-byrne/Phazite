@@ -1415,6 +1415,31 @@ namespace
 
                     g.setColour (getTable (p));
                     g.fillPath (paths.fill);
+
+                    // In the light mode, its shadow over them, as round them: the shadow under the panel (PlateKind::panel) lay
+                    // there too, and the panel hid it, which left each corner's table flat and edged by the card's straight
+                    // sides. Round the card's own area (PlatePaths::card), as the shadow under it is, where a paint meets a
+                    // corner.
+                    if (isLight (p))
+                    {
+                        const auto reach = Porcelain::plateRadius * softCornerReach;
+                        const auto& box = plate.area;
+                        const juce::Rectangle<float> corners[] = {
+                            box.withSize (reach, reach),
+                            box.withLeft (box.getRight() - reach).withHeight (reach),
+                            box.withTop (box.getBottom() - reach).withWidth (reach),
+                            box.withLeft (box.getRight() - reach).withTop (box.getBottom() - reach),
+                        };
+
+                        if (std::any_of (std::begin (corners), std::end (corners), [&g] (const auto& corner)
+                                         { return g.clipRegionIntersects (corner.getSmallestIntegerContainer()); }))
+                        {
+                            const juce::Graphics::ScopedSaveState state (g);
+                            g.reduceClipRegion (paths.fill);
+                            drawShadow (g, paths.card.isEmpty() ? plate.area : paths.card);
+                        }
+                    }
+
                     return;
                 }
 
@@ -2042,33 +2067,78 @@ namespace
             drawRaisedKnob (g, p, knob, raised, Look::slate);
         }
     } // namespace slate
+
+    // The whole pixels of the window that the panel under a rim fills, in the place's own coordinates (Materials.h): what the
+    // paint shows of its edges read from the clip JUCE makes for its area, which is the panel's own, and its other edges where
+    // the paints that last showed them found them (kept with the rim's paths). JUCE's Graphics tells neither its transform nor
+    // where a clip lies within a unit, so the clip is read at a fine unit, as getClipBounds() rounds it out to whole ones: an
+    // edge of the clip on or outside the card's is the edge of the pixels the panel fills there (the only edge of a pixel
+    // within one of the card's), and one inside it the paint's own, as a playhead's strip is (an edge at whole units inside the
+    // card, a pixel or more in at any scale from 100 %). JUCE workaround W75 (docs/juce-workarounds.md).
+    juce::Rectangle<float> findPanelPixels (juce::Graphics& g, juce::Rectangle<float> area, PlatePaths& kept)
+    {
+        const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+
+        if (! isSameArea (kept.card, area) || ! juce::exactlyEqual (kept.pixelScale, scale))
+        {
+            kept.card = area;
+            kept.pixelScale = scale;
+            kept.pixels = area;
+        }
+
+        const auto card = area.getSmallestIntegerContainer();
+        const auto shown = g.getClipBounds(); // in whole units, round the paint's clip: none of the card's edges where it is inside them
+
+        if (shown.getX() > card.getX() && shown.getY() > card.getY() && shown.getRight() < card.getRight()
+            && shown.getBottom() < card.getBottom())
+            return kept.pixels;
+
+        constexpr auto fine = 1024.0f; // the unit the clip is read at, a power of two
+        juce::Rectangle<float> clip;
+
+        {
+            const juce::Graphics::ScopedSaveState state (g);
+
+            if (! g.reduceClipRegion (card))
+                return kept.pixels;
+
+            g.addTransform (juce::AffineTransform::scale (1.0f / fine));
+            clip = g.getClipBounds().toFloat() / fine;
+        }
+
+        // A fine unit's leeway for the rounding of the clip read back.
+        constexpr auto leeway = 1.0f / fine;
+        auto& pixels = kept.pixels;
+
+        if (clip.getX() <= area.getX() + leeway)
+            pixels.setLeft (clip.getX());
+
+        if (clip.getY() <= area.getY() + leeway)
+            pixels.setTop (clip.getY());
+
+        if (clip.getRight() >= area.getRight() - leeway)
+            pixels.setRight (clip.getRight());
+
+        if (clip.getBottom() >= area.getBottom() - leeway)
+            pixels.setBottom (clip.getBottom());
+
+        return pixels;
+    }
 } // namespace
-
-juce::Rectangle<float> getWholePixelsRound (juce::Rectangle<float> area, juce::Point<float> origin, float scale)
-{
-    if (scale <= 0.0f)
-        return area;
-
-    // A hair inside each edge before rounding out, so that an edge on a whole pixel, which a scale such as 1.1 puts a rounding
-    // error off it, isn't taken a pixel further.
-    constexpr auto hair = 1.0e-3f;
-    const auto inWindow = (area + origin) * scale;
-    const auto whole =
-        juce::Rectangle<float>::leftTopRightBottom (std::floor (inWindow.getX() + hair), std::floor (inWindow.getY() + hair),
-                                                    std::ceil (inWindow.getRight() - hair), std::ceil (inWindow.getBottom() - hair));
-    return whole / scale - origin;
-}
 
 //==============================================================================
 // Each function's look a case of its own.
 void drawPlate (juce::Graphics& g, Look look, const Palette& p, const PlateSpec& plate)
 {
-    // A panel's rim round the whole pixels of its window that the panel fills (Materials.h), from its place in its window. JUCE
-    // workaround W75 (docs/juce-workarounds.md).
+    // A panel's rim round the whole pixels of its window that the panel fills (Materials.h, findPanelPixels()).
     auto onPixels = plate;
+    PlatePaths made; // a rim's, where the place keeps none
 
     if (plate.kind == PlateKind::panelRim)
-        onPixels.area = getWholePixelsRound (plate.area, plate.origin, g.getInternalContext().getPhysicalPixelScaleFactor());
+    {
+        onPixels.paths = plate.paths != nullptr ? plate.paths : &made;
+        onPixels.area = findPanelPixels (g, plate.area, *onPixels.paths);
+    }
 
     if (look == Look::porcelain)
         porcelain::drawPlate (g, p, onPixels);

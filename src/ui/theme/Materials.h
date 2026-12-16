@@ -120,6 +120,13 @@ struct PlatePaths
     juce::Rectangle<float> area {};
     float radius = 0.0f;
     juce::Path fill {}, edge {};
+
+    // The whole pixels of the window that the panel under the rim fills, as the paints that showed its edges found them
+    // (drawPlate()), for the card (its own area, round which Porcelain's light rim draws the shadow in its corners) and the
+    // window's scale they were found at: a paint inside the card, which shows none of its edges, draws its corners where the
+    // last one that showed them did.
+    juce::Rectangle<float> card {}, pixels {};
+    float pixelScale = 0.0f;
 };
 
 struct PlateSpec
@@ -130,19 +137,15 @@ struct PlateSpec
     juce::Rectangle<int> divider {}; // a column: Classic's line parting it from its neighbour, or empty where it draws none
     float radius = 0.0f;             // a card's corners
     PlatePaths* paths = nullptr;     // a panel's rim: its paths, kept by the place (made as it is drawn where none is given)
-    juce::Point<float> origin {};    // a panel's rim: the place's top left in its window (its top-level component), whose
-                                     // pixels the rim meets what the panel paints on at every scale; JUCE's Graphics doesn't
-                                     // tell where its origin lies in them
 };
 
 // A panel's rim is drawn round the whole pixels of its window that its area touches: what the panel holds fills each of
 // them, as JUCE clips a component to the whole pixels round it, so where a card's edge falls inside a pixel (at 125 % and
-// 150 %), its corners are filled from that pixel's outer edge and nothing of what it holds shows past them.
+// 150 %), its corners are filled from that pixel's outer edge and nothing of what it holds shows past them. Those pixels are
+// read from the clip JUCE makes for the card's area, the same as the panel's (a panel's rim's area is on whole units of its
+// place, as a card is), at the window's own scales across and down, which differ a little where the window's size in pixels
+// isn't its size in units times the scale.
 void drawPlate (juce::Graphics&, Look, const Palette&, const PlateSpec&);
-
-// The least area on whole pixels of the window that holds an area, in the place's own coordinates: the area at the window's
-// scale, from where the place lies in its window (its origin), rounded out, and back.
-juce::Rectangle<float> getWholePixelsRound (juce::Rectangle<float> area, juce::Point<float> origin, float scale);
 
 // How far outside its area a plate of a kind draws (a look's shadow under a panel's card), in pixels: where it does, the place
 // repaints there as the plate moves. Classic: nothing.
