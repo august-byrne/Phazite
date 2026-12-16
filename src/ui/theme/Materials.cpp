@@ -2044,16 +2044,38 @@ namespace
     } // namespace slate
 } // namespace
 
+juce::Rectangle<float> getWholePixelsRound (juce::Rectangle<float> area, juce::Point<float> origin, float scale)
+{
+    if (scale <= 0.0f)
+        return area;
+
+    // A hair inside each edge before rounding out, so that an edge on a whole pixel, which a scale such as 1.1 puts a rounding
+    // error off it, isn't taken a pixel further.
+    constexpr auto hair = 1.0e-3f;
+    const auto inWindow = (area + origin) * scale;
+    const auto whole =
+        juce::Rectangle<float>::leftTopRightBottom (std::floor (inWindow.getX() + hair), std::floor (inWindow.getY() + hair),
+                                                    std::ceil (inWindow.getRight() - hair), std::ceil (inWindow.getBottom() - hair));
+    return whole / scale - origin;
+}
+
 //==============================================================================
 // Each function's look a case of its own.
 void drawPlate (juce::Graphics& g, Look look, const Palette& p, const PlateSpec& plate)
 {
+    // A panel's rim round the whole pixels of its window that the panel fills (Materials.h), from its place in its window. JUCE
+    // workaround W75 (docs/juce-workarounds.md).
+    auto onPixels = plate;
+
+    if (plate.kind == PlateKind::panelRim)
+        onPixels.area = getWholePixelsRound (plate.area, plate.origin, g.getInternalContext().getPhysicalPixelScaleFactor());
+
     if (look == Look::porcelain)
-        porcelain::drawPlate (g, p, plate);
+        porcelain::drawPlate (g, p, onPixels);
     else if (look == Look::slate)
-        slate::drawPlate (g, p, plate);
+        slate::drawPlate (g, p, onPixels);
     else
-        classic::drawPlate (g, look, p, plate);
+        classic::drawPlate (g, look, p, onPixels);
 }
 
 int getPlateReach (Look look, const Palette& p, PlateKind kind)

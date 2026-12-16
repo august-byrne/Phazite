@@ -130,9 +130,19 @@ struct PlateSpec
     juce::Rectangle<int> divider {}; // a column: Classic's line parting it from its neighbour, or empty where it draws none
     float radius = 0.0f;             // a card's corners
     PlatePaths* paths = nullptr;     // a panel's rim: its paths, kept by the place (made as it is drawn where none is given)
+    juce::Point<float> origin {};    // a panel's rim: the place's top left in its window (its top-level component), whose
+                                     // pixels the rim meets what the panel paints on at every scale; JUCE's Graphics doesn't
+                                     // tell where its origin lies in them
 };
 
+// A panel's rim is drawn round the whole pixels of its window that its area touches: what the panel holds fills each of
+// them, as JUCE clips a component to the whole pixels round it, so where a card's edge falls inside a pixel (at 125 % and
+// 150 %), its corners are filled from that pixel's outer edge and nothing of what it holds shows past them.
 void drawPlate (juce::Graphics&, Look, const Palette&, const PlateSpec&);
+
+// The least area on whole pixels of the window that holds an area, in the place's own coordinates: the area at the window's
+// scale, from where the place lies in its window (its origin), rounded out, and back.
+juce::Rectangle<float> getWholePixelsRound (juce::Rectangle<float> area, juce::Point<float> origin, float scale);
 
 // How far outside its area a plate of a kind draws (a look's shadow under a panel's card), in pixels: where it does, the place
 // repaints there as the plate moves. Classic: nothing.

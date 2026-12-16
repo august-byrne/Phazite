@@ -598,9 +598,11 @@ void PanelCards::paint (juce::Graphics& g)
 {
     // Each card's rim, a plate (ui/theme/Materials.h): its corners in the frame's colour, its edge in the border's; only the
     // cards where something under them repaints, from the paths kept for each, which the playhead's and the meters' repaints
-    // under it don't make again.
+    // under it don't make again. Each round the whole pixels of the window that its panels fill, from where this lies in its
+    // window (Materials.h).
     const auto& p = getPalette (*this);
     const auto look = getLook (*this);
+    const auto origin = getTopLevelComponent()->getLocalPoint (this, juce::Point<float>());
 
     for (int i = 0; i < cards.size(); ++i)
         if (const auto& card = cards.getReference (i); ! card.isEmpty() && g.clipRegionIntersects (card))
@@ -609,6 +611,7 @@ void PanelCards::paint (juce::Graphics& g)
                          .area = card.toFloat(),
                          .fill = p.surface,
                          .radius = cardCornerRadius,
-                         .paths = &paths[(size_t) i] });
+                         .paths = &paths[(size_t) i],
+                         .origin = origin });
 }
 } // namespace phazite::ui

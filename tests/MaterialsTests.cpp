@@ -10,6 +10,7 @@
 #include "ui/input/CommandBridge.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/playlist/TrackHeights.h"
+#include "ui/shell/PanelLayout.h"
 #include "ui/shell/StatusBar.h"
 #include "ui/shell/StatusItem.h"
 #include "ui/theme/ButtonRole.h"
@@ -1186,6 +1187,72 @@ TEST_CASE ("A Porcelain knob's body lands on the same pixels of its window at 12
 
     CHECK (drawn > 0);
     CHECK (differ == 0);
+}
+
+TEST_CASE ("A panel's rim covers its corners to the edges of the window's pixels its panel fills, at 125 % as at 100 %, wherever the "
+           "card starts in them")
+{
+    // Where a card's edge falls inside a pixel of the window (at 125 %, a component a pixel along it), JUCE clips the panel
+    // under it to the whole pixels round it, which it fills. The rim's corners are filled from those pixels' outer edges, found
+    // from where the cards' overlay lies in its window: otherwise a line of what the panel holds showed along each side of a
+    // rounded corner, where its straight edges would be (the owner's report, 2026-12-16). JUCE workaround W75
+    // (docs/juce-workarounds.md).
+    CHECK (getWholePixelsRound ({ 2.0f, 2.0f, 40.0f, 40.0f }, {}, 1.0f) == juce::Rectangle<float> (2.0f, 2.0f, 40.0f, 40.0f));
+    CHECK (getWholePixelsRound ({ 2.0f, 2.0f, 40.0f, 40.0f }, { 1.0f, 1.0f }, 2.0f) == juce::Rectangle<float> (2.0f, 2.0f, 40.0f, 40.0f));
+    CHECK (getWholePixelsRound ({ 0.0f, 0.0f, 10.0f, 10.0f }, {}, 1.1f).getRight() == doctest::Approx (10.0f));
+    const auto rounded = getWholePixelsRound ({ 2.0f, 2.0f, 40.0f, 40.0f }, { 1.0f, 1.0f }, 1.25f); // 3.75 to 53.75 of the window's
+    CHECK (rounded.getX() == doctest::Approx (3.0f / 1.25f - 1.0f));
+    CHECK (rounded.getRight() == doctest::Approx (54.0f / 1.25f - 1.0f));
+
+    struct Ground final : juce::Component
+    {
+        void paint (juce::Graphics& g) override { g.fillAll (getFrameColour (getLook (*this), getPalette (*this))); }
+    };
+
+    struct Filled final : juce::Component
+    {
+        Filled() { setOpaque (true); }
+        void paint (juce::Graphics& g) override { g.fillAll (juce::Colours::red); }
+    };
+
+    for (const auto theme : stateThemes)
+        for (const auto scale : { 1.0f, 1.25f })
+        {
+            CAPTURE (getThemeName (theme));
+            CAPTURE (scale);
+            LookAndFeel lookAndFeel;
+            lookAndFeel.setTheme (theme);
+            Ground window;
+            juce::Component holder; // the panel and the cards' overlay over it, a pixel along the window
+            Filled panel;
+            PanelCards cards;
+            window.setLookAndFeel (&lookAndFeel);
+            window.setBounds (0, 0, 64, 64);
+            window.addAndMakeVisible (holder);
+            holder.setBounds (1, 1, 60, 60);
+            holder.addAndMakeVisible (panel);
+            holder.addAndMakeVisible (cards);
+            const auto card = juce::Rectangle<int> (2, 2, 40, 40);
+            panel.setBounds (card);
+            cards.setBounds (holder.getLocalBounds());
+            cards.setCards ({ card });
+
+            // Each corner's outermost pixel of the window, which the panel fills under the rim and its corner covers whole: the
+            // frame's colour, nothing of the panel's.
+            const auto image = window.createComponentSnapshot (window.getLocalBounds(), true, scale);
+            const auto first = (int) std::floor (3.0f * scale), last = (int) std::ceil (43.0f * scale) - 1;
+            const auto frame = image.getPixelAt (1, 1);
+
+            for (const auto corner :
+                 { juce::Point (first, first), juce::Point (last, first), juce::Point (first, last), juce::Point (last, last) })
+            {
+                CAPTURE (corner.x);
+                CAPTURE (corner.y);
+                CHECK (image.getPixelAt (corner.x, corner.y) == frame);
+            }
+
+            window.setLookAndFeel (nullptr);
+        }
 }
 
 TEST_CASE ("A Porcelain light panel's shadow lies round all four sides at every scale, never inside the plate, and is made once a scale")
