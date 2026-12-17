@@ -8,6 +8,37 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The UI round of 2026-12-16 and 17
+
+The owner's notes after the three looks, and a design audit's shortlist. Whether a person has tried each is in the
+hand checks UR1 to UR30.
+
+- **S5.12 The audio clip editor zooms and scrolls** (2026-12-17): Ctrl and the wheel zoom about the pointer from the
+  whole file down to single samples, the wheel and the overview scroll, Follow follows the playhead, and the view stays
+  where it was put across edits; with Snap on, drags snap to the clip's edges, warp markers and hits, and a warp
+  marker's drag says where it is and how the audio either side is stretched. Zoomed in closer than its levels, a
+  waveform shows the file's samples, read in the background, in the playlist too (known bug 224). Every editor's ruler
+  says where it is at every zoom (beats, then sixteenths, and the bar under its left edge kept there), and zooming
+  about the pointer no longer drifts over many notches.
+- **Rounded corners at 125 %:** a panel's rounded corners meet what it holds on whole pixels, with no line of its
+  straight edge past them, in a window whose size isn't a multiple of 1.25 too; the light Porcelain panels' shadow
+  shows in their corners.
+- **The wheel stays with what it began moving:** scrolling the mixer, the Devices view or a list past a knob, a fader,
+  a number field, a graph's handle or the drum pads no longer turns them and stops the scroll; a turn begun on a
+  control still turns it.
+- **The piano roll's lanes** (velocity and controllers) are on the note grid's ground, with the clips' shading and the
+  bar lines, instead of the panel's colour.
+- **Porcelain's last Classic parts:** its own settings card, title bar panel switches, settings icon, fader groove,
+  tick boxes and radios; its dark buttons lose the hard dark band at their foot; Slate cuts the device editors' own
+  shapes squarer.
+- **The arm and track switches as one family:** one size, a ring while off and a solid disc while lit, with no black or
+  white edge.
+- **Contrast:** the Add track row's keyboard focus, high contrast's switches that are on (solid yellow with black ink)
+  and Classic light's focused filter chip all read at 3:1.
+- **A track's colour is one mark:** neutral headers with a slim capsule of the track's colour, folder rails as
+  capsules, the selected track a soft wash of its colour with no outline, the lower panel's tab row naming its track
+  instead of the Devices view's colour bar, and capsules in the mixer and the inspector.
+
 ## Three looks, the fifth step: the gallery by look and a gate on frame times (2026-12-13)
 
 The last step of the three looks. Whether a person has seen the gallery by look is in the hand check TH22.

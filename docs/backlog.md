@@ -193,7 +193,6 @@ and nothing is listed in both.
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
 | Automation points selected across lanes: a selection of points is of one parameter's curve (`getSelectedPoints()`), so the points of two lanes can't be moved, copied or deleted together (a lane's drags scroll the view at its edges already) | `src/model/automation/Automation.cpp` | M | — | ui-timeline-editors 11 |
-| The audio clip editor zooms and scrolls | `src/ui/audioclip/AudioClipEditor.cpp` | L | 5 | roadmap step S5.12, ui-timeline-editors 4 |
 | The piano roll's lane, after the controller lanes: several lanes shown at once; values selected, copied and moved, and moved with their notes; a ramp or a curve kept as one shape that stays editable; a note's pressure drawn; then note chance and grooves | `src/ui/pianoroll/PianoRollControlLane.cpp` | L | 7 | roadmap step S5.3, product-gaps 9, model-arrangement 11 |
 | Snapping to clips' edges and markers as well as the grid; trim and slice on several items at once | `src/ui/timeline/TimelineEditor.cpp` | M | 5 | ui-timeline-editors 10 |
 | A wheel notch and a mouse move over the playlist look through every clip of the song (`layOutClips()`, `getClipAt()`: three quarters of a notch's cost in a song of 2,400 clips): the clips in view found by row | `src/ui/playlist/Playlist.cpp` | M | — | performance page, 2026-11-16 |
@@ -241,7 +240,6 @@ and nothing is listed in both.
 
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
-| No change by a wheel that only scrolls past a knob or a fader: only a number field asks for the focus first (a burst of the wheel is one undo step already) | `src/ui/components/Controls.cpp` | (S) | 5 | ui-core-mixer-app 2 |
 | Typed values take a decimal comma, and a bare number's unit shows | `src/ui/components/ValueText.cpp` | (S) | 5 | ui-core-mixer-app 9 |
 | Several strips at once: linked faders, strips selected together and reordered; strip widths, a taller fader, RMS meters and a clip light that holds | `src/ui/mixer/ChannelStrip.cpp` | L | 5 | ui-core-mixer-app 1 |
 | Right-click menus, and the rows' actions in the browser and the Versions view, reached from the keyboard | `src/ui/components/Controls.cpp` | M | 5 | ui-core-mixer-app 7, ui-shell-browser 12 |
@@ -266,9 +264,6 @@ and nothing is listed in both.
 | A session with Narrator, and what it finds fixed | `docs/hand-checks.md` | M | 3 | plan |
 | Clips, notes, automation points and graphs' handles in a form a screen reader finds | `src/ui/playlist/ClipComponent.cpp` | L | 7 | tests-ui 5 |
 | The Project view (`ProjectView.cpp`, about line 967) and the Versions view (`VersionsView.cpp`, about line 1692) work out a text field's line height as its font's height times 1.2, a literal: take it from the text sizes' tokens (a line height token beside them), so that it follows the scale | `src/ui/project/ProjectView.cpp` | S | — | the three looks' second step (TH2b), 2026-12-12 |
-| High contrast's switches that are on differ from themselves off by about 1.4:1 at their edge (white off, yellow on, both bright on black) and 1.2:1 in their 12 % wash, under the 3:1 Classic, Porcelain and Slate keep (the test's switch with words reads 0 of 86 pixels, with an icon 0 of 50, a set filter chip 52 of 69): decide how high contrast shows on (filled yellow with black ink, as its chosen tool is, would pass), then empty its shortfall list in `tests/MaterialsTests.cpp`; and Classic light's set filter chip with the keyboard focus differs from itself without it on 65 of the 67 pixels the test asks, as its focus colour is its edge's and a pill's ends draw the inset edge faintly (a wider inner line while focused would pass) | `resources/design/high-contrast.tokens.json` | S | — | the three looks' third step (TH3), 2026-12-13 |
-| The playlist's Add track row with the keyboard's focus differs from itself without it on 156 of 162 pixels in Classic dark, 160 of 162 in Classic light and 128 of 158 in Porcelain light, under the 3:1 every other focus keeps: its outline takes the place where the slot's dashes sit at rest, against whose grey the focus colour is under 3:1. A wider focus line for slots, or dashes kept inside the edge at rest, would pass; then empty its shortfall list in `tests/MaterialsTests.cpp` | `src/ui/theme/Materials.cpp` | S | — | the three looks' fifth step, 2026-12-13 |
-| Porcelain and Slate still draw some parts the Classic way: the settings' modal card, the title bar's panel switches, the activity bar's settings icon (Classic's hover box), the fader's track, tick boxes and radios, and about 48 rounded shapes in the device editors' own painting, which aren't cut square in Slate: give each a material, or say why it stays Classic's | `src/ui/theme/Materials.h` | M | — | the three looks' fourth step (TH4), 2026-12-13 |
 | What makes Porcelain's and Slate's whole window 14 to 32 % dearer than Classic's (the frame benchmark by look, 2026-12-13): Direct2D builds each filled path again at every fill, and the looks' keys, tiles, fields and thumbs are paths (19 to 27 samples a frame against Classic's 3), their knobs stroke more arcs, and Porcelain light's panel shadows take about 0.9 ms a frame. Keep a key's fill as a picture on whole device pixels, as the knobs' bodies are, or draw a plain rounded key as Direct2D's own rounded rectangle; measure each with the benchmark, and keep every pixel (`MaterialsTests`) | `src/ui/theme/Materials.cpp` | M | — | the gate on frame times by look, 2026-12-13 |
 
 ## App and services
@@ -331,7 +326,6 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
-| No performance gate or frame test covers the audio clip editor (the playlist and the piano roll have both): a gate for what a paint, a mouse move and an edit there build, and its view in `tests/ScrollingFrameTests.cpp`'s song | `tests/PerformanceGateTests.cpp`, `tests/ScrollingFrameTests.cpp` | M | — | A4's strings table, 2026-12-08 |
 | The `user-text` rule doesn't count prefixed literals (`L"..."`, `u8"..."`), single lower-case words or lower-case hyphenated words: those are moved by reading, and a new one isn't caught | `tools/check-architecture.sh` | S | — | A4's strings table, 2026-12-08 |
 | The eight analyzer checks turned off in `.clang-tidy`, and Clang's own warnings, triaged and then made errors; after them macOS and a measure of coverage (`windows-asan` runs every night in CI) | `.clang-tidy` | M | — | build-ci-tools 3, tests-infrastructure 13 |
 | Each layer a library of its own, so that the build proves the layers and the architecture check doesn't only count them | `CMakeLists.txt` | L | 5 | build-ci-tools 7 |

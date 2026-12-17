@@ -693,6 +693,43 @@ that no step of theirs went missing where a control moves.
 | TH21 | In Slate, open the mixer of a song with many tracks and point at a + Effect and a + Send; then open an empty song; turn knobs of every size | The add slots are quiet at rest, as in Classic, and turn fern under the pointer; the empty song's + Track is still easy to find; knobs look sharp, each pointer in its arc's colour | |
 | TH22 | Open the gallery (PhaziteGallery); choose each of the seven themes; look at the Controls page and the Window pieces page, at 100 % and 200 %; then in Phazite, in each look, press Tab until a track's arm, its mute and solo, the Add track row under the last track and the status bar's Low Latency (once off, once on) have the keyboard focus; then click in the lanes, and click the Add track row and a lamp | Every key, lamp, slot, chip, display and plate is drawn as the window draws it in that look (each button by its intent), none overlapping or cut; a focused lamp shows the focus outline round its holder, its light untouched, the focused Add track row the outline on its edge with its dashes inside it, and Low Latency the outline as a key has (on, its lit pill inside it), as in the gallery's Focused column and status row; a click gives neither the Add track row nor a lamp the outline | |
 
+## The UI round of 2026-12-16 and 17
+
+The owner's notes after the three looks and a design audit's shortlist ([changelog](changelog.md)).
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| UR1 | At Interface Size 125 %, in Porcelain dark and light, resize the window a few times; look at the panels' rounded corners | No line of a panel's straight edge shows past its curve at any size; in light, the panel's shadow runs on round its corners | |
+| UR2 | Open a song with many tracks in the mixer; roll the wheel over the strips without moving the mouse | The mixer keeps scrolling past pans, sends and faders, none of them changes and there is nothing to undo; rest half a second or move the mouse, then roll over a pan: it turns, one undo step | |
+| UR3 | Roll the wheel on a knob in the mixer until it reaches its end | The mixer doesn't start scrolling | |
+| UR4 | Scroll the Devices view and a device window with the wheel past an EQ's dots, the Filter's graph, the drum pads and the Multiband's monitor speed; double-click the monitor speed | Nothing changes as they pass and the view keeps scrolling; the double-click puts the speed back | |
+| UR5 | In Settings and in the inspector, give a number field the keyboard focus, then scroll the list past it | Its value stays | |
+| UR6 | In the piano roll, in each look and mode, look at the velocity lane and a controller lane; change the grid's step | Both lanes look like the grid above (its row colour, the clip's tint, the bar and beat lines), not like the panel; their lines follow the step at once | |
+| UR7 | Select a long audio clip; Ctrl+wheel over a drum hit many times, then out | It zooms about the pointer with the hit staying under it, until single samples show as a line with dots; zooming out stops at the whole file | |
+| UR8 | In the audio clip editor, roll the wheel up, down and sideways; drag the overview's lighter part and its ends | It scrolls along time and stops at the file's ends; the overview shows the file, the clip's part and its markers | |
+| UR9 | Zoom in, change the gain, Undo, resize the lower panel; then select another audio clip; then View > Zoom to Fit | The view stays put through the first three; another clip opens whole; Zoom to Fit shows the whole file | |
+| UR10 | With Snap on, drag a clip edge, a fade, a warp marker near a hit or the clip's end, and the audio so that a hit nears the clip's start; then the same holding Alt | Each jumps onto the hit or edge with a thin accent line while it holds; with Alt they go where the mouse puts them | |
+| UR11 | Turn on Follow in the audio clip editor's tab row and play, with Scroll Continuously on and then off | The view follows the playhead within the file | |
+| UR12 | In the playlist, zoom in as far as it goes on an audio clip and scroll along it | After a moment the waveform shows the samples' shape, not flat steps; scrolling never stutters while it reads | |
+| UR13 | In the playlist, the piano roll and the audio clip editor, zoom from whole bars to the deepest; scroll so that a bar's start is just out of view; add a 7/8 bar and look across it | Beats are labelled (5.2), then sixteenths (5.2.3); the bar under the ruler's left edge keeps its number there until the next bar's number pushes it aside; labels never overlap, and a bar whose beats are too narrow has none | |
+| UR14 | Drag a warp marker; drag the audio inside a clip | The hint bar says where the marker is and the stretch either side (×1.50 before it, ×1.00 after it); the audio moves with the pointer, as the playlist's Slip does | |
+| UR15 | In Porcelain dark, look at the transport's and a device's buttons and the mixer's fader thumbs | No dark band under them; a faint light along a button's top edge | |
+| UR16 | Arm a track; look at its arm and play switches, then mute and solo it, in each look and mode | Arm and play are the same size; lit, a solid disc with no black or white edge (in light a thin rim of its own colour); muted a ring, soloed a ring outside the light | |
+| UR17 | In the mixer, look at a strip's arm, mute and solo and a device's power switch | They look like one family of round switches | |
+| UR18 | Press Tab until the Add track row under the last track has the focus, in each look | A focus outline two pixels wide, the dashes inside it | |
+| UR19 | In high contrast, turn on Snap, Loop and the metronome, and set a browser filter | Each is solid yellow with black text and icons | |
+| UR20 | In Porcelain dark and light, open Settings, at Interface Size 100 % and 125 % | The card has Porcelain's round corners, its header on the card over a hairline that reaches both sides, a soft shadow in light only; the corners are clean at 125 % | |
+| UR21 | Point at, press and Tab to the title bar's panel switches and the activity bar's settings icon, in Porcelain | A wash under the pointer and while pressed, and a focus outline when tabbed to | |
+| UR22 | In Porcelain, look at a fader's track, a tick box and a radio list (Settings), dark and light | The fader's track is a groove; tick boxes and radios read as small fields with one thin border | |
+| UR23 | In Slate, open the Drum Sampler, the EQ, the FM synth and a meter | Pads, graph wells, operator boxes and meters have squarer corners than in Classic | |
+| UR24 | Look at the playlist's track headers in each look and mode | Neutral headers, each with a slim capsule of its track's colour and gaps between them; in light a thin darker rim, so yellow, orange and sky blue read clearly | |
+| UR25 | Click a header; then select one of that track's effects in the Devices view and another track's header | The selected header shows a soft wash of its colour with no outline; the one whose devices show below keeps half the wash | |
+| UR26 | Put tracks in a folder, and show a track's automation lane | The folder's rail runs unbroken from its header to its last track (and lane); a track's capsule runs down its lanes with no rim across the joins | |
+| UR27 | Point at a header's left edge and click | The capsule lightens; the click opens the colour menu | |
+| UR28 | Look at the lower panel's tab row while it shows the Devices view; rename the track; select the master | A capsule and the track's name after the tabs, which follows the rename; the master shows “Master” with no capsule; the Devices view has no colour bar | |
+| UR29 | Open the piano roll on a track with no clip | Its corner says “No clip” | |
+| UR30 | Look at the mixer's strips and the inspector's title, selected and not, in each look | A short capsule over each strip's name and one beside the inspector's title, every one clearly visible | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

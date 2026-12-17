@@ -357,8 +357,6 @@ plays the earlier render at once.
 - Transforms stay editable until applied, so that a preview is never made permanent by selecting something else.
 - The audio clip editor opens on the whole file, so that the clip cannot be lost in it, and zooms and scrolls within
   the file alone; it has handles and no tools.
-  Zooming into it is planned (S5.12: a hit in a four-minute file can't be placed to the millisecond at the whole
-  file's width; the owner, 2026-12-05).
 - Normalize sets the clip's gain to -1 dB and writes no file, with no level to choose.
 - One stretch algorithm, rendered in the background before it plays, rather than several played live.
 - The piano roll's and the audio clip editor's settings are in the tab row, not in a column down their left, so that
@@ -392,7 +390,6 @@ plays the earlier render at once.
   clip: Planned. Warp commands that detect the tempo (Warp From Here, Set 1.1.1 Here, Warp as a loop of so many bars),
   with a sensitivity for the hits: Planned, after version 1.
 - A waveform zoom for the whole playlist: Planned.
-  (S5.12).
 
 ## In the code
 
