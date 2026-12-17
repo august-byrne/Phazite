@@ -28,7 +28,8 @@ namespace strip
     inline constexpr int sidechainStripeWidth = 3;      // a slot whose sidechain listens to a track: that track's colour
     inline constexpr int reductionMeterWidth = 4;       // a slot whose device turns the sound down: how far, before its switch
     inline constexpr float reductionMeterRange = 24.0f; // in decibels, as the compressor's editor shows it
-    inline constexpr int panKnobSize = 44, meterWidth = 10, headerHeight = 46, colourBarHeight = 4, outputHeight = 18;
+    inline constexpr int panKnobSize = 44, meterWidth = 10, headerHeight = 46, outputHeight = 18;
+    inline constexpr int markRoom = 4; // over a strip's name, below its margin: what its track's mark takes besides the margin
     inline constexpr int minSlotsHeight = headingHeight + buttonHeight;
 
     // A strip's fader and meter: as tall in every strip, however many devices and sends it shows above them, which scroll

@@ -168,13 +168,20 @@ shows them one under another in the track's row:
 
 ## Tracks
 
-A track's header shows its colour strip, its name, its arm switch, its one switch for mute and solo
+A track's header shows its colour mark, its name, its arm switch, its one switch for mute and solo
 ([mixer.md](mixer.md#mute-and-solo)), and down its right edge how loud it plays now. It has no volume or pan: the
-mixer and the inspector have them. The header is tinted with the track's colour, more while it is selected; a selected
-track's header is outlined 2 px in its text's colour, and the track whose devices the lower panel shows, when it isn't
-selected, 1 px, so that whose devices show below tells at a glance in every colour. The arm switch is the record sign
-while off, a ring with a dot inside, and a red dot while armed, so that it isn't the hollow ring of a muted track's
-light beside it.
+mixer and the inspector have them. The header is on the panel's own surface, as a folder's and a return's are, and its
+colour is one mark (the owner, 2026-12-17: eight blocks of colour down the playlist were the loudest thing in the
+window, louder than the clips; most DAWs keep the header neutral and show the colour as a bar or a mark): a capsule 5
+px wide down its left, 3 px in from its top and its foot, so that two tracks' marks never touch, with its ends round
+in Porcelain, cut in Slate and square with a small corner in Classic. Its fill is the track's own colour, as its clips
+are; in the light mode every mark has a 1 px edge inside it in its hue deepened, as a lit light's, so that the paler
+hues (yellow, orange, sky blue) read 3:1 on the near-white surface; in the dark mode only a mark short of 3:1 alone (a
+blue on a strip washed in the accent) has one, paler. A selected track's header takes a soft wash of its own colour,
+inset from the column's edges with the look's corners; the track whose devices the lower panel shows, when it isn't
+selected, half that wash. Neither is outlined: an outline means the keyboard's focus. The name and every mark on the
+header read against what is under them, the surface or the wash. The arm switch is the record sign while off, a ring
+with a dot inside, and a red dot while armed, so that it isn't the hollow ring of a muted track's light beside it.
 
 | Gesture or command | Does |
 | --- | --- |
@@ -182,7 +189,7 @@ light beside it.
 | The row after the last track; double-click under the last track | Adds a track at the end; right-click the row for a folder |
 | Click a header | Selects the track, and shows its devices in the lower panel where that panel shows ([window.md](window.md)); Ctrl and Shift add, and show nothing else |
 | Drag a header, from anywhere on it | Moves the selected tracks together |
-| Click the colour strip | Opens the colour menu |
+| Click the colour mark | Opens the colour menu |
 | Rename (F2 or Ctrl+R) | Renames the track |
 | Double-click a header; Collapse Track (U); drag the bottom edge up past the smallest height | Collapses the track to a thin row with its name, or opens it again |
 | Collapse All (the button beside Track, two chevrons folding onto a line; Alt+U) | Makes every track, folder and automation lane a thin row; when all are, opens them all |
@@ -204,11 +211,12 @@ Rules:
   cannot go into itself. Dragged past the playlist's left edge, a track goes into the browser as a preset.
 - **A collapsed folder** hides its tracks instead of becoming thin.
 - **Height:** a track starts 48 pixels tall and a folder 40; a collapsed row is 24.
-- **The level strip** is 4 pixels wide down the header's right edge, in the track's colour: the louder channel's peak
+- **The level strip** is 4 pixels wide down the header's right edge, as tall as the colour mark, its ends in the look's
+  corners as the mark's, in the track's colour: the louder channel's peak
   after the fader and mute, from -48 to 0 dB, as a height in a brighter shade over a faint one. It rises at once and
   falls without holding a peak; a peak over 0 dB lights its top in the danger colour for two seconds. It takes no
   clicks. A plain folder and the master's row show none. In silence nothing repaints.
-- **Targets:** the colour strip takes clicks 16 pixels into the header and lightens under the pointer; the mute and
+- **Targets:** the colour mark takes clicks 16 pixels into the header and lightens under the pointer; the mute and
   solo switch takes clicks 24 pixels square where its row has room.
 
 ### Folders, buses and returns
@@ -216,9 +224,11 @@ Rules:
 - A folder's row holds no clips. It shows what its tracks play: each of their clips as a bar in its track's colour, on
   a thin lane for each track that holds clips, faint where muted, so that a collapsed folder still shows its part of
   the song.
-- A folder icon before its name marks it, open while its tracks show. Its tracks are indented, and the folder's colour
-  runs down their left as a rail; a folder in a folder adds a rail of its own.
-- A track's own colour runs on down its automation lanes' headers.
+- A folder icon before its name marks it, open while its tracks show. Its tracks are indented, and the folder's mark
+  runs on from its header down their left as a rail, one capsule to the foot of its last track, with no tinted column
+  behind it; a folder in a folder adds a rail of its own.
+- A track's own mark runs on down its automation lanes' headers as one capsule, to the foot of its last lane. The lanes'
+  headers are on the panel's surface too.
 - A channel that plays into a track by its Out ([mixer.md](mixer.md#into-a-track)) stays where it is: its row is under
   its folder, wherever its sound goes, and it dims as a muted track does while the track it plays into is muted, as a
   bus's track does with its bus.

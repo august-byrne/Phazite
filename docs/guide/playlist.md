@@ -15,9 +15,10 @@ tempo lane while the song changes tempo, the chord lane while the song has chord
 
 ## Tracks
 
-A track's header shows its colour, its name, its arm switch, its one switch for mute and solo, and down its right edge
-a strip that shows how loud it plays now. Volume and pan are in the [mixer](mixer.md) and the inspector. A selected
-track's header has a thick outline; the track whose devices show in the lower panel has a thin one.
+A track's header shows its colour as a mark down its left, its name, its arm switch, its one switch for mute and solo,
+and down its right edge a strip that shows how loud it plays now. Volume and pan are in the [mixer](mixer.md) and the
+inspector. A selected track's header is washed in its colour; the track whose devices show in the lower panel, half as
+much. A folder's mark runs down the left of its tracks, and a track's down its automation lanes.
 
 | To | Do |
 |---|---|
@@ -26,7 +27,7 @@ track's header has a thick outline; the track whose devices show in the lower pa
 | Select tracks | Click a header; **Ctrl** and **Shift** add to the selection. **Up** and **Down** select the track above or below |
 | Move tracks | Drag a header, from anywhere on it. A line shows where the tracks go; on a folder, its middle puts them into it |
 | Rename | **F2** or **Ctrl+R** |
-| Change the colour | Click the colour strip at the header's left |
+| Change the colour | Click the colour mark at the header's left |
 | Collapse to a thin row | Double-click the header, or **U**. A collapsed folder hides its tracks |
 | Collapse everything | The **Collapse all** button beside **Track**, or **Alt+U**; again to open them all |
 | Change the height | Drag the header's bottom edge, or **Alt+=** and **Alt+-** |

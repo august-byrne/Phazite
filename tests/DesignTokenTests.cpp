@@ -4,6 +4,7 @@
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 #include <array>
@@ -147,19 +148,20 @@ TEST_CASE ("Every theme meets WCAG 2.2's contrast for text and controls")
 
 TEST_CASE ("Track names and handles stay readable on their headers, in every theme and track color")
 {
+    // On the surface, a selected header's wash and a shown-below one's, in the header's ink (TrackHeader::updateColours()).
     for (auto theme : everyTheme)
     {
         const auto p = getPalette (theme);
 
         for (const auto& trackColour : phazite::getTrackColours())
         {
-            for (auto tint : { TrackTint::header, TrackTint::shownHeader, TrackTint::selectedHeader })
+            for (const auto background :
+                 { p.surface, getTrackWash (trackColour.key, theme, TrackTint::shownWash), getTrackWash (trackColour.key, theme) })
             {
                 CAPTURE ((int) theme);
                 CAPTURE (trackColour.name);
-                CAPTURE (tint);
-                const auto background = p.surface.interpolatedWith (getTrackHue (trackColour.key, theme), tint);
-                CHECK (getContrastRatio (getInkFor (background), background) >= 4.5);
+                CAPTURE (background.toDisplayString (false));
+                CHECK (getContrastRatio (getInkFor (background, p.text), background) >= 4.5);
             }
         }
     }
@@ -184,26 +186,32 @@ TEST_CASE ("Classic draws each track colour in its exchange colour, and every th
     }
 }
 
-TEST_CASE ("The track colours stay apart on their headers, in every theme")
+TEST_CASE ("The track colours' marks stay apart on their headers, and a selected header's wash stands out, in every theme")
 {
-    // Each two at least 10 apart in CIELAB, which tells them at a glance: at 0.3 of the colour, sky blue and blue were 9 apart
-    // in the dark theme, 8 in the light one.
+    // Each two marks at least 10 apart in CIELAB, which tells them at a glance (a mark is its colour, opaque, on the surface);
+    // a selected header's wash at least 10 from the surface, in every colour, so that the selection is unmistakable, and one
+    // shown below, at half the wash, apart from both. The washes themselves needn't tell the colours apart, which their marks
+    // do: no wash soft enough not to be a block keeps two of the eight 10 apart (sky blue and blue were 9 apart at 0.3).
     const auto& colours = phazite::getTrackColours();
 
     for (auto theme : everyTheme)
     {
         const auto p = getPalette (theme);
+        CAPTURE ((int) theme);
 
         for (size_t i = 0; i < colours.size(); ++i)
         {
+            CAPTURE (colours[i].name);
+            const auto selected = getTrackWash (colours[i].key, theme);
+            const auto shown = getTrackWash (colours[i].key, theme, TrackTint::shownWash);
+            CHECK (getColourDistance (selected, p.surface) >= 10.0);
+            CHECK (getColourDistance (shown, p.surface) >= 4.5);
+            CHECK (getColourDistance (shown, selected) >= 4.5);
+
             for (auto j = i + 1; j < colours.size(); ++j)
             {
-                CAPTURE ((int) theme);
-                CAPTURE (colours[i].name);
                 CAPTURE (colours[j].name);
-                const auto distance =
-                    getColourDistance (p.surface.interpolatedWith (getTrackHue (colours[i].key, theme), TrackTint::header),
-                                       p.surface.interpolatedWith (getTrackHue (colours[j].key, theme), TrackTint::header));
+                const auto distance = getColourDistance (getTrackHue (colours[i].key, theme), getTrackHue (colours[j].key, theme));
                 CAPTURE (distance);
                 CHECK (distance >= 10.0);
             }

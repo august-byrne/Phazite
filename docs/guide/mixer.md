@@ -147,8 +147,9 @@ in LUFS, and the true peak. **Reset** starts the integrated loudness and the tru
 
 ## The Devices view
 
-The lower panel's **Devices** tab (**F6**) shows the selected track's devices. It doesn't name the track: the track is
-lit in the playlist and the mixer, also while you have one of its devices or clips selected instead.
+The lower panel's **Devices** tab (**F6**) shows the selected track's devices. The panel's tab row names the track after
+its tabs, with its colour; the track is lit in the playlist and the mixer too, also while you have one of its devices or
+clips selected instead.
 
 - **A column down the left** holds the track's whole chain. First its instrument, or **+ Instrument** (**Choose
   instrument** while the track's notes make no sound); a folder, a return and the master have none. Then the effects

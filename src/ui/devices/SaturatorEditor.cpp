@@ -503,7 +503,7 @@ public:
             g.fillRoundedRectangle (end, getShapeCorner (*this, cornerRadius));
 
             if (drag.isLit (high ? Saturator::bandHigh : Saturator::bandLow))
-                paintLitRing (g, p, end, cornerRadius);
+                paintLitRing (g, p, end, getShapeCorner (*this, cornerRadius));
         }
 
         const auto band = Saturator::getBand (values);

@@ -8,6 +8,7 @@
 #include "ui/input/PresetPick.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-mixer.h>
@@ -228,9 +229,9 @@ void ChannelStrip::show (Shown now)
     arm.update();
     layOutSlots();
 
-    // The color bar, when the track's color changes (it follows the track's place in the palette unless it has its own).
+    // The track's mark, when its color changes (it follows the track's place in the palette unless it has its own).
     if ((shown.channel.has_value() ? std::optional (shown.channel->colour) : std::nullopt) != shownColour)
-        repaint (getLocalBounds().removeFromTop (colourBarHeight));
+        repaint (getColourMarkArea().getSmallestIntegerContainer());
 }
 
 void ChannelStrip::showChannel()
@@ -378,15 +379,14 @@ void ChannelStrip::paint (juce::Graphics& g)
     const auto& p = getPalette (*this);
     auto area = getLocalBounds().reduced (2, 0);
     const auto wash = selected ? TrackTint::selectedStrip : shownBelow ? TrackTint::shownStrip : 0.0f;
-    g.setColour (p.surfaceRaised.interpolatedWith (p.accent, wash));
+    const auto body = p.surfaceRaised.interpolatedWith (p.accent, wash);
+    g.setColour (body);
     g.fillRoundedRectangle (area.toFloat(), cornerRadius);
 
-    // The track's color along the top, as in the playlist.
+    // The track's colour as its mark, across, centred over its name, as a header has it down its left in the playlist.
     if (shown.channel.has_value())
-    {
-        g.setColour (getTrackHue (shown.channel->colour, *this));
-        g.fillRect (area.removeFromTop (colourBarHeight));
-    }
+        drawTrackMark (g, getLook (*this), p,
+                       { .area = getColourMarkArea(), .colour = getTrackHue (shown.channel->colour, *this), .ground = body });
 
     // Selected, or related to the selected channel by a send or a bus: then fainter, so the routing shows. Thicker while a
     // device from the browser is dragged over it.
@@ -397,6 +397,14 @@ void ChannelStrip::paint (juce::Graphics& g)
     }
 }
 
+juce::Rectangle<float> ChannelStrip::getColourMarkArea() const
+{
+    // Its foot where the room over the name ends.
+    const auto foot = (float) (Space::xs + markRoom);
+    return juce::Rectangle<float> ((float) TrackStrip::length, (float) TrackStrip::width)
+        .withCentre ({ nameLabel.getBounds().toFloat().getCentreX(), foot - (float) TrackStrip::width / 2.0f });
+}
+
 void ChannelStrip::resized()
 {
     auto area = getLocalBounds().reduced (Space::xs + 2, Space::xs);
@@ -404,11 +412,11 @@ void ChannelStrip::resized()
     // Along the bottom, how much CPU the track's devices take.
     cpuBar.setBounds (area.removeFromBottom (CpuBar::height).reduced (Space::xs, 0));
     area.removeFromBottom (Space::xs);
-    area.removeFromTop (colourBarHeight);
+    area.removeFromTop (markRoom);
 
     // The name, with the track's switches at its right, as FL Studio's mixer has its mute switch at the top: the arm switch of
     // a track that records audio, and mute and solo.
-    auto header = area.removeFromTop (headerHeight - colourBarHeight);
+    auto header = area.removeFromTop (headerHeight - markRoom);
     auto nameRow = header.removeFromTop (controlHeight - 4);
     const auto placeSwitch = [&nameRow] (juce::Component& c)
     { c.setBounds (nameRow.removeFromRight (SwitchTint::size).withSizeKeepingCentre (SwitchTint::size, SwitchTint::size)); };

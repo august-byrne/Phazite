@@ -16,6 +16,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <PhaziteText/ui-playlist.h>
@@ -1253,9 +1254,16 @@ Playlist::AutomationLaneHeader::AutomationLaneHeader (Playlist& p, TrackID t, co
     addAndMakeVisible (nameLabel);
 }
 
+void Playlist::AutomationLaneHeader::setStripRuns (StripRuns newRuns)
+{
+    if (std::exchange (runs, newRuns) != newRuns)
+        repaint();
+}
+
 void Playlist::AutomationLaneHeader::update (const TrackRow& shown, const LaneRow& lane)
 {
     row = shown;
+    runs = lane.runs;
     collapsed = lane.collapsed;
     const auto target = getAutomationTarget (playlist.context, parameter);
     automated = target.has_value() && target->automated;
@@ -1281,19 +1289,18 @@ void Playlist::AutomationLaneHeader::updateColours()
     const auto& p = getPalette (*this);
     const auto mode = getAutomationMode (playlist.context, track);
     modeButton.setColour (juce::TextButton::textColourOffId, mode == AutomationMode::read ? p.textMuted : p.danger);
-    nameLabel.setColour (juce::Label::textColourId,
-                         getInkFor (p.surface.interpolatedWith (getTrackHue (row.colour, *this), LaneTint::header)));
+    nameLabel.setColour (juce::Label::textColourId, p.text);
 }
 
 void Playlist::AutomationLaneHeader::paint (juce::Graphics& g)
 {
+    // On the panel's surface, as its track's header, its line from the track's own column on, and the track's mark and its
+    // folders' rails running on down its left.
     const auto& p = getPalette (*this);
-    auto area = getLocalBounds().withTrimmedLeft (getTrackStripsWidth (row));
-    g.setColour (p.surface.interpolatedWith (getTrackHue (row.colour, *this), LaneTint::header));
-    g.fillRect (area);
-    paintTrackStrips (g, *this, row);
+    g.fillAll (p.surface);
     g.setColour (p.border);
-    g.fillRect (area.removeFromBottom (1));
+    g.fillRect (getLocalBounds().withTrimmedLeft (row.depth * TrackStrip::indent).removeFromBottom (1));
+    paintTrackStrips (g, *this, row, runs);
 }
 
 void Playlist::AutomationLaneHeader::resized()
@@ -1809,6 +1816,7 @@ void Playlist::layOutLanes (const ItemsInView& inView)
             layer.addAndMakeVisible (laneView);
 
         header.setBounds (0, row.top + lane->top, headerWidth, lane->height);
+        header.setStripRuns (lane->runs);
         laneView.setBounds (juce::Rectangle<int> (0, getRowTop (row) + lane->top, lanes->getWidth(), lane->height) - layer.getPosition());
     }
 }

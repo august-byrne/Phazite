@@ -30,6 +30,8 @@
 #include "ui/mixer/Inspector.h"
 #include "ui/mixer/StripParts.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/units.h>
@@ -146,6 +148,30 @@ TEST_CASE ("With nothing selected the inspector shows the song; a selected track
     REQUIRE (volume != nullptr);
     volume->setValue (0.2, juce::sendNotificationSync);
     CHECK (phazite::getVolume (screen.context, screen.track (1)).getValue() == doctest::Approx (0.2f).epsilon (0.01));
+}
+
+TEST_CASE ("The inspector shows a selected track's colour as its mark beside the title, as a track's header has it")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    Screen screen;
+    screen.window.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window.setLookAndFeel (nullptr); } };
+    phazite::setTrackColours (screen.context, { screen.track (0) }, phazite::TrackColourKey::vermilion);
+    screen.context.getSongSelection().selectOnly (screen.track (0));
+    phazite::test::dispatchPendingMessages();
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark })
+    {
+        CAPTURE (static_cast<int> (theme));
+        lookAndFeel.setTheme (theme);
+        screen.window.sendLookAndFeelChange();
+        const auto image = screen.inspector.createComponentSnapshot (screen.inspector.getLocalBounds(), true, 1.0f);
+        const auto middle = phazite::ui::SideBar::titleHeight / 2;
+        const auto markX = phazite::ui::TrackStrip::margin + phazite::ui::TrackStrip::width / 2;
+        CHECK (image.getPixelAt (markX, middle) == phazite::ui::getTrackHue (phazite::TrackColourKey::vermilion, theme));
+        CHECK (image.getPixelAt (markX, 1) == lookAndFeel.getPalette().surface);  // inset from the title row's top
+        CHECK (image.getPixelAt (1, middle) == lookAndFeel.getPalette().surface); // not at the panel's very edge
+    }
 }
 
 TEST_CASE ("The inspector says which track a track plays into, and what plays into the one selected")

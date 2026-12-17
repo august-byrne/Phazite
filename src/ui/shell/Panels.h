@@ -15,6 +15,7 @@
 
 #include "PanelLayout.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/TrackColours.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -110,6 +111,9 @@ public:
     TimelineEditor& getEditor() const noexcept;
     bool showsAudioClip() const noexcept { return showingAudio; }
 
+    // The track whose clip the editor shows (the piano roll's track, even without a clip; the audio clip's), if any.
+    std::optional<TrackID> getShownTrack() const;
+
     std::function<void()> onEditorChanged; // the other editor shows: its tab's name and tooltip follow
 
     void resized() override;
@@ -125,18 +129,48 @@ private:
 };
 
 //==============================================================================
-// One of the areas: a tab for each view it holds, one showing at a time.
-class ViewArea : public juce::TabbedComponent,
-                 public juce::DragAndDropTarget
+// The track whose content an area's shown tab shows (the clip editor's track, the Devices view's channel), named after the
+// tabs: its mark, down, as tall as the text, as a track's header has it (ui/theme/Materials.h: drawTrackMark()), and its
+// name in the muted text, cut short with "..." where the row is narrow; the master's name, with no mark, as the master has
+// no colour. So the lower panel says whose it is without a bar of colour down a view.
+class TrackTag : public juce::Component
 {
 public:
-    // The views, which any area can show.
+    struct Shown
+    {
+        juce::String name {};
+        std::optional<TrackColourKey> colour {}; // none for the master
+
+        bool operator== (const Shown&) const = default;
+    };
+
+    TrackTag();
+
+    void show (std::optional<Shown>); // nothing, while no track's content shows
+    const std::optional<Shown>& getShown() const noexcept { return shown; }
+    int getIdealWidth() const; // its mark and its whole name
+
+    void paint (juce::Graphics&) override;
+
+private:
+    std::optional<Shown> shown;
+};
+
+//==============================================================================
+// One of the areas: a tab for each view it holds, one showing at a time.
+class ViewArea : public juce::TabbedComponent,
+                 public juce::DragAndDropTarget,
+                 private juce::AsyncUpdater
+{
+public:
+    // The views, which any area can show, and the project they show.
     struct Views
     {
         juce::Component& playlist;
         juce::Component& mixer;
         ClipEditorView& clipEditor;
         DevicesView& devices;
+        ProjectContext& context;
     };
 
     ViewArea (ViewPlace, const Views&);
@@ -176,6 +210,15 @@ public:
     // The hairline between the tabs and the controls, as tall as the tab row less an inset at each end: empty while the shown
     // view has no controls.
     juce::Rectangle<int> getToolsDivider() const;
+
+    // After the tabs, before the controls, the track whose content the shown tab shows (TrackTag): the clip editor's or the
+    // Devices view's; nothing for the playlist and the mixer, which show the whole song, or while none shows. Read again a turn
+    // of the message loop after it may have changed (the selection, the song's tracks, clips and devices, another project),
+    // once the views have followed, and at once as the tab changes. Its name goes before the controls do where the row is
+    // narrow, cut short first.
+    void refreshTrackTagSoon() { triggerAsyncUpdate(); }
+    void refreshTrackTag();
+    TrackTag& getTrackTag() noexcept { return trackTag; } // for tests
 
     // Where a view dragged over it can go besides its tabs (the shell says, as the places change): beside it, while its row
     // has room; and into the other row, while that has no views. And how many of the row's panel buttons its tab bar leaves
@@ -244,6 +287,7 @@ private:
     std::optional<Drop> drop;
     std::optional<int> dropIndex;
     juce::Component::SafePointer<juce::Component> shownTools; // the shown view's controls, which another area may take with it
+    TrackTag trackTag;
 
     TimelineEditor* getEditor (View) const; // the editor a tab shows, if it shows one
     int getTabsLength() const;              // how wide the tabs are at their best, as the tab bar lays them out
@@ -259,6 +303,8 @@ private:
     Drop getDropAt (juce::Point<int>) const;
     int getDropIndexAt (juce::Point<int>) const;
     float getDropLineX (int index) const;
+    std::optional<TrackTag::Shown> findShownTrack() const;
+    void handleAsyncUpdate() override { refreshTrackTag(); }
     juce::TabBarButton* createTabButton (const juce::String& name, int index) override;
     void popupMenuClickOnTab (int index, const juce::String& name) override;
     void currentTabChanged (int, const juce::String&) override; // the tab's view moves into its holder

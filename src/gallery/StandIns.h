@@ -20,9 +20,9 @@
 
 namespace phazite::gallery
 {
-// What a control sits on in the window, where its look draws it by that: a track's header, tinted in its track's colour
-// (TrackHeader::getBackground(): a track neither selected nor shown below, in the bluish green, the track hue nearest
-// the playing light's, where a lamp's edge has the most to do); a mixer strip, in the raised surface
+// What a control sits on in the window, where its look draws it by that: a track's header, washed in its track's colour
+// (TrackHeader::getBackground(): a selected track's, the most a header is washed, in the bluish green, the track hue nearest
+// the playing light's, where a lit light has the most to do); a mixer strip, in the raised surface
 // (ChannelStrip::paint(): a strip not selected); or the time line's editor, in the surface, which the playlist's header
 // column shows (TimelineEditor::paintEditorBackground(): the column paints nothing of its own).
 enum class Ground

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A track's header in the playlist: a rail in the color of each folder it is in (paintTrackStrips()), its own color, a
-// folder's or a return's icon (a folder, open while its tracks show, as most DAWs mark their folders and groups, or the
+// A track's header in the playlist, on the panel's surface: a rail in the color of each folder it is in and its own color's
+// mark (paintTrackStrips()), a folder's or a return's icon (a folder, open while its tracks show, as most DAWs mark their folders and groups, or the
 // Return key's arrow), its name, its switch for mute and solo with a bar beside it of how loud it plays now (as FL Studio's
 // playlist shows that a track sounds), an arm switch for a track that records, an input or MIDI (with what it records under
 // its name while armed, in the danger colour while Record records onto it), and a snowflake while it is frozen (a click
@@ -14,6 +14,7 @@
 #include "ui/components/PeakBar.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/theme/Icons.h"
+#include "ui/theme/Materials.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -23,14 +24,26 @@ namespace phazite::ui
 {
 class TimelineGesture;
 
-// A header's left edge, as a track's and its automation lanes' show it: for each folder the track is in, a rail in the
-// folder's color, which runs on down the folder's tracks, beside the folder's tint; then the track's own color, which runs
-// on down its lanes (and a folder's down its tracks' rails). And how wide that is.
+// A header's left edge, as a track's and its automation lanes' show it: a column for each folder the track is in, outermost
+// first, down which the folder's mark runs as a rail from the folder's header to the foot of its last track; then the
+// track's own column, its mark (ui/theme/Materials.h: drawTrackMark()) from the top of its header to the foot of its last
+// lane. Each mark is drawn a part by each row it runs down, and which of a row's columns run on from the row above it and
+// into the row below (its first ones: a folder's tracks follow it) the playlist works out from the rows as they show
+// (StripRuns), so that the parts meet as one. And how wide that is, and where a row's own mark is.
+struct StripRuns
+{
+    int fromAbove = 0; // how many of its columns, the first ones, run on from the row above it
+    int intoBelow = 0; // and into the row below
+
+    bool operator== (const StripRuns&) const = default;
+};
+
 int getTrackStripsWidth (const TrackRow&);
-void paintTrackStrips (juce::Graphics&, const juce::Component&, const TrackRow&);
+void paintTrackStrips (juce::Graphics&, const juce::Component&, const TrackRow&, StripRuns);
+TrackMarkSpec getOwnTrackMark (const juce::Component&, const TrackRow&, StripRuns); // the row's own column's part, in its colour
 
 class TrackHeader : public juce::Component,
-                    public juce::TooltipClient // what its colour strip does, under the pointer
+                    public juce::TooltipClient // what its colour mark does, under the pointer
 {
 public:
     // What a header leaves to the playlist.
@@ -57,10 +70,13 @@ public:
 
     // Shows the track as it is now (getPlaylistRows() in model/arrangement/PlaylistModel.h): its name, color, mute and
     // solo, whether it is collapsed and the folders it is in (it is indented as far, beside their rails), whether it is
-    // selected, and whether the lower panel shows its devices (model/mixer/MixerModel.h: getShownChannel()), which lights one
-    // that isn't selected, less than a selected one.
+    // selected (a wash of its colour), and whether the lower panel shows its devices (model/mixer/MixerModel.h:
+    // getShownChannel()), which washes one that isn't selected, half as much.
     void update (const TrackRow&, bool isSelected, bool showsInLowerPanel = false);
     bool isLitAsShown() const noexcept { return shownBelow && ! selected; }
+
+    // Which of its marks run on from the row above it and into the row below (the playlist's rows as they show).
+    void setStripRuns (StripRuns);
 
     void startRenaming(); // shows the name in a text field
 
@@ -71,14 +87,13 @@ public:
     PeakBar& getPeakBar() noexcept { return peak; }
 
     void paint (juce::Graphics&) override;
-    void paintOverChildren (juce::Graphics&) override; // the outline of a selected track, or of the one shown below
     void resized() override;
     void lookAndFeelChanged() override { updateColours(); } // the theme's colors
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
 
-    // Over its colour strip, that a click there chooses another colour; elsewhere nothing, so that the hint bar says what the
+    // Over its colour mark, that a click there chooses another colour; elsewhere nothing, so that the hint bar says what the
     // header does (its description).
     juce::String getTooltip() override;
     bool isColourStripLit() const noexcept { return overColour; } // under the pointer (for tests)
@@ -111,8 +126,10 @@ private:
 
     bool isFolder() const noexcept { return row.kind == TrackType::folder; }
     bool isMaster() const noexcept { return row.kind == TrackType::master; }
-    juce::String getAccessibleName() const; // its name, and what it is if it isn't a track
-    juce::Colour getBackground() const;     // the surface, tinted with the track's color
+    juce::String getAccessibleName() const;     // its name, and what it is if it isn't a track
+    juce::Colour getBackground() const;         // the surface, or the wash of a selected header, or of one shown below, over it
+    juce::Rectangle<float> getWashArea() const; // where that wash is: inside the column, between its marks and its level strip
+    StripRuns runs;
     void updateColours();
     void updateKindIcon(); // a folder's, open or closed
     void updateFrozenButton();
@@ -123,9 +140,9 @@ private:
     std::unique_ptr<TimelineGesture> gesture;
     bool plainPress = false; // the press that began it had neither Ctrl nor Shift: let go without a drag, it picks the track
 
-    juce::Rectangle<int> getColourArea() const;    // the track's colour strip, as drawn
-    juce::Rectangle<int> getColourHitArea() const; // what takes a click for its menu: the strip and some of the header beside it
+    juce::Rectangle<int> getColourArea() const;    // the track's own column, its mark in it
+    juce::Rectangle<int> getColourHitArea() const; // what takes a click for its menu: the column and some of the header beside it
     bool isOnResizeEdge (juce::Point<int>) const;
-    bool overColour = false; // the pointer is over the colour strip's hit area
+    bool overColour = false; // the pointer is over the colour mark's hit area
 };
 } // namespace phazite::ui

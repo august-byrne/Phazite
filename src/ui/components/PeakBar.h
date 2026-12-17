@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A narrow bar along a track's header's right edge, as tall as its row, that shows how loud the track plays now, as FL
+// A narrow bar along a track's header's right edge, as tall as its row less a little at each end, its ends in the look's
+// corners as a track's mark's (ui/theme/Materials.h: drawTrackMark()), that shows how loud the track plays now, as FL
 // Studio's playlist shows that a track sounds (the owner, 2026-11-06: "the full lanes height, right on the edge (small
 // width), and is colored"): the peak of its louder channel after its fader and mute (what is heard), from -48 to 0 dB on a
 // decibel scale, as a length up from the bottom in the track's colour, over a trough of the colour, faint: the length tells

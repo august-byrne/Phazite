@@ -2,6 +2,7 @@
 #include "UiTestHelpers.h"
 #include "ui/devices/DeviceLayout.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/Materials.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -357,6 +358,27 @@ double getMarkContrast (juce::Component& root, juce::Component& mark)
             most = std::max (most, ui::getContrastRatio (picture.getPixelAt (x, y), background));
 
     return most;
+}
+
+LitLightReading readLitLight (juce::Component& root, juce::Component& lamp)
+{
+    constexpr float scale = 2.0f;
+    const auto picture = root.createComponentSnapshot (root.getLocalBounds(), true, scale);
+    const auto bounds = root.getLocalArea (&lamp, lamp.getLocalBounds()).toFloat();
+    const auto disc = ui::getLampLight (bounds) * scale;
+    const auto area = (bounds * scale).toNearestInt();
+    const auto background = picture.getPixelAt (area.getX() + 1, area.getCentreY());
+    const auto radius = disc.getWidth() / 2.0f;
+    LitLightReading reading;
+    reading.needed = juce::roundToInt (juce::MathConstants<float>::pi * disc.getWidth() / 2.0f);
+
+    for (int y = area.getY(); y < area.getBottom(); ++y)
+        for (int x = area.getX(); x < area.getRight(); ++x)
+            if (disc.getCentre().getDistanceFrom ({ (float) x + 0.5f, (float) y + 0.5f }) <= radius
+                && ui::getContrastRatio (picture.getPixelAt (x, y), background) >= 3.0)
+                ++reading.readable;
+
+    return reading;
 }
 
 void checkChildrenApart (juce::Component& parent)

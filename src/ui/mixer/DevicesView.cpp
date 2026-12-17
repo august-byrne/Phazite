@@ -23,7 +23,6 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
-#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-mixer.h>
 
@@ -1596,6 +1595,9 @@ void DevicesView::setChannel (std::optional<TrackID> newChannel)
     columnToTop = true;
     slotToReveal = {};
     refresh();
+
+    if (onChannelChanged != nullptr)
+        onChannelChanged();
 }
 
 void DevicesView::refresh()
@@ -1795,17 +1797,11 @@ void DevicesView::paint (juce::Graphics& g)
     const auto look = getLook (*this);
     drawPlate (g, look, p, { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = p.surface });
 
-    // The channel's color, along the column, as a track's header has it; and the line between the column and the rest.
-    if (channel.has_value() && channel->isValid())
-        if (const auto shown = phazite::getChannel (context, *channel))
-        {
-            g.setColour (getTrackHue (shown->colour, *this));
-            g.fillRect (0, 0, colourBarHeight, getHeight());
-        }
-
+    // The column, with the line between it and the rest. Whose devices these are, the lower panel's tab row names
+    // (ui/shell/Panels.h).
     drawPlate (g, look, p,
                { .kind = PlateKind::column,
-                 .area = juce::Rectangle<int> (colourBarHeight, 0, columnWidth - colourBarHeight, getHeight()).toFloat(),
+                 .area = juce::Rectangle<int> (0, 0, columnWidth, getHeight()).toFloat(),
                  .divider = { columnWidth - 1, 0, 1, getHeight() } });
 }
 
@@ -1824,7 +1820,6 @@ void DevicesView::resized()
     // The column: the channel's devices and modulators, scrolled only when they are more than it holds.
     auto area = getLocalBounds();
     auto side = area.removeFromLeft (columnWidth).reduced (Space::s);
-    side.removeFromLeft (colourBarHeight);
     columnView.setBounds (side);
     const auto scrolls = column->getPreferredHeight() > side.getHeight();
     column->setSize (side.getWidth() - (scrolls ? columnView.getScrollBarThickness() : 0), column->getPreferredHeight());
@@ -1863,7 +1858,6 @@ void DevicesView::songChanged (const SongChanges& changes)
         }
 
         describeChannel();
-        repaint(); // its colour, down the column's edge
     }
 
     if (changes.devices || changes.clips || changes.modulation)

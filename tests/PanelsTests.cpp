@@ -15,6 +15,7 @@
 #include "ui/playlist/TrackHeader.h"
 #include "ui/shell/Panels.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/TrackHue.h"
 
 #include <vector>
 
@@ -402,6 +403,71 @@ TEST_CASE ("A view area's tabs look like tabs and its tools like tools: a hairli
     upper.showTab (View::mixer);
     CHECK (upper.getShownTools() == nullptr);
     CHECK (upper.getToolsDivider().isEmpty());
+}
+
+TEST_CASE ("The lower panel's tab row names the track whose devices or clip it shows, after its tabs, with its mark; nothing "
+           "where no track's content shows")
+{
+    // The owner, 2026-12-17: where a bar of the colour down the Devices view's column was the only sign of whose devices
+    // showed, the tab row says it by name, as a header has it: the track's mark, then its name in the muted text.
+    phazite::test::AppScreen screen;
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto& selection = context.getSongSelection();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto track = phazite::getAllPlaylistTracks (context).back();
+    phazite::renameTrack (context, track, "Bass line");
+    phazite::setTrackColours (context, { track }, phazite::TrackColourKey::vermilion);
+    selection.selectOnly (track);
+    phazite::test::dispatchPendingMessages();
+    auto& upper = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::song)).getArea (0);
+    auto& lower = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0);
+
+    // The Devices tab: after the tabs, the track's name and colour, inside the row and clear of the corner's buttons.
+    lower.showTab (View::devices);
+    auto& tag = lower.getTrackTag();
+    REQUIRE (tag.getShown().has_value());
+    CHECK (tag.getShown()->name == juce::String ("Bass line"));
+    CHECK (tag.getShown()->colour == std::optional (phazite::TrackColourKey::vermilion));
+    CHECK (tag.isVisible());
+    CHECK (tag.getX() >= lower.getTabbedButtonBar().getRight() + phazite::ui::ToolRowTint::fromTabs);
+    CHECK (tag.getRight() <= lower.getWidth() - phazite::ui::Shell::getPanelCornerWidth (phazite::ui::Shell::panelCornerButtons));
+    CHECK (tag.getTitle().contains ("Bass line"));
+
+    // It paints its mark in the track's colour and its name.
+    const auto image = tag.createComponentSnapshot (tag.getLocalBounds(), true, 1.0f);
+    CHECK (image.getPixelAt (phazite::ui::TrackStrip::width / 2, tag.getHeight() / 2)
+           == phazite::ui::getTrackHue (phazite::TrackColourKey::vermilion, tag));
+
+    // Renamed: it follows, a turn later.
+    phazite::renameTrack (context, track, "Low end");
+    phazite::test::dispatchPendingMessages();
+    CHECK (tag.getShown()->name == juce::String ("Low end"));
+
+    // Another track selected: that one.
+    const auto first = phazite::getAllPlaylistTracks (context).front();
+    selection.selectOnly (first);
+    phazite::test::dispatchPendingMessages();
+    CHECK (tag.getShown()->name == phazite::getTrackRow (context, first)->name);
+
+    // The clip editor's tab names its track too, but never at the cost of a tool: where the row has no room for both, the
+    // name goes first.
+    lower.showTab (View::clipEditor);
+    REQUIRE (lower.getShownTab() == View::clipEditor);
+    CHECK (tag.getShown().has_value());
+    auto* tools = dynamic_cast<phazite::ui::ToolRow*> (lower.getShownTools());
+    REQUIRE (tools != nullptr);
+
+    if (tag.isVisible())
+        CHECK (tools->getIdealWidth() <= tools->getWidth());
+    else
+        CHECK (tools->getIdealWidth() > tools->getWidth() - phazite::ui::ToolRowTint::nameLeast - phazite::ui::ToolRowTint::fromTabs);
+
+    // The playlist shows the whole song: nothing.
+    REQUIRE (upper.getShownTab() == View::playlist);
+    CHECK_FALSE (upper.getTrackTag().getShown().has_value());
+    CHECK_FALSE (upper.getTrackTag().isVisible());
 }
 
 namespace

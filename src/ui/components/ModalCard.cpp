@@ -310,7 +310,7 @@ void ModalCard::paintCard (juce::Graphics& g, juce::Rectangle<int> card)
                { .kind = PlateKind::cardHeader,
                  .area = header.toFloat(),
                  .fill = p.surface,
-                 .divider = { header.getX(), header.getBottom(), header.getWidth(), 1 },
+                 .divider = { card.getX(), header.getBottom(), card.getWidth(), 1 },
                  .radius = inner });
 
     // The icon and the title, in the title bar's text colour.

@@ -168,8 +168,8 @@ struct Playlist::AutomationLaneView : public juce::Component,
 };
 
 //==============================================================================
-// An automation lane's header, under its track's header, with the track's color and its folders' rails running on down its
-// left edge (paintTrackStrips()): the parameter it shows (in a lane without automation, a button that shows another of the
+// An automation lane's header, under its track's header, on the panel's surface, with the track's mark and its folders' rails
+// running on down its left edge (paintTrackStrips()): the parameter it shows (in a lane without automation, a button that shows another of the
 // track's), and the track's write mode. A double-click collapses the lane to a thin row, or expands it, as a track's
 // header does; dragging its bottom edge resizes the lane, collapsing it as a track collapses; right-clicking shows its menu.
 struct Playlist::AutomationLaneHeader : public juce::Component
@@ -178,6 +178,7 @@ struct Playlist::AutomationLaneHeader : public juce::Component
 
     // The track's color, folders and write mode, the parameter's name, and whether the lane is collapsed.
     void update (const TrackRow&, const LaneRow&);
+    void setStripRuns (StripRuns);                          // which of its marks run on into the row below (and from above)
     void updateColours();                                   // the write mode's and the name's, in the theme's colours
     void lookAndFeelChanged() override { updateColours(); } // another theme
 
@@ -194,6 +195,7 @@ struct Playlist::AutomationLaneHeader : public juce::Component
     const TrackID track;
     const ParameterRef parameter;
     TrackRow row;
+    StripRuns runs;
     bool collapsed = false, automated = false;
     juce::Label nameLabel;                        // with automation: the parameter it sets
     juce::TextButton parameterButton, modeButton; // without: the parameter it shows, which a click changes

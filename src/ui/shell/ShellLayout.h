@@ -112,8 +112,9 @@ public:
     // The panel the keyboard focus moved into, which "Maximize the Panel in Use" maximizes.
     void focusMoved (juce::Component* focused);
 
-    // The tabs follow what is selected (Parts::viewApplies): AppShell calls it as the selection changes, and whatever shows a
-    // view asks first, as the selection's own message comes a turn later.
+    // The tabs follow what is selected (Parts::viewApplies), and the track each area names after them (ViewArea::TrackTag)
+    // a turn later: AppShell calls it as the selection changes, and whatever shows a view asks first, as the selection's own
+    // message comes a turn later.
     void updateTabsShown();
 
     // A plain click in a view on what another view shows in detail (a track's header: its devices; a clip: its editor) shows

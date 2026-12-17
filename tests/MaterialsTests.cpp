@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "UiTestHelpers.h"
+#include "model/arrangement/TrackColours.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/project/ProjectContext.h"
 #include "services/BrowserModel.h"
@@ -18,6 +19,7 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1374,6 +1376,79 @@ TEST_CASE ("A Porcelain tile in the dark mode has no dark band under it and a cr
     }
 }
 
+TEST_CASE ("A track's mark reads at least 3:1 on every surface it sits on, on its own pixels, in every theme and colour, at 100 % "
+           "and 125 %")
+{
+    // WCAG 2.2, 1.4.11: the mark that tells which track a header, a strip or a panel is about (drawTrackMark()). Painted down
+    // (a header's) and across (a strip's) on each ground it sits on: the surface (the playlist's header column, the inspector,
+    // the panels' tab row), a mixer strip's raised surface and that washed in the accent as it is shown below and selected.
+    // Of the pixels whose middles lie inside its outline, enough read 3:1 against the ground: half its outline's, as many as
+    // an edge a pixel wide round half of it, so that its fill (a dark mode's) or its edge (the light modes', where a pale hue
+    // alone reads under 2:1 on a near-white surface) carries it, not a soft pixel. And an end that runs on into the next row has
+    // no edge across it: the mark's parts meet as one.
+    for (const auto theme : everyTheme)
+    {
+        CAPTURE (getThemeName (theme));
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        const auto& p = lookAndFeel.getPalette();
+        const auto look = getLook (theme);
+        const juce::Colour grounds[] = { p.surface, p.surfaceRaised, p.surfaceRaised.interpolatedWith (p.accent, TrackTint::shownStrip),
+                                         p.surfaceRaised.interpolatedWith (p.accent, TrackTint::selectedStrip) };
+
+        for (const auto& colour : phazite::getTrackColours())
+        {
+            CAPTURE (std::string (colour.word));
+            const auto hue = getTrackHue (colour.key, theme);
+
+            for (const auto ground : grounds)
+            {
+                CAPTURE (ground.toDisplayString (false));
+
+                for (const auto scale : { 1.0f, 1.25f })
+                {
+                    CAPTURE (scale);
+
+                    for (const auto area : { juce::Rectangle<float> (3.0f, 3.0f, (float) TrackStrip::width, 40.0f),
+                                             juce::Rectangle<float> (8.0f, 3.0f, (float) TrackStrip::length, (float) TrackStrip::width) })
+                    {
+                        const TrackMarkSpec mark { .area = area, .colour = hue, .ground = ground };
+                        const auto width = (int) std::ceil (area.getRight() + 3.0f), height = (int) std::ceil (area.getBottom() + 3.0f);
+                        const auto image =
+                            paintOn (ground, juce::roundToInt ((float) width * scale), juce::roundToInt ((float) height * scale),
+                                     [&] (juce::Graphics& g)
+                                     {
+                                         g.addTransform (juce::AffineTransform::scale (scale));
+                                         drawTrackMark (g, look, p, mark);
+                                     });
+                        const auto outline = getTrackMarkOutline (look, mark);
+                        auto readable = 0;
+
+                        for (int y = 0; y < image.getHeight(); ++y)
+                            for (int x = 0; x < image.getWidth(); ++x)
+                                if (outline.contains (((float) x + 0.5f) / scale, ((float) y + 0.5f) / scale)
+                                    && getContrastRatio (image.getPixelAt (x, y), ground) >= 3.0)
+                                    ++readable;
+
+                        const auto needed = juce::roundToInt ((area.getWidth() + area.getHeight()) * scale);
+                        CAPTURE (readable);
+                        CAPTURE (needed);
+                        CHECK (readable >= needed);
+                    }
+                }
+
+                // Down, running on past its foot: its last row is its fill all across its middle, no edge there.
+                const TrackMarkSpec runsOn { .area = { 3.0f, 3.0f, (float) TrackStrip::width, 20.0f },
+                                             .colour = hue,
+                                             .ground = ground,
+                                             .runsOnAfter = true };
+                const auto image = paintOn (ground, 12, 23, [&] (juce::Graphics& g) { drawTrackMark (g, look, p, runsOn); });
+                CHECK (image.getPixelAt (5, 22) == hue);
+            }
+        }
+    }
+}
+
 TEST_CASE ("A track's arm and its mute and solo light are one size, out and lit, and a lit light has no edge in another colour")
 {
     // The owner (2026-12-16): the switch for mute and solo was smaller than the arm beside it, and lit on an edge of the
@@ -1388,7 +1463,7 @@ TEST_CASE ("A track's arm and its mute and solo light are one size, out and lit,
         LookAndFeel lookAndFeel;
         lookAndFeel.setTheme (theme);
         const auto& p = lookAndFeel.getPalette();
-        const auto header = p.surface.interpolatedWith (getTrackHue (phazite::TrackColourKey::yellow, theme), TrackTint::header);
+        const auto header = getTrackWash (phazite::TrackColourKey::yellow, theme); // a selected header's wash
 
         for (const auto size : { SwitchTint::trackHitSize, SwitchTint::size })
         {

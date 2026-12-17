@@ -13,6 +13,7 @@
 #include "UiTestHelpers.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/sampler/Sampler.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/Schema.h"
@@ -728,6 +729,55 @@ TEST_CASE (
     view.showDevice (phazite::getEffects (screen.context, {}).back().id);
     REQUIRE (view.getChannel() == std::optional (TrackID()));
     CHECK (findInstrumentButton() == nullptr);
+}
+
+TEST_CASE ("The Devices view draws no bar of its channel's colour, and its devices' lit switches read 3:1 on its column and "
+           "their editor's header, in every look, dark and light")
+{
+    // Whose devices these are, the lower panel's tab row names (ui/shell/Panels.h: TrackTag), where a bar of the colour ran
+    // down the column's left. Each switch that is on is a lit light, with no edge in the dark mode (SwitchTint::litEdge),
+    // measured on its own pixels (readLitLight()).
+    phazite::ui::LookAndFeel lookAndFeel;
+    Screen screen;
+    screen.window.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window.setLookAndFeel (nullptr); } };
+    phazite::setTrackColours (screen.context, { screen.track (0) }, phazite::TrackColourKey::vermilion);
+    screen.view.showDevice (screen.effects (0)[0]); // the EQ's editor beside the column, its parts' switches on
+    phazite::test::dispatchPendingMessages();
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+                              phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark, phazite::ui::ThemeName::slateLight,
+                              phazite::ui::ThemeName::highContrast })
+    {
+        CAPTURE (static_cast<int> (theme));
+        lookAndFeel.setTheme (theme);
+        screen.window.sendLookAndFeelChange();
+        const auto hue = phazite::ui::getTrackHue (phazite::TrackColourKey::vermilion, theme);
+        const auto image = screen.view.createComponentSnapshot (screen.view.getLocalBounds(), true, 1.0f);
+        auto inColour = 0;
+
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < phazite::ui::Space::s; ++x)
+                if (image.getPixelAt (x, y) == hue)
+                    ++inColour;
+
+        CHECK (inColour == 0);
+        auto lit = 0;
+
+        for (auto* power : phazite::test::findAll<phazite::ui::PowerSwitch> (screen.view))
+        {
+            if (power->isShowing() && power->getToggleState())
+            {
+                const auto reading = phazite::test::readLitLight (screen.view, *power);
+                CAPTURE (power->getTitle());
+                CAPTURE (reading.readable);
+                CHECK (reading.readable >= reading.needed);
+                ++lit;
+            }
+        }
+
+        CHECK (lit >= 3); // the column's effects, and the parts of the EQ's editor
+    }
 }
 
 TEST_CASE ("The Devices view follows the selection, and a click on a device's name in the mixer shows it there")
@@ -2016,29 +2066,26 @@ TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist
         return *phazite::test::findAll<phazite::ui::ChannelStrip> (mixer).getFirst();
     };
 
-    // How many rows at the top of a header its outline takes (TrackHeader::paintOverChildren()), in its ink, black or white,
-    // which its tint never is: a selected track's 2, the shown one's 1, another's none.
-    const auto outlineRows = [&header] (TrackID track)
+    // How strongly a header is washed in its track's colour, away from its marks (TrackHeader::getBackground()): a selected
+    // track's 2 (the whole wash), the shown one's 1 (half of it), another's none (the surface); -1 for anything else.
+    const auto washOf = [&header, &context] (TrackID track)
     {
         auto& shown = header (track);
         const auto image = shown.createComponentSnapshot (shown.getLocalBounds());
-        const auto x = shown.getWidth() / 2;
-        const auto ink = image.getPixelAt (x, 0);
-        auto rows = 0;
-
-        if (ink == juce::Colours::black || ink == juce::Colours::white)
-            while (rows < 4 && image.getPixelAt (x, rows) == ink)
-                ++rows;
-
-        return rows;
+        const auto pixel = image.getPixelAt (shown.getWidth() / 2, shown.getHeight() - 1 - phazite::ui::TrackStrip::inset - 2);
+        const auto key = phazite::getTrackRow (context, track)->colour;
+        return pixel == phazite::ui::getPalette (shown).surface                                     ? 0
+               : pixel == phazite::ui::getTrackWash (key, shown, phazite::ui::TrackTint::shownWash) ? 1
+               : pixel == phazite::ui::getTrackWash (key, shown)                                    ? 2
+                                                                                                    : -1;
     };
 
     // Selected, the track is lit as a selected one is, not as the one shown.
     CHECK (phazite::getShownChannel (context) == std::optional (first));
     CHECK_FALSE (header (first).isLitAsShown());
     CHECK_FALSE (strip (first).isLitAsShown());
-    CHECK (outlineRows (first) == 2);
-    CHECK (outlineRows (second) == 0);
+    CHECK (washOf (first) == 2);
+    CHECK (washOf (second) == 0);
 
     // Its effect selected, as a click on its name in the Devices view does: the track isn't selected any more, and stays lit.
     selection.selectOnly (effects[0].id);
@@ -2049,8 +2096,8 @@ TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist
     CHECK (strip (first).isLitAsShown());
     CHECK_FALSE (header (second).isLitAsShown());
     CHECK_FALSE (strip (second).isLitAsShown());
-    CHECK (outlineRows (first) == 1);
-    CHECK (outlineRows (second) == 0);
+    CHECK (washOf (first) == 1);
+    CHECK (washOf (second) == 0);
 
     // A clip of another track selected: that track's devices show, and it is the one lit.
     const auto clip = screen.addMidiClip (1, 0.0, 4.0);
@@ -2061,8 +2108,8 @@ TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist
     CHECK (strip (second).isLitAsShown());
     CHECK_FALSE (header (first).isLitAsShown());
     CHECK_FALSE (strip (first).isLitAsShown());
-    CHECK (outlineRows (second) == 1);
-    CHECK (outlineRows (first) == 0);
+    CHECK (washOf (second) == 1);
+    CHECK (washOf (first) == 0);
 
     // That track selected: lit as selected again.
     selection.selectOnly (second);

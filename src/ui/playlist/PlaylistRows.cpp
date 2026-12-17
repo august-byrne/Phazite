@@ -4,6 +4,11 @@
 #include "TrackHeights.h"
 #include "model/mixer/MixerModel.h"
 
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <vector>
+
 #include <PhaziteText/ui-playlist.h>
 
 namespace phazite::ui
@@ -92,6 +97,7 @@ void Playlist::layOutRows()
         top += row.getTotalHeight();
     }
 
+    layOutStripRuns();
     pinnedHeight = std::min (pinnedTop, lanes->getHeight() / 2); // the band leaves room for the rest
     contentHeight = scrollingTop;
 
@@ -224,6 +230,7 @@ void Playlist::layOutHeaders (const ItemsInView& inView)
             parent.addAndMakeVisible (header);
 
         header.setBounds (0, row.top, headerWidth, row.height);
+        header.setStripRuns (row.runs);
     }
 
     // What a screen reader hears of the headers' column: how many tracks there are, and how many have headers here.
@@ -242,6 +249,7 @@ bool Playlist::isShownBelow (const TrackRow& track) const
 void Playlist::showOnHeader (TrackHeader& header, const Row& row) const
 {
     header.update (row.track, selection.isSelected (row.track.id), isShownBelow (row.track));
+    header.setStripRuns (row.runs);
 
     // While the selected tracks are dragged by their headers, theirs are faint (fadeMovingHeaders()).
     if (headersFaded)
@@ -323,6 +331,65 @@ void Playlist::trackHeightChanged()
 
     refreshLanes(); // shown or hidden, taller or shorter; and lays out the rows
     updateHeaders();
+}
+
+void Playlist::layOutStripRuns()
+{
+    // The columns each row shows, outermost first: the folders it is in, then itself. A row is in the folders that the rows
+    // before it opened at its depths (getShownRows() gives them in their order, a folder before its tracks).
+    std::vector<std::vector<TrackID>> columns (rows.size());
+    std::vector<TrackID> open;
+
+    for (size_t i = 0; i < rows.size(); ++i)
+    {
+        const auto& track = rows[i].track;
+        open.resize ((size_t) std::max (0, track.depth));
+        columns[i] = open;
+        columns[i].push_back (track.id);
+        open.push_back (track.id);
+    }
+
+    // How many columns two rows shown one under the other share, from the first: those marks run on from one into the other.
+    const auto shared = [&columns] (size_t above, size_t below)
+    {
+        const auto& a = columns[above];
+        const auto& b = columns[below];
+        return (int) std::distance (a.begin(), std::mismatch (a.begin(), a.end(), b.begin(), b.end()).first);
+    };
+
+    // Rows follow each other in their band (the pinned one or the scrolling one), with the lanes shown under their tracks.
+    std::array<std::optional<size_t>, 2> lastInBand;
+    std::vector<int*> feet (rows.size()); // each row's foot: what of it runs on into the next row in its band
+
+    for (size_t i = 0; i < rows.size(); ++i)
+    {
+        auto& row = rows[i];
+        const auto all = row.track.depth + 1;
+        auto& last = lastInBand[row.track.pinned ? 1 : 0];
+        row.runs.fromAbove = last.has_value() ? std::min (row.track.depth, shared (*last, i)) : 0;
+        row.runs.intoBelow = 0;
+
+        // What runs on into it from the row above, from that row's foot (its last lane shown, or its header).
+        if (last.has_value())
+            *feet[*last] = row.runs.fromAbove;
+
+        // Its lanes shown: all of its marks run on into each from above, and from each into the next.
+        feet[i] = &row.runs.intoBelow;
+
+        for (auto& lane : row.lanes)
+        {
+            lane.runs = {};
+
+            if (lane.height <= 0)
+                continue;
+
+            *feet[i] = all;
+            lane.runs.fromAbove = all;
+            feet[i] = &lane.runs.intoBelow;
+        }
+
+        last = i;
+    }
 }
 
 void Playlist::updateHeaders()

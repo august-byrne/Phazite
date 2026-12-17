@@ -34,6 +34,7 @@
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
+#include "ui/theme/TrackHue.h"
 
 #include <algorithm>
 #include <functional>
@@ -1338,5 +1339,137 @@ TEST_CASE ("A mixer strip's marks while off, the arm's sign, a muted light's rin
 
         CHECK (offArms >= 3);
         CHECK (offSwitches >= 6);
+    }
+}
+
+TEST_CASE ("A mixer strip's lit lights, playing, soloed and armed, and a device's power switch on, read at least 3:1 at rest, "
+           "selected and shown below, in every look, dark and light")
+{
+    // As a track header's (tests/PlaylistTests.cpp): a disc in its colour, with no edge in the dark mode; in the light edged a
+    // pixel inside it in its own deeper hue (SwitchTint::litEdge), as the soloed yellow reads under 3:1 alone on a selected
+    // strip's accent wash. Measured on the light's own pixels (readLitLight()).
+    phazite::ui::LookAndFeel lookAndFeel;
+    MixerScreen screen;
+    auto& song = *screen.song;
+    const auto tracks = phazite::ensureTracks (song, 2);
+
+    for (const auto& type : phazite::getDeviceTypes (screen.context))
+        if (type.description.fileOrIdentifier == phazite::devices::Synth::typeID)
+            for (const auto track : tracks)
+                phazite::chooseInstrument (screen.context, track, type);
+
+    for (const auto track : tracks)
+        REQUIRE (phazite::test::addOwnDevice (song, track, phazite::devices::Equalizer::typeID).isValid());
+
+    phazite::setMidiArmed (screen.context, tracks[0], true);
+    screen.open();
+    screen.window->setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window->setLookAndFeel (nullptr); } };
+    screen.showAll();
+
+    const auto checkLit = [] (juce::Component& strip, juce::Component& light)
+    {
+        const auto reading = phazite::test::readLitLight (strip, light);
+        CAPTURE (light.getTitle());
+        CAPTURE (reading.readable);
+        CAPTURE (reading.needed);
+        CHECK (reading.readable >= reading.needed);
+    };
+
+    for (const auto soloed : { false, true })
+    {
+        if (soloed)
+            for (const auto track : tracks)
+                phazite::toggleSolo (screen.context, track);
+
+        phazite::test::dispatchPendingMessages();
+
+        for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+                                  phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark,
+                                  phazite::ui::ThemeName::slateLight, phazite::ui::ThemeName::highContrast })
+        {
+            CAPTURE (soloed);
+            CAPTURE (static_cast<int> (theme));
+            lookAndFeel.setTheme (theme);
+            screen.window->sendLookAndFeelChange();
+            auto armed = 0, powered = 0;
+
+            for (const auto& [isSelected, isShownBelow] : { std::pair (false, false), std::pair (true, false), std::pair (false, true) })
+            {
+                CAPTURE (isSelected);
+                CAPTURE (isShownBelow);
+
+                for (const auto track : tracks)
+                {
+                    auto& strip = screen.stripOf (track);
+                    strip.setSelected (isSelected);
+                    strip.setShownBelow (isShownBelow);
+
+                    const auto lights = phazite::test::findAll<phazite::ui::TrackSwitch> (strip);
+                    REQUIRE (lights.size() == 1);
+                    checkLit (strip, *lights.getFirst());
+
+                    for (auto* arm : phazite::test::findAll<phazite::ui::ArmButton> (strip))
+                    {
+                        if (arm->isVisible() && arm->getToggleState())
+                        {
+                            checkLit (strip, *arm);
+                            ++armed;
+                        }
+                    }
+
+                    for (auto* power : phazite::test::findAll<phazite::ui::PowerSwitch> (strip))
+                    {
+                        if (power->isShowing() && power->getToggleState())
+                        {
+                            checkLit (strip, *power);
+                            ++powered;
+                        }
+                    }
+                }
+            }
+
+            CHECK (armed >= 3);
+            CHECK (powered >= 6);
+        }
+    }
+}
+
+TEST_CASE ("A mixer strip shows its track's colour as a mark across, centred over its name, inset from its top")
+{
+    // The same mark a header has down its left in the playlist (ui/theme/Materials.h: drawTrackMark()), where a bar of the
+    // colour ran along the strip's whole top.
+    phazite::ui::LookAndFeel lookAndFeel;
+    MixerScreen screen;
+    const auto tracks = phazite::ensureTracks (*screen.song, 1);
+    phazite::setTrackColours (screen.context, tracks, phazite::TrackColourKey::vermilion);
+    screen.open();
+    screen.window->setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window->setLookAndFeel (nullptr); } };
+    screen.showAll();
+    phazite::test::dispatchPendingMessages();
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark })
+    {
+        CAPTURE (static_cast<int> (theme));
+        lookAndFeel.setTheme (theme);
+        screen.window->sendLookAndFeelChange();
+        auto& strip = screen.stripOf (tracks[0]);
+        const auto hue = phazite::ui::getTrackHue (phazite::TrackColourKey::vermilion, theme);
+        const auto image = strip.createComponentSnapshot (strip.getLocalBounds(), true, 1.0f);
+        juce::Label* name = nullptr;
+
+        for (auto* label : phazite::test::findAll<juce::Label> (strip))
+            if (label->getText() == phazite::getTrackRow (screen.context, tracks[0])->name)
+                name = label;
+
+        REQUIRE (name != nullptr);
+
+        // The mark's middle over the name's middle; the strip's top corners and the ends of the old bar no longer in the colour.
+        const auto markY = phazite::ui::TrackStrip::inset + phazite::ui::TrackStrip::width / 2;
+        CHECK (image.getPixelAt (name->getBounds().getCentreX(), markY) == hue);
+        CHECK (image.getPixelAt (name->getBounds().getCentreX(), 1) != hue);
+        CHECK (image.getPixelAt (4, markY) != hue);
+        CHECK (image.getPixelAt (strip.getWidth() - 5, markY) != hue);
     }
 }

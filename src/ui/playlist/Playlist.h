@@ -119,6 +119,7 @@ private:
         AutomationLane lane;
         int top = 0, height = 0; // from the top of its track's row; no height while its track is out of focus
         bool collapsed = false;  // a thin row: collapsed itself, or its track is
+        StripRuns runs {};       // its track's marks that run on into it and past it (layOutRows())
     };
 
     // A track shown in the playlist, with its lanes under it. Pinned tracks stay in a band at the top; the rest scroll
@@ -130,6 +131,7 @@ private:
                                  // track's own, where its clips are
         std::vector<LaneRow> lanes {};
         int lanesHeight = 0;
+        StripRuns runs {}; // its header's marks that run on from the row above it and past it (layOutRows())
 
         int getTotalHeight() const noexcept { return height + lanesHeight; }
     };
@@ -340,6 +342,7 @@ private:
     std::vector<TrackRow> getShownRows() const; // the playlist's tracks, and the master while it has lanes
     void rebuild();                             // after tracks were added, deleted, moved or changed
     void layOutRows();
+    void layOutStripRuns(); // which of the rows' marks run on from one row into the next (Row::runs, LaneRow::runs)
     void updateHeaders();
     void updateCollapseAllButton(); // Collapse All while any row is expanded, Expand All otherwise
 

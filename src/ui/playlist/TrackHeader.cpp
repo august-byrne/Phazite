@@ -9,6 +9,7 @@
 #include "ui/theme/TrackHue.h"
 #include "ui/timeline/TimelineGesture.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
@@ -27,35 +28,43 @@ namespace
     constexpr int kindIconRoom = 180;   // a header narrower than this gives its folder's or return's icon's room to its name
     constexpr float inputAlpha = 0.75f; // what an armed track records is in the header's ink, a little muted
 
-    juce::Colour getHeaderTint (const juce::Component& component, TrackColourKey colour, float tint)
+    // A column's part of its mark in a row: from the row's top, or a little below it where the mark begins here; to the row's
+    // foot, or a little above its line there where it ends here.
+    TrackMarkSpec getColumnMark (const juce::Component& component, int column, juce::Colour colour, StripRuns runs)
     {
-        return getPalette (component).surface.interpolatedWith (getTrackHue (colour, component), tint);
+        const auto fromAbove = column < runs.fromAbove, intoBelow = column < runs.intoBelow;
+        const auto height = (float) component.getHeight();
+        const auto top = fromAbove ? 0.0f : (float) TrackStrip::inset;
+        const auto foot = intoBelow ? height : std::max (top, height - 1.0f - (float) TrackStrip::inset);
+        return { .area = { (float) (column * TrackStrip::indent + TrackStrip::margin), top, (float) TrackStrip::width, foot - top },
+                 .colour = colour,
+                 .ground = getPalette (component).surface, // a header's and a lane's, under every mark
+                 .runsOnBefore = fromAbove,
+                 .runsOnAfter = intoBelow };
     }
 } // namespace
 
 int getTrackStripsWidth (const TrackRow& row)
 {
-    return row.depth * TrackStrip::indent + TrackStrip::width;
+    return row.depth * TrackStrip::indent + TrackStrip::margin + TrackStrip::width;
 }
 
-void paintTrackStrips (juce::Graphics& g, const juce::Component& component, const TrackRow& row)
+TrackMarkSpec getOwnTrackMark (const juce::Component& component, const TrackRow& row, StripRuns runs)
 {
-    // Each folder's column, in its header's tint, with its rail down the left, as a bracket round its tracks: the rails meet
-    // from row to row, so they run over the rows' bottom borders.
-    const auto height = component.getHeight();
-    auto x = 0;
+    return getColumnMark (component, row.depth, getTrackHue (row.colour, component), runs);
+}
+
+void paintTrackStrips (juce::Graphics& g, const juce::Component& component, const TrackRow& row, StripRuns runs)
+{
+    // Each folder's rail, then the row's own mark, each its column's part of one mark that runs on from row to row.
+    const auto look = getLook (component);
+    const auto& p = getPalette (component);
+    auto column = 0;
 
     for (const auto colour : row.folderColours)
-    {
-        g.setColour (getHeaderTint (component, colour, TrackTint::header));
-        g.fillRect (x, 0, TrackStrip::indent, height);
-        g.setColour (getTrackHue (colour, component));
-        g.fillRect (x, 0, TrackStrip::width, height);
-        x += TrackStrip::indent;
-    }
+        drawTrackMark (g, look, p, getColumnMark (component, column++, getTrackHue (colour, component), runs));
 
-    g.setColour (getTrackHue (row.colour, component));
-    g.fillRect (x, 0, TrackStrip::width, height);
+    drawTrackMark (g, look, p, getOwnTrackMark (component, row, runs));
 }
 
 //==============================================================================
@@ -231,19 +240,37 @@ juce::String TrackHeader::getAccessibleName() const
 
 juce::Colour TrackHeader::getBackground() const
 {
-    // In the track's color, which runs on through its row in the playlist; more of it while selected, and between the two
-    // while the lower panel shows its devices without its being selected.
-    return getHeaderTint (*this, row.colour,
-                          selected     ? TrackTint::selectedHeader
-                          : shownBelow ? TrackTint::shownHeader
-                                       : TrackTint::header);
+    // The panel's surface; selected, a wash of the track's colour over it, and half as much while the lower panel shows its
+    // devices without its being selected.
+    return selected     ? getTrackWash (row.colour, *this)
+           : shownBelow ? getTrackWash (row.colour, *this, TrackTint::shownWash)
+                        : getPalette (*this).surface;
+}
+
+juce::Rectangle<float> TrackHeader::getWashArea() const
+{
+    // Inside the column, as far from its marks, its level strip and its line as its marks are from its top.
+    return getLocalBounds()
+        .withTrimmedLeft (getTrackStripsWidth (row) + TrackStrip::inset)
+        .withTrimmedRight ((peak.isVisible() ? PeakBarTint::width : 0) + TrackStrip::inset)
+        .withTrimmedBottom (1)
+        .reduced (0, TrackStrip::inset)
+        .toFloat();
+}
+
+void TrackHeader::setStripRuns (StripRuns newRuns)
+{
+    if (std::exchange (runs, newRuns) != newRuns)
+        repaint();
 }
 
 void TrackHeader::updateColours()
 {
-    // Black or white, whichever reads better on the track's color; what it records a little muted, or in the danger colour
-    // while Record records onto it.
-    const auto ink = getInkFor (getBackground());
+    // The text colour where it reads on what is under it (the surface, or a selected header's wash), else black or white,
+    // whichever reads better; what it records a little muted, or in the danger colour while Record records onto it.
+    const auto& p = getPalette (*this);
+    const auto background = getBackground();
+    const auto ink = getInkFor (background, p.text);
     nameLabel.setColour (juce::Label::textColourId, ink);
     inputLabel.setColour (juce::Label::textColourId,
                           isRecordingOnto (context, row.id) ? getPalette (*this).danger : ink.withAlpha (inputAlpha));
@@ -261,7 +288,7 @@ void TrackHeader::startRenaming()
 
 juce::Rectangle<int> TrackHeader::getColourArea() const
 {
-    return getLocalBounds().withTrimmedLeft (getTrackStripsWidth (row) - TrackStrip::width).withWidth (TrackStrip::width);
+    return getLocalBounds().withTrimmedLeft (row.depth * TrackStrip::indent).withWidth (TrackStrip::margin + TrackStrip::width);
 }
 
 juce::Rectangle<int> TrackHeader::getColourHitArea() const
@@ -283,24 +310,31 @@ bool TrackHeader::isOnResizeEdge (juce::Point<int> position) const
 //==============================================================================
 void TrackHeader::paint (juce::Graphics& g)
 {
+    // On the panel's surface, a selected header washed in its colour; its marks down its left, the folders' and its own, its own
+    // lit under the pointer, where a click opens its colour menu.
     const auto& p = getPalette (*this);
+    const auto look = getLook (*this);
     const auto background = getBackground();
-    auto area = getLocalBounds().withTrimmedLeft (getTrackStripsWidth (row));
+    g.fillAll (p.surface);
 
-    g.setColour (background);
-    g.fillRect (area);
-    paintTrackStrips (g, *this, row);
+    if (background != p.surface)
+        drawRowWash (g, look, getWashArea(), background);
+
+    // Its line from its own column on, so that the folders' rails beside it run on into the rows below.
+    g.setColour (p.border);
+    g.fillRect (getLocalBounds().withTrimmedLeft (row.depth * TrackStrip::indent).removeFromBottom (1));
+    paintTrackStrips (g, *this, row, runs);
 
     if (overColour)
     {
         g.setColour (p.textBright.withAlpha (TrackStrip::hoverWash));
-        g.fillRect (getColourArea());
+        g.fillPath (getTrackMarkOutline (look, getOwnTrackMark (*this, row, runs)));
     }
 
     // A folder's or a return's icon, before its name, in the header's ink, muted as its other secondary marks.
     if (kindIcon != nullptr && ! kindIconArea.isEmpty())
     {
-        if (const auto ink = getInkFor (background).withAlpha (TrackTint::markInk); ink != kindIconColour)
+        if (const auto ink = nameLabel.findColour (juce::Label::textColourId).withAlpha (TrackTint::markInk); ink != kindIconColour)
         {
             kindIcon->replaceColour (kindIconColour, ink);
             kindIconColour = ink;
@@ -308,29 +342,6 @@ void TrackHeader::paint (juce::Graphics& g)
 
         drawIconWithin (g, *kindIcon, kindIconArea.toFloat().withSizeKeepingCentre (kindIconSize, kindIconSize));
     }
-
-    // Right of the strips, so that the folders' rails and the track's own color run on into the rows below.
-    g.setColour (p.border);
-    g.fillRect (area.removeFromBottom (1));
-}
-
-void TrackHeader::paintOverChildren (juce::Graphics& g)
-{
-    // A selected track's header outlined in its ink, and one whose devices the lower panel shows more thinly, so that whose
-    // devices show below tells at a glance in every track colour: the tints alone are a shade apart. Inside the strips and the
-    // peak bar, over the name.
-    const auto outline = selected ? TrackTint::selectedOutline : shownBelow ? TrackTint::shownOutline : 0.0f;
-
-    if (outline <= 0.0f)
-        return;
-
-    const auto area = getLocalBounds()
-                          .withTrimmedLeft (getTrackStripsWidth (row))
-                          .withTrimmedRight (peak.isVisible() ? PeakBarTint::width : 0)
-                          .withTrimmedBottom (1)
-                          .toFloat();
-    g.setColour (getInkFor (getBackground()));
-    g.drawRect (area, outline);
 }
 
 void TrackHeader::resized()
@@ -338,7 +349,7 @@ void TrackHeader::resized()
     // Along the right edge, as tall as the row (above its border), how loud it plays now, as FL Studio shows it: on every row
     // but the master's, collapsed ones' too.
     peak.setVisible (! isMaster());
-    peak.setBounds (getLocalBounds().withTrimmedBottom (1).removeFromRight (PeakBarTint::width));
+    peak.setBounds (getLocalBounds().withTrimmedBottom (1).removeFromRight (PeakBarTint::width).reduced (0, TrackStrip::inset));
 
     auto area = getLocalBounds()
                     .withTrimmedLeft (getTrackStripsWidth (row) + Space::s)

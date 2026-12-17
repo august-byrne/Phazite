@@ -816,33 +816,35 @@ TEST_CASE ("A clip shown again as it was keeps its picture and reads nothing aga
     CHECK (countChanged (before, window.paintEverything (juce::SoftwareImageType()), before.getBounds()) > 0);
 }
 
-TEST_CASE ("A track's header shows how loud the track plays now in a narrow bar along its right edge, as tall as its row")
+TEST_CASE ("A track's header shows how loud the track plays now in a narrow bar along its right edge, as tall as its colour mark")
 {
     PlaylistScreen screen;
     const auto headers = phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist);
     REQUIRE (headers.size() == 3);
+    constexpr auto inset = phazite::ui::TrackStrip::inset;
 
     for (auto* header : headers)
     {
-        // On the edge, as tall as the row above its border, apart from the switch beside it; clicks go to the header.
+        // On the edge, as tall as the row above its border less the mark's inset at each end, apart from the switch beside
+        // it; clicks go to the header.
         auto& bar = header->getPeakBar();
         CHECK (bar.isVisible());
         CHECK (bar.getRight() == header->getWidth());
         CHECK (bar.getWidth() == phazite::ui::PeakBarTint::width);
-        CHECK (bar.getY() == 0);
-        CHECK (bar.getBottom() == header->getHeight() - 1);
+        CHECK (bar.getY() == inset);
+        CHECK (bar.getBottom() == header->getHeight() - 1 - inset);
         const auto switches = phazite::test::findAll<phazite::ui::TrackSwitch> (*header);
         REQUIRE (switches.size() == 1);
         CHECK (switches.getFirst()->getRight() < bar.getX());
         CHECK_FALSE (bar.hitTest (bar.getWidth() / 2, bar.getHeight() / 2));
     }
 
-    // A collapsed row keeps it, as tall as the row.
+    // A collapsed row keeps it, as tall as the row less the inset.
     auto& first = *headers[0];
     phazite::setCollapsed (screen.context, first.getTrack(), true);
     phazite::test::dispatchPendingMessages();
     CHECK (first.getPeakBar().isVisible());
-    CHECK (first.getPeakBar().getHeight() == first.getHeight() - 1);
+    CHECK (first.getPeakBar().getHeight() == first.getHeight() - 1 - 2 * inset);
 }
 
 TEST_CASE ("Dragging the track headers' right edge makes them wider or narrower, within limits; a double-click puts them back")
@@ -4133,10 +4135,11 @@ TEST_CASE ("A track header's marks while off, the arm's sign and a muted light's
 TEST_CASE ("A track header's lit lights, playing, soloed and armed, read at least 3:1 on its header in every track colour, at rest, "
            "selected and shown below, in every look, dark and light")
 {
-    // A lit light is a disc in its colour, edged a pixel inside it in its own hue (paler in the dark mode, deeper in the light:
-    // SwitchTint::litEdgeDark, litEdgeLight), as the colour alone reads under 3:1 on some tints (the playing green on a light
-    // green header, the armed red on a vermilion one in the dark): measured on painted pixels, the pixel of the light that
-    // differs most from the header beside it (WCAG 2.2, 1.4.11).
+    // A lit light is a disc in its colour: in the dark mode alone, as every lit colour reads 3:1 on the surface and every
+    // wash; in the light edged a pixel inside it in its own hue, deeper (SwitchTint::litEdge), as the playing green and the
+    // soloed yellow read under 3:1 alone on a selected header's wash. Measured on its own painted pixels (WCAG 2.2, 1.4.11):
+    // enough of its disc reads 3:1 on the header beside it (readLitLight()), so that a soft pixel or a soloed light's ring
+    // can't carry it.
     phazite::ui::LookAndFeel lookAndFeel;
     PlaylistScreen screen;
     screen.window.setLookAndFeel (&lookAndFeel);
@@ -4190,13 +4193,17 @@ TEST_CASE ("A track header's lit lights, playing, soloed and armed, read at leas
 
                         const auto switches = phazite::test::findAll<phazite::ui::TrackSwitch> (*header);
                         REQUIRE (switches.size() == 1);
-                        CHECK (phazite::test::getMarkContrast (*header, *switches.getFirst()) >= 3.0);
+                        const auto light = phazite::test::readLitLight (*header, *switches.getFirst());
+                        CAPTURE (light.readable);
+                        CHECK (light.readable >= light.needed);
 
                         for (auto* arm : phazite::test::findAll<phazite::ui::ArmButton> (*header))
                         {
                             if (arm->isVisible() && arm->getToggleState())
                             {
-                                CHECK (phazite::test::getMarkContrast (*header, *arm) >= 3.0);
+                                const auto armLight = phazite::test::readLitLight (*header, *arm);
+                                CAPTURE (armLight.readable);
+                                CHECK (armLight.readable >= armLight.needed);
                                 ++armed;
                             }
                         }
@@ -4207,6 +4214,172 @@ TEST_CASE ("A track header's lit lights, playing, soloed and armed, read at leas
             }
         }
     }
+}
+
+TEST_CASE ("A track's header is on the panel's surface with its colour as one mark; selected, a wash of its colour with no "
+           "outline; shown below, half that wash")
+{
+    // The owner, 2026-12-17: eight blocks of colour down the playlist were the loudest thing in the window. The header's
+    // pixels away from its mark and its level strip are the surface's; its mark's are its colour, inset from its top and its
+    // foot; a selected header's are the wash, with nothing along its edges; one shown below, half the wash.
+    namespace TrackStrip = phazite::ui::TrackStrip;
+    phazite::ui::LookAndFeel lookAndFeel;
+    PlaylistScreen screen;
+    screen.window.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window.setLookAndFeel (nullptr); } };
+    phazite::setTrackColours (screen.context, screen.tracks, phazite::TrackColourKey::blue);
+    phazite::test::dispatchPendingMessages();
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::porcelainDark, phazite::ui::ThemeName::porcelainLight,
+                              phazite::ui::ThemeName::slateDark })
+    {
+        CAPTURE (static_cast<int> (theme));
+        lookAndFeel.setTheme (theme);
+        screen.window.sendLookAndFeelChange();
+        const auto& p = lookAndFeel.getPalette();
+        const auto hue = phazite::ui::getTrackHue (phazite::TrackColourKey::blue, theme);
+
+        phazite::ui::TrackHeader* header = nullptr;
+
+        for (auto* each : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (each->getTrack() == screen.tracks[1])
+                header = each;
+
+        REQUIRE (header != nullptr);
+        const auto row = phazite::getTrackRow (screen.context, screen.tracks[1]);
+        REQUIRE (row.has_value());
+        const auto height = header->getHeight();
+        const auto markX = TrackStrip::margin + TrackStrip::width / 2;
+        const auto stripsEnd = phazite::ui::getTrackStripsWidth (*row);
+        const auto blank = juce::Point<int> (header->getWidth() / 2, height - 1 - TrackStrip::inset - 2); // under the name
+        const auto washEnd = header->getWidth() - phazite::ui::PeakBarTint::width - 1;
+
+        for (const auto& [isSelected, isShownBelow] : { std::pair (false, false), std::pair (true, false), std::pair (false, true) })
+        {
+            CAPTURE (isSelected);
+            CAPTURE (isShownBelow);
+            header->update (*row, isSelected, isShownBelow);
+            const auto image = header->createComponentSnapshot (header->getLocalBounds(), true, 1.0f);
+
+            // Its mark, in its colour, inset from its top and its foot; the surface left of it and between it and the wash.
+            CHECK (image.getPixelAt (markX, height / 2) == hue);
+            CHECK (image.getPixelAt (markX, 1) == p.surface);
+            CHECK (image.getPixelAt (markX, height - 2) == p.surface);
+            CHECK (image.getPixelAt (1, height / 2) == p.surface);
+            CHECK (image.getPixelAt (stripsEnd + 1, height / 2) == p.surface);
+
+            // Away from its marks: the surface, the wash, or half of it; nothing along its edges.
+            const auto under = isSelected ? phazite::ui::getTrackWash (phazite::TrackColourKey::blue, theme)
+                               : isShownBelow
+                                   ? phazite::ui::getTrackWash (phazite::TrackColourKey::blue, theme, phazite::ui::TrackTint::shownWash)
+                                   : p.surface;
+            CHECK (image.getPixelAt (blank.x, blank.y) == under);
+            CHECK (image.getPixelAt (header->getWidth() / 2, 1) == p.surface);
+            CHECK (image.getPixelAt (washEnd, height / 2) == p.surface);
+            CHECK (image.getPixelAt (header->getWidth() / 2, height - 2) == p.surface);
+        }
+    }
+}
+
+TEST_CASE ("A folder's rail runs from its header to its last track's foot as one mark, and a track's mark on down its lanes")
+{
+    namespace TrackStrip = phazite::ui::TrackStrip;
+    phazite::ui::LookAndFeel lookAndFeel;
+    lookAndFeel.setTheme (phazite::ui::ThemeName::porcelainDark);
+    PlaylistScreen screen;
+    screen.window.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window.setLookAndFeel (nullptr); } };
+
+    // The first track, then a folder of the other two, the last with a lane of its volume.
+    const auto folder = phazite::groupIntoFolder (screen.getSong(), { screen.tracks[1], screen.tracks[2] }, nullptr);
+    REQUIRE (folder.isValid());
+    phazite::setTrackColours (screen.context, { folder }, phazite::TrackColourKey::orange);
+    phazite::setTrackColours (screen.context, { screen.tracks[0], screen.tracks[1], screen.tracks[2] }, phazite::TrackColourKey::blue);
+    phazite::showAutomationLane (screen.context, phazite::getVolume (screen.context, screen.tracks[2]).getRef());
+    phazite::test::dispatchPendingMessages();
+
+    const auto areaOf = [&screen] (phazite::TrackID track)
+    {
+        for (auto* each : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (each->getTrack() == track)
+                return screen.playlist.getLocalArea (each, each->getLocalBounds());
+
+        FAIL ("no header for the track");
+        return juce::Rectangle<int>();
+    };
+
+    const auto first = areaOf (screen.tracks[0]), folderRow = areaOf (folder), inside = areaOf (screen.tracks[1]),
+               last = areaOf (screen.tracks[2]);
+    juce::Rectangle<int> lane;
+
+    // The lane's header: what lies under the last track's header, as wide, in the header column.
+    for (auto* each : phazite::test::findAll<juce::Component> (screen.playlist))
+    {
+        const auto area = screen.playlist.getLocalArea (each, each->getLocalBounds());
+
+        if (each->isShowing() && dynamic_cast<phazite::ui::TrackHeader*> (each) == nullptr && area.getX() == last.getX()
+            && area.getY() == last.getBottom() && area.getWidth() == last.getWidth())
+            lane = area;
+    }
+
+    REQUIRE_FALSE (lane.isEmpty());
+
+    const auto image = screen.playlist.createComponentSnapshot (screen.playlist.getLocalBounds(), true, 1.0f);
+    const auto& p = lookAndFeel.getPalette();
+    const auto orange = phazite::ui::getTrackHue (phazite::TrackColourKey::orange, phazite::ui::ThemeName::porcelainDark);
+    const auto blue = phazite::ui::getTrackHue (phazite::TrackColourKey::blue, phazite::ui::ThemeName::porcelainDark);
+    const auto left = first.getX();
+    const auto railX = left + TrackStrip::margin + TrackStrip::width / 2;
+    const auto ownX = railX + TrackStrip::indent;
+
+    // The folder's rail: from its header's top, less the inset, to the foot of its last track's lane, less the inset, every row
+    // of it in its colour, across the rows' lines; nothing above or below.
+    // (Its round ends aside, whose first rows a curve covers only in part.)
+    const auto end = TrackStrip::inset + TrackStrip::width;
+
+    for (auto y = folderRow.getY() + end; y < lane.getBottom() - 1 - end; ++y)
+    {
+        CAPTURE (y);
+        REQUIRE (image.getPixelAt (railX, y) == orange);
+    }
+
+    CHECK (image.getPixelAt (railX, folderRow.getY() + 1) == p.surface);
+    CHECK (image.getPixelAt (railX, lane.getBottom() - 2) == p.surface);
+    CHECK (image.getPixelAt (left + TrackStrip::margin + TrackStrip::width / 2, first.getBottom() - 2) == p.surface);
+
+    // The last track's own mark runs on down its lane as one; the track above it ends its own before its line.
+    for (auto y = last.getY() + end; y < lane.getBottom() - 1 - end; ++y)
+    {
+        CAPTURE (y);
+        REQUIRE (image.getPixelAt (ownX, y) == blue);
+    }
+
+    CHECK (image.getPixelAt (ownX, inside.getBottom() - 2) == p.surface);
+    CHECK (image.getPixelAt (ownX, last.getY() + 1) == p.surface);
+}
+
+TEST_CASE ("A click near a track header's left edge opens its colour menu, its mark lit under the pointer; further in, it selects")
+{
+    namespace TrackStrip = phazite::ui::TrackStrip;
+    const phazite::test::ScopedDisplay display;
+    PlaylistScreen screen;
+    auto* header = phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist).getFirst();
+    REQUIRE (header != nullptr);
+    phazite::test::Mouse mouse (*header);
+    const auto middle = header->getHeight() / 2;
+    auto* modals = juce::ModalComponentManager::getInstance();
+
+    mouse.moveTo ({ TrackStrip::hitWidth - 1, middle });
+    CHECK (header->isColourStripLit());
+    CHECK (header->getTooltip().isNotEmpty());
+    mouse.moveTo ({ TrackStrip::hitWidth + 4, middle });
+    CHECK_FALSE (header->isColourStripLit());
+
+    mouse.click ({ TrackStrip::hitWidth - 1, middle });
+    CHECK (modals->getNumModalComponents() == 1); // the colour menu
+    juce::PopupMenu::dismissAllActiveMenus();
+    phazite::test::dispatchPendingMessages();
+    CHECK (modals->getNumModalComponents() == 0);
 }
 
 TEST_CASE ("The lanes' grid as painted: Slate's lines fade by one ratio a level from its bar's, its step's no fainter than "

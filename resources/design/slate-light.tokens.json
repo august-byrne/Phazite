@@ -32,7 +32,7 @@
         "selectedInactive": { "$value": { "colorSpace": "srgb", "components": [0.8353, 0.8549, 0.8667], "hex": "#d5dadd" },
             "$description": "A list's selected row while the list hasn't the keys, and the device shown beside its chain (list.inactiveSelectionBackground)" },
         "switchedOn": { "$value": { "colorSpace": "srgb", "components": [0.7059, 0.4353, 0.0235], "alpha": 0.12, "hex": "#b46f06" },
-            "$description": "Behind a switch that is on (Snap, Loop, the computer keyboard): a wash, translucent, where one of a group of choices (the tools) keeps the accent's fill (inputOption.activeBackground)" },
+            "$description": "Behind a switch that is on (Snap, Loop, the computer keyboard): a wash, translucent, where one of a group of choices (the tools) keeps the accent's fill. Its alpha decides how what is on is drawn: translucent, washed in it; opaque (as high contrast's), filled in it with the switch's ink on it (inputOption.activeBackground)" },
         "switchedOnEdge": { "$value": { "colorSpace": "srgb", "components": [0.7059, 0.4353, 0.0235], "hex": "#b46f06" },
             "$description": "The edge of a switch that is on (inputOption.activeBorder)" },
         "switchedOnInk": { "$value": { "colorSpace": "srgb", "components": [0.4549, 0.2667, 0], "hex": "#744400" },

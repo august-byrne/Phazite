@@ -239,7 +239,7 @@ void PianoRoll::updateSettings()
     }
     else if (trackRow.has_value())
     {
-        corner = words::pianoRoll::corner::trackOnly (trackRow->name, newLine, songBar (getTimeOrigin()));
+        corner = words::pianoRoll::corner::trackOnly (newLine, songBar (getTimeOrigin())); // the tab row names the track
         about = says::trackOnly (trackRow->name, songBar (getTimeOrigin()));
     }
 

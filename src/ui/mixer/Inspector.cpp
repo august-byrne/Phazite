@@ -27,6 +27,7 @@
 #include "ui/playlist/ChordLane.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-components.h>
@@ -1653,20 +1654,21 @@ void Inspector::layOutPage()
         page->setSize (width, std::max (view.getHeight(), page->getPreferredHeight (width)));
     }
 
-    repaint(); // the title's colour bar
+    repaint(); // the title's colour mark
 }
 
 void Inspector::paint (juce::Graphics& g)
 {
     g.fillAll (getPalette (*this).surface);
 
-    // The color of what it shows, beside its title, as a track's header has its track's: along the panel's edge, as tall as
+    // The color of what it shows as its mark beside its title, as a track's header has its track's down its left: as tall as
     // the name, in the room before it.
     if (page != nullptr && page->colour.has_value())
-    {
-        g.setColour (getTrackHue (*page->colour, *this));
-        g.fillRect (getTitleRow().withWidth (colourBarHeight).reduced (0, Space::s));
-    }
+        drawTrackMark (
+            g, getLook (*this), getPalette (*this),
+            { .area = getTitleRow().withTrimmedLeft (TrackStrip::margin).withWidth (TrackStrip::width).reduced (0, Space::s).toFloat(),
+              .colour = getTrackHue (*page->colour, *this),
+              .ground = getPalette (*this).surface });
 }
 
 void Inspector::resized()

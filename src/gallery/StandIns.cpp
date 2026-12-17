@@ -49,7 +49,7 @@ namespace
     std::optional<juce::Colour> getMarkInk (Ground ground, const juce::Component& component)
     {
         if (ground == Ground::trackHeader)
-            return ui::getInkFor (getGroundColour (ground, component));
+            return ui::getInkFor (getGroundColour (ground, component), ui::getPalette (component).text);
 
         return std::nullopt;
     }
@@ -62,7 +62,7 @@ juce::Colour getGroundColour (Ground ground, const juce::Component& component)
     switch (ground)
     {
         case Ground::trackHeader:
-            return p.surface.interpolatedWith (ui::getTrackHue (TrackColourKey::bluishGreen, component), ui::TrackTint::header);
+            return ui::getTrackWash (TrackColourKey::bluishGreen, component); // a selected header's, the most a header is tinted
         case Ground::mixerStrip:
             return p.surfaceRaised;
         case Ground::editorSurface:

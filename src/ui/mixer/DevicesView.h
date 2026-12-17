@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Devices view (docs/design.md, section 9; roadmap steps 2.5 and 2.17), the lower panel's Devices tab: one channel's
 // devices, the channel the selection points to (model/mixer/MixerModel.h: getShownChannel()), which the playlist's headers
-// and the mixer's strips light, so the view itself doesn't name it (the owner, 2026-12-04: its name and kind atop the
-// column, and a tab each for the instrument and the effects, said what the tracks already show). Down its left side, a
+// and the mixer's strips light and its area's tab row names (ui/shell/Panels.h), so the view itself doesn't name it (the
+// owner, 2026-12-04: its name and kind atop the column, and a tab each for the instrument and the effects, said what the
+// tracks already show). Down its left side, a
 // column of the channel's whole chain, scrolled up and down when it is long: the instrument (a track's: its line, or a
 // button that chooses one), then the effects one under another, as FL Studio's mixer stacks its slots (the owner,
 // 2026-11-06: in a row, the more there were, the less room each had): each an on/off switch, its name (click to show it,
@@ -25,6 +26,7 @@
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/SightWatcher.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -50,8 +52,9 @@ public:
     // track's, or the track live MIDI plays.
     void showDevice (DeviceID);
 
-    // The channel shown: a track, or the master (an empty ID); nothing without a project.
+    // The channel shown: a track, or the master (an empty ID); nothing without a project. Told once it shows another.
     std::optional<TrackID> getChannel() const noexcept { return channel; }
+    std::function<void()> onChannelChanged;
 
     // A device's slot in the column, or nullptr if it isn't shown there (a container's devices are in its chains, beside the
     // column where it shows: ContainerEditor::findDevice()); for tests.

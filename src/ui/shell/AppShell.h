@@ -185,8 +185,8 @@ private:
     MixerView mixer;
     DevicesView devices;                                                      // the selected track's
     ClipEditorView clipEditor { projectContext, pianoRoll, audioClipEditor }; // the selected clip's
-    ViewRow upperRow { Panel::song, { playlist, mixer, clipEditor, devices } };
-    ViewRow lowerRow { Panel::editor, { playlist, mixer, clipEditor, devices } };
+    ViewRow upperRow { Panel::song, { playlist, mixer, clipEditor, devices, projectContext } };
+    ViewRow lowerRow { Panel::editor, { playlist, mixer, clipEditor, devices, projectContext } };
     StatusBar statusBar;
     ActivityBar activityBar; // down the window's left edge, always there
     Guide guide;             // the hint bar's next step for newcomers
@@ -275,6 +275,7 @@ private:
     juce::String getDefaultHint() const;                 // the guide's next step, or how to search for commands
     void globalFocusChanged (juce::Component*) override; // makes the editor that has the focus the active one
     void projectChanged() override;                      // stops a preview, which may be in time with the project
+    void songChanged (const SongChanges&) override;      // the track the lower panel names may be renamed, recoloured or gone
 
     SoundPacks& soundPacks;
 

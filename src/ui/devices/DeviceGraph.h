@@ -45,8 +45,9 @@ struct LevelAxis
     float levelAt (float y) const;
 };
 
-// A graph's background, rounded as a shape a device's editor paints in its look (getShapeCorner()); and its grid: a line at 100 Hz, 1 kHz and 10 kHz (and the ones between, fainter), and one
-// every step decibels, with their numbers where asked.
+// A graph's background, rounded as a shape a device's editor paints in its look (getShapeCorner()); and its grid: a
+// line at 100 Hz, 1 kHz and 10 kHz (and the ones between, fainter), and one every step decibels, with their numbers
+// where asked.
 void paintBackground (juce::Graphics&, const Palette&, Look, juce::Rectangle<float> area);
 void paintFrequencyGrid (juce::Graphics&, const Palette&, const FrequencyAxis&, bool withNumbers);
 void paintLevelGrid (juce::Graphics&, const Palette&, const LevelAxis&, float step, bool withNumbers);

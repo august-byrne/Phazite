@@ -2,6 +2,7 @@
 #include "PeakBar.h"
 #include "ValueText.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-components.h>
 
@@ -76,8 +77,10 @@ void PeakBar::paint (juce::Graphics& g)
     if (! measuring || ! fill.has_value())
         return;
 
-    // The trough, faint in the track's colour, its whole height; the level up from the bottom, brighter.
+    // The trough, faint in the track's colour, its whole height; the level up from the bottom, brighter: both inside its
+    // outline, a track's mark's, its ends in the look's corners.
     const auto bar = getLocalBounds().toFloat();
+    g.reduceClipRegion (getTrackMarkOutline (getLook (*this), { .area = bar }));
     g.setColour (fill->withAlpha (PeakBarTint::trough));
     g.fillRect (bar);
 

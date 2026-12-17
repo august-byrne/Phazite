@@ -948,6 +948,10 @@ TEST_CASE ("The settings' card's header buttons are whole in its opaque part in 
         const auto image = phazite::test::paintComponent (s.screen.window);
         CHECK (image.getPixelAt (card.getCentreX(), card.getY() + 17) == p.background);
         CHECK (image.getPixelAt (card.getCentreX(), card.getY() + 33) == p.border);
+
+        // Its hairline across the whole card, to its side columns: Porcelain draws no edge for it to stop inside.
+        CHECK (image.getPixelAt (card.getX(), card.getY() + 33) == p.border);
+        CHECK (image.getPixelAt (card.getRight() - 1, card.getY() + 33) == p.border);
         CHECK (image.getPixelAt (card.getX() + 3, card.getY() + 3) != p.background);
         CHECK (image.getPixelAt (card.getX() + 3, card.getY() + 40) == p.background);
     }

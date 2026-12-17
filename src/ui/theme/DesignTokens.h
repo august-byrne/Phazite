@@ -144,7 +144,7 @@ struct Palette
     juce::Colour hover;            // a wash under the pointer, translucent (list.hoverBackground)
     juce::Colour selected;         // a wash behind what is selected, translucent (list.activeSelectionBackground)
     juce::Colour selectedInactive; // a list's selected row without the keys, a device shown beside (list.inactiveSelectionBackground)
-    juce::Colour switchedOn;       // behind a switch that is on, a wash, translucent (inputOption.activeBackground)
+    juce::Colour switchedOn;       // behind a switch on: a wash, or a fill where opaque (inputOption.activeBackground)
     juce::Colour switchedOnEdge;   // the edge of a switch that is on (inputOption.activeBorder)
     juce::Colour switchedOnInk;    // the icon and the text of a switch that is on, Phazite's own (VS Code's: white or black)
     juce::Colour scrollThumb;      // a scroll bar's thumb, translucent; lighter under the pointer (scrollbarSlider.background)
@@ -366,5 +366,12 @@ inline juce::Colour getInkFor (juce::Colour background)
     return getContrastRatio (juce::Colours::black, background) >= getContrastRatio (juce::Colours::white, background)
                ? juce::Colours::black
                : juce::Colours::white;
+}
+
+// The text colour where it reads on a colour (4.5:1, WCAG 2.2's least for text: 1.4.3), else black or white, whichever reads
+// better: a track header's ink, on the surface or a selected header's wash.
+inline juce::Colour getInkFor (juce::Colour background, juce::Colour text)
+{
+    return getContrastRatio (text, background) >= 4.5 ? text : getInkFor (background);
 }
 } // namespace phazite::ui

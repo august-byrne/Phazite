@@ -22,7 +22,7 @@ text or larger targets. Accessibility is part of every control, not a mode.
 | A high-contrast theme | Built | |
 | Colour never the only signal | Built | |
 | Interface size, 75 % to 200 % | Built | |
-| Larger click targets (WCAG 2.2, 2.5.8) | Partly built | The smallest targets only: track switches, colour strips, dividers, the loop's edges |
+| Larger click targets (WCAG 2.2, 2.5.8) | Partly built | The smallest targets only: track switches, colour marks, dividers, the loop's edges |
 | The system's setting for less motion | Built | Windows' "Animation effects"; not read on Linux yet |
 | A setting of Phazite's own for less motion | Planned | No roadmap step |
 
@@ -80,7 +80,7 @@ Toward WCAG 2.2's 2.5.8 Target Size (Minimum), 24 by 24 pixels, what is drawn sm
 it:
 
 - a track's mute and solo switch takes clicks 24 pixels square where its row has room;
-- a track's colour strip takes clicks 16 pixels into the header;
+- a track's colour mark takes clicks 16 pixels into the header;
 - the panels' dividers take drags 2 pixels into the cards beside them, while only the gap lights;
 - the loop's lane and its edges in the rulers take clicks a little beyond what is drawn.
 

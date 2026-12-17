@@ -109,8 +109,8 @@ enum class PlateKind
     panel,      // a panel's card, under what it holds, drawn by the ground it sits on (Classic: nothing)
     panelRim,   // a panel's card's rim, over what it holds: Classic, its corners in the ground's colour (fill), its edge in the border's
     card,       // a card raised over the window (a modal card), under what it holds: Classic, its body in its fill, rounded
-    cardHeader, // that card's header (the area), with its line under it (the divider): Classic, a band in its fill, its top
-                // corners rounded (radius), its line in the panel border's colour
+    cardHeader, // that card's header (the area), with its line under it (the divider, the card's whole width): Classic, a band
+                // in its fill, its top corners rounded (radius), its line inside the card's edge in the panel border's colour
     cardEdge    // that card's edge, over what it holds: Classic, in the border colour
 };
 
@@ -166,19 +166,20 @@ bool hasOwnCardShadow (Look);
 juce::Colour getFrameColour (Look, const Palette&);
 
 //==============================================================================
-// The key: a button, by what it is for (its intent, ui::ButtonIntent), its state and its shape. Classic draws each face as the
-// window always drew it. Porcelain: a button that changes the music a thin flat tile laid on the plate (a white of the plate's
-// tone; in the light its foot's shade and its edge, in the dark a crown of light along the inside of its upper half; pressed
-// while held), one filled in its colour that colour on the tile; the workspace's quiet and toolbar buttons and an icon that
-// opens something etched into the plate with no body (a veil under the pointer); an add an empty slot; on, the glaze of its
-// colour with a rim (getGlaze()); a chosen option and a set filter chip glazed in their colours; a fader's thumb raised and lit
-// from above; a tick box and a radio small fields (a field's inset shade, a tick box's corners a field's scaled to its size, a
-// radio round) in the one border every look gives them; the display's parts as Classic's. Slate: a button that changes the music a stone key (a honed tile of lighter slate cut square: light along its top
-// arris, its foot's shade, never under its face), one filled in its colour that colour on the key; the workspace's quiet and
-// toolbar buttons and an icon that opens something engraved with no body (a veil under the pointer); an add an empty slot in
-// fern; on, lit from within in its colour (drawLit()); a chosen option lit, a set filter chip set with resin of the accent; a
-// fader's thumb a stone key standing up; a tick box, a radio and the display's parts as Classic's (a chosen radio shows by its
-// dot alone, with no glow, by the rule of one border).
+// The key: a button, by what it is for (its intent, ui::ButtonIntent), its state and its shape. Classic draws each face
+// as the window always drew it. Porcelain: a button that changes the music a thin flat tile laid on the plate (a white
+// of the plate's tone; in the light its foot's shade and its edge, in the dark a crown of light along the inside of its
+// upper half; pressed while held), one filled in its colour that colour on the tile; the workspace's quiet and toolbar
+// buttons and an icon that opens something etched into the plate with no body (a veil under the pointer); an add an
+// empty slot; on, the glaze of its colour with a rim (getGlaze()); a chosen option and a set filter chip glazed in
+// their colours; a fader's thumb raised and lit from above; a tick box and a radio small fields (a field's inset shade,
+// a tick box's corners a field's scaled to its size, a radio round) in the one border every look gives them; the
+// display's parts as Classic's. Slate: a button that changes the music a stone key (a honed tile of lighter slate cut
+// square: light along its top arris, its foot's shade, never under its face), one filled in its colour that colour on
+// the key; the workspace's quiet and toolbar buttons and an icon that opens something engraved with no body (a veil
+// under the pointer); an add an empty slot in fern; on, lit from within in its colour (drawLit()); a chosen option lit,
+// a set filter chip set with resin of the accent; a fader's thumb a stone key standing up; a tick box, a radio and the
+// display's parts as Classic's (a chosen radio shows by its dot alone, with no glow, by the rule of one border).
 enum class KeyFace
 {
     button,       // a text button or an icon button drawn as one (LookAndFeel::drawButtonBackground())
@@ -319,13 +320,14 @@ void drawField (juce::Graphics&, Look, const Palette&, const FieldSpec&);
 //==============================================================================
 // The lamp: a switch's light (a track's mute, a device's power, a track's arm), one family in every look, every light one size
 // in a place (getLampLight()). Classic: the holder's wash under the pointer, the focus outline around it; out, a ring (the
-// arm's, the record sign: a ring with a dot); lit, a disc as large as the ring in its colour, edged a pixel inside it in its own
-// hue (SwitchTint::litEdgeDark, litEdgeLight), never in another colour; and the solo's halo. Every lamp's mark out (the arm's
-// sign, a track's, a chain's or a device's light out) is one rule: ButtonTint::markEdge wide, in the ink of the surface it sits
-// on at TrackTint::markInk (a track header's ink, else the text colour), the full ink under the pointer, so that it reads at
-// least 3:1 on a tinted header and a washed strip alike. Porcelain: its holder veiled under the pointer as an etched mark is,
-// its light as Classic's. Slate: its holder veiled as an engraved mark is, its light and marks as Classic's; lit in an opaque
-// colour at full strength, a glow of its colour round it (a picture, in the dark), which fades out inside its bounds.
+// arm's, the record sign: a ring with a dot); lit, a disc as large as the ring in its colour, with no edge in the dark mode and
+// in the light edged a pixel inside it in its own hue, deeper (SwitchTint::litEdge), never in another colour; and the solo's
+// halo. Every lamp's mark out (the arm's sign, a track's, a chain's or a device's light out) is one rule: ButtonTint::markEdge
+// wide, in the ink of the surface it sits on at TrackTint::markInk (a track header's ink, else the text colour), the full ink
+// under the pointer, so that it reads at least 3:1 on a header's wash and a washed strip alike. Porcelain: its holder veiled
+// under the pointer as an etched mark is, its light as Classic's. Slate: its holder veiled as an engraved mark is, its light
+// and marks as Classic's; lit in an opaque colour at full strength, a glow of its colour round it (a picture, in the dark),
+// which fades out inside its bounds.
 enum class LampSign
 {
     light, // out: a hollow ring
@@ -360,6 +362,40 @@ void drawLamp (juce::Graphics&, Look, const Palette&, const LampSpec&);
 // are cut from Classic's. A ring round such a shape adds its gap to the cut corner, so that both keep one centre.
 float getShapeCorner (Look, float corner);
 float getShapeCorner (const juce::Component&, float corner); // in the component's look
+
+//==============================================================================
+// A track's colour as one mark: a capsule in the colour (a track's, a folder's, a channel's), down its area or across it, the
+// same in every look but its ends: round in Porcelain (half its width), cut in Slate (Classic's corner cut squarer,
+// getShapeCorner()), square with a small corner in Classic (TrackStrip::corner). A mark that runs down several rows (a
+// track's down its automation lanes, a folder's rail down its tracks) is drawn a part by each row, its end square and at the
+// area's edge where it runs on into the next row, so that the parts meet as one.
+//
+// It reads at least 3:1 on what it sits on (WCAG 2.2, 1.4.11), its fill always the track's own colour, as its clips are: in
+// the light mode every mark has an edge a pixel inside its outline in its own hue, deepened (mixed toward black by
+// SwitchTint::litEdge, as a lit light's edge is, or further where that doesn't reach 3:1 on its ground: the least that does),
+// so that the marks are one family, as the light themes' paler hues alone read under 2:1 on their near-white surfaces; in
+// the dark mode a mark whose colour alone reads 3:1 has none, and one that doesn't (a blue on a strip washed in the accent)
+// an edge in its hue made paler the same way (toward white).
+struct TrackMarkSpec
+{
+    juce::Rectangle<float> area {}; // down where it is taller than wide, else across
+    juce::Colour colour {};
+    juce::Colour ground {};    // what it sits on, opaque: the surface, a mixer strip's raised surface and its wash
+    bool runsOnBefore = false; // it runs on past its area's top (left, across): no end there
+    bool runsOnAfter = false;  // past its foot (right)
+};
+
+juce::Path getTrackMarkOutline (Look, const TrackMarkSpec&);
+void drawTrackMark (juce::Graphics&, Look, const Palette&, const TrackMarkSpec&);
+
+// A mark's edge on its ground (drawTrackMark()): its colour, or nothing where the mark's own colour reads 3:1 there in the dark
+// mode.
+std::optional<juce::Colour> getTrackMarkEdge (const Palette&, juce::Colour colour, juce::Colour ground);
+
+// The wash of a row that is chosen, in its own colour (a selected track's header): inset from its column's edges by the place,
+// its corners the look's: Classic a control's (cornerRadius), Porcelain a tile's continuous ones (Porcelain::tileCorner), Slate
+// a control's cut squarer (getShapeCorner()).
+void drawRowWash (juce::Graphics&, Look, juce::Rectangle<float> area, juce::Colour);
 
 //==============================================================================
 // The groove a fader's thumb runs in (a mixer strip's volume, any vertical or horizontal fader), and its value's part of it, from

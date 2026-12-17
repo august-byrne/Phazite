@@ -243,12 +243,12 @@
       "lengthHeader": "Length",
       "gridStep": "A step of the grid ({{length}})"
     },
-    "corner_note": "Which clips show, and where in the song, in the corner over the keys: {{clip}} is a clip's name, {{track}} a track's, {{bar}} the bar of the song the ruler counts from, {{newLine}} where the line breaks.",
+    "corner_note": "Which clips show, and where in the song, in the corner over the keys: {{clip}} is a clip's name, {{bar}} the bar of the song the ruler counts from, {{newLine}} where the line breaks. A track with no clip shown says so; the panel's tab row names the track.",
     "corner": {
       "oneClip": "{{clip}}{{newLine}}Bar {{bar}}",
       "clips_one": "{{count}} clip{{newLine}}Bar {{bar}}",
       "clips_other": "{{count}} clips{{newLine}}Bar {{bar}}",
-      "trackOnly": "{{track}}{{newLine}}Bar {{bar}}"
+      "trackOnly": "No clip{{newLine}}Bar {{bar}}"
     },
     "clipsAbout_note": "The corner's tooltip, which says it whole: {{clip}}, {{track}} and {{bar}} as in the corner; rulerCounts ends it, {{about}} being what it said before.",
     "clipsAbout": {

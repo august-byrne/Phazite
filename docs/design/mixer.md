@@ -50,7 +50,9 @@ plug-in's own window opens too.
 
 A strip reads as the sound goes.
 
-1. **The name,** and under it what feeds the channel: "Return, from Lead, Pad", or, for a track others play into,
+1. **The name,** with the track's colour over it as its mark, a short capsule across, centred (the same mark the
+   playlist's header has down its left; the selected strip's accent wash and the routing outlines say what is selected
+   and what is routed to it), and under it what feeds the channel: "Return, from Lead, Pad", or, for a track others play into,
    "Track, from Lead, Pad". At the name's right, the track's switch for mute and solo, and its arm switch while it
    records audio. A folder has its **Bus** switch here, lit while it is a bus, and no line under its name: the switch
    says what it is, and its tooltip what that does.
@@ -113,7 +115,9 @@ One small switch, a light, in a track's playlist header, its mixer strip and the
 | Ctrl+right-click | Solos it along with the tracks soloed already |
 
 - Lit green, the track plays. A soloed track's light is ringed, in the solo colour. A track that other tracks' solos
-  silence shows its light faint. Shape tells the states apart as well as colour: filled, hollow, ringed, faint.
+  silence shows its light faint. Shape tells the states apart as well as colour: filled, hollow, ringed, faint. A lit
+  light is a disc of its colour alone in the dark mode; in the light mode it keeps a pixel's edge in its own deeper hue,
+  as the playing green and the soloed yellow read under 3:1 alone on a selected header's wash and a selected strip's.
 - Mute silences the track's output only, fading over 5 ms: its sends before the fader go on, its sends after the
   fader are silent with it, and its instrument and effects play on underneath, as in Ableton Live and most DAWs, so
   that a note it holds, a reverb's tail and a delay's echoes are heard at once when it is heard again. A muted track

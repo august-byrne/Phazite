@@ -195,6 +195,11 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
     browser.onShowSoundPack = [this] { commands.invoke ("help.phaziteSounds"); };
     browser.onGetMorePlugins = [this] { commands.invoke ("browser.getMore"); };
     browser.onGetMoreSoundPacks = [this] { showCatalogue (CataloguePage::Show::soundPacks); };
+    devices.onChannelChanged = [this]
+    {
+        for (auto* area : layout.getAreas())
+            area->refreshTrackTagSoon();
+    };
     devices.onShowPresets = [this] (DeviceID device, const juce::String& name, juce::Component& target)
     { browser.showDevicePresetMenu (device, name, target); };
 
@@ -339,6 +344,14 @@ void AppShell::projectChanged()
 
     // A menu's choices name the items of the project that was open, and the new one's can have the same IDs.
     juce::PopupMenu::dismissAllActiveMenus();
+}
+
+void AppShell::songChanged (const SongChanges& changes)
+{
+    // A track renamed or recoloured, a clip moved to another track, a device moved to another channel.
+    if (changes.tracks || changes.clips || changes.devices)
+        for (auto* area : layout.getAreas())
+            area->refreshTrackTagSoon();
 }
 
 void AppShell::startSwap (DeviceID device, int pad)

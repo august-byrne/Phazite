@@ -146,7 +146,7 @@ namespace
                     g.setColour (plate.fill);
                     g.fillPath (band);
                     g.setColour (p.panelBorder);
-                    g.fillRect (plate.divider);
+                    g.fillRect (plate.divider.reduced (1, 0)); // inside the card's edge, one pixel each side
                     return;
                 }
 
@@ -442,19 +442,22 @@ namespace
             if (lamp.lit)
             {
                 // Lit, one family whatever it says (a red disc armed, as record buttons are; green playing): a disc as large as
-                // its ring out, in its colour, its edge a pixel inside it in the colour's own hue, paler in the dark mode and
-                // deeper in the light (SwitchTint::litEdgeDark, litEdgeLight), which keeps it 3:1 from every track header's
-                // tint and a strip's wash where the colour alone isn't (tests/PlaylistTests.cpp), never an edge in another
+                // its ring out, in its colour, with no edge in the dark mode, where every lit colour reads 3:1 alone on every
+                // surface it sits on; in the light, its edge a pixel inside it in the colour's own hue, deeper
+                // (SwitchTint::litEdge), as the playing green and the soloed yellow read under 3:1 alone on a selected
+                // header's wash and a selected strip's (tests/PlaylistTests.cpp, MixerViewTests.cpp), never an edge in another
                 // colour.
                 const auto colour = lamp.colour.withMultipliedAlpha (lamp.alpha);
-                const auto edge = lamp.colour.withAlpha (1.0f)
-                                      .interpolatedWith (isLight (p) ? juce::Colours::black : juce::Colours::white,
-                                                         isLight (p) ? SwitchTint::litEdgeLight : SwitchTint::litEdgeDark)
-                                      .withAlpha (colour.getFloatAlpha());
                 g.setColour (colour);
                 g.fillEllipse (light);
-                g.setColour (edge);
-                g.drawEllipse (light.reduced (SwitchTint::edge / 2.0f), SwitchTint::edge);
+
+                if (isLight (p))
+                {
+                    g.setColour (lamp.colour.withAlpha (1.0f)
+                                     .interpolatedWith (juce::Colours::black, SwitchTint::litEdge)
+                                     .withAlpha (colour.getFloatAlpha()));
+                    g.drawEllipse (light.reduced (SwitchTint::edge / 2.0f), SwitchTint::edge);
+                }
             }
             else
             {
@@ -2401,6 +2404,95 @@ float getShapeCorner (Look look, float corner)
 float getShapeCorner (const juce::Component& component, float corner)
 {
     return getShapeCorner (getLook (component), corner);
+}
+
+juce::Path getTrackMarkOutline (Look look, const TrackMarkSpec& mark)
+{
+    const auto& area = mark.area;
+    const auto down = area.getHeight() >= area.getWidth();
+    const auto across = down ? area.getWidth() : area.getHeight();
+    const auto corner = std::min (across / 2.0f, look == Look::porcelain ? across / 2.0f : getShapeCorner (look, TrackStrip::corner));
+
+    // Its ends rounded where they are its own; square where it runs on into the next row.
+    const auto roundStart = ! mark.runsOnBefore, roundEnd = ! mark.runsOnAfter;
+    juce::Path outline;
+    outline.addRoundedRectangle (area.getX(), area.getY(), area.getWidth(), area.getHeight(), corner, corner, roundStart,
+                                 down ? roundStart : roundEnd, down ? roundEnd : roundStart, roundEnd);
+    return outline;
+}
+
+std::optional<juce::Colour> getTrackMarkEdge (const Palette& p, juce::Colour colour, juce::Colour ground)
+{
+    constexpr auto least = 3.0;  // WCAG 2.2, 1.4.11
+    constexpr auto step = 0.05f; // how much further each try mixes it
+    const auto light = isLight (p);
+
+    if (! light && getContrastRatio (colour, ground) >= least)
+        return {};
+
+    // Its own hue, mixed toward black (light) or white (dark) by the lit lights' edge's share, or further: the least that reads.
+    const auto toward = light ? juce::Colours::black : juce::Colours::white;
+    auto share = SwitchTint::litEdge;
+    auto edge = colour.interpolatedWith (toward, share);
+
+    while (getContrastRatio (edge, ground) < least && share < 1.0f)
+    {
+        share = std::min (1.0f, share + step);
+        edge = colour.interpolatedWith (toward, share);
+    }
+
+    return edge;
+}
+
+void drawTrackMark (juce::Graphics& g, Look look, const Palette& p, const TrackMarkSpec& mark)
+{
+    if (mark.area.isEmpty())
+        return;
+
+    // Its fill, then its edge a pixel inside its outline, on the same corners. An end that runs on into the next row has no
+    // edge across it: the edge's outline goes on past the area there, and what of it lies outside the fill is clipped away.
+    const auto outline = getTrackMarkOutline (look, mark);
+    g.setColour (mark.colour);
+    g.fillPath (outline);
+
+    if (const auto edge = getTrackMarkEdge (p, mark.colour, mark.ground))
+    {
+        const auto down = mark.area.getHeight() >= mark.area.getWidth();
+        const auto past = 2.0f * SwitchTint::edge;
+        auto inside = mark;
+        inside.area = mark.area.reduced (SwitchTint::edge / 2.0f);
+
+        if (mark.runsOnBefore)
+            inside.area = down ? inside.area.withTop (mark.area.getY() - past) : inside.area.withLeft (mark.area.getX() - past);
+
+        if (mark.runsOnAfter)
+            inside.area =
+                down ? inside.area.withBottom (mark.area.getBottom() + past) : inside.area.withRight (mark.area.getRight() + past);
+
+        juce::Path stroke;
+        juce::PathStrokeType (SwitchTint::edge).createStrokedPath (stroke, getTrackMarkOutline (look, inside));
+        const juce::Graphics::ScopedSaveState state (g);
+        g.reduceClipRegion (outline);
+        g.setColour (*edge);
+        g.fillPath (stroke);
+    }
+}
+
+void drawRowWash (juce::Graphics& g, Look look, juce::Rectangle<float> area, juce::Colour colour)
+{
+    if (area.isEmpty())
+        return;
+
+    g.setColour (colour);
+
+    if (look == Look::porcelain)
+    {
+        const auto placed = kept::place (MaterialShape::rounded (area, Porcelain::tileCorner), area, Porcelain::tileCorner);
+        g.fillPath (placed.outline.fill, placed.at);
+        return;
+    }
+
+    g.fillRoundedRectangle (area, getShapeCorner (look, cornerRadius));
 }
 
 void drawGroove (juce::Graphics& g, Look look, const Palette& p, const GrooveSpec& groove)

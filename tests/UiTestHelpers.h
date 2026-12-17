@@ -126,6 +126,18 @@ void checkChildrenApart (juce::Component&);
 // holds it, where a 1 px ring covers whole pixels.
 double getMarkContrast (juce::Component& root, juce::Component& mark);
 
+// How well a switch's lit light reads where it sits (WCAG 2.2, 1.4.11), by its own pixels: of the pixels whose middles lie
+// inside its disc (ui::getLampLight() of the switch's bounds), how many reach 3:1 against the pixel at the switch's left edge,
+// the surface behind it, and how many must: half its circumference's, as many as an edge a pixel wide round half of it (as
+// tests/MaterialsTests.cpp counts half an outline), so that neither one soft pixel nor a ring outside the disc (a soloed
+// light's) carries it. Painted at twice the size of `root`, which holds it.
+struct LitLightReading
+{
+    int readable = 0, needed = 0;
+};
+
+LitLightReading readLitLight (juce::Component& root, juce::Component& lamp);
+
 // The controls showing in a component (whatever takes the keyboard, and every button, knob, list, text and label) that
 // aren't whole inside each component that holds them, up to that one, by their titles: a label without one by its words in
 // quotes, a list's own text not at all (the list counts), anything else without one as "(untitled)".

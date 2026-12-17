@@ -224,7 +224,11 @@ It refuses:
   note, a display, has its own size (`TunerTint.noteSize`).
 - **One edge for every mark.** A tick box and a radio share their edge (`checkboxBorder`, `ButtonTint.markEdge`) and
   fill (`checkbox`); a lamp's mark while off (a muted track's ring, the record sign) is drawn in the ink of what it sits
-  on at `TrackTint.markInk`, so that it reads at least 3:1 on every track colour, which a test checks.
+  on at `TrackTint.markInk`, so that it reads at least 3:1 on a header's surface and its washes, which a test checks.
+- **A track's colour is one mark.** A header, a strip and a panel show a track's colour as a capsule (`TrackStrip`,
+  `drawTrackMark()`), never as a block of colour behind them, its fill the track's colour and, where it needs one to read
+  3:1 on what it sits on (every mark in the light mode), an edge in its own hue; a selected header takes a soft wash of it
+  (`TrackTint.selectedWashDark`, `selectedWashLight`).
 - **Name by purpose**, and give every new token a `$description` that says where it is used.
 
 ## Sending your change

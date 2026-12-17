@@ -265,6 +265,10 @@ bool ShellLayout::takesRoom (Panel panel) const
 
 void ShellLayout::updateTabsShown()
 {
+    // And the track each area names after its tabs, once the views have followed what is selected.
+    for (auto* area : getAreas())
+        area->refreshTrackTagSoon();
+
     if (parts.viewApplies == nullptr)
         return;
 

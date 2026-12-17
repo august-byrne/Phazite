@@ -32,7 +32,7 @@
         "selectedInactive": { "$value": { "colorSpace": "srgb", "components": [0.2, 0.2, 0.2], "hex": "#333333" },
             "$description": "A list's selected row while the list hasn't the keys, and the device shown beside its chain (list.inactiveSelectionBackground)" },
         "switchedOn": { "$value": { "colorSpace": "srgb", "components": [1, 0.8314, 0], "hex": "#ffd400" },
-            "$description": "Behind a switch that is on (Snap, Loop, the computer keyboard), a chosen option and a set filter chip: filled, opaque, in the accent's yellow, as one of a group of choices (the tools) is filled in the accent, so that on reads at once against what is off, which is edged in white (inputOption.activeBackground)" },
+            "$description": "Behind a switch that is on (Snap, Loop, the computer keyboard), a chosen option and a set filter chip: filled, opaque, in the accent's yellow, as one of a group of choices (the tools) is filled in the accent, so that on reads at once against what is off, which is edged in white. Its alpha decides how what is on is drawn: opaque, filled in it with the switch's ink on it; a translucent one would wash it (inputOption.activeBackground)" },
         "switchedOnEdge": { "$value": { "colorSpace": "srgb", "components": [1, 0.8314, 0], "hex": "#ffd400" },
             "$description": "The edge of a switch that is on (inputOption.activeBorder)" },
         "switchedOnInk": { "$value": { "colorSpace": "srgb", "components": [0, 0, 0], "hex": "#000000" },

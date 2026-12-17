@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Panels.h"
 #include "model/arrangement/AudioClipModel.h"
+#include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContext.h"
 #include "ui/audioclip/AudioClipEditor.h"
+#include "ui/components/ToolRow.h"
 #include "ui/input/CommandUI.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/Popups.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-shell.h>
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace phazite::ui
@@ -309,6 +314,22 @@ TimelineEditor& ClipEditorView::getEditor() const noexcept
     return pianoRoll;
 }
 
+std::optional<TrackID> ClipEditorView::getShownTrack() const
+{
+    if (showingAudio)
+    {
+        if (const auto clip = getClip (context, audioClipEditor.getClip()))
+            return clip->track;
+
+        return {};
+    }
+
+    if (const auto track = pianoRoll.getTrack(); track.isValid())
+        return track;
+
+    return {};
+}
+
 void ClipEditorView::show (ClipType type)
 {
     const auto audio = type == ClipType::audio;
@@ -334,6 +355,55 @@ void ClipEditorView::resized()
 {
     for (auto* editor : getChildren())
         editor->setBounds (getLocalBounds());
+}
+
+//==============================================================================
+TrackTag::TrackTag()
+{
+    setInterceptsMouseClicks (false, false); // a click there is the tab row's
+}
+
+void TrackTag::show (std::optional<Shown> track)
+{
+    if (track == shown)
+        return;
+
+    shown = std::move (track);
+    setTitle (shown.has_value() ? juce::String (words::viewAreas::shownTrack::title (shown->name)) : juce::String());
+    repaint();
+}
+
+int TrackTag::getIdealWidth() const
+{
+    if (! shown.has_value())
+        return 0;
+
+    const auto mark = shown->colour.has_value() ? TrackStrip::width + Space::s : 0;
+    return mark + (int) std::ceil (juce::GlyphArrangement::getStringWidth (juce::FontOptions (TextSize::body), shown->name));
+}
+
+void TrackTag::paint (juce::Graphics& g)
+{
+    if (! shown.has_value())
+        return;
+
+    // Its mark as tall as its name's text, then the name.
+    auto area = getLocalBounds();
+    const auto& p = getPalette (*this);
+
+    if (shown->colour.has_value())
+    {
+        const auto mark = area.removeFromLeft (TrackStrip::width).toFloat();
+        drawTrackMark (g, getLook (*this), p,
+                       { .area = mark.withSizeKeepingCentre (mark.getWidth(), std::min (mark.getHeight(), TextSize::body)),
+                         .colour = getTrackHue (*shown->colour, *this),
+                         .ground = p.surface }); // the tab row's
+        area.removeFromLeft (Space::s);
+    }
+
+    g.setColour (p.textMuted);
+    g.setFont (juce::FontOptions (TextSize::body));
+    g.drawText (shown->name, area, juce::Justification::centredLeft, true);
 }
 
 //==============================================================================
@@ -421,6 +491,8 @@ ViewArea::ViewArea (ViewPlace which, const Views& shown)
         holder.setTitle (words::viewAreas::titles::view);
         holder.keysStay = &keysStay;
     }
+
+    addChildComponent (trackTag);
 }
 
 ViewArea::~ViewArea() = default;
@@ -546,6 +618,7 @@ void ViewArea::currentTabChanged (int index, const juce::String&)
     holder.addAndMakeVisible (getViewComponent (tab));
     holder.resized();
     refreshTools();
+    refreshTrackTag();
 }
 
 TimelineEditor* ViewArea::getEditor (View tab) const
@@ -660,6 +733,38 @@ void ViewArea::refreshTabs()
     }
 
     refreshTools(); // the clip editor's tab shows the other editor's controls once it shows the other editor
+    refreshTrackTag();
+}
+
+std::optional<TrackTag::Shown> ViewArea::findShownTrack() const
+{
+    const auto shown = getShownTab();
+
+    if (! shown.has_value() || (*shown != View::clipEditor && *shown != View::devices))
+        return {};
+
+    const auto track = *shown == View::clipEditor ? views.clipEditor.getShownTrack() : views.devices.getChannel();
+
+    if (! track.has_value())
+        return {};
+
+    if (! track->isValid())
+        return TrackTag::Shown { .name = words::viewAreas::shownTrack::master }; // the master's channel is an empty ID
+
+    if (const auto channel = getChannel (views.context, *track))
+        return TrackTag::Shown { .name = channel->name, .colour = channel->colour };
+
+    return {};
+}
+
+void ViewArea::refreshTrackTag()
+{
+    cancelPendingUpdate();
+    const auto before = trackTag.getShown();
+    trackTag.show (findShownTrack());
+
+    if (trackTag.getShown() != before)
+        resized();
 }
 
 juce::TabBarButton* ViewArea::createTabButton (const juce::String& name, int)
@@ -697,16 +802,35 @@ void ViewArea::resized()
     juce::TabbedComponent::resized();
     leaveCorner (*this, cornerButtons); // the lower row's maximize, own window and hide, in its right area
 
-    // While the shown view has controls: the tabs as wide as they need, and after a gap, a hairline and another gap, the
-    // controls in the rest of the row up to the corner, the tabs leaving room for the controls' More button at least.
-    if (shownTools != nullptr && shownTools->getParentComponent() == this)
-    {
-        auto& bar = getTabbedButtonBar();
-        const auto row = bar.getBounds();
-        const auto tabsWidth = std::min (getTabsLength(), std::max (0, row.getWidth() - ToolRowTint::fromTabs - ToolRowTint::button));
+    // The tabs as wide as they need; after them, the track whose content the shown tab shows; then, after a gap, a hairline and
+    // another gap, the shown view's controls in the rest of the row up to the corner, the tabs leaving room for the controls'
+    // More button at least. The track's name takes only what the controls leave of their whole width, cut short, and goes
+    // where too little is left for its mark and a few letters, before the controls give any of theirs up.
+    auto& bar = getTabbedButtonBar();
+    const auto row = bar.getBounds();
+    const auto hasTools = shownTools != nullptr && shownTools->getParentComponent() == this;
+    const auto* tools = hasTools ? dynamic_cast<const ToolRow*> (shownTools.getComponent()) : nullptr;
+    const auto tabsWidth =
+        std::min (getTabsLength(), std::max (0, row.getWidth() - (hasTools ? ToolRowTint::fromTabs + ToolRowTint::button : 0)));
+    auto rest = row.withTrimmedLeft (tabsWidth);
+
+    const auto toolsWidth = hasTools ? ToolRowTint::fromTabs + (tools != nullptr ? tools->getIdealWidth() : ToolRowTint::button) : 0;
+    const auto tagIdeal = trackTag.getIdealWidth();
+    const auto tagWidth = std::min (tagIdeal, rest.getWidth() - ToolRowTint::fromTabs - toolsWidth);
+    const auto tagShows = trackTag.getShown().has_value() && tagWidth >= std::min (tagIdeal, ToolRowTint::nameLeast);
+    trackTag.setVisible (tagShows);
+
+    if (hasTools || tagShows)
         bar.setBounds (row.withWidth (tabsWidth));
-        shownTools->setBounds (row.withTrimmedLeft (tabsWidth + ToolRowTint::fromTabs));
+
+    if (tagShows)
+    {
+        trackTag.setBounds (rest.withTrimmedLeft (ToolRowTint::fromTabs).withWidth (tagWidth));
+        rest = rest.withTrimmedLeft (ToolRowTint::fromTabs + tagWidth);
     }
+
+    if (hasTools)
+        shownTools->setBounds (rest.withTrimmedLeft (ToolRowTint::fromTabs));
 
     repaint (getLocalBounds().withHeight (getTabBarDepth())); // the line between them, which moves with the tabs
 
@@ -719,9 +843,10 @@ juce::Rectangle<int> ViewArea::getToolsDivider() const
     if (shownTools == nullptr || shownTools->getParentComponent() != this || ! shownTools->isVisible())
         return {};
 
-    // In the middle of the room between the last tab and the first control.
+    // In the middle of the room between the last tab (or the track it names) and the first control.
     const auto row = getTabbedButtonBar().getBounds();
-    const auto x = row.getRight() + (ToolRowTint::fromTabs - ToolRowTint::divider) / 2;
+    const auto right = trackTag.isVisible() ? trackTag.getRight() : row.getRight();
+    const auto x = right + (ToolRowTint::fromTabs - ToolRowTint::divider) / 2;
     return { x, row.getY() + ToolRowTint::dividerInset, ToolRowTint::divider,
              std::max (0, row.getHeight() - 2 * ToolRowTint::dividerInset) };
 }
