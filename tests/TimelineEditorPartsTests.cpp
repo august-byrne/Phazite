@@ -449,9 +449,11 @@ TEST_CASE ("A ruler says where it is at every zoom: the bars' numbers, then the 
     REQUIRE (pinned.has_value());
     CHECK (pinned->x == doctest::Approx (keptAt));
 
-    // Bar 4's start nearing the left edge pushes it aside, left of where bar 4's number is.
+    // Bar 4's start nearing the left edge pushes it aside, left of where bar 4's number is: 2 pixels from it, nearer than the
+    // kept number's place, so that a number of any width moves (at 10 pixels Linux's narrower "3" fitted where it was kept,
+    // CI 2026-12-17).
     const auto ppb = editor.getView().pixelsPerBeat;
-    editor.setViewStart (phazite::test::beatAt (12.0) - phazite::BeatDuration::fromBeats (10.0 / ppb));
+    editor.setViewStart (phazite::test::beatAt (12.0) - phazite::BeatDuration::fromBeats (2.0 / ppb));
     labels = paint();
     pinned = pinnedOf (labels);
     REQUIRE (pinned.has_value());

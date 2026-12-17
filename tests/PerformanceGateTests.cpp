@@ -42,6 +42,7 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/AudioWork.h"
+#include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Grid.h"
 #include "model/arrangement/internal/Sections.h"
@@ -6601,6 +6602,14 @@ TEST_CASE ("Performance gate: Select All on a song of 200 tracks of 10 clips loo
         selection.selectOnly (phazite::getClips (song, tracks[1]).front());
         phazite::test::dispatchPendingMessages();
         REQUIRE (phazite::getShownChannel (s.context) == tracks[1]);
+
+        // The clip renders' look at every clip once the clips are quiet (model/arrangement/internal/ClipRenders.h:
+        // checkFailedAgain(), which its timer calls 300 ms after they last changed) made now, its timer stopped: on a slow
+        // build (CI's Clang Debug, 2026-12-17) it came due during Select All and was counted with the selection's message.
+        auto* renders = phazite::getClipRenders (s.context);
+        REQUIRE (renders != nullptr);
+        renders->checkFailedAgain();
+        phazite::test::dispatchPendingMessages();
 
         Counts counts;
         auto visited = phazite::countElementsVisited();

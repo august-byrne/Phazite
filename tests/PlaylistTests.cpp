@@ -4482,9 +4482,12 @@ TEST_CASE ("A click near a track header's left edge opens its colour menu, its m
     mouse.moveTo ({ TrackStrip::hitWidth + 4, middle });
     CHECK_FALSE (header->isColourStripLit());
 
-    mouse.click ({ TrackStrip::hitWidth - 1, middle });
+    // Pressed, the menu shows; checked before the release, as JUCE takes a release off a menu opened on a press more than
+    // 250 ms after it opened for a press dragged off it, which closes it (the ASan build, slower, did, CI 2026-12-17).
+    mouse.press ({ TrackStrip::hitWidth - 1, middle });
     CHECK (modals->getNumModalComponents() == 1); // the colour menu
     juce::PopupMenu::dismissAllActiveMenus();
+    mouse.release();
     phazite::test::dispatchPendingMessages();
     CHECK (modals->getNumModalComponents() == 0);
 }

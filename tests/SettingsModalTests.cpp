@@ -877,11 +877,14 @@ TEST_CASE ("The settings' card paints every pixel of its opaque part, and is sea
             modal.setVisible (true);
 
             // At a scale, each pixel of the window's picture that a unit's pixel covers (a pixel of the card's at 100 %, and
-            // what lies under it at 125 %).
+            // what lies under it at 125 %). At 100 % a level apart at most: the card draws its corners' curve from its own
+            // origin and the backdrop from the window's, which optimized builds round a level apart, either way, at one pixel
+            // of a dark look's foot (CI's Windows release and Linux builds, 2026-12-17; a debug build paints them alike, with
+            // Direct2D and with JUCE's software renderer); a seam is many levels.
             auto differ = 0;
             const auto isNear = [scale] (juce::Colour a, juce::Colour b)
             {
-                const auto most = juce::exactlyEqual (scale, 1.0f) ? 0 : 8;
+                const auto most = juce::exactlyEqual (scale, 1.0f) ? 1 : 8;
                 return std::abs (a.getRed() - b.getRed()) <= most && std::abs (a.getGreen() - b.getGreen()) <= most
                        && std::abs (a.getBlue() - b.getBlue()) <= most;
             };
