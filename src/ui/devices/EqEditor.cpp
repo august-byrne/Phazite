@@ -9,6 +9,7 @@
 #include "text/Text.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -297,7 +298,7 @@ public:
     {
         const auto& palette = getPalette (*this);
         g.setColour (palette.background);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), cornerRadius);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), getShapeCorner (*this, cornerRadius));
 
         paintGrid (g, palette);
 

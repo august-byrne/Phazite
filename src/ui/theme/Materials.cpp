@@ -65,6 +65,19 @@ namespace
                && juce::exactlyEqual (a.getWidth(), b.getWidth()) && juce::exactlyEqual (a.getHeight(), b.getHeight());
     }
 
+    bool isLight (const Palette& p)
+    {
+        return p.background.getPerceivedBrightness() > 0.5f;
+    }
+
+    // Whether a theme fills what is on rather than washing it: its switch's colour opaque (high contrast's yellow, its ink black,
+    // as its chosen tool is filled in the accent), so that a set filter chip, which is tinted in its own mark elsewhere, is filled
+    // in it too, its words in the switch's ink.
+    bool isFilledWhenOn (const Palette& p)
+    {
+        return p.switchedOn.isOpaque();
+    }
+
     // Classic: the window as it was drawn before the looks, one drawing per kind of place, each kept pixel for pixel.
     namespace classic
     {
@@ -124,6 +137,18 @@ namespace
                     g.setColour (plate.fill);
                     g.fillRoundedRectangle (plate.area, plate.radius);
                     return;
+
+                case PlateKind::cardHeader:
+                {
+                    juce::Path band;
+                    band.addRoundedRectangle (plate.area.getX(), plate.area.getY(), plate.area.getWidth(), plate.area.getHeight(),
+                                              plate.radius, plate.radius, true, true, false, false);
+                    g.setColour (plate.fill);
+                    g.fillPath (band);
+                    g.setColour (p.panelBorder);
+                    g.fillRect (plate.divider);
+                    return;
+                }
 
                 case PlateKind::cardEdge:
                     g.setColour (p.border);
@@ -297,14 +322,17 @@ namespace
 
                 case KeyFace::filterChip:
                 {
-                    // Tinted while set, washed under the pointer; its edge on its outline (which is inset half a pixel already).
-                    // While it has the keyboard focus, all of it inside the focus's outline, which takes the edge's place, as
-                    // a button's fill is (a set chip's edge is the focus colour in every theme but Porcelain's dark one).
+                    // Tinted while set (filled in the switch's colour where the theme fills what is on, its switch's colour
+                    // opaque: high contrast's), washed under the pointer; its edge on its outline (which is inset half a pixel
+                    // already). While it has the keyboard focus, all of it inside the focus's outline, which takes the edge's
+                    // place, as a button's fill is, its edge then twice as wide, inside it (a set chip's edge is the focus
+                    // colour in every theme but Porcelain's dark one, and a pill's inset edge alone reads faintly round its
+                    // ends).
                     const auto chip = getFocusedFill (key);
 
                     if (state.on)
                     {
-                        g.setColour (key.mark);
+                        g.setColour (isFilledWhenOn (p) ? p.switchedOn : key.mark);
                         chip.fill (g);
                     }
 
@@ -315,7 +343,11 @@ namespace
                     }
 
                     g.setColour (key.edge);
-                    chip.stroke (g, 1.0f);
+
+                    if (state.focused)
+                        chip.withArea (chip.area.reduced (ButtonTint::focusWide / 2.0f - 0.5f)).stroke (g, ButtonTint::focusWide);
+                    else
+                        chip.stroke (g, 1.0f);
 
                     if (state.focused)
                     {
@@ -367,7 +399,7 @@ namespace
                     g.setColour (key.fill);
                     key.shape.fill (g);
                     g.setColour (key.edge);
-                    key.shape.withArea (key.shape.area.reduced (0.5f)).stroke (g, state.focused ? 2.0f : 1.0f);
+                    key.shape.withArea (key.shape.area.reduced (0.5f)).stroke (g, state.focused ? ButtonTint::focusWide : 1.0f);
                     return;
             }
         }
@@ -407,34 +439,35 @@ namespace
             const auto markInk =
                 (lamp.hot ? surfaceInk : surfaceInk.withMultipliedAlpha (TrackTint::markInk)).withMultipliedAlpha (lamp.alpha);
 
-            if (lamp.sign == LampSign::record)
+            if (lamp.lit)
             {
-                // Lit: a red dot, as record buttons are; off: its outline with a dot inside, the record sign, so that it isn't
-                // the hollow ring of a muted track's light beside it.
-                if (lamp.lit)
-                {
-                    g.setColour (lamp.colour.withMultipliedAlpha (lamp.alpha));
-                    g.fillEllipse (light);
-                }
-                else
-                {
-                    const auto size = light.getWidth();
-                    g.setColour (markInk);
-                    g.drawEllipse (light.reduced (ButtonTint::markEdge / 2.0f), ButtonTint::markEdge);
-                    g.fillEllipse (light.withSizeKeepingCentre (size * ArmTint::inner, size * ArmTint::inner));
-                }
-            }
-            else if (! lamp.lit)
-            {
-                g.setColour (markInk);
-                g.drawEllipse (light.reduced (ButtonTint::markEdge / 2.0f), ButtonTint::markEdge);
+                // Lit, one family whatever it says (a red disc armed, as record buttons are; green playing): a disc as large as
+                // its ring out, in its colour, its edge a pixel inside it in the colour's own hue, paler in the dark mode and
+                // deeper in the light (SwitchTint::litEdgeDark, litEdgeLight), which keeps it 3:1 from every track header's
+                // tint and a strip's wash where the colour alone isn't (tests/PlaylistTests.cpp), never an edge in another
+                // colour.
+                const auto colour = lamp.colour.withMultipliedAlpha (lamp.alpha);
+                const auto edge = lamp.colour.withAlpha (1.0f)
+                                      .interpolatedWith (isLight (p) ? juce::Colours::black : juce::Colours::white,
+                                                         isLight (p) ? SwitchTint::litEdgeLight : SwitchTint::litEdgeDark)
+                                      .withAlpha (colour.getFloatAlpha());
+                g.setColour (colour);
+                g.fillEllipse (light);
+                g.setColour (edge);
+                g.drawEllipse (light.reduced (SwitchTint::edge / 2.0f), SwitchTint::edge);
             }
             else
             {
-                g.setColour (p.background.withMultipliedAlpha (lamp.alpha));
-                g.fillEllipse (light.expanded (SwitchTint::edge));
-                g.setColour (lamp.colour.withMultipliedAlpha (lamp.alpha));
-                g.fillEllipse (light);
+                // Out: a ring (ButtonTint::markEdge wide); the record sign a ring with a dot inside, so that it isn't the hollow
+                // ring of a muted track's light beside it.
+                g.setColour (markInk);
+                g.drawEllipse (light.reduced (ButtonTint::markEdge / 2.0f), ButtonTint::markEdge);
+
+                if (lamp.sign == LampSign::record)
+                {
+                    const auto size = light.getWidth();
+                    g.fillEllipse (light.withSizeKeepingCentre (size * ArmTint::inner, size * ArmTint::inner));
+                }
             }
 
             if (lamp.halo.has_value())
@@ -451,16 +484,18 @@ namespace
         }
 
         // A slot's outline inside the gap the focus outline leaves while it has the keyboard focus, as a key's fill is
-        // (getFocusedFill()), or as it is.
+        // (getFocusedFill()), and inside the focus line's second pixel (ButtonTint::focusWide), or as it is.
         MaterialShape getFocusedSlot (const SlotSpec& slot)
         {
-            return slot.state.focused ? slot.shape.withArea (slot.shape.area.reduced (ButtonTint::focusGap)) : slot.shape;
+            const auto inset = ButtonTint::focusGap + ButtonTint::focusWide - 1.0f;
+            return slot.state.focused ? slot.shape.withArea (slot.shape.area.reduced (inset)) : slot.shape;
         }
 
         void drawSlot (juce::Graphics& g, const Palette& p, const SlotSpec& slot)
         {
             // A dashed outline, as a place for a thing to be; while it has the keyboard focus, inside the focus
-            // outline at its edge, as a key's fill is.
+            // outline at its edge, as a key's fill is. The outline twice as wide, its outer pixel where the dashes were and
+            // its inner one inside them: a pixel's line alone where the dashes were read under 3:1 from them.
             g.setColour (slot.edge);
             juce::Path dashed;
             const float dashes[] = { 4.0f, 3.0f };
@@ -468,7 +503,10 @@ namespace
             g.fillPath (dashed);
 
             if (slot.state.focused)
-                drawFocus (g, p, { .shape = slot.shape, .bounds = slot.bounds });
+            {
+                g.setColour (p.focus);
+                slot.shape.withArea (slot.shape.area.reduced (ButtonTint::focusWide / 2.0f)).stroke (g, ButtonTint::focusWide);
+            }
         }
     } // namespace classic
 
@@ -482,11 +520,6 @@ namespace
     // a paint fills in its colour): a paint fills what is kept, moved where it goes.
     namespace kept
     {
-        bool isLight (const Palette& p)
-        {
-            return p.background.getPerceivedBrightness() > 0.5f;
-        }
-
         // A rectangle with continuous corners, as Apple's: the curve eases into the straight edge (its corners reach 1.53 radii
         // along each side), not a quarter circle's sudden start; the corners smaller where the rectangle is too small for them.
         // Square where a corner's flag is false.
@@ -587,6 +620,7 @@ namespace
             OutlineKey key {};
             juce::Path fill {};  // the shape
             juce::Path foot {};  // the shade of its thickness: the pixel below its lower half, none under the shape itself
+            juce::Path crown {}; // the light catching its upper half: the pixel inside its outline there, the foot's mirror
             juce::Path top {};   // the light along its top: its first pixel down
             juce::Path inset {}; // a line a pixel wide just inside its edge: a tile's edge, a glaze's rim, the focus's outline
             mutable std::optional<juce::Path> dashes {}; // an empty slot's dashed outline, just inside its edge, made as one is drawn
@@ -662,6 +696,20 @@ namespace
                     outline.foot.lineTo (i->x, std::min (i->y + 1.0f, key.footLimit));
 
                 outline.foot.closeSubPath();
+            }
+
+            // The crown: between its upper half and the same a pixel lower, inside it.
+            if (const auto run = getRun (points, false, key.height / 2.0f); run.size() > 1)
+            {
+                outline.crown.startNewSubPath (run.front());
+
+                for (size_t i = 1; i < run.size(); ++i)
+                    outline.crown.lineTo (run[i]);
+
+                for (auto i = run.rbegin(); i != run.rend(); ++i)
+                    outline.crown.lineTo (i->x, std::min (i->y + 1.0f, key.height / 2.0f));
+
+                outline.crown.closeSubPath();
             }
 
             // The top: what of it is no more than a pixel down.
@@ -847,6 +895,18 @@ namespace
             g.fillPath (path, at);
         }
 
+        // A focus outline twice as wide (ButtonTint::focusWide) just inside a shape's outline: two lines a pixel wide, the
+        // second a pixel inside the first, its corners a pixel less round, so that both keep one centre.
+        void drawWideFocus (juce::Graphics& g, const Palette& p, const MaterialShape& shape, float corner, bool soft)
+        {
+            for (auto inset = 0.0f; inset < ButtonTint::focusWide; inset += 1.0f)
+            {
+                const auto [outline, at] =
+                    place (shape.withArea (shape.area.reduced (inset)), shape.area, std::max (0.0f, corner - inset), soft);
+                fill (g, outline.inset, at, p.focus);
+            }
+        }
+
         //==============================================================================
         // A knob's body and a fader's thumb, raised and lit from above, by a look's numbers (Porcelain's group, Slate's).
         struct RaisedRecipe
@@ -859,7 +919,8 @@ namespace
             float dropShare = 0.0f, dropMost = 0.0f;                 // how far a knob's shade drops: a share of its groove, at most
             float thumbDark = 0.0f, thumbLight = 0.0f, thumbEdgeLight = 0.0f; // a thumb's face, its light, its edge in the light
             float thumbCorner = 0.0f, thumbFocusInset = 0.0f;                 // a thumb's corners, its focus's second line
-            bool soft = true; // a thumb's corners continuous (Porcelain's), else plain (Slate's)
+            bool soft = true;     // a thumb's corners continuous (Porcelain's), else plain (Slate's)
+            bool darkFoot = true; // a thumb's foot's shade in the dark mode too (Slate's stone key), else in the light alone
         };
 
         juce::Image makeKnobPicture (const Palette& p, const KnobKey& key, const RaisedRecipe& recipe)
@@ -941,15 +1002,19 @@ namespace
             g.drawImageTransformed (picture.image, juce::AffineTransform::scale (1.0f / scale).translated (whole / scale - knob.origin));
         }
 
-        // A fader's thumb, raised, lit from above: its shade at its foot (all that shows of a shade under its opaque face), its
-        // face, a line of light along its top, its edge in the light; with the keyboard's focus, its edge the focus's, twice as
-        // wide: a second line inside the first, with one centre.
+        // A fader's thumb, raised, lit from above: its shade at its foot (all that shows of a shade under its opaque face; in the
+        // dark mode only where the look keeps it, as Porcelain's tiles stand apart by their tone there), its face, a line of
+        // light along its top, its edge in the light; with the keyboard's focus, its edge the focus's, twice as wide: a second
+        // line inside the first, with one centre.
         void drawRaisedThumb (juce::Graphics& g, const Palette& p, const KeySpec& key, const RaisedRecipe& recipe)
         {
             const auto light = isLight (p);
             const auto placed = place (key.shape, key.bounds, recipe.thumbCorner, recipe.soft);
             const auto& outline = placed.outline;
-            fill (g, outline.foot, placed.at, juce::Colours::black.withAlpha (light ? recipe.shadeLight : recipe.shadeDark));
+
+            if (light || recipe.darkFoot)
+                fill (g, outline.foot, placed.at, juce::Colours::black.withAlpha (light ? recipe.shadeLight : recipe.shadeDark));
+
             fill (g, outline.fill, placed.at, light ? juce::Colours::white : p.surfaceRaised.interpolatedWith (p.text, recipe.thumbDark));
             fill (g, outline.top, placed.at,
                   juce::Colours::white.withAlpha (std::min (1.0f, (light ? recipe.lightLight : recipe.lightDark) * recipe.thumbLight)));
@@ -1013,7 +1078,8 @@ namespace
                                         .thumbEdgeLight = Porcelain::thumbEdgeLight,
                                         .thumbCorner = Porcelain::thumbCorner,
                                         .thumbFocusInset = Porcelain::thumbFocusInset,
-                                        .soft = true };
+                                        .soft = true,
+                                        .darkFoot = false };
 
         // The keyboard's focus: an outline just inside the bounds, its corners as given (a tile's: Porcelain::focusCornerGrowth
         // rounder than the tile's inside it, one centre for both).
@@ -1041,21 +1107,25 @@ namespace
                 fill (g, placed.outline.fill, placed.at, getVeil (p, down, alpha));
         }
 
-        // A tile laid on the plate: flat, translucent white so that the plate's tone shows through, its thickness a pixel of shade
-        // at its foot (none while held down); while on, the glaze over it.
+        // A tile laid on the plate: flat, translucent white so that the plate's tone shows through; in the light mode its
+        // thickness a pixel of shade at its foot, in the dark (where a shade under it read as a hard black lip, and tone alone
+        // parts it from the plate, as it parts the plates) a crown, light catching the inside of its upper half; neither while
+        // held down. While on, the glaze over it.
         void drawTile (juce::Graphics& g, const Palette& p, const Placed& placed, std::optional<juce::Colour> on, bool hot, bool down,
                        float alpha)
         {
             const auto light = isLight (p);
             const auto& outline = placed.outline;
 
-            if (! down)
-                fill (g, outline.foot, placed.at,
-                      juce::Colours::black.withAlpha ((light ? Porcelain::footLight : Porcelain::footDark) * alpha));
+            if (light && ! down)
+                fill (g, outline.foot, placed.at, juce::Colours::black.withAlpha (Porcelain::footLight * alpha));
 
             const auto white =
                 light ? (hot ? Porcelain::tileLightOver : Porcelain::tileLight) : (hot ? Porcelain::tileDarkOver : Porcelain::tileDark);
             fill (g, outline.fill, placed.at, juce::Colours::white.withAlpha (white * alpha));
+
+            if (! light && ! down)
+                fill (g, outline.crown, placed.at, juce::Colours::white.withAlpha (Porcelain::crownDark * alpha));
 
             if (light) // its edge, so that a white tile shows on a white plate
                 fill (g, outline.inset, placed.at, juce::Colours::black.withAlpha (Porcelain::tileEdgeLight * alpha));
@@ -1229,10 +1299,31 @@ namespace
                     drawRaisedThumb (g, p, key, raised);
                     return;
 
-                case KeyFace::displayPart:
                 case KeyFace::tickBox:
                 case KeyFace::radio:
-                    // The display's text on its well, a tick box and a radio, as Classic's.
+                {
+                    // A small field: its inset shade, as a field's (getFieldShade()), a tick box's corners a field's scaled to its
+                    // size, continuous, a radio round; its edge every look's one border (ButtonTint::markEdge, the place's
+                    // colour), a pixel inside its outline; chosen, a radio's dot, as Classic's. At the state's alpha (1: the
+                    // look and feel draws a disabled one whole, as one layer).
+                    const auto corner = Porcelain::tileCorner * key.shape.area.getHeight() / (float) controlHeight;
+                    const auto placed = place (key.shape, key.bounds, corner);
+                    fill (g, placed.outline.fill, placed.at, getFieldShade (p, state.alpha));
+                    fill (g, placed.outline.inset, placed.at, key.edge.withMultipliedAlpha (state.alpha));
+
+                    if (key.face == KeyFace::radio && state.on)
+                    {
+                        const auto& box = key.shape.area;
+                        g.setColour (key.mark.withMultipliedAlpha (state.alpha));
+                        g.fillEllipse (
+                            box.withSizeKeepingCentre (box.getWidth() * ChoiceTint::radioDot, box.getHeight() * ChoiceTint::radioDot));
+                    }
+
+                    return;
+                }
+
+                case KeyFace::displayPart:
+                    // The display's text on its well, as Classic's.
                     classic::drawKey (g, p, key);
                     return;
             }
@@ -1443,12 +1534,34 @@ namespace
                     return;
                 }
 
+                case PlateKind::card:
+                {
+                    // A plate raised over the dimmed window: in the light mode the panels' shadow round it (near and far), in the
+                    // dark none, tone alone parting it as it parts the panels; its body with the plates' continuous corners.
+                    if (isLight (p))
+                        drawShadow (g, plate.area);
+
+                    juce::Path body;
+                    addSoftRect (body, plate.area, Porcelain::plateRadius);
+                    g.setColour (plate.fill);
+                    g.fillPath (body);
+                    return;
+                }
+
+                case PlateKind::cardHeader:
+                    // On the card's plate, no band of its own, parted from its body by a hairline in the border colour.
+                    g.setColour (p.border);
+                    g.fillRect (plate.divider);
+                    return;
+
+                case PlateKind::cardEdge:
+                    // No edge, as a panel's plate has none.
+                    return;
+
                 case PlateKind::ground:
                 case PlateKind::column:
-                case PlateKind::card:
-                case PlateKind::cardEdge:
                     // A component's ground and a column inside a plate (no plate on a plate: a device's parts keep their lines),
-                    // and a modal card (its edge over the dimmed window, its shadow's corners its own), as Classic's.
+                    // as Classic's.
                     classic::drawPlate (g, Look::porcelain, p, plate);
                     return;
             }
@@ -1839,7 +1952,8 @@ namespace
                                         .thumbEdgeLight = Slate::thumbEdgeLight,
                                         .thumbCorner = Slate::thumbCorner,
                                         .thumbFocusInset = Slate::thumbFocusInset,
-                                        .soft = false };
+                                        .soft = false,
+                                        .darkFoot = true };
 
         void drawKey (juce::Graphics& g, const Palette& p, const KeySpec& key)
         {
@@ -2055,11 +2169,12 @@ namespace
 
         void drawSlot (juce::Graphics& g, const Palette& p, const SlotSpec& slot)
         {
-            // Its dashes inside the focus outline while it has the keyboard, as an add key's are (drawButton()).
+            // Its dashes inside the focus outline while it has the keyboard, as an add key's are (drawButton()), the outline
+            // twice as wide, as Classic's.
             drawEmpty (g, p, cut (classic::getFocusedSlot (slot), slot.bounds), slot.state);
 
             if (slot.state.focused)
-                drawFocus (g, p, { .shape = slot.shape, .bounds = slot.bounds });
+                drawWideFocus (g, p, slot.shape, slot.shape.corner, false);
         }
 
         void drawKnobBody (juce::Graphics& g, const Palette& p, const KnobBodySpec& knob)
@@ -2150,10 +2265,27 @@ void drawPlate (juce::Graphics& g, Look look, const Palette& p, const PlateSpec&
 
 int getPlateReach (Look look, const Palette& p, PlateKind kind)
 {
-    if (look != Look::porcelain || kind != PlateKind::panel || ! kept::isLight (p))
+    if (look != Look::porcelain || (kind != PlateKind::panel && kind != PlateKind::card) || ! isLight (p))
         return 0;
 
     return porcelain::getShadowMargin();
+}
+
+juce::Path getCardOutline (Look look, juce::Rectangle<float> area, float radius)
+{
+    juce::Path outline;
+
+    if (look == Look::porcelain)
+        kept::addSoftRect (outline, area, Porcelain::plateRadius);
+    else
+        outline.addRoundedRectangle (area, radius);
+
+    return outline;
+}
+
+bool hasOwnCardShadow (Look look)
+{
+    return look == Look::porcelain;
 }
 
 juce::Colour getFrameColour (Look look, const Palette& p)
@@ -2207,8 +2339,9 @@ juce::Colour getLitInk (Look look, const Palette& p, const LitInkSpec& lit)
         case LitKind::switchedOn:
             return p.switchedOnInk;
         case LitKind::set:
-            // Slate lights a set chip as all it lights, in the switch's ink.
-            return look == Look::slate ? p.switchedOnInk : p.textBright;
+            // Slate lights a set chip as all it lights, in the switch's ink; a theme that fills what is on fills it in the
+            // switch's colour, its ink the switch's.
+            return look == Look::slate || isFilledWhenOn (p) ? p.switchedOnInk : p.textBright;
         case LitKind::chosen:
             return lit.ink;
         case LitKind::filled:
@@ -2219,7 +2352,7 @@ juce::Colour getLitInk (Look look, const Palette& p, const LitInkSpec& lit)
     // legend (the accent's, the switch's ink); one filled whatever its state (accented) keeps the place's.
     if (look != Look::classic && ! lit.accented)
     {
-        const auto light = kept::isLight (p);
+        const auto light = isLight (p);
         const auto lift = look == Look::slate ? (light ? Slate::litInkLiftLight : Slate::litInkLiftDark)
                                               : (light ? Porcelain::litInkLiftLight : Porcelain::litInkLiftDark);
         const auto colour = lit.onColour.isTransparent() ? p.accent : lit.onColour.withAlpha (1.0f);
@@ -2260,6 +2393,32 @@ void drawField (juce::Graphics& g, Look look, const Palette& p, const FieldSpec&
     drawFieldEdge (g, look, p, field);
 }
 
+float getShapeCorner (Look look, float corner)
+{
+    return look == Look::slate ? corner * Slate::shapeCut : corner;
+}
+
+float getShapeCorner (const juce::Component& component, float corner)
+{
+    return getShapeCorner (getLook (component), corner);
+}
+
+void drawGroove (juce::Graphics& g, Look look, const Palette& p, const GrooveSpec& groove)
+{
+    const auto corner = std::min (groove.groove.getWidth(), groove.groove.getHeight()) / 2.0f;
+    g.setColour (look == Look::porcelain ? juce::Colours::black.withAlpha (isLight (p) ? Porcelain::grooveLight : Porcelain::grooveDark)
+                                         : p.controlBorder);
+    g.fillRoundedRectangle (groove.groove, corner);
+    g.setColour (groove.colour);
+    g.fillRoundedRectangle (groove.value, corner);
+}
+
+juce::Rectangle<float> getLampLight (juce::Rectangle<float> bounds)
+{
+    const auto size = std::min ({ bounds.getWidth(), bounds.getHeight(), (float) SwitchTint::trackHitSize }) * SwitchTint::light;
+    return bounds.withSizeKeepingCentre (size, size);
+}
+
 void drawLamp (juce::Graphics& g, Look look, const Palette& p, const LampSpec& lamp)
 {
     if (look == Look::slate)
@@ -2295,7 +2454,7 @@ void drawSlot (juce::Graphics& g, Look look, const Palette& p, const SlotSpec& s
 
     // Its dashes in the place's colour, fainter, just inside its outline, with continuous corners; the veil under the
     // pointer; all of it inside the focus outline while it has the keyboard, as an add key's is, the outline on the
-    // slot's edge.
+    // slot's edge, twice as wide, as Classic's.
     const auto placed = kept::place (classic::getFocusedSlot (slot), slot.bounds, Porcelain::tileCorner);
     kept::fill (g, kept::getDashes (placed.outline), placed.at, slot.edge.withMultipliedAlpha (Porcelain::slot * slot.state.alpha));
 
@@ -2303,8 +2462,7 @@ void drawSlot (juce::Graphics& g, Look look, const Palette& p, const SlotSpec& s
         kept::fill (g, placed.outline.fill, placed.at, porcelain::getVeil (p, slot.state.down));
 
     if (slot.state.focused)
-        porcelain::drawFocus (g, p, { .shape = slot.shape, .bounds = slot.shape.area },
-                              Porcelain::tileCorner + Porcelain::focusCornerGrowth);
+        kept::drawWideFocus (g, p, slot.shape, Porcelain::tileCorner + Porcelain::focusCornerGrowth, true);
 }
 
 void drawKnobBody (juce::Graphics& g, Look look, const Palette& p, const KnobBodySpec& knob)
@@ -2322,7 +2480,7 @@ juce::Colour getKnobPointerInk (Look look, const Palette& p, bool enabled, juce:
         return p.textMuted;
 
     if (look == Look::slate)
-        return value.withAlpha (1.0f).interpolatedWith (p.textBright, kept::isLight (p) ? Slate::pointerLiftLight : Slate::pointerLiftDark);
+        return value.withAlpha (1.0f).interpolatedWith (p.textBright, isLight (p) ? Slate::pointerLiftLight : Slate::pointerLiftDark);
 
     return look == Look::porcelain ? p.textBright : p.text;
 }

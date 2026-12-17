@@ -33,36 +33,6 @@ juce::String getLeftViewName (LeftView view)
 
 namespace
 {
-    // The settings' icon at the bar's foot, which opens a menu, as VS Code's Modern UI draws its Manage icon: on the hover wash
-    // in a rounded box under the pointer, brighter; otherwise dimmed (still readable). The area it was drawn in.
-    juce::Rectangle<float> drawIcon (juce::Graphics& g, juce::Component& item, juce::Drawable* drawable, juce::Colour& drawnIn, bool lit)
-    {
-        const auto& p = getPalette (item);
-        const auto bounds = item.getLocalBounds().toFloat();
-
-        if (lit)
-        {
-            g.setColour (p.hover);
-            g.fillRoundedRectangle (bounds.withSizeKeepingCentre (Shell::activityBoxSize, Shell::activityBoxSize), cornerRadius);
-        }
-
-        const auto colour = lit ? p.text : p.textMuted;
-        const auto area = bounds.withSizeKeepingCentre ((float) Shell::activityIconSize, (float) Shell::activityIconSize);
-
-        if (drawable != nullptr)
-        {
-            if (colour != drawnIn)
-            {
-                drawable->replaceColour (drawnIn, colour);
-                drawnIn = colour;
-            }
-
-            drawIconWithin (g, *drawable, area);
-        }
-
-        return area;
-    }
-
     // As VS Code counts the changes on its Source Control icon, and marks an update on its Manage icon: a pill at the icon's
     // lower right, in the accent color.
     void drawBadge (juce::Graphics& g, const juce::Component& item, juce::Rectangle<float> iconArea, const juce::String& count)
@@ -162,9 +132,9 @@ private:
 class ActivityBar::FootItem : public juce::Button
 {
 public:
-    FootItem (const juce::String& name, Icon icon)
+    FootItem (const juce::String& name, Icon iconShown)
         : juce::Button (name),
-          drawable (createIcon (icon))
+          icon (iconShown)
     {
         setButtonIntent (*this, ButtonIntent::open);
         setTitle (name);
@@ -184,15 +154,25 @@ public:
 
     void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
     {
-        const auto iconArea = drawIcon (g, *this, drawable.get(), drawableColour, isHighlighted || isDown);
+        // The face of the views' icons above it (an icon tab behind: paintTab()), as VS Code's Modern UI draws its Manage icon
+        // as it draws the views': the hover wash in a rounded box under the pointer, the selection's while held, its icon
+        // brighter; ringed while it has the keyboard focus. It opens a menu and shows nothing, so it is never in front.
+        const auto bounds = getLocalBounds().toFloat();
+        const auto iconSize = (float) Shell::activityIconSize;
+        const TabLook look { .pillHeight = Shell::activityBoxSize,
+                             .pillInset = (bounds.getWidth() - Shell::activityBoxSize) / 2.0f,
+                             .icon = &icon,
+                             .iconSize = iconSize,
+                             .iconAlone = true,
+                             .side = TabSide::right };
+        paintTab (g, *this, bounds, false, isHighlighted || isDown, isDown, look);
 
         if (badge)
-            drawBadge (g, *this, iconArea, "1");
+            drawBadge (g, *this, bounds.withSizeKeepingCentre (iconSize, iconSize), "1");
     }
 
 private:
-    std::unique_ptr<juce::Drawable> drawable;
-    juce::Colour drawableColour { madeIconColour };
+    TintedIcon icon;
     bool badge = false;
 };
 

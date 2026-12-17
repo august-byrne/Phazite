@@ -419,18 +419,29 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   apart from a switch; a test walks the window for a button that declares nothing.
 - **Porcelain** (2026-12-13) draws the window on a grey table (the surface mixed 7 % toward the text colour), its
   panels matte plates with corners of 12 px, shadowed in the light mode only. What changes the music is a thin flat
-  tile with a shade at its foot; the workspace's quiet and toolbar buttons are etched marks with no body until they
-  are on; an add is a dashed empty slot. On is a glaze in the control's colour with a rim, never a frost. A field
-  takes the shade of what it sits on and shows its edge only while it has the keyboard; a knob has a solid body with a
-  round cap, inside the lane its arcs leave. Lamps, tick boxes, radios, the modal card, the panel switches and the
-  shapes inside device editors draw as Classic's for now. Its numbers are tokens in `base.tokens.json`'s `Porcelain`
-  group, its colours in its two theme files.
+  tile: in the light mode a shade at its foot, in the dark none (a pixel of black there read as a hard lip under every
+  key, the owner, 2026-12-16), tone alone parting it from its plate, with a crown of light along the inside of its
+  upper half; a fader's thumb the same. The workspace's quiet and toolbar buttons are etched marks with no body until
+  they are on, the title bar's panel switches too (their state in their picture alone, as three lit keys in the title
+  bar would shout); an add is a dashed empty slot. On is a glaze in the control's colour with a rim, never a frost. A
+  field takes the shade of what it sits on and shows its edge only while it has the keyboard; a fader's groove the
+  same shade, deeper in the light, its value part in its colour as a knob's arc; a tick box and a radio are small
+  fields in the one border every look gives them; a knob has a solid body with a round cap, inside the lane its arcs
+  leave. The settings' modal card is one of its plates raised over the window, its corners the plates', the panels'
+  shadow round it in the light mode and tone alone in the dark, its header on the plate over a hairline. Lamps draw as
+  Classic's, and so do the shapes inside device editors. Its numbers are tokens in `base.tokens.json`'s
+  `Porcelain` group, its colours in its two theme files.
 - **Marks:** a tick box and a radio share one edge (1 px, `checkboxBorder`; the text colour under the pointer, the
   focus colour with the keyboard's focus) and one fill; a chosen radio shows by its dot, a ticked box by its tick, and a
-  disabled one is the whole control at half its alpha. A lamp's mark while off (the arm's record sign, a muted track's
-  ring, a device's power switch) is 1 px in the ink of what it sits on, at 70 %: the header's ink on a track's header,
-  else the text colour, so that it reads at least 3:1 on every track colour and on a selected strip, where a fixed grey
-  read 1.7:1.
+  disabled one is the whole control at half its alpha. The lamps (a track's arm, its mute and solo, a device's power
+  switch) are one family of round lights, one size where they sit together (the arm's ring's, 55 % of the switch's
+  size: the owner, 2026-12-16, as they looked unrelated beside each other). Off, a ring 1 px in the ink of what it sits
+  on, at 70 %: the header's ink on a track's header, else the text colour, so that it reads at least 3:1 on every track
+  colour and on a selected strip, where a fixed grey read 1.7:1; the arm's with the record sign's dot inside. On, a
+  disc as large in its colour (armed red, playing green, soloed yellow with its ring outside), never on an edge of
+  another colour (it sat on a black or white edge before), but edged a pixel inside in its own hue, paler in the dark
+  mode and deeper in the light, which keeps it 3:1 from every track header's tint, where some colours alone read
+  under 2:1.
 - **Words:** the text the window shows goes in the strings table (`resources/strings/`, in i18next's JSON format; moved
   area by area, as the status above says), one file an area, made into C++ as Phazite builds, so that a writer changes a
   text in one place and a sentence stays whole for a translator. Only English is written; the table is built so that
@@ -531,7 +542,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   settings, so that each look has its dark and its light; high contrast is Classic's alone, as the most contrast is
   one drawing, not a style.
 - Slate (the owner, 2026-12-13) is the frame and panels as slate: cool, matte, cut square (corners of 4 px), parted by
-  scored lines, with no shadows. What changes the music is a stone key; the workspace's tools are engraved marks; an
+  scored lines, with no shadows; the shapes a device's editor paints itself (a graph's well and its ranges, a pad, a
+  meter, a badge) cut squarer than Classic rounds them, their corners half its (`Slate::shapeCut`). What changes the music is a stone key; the workspace's tools are engraved marks; an
   add is a slot in fern dashes, at the weight of Classic's slot outline and full fern under the pointer, as fifteen
   slots at full strength were the loudest thing in the mixer. What is on is lit from within: its face tinted and
   rimmed in amber (a darker ochre in light, where ochre on its tint read 2.6:1), its legend in amber's ink. In dark
@@ -543,8 +555,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - Every control that is on differs from itself off by at least 3:1 on painted pixels, in Classic, Porcelain and Slate,
   dark and light (2026-12-13; WCAG 2.2's 1.4.11, measured by `tests/MaterialsTests.cpp`). Classic's dark switches and
   set filter chips fell short with an edge in the accent, and take the focus colour, the blue a switch's wash is made
-  of, as Dark Modern edges a toggled option in its wash's blue. High contrast's switches fall short, white against
-  yellow (the backlog). Porcelain draws no frost and no round lamps: the approved trial pictures show neither, and its
+  of, as Dark Modern edges a toggled option in its wash's blue. High contrast fills what is on in its yellow with black
+  ink (a switch, a chosen option, a set filter chip), as its chosen tool is filled, where a wash of yellow edged in
+  yellow read 1.4:1 from white. A focus line that would lie where a control's own line is at rest is 2 px wide (the
+  Add track row's slot, a set filter chip's edge inside the outline), so that every focus reads 3:1 too. Porcelain draws no frost and no round lamps: the approved trial pictures show neither, and its
   glaze with a rim reaches 3:1 alone. Slate's lit face reaches 3:1 by its rim, with its glows left out of the test.
 - A track's colour is saved as one of eight keys, not as a colour: a user picks one of eight, and each look owns its
   hues, so a song opened in another look keeps which colour each track is.

@@ -3,6 +3,7 @@
 #include "model/mixer/MixerModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-components.h>
@@ -172,16 +173,16 @@ void SidechainButton::paintButton (juce::Graphics& g, bool isHighlighted, bool i
     const auto bounds = getLocalBounds().toFloat();
     const auto alpha = isEnabled() ? 1.0f : 0.5f;
     g.setColour (p.surface);
-    g.fillRoundedRectangle (bounds, cornerRadius);
+    g.fillRoundedRectangle (bounds, getShapeCorner (*this, cornerRadius));
 
     if (isEnabled() && (isHighlighted || isDown))
     {
         g.setColour (isDown ? p.selected : p.hover);
-        g.fillRoundedRectangle (bounds, cornerRadius);
+        g.fillRoundedRectangle (bounds, getShapeCorner (*this, cornerRadius));
     }
 
     g.setColour ((hasKeyboardFocus (false) ? p.focus : p.controlBorder).withMultipliedAlpha (alpha));
-    g.drawRoundedRectangle (bounds.reduced (0.5f), cornerRadius, 1.0f);
+    g.drawRoundedRectangle (bounds.reduced (0.5f), getShapeCorner (*this, cornerRadius), 1.0f);
 
     const juce::Point<float> arrow { bounds.getRight() - (float) Space::m, bounds.getCentreY() };
     juce::Path chevron;

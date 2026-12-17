@@ -10,6 +10,7 @@
 #include "ui/components/TypedField.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -765,7 +766,7 @@ void DynamicsCurve::paint (juce::Graphics& g)
     const auto& p = getPalette (*this);
     const auto tint = frozen ? p.textMuted : colour.value_or (getDeviceTint (*this));
     const auto area = getArea();
-    graph::paintBackground (g, p, getLocalBounds().toFloat());
+    graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
 
     // The grid, the same across and up: a line every 6 dB, the 0 dB lines stronger, and level in equalling level out; its
     // labels (getLabels()).

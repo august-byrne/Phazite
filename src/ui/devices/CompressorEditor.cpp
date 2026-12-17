@@ -8,6 +8,7 @@
 #include "model/project/ProjectContext.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -101,7 +102,7 @@ public:
     {
         const auto& palette = getPalette (*this);
         g.setColour (palette.background);
-        g.fillRoundedRectangle (meter, cornerRadius);
+        g.fillRoundedRectangle (meter, getShapeCorner (*this, cornerRadius));
         const auto middle = meter.getCentreY();
         const auto halfHeight = meter.getHeight() / 2.0f;
         const auto reduction = juce::jlimit (0.0f, 1.0f, editor.shownReduction / meterRange) * halfHeight;

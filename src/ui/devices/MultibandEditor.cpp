@@ -9,6 +9,7 @@
 #include "ui/components/Controls.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -226,7 +227,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& p = getPalette (*this);
-        graph::paintBackground (g, p, getLocalBounds().toFloat());
+        graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
         paintTraces (g, p);
 
         // The levels' scale down the right, as on the curve: a line every 6 dB, the 0 dB line stronger, numbered every 12.
@@ -547,7 +548,7 @@ public:
         const auto& p = getPalette (*this);
         const auto area = getArea();
         const auto axis = getFrequencies();
-        graph::paintBackground (g, p, getLocalBounds().toFloat());
+        graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
 
         // The levels' lines: 0 dB, and every 12 dB.
         for (auto level = lowestLevel + 12.0f; level < highestLevel; level += 12.0f)

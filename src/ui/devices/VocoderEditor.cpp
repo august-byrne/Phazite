@@ -8,6 +8,7 @@
 #include "model/base/Numbers.h"
 #include "model/project/ProjectContext.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -119,7 +120,7 @@ public:
         const auto tint = getDeviceTint (*this);
         const auto area = getLocalBounds().toFloat().reduced (1.0f);
         const auto frequencies = getFrequencies();
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         graph::paintFrequencyGrid (g, p, frequencies, true);
 
         const auto count = Vocoder::getNumBands (values);

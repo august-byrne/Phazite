@@ -4130,6 +4130,85 @@ TEST_CASE ("A track header's marks while off, the arm's sign and a muted light's
     }
 }
 
+TEST_CASE ("A track header's lit lights, playing, soloed and armed, read at least 3:1 on its header in every track colour, at rest, "
+           "selected and shown below, in every look, dark and light")
+{
+    // A lit light is a disc in its colour, edged a pixel inside it in its own hue (paler in the dark mode, deeper in the light:
+    // SwitchTint::litEdgeDark, litEdgeLight), as the colour alone reads under 3:1 on some tints (the playing green on a light
+    // green header, the armed red on a vermilion one in the dark): measured on painted pixels, the pixel of the light that
+    // differs most from the header beside it (WCAG 2.2, 1.4.11).
+    phazite::ui::LookAndFeel lookAndFeel;
+    PlaylistScreen screen;
+    screen.window.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window.setLookAndFeel (nullptr); } };
+
+    // Every track with an instrument, so that its record sign shows, the first armed for the keyboard; every track playing,
+    // then every track soloed (none silenced by another's solo, whose light is faint on purpose).
+    for (const auto& type : phazite::getDeviceTypes (screen.context))
+        if (type.description.fileOrIdentifier == "phaziteSynth")
+            for (const auto track : screen.tracks)
+                phazite::chooseInstrument (screen.context, track, type);
+
+    phazite::setMidiArmed (screen.context, screen.tracks[0], true);
+    phazite::test::dispatchPendingMessages();
+
+    for (const auto soloed : { false, true })
+    {
+        if (soloed)
+            for (const auto track : screen.tracks)
+                phazite::toggleSolo (screen.context, track);
+
+        phazite::test::dispatchPendingMessages();
+
+        for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+                                  phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark,
+                                  phazite::ui::ThemeName::slateLight, phazite::ui::ThemeName::highContrast })
+        {
+            lookAndFeel.setTheme (theme);
+            screen.window.sendLookAndFeelChange();
+
+            for (const auto& colour : phazite::getTrackColours())
+            {
+                CAPTURE (soloed);
+                CAPTURE (static_cast<int> (theme));
+                CAPTURE (colour.word);
+                phazite::setTrackColours (screen.context, screen.tracks, colour.key);
+                phazite::test::dispatchPendingMessages();
+                auto armed = 0;
+
+                for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+                {
+                    const auto row = phazite::getTrackRow (screen.context, header->getTrack());
+                    REQUIRE (row.has_value());
+
+                    for (const auto& [isSelected, isShownBelow] :
+                         { std::pair (false, false), std::pair (true, false), std::pair (false, true) })
+                    {
+                        CAPTURE (isSelected);
+                        CAPTURE (isShownBelow);
+                        header->update (*row, isSelected, isShownBelow);
+
+                        const auto switches = phazite::test::findAll<phazite::ui::TrackSwitch> (*header);
+                        REQUIRE (switches.size() == 1);
+                        CHECK (phazite::test::getMarkContrast (*header, *switches.getFirst()) >= 3.0);
+
+                        for (auto* arm : phazite::test::findAll<phazite::ui::ArmButton> (*header))
+                        {
+                            if (arm->isVisible() && arm->getToggleState())
+                            {
+                                CHECK (phazite::test::getMarkContrast (*header, *arm) >= 3.0);
+                                ++armed;
+                            }
+                        }
+                    }
+                }
+
+                CHECK (armed >= 3);
+            }
+        }
+    }
+}
+
 TEST_CASE ("The lanes' grid as painted: Slate's lines fade by one ratio a level from its bar's, its step's no fainter than "
            "Classic's; every other look paints Classic's lines")
 {

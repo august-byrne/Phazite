@@ -6,6 +6,7 @@
 #include "ui/components/ValueText.h"
 #include "ui/components/WheelLatch.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/Popups.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -43,10 +44,10 @@ float LevelAxis::levelAt (float y) const
 }
 
 //==============================================================================
-void paintBackground (juce::Graphics& g, const Palette& p, juce::Rectangle<float> area)
+void paintBackground (juce::Graphics& g, const Palette& p, Look look, juce::Rectangle<float> area)
 {
     g.setColour (p.background);
-    g.fillRoundedRectangle (area, cornerRadius);
+    g.fillRoundedRectangle (area, getShapeCorner (look, cornerRadius));
 }
 
 void paintFrequencyGrid (juce::Graphics& g, const Palette& p, const FrequencyAxis& axis, bool withNumbers)

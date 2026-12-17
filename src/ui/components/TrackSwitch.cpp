@@ -6,8 +6,6 @@
 
 #include <PhaziteText/ui-components.h>
 
-#include <algorithm>
-
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::components;
@@ -111,15 +109,12 @@ void paintMuteSoloLight (juce::Graphics& g, const juce::Component& component, co
                          std::optional<juce::Colour> markInk)
 {
     const auto& p = getPalette (component);
-    // The light as large as a switch of the usual size's, however large the switch is to click (SwitchTint::trackHitSize).
     const auto bounds = component.getLocalBounds().toFloat();
-    const auto size = std::min ({ bounds.getWidth(), bounds.getHeight(), (float) SwitchTint::size }) * SwitchTint::light;
-    const auto light = bounds.withSizeKeepingCentre (size, size);
 
-    // A lamp (ui/theme/Materials.h), a mark of the header. Muted: the light out, a hollow ring in the colour of the arm's sign
-    // beside it (the ink of the surface it sits on, muted: Materials.h). Otherwise lit, on an edge that keeps it
-    // apart from a tinted header: faint while others' solos silence it, in the solo colour while it is soloed, with a ring
-    // around it. Outlined in the focus colour while it has the keyboard, as a key is.
+    // A lamp (ui/theme/Materials.h), a mark of the header, as large as the arm's beside it (getLampLight()). Muted: the light
+    // out, a hollow ring in the colour of the arm's sign beside it (the ink of the surface it sits on, muted: Materials.h).
+    // Otherwise lit, a disc: faint while others' solos silence it, in the solo colour while it is soloed, with a ring around
+    // it. Outlined in the focus colour while it has the keyboard, as a key is.
     drawLamp (g, getLook (component), p,
               { .holder = { .enabled = component.isEnabled(),
                             .over = isHighlighted,
@@ -127,7 +122,7 @@ void paintMuteSoloLight (juce::Graphics& g, const juce::Component& component, co
                             .on = ! state.muted,
                             .focused = isDrawnFocused (component) },
                 .holderShape = MaterialShape::rounded (bounds, cornerRadius),
-                .light = light,
+                .light = getLampLight (bounds),
                 .bounds = bounds,
                 .colour = state.soloed ? p.soloed : p.playing.withMultipliedAlpha (state.silencedBySolo ? SwitchTint::silenced : 1.0f),
                 .lit = ! state.muted,

@@ -51,10 +51,10 @@ int getTitleBarHeight()
 #endif
 }
 
-// The rows at the card's top that its 8 px corners cut into inside its 1 px edge (the first whole row: 8 - sqrt (8 * 8 - 7 * 7),
-// rounded up), and at its foot as many as their radius, which the backdrop paints; the card's opaque part is the rest, inside
-// the edge.
-constexpr int cornerRows = 5, footRows = 8;
+// The rows at the card's top that Classic's 8 px corners cut into inside its 1 px edge (the first whole row: 8 - sqrt (8 * 8 -
+// 7 * 7), rounded up), and at its foot as many as their radius, which the backdrop paints, with the edge's column down each
+// side; the card's opaque part is the rest (ModalCard::findCut()).
+constexpr int cornerRows = 5, footRows = 8, sides = 1;
 
 // Where VS Code puts its modal editor in a window so big (modalEditorPart.ts), written out from the specification: 80 % of the
 // width and of the height under the title bar, at most 1400 by 900, centred in the whole window but under the title bar;
@@ -174,7 +174,7 @@ TEST_CASE ("The settings open in a card over the whole window, as VS Code's moda
         s.screen.window.setSize (size.x, size.y);
         CHECK (modal.getBackdrop().getBounds() == s.screen.shell.getLocalBounds());
         CHECK (modal.getCardBounds() == getExpectedCard (size.x, size.y, false));
-        CHECK (modal.getBounds() == modal.getCardBounds().withTrimmedTop (cornerRows).withTrimmedBottom (footRows).reduced (1, 0));
+        CHECK (modal.getBounds() == modal.getCardBounds().withTrimmedTop (cornerRows).withTrimmedBottom (footRows).reduced (sides, 0));
     }
 
 #if JUCE_WINDOWS
@@ -836,55 +836,120 @@ TEST_CASE ("A repaint inside the settings' card paints nothing of the window beh
 }
 
 // The card's opaque part paints every pixel of itself, and where it meets the backdrop's rows at the card's top and foot and
-// its edge down the sides, the card is the same as the backdrop paints it whole: its corners round, its edge unbroken.
+// its edge down the sides, the card is the same as the backdrop paints it whole: its corners round, its edge unbroken. In
+// every look, whose corners cut into the card's rows and columns as far as each look's corners reach (Porcelain's, its
+// plates' continuous corners, further); and at 125 %, where the opaque part fills the whole pixels round it, its corners as
+// clean, a few levels of rounding apart (a corner's edge drawn by both where their pixels overlap), along the curve. (Down
+// the sides at 125 % the opaque part's pixel covers part of Classic's edge, which then reads a crisp pixel wide, not a
+// defect: the sides and the edge's columns are compared at 100 %.)
 TEST_CASE ("The settings' card paints every pixel of its opaque part, and is seamless where it meets the rows its corners cut into, "
-           "dark and light")
+           "in every look, dark and light, at 100 % and 125 %")
 {
     ModalScreen s;
     auto& panel = s.open();
     phazite::test::Mouse (s.screen.window).moveTo ({ -100, -100 });
     auto& modal = s.modal();
 
-    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light })
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+                              phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark })
+        for (const auto scale : { 1.0f, 1.25f })
+        {
+            CAPTURE (static_cast<int> (theme));
+            CAPTURE (scale);
+            s.lookAndFeel.setTheme (theme);
+            phazite::ui::refreshTheme (s.screen.window);
+            CHECK (paintsEveryPixel (modal));
+
+            // The window with the card, and with only its backdrop, which paints the whole card where nothing covers it: the same
+            // along the joins (the rows either side of them, and the columns down the sides the card leaves to the backdrop, and
+            // the one beside them).
+            juce::Component::unfocusAllComponents(); // nothing outlined in the header
+            CHECK (panel.isShowing());
+            const auto card = modal.getCardBounds();
+            const auto topRows = modal.getY() - card.getY(), bottomRows = card.getBottom() - modal.getBottom();
+            const auto side = modal.getX() - card.getX();
+            CHECK (side >= 1);
+            const auto paint = [&s, scale]
+            { return s.screen.window.createComponentSnapshot (s.screen.window.getLocalBounds(), true, scale); };
+            const auto whole = paint();
+            modal.setVisible (false);
+            const auto backdropOnly = paint();
+            modal.setVisible (true);
+
+            // At a scale, each pixel of the window's picture that a unit's pixel covers (a pixel of the card's at 100 %, and
+            // what lies under it at 125 %).
+            auto differ = 0;
+            const auto isNear = [scale] (juce::Colour a, juce::Colour b)
+            {
+                const auto most = juce::exactlyEqual (scale, 1.0f) ? 0 : 8;
+                return std::abs (a.getRed() - b.getRed()) <= most && std::abs (a.getGreen() - b.getGreen()) <= most
+                       && std::abs (a.getBlue() - b.getBlue()) <= most;
+            };
+            const auto compare = [&] (int x, int y)
+            {
+                const auto area = (juce::Rectangle<float> ((float) x, (float) y, 1.0f, 1.0f) * scale).getSmallestIntegerContainer();
+
+                for (int py = area.getY(); py < area.getBottom(); ++py)
+                    for (int px = area.getX(); px < area.getRight(); ++px)
+                        if (! isNear (whole.getPixelAt (px, py), backdropOnly.getPixelAt (px, py)) && ++differ < 10)
+                            MESSAGE ("differs at " << (x - card.getX()) << ", " << (y - card.getY())
+                                                   << " of the card: " << whole.getPixelAt (px, py).toDisplayString (true) << " against "
+                                                   << backdropOnly.getPixelAt (px, py).toDisplayString (true));
+            };
+
+            for (int x = card.getX(); x < card.getRight(); ++x)
+                for (const auto y : { card.getY() + topRows - 1, card.getY() + topRows, card.getY() + topRows + 1,
+                                      card.getBottom() - bottomRows - 1, card.getBottom() - bottomRows })
+                    if (y != card.getBottom() - bottomRows - 1 || x < card.getX() + phazite::ui::SettingsTint::sideInset) // the list's foot
+                        if (juce::exactlyEqual (scale, 1.0f) || (x > card.getX() + side && x < card.getX() + 2 * topRows)
+                            || (x < card.getRight() - side - 1 && x >= card.getRight() - 2 * topRows))
+                            compare (x, y);
+
+            for (int y = card.getY(); y < card.getBottom() && juce::exactlyEqual (scale, 1.0f); ++y)
+            {
+                for (int x = 0; x <= side; ++x)
+                    compare (card.getX() + x, y);
+
+                for (int x = 0; x < side; ++x)
+                    compare (card.getRight() - 1 - x, y);
+            }
+
+            CHECK (differ == 0);
+        }
+}
+
+TEST_CASE ("The settings' card's header buttons are whole in its opaque part in every look, and Porcelain's card is one of its "
+           "plates: its header on the plate over a hairline, its corners the plates'")
+{
+    ModalScreen s;
+    s.open();
+    phazite::test::Mouse (s.screen.window).moveTo ({ -100, -100 });
+    auto& modal = s.modal();
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::porcelainDark, phazite::ui::ThemeName::porcelainLight,
+                              phazite::ui::ThemeName::slateLight })
     {
-        CAPTURE (theme == phazite::ui::ThemeName::dark ? "dark" : "light");
+        CAPTURE (static_cast<int> (theme));
         s.lookAndFeel.setTheme (theme);
         phazite::ui::refreshTheme (s.screen.window);
-        CHECK (paintsEveryPixel (modal));
-
-        // The window with the card, and with only its backdrop, which paints the whole card where nothing covers it: the same
-        // along the joins (the rows either side of them, and the edge's columns down the sides).
-        juce::Component::unfocusAllComponents(); // nothing outlined in the header
-        CHECK (panel.isShowing());
         const auto card = modal.getCardBounds();
-        const auto whole = phazite::test::paintComponent (s.screen.window);
-        modal.setVisible (false);
-        const auto backdropOnly = phazite::test::paintComponent (s.screen.window);
-        modal.setVisible (true);
 
-        auto differ = 0;
-        const auto compare = [&] (int x, int y)
-        {
-            if (whole.getPixelAt (x, y) != backdropOnly.getPixelAt (x, y))
-            {
-                if (++differ < 10)
-                    MESSAGE ("differs at " << (x - card.getX()) << ", " << (y - card.getY())
-                                           << " of the card: " << whole.getPixelAt (x, y).toDisplayString (true) << " against "
-                                           << backdropOnly.getPixelAt (x, y).toDisplayString (true));
-            }
-        };
+        // Its buttons inside it, which a top its corners pushed down would cut (Porcelain's continuous corners reach 18 px along
+        // each side).
+        CHECK (modal.getLocalBounds().contains (modal.getMaximizeButton().getBounds()));
+        CHECK (modal.getLocalBounds().contains (modal.getCloseButton().getBounds()));
 
-        for (int x = card.getX(); x < card.getRight(); ++x)
-            for (const auto y : { card.getY() + cornerRows - 1, card.getY() + cornerRows, card.getY() + cornerRows + 1,
-                                  card.getBottom() - footRows - 1, card.getBottom() - footRows })
-                if (y != card.getBottom() - footRows - 1 || x < card.getX() + phazite::ui::SettingsTint::sideInset) // the list's foot
-                    compare (x, y);
+        if (phazite::ui::getLook (theme) != phazite::ui::Look::porcelain)
+            continue;
 
-        for (int y = card.getY(); y < card.getBottom(); ++y)
-            for (const auto x : { card.getX(), card.getX() + 1, card.getRight() - 1 })
-                compare (x, y);
-
-        CHECK (differ == 0);
+        // Its header on the plate (the body's colour, not the title bar's), its hairline in the border colour; and its corner
+        // the plates' continuous one: a pixel three in from both sides, inside a quarter circle of 12 px, is outside it.
+        const auto& p = s.lookAndFeel.getPalette();
+        const auto image = phazite::test::paintComponent (s.screen.window);
+        CHECK (image.getPixelAt (card.getCentreX(), card.getY() + 17) == p.background);
+        CHECK (image.getPixelAt (card.getCentreX(), card.getY() + 33) == p.border);
+        CHECK (image.getPixelAt (card.getX() + 3, card.getY() + 3) != p.background);
+        CHECK (image.getPixelAt (card.getX() + 3, card.getY() + 40) == p.background);
     }
 }
 
@@ -985,7 +1050,8 @@ TEST_CASE ("The main window comes forward with the keys where they were in the s
 
 //==============================================================================
 // Pictures of the whole window with the settings open, for a person to compare with VS Code's (docs/vscode-look.md): 1280 by
-// 800, 1600 by 900 and the narrow layout at 800 by 500, dark and light, at the Audio group and searching "@modified".
+// 800, 1600 by 900 and the narrow layout at 800 by 500, in every look, dark and light, and high contrast, at the Audio group
+// and searching "@modified".
 TEST_CASE ("Pictures of the window with the settings open" * doctest::test_suite ("settings-pictures") * doctest::skip())
 {
     const juce::File folder (juce::SystemStats::getEnvironmentVariable ("PHAZITE_PICTURES", {}));
@@ -1002,11 +1068,17 @@ TEST_CASE ("Pictures of the window with the settings open" * doctest::test_suite
         MESSAGE (("Wrote " + file.getFullPathName()).toStdString());
     };
 
-    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::highContrast })
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::highContrast,
+                              phazite::ui::ThemeName::porcelainDark, phazite::ui::ThemeName::porcelainLight,
+                              phazite::ui::ThemeName::slateDark, phazite::ui::ThemeName::slateLight })
     {
-        const juce::String themeName = theme == phazite::ui::ThemeName::dark    ? "dark"
-                                       : theme == phazite::ui::ThemeName::light ? "light"
-                                                                                : "high-contrast";
+        const juce::String themeName = theme == phazite::ui::ThemeName::dark             ? "dark"
+                                       : theme == phazite::ui::ThemeName::light          ? "light"
+                                       : theme == phazite::ui::ThemeName::highContrast   ? "high-contrast"
+                                       : theme == phazite::ui::ThemeName::porcelainDark  ? "porcelain-dark"
+                                       : theme == phazite::ui::ThemeName::porcelainLight ? "porcelain-light"
+                                       : theme == phazite::ui::ThemeName::slateDark      ? "slate-dark"
+                                                                                         : "slate-light";
 
         for (const auto& size : { juce::Point<int> (1280, 800), juce::Point<int> (1600, 900), juce::Point<int> (800, 500) })
         {

@@ -1,7 +1,6 @@
 # Every design token's value (tests/GoldenDesignTokenTests.cpp), sorted: each token with its C++ type and value, then
 # each theme's palette, device families' and changes' colours (as juce::Colour takes them, AARRGGBB). A change here is a
 # change to how Phazite looks: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.
-ArmTint::dot float 0.55
 ArmTint::inner float 0.4
 AudioClipTint::bendPerHalfHeight float 1
 AudioClipTint::bendRadius float 5
@@ -27,6 +26,7 @@ AudioClipTint::warpLine float 0.7
 AudioClipTint::warpStrip int 16
 ButtonTint::disabledAlpha float 0.5
 ButtonTint::focusGap float 2
+ButtonTint::focusWide float 2
 ButtonTint::markEdge float 1
 ButtonTint::tickBoxCorner float 3
 ButtonTint::tickBoxSize float 18
@@ -259,16 +259,18 @@ Popup::tooltipMaximumWidth int 400
 Popup::tooltipOffset int 12
 Popup::tooltipPaddingX int 8
 Popup::tooltipPaddingY int 4
+Porcelain::crownDark float 0.06
 Porcelain::fieldDark float 0.28
 Porcelain::fieldLight float 0.05
 Porcelain::fillDown float 0.1
 Porcelain::fillOver float 0.05
 Porcelain::focusCornerGrowth float 1.5
-Porcelain::footDark float 0.5
 Porcelain::footLight float 0.13
 Porcelain::glazeDark float 0.24
 Porcelain::glazeLight float 0.15
 Porcelain::glazeRim float 1
+Porcelain::grooveDark float 0.28
+Porcelain::grooveLight float 0.12
 Porcelain::knobDropMost float 1
 Porcelain::knobDropShare float 0.5
 Porcelain::knobEdgeLight float 0.1
@@ -543,6 +545,7 @@ Slate::litLight float 0.2
 Slate::plateCorner float 4
 Slate::pointerLiftDark float 0.3
 Slate::pointerLiftLight float 0
+Slate::shapeCut float 0.5
 Slate::slotDark float 1.3
 Slate::slotDash float 4
 Slate::slotGap float 3
@@ -565,7 +568,9 @@ SwapTint::fill float 0.16
 SwapTint::height int 56
 SwapTint::inset int 8
 SwitchTint::edge float 1
-SwitchTint::light float 0.5
+SwitchTint::light float 0.55
+SwitchTint::litEdgeDark float 0.65
+SwitchTint::litEdgeLight float 0.35
 SwitchTint::partOff float 0.45
 SwitchTint::ring float 1.5
 SwitchTint::ringGap float 2
@@ -753,9 +758,9 @@ theme highContrast palette.settingsFieldBorder ffffffff
 theme highContrast palette.soloed ffffe14d
 theme highContrast palette.surface ff000000
 theme highContrast palette.surfaceRaised ff1a1a1a
-theme highContrast palette.switchedOn 1fffd400
+theme highContrast palette.switchedOn ffffd400
 theme highContrast palette.switchedOnEdge ffffd400
-theme highContrast palette.switchedOnInk ffffd400
+theme highContrast palette.switchedOnInk ff000000
 theme highContrast palette.text ffffffff
 theme highContrast palette.textBright ffffffff
 theme highContrast palette.textMuted ffe6e6e6

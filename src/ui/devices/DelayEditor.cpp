@@ -7,6 +7,7 @@
 #include "devices/delay/Delay.h"
 #include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -524,7 +525,7 @@ private:
     void paintEchoes (juce::Graphics& g, const Palette& p, juce::Colour tint)
     {
         const auto area = getEchoArea();
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         const auto inner = area.reduced ((float) Space::s, (float) Space::xs);
         const auto split = isSplit();
         const auto halfHeight = split ? inner.getHeight() * 0.5f - TextSize::small : inner.getHeight() - 2.0f * TextSize::small;
@@ -537,10 +538,11 @@ private:
             g.drawHorizontalLine (juce::roundToInt (inner.getCentreY()), inner.getX(), inner.getRight());
         }
 
-        const auto fillBar = [&g] (juce::Rectangle<float> bar, juce::Colour colour)
+        const auto corner = getShapeCorner (*this, GraphTint::markCorner);
+        const auto fillBar = [&g, corner] (juce::Rectangle<float> bar, juce::Colour colour)
         {
             g.setColour (colour);
-            g.fillRoundedRectangle (bar, GraphTint::markCorner);
+            g.fillRoundedRectangle (bar, corner);
         };
 
         // The sound coming in at full height.
@@ -566,7 +568,7 @@ private:
 
             // Ringed while a press would put it under the pointer.
             if (echo.number == 1 && drag.isLit (echo.side == 0 ? firstEcho : firstEchoRight))
-                paintLitRing (g, p, bar, GraphTint::markCorner);
+                paintLitRing (g, p, bar, corner);
         }
 
         // The times, in note values or milliseconds, the feedback, and Frozen.
@@ -580,13 +582,13 @@ private:
     {
         const auto area = getBandArea().toFloat();
         const auto axis = getBandAxis();
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         graph::paintFrequencyGrid (g, p, axis, false);
 
         const auto lowX = axis.xFor (parameters[Delay::lowCut].getValue()), highX = axis.xFor (parameters[Delay::highCut].getValue());
         const auto kept = area.withX (lowX).withRight (std::max (lowX + 1.0f, highX)).reduced (0.0f, 6.0f);
         g.setColour (tint.withAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle (kept, GraphTint::rangeCorner);
+        g.fillRoundedRectangle (kept, getShapeCorner (*this, GraphTint::rangeCorner));
 
         // Its ends, the one a press takes ringed.
         for (const auto cut : { (int) Delay::lowCut, (int) Delay::highCut })
@@ -594,10 +596,10 @@ private:
             const auto x = cut == Delay::lowCut ? lowX : highX;
             const auto end = juce::Rectangle<float> (4.0f, area.getHeight() - 8.0f).withCentre ({ x, area.getCentreY() });
             g.setColour (tint);
-            g.fillRoundedRectangle (end, GraphTint::markCorner);
+            g.fillRoundedRectangle (end, getShapeCorner (*this, GraphTint::markCorner));
 
             if (drag.isLit (cut))
-                paintLitRing (g, p, end, GraphTint::markCorner);
+                paintLitRing (g, p, end, getShapeCorner (*this, GraphTint::markCorner));
         }
 
         graph::paintReadout (g, p, area,

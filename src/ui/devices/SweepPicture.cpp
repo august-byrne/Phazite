@@ -8,6 +8,7 @@
 #include "devices/motion/Motion.h"
 #include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/units.h>
 
@@ -97,7 +98,7 @@ void SweepPicture::paint (juce::Graphics& g)
     const auto tint = getDeviceTint (*this);
     const auto area = getResponseArea();
     const auto frequencies = getFrequencies();
-    graph::paintBackground (g, p, area);
+    graph::paintBackground (g, p, getLook (*this), area);
     graph::paintFrequencyGrid (g, p, frequencies, true);
 
     // What comes in, faint; what goes out, lit.
@@ -113,7 +114,7 @@ void SweepPicture::paint (juce::Graphics& g)
 void SweepPicture::paintLfo (juce::Graphics& g, const Palette& p, juce::Colour tint) const
 {
     const auto area = getLfoArea();
-    graph::paintBackground (g, p, area);
+    graph::paintBackground (g, p, getLook (*this), area);
 
     // One cycle of its sweep, the bottom of the sweep at the bottom.
     const auto curveArea = area.reduced ((float) Space::s, lfoDotRadius + 2.0f);

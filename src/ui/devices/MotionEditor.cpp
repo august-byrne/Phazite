@@ -4,6 +4,7 @@
 #include "devices/core/Values.h"
 #include "devices/motion/Motion.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -265,7 +266,7 @@ private:
     void paintTape (juce::Graphics& g, const Palette& p, juce::Colour tint) const
     {
         const auto strip = getStripArea();
-        graph::paintBackground (g, p, strip);
+        graph::paintBackground (g, p, getLook (*this), strip);
         const auto inner = strip.reduced ((float) Space::s, 0.0f);
         const auto engine = getEngineValues();
 
@@ -443,7 +444,7 @@ private:
     void paintTape (juce::Graphics& g, const Palette& p, juce::Colour tint) const
     {
         const auto strip = getStripArea();
-        graph::paintBackground (g, p, strip);
+        graph::paintBackground (g, p, getLook (*this), strip);
         const auto inner = strip.reduced ((float) Space::s, 0.0f);
         const auto engine = Motion::getFlangerValues (values);
 
@@ -455,7 +456,8 @@ private:
         const auto shortest = xFor (inner, Flanger::getSweptDelay (engine, -1.0f));
         const auto longest = xFor (inner, Flanger::getSweptDelay (engine, 1.0f));
         g.setColour (tint.withAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle ({ shortest, strip.getCentreY() - 3.0f, std::max (2.0f, longest - shortest), 6.0f }, GraphTint::rangeCorner);
+        g.fillRoundedRectangle ({ shortest, strip.getCentreY() - 3.0f, std::max (2.0f, longest - shortest), 6.0f },
+                                getShapeCorner (*this, GraphTint::rangeCorner));
 
         for (int channel = 1; channel >= 0; --channel)
         {
@@ -540,7 +542,7 @@ protected:
         const auto highX = frequencies.xFor (Phaser::getSweptCentre (engine, 1.0f, rate));
         g.setColour (tint.withAlpha (GraphTint::partCurve));
         g.fillRoundedRectangle ({ lowX, area.getBottom() - reachHeight - 2.0f, std::max (2.0f, highX - lowX), reachHeight },
-                                GraphTint::markCorner);
+                                getShapeCorner (*this, GraphTint::markCorner));
 
         // Each side's response where the LFO has it now, what Motion plays at its Mix: the right's faint, then the left's,
         // glowing down to the bottom.

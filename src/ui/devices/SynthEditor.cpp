@@ -11,6 +11,7 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -181,16 +182,16 @@ public:
         const auto& palette = getPalette (*this);
         const auto area = getLocalBounds().toFloat();
         g.setColour (palette.surfaceRaised);
-        g.fillRoundedRectangle (area, cornerRadius);
+        g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
 
         if (dropping)
         {
             g.setColour (palette.accent.withAlpha (WavetableTint::dropWash));
-            g.fillRoundedRectangle (area, cornerRadius);
+            g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
         }
 
         g.setColour (dropping ? palette.accent : palette.border);
-        g.drawRoundedRectangle (area.reduced (0.5f), cornerRadius, 1.0f);
+        g.drawRoundedRectangle (area.reduced (0.5f), getShapeCorner (*this, cornerRadius), 1.0f);
 
         // The frames, the back ones first, so that those in front cover them.
         const auto alpha = on ? 1.0f : GraphTint::partOff;

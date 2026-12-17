@@ -7,6 +7,7 @@
 #include "devices/tuner/Tuner.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -97,7 +98,7 @@ public:
         const auto& p = getPalette (*this);
         const auto tint = getDeviceTint (*this);
         auto area = getLocalBounds().toFloat();
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         area = area.reduced ((float) Space::s);
 
         // From the bottom: the numbers, then the scale; the note takes what is left.
@@ -318,7 +319,7 @@ private:
         g.setColour (shown.inTune ? p.playing : tint);
         g.fillRoundedRectangle (
             juce::Rectangle<float> (GraphTint::needleWidth, area.getHeight()).withCentre ({ xFor (shown.markerCents), area.getCentreY() }),
-            GraphTint::markCorner);
+            getShapeCorner (*this, GraphTint::markCorner));
     }
 };
 

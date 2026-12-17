@@ -9,6 +9,7 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/model-devices.h>
 #include <PhaziteText/ui-components.h>
@@ -437,7 +438,7 @@ private:
         g.addTransform (juce::AffineTransform::scale (scale));
         const auto& p = getPalette (*this);
         const auto tint = getDeviceTint (*this);
-        graph::paintBackground (g, p, getLocalBounds().toFloat());
+        graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
 
         // Each region a see-through block, outlined: where they overlap, the blocks darken one another.
         for (size_t i = 0; i < shown.size(); ++i)
@@ -509,9 +510,10 @@ public:
         auto area = getLocalBounds().toFloat();
         const auto track = area.removeFromTop ((float) Space::s);
         g.setColour (p.surfaceRaised);
-        g.fillRoundedRectangle (track, cornerRadius);
+        g.fillRoundedRectangle (track, getShapeCorner (*this, cornerRadius));
         g.setColour (p.accent);
-        g.fillRoundedRectangle (track.withWidth (track.getWidth() * (float) done / (float) std::max (1, all)), cornerRadius);
+        g.fillRoundedRectangle (track.withWidth (track.getWidth() * (float) done / (float) std::max (1, all)),
+                                getShapeCorner (*this, cornerRadius));
         g.setColour (p.textMuted);
         g.setFont (juce::FontOptions (TextSize::small));
         g.drawText (getText(), area, juce::Justification::centred, false);
@@ -845,7 +847,7 @@ void SamplerInstrumentView::paintOverChildren (juce::Graphics& g)
 
     const auto& p = getPalette (*this);
     g.setColour (p.accent);
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), cornerRadius, 2.0f);
+    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), getShapeCorner (*this, cornerRadius), 2.0f);
     g.setFont (juce::FontOptions (TextSize::small));
     g.drawText (dropping == Dropping::sound ? soundDropHint : dropHint, getLocalBounds().reduced (Space::s), juce::Justification::topRight,
                 false);

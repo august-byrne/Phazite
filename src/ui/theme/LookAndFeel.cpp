@@ -361,12 +361,12 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
 
     const auto track = vertical ? bounds.withSizeKeepingCentre (trackThickness, bounds.getHeight())
                                 : bounds.withSizeKeepingCentre (bounds.getWidth(), trackThickness);
-    g.setColour (p.controlBorder);
-    g.fillRoundedRectangle (track, trackThickness / 2.0f);
 
-    // Filled from the bottom (or left) to the value.
-    g.setColour (slider.isEnabled() ? p.accent : p.textMuted);
-    g.fillRoundedRectangle (vertical ? track.withTop (sliderPos) : track.withRight (sliderPos), trackThickness / 2.0f);
+    // Its groove (ui/theme/Materials.h), filled from the bottom (or left) to the value.
+    drawGroove (g, getLook (theme), p,
+                { .groove = track,
+                  .value = vertical ? track.withTop (sliderPos) : track.withRight (sliderPos),
+                  .colour = slider.isEnabled() ? p.accent : p.textMuted });
 
     // The thumb, outlined in the focus colour when it has the keyboard focus.
     const auto thumb = vertical ? juce::Rectangle<float> (juce::jmin (bounds.getWidth(), thumbWidth), thumbLength)

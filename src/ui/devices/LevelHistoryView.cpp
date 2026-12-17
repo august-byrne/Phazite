@@ -2,6 +2,7 @@
 #include "LevelHistoryView.h"
 #include "DeviceTint.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -328,7 +329,7 @@ void LevelHistoryView::paint (juce::Graphics& g)
     const auto tint = getDeviceTint (*this);
     const auto levels = getLevels();
     const auto inner = levels.area;
-    graph::paintBackground (g, p, getLocalBounds().toFloat());
+    graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
 
     {
         // Within the graph: what scrolled past its left edge doesn't show.

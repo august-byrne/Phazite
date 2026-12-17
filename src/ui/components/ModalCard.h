@@ -8,12 +8,14 @@
 // never larger than the window under its title bar, without Maximize.
 //
 // It is two components side by side in its parent, which it covers (it places both as its parent's size changes): behind, its
-// backdrop, see-through (the black at 50 %, the card's shadow, and the card where its rounded corners are: the rows at its top
-// that they cut into, its foot as tall as their radius, and its edge down its sides); in front, this component, opaque, the
-// rest of the card inside its edge (the header's lower part with its buttons, which reach higher than the corners' radius,
-// and the content under it). JUCE paints nothing behind an opaque component that is a sibling in front, so that a repaint in
-// the card (a row's wash, the list's scroll, a caret's blink, a button's hover) paints nothing of the window behind it. The
-// content is opaque too and paints its own background, the editor's: square, so it stops where the corners' curve starts.
+// backdrop, see-through (the black at 50 %, the card's shadow, and the card where its corners are, in its look: the rows at
+// its top and its foot that they cut into, and its sides as far in as its corners' curve is at its header's buttons' top, its
+// edge with them); in front, this component, opaque, the rest of the card (the header's lower part with its buttons, which
+// reach higher than the corners' radius, and the content under it), every pixel of it inside the card's outline (Cut). JUCE
+// paints nothing behind an opaque component that is a sibling in front, so that a
+// repaint in the card (a row's wash, the list's scroll, a caret's blink, a button's hover) paints nothing of the window behind
+// it. The content is opaque too and paints its own background, the editor's: square, so it stops where the corners' curve
+// would meet it.
 //
 // While it shows this component is modal (JUCE's modal state, as a dialog is), and the dialog screen readers find, named by
 // its title, with every control of the card in it and nothing behind reachable; a press on the backdrop (the dimmed window
@@ -24,6 +26,7 @@
 // forward, as a dialog does, the keys where they were in the card.
 #pragma once
 
+#include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -77,9 +80,6 @@ public:
     juce::Rectangle<int> getCardBounds() const;
     static juce::Rectangle<int> getCardBounds (juce::Rectangle<int> area, int titleBarHeight, bool maximized);
 
-    // Where a card that fits its content is, for an area so big with a title bar so tall at its top, for content so big.
-    static juce::Rectangle<int> getFittedCardBounds (juce::Rectangle<int> area, int titleBarHeight, juce::Point<int> contentSize);
-
     // Its parts, for tests.
     juce::Component& getBackdrop() noexcept;
     juce::Button& getMaximizeButton() noexcept { return maximizeButton; }
@@ -87,6 +87,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void lookAndFeelChanged() override;
     void parentHierarchyChanged() override;
     void parentSizeChanged() override;
     void childBoundsChanged (juce::Component*) override;
@@ -104,6 +105,14 @@ private:
 
     static constexpr int edge = 1; // the card's border, inside its bounds
 
+    // What of the card its corners cut into, in its look (ui/theme/Materials.h: getCardOutline()): the columns down its sides
+    // and the rows at its top and its foot this component leaves to the backdrop, so that every pixel of it is inside the
+    // card's outline, and its header's buttons are whole in it (findCut()).
+    struct Cut
+    {
+        int side = edge, top = 0, foot = 0;
+    };
+
     const Options options;
     std::unique_ptr<juce::Component> content;
     std::unique_ptr<Backdrop> backdrop;
@@ -114,9 +123,11 @@ private:
     bool maximized = false;
     juce::Point<int> contentSize; // the size the content gave itself, which a card that fits it takes
     bool placingContent = false;  // while this sets the content's bounds itself
+    Cut cut;                      // in the look it was placed in last (place())
 
-    static int getCornerRows();                                                       // at its top, which its corners cut into
-    static int getFootRows();                                                         // at its foot, from where its corners start
+    static Cut findCut (Look);
+    // Where a card that fits its content is, for an area so big with a title bar so tall at its top, for content so big.
+    juce::Rectangle<int> getFittedCardBounds (juce::Rectangle<int> area, int titleBarHeight, juce::Point<int> size) const;
     static juce::Rectangle<int> getHeader (juce::Rectangle<int> card);                // in the card's coordinates as given
     static juce::Rectangle<int> getButton (juce::Rectangle<int> card, int fromRight); // Close (0), then Maximize (1)
     juce::Rectangle<int> getCardHere() const;                                         // the whole card in this component's coordinates

@@ -10,6 +10,7 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -421,7 +422,7 @@ public:
         const auto& p = getPalette (*this);
         const auto tint = getDeviceTint (*this);
         const auto area = getMapArea();
-        graph::paintBackground (g, p, getLocalBounds().toFloat());
+        graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
 
         // Each band of pitch, lit from the pre-delay to where it has faded, fading as it goes; in the Impulse space, the
         // response.

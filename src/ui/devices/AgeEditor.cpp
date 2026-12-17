@@ -8,6 +8,7 @@
 #include "model/base/Utf8.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -488,7 +489,7 @@ private:
     void paintRecord (juce::Graphics& g, const Palette& p, juce::Colour tint)
     {
         const auto area = getMediumArea();
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         const auto [centre, radius] = getDisc();
         const auto angle = twoPi * shownTurn; // clockwise, as a record turns seen from above
 
@@ -562,7 +563,7 @@ private:
     void paintTape (juce::Graphics& g, const Palette& p, juce::Colour tint)
     {
         const auto area = getMediumArea();
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         const auto reels = getReels();
         const auto angle = twoPi * shownTurn; // both reels turn as the tape runs from the left one to the right one
 
@@ -614,7 +615,7 @@ private:
         if (area.getWidth() < 4.0f)
             return;
 
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         const auto inner = area.reduced ((float) Space::xs, (float) Space::s);
         const auto scale = getPitchScale();
         const auto yFor = [inner, scale] (float cents)
@@ -638,7 +639,7 @@ private:
     {
         const auto area = getBandArea().toFloat();
         const auto axis = getBandAxis();
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         graph::paintFrequencyGrid (g, p, axis, false);
 
         // Faint while the Band is off, as a part that is off shows.
@@ -646,7 +647,7 @@ private:
         const auto lowX = axis.xFor (values[Age::lowCut]), highX = axis.xFor (values[Age::highCut]);
         const auto kept = area.withX (lowX).withRight (std::max (lowX + 1.0f, highX)).reduced (0.0f, 6.0f);
         g.setColour (bandTint.withMultipliedAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle (kept, GraphTint::rangeCorner);
+        g.fillRoundedRectangle (kept, getShapeCorner (*this, GraphTint::rangeCorner));
 
         // Its ends, the one a press takes ringed.
         for (const auto cut : { (int) Age::lowCut, (int) Age::highCut })
@@ -654,10 +655,10 @@ private:
             const auto x = cut == Age::lowCut ? lowX : highX;
             const auto end = juce::Rectangle<float> (4.0f, area.getHeight() - 8.0f).withCentre ({ x, area.getCentreY() });
             g.setColour (bandTint);
-            g.fillRoundedRectangle (end, GraphTint::markCorner);
+            g.fillRoundedRectangle (end, getShapeCorner (*this, GraphTint::markCorner));
 
             if (drag.isLit (cut))
-                paintLitRing (g, p, end, GraphTint::markCorner);
+                paintLitRing (g, p, end, getShapeCorner (*this, GraphTint::markCorner));
         }
 
         graph::paintReadout (g, p, area,

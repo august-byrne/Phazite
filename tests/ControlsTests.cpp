@@ -1758,11 +1758,16 @@ TEST_CASE ("Tick boxes and radios share one border in every theme: at rest the s
         const auto radio = paint (lookAndFeel, true, false, true);
         const auto chosen = paint (lookAndFeel, true, true, true);
 
-        // At rest: the tick box's edge and fill exactly the palette's; the radio's the same (its edge as near as a circle's
-        // pixel beside its widest row comes, a few hundredths of the pixel short).
+        // At rest: the tick box's edge and fill exactly the palette's (in Porcelain the fill a field's inset shade, a small
+        // field); the radio's the same (its edge as near as a circle's pixel beside its widest row comes, a few hundredths of
+        // the pixel short).
+        const auto fill = phazite::ui::getLook (theme) == phazite::ui::Look::porcelain
+                              ? juce::Colours::black.withAlpha (phazite::ui::isLightTheme (theme) ? phazite::ui::Porcelain::fieldLight
+                                                                                                  : phazite::ui::Porcelain::fieldDark)
+                              : p.checkbox;
         CHECK (tickBox.getPixelAt (1, 11) == p.checkboxBorder);
-        CHECK (tickBox.getPixelAt (4, 11) == p.checkbox);
-        CHECK (radio.getPixelAt (4, 11) == p.checkbox);
+        CHECK (isWithin (tickBox.getPixelAt (4, 11), fill, 2));
+        CHECK (isWithin (radio.getPixelAt (4, 11), fill, 2));
         CHECK (isWithin (radio.getPixelAt (1, 11), p.checkboxBorder, 16));
 
         // Chosen, a radio shows by its dot alone: its edge the same as an unchosen one's, its dot in the accent.

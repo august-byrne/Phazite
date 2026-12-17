@@ -5,6 +5,7 @@
 #include "devices/core/Values.h"
 #include "devices/stereo/Stereo.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -96,7 +97,7 @@ public:
         auto area = getLocalBounds().toFloat();
         const auto meter = area.removeFromBottom ((float) meterHeight);
         area.removeFromBottom ((float) Space::xs);
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         paintDisc (g, p, tint, area.reduced (4.0f));
         paintMeter (g, p, tint, meter);
     }
@@ -313,7 +314,7 @@ private:
 
     void paintMeter (juce::Graphics& g, const Palette& p, juce::Colour tint, juce::Rectangle<float> area)
     {
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         const auto xFor = [&area] (float value) { return area.getX() + (value + 1.0f) * 0.5f * area.getWidth(); };
 
         // Below 0, red: what the mono sum loses.
@@ -333,7 +334,7 @@ private:
             g.setColour (correlation < 0.0f ? p.danger : tint);
             g.fillRoundedRectangle (
                 juce::Rectangle<float> (6.0f, area.getHeight() - 2.0f).withCentre ({ xFor (correlation), area.getCentreY() }),
-                GraphTint::markCorner);
+                getShapeCorner (*this, GraphTint::markCorner));
         }
 
         g.setColour (p.textMuted);

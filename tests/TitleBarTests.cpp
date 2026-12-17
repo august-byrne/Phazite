@@ -8,6 +8,9 @@
 #include "ui/shell/TitleBar.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <iterator>
+#include <vector>
+
 namespace
 {
 using Screen = phazite::test::AppScreen;
@@ -215,4 +218,57 @@ TEST_CASE ("The panels keep out of the band along a restored window's sides, and
     shell.setEdgeInset (0);
     CHECK (shell.getPanel (Panel::left).getX() == phazite::ui::Shell::cardGap + phazite::ui::Shell::activityBarWidth);
     CHECK (shell.getPanel (Panel::inspector).getRight() == shell.getWidth() - phazite::ui::Shell::cardGap);
+}
+
+TEST_CASE ("The title bar's panel switches show a wash under the pointer and the keyboard's focus in every look, their state in "
+           "their picture alone")
+{
+    // A quiet key of the title bar (ui/theme/Materials.h), as the Layout button beside them: they drew their own wash and no
+    // focus outline, though Tab reaches them.
+    Screen screen;
+    auto& bar = screen.shell.getTitleBar();
+    auto* leftSwitch = dynamic_cast<juce::Button*> (findButton (bar, "Left panel"));
+    REQUIRE (leftSwitch != nullptr);
+    CHECK (leftSwitch->getWantsKeyboardFocus());
+
+    const auto differs = [] (const juce::Image& a, const juce::Image& b)
+    {
+        for (int y = 0; y < a.getHeight(); ++y)
+            for (int x = 0; x < a.getWidth(); ++x)
+                if (a.getPixelAt (x, y) != b.getPixelAt (x, y))
+                    return true;
+
+        return false;
+    };
+
+    constexpr phazite::ui::ThemeName themes[] { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::porcelainDark,
+                                                phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark };
+    std::vector<juce::Image> rests;
+
+    const auto paint = [leftSwitch] (phazite::ui::ThemeName theme)
+    {
+        phazite::ui::LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        leftSwitch->setLookAndFeel (&lookAndFeel);
+        auto image = leftSwitch->createComponentSnapshot (leftSwitch->getLocalBounds());
+        leftSwitch->setLookAndFeel (nullptr);
+        return image;
+    };
+
+    for (const auto theme : themes)
+    {
+        CAPTURE (static_cast<int> (theme));
+        rests.push_back (paint (theme));
+        leftSwitch->setState (juce::Button::buttonOver);
+        CHECK (differs (rests.back(), paint (theme)));
+        leftSwitch->setState (juce::Button::buttonNormal);
+    }
+
+    phazite::ui::setShownFocused (*leftSwitch);
+
+    for (size_t i = 0; i < std::size (themes); ++i)
+    {
+        CAPTURE (static_cast<int> (themes[i]));
+        CHECK (differs (rests[i], paint (themes[i])));
+    }
 }

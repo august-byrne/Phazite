@@ -180,11 +180,16 @@ struct TitleBar::PanelSwitch : public juce::Button
     {
         const auto& p = getPalette (*this);
 
-        if (isHighlighted || isDown)
-        {
-            g.setColour (isDown ? p.selected : p.hover);
-            g.fillRoundedRectangle (getLocalBounds().toFloat(), cornerRadius);
-        }
+        // A quiet key of the title bar (ui/theme/Materials.h), as the Layout button beside it is: its wash under the pointer and
+        // while held, the focus outline with the keyboard. Its state shows in its picture alone, never lit: three lit keys in the
+        // title bar would shout.
+        drawKey (g, getLook (*this), p,
+                 { .intent = getButtonIntent (*this),
+                   .face = KeyFace::quiet,
+                   .legend = KeyLegend::icon,
+                   .state = { .enabled = isEnabled(), .over = isHighlighted, .down = isDown, .focused = isDrawnFocused (*this) },
+                   .shape = MaterialShape::rounded (getLocalBounds().toFloat(), cornerRadius),
+                   .bounds = getLocalBounds().toFloat() });
 
         const auto colour =
             (getToggleState() ? p.text : p.textMuted).withMultipliedAlpha (dimmed || ! isEnabled() ? Shell::inactiveAlpha : 1.0f);

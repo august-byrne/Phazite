@@ -366,9 +366,10 @@ void TrackHeader::resized()
             muteSolo.setBounds (top.removeFromRight (switchSize).withSizeKeepingCentre (switchSize, switchSize));
             top.removeFromRight (Space::xs);
 
+            // The arm as large as mute and solo beside it, so that their lights are one size (getLampLight()).
             if (arm.isVisible())
             {
-                arm.setBounds (top.removeFromRight (size).withSizeKeepingCentre (size, size));
+                arm.setBounds (top.removeFromRight (switchSize).withSizeKeepingCentre (switchSize, switchSize));
                 top.removeFromRight (Space::xs);
             }
         }

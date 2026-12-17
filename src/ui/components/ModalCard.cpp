@@ -32,13 +32,15 @@ public:
     {
         g.fillAll (juce::Colour (ModalTint::backdrop));
         const auto area = card.getCardBounds() - getPosition();
+        const auto look = getLook (card);
 
         // The shadow and the card only where a repaint reaches them: most repaints under the backdrop are the window's own,
-        // away from the card (a meter, the playhead).
-        if (g.clipRegionIntersects (area.expanded (ModalTint::shadowRadius)))
+        // away from the card (a meter, the playhead). The card's own shadow, where its look draws none with its body
+        // (ui/theme/Materials.h: hasOwnCardShadow()).
+        if (! hasOwnCardShadow (look) && g.clipRegionIntersects (area.expanded (ModalTint::shadowRadius)))
             card.paintShadow (g, area);
 
-        if (g.clipRegionIntersects (area))
+        if (g.clipRegionIntersects (area.expanded (getPlateReach (look, getPalette (card), PlateKind::card))))
             card.paintCard (g, area);
     }
 
@@ -215,13 +217,13 @@ juce::Rectangle<int> ModalCard::getCardBounds (juce::Rectangle<int> area, int ti
     return { area.getX() + x, area.getY() + y, cardWidth, cardHeight };
 }
 
-juce::Rectangle<int> ModalCard::getFittedCardBounds (juce::Rectangle<int> area, int titleBarHeight, juce::Point<int> size)
+juce::Rectangle<int> ModalCard::getFittedCardBounds (juce::Rectangle<int> area, int titleBarHeight, juce::Point<int> size) const
 {
     // The content under the header and its line, inside the edge, down to where the corners start (resized()); centred as
     // the card of the default size is.
     const auto available = juce::jmax (0, area.getHeight() - titleBarHeight);
-    const auto cardWidth = juce::jlimit (0, area.getWidth(), size.x + 2 * edge);
-    const auto cardHeight = juce::jlimit (0, available, edge + ModalTint::headerHeight + 1 + size.y + getFootRows());
+    const auto cardWidth = juce::jlimit (0, area.getWidth(), size.x + 2 * cut.side);
+    const auto cardHeight = juce::jlimit (0, available, edge + ModalTint::headerHeight + 1 + size.y + cut.foot);
     const auto x = (area.getWidth() - cardWidth) / 2;
     const auto y = juce::jmax (titleBarHeight, (area.getHeight() - cardHeight) / 2);
     return { area.getX() + x, area.getY() + y, cardWidth, cardHeight };
@@ -229,28 +231,39 @@ juce::Rectangle<int> ModalCard::getFittedCardBounds (juce::Rectangle<int> area, 
 
 juce::Rectangle<int> ModalCard::getCardBounds() const
 {
-    return getBounds().withTop (getY() - getCornerRows()).withBottom (getBottom() + getFootRows()).expanded (edge, 0);
+    return getBounds().withTop (getY() - cut.top).withBottom (getBottom() + cut.foot).expanded (cut.side, 0);
 }
 
 juce::Rectangle<int> ModalCard::getCardHere() const
 {
-    return getLocalBounds().withTop (-getCornerRows()).withBottom (getHeight() + getFootRows()).expanded (edge, 0);
+    return getLocalBounds().withTop (-cut.top).withBottom (getHeight() + cut.foot).expanded (cut.side, 0);
 }
 
-int ModalCard::getCornerRows()
+ModalCard::Cut ModalCard::findCut (Look look)
 {
-    // The first row from the card's top at which its rounded corner leaves every pixel inside the edge whole: above it the
-    // corner's curve passes inside the edge's column, and what is behind the card shows there in part. Below it this paints
-    // every pixel as the whole card is painted (paintCard()), as the header is the card's own.
-    const auto radius = (double) cardCornerRadius, inside = radius - edge;
-    return (int) std::ceil (radius - std::sqrt (radius * radius - inside * inside));
-}
+    // Read from the card's outline in its look, a card big enough that its corners stand apart: how far in from its side the
+    // outline is at a row's top (the most it is in that row). This component's sides are in from the card's by its edge, or
+    // further where the corner's curve at its header's buttons' top lies further in (Porcelain's long continuous corners), so
+    // that the buttons are whole in it; its top is the first row at which the curve leaves every pixel inside its sides whole:
+    // above it what is behind the card shows in part, which the backdrop paints, and below it this paints every pixel as the
+    // whole card is painted (paintCard()). At the foot the content meets the corners, which, painting its own background
+    // square, it would cover: it stops where the corners' curve starts, and the backdrop paints the card from there.
+    constexpr float size = 400.0f, nearly = 1.0f / 256.0f;
+    const auto outline = getCardOutline (look, { size, size }, cardCornerRadius);
+    const auto isInside = [&outline] (int x, float y) { return outline.contains ((float) x + nearly, y, nearly); };
+    const auto buttonsTop = getButton ({ 0, 0, (int) size, (int) size }, 0).getY();
+    Cut found;
 
-int ModalCard::getFootRows()
-{
-    // At the foot the content meets the corners, which, painting its own background square, it would cover: it stops where the
-    // corners' curve starts, and the backdrop paints the card from there.
-    return (int) std::ceil (cardCornerRadius);
+    while (! isInside (found.side, (float) buttonsTop + nearly) && found.side < (int) size / 2)
+        ++found.side;
+
+    while (! isInside (found.side, (float) found.top + nearly) && found.top < (int) size / 2)
+        ++found.top;
+
+    while (! isInside (0, size - (float) found.foot - nearly) && found.foot < (int) size / 2)
+        ++found.foot;
+
+    return found;
 }
 
 juce::Rectangle<int> ModalCard::getHeader (juce::Rectangle<int> card)
@@ -273,11 +286,12 @@ void ModalCard::place()
     if (parent == nullptr)
         return;
 
+    cut = findCut (getLook (*this));
     const auto area = parent->getLocalBounds();
     const auto card = options.fitsContent ? getFittedCardBounds (area, options.titleBarHeight, contentSize)
                                           : getCardBounds (area, options.titleBarHeight, maximized);
     backdrop->setBounds (area);
-    setBounds (card.withTrimmedTop (getCornerRows()).withTrimmedBottom (getFootRows()).reduced (edge, 0));
+    setBounds (card.withTrimmedTop (cut.top).withTrimmedBottom (cut.foot).reduced (cut.side, 0));
     backdrop->repaint(); // the card's shadow and corners where it is now
 }
 
@@ -288,18 +302,16 @@ void ModalCard::paintCard (juce::Graphics& g, juce::Rectangle<int> card)
     const auto header = getHeader (card);
     const auto inner = cardCornerRadius - (float) edge;
 
-    // A card plate (ui/theme/Materials.h): the body, on the editor's background, and its edge over what it holds. The header
-    // on the title bar's colour, its top corners rounded inside the edge, with its line under it.
+    // A card plate (ui/theme/Materials.h): the body, on the editor's background, its header (Classic's on the title bar's
+    // colour, its top corners rounded inside the edge) with its line under it, and its edge over what it holds.
     const auto look = getLook (*this);
     drawPlate (g, look, p, { .kind = PlateKind::card, .area = bounds, .fill = p.background, .radius = cardCornerRadius });
-
-    juce::Path top;
-    top.addRoundedRectangle ((float) header.getX(), (float) header.getY(), (float) header.getWidth(), (float) header.getHeight(), inner,
-                             inner, true, true, false, false);
-    g.setColour (p.surface);
-    g.fillPath (top);
-    g.setColour (p.panelBorder);
-    g.fillRect (header.getX(), header.getBottom(), header.getWidth(), 1);
+    drawPlate (g, look, p,
+               { .kind = PlateKind::cardHeader,
+                 .area = header.toFloat(),
+                 .fill = p.surface,
+                 .divider = { header.getX(), header.getBottom(), header.getWidth(), 1 },
+                 .radius = inner });
 
     // The icon and the title, in the title bar's text colour.
     auto area = header.withTrimmedLeft (ModalTint::headerLeft).withRight (getButton (card, 1).getX() - ModalTint::buttonGap);
@@ -360,6 +372,11 @@ void ModalCard::paint (juce::Graphics& g)
 {
     // Every pixel of it: it is inside the card's rounded edge, where the card paints the body over all of it first.
     paintCard (g, getCardHere());
+}
+
+void ModalCard::lookAndFeelChanged()
+{
+    place(); // its corners, and what of the card they cut into, are its look's
 }
 
 void ModalCard::resized()

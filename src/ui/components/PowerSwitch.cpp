@@ -25,19 +25,21 @@ PowerSwitch::PowerSwitch (const juce::String& name)
 
 void PowerSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
 {
-    // As a track's switch is drawn (TrackSwitch::paintButton()): the light in the middle, a wash under the pointer.
+    // As a track's switch is drawn (TrackSwitch::paintButton()): the light in the middle, as large (getLampLight()), a wash under
+    // the pointer.
     const auto& p = getPalette (*this);
-    const auto size = (float) std::min (std::min (getWidth(), getHeight()), SwitchTint::size) * SwitchTint::light;
-    const auto light = getLocalBounds().toFloat().withSizeKeepingCentre (size, size);
+    const auto light = getLampLight (getLocalBounds().toFloat());
+    const auto holderSide = juce::roundToInt (light.getWidth() * 2.0f); // on whole pixels, inside its bounds
+    const auto holder = getLocalBounds().withSizeKeepingCentre (holderSide, holderSide).getIntersection (getLocalBounds());
 
-    // A lamp (ui/theme/Materials.h). Off: a hollow ring. On: lit, on an edge that keeps it apart from a tinted background.
+    // A lamp (ui/theme/Materials.h). Off: a hollow ring. On: lit, a disc.
     drawLamp (g, getLook (*this), p,
               { .holder = { .enabled = isEnabled(),
                             .over = isHighlighted && isEnabled(),
                             .down = isDown && isEnabled(),
                             .on = getToggleState(),
                             .focused = isDrawnFocused (*this) },
-                .holderShape = MaterialShape::rounded (light.expanded (size * 0.5f), cornerRadius),
+                .holderShape = MaterialShape::rounded (holder.toFloat(), cornerRadius),
                 .light = light,
                 .bounds = getLocalBounds().toFloat(),
                 .colour = p.playing,

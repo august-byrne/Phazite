@@ -93,22 +93,25 @@ struct MaterialShape
 // colour; a column's line beside it, in the border colour. Porcelain: the frame a grey table (the surface a step toward the
 // text, Porcelain::table), every card a matte plate on it with continuous corners (Porcelain::plateRadius) and no edge, its
 // shadow on the table in the light mode (the dark parts them by tone); a component's ground and a column as Classic's (no plate
-// on a plate: a device's parts keep their lines). Slate: the frame and the panels slate, parted by scored lines (the border
-// colour, lighter than the slate) as Classic's, a panel's card cut square (Slate::plateCorner) and no shadow; a component's
-// ground, a column and a modal card as Classic's.
+// on a plate: a device's parts keep their lines); a modal card one of its plates raised over the window, its corners the
+// plates', in the light mode the panels' shadow round it, in the dark tone alone, its header on the plate over a hairline. Slate:
+// the frame and the panels slate, parted by scored lines (the border colour, lighter than the slate) as Classic's, a panel's
+// card cut square (Slate::plateCorner) and no shadow; a component's ground, a column and a modal card as Classic's.
 //
 // The panels are cards on the window's ground, and a modal card is raised over the window: each card is drawn in two parts,
 // what lies under what it holds and its rim over it, as the window paints them (the ground's component first, the cards'
 // overlay or the card's own edge last). A look's shadow under a card (Porcelain's) goes in the first part.
 enum class PlateKind
 {
-    frame,    // the window's frame: its shell and the bars on it (the title bar, the transport's, the status and hint bars)
-    ground,   // a whole component's ground inside a card (the activity bar, the devices view)
-    column,   // a column among others, parted by a line where Classic draws one
-    panel,    // a panel's card, under what it holds, drawn by the ground it sits on (Classic: nothing)
-    panelRim, // a panel's card's rim, over what it holds: Classic, its corners in the ground's colour (fill), its edge in the border's
-    card,     // a card raised over the window (a modal card), under what it holds: Classic, its body in its fill, rounded
-    cardEdge  // that card's edge, over what it holds: Classic, in the border colour
+    frame,      // the window's frame: its shell and the bars on it (the title bar, the transport's, the status and hint bars)
+    ground,     // a whole component's ground inside a card (the activity bar, the devices view)
+    column,     // a column among others, parted by a line where Classic draws one
+    panel,      // a panel's card, under what it holds, drawn by the ground it sits on (Classic: nothing)
+    panelRim,   // a panel's card's rim, over what it holds: Classic, its corners in the ground's colour (fill), its edge in the border's
+    card,       // a card raised over the window (a modal card), under what it holds: Classic, its body in its fill, rounded
+    cardHeader, // that card's header (the area), with its line under it (the divider): Classic, a band in its fill, its top
+                // corners rounded (radius), its line in the panel border's colour
+    cardEdge    // that card's edge, over what it holds: Classic, in the border colour
 };
 
 // The paths a plate's rim is drawn with, kept by the place between its paints (PanelCards keeps one a card, which repaints
@@ -147,9 +150,16 @@ struct PlateSpec
 // isn't its size in units times the scale.
 void drawPlate (juce::Graphics&, Look, const Palette&, const PlateSpec&);
 
-// How far outside its area a plate of a kind draws (a look's shadow under a panel's card), in pixels: where it does, the place
-// repaints there as the plate moves. Classic: nothing.
+// How far outside its area a plate of a kind draws (a look's shadow under a panel's card or a modal card), in pixels: where it
+// does, the place repaints there as the plate moves. Classic: nothing.
 int getPlateReach (Look, const Palette&, PlateKind);
+
+// A card raised over the window (a modal card) in a look: its outline on an area, its corners as its card plate draws them
+// (Classic and Slate rounded by the radius given, Porcelain its plates' continuous corners), so that its place knows which of
+// its rows and columns its corners cut into; and whether the look draws the card's shadow with its body (Porcelain: its panels'
+// shadow, in the light mode alone), where Classic and Slate leave the place to draw its own.
+juce::Path getCardOutline (Look, juce::Rectangle<float> area, float radius);
+bool hasOwnCardShadow (Look);
 
 // The colour of the window's frame, as a frame plate draws it: what its window's background is, under what the shell paints.
 // Classic and Slate: the surface; Porcelain: its grey table.
@@ -157,12 +167,13 @@ juce::Colour getFrameColour (Look, const Palette&);
 
 //==============================================================================
 // The key: a button, by what it is for (its intent, ui::ButtonIntent), its state and its shape. Classic draws each face as the
-// window always drew it. Porcelain: a button that changes the music a thin flat tile laid on the plate (its foot's shade, a
-// white of the plate's tone, its edge in the light, pressed while held), one filled in its colour that colour on the tile; the
-// workspace's quiet and toolbar buttons and an icon that opens something etched into the plate with no body (a veil under the
-// pointer); an add an empty slot; on, the glaze of its colour with a rim (getGlaze()); a chosen option and a set filter
-// chip glazed in their colours; a fader's thumb raised and lit from above; a tick box, a radio and the display's parts as
-// Classic's. Slate: a button that changes the music a stone key (a honed tile of lighter slate cut square: light along its top
+// window always drew it. Porcelain: a button that changes the music a thin flat tile laid on the plate (a white of the plate's
+// tone; in the light its foot's shade and its edge, in the dark a crown of light along the inside of its upper half; pressed
+// while held), one filled in its colour that colour on the tile; the workspace's quiet and toolbar buttons and an icon that
+// opens something etched into the plate with no body (a veil under the pointer); an add an empty slot; on, the glaze of its
+// colour with a rim (getGlaze()); a chosen option and a set filter chip glazed in their colours; a fader's thumb raised and lit
+// from above; a tick box and a radio small fields (a field's inset shade, a tick box's corners a field's scaled to its size, a
+// radio round) in the one border every look gives them; the display's parts as Classic's. Slate: a button that changes the music a stone key (a honed tile of lighter slate cut square: light along its top
 // arris, its foot's shade, never under its face), one filled in its colour that colour on the key; the workspace's quiet and
 // toolbar buttons and an icon that opens something engraved with no body (a veil under the pointer); an add an empty slot in
 // fern; on, lit from within in its colour (drawLit()); a chosen option lit, a set filter chip set with resin of the accent; a
@@ -306,19 +317,19 @@ void drawFieldEdge (juce::Graphics&, Look, const Palette&, const FieldSpec&);
 void drawField (juce::Graphics&, Look, const Palette&, const FieldSpec&);
 
 //==============================================================================
-// The lamp: a switch's light (a track's mute, a device's power, a track's arm). Classic: the holder's wash under the pointer,
-// the focus outline around it; out, a hollow ring (the arm's, the record sign: a ring with a dot); lit, the light on an edge
-// in the background colour that keeps it apart from a tinted header (none for the arm's dot), and the solo's halo. Every
-// lamp's mark out (the arm's sign, a track's, a chain's or a device's light out) is one rule: ButtonTint::markEdge wide, in
-// the ink of the surface it sits on at TrackTint::markInk (a track header's ink, else the text colour), the full ink under
-// the pointer, so that it reads at least 3:1 on a tinted header and a washed strip alike. Porcelain: its holder veiled under the
-// pointer as an etched mark is, its light as Classic's. Slate: its holder veiled as an engraved mark is, its light and marks as
-// Classic's; lit in an opaque colour at full strength, a glow of its colour round it (a picture, in the dark), which fades out
-// inside its bounds.
+// The lamp: a switch's light (a track's mute, a device's power, a track's arm), one family in every look, every light one size
+// in a place (getLampLight()). Classic: the holder's wash under the pointer, the focus outline around it; out, a ring (the
+// arm's, the record sign: a ring with a dot); lit, a disc as large as the ring in its colour, edged a pixel inside it in its own
+// hue (SwitchTint::litEdgeDark, litEdgeLight), never in another colour; and the solo's halo. Every lamp's mark out (the arm's
+// sign, a track's, a chain's or a device's light out) is one rule: ButtonTint::markEdge wide, in the ink of the surface it sits
+// on at TrackTint::markInk (a track header's ink, else the text colour), the full ink under the pointer, so that it reads at
+// least 3:1 on a tinted header and a washed strip alike. Porcelain: its holder veiled under the pointer as an etched mark is,
+// its light as Classic's. Slate: its holder veiled as an engraved mark is, its light and marks as Classic's; lit in an opaque
+// colour at full strength, a glow of its colour round it (a picture, in the dark), which fades out inside its bounds.
 enum class LampSign
 {
     light, // out: a hollow ring
-    record // out: the record sign, a ring with a dot, one colour; lit: the dot alone
+    record // out: the record sign, a ring with a dot, one colour; lit: a disc, as every light
 };
 
 struct LampSpec
@@ -336,15 +347,42 @@ struct LampSpec
     std::optional<juce::Colour> halo {};    // a ring around it (soloed)
 };
 
+// A switch's light (LampSpec::light): a circle in the middle of its bounds, SwitchTint::light of their smaller side (and of no
+// more than SwitchTint::trackHitSize), so that a track's arm, its mute and solo and a device's power are one size wherever
+// they are given one size.
+juce::Rectangle<float> getLampLight (juce::Rectangle<float> bounds);
+
 void drawLamp (juce::Graphics&, Look, const Palette&, const LampSpec&);
+
+//==============================================================================
+// The corner of a shape a device's editor paints itself (a graph's well and its ranges, a pad, a meter, a badge, a box), which
+// a corner token rounds: Classic and Porcelain as given; Slate cut squarer, its corners Slate::shapeCut of it, as its panels'
+// are cut from Classic's. A ring round such a shape adds its gap to the cut corner, so that both keep one centre.
+float getShapeCorner (Look, float corner);
+float getShapeCorner (const juce::Component&, float corner); // in the component's look
+
+//==============================================================================
+// The groove a fader's thumb runs in (a mixer strip's volume, any vertical or horizontal fader), and its value's part of it, from
+// its bottom (or its left) to the thumb, both rounded at their ends. Classic and Slate: the groove in the control border, its
+// value part in its colour. Porcelain: the groove an inset shade, as its fields have, deeper in the light mode
+// (Porcelain::grooveDark, grooveLight), its value part lit in its colour, as a knob's value arc is.
+struct GrooveSpec
+{
+    juce::Rectangle<float> groove {}; // the whole groove
+    juce::Rectangle<float> value {};  // its value's part of it
+    juce::Colour colour {};           // the value's: the accent, the muted text's while the fader can't be moved
+};
+
+void drawGroove (juce::Graphics&, Look, const Palette&, const GrooveSpec&);
 
 //==============================================================================
 // The slot: an empty place where a new thing will go (the row that adds a track). Classic: a dashed outline. Porcelain: its
 // dashes in the place's colour, fainter (Porcelain::slot), a pixel inside its outline with continuous corners, a veil under the
 // pointer. Slate: its dashes in the fern of what plays (the playing colour), a pixel inside its outline, cut square: at rest as
 // strong against the raised surface as Classic's outline is against its own (Slate::slotDark, slotLight), whole under the pointer.
-// Every look: while it has the keyboard's focus (state.focused), the focus outline on its outline, as a key's, and
-// its dashes inside the outline's gap (ButtonTint::focusGap), as an add key's are.
+// Every look: while it has the keyboard's focus (state.focused), the focus outline on its outline twice as wide
+// (ButtonTint::focusWide), its outer pixel where the dashes were and its inner one inside them, and its dashes inside the
+// outline's gap (ButtonTint::focusGap) and its second pixel.
 struct SlotSpec
 {
     MaterialState state {};

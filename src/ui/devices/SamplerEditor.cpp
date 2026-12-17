@@ -16,6 +16,7 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -216,7 +217,7 @@ public:
     {
         const auto& p = getPalette (*this);
         const auto tint = getDeviceTint (*this);
-        graph::paintBackground (g, p, getLocalBounds().toFloat());
+        graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
 
         if (sound == nullptr || sound->audio.getNumSamples() == 0)
             return;
@@ -319,7 +320,7 @@ public:
         if (dropping)
         {
             g.setColour (p.accent);
-            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), cornerRadius, 2.0f);
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), getShapeCorner (*this, cornerRadius), 2.0f);
         }
     }
 

@@ -7,6 +7,7 @@
 #include "devices/filter/FilterEffect.h"
 #include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -88,7 +89,7 @@ public:
         const auto area = getCurveArea();
         const auto frequencies = getFrequencies();
         const graph::LevelAxis levels { area, lowestGain, highestGain };
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         graph::paintFrequencyGrid (g, p, frequencies, true);
 
         // What comes in, faint; what goes out, lit; then the response over them.

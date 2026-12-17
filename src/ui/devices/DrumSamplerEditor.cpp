@@ -11,6 +11,7 @@
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -213,12 +214,12 @@ public:
             fill = fill.brighter (0.1f);
 
         g.setColour (muted ? fill.withMultipliedAlpha (SwitchTint::partOff) : fill);
-        g.fillRoundedRectangle (area, cornerRadius);
+        g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
 
         // Outlined while it is selected, a sound is dropped on it, or it is being swapped.
         const auto lit = pad == editor.selectedPad || dropping || pad == editor.swappedPad;
         g.setColour (lit || hasKeyboardFocus (false) ? palette.accent : palette.border);
-        g.drawRoundedRectangle (area, cornerRadius, lit ? 2.0f : 1.0f);
+        g.drawRoundedRectangle (area, getShapeCorner (*this, cornerRadius), lit ? 2.0f : 1.0f);
 
         // Its note and choke group at the top, M and S at the bottom, and what it plays: an empty pad, faintly, the drum
         // General MIDI puts there.
@@ -336,7 +337,7 @@ public:
     {
         const auto& p = getPalette (*this);
         g.setColour (p.background);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), cornerRadius);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), getShapeCorner (*this, cornerRadius));
 
         for (int pad = 0; pad < DrumSampler::numPads; ++pad)
         {
@@ -660,7 +661,7 @@ public:
         const auto& p = getPalette (*this);
         const auto colour = getPadColour (std::max (0, shownPad));
         g.setColour (p.background);
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), cornerRadius);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), getShapeCorner (*this, cornerRadius));
         const auto area = getArea();
 
         if (shownSound == nullptr)
@@ -1060,9 +1061,9 @@ public:
         const auto& p = getPalette (*this);
         const auto area = getLocalBounds().toFloat().reduced (1.0f);
         g.setColour (p.background);
-        g.fillRoundedRectangle (area, cornerRadius);
+        g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
         g.setColour (dropping ? p.accent : p.border);
-        g.drawRoundedRectangle (area, cornerRadius, dropping ? 2.0f : 1.0f);
+        g.drawRoundedRectangle (area, getShapeCorner (*this, cornerRadius), dropping ? 2.0f : 1.0f);
 
         const auto inside = area.reduced ((float) Space::xs);
         g.setFont (juce::FontOptions (TextSize::small));

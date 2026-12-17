@@ -5,6 +5,7 @@
 #include "devices/dsp/Envelopes.h"
 #include "devices/dsp/Oscillators.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -21,7 +22,7 @@ namespace
 
     void paintFrame (juce::Graphics& g, const juce::Component& c)
     {
-        graph::paintBackground (g, getPalette (c), c.getLocalBounds().toFloat());
+        graph::paintBackground (g, getPalette (c), getLook (c), c.getLocalBounds().toFloat());
     }
 } // namespace
 

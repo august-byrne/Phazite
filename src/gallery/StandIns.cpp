@@ -347,12 +347,19 @@ void Plates::paint (juce::Graphics& g)
     name ("a column", column.withTrimmedTop (ui::Space::xs));
     name ("a ground", second.withTrimmedLeft (column.getWidth()).withTrimmedTop (ui::Space::xs));
 
-    // Beside them, a modal card, its body and its edge (ModalCard::paintCard()), without the shadow it casts on the
-    // window.
+    // Beside them, a modal card, its body, its header and its edge (ModalCard::paintCard()), with the shadow its look draws
+    // with its body (Porcelain's, in the light mode), without the one Classic's and Slate's place draws on the window.
     const auto third = getCard (2);
+    const auto header = third.reduced (1, 0).withTrimmedTop (1).withHeight (ui::ModalTint::headerHeight);
     ui::drawPlate (g, look, p,
                    { .kind = ui::PlateKind::card, .area = third.toFloat(), .fill = p.background, .radius = ui::cardCornerRadius });
-    name ("card", third.withTrimmedTop (ui::Space::xs));
+    ui::drawPlate (g, look, p,
+                   { .kind = ui::PlateKind::cardHeader,
+                     .area = header.toFloat(),
+                     .fill = p.surface,
+                     .divider = header.withY (header.getBottom()).withHeight (1),
+                     .radius = ui::cardCornerRadius - 1.0f });
+    name ("card", header.withTrimmedLeft (ui::Space::xs));
     ui::drawPlate (g, look, p, { .kind = ui::PlateKind::cardEdge, .area = third.toFloat(), .radius = ui::cardCornerRadius });
 }
 } // namespace phazite::gallery

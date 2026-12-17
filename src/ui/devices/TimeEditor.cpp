@@ -10,6 +10,7 @@
 #include "ui/components/DisplayTicker.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -168,7 +169,7 @@ public:
         const auto& p = getPalette (*this);
         const auto tint = getDeviceTint (*this);
         g.fillAll (p.background);
-        graph::paintBackground (g, p, getLocalBounds().toFloat());
+        graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
         const auto area = getArea();
 
         // The speed of the sound as it comes, a faint line across (Tape Stop's and Half Speed's top).

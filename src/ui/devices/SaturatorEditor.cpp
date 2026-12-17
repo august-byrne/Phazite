@@ -193,7 +193,7 @@ private:
     void paintCurve (juce::Graphics& g, const Palette& p, juce::Colour tint)
     {
         const auto area = getCurveArea();
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         const auto inner = area.reduced ((float) Space::xs);
 
         // Its axes, and in equals out.
@@ -225,7 +225,7 @@ private:
     void paintWave (juce::Graphics& g, const Palette& p, juce::Colour tint)
     {
         const auto area = getWaveArea();
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         const auto inner = area.reduced ((float) Space::xs);
         g.setColour (p.text.withAlpha (GraphTint::grid * 2.0f));
         g.drawHorizontalLine (juce::roundToInt (inner.getCentreY()), inner.getX(), inner.getRight());
@@ -481,7 +481,7 @@ public:
         const auto tint = getDeviceTint (*this);
         const auto area = getLocalBounds().toFloat().reduced (1.0f);
         const auto axis = getAxis();
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
         graph::paintFrequencyGrid (g, p, axis, true);
 
         // The band, lit, under the spectra.
@@ -500,7 +500,7 @@ public:
             const auto end = juce::Rectangle<float> (edgeWidth, area.getHeight() - 2.0f * (float) Space::xs)
                                  .withCentre ({ high ? highX : lowX, area.getCentreY() });
             g.setColour (tint);
-            g.fillRoundedRectangle (end, cornerRadius);
+            g.fillRoundedRectangle (end, getShapeCorner (*this, cornerRadius));
 
             if (drag.isLit (high ? Saturator::bandHigh : Saturator::bandLow))
                 paintLitRing (g, p, end, cornerRadius);

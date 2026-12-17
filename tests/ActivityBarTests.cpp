@@ -1585,3 +1585,48 @@ TEST_CASE ("The colours the Versions view works out follow a theme switch while 
         previous = muted;
     }
 }
+
+TEST_CASE ("The settings' icon has the face of the views' icons above it: their wash under the pointer and while held, their focus "
+           "outline")
+{
+    // It drew a hover box of its own, the same held down, and no focus outline though Tab reaches it (an icon tab behind:
+    // ui::paintTab()).
+    Screen screen;
+    auto& bar = screen.getBar();
+    auto& settings = bar.getSettingsButton();
+    auto& browser = bar.getButton (LeftView::project); // not in front: the browser shows
+    REQUIRE_FALSE (browser.getToggleState());
+    REQUIRE (settings.getWidth() == browser.getWidth());
+    REQUIRE (settings.getHeight() == browser.getHeight());
+
+    const auto paint = [] (juce::Button& button, juce::Button::ButtonState state)
+    {
+        button.setState (state);
+        auto image = button.createComponentSnapshot (button.getLocalBounds());
+        button.setState (juce::Button::buttonNormal);
+        return image;
+    };
+
+    // The wash: a pixel near the box's corner, away from both icons, the same in both under the pointer and held down.
+    const juce::Point<int> corner { (settings.getWidth() - (int) phazite::ui::Shell::activityBoxSize) / 2 + 3,
+                                    (settings.getHeight() - (int) phazite::ui::Shell::activityBoxSize) / 2 + 3 };
+
+    for (const auto state : { juce::Button::buttonOver, juce::Button::buttonDown })
+    {
+        CAPTURE (static_cast<int> (state));
+        const auto washed = paint (settings, state).getPixelAt (corner.x, corner.y);
+        CHECK (washed == paint (browser, state).getPixelAt (corner.x, corner.y));
+        CHECK (washed != paint (settings, juce::Button::buttonNormal).getPixelAt (corner.x, corner.y));
+    }
+
+    CHECK (paint (settings, juce::Button::buttonOver).getPixelAt (corner.x, corner.y)
+           != paint (settings, juce::Button::buttonDown).getPixelAt (corner.x, corner.y));
+
+    const auto rest = paint (settings, juce::Button::buttonNormal);
+    phazite::ui::setShownFocused (settings);
+    phazite::ui::setShownFocused (browser);
+    const auto focused = paint (settings, juce::Button::buttonNormal);
+    const auto edge = juce::Point<int> (settings.getWidth() / 2, (settings.getHeight() - (int) phazite::ui::Shell::activityBoxSize) / 2);
+    CHECK (focused.getPixelAt (edge.x, edge.y) != rest.getPixelAt (edge.x, edge.y));
+    CHECK (focused.getPixelAt (edge.x, edge.y) == paint (browser, juce::Button::buttonNormal).getPixelAt (edge.x, edge.y));
+}

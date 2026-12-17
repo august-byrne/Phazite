@@ -23,7 +23,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -284,22 +283,10 @@ TEST_CASE ("What is on or chosen differs from what is off by 3:1 at least, paint
     // what shows a state reads 3:1 against its neighbour, here the same place in the other state). Enough of them: half the
     // pixels round what is painted, as many as an edge a pixel wide round half of it (a rim round a glaze, an edge round a
     // wash), so that the state reads by a line that follows the control's shape, not by a tint or a few pixels of its legend.
-    // A look that falls short is listed here, with how many of its pixels read 3:1 and how many are needed on Windows, until it
-    // is fixed: the test fails if one starts reading or another stops. What is listed is checked to fall short, not by its
-    // counts, which hold a chip's words: Linux draws them a few pixels differently (52 of the high-contrast chip's read on
-    // Windows, another count on CI's Linux, 2026-12-13). High contrast's switches: off edged in white, on in its yellow
-    // (#ffd400, 1.4:1 from white) over a wash of it at 12 %, their words yellow on it, so that no pixel reads 3:1 (a backlog row
-    // for the owner, 2026-12-13); its set filter chip the same, edged white unset and yellow set (1.4:1), tinted in yellow at
-    // 22 % (1.6:1), so that only its cross and some of its words' pixels read 3:1 (it passed while its picture held two widths
-    // and two words, until 2026-12-13). Classic dark's switches and set filter chips were edged in the accent, 2.6:1 from the
-    // control border, until switchedOnEdge became the focus colour (2026-12-13). Slate's glows (the bloom behind a lit face, a
-    // lit lamp's glow) are left out: what is on reads without them (WCAG 2.2, 1.4.11), by its lit face and its rim.
+    // Every look reads: high contrast fills what is on in its yellow with black ink (its edge alone, white off and yellow on,
+    // read 1.4:1). Slate's glows (the bloom behind a lit face, a lit lamp's glow) are left out: what is on reads without them
+    // (WCAG 2.2, 1.4.11), by its lit face and its rim.
     const GlowsLeftOut noGlows;
-    const std::map<std::pair<std::string, ThemeName>, std::pair<int, int>> shortfalls {
-        { { "a switch with words", ThemeName::highContrast }, { 0, 86 } },
-        { { "a switch with an icon", ThemeName::highContrast }, { 0, 50 } },
-        { { "a set filter chip", ThemeName::highContrast }, { 52, 69 } },
-    };
 
     for (const auto theme : stateThemes)
     {
@@ -317,11 +304,7 @@ TEST_CASE ("What is on or chosen differs from what is off by 3:1 at least, paint
             CAPTURE (readable);
             CAPTURE (enough);
             MESSAGE (getThemeName (theme) << ", " << control.name << ": " << readable << " pixels differ by 3:1 (" << enough << " needed)");
-
-            if (shortfalls.contains ({ control.name, theme }))
-                CHECK (readable < enough);
-            else
-                CHECK (readable >= enough);
+            CHECK (readable >= enough);
         }
     }
 }
@@ -400,14 +383,10 @@ TEST_CASE ("A chosen option, a tool that is on and a set filter chip with the ke
           } },
     };
 
-    // What falls short, with how many of its pixels read 3:1 and how many are needed on Windows, checked to fall short as in
-    // the on/off test: Classic light's set chip, a pill whose inner edge, the one line that changes where the focus colour is
-    // the edge's, is soft round its ends, where too few of its pixels are covered enough to read 3:1. Slate's glows left out, as
-    // there.
+    // Every look reads 3:1 in at least half the outline: a set chip's edge inside the focus outline is twice as wide while it
+    // is focused (ButtonTint::focusWide), as Classic light's, a pill whose inset edge a pixel wide is the one line that changes
+    // where the focus colour is the edge's, read 3:1 on too few pixels round its soft ends. Slate's glows left out, as there.
     const GlowsLeftOut noGlows;
-    const std::map<std::pair<std::string, ThemeName>, std::pair<int, int>> shortfalls {
-        { { "a set filter chip", ThemeName::light }, { 65, 67 } },
-    };
 
     for (const auto theme : stateThemes)
     {
@@ -424,11 +403,7 @@ TEST_CASE ("A chosen option, a tool that is on and a set filter chip with the ke
             const auto enough = getHalfOutline (unfocused, focused, getSurface (lookAndFeel, Surface::plate));
             MESSAGE (getThemeName (theme) << ", " << focusable.name << " with the focus: " << readable << " pixels differ by 3:1 ("
                                           << enough << " needed)");
-
-            if (shortfalls.contains ({ focusable.name, theme }))
-                CHECK (readable < enough);
-            else
-                CHECK (readable >= enough);
+            CHECK (readable >= enough);
         }
     }
 }
@@ -439,8 +414,8 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
     // Arm and mute and solo take the keyboard's focus (WCAG 2.2, 2.4.7), and so does the Add track row: each painted
     // by the window's own painter (ui::paintArmLamp(), ui::paintMuteSoloLight(), ui::paintAddTrackRow()) with the focus
     // and without, in a window, compared as the on/off test compares (half the pixels round it differ by 3:1), and its
-    // sign the same in both: a lamp's light (with the edge a lit light keeps apart, and a soloed lamp's ring, the sign
-    // nearest its edge, at the strip's size), the row's words in its middle. Slate's glows left out, as there. Each is
+    // sign the same in both: a lamp's light (a soloed lamp's with its ring, the sign nearest its edge, at the strip's size), the
+    // row's words in its middle. Slate's glows left out, as there. Each is
     // painted on the plate; the window's lamps sit on a track header's tint and a strip's raised surface too, which the
     // gallery's Focused column shows (hand check TH22).
     struct Focusable
@@ -452,14 +427,14 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
     };
 
     constexpr auto lamp = SwitchTint::trackHitSize;
-    const auto light = (float) std::min (lamp, SwitchTint::size) * SwitchTint::light;
+    const auto light = (float) lamp * SwitchTint::light;
     const std::vector<Focusable> focusables {
         { "arm", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
-          { paintArmLamp (g, button, false, over, down, std::nullopt); }, (float) lamp * ArmTint::dot },
+          { paintArmLamp (g, button, false, over, down, std::nullopt); }, light },
         { "arm, armed", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
-          { paintArmLamp (g, button, true, over, down, std::nullopt); }, (float) lamp * ArmTint::dot },
+          { paintArmLamp (g, button, true, over, down, std::nullopt); }, light },
         { "mute and solo", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
-          { paintMuteSoloLight (g, button, phazite::MuteSolo {}, over, down, std::nullopt); }, light + 2.0f * SwitchTint::edge },
+          { paintMuteSoloLight (g, button, phazite::MuteSolo {}, over, down, std::nullopt); }, light },
         { "mute and solo, muted", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
           { paintMuteSoloLight (g, button, phazite::MuteSolo { .muted = true }, over, down, std::nullopt); }, light },
         { "mute and solo, soloed", SwitchTint::size, SwitchTint::size,
@@ -508,17 +483,9 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
         return changed;
     };
 
-    // What falls short, with how many of its pixels read 3:1 and how many are needed on Windows, checked to fall
-    // short as in the focus test above, with its outline drawn (some pixels read 3:1): the Add track row in Classic's
-    // themes and Porcelain light, whose focus outline lies where the slot's dashes are at rest: where a dash was, the
-    // focus colour reads under 3:1 from the dash's grey, so only the gaps between the dashes and the dashes moved
-    // inside the outline count (2026-12-13).
+    // Every look reads 3:1 in at least half the outline: the Add track row's focus outline is twice as wide, as a pixel's
+    // line where the slot's dashes are at rest read under 3:1 from a dash's grey (ButtonTint::focusWide).
     const GlowsLeftOut noGlows;
-    const std::map<std::pair<std::string, ThemeName>, std::pair<int, int>> shortfalls {
-        { { "the Add track row", ThemeName::dark }, { 156, 162 } },
-        { { "the Add track row", ThemeName::light }, { 160, 162 } },
-        { { "the Add track row", ThemeName::porcelainLight }, { 128, 158 } },
-    };
 
     for (const auto theme : stateThemes)
     {
@@ -535,17 +502,7 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
             const auto enough = getHalfOutline (unfocused, focused, getSurface (lookAndFeel, Surface::plate));
             MESSAGE (getThemeName (theme) << ", " << focusable.name << " with the focus: " << readable << " pixels differ by 3:1 ("
                                           << enough << " needed)");
-
-            if (shortfalls.contains ({ focusable.name, theme }))
-            {
-                CHECK (readable > 0);
-                CHECK (readable < enough);
-            }
-            else
-            {
-                CHECK (readable >= enough);
-            }
-
+            CHECK (readable >= enough);
             CHECK (countSignChanged (unfocused, focused, focusable.sign) == 0);
         }
     }
@@ -622,8 +579,8 @@ TEST_CASE ("A status bar item that a click does something on takes the keys from
 TEST_CASE ("An empty slot with the keyboard focus keeps its dashes inside the focus outline's gap, in every look")
 {
     // As a focused chosen option, chip or etched tool draws inside the focus outline's gap (ButtonTint::focusGap): the
-    // slot's dashes where an unfocused slot that much smaller draws them, the outline on its edge covering none of
-    // them, and the outline there.
+    // slot's dashes where an unfocused slot that much smaller draws them, and the focus line's second pixel smaller
+    // (ButtonTint::focusWide), the outline on its edge covering none of them, and the outline there.
     const auto bounds = juce::Rectangle<float> (0.0f, 0.0f, 120.0f, 32.0f);
     const auto outline = bounds.reduced (4.0f);
 
@@ -648,7 +605,7 @@ TEST_CASE ("An empty slot with the keyboard focus keeps its dashes inside the fo
 
         CAPTURE (getThemeName (theme));
         const auto focused = paint (true, outline);
-        const auto dashes = paint (false, outline.reduced (ButtonTint::focusGap));
+        const auto dashes = paint (false, outline.reduced (ButtonTint::focusGap + ButtonTint::focusWide - 1.0f));
         // A dash's pixel is kept where it is as it was, and covered where it is nearer the focus colour than it was:
         // the pixels the outline's edge shares with a dash's round a corner are neither.
         const auto distance = [] (juce::Colour a, juce::Colour b)
@@ -841,8 +798,8 @@ TEST_CASE ("Porcelain's and Slate's materials paint inside the bounds they are g
                            .wash = p.hover });
             })));
 
-        // A lamp's light in the middle, against a corner and an edge of its bounds (its edge, SwitchTint::edge round it, just
-        // inside them), and nearly as tall as they are: its glow fades out inside them wherever it lies.
+        // A lamp's light in the middle, against a corner and an edge of its bounds (a pixel inside them), and nearly as tall as
+        // they are: its glow fades out inside them wherever it lies.
         for (const auto lit : { false, true })
             for (const auto& light : { bounds.withSizeKeepingCentre (10.0f, 10.0f),
                                        juce::Rectangle<float> (10.0f, 10.0f)
@@ -888,10 +845,9 @@ TEST_CASE ("Porcelain's and Slate's materials paint inside the bounds they are g
             { return image.getPixelAt ((int) light.getRight() + 3, (int) light.getCentreY()); };
             const auto middle = [&] (const juce::Image& image)
             { return image.getPixelAt ((int) bounds.getCentreX(), (int) bounds.getCentreY()); };
-            // The edge round its light (SwitchTint::edge) is drawn over the glow, so that it stays crisp: a pixel inside the edge's
-            // outer circle, part edge and part light, is the same with the glow and without.
+            // The light is drawn over the glow, so that it stays crisp: a pixel inside it is the same with the glow and without.
             const auto ring = [&] (const juce::Image& image)
-            { return image.getPixelAt ((int) light.getCentreX() + 3, (int) light.getCentreY() + 3); };
+            { return image.getPixelAt ((int) light.getCentreX() + 2, (int) light.getCentreY() + 2); };
             const auto lamp = paintLamp();
             const auto glowing = beside (lamp), blooming = middle (paintKey());
             const GlowsLeftOut noGlows;
@@ -1369,4 +1325,159 @@ TEST_CASE ("A Porcelain light panel's shadow lies round all four sides at every 
                     CHECK (alphaAt (plate.getX() + 30.0f, plate.getY() + 30.0f) == 0);
                     CHECK (alphaAt (plate.getCentreX(), plate.getCentreY()) == 0);
                 }
+}
+
+TEST_CASE ("A Porcelain tile in the dark mode has no dark band under it and a crown lighter than its face, none while held; in "
+           "the light mode its foot's shade")
+{
+    // A pixel of black at its foot read as a hard dark lip under every tile on the dark frame (the owner, 2026-12-16): in the
+    // dark, tone alone parts a tile from its plate, and light catches the inside of its upper half (Porcelain::crownDark).
+    const auto bounds = juce::Rectangle<float> (0.0f, 0.0f, 64.0f, 30.0f);
+    const auto shape = juce::Rectangle<float> (0.0f, 0.0f, 64.0f, 24.0f);
+
+    for (const auto theme : { ThemeName::porcelainDark, ThemeName::porcelainLight })
+    {
+        CAPTURE (getThemeName (theme));
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        const auto& p = lookAndFeel.getPalette();
+        const auto frame = getFrameColour (Look::porcelain, p);
+        const auto paint = [&] (bool down)
+        {
+            return paintOn (frame, (int) bounds.getWidth(), (int) bounds.getHeight(),
+                            [&] (juce::Graphics& g)
+                            {
+                                drawKey (g, Look::porcelain, p,
+                                         { .intent = ButtonIntent::act,
+                                           .state = { .down = down },
+                                           .shape = MaterialShape::rounded (shape, cornerRadius),
+                                           .bounds = bounds });
+                            });
+        };
+
+        const auto rest = paint (false), held = paint (true);
+        const auto middle = (int) shape.getCentreX();
+        const auto below = rest.getPixelAt (middle, (int) shape.getBottom());
+        const auto face = rest.getPixelAt (middle, (int) shape.getCentreY()), top = rest.getPixelAt (middle, 0);
+
+        if (theme == ThemeName::porcelainDark)
+        {
+            CHECK (below == frame); // no shade under it
+            CHECK (top.getPerceivedBrightness() > face.getPerceivedBrightness());
+            CHECK (held.getPixelAt (middle, 0) == held.getPixelAt (middle, (int) shape.getCentreY()));
+        }
+        else
+        {
+            CHECK (below.getPerceivedBrightness() < frame.getPerceivedBrightness());
+            CHECK (held.getPixelAt (middle, (int) shape.getBottom()) == frame);
+        }
+    }
+}
+
+TEST_CASE ("A track's arm and its mute and solo light are one size, out and lit, and a lit light has no edge in another colour")
+{
+    // The owner (2026-12-16): the switch for mute and solo was smaller than the arm beside it, and lit on an edge of the
+    // background colour, black in the dark. Each painted at a track header's size and at a strip's on a track header's tint:
+    // the box of what each paints the same, and no pixel of a lit one in the background's colour. Slate's glows left out:
+    // what reaches past the light is its glow.
+    const GlowsLeftOut noGlows;
+
+    for (const auto theme : stateThemes)
+    {
+        CAPTURE (getThemeName (theme));
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        const auto& p = lookAndFeel.getPalette();
+        const auto header = p.surface.interpolatedWith (getTrackHue (phazite::TrackColourKey::yellow, theme), TrackTint::header);
+
+        for (const auto size : { SwitchTint::trackHitSize, SwitchTint::size })
+        {
+            CAPTURE (size);
+            const auto onHeader = [&] (const juce::Image& image)
+            {
+                juce::Image ground (juce::Image::ARGB, size, size, true, juce::SoftwareImageType());
+                juce::Graphics g (ground);
+                g.fillAll (header);
+                g.drawImageAt (image, 0, 0);
+                return ground;
+            };
+
+            const auto paintClear = [&] (const PaintedButton::Painter& painter)
+            {
+                PaintedButton button { painter };
+                button.setLookAndFeel (&lookAndFeel);
+                button.setSize (size, size);
+                juce::Image image (juce::Image::ARGB, size, size, true, juce::SoftwareImageType());
+                {
+                    juce::Graphics g (image);
+                    button.paintEntireComponent (g, false);
+                }
+                button.setLookAndFeel (nullptr);
+                return onHeader (image);
+            };
+
+            const auto box = [&] (const juce::Image& image)
+            {
+                juce::Rectangle<int> painted;
+
+                for (int y = 0; y < size; ++y)
+                    for (int x = 0; x < size; ++x)
+                        if (image.getPixelAt (x, y) != header)
+                            painted = painted.getUnion ({ x, y, 1, 1 });
+
+                return painted;
+            };
+
+            const auto armOut = paintClear ([] (juce::Graphics& g, const juce::Button& b, bool o, bool d)
+                                            { paintArmLamp (g, b, false, o, d, std::nullopt); });
+            const auto armed = paintClear ([] (juce::Graphics& g, const juce::Button& b, bool o, bool d)
+                                           { paintArmLamp (g, b, true, o, d, std::nullopt); });
+            const auto playing = paintClear ([] (juce::Graphics& g, const juce::Button& b, bool o, bool d)
+                                             { paintMuteSoloLight (g, b, phazite::MuteSolo {}, o, d, std::nullopt); });
+            const auto muted = paintClear ([] (juce::Graphics& g, const juce::Button& b, bool o, bool d)
+                                           { paintMuteSoloLight (g, b, phazite::MuteSolo { .muted = true }, o, d, std::nullopt); });
+
+            CHECK (! box (armed).isEmpty());
+            CHECK (box (armOut) == box (armed));
+            CHECK (box (playing) == box (armed));
+            CHECK (box (muted) == box (armed));
+
+            for (const auto* lit : { &armed, &playing })
+                for (int y = 0; y < size; ++y)
+                    for (int x = 0; x < size; ++x)
+                    {
+                        const auto pixel = lit->getPixelAt (x, y);
+                        const auto nearBackground = std::abs (pixel.getRed() - p.background.getRed())
+                                                        + std::abs (pixel.getGreen() - p.background.getGreen())
+                                                        + std::abs (pixel.getBlue() - p.background.getBlue())
+                                                    < 24;
+                        CHECK_FALSE ((nearBackground && pixel != header));
+                    }
+        }
+    }
+}
+
+TEST_CASE ("A fader's groove is Porcelain's inset shade in Porcelain, its value part in its colour; Classic's and Slate's in the "
+           "control border")
+{
+    const auto groove = juce::Rectangle<float> (8.0f, 0.0f, 4.0f, 60.0f);
+    const auto value = groove.withTop (30.0f);
+
+    for (const auto theme : stateThemes)
+    {
+        CAPTURE (getThemeName (theme));
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        const auto& p = lookAndFeel.getPalette();
+        const auto image = paintOn (p.surface, 20, 60, [&] (juce::Graphics& g)
+                                    { drawGroove (g, getLook (theme), p, { .groove = groove, .value = value, .colour = p.accent }); });
+        const auto isAbout = [] (juce::Colour a, juce::Colour b)
+        { return std::abs (a.getRed() - b.getRed()) + std::abs (a.getGreen() - b.getGreen()) + std::abs (a.getBlue() - b.getBlue()) <= 6; };
+        const auto empty = image.getPixelAt (10, 15), filled = image.getPixelAt (10, 45);
+        CHECK (isAbout (filled, p.surface.overlaidWith (p.accent)));
+        CHECK (isAbout (empty, getLook (theme) == Look::porcelain
+                                   ? p.surface.overlaidWith (juce::Colours::black.withAlpha (isLightTheme (theme) ? Porcelain::grooveLight
+                                                                                                                  : Porcelain::grooveDark))
+                                   : p.surface.overlaidWith (p.controlBorder)));
+    }
 }

@@ -5,6 +5,7 @@
 #include "devices/dsp/Math.h"
 #include "model/commands/SongGesture.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -60,7 +61,7 @@ struct ModulatorEditor::Scope : public juce::Component
         const auto& p = getPalette (*this);
         const auto area = getLocalBounds().toFloat().reduced (1.0f);
         g.setColour (p.surfaceRaised);
-        g.fillRoundedRectangle (area, cornerRadius);
+        g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
 
         // The middle, where a bipolar modulator moves nothing.
         g.setColour (p.border.withAlpha (GraphTint::zeroLine));
@@ -137,7 +138,7 @@ struct ModulatorEditor::Steps : public juce::Component
         const auto& p = getPalette (*this);
         const auto area = getLocalBounds().toFloat().reduced (1.0f);
         g.setColour (p.surfaceRaised);
-        g.fillRoundedRectangle (area, cornerRadius);
+        g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
 
         const auto middle = valueToY (area, 0.0f, true);
 
@@ -346,7 +347,7 @@ struct ModulatorEditor::Breakpoints : public juce::Component
     {
         const auto& p = getPalette (*this);
         g.setColour (p.surfaceRaised);
-        g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), cornerRadius);
+        g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), getShapeCorner (*this, cornerRadius));
 
         juce::Path line;
         line.startNewSubPath (getPointPosition (0));

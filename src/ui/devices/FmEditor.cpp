@@ -315,7 +315,7 @@ namespace
             const auto& look = looks[(size_t) op];
             const auto& box = boxes[(size_t) op];
             const auto colour = getRoleColour (component, FmSynth::isCarrier (index, op));
-            const auto radius = std::min (cornerRadius, boxHeight * 0.25f);
+            const auto radius = getShapeCorner (component, std::min (cornerRadius, boxHeight * 0.25f));
 
             if (look.on)
             {
@@ -394,7 +394,7 @@ namespace
             const auto shown = isEnabled() ? 1.0f : 0.5f;
 
             g.setColour (p.surface);
-            g.fillRoundedRectangle (box, cornerRadius);
+            g.fillRoundedRectangle (box, getShapeCorner (*this, cornerRadius));
 
             if (style == StripStyle::amount)
             {
@@ -402,7 +402,7 @@ namespace
                 const auto from = bipolar ? (float) valueToProportionOfLength (0.0) : 0.0f;
                 const auto left = std::min (at, from), right = std::max (at, from);
                 juce::Path shape;
-                shape.addRoundedRectangle (box, cornerRadius);
+                shape.addRoundedRectangle (box, getShapeCorner (*this, cornerRadius));
                 juce::Graphics::ScopedSaveState clipped (g);
                 g.reduceClipRegion (shape);
                 g.setColour ((fillColour != nullptr ? fillColour() : getDeviceTint (*this)).withMultipliedAlpha (0.45f * shown));
@@ -433,7 +433,7 @@ namespace
             }
 
             g.setColour (hasKeyboardFocus (false) ? p.focus : under ? p.textMuted : p.controlBorder);
-            g.drawRoundedRectangle (box, cornerRadius, 1.0f);
+            g.drawRoundedRectangle (box, getShapeCorner (*this, cornerRadius), 1.0f);
 
             if (style == StripStyle::bend)
                 return;
@@ -768,12 +768,12 @@ public:
         g.drawText (getAlgorithmName (chosen), title, juce::Justification::centred, true);
 
         area.removeFromTop (2.0f);
-        graph::paintBackground (g, p, area);
+        graph::paintBackground (g, p, getLook (*this), area);
 
         if (hasKeyboardFocus (false))
         {
             g.setColour (p.focus);
-            g.drawRoundedRectangle (area.reduced (0.5f), cornerRadius, 1.5f);
+            g.drawRoundedRectangle (area.reduced (0.5f), getShapeCorner (*this, cornerRadius), 1.5f);
         }
 
         // The harmonics along the bottom, under what comes out of the picture: a bar for each up to the 16th, as high as it
@@ -879,7 +879,7 @@ private:
             if (over || down)
             {
                 g.setColour (p.hover);
-                g.fillRoundedRectangle (area, cornerRadius);
+                g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
             }
 
             const auto centre = area.getCentre();
@@ -951,13 +951,13 @@ public:
             if (index == chosen || index == hovered)
             {
                 g.setColour (index == chosen ? p.selected : p.hover);
-                g.fillRoundedRectangle (cell, cornerRadius);
+                g.fillRoundedRectangle (cell, getShapeCorner (*this, cornerRadius));
             }
 
             if (index == chosen)
             {
                 g.setColour (getDeviceTint (*this));
-                g.drawRoundedRectangle (cell.reduced (0.5f), cornerRadius, 1.5f);
+                g.drawRoundedRectangle (cell.reduced (0.5f), getShapeCorner (*this, cornerRadius), 1.5f);
             }
 
             auto inside = cell.reduced (8.0f, 6.0f);
@@ -1277,12 +1277,12 @@ private:
             const auto colour = getRoleColour (*this, carrier);
             const auto fill = p.background.interpolatedWith (colour, 0.6f);
             g.setColour (fill);
-            g.fillRoundedRectangle (badge, cornerRadius);
+            g.fillRoundedRectangle (badge, getShapeCorner (*this, cornerRadius));
 
             if (lit)
             {
                 g.setColour (p.focus);
-                g.drawRoundedRectangle (badge.expanded (1.0f), cornerRadius + 1.0f, 1.5f);
+                g.drawRoundedRectangle (badge.expanded (1.0f), getShapeCorner (*this, cornerRadius) + 1.0f, 1.5f);
             }
 
             g.setColour (getInkFor (fill));
