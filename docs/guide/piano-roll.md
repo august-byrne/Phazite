@@ -12,8 +12,10 @@ showing.
 ## What it shows
 
 - **Which notes:** the MIDI clips selected in the playlist, several at once, each in its track's colour. With a track
-  selected, it shows the track's clip at the playhead or the nearest one. On a track without clips, the first note you
-  draw starts a clip.
+  selected, or one of its devices, it shows the track's clip at the playhead or the nearest one. On a track without
+  clips, the first note you draw starts a clip. With clips of several tracks, the track it edits (its key, its
+  instrument, and the Devices tab beside it) is the one of the clip new notes go into: the first, until you draw or
+  click a note in another.
 - **Time counts from the clip:** bar 1 is where the clip starts, and the grid counts from there.
 - **The tools,** **Snap**, the grid and **Follow Playback** are in the tab row, and after them the piano roll's
   settings: the track's **Key**, the **Chord** stamp and the **Ghost notes** switch. On a track without an instrument,

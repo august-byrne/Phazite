@@ -16,6 +16,7 @@
 #include "PanelLayout.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TrackColours.h"
+#include "model/project/ProjectContext.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -99,7 +100,8 @@ std::optional<View> readViewDrag (const juce::var&);
 // The selected clip's editor: the piano roll for MIDI clips, the audio clip editor for audio clips, as the song's selection
 // asks (model/arrangement/AudioClipModel.h: getClipTypeToEdit()); its tab is named for the one it shows.
 class ClipEditorView : public juce::Component,
-                       private juce::ChangeListener
+                       private juce::ChangeListener,
+                       private ProjectContext::Listener
 {
 public:
     ClipEditorView (ProjectContext&, PianoRoll&, AudioClipEditor&);
@@ -126,6 +128,8 @@ private:
 
     void show (ClipType);
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection changed: what it asks to show
+    void projectChanged() override {}
+    void songChanged (const SongChanges&) override; // the lower panel's track may be another (an Undo, a Redo): what it holds
 };
 
 //==============================================================================

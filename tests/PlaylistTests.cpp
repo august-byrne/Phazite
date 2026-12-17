@@ -731,9 +731,13 @@ TEST_CASE ("The playlist paints the tracks, the sections and the time range sele
     const auto paint = [&screen] { return screen.window.paintEverything (juce::SoftwareImageType()); };
     const auto before = paint();
 
+    // The track the lower panel shows already (MixerModel.h: getShownChannel()), which, deselected, it goes on showing, lit
+    // as it was.
     SUBCASE ("a track")
     {
-        screen.selection.selectOnly (screen.tracks[1]);
+        const auto shown = phazite::getShownChannel (screen.context);
+        REQUIRE (shown.has_value());
+        screen.selection.selectOnly (*shown);
     }
 
     SUBCASE ("a section")
@@ -750,6 +754,54 @@ TEST_CASE ("The playlist paints the tracks, the sections and the time range sele
     CHECK (countChanged (before, paint(), before.getBounds()) > 0);
     screen.selection.deselectAll();
     screen.range.clear();
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (before, paint(), before.getBounds()) == 0);
+}
+
+TEST_CASE ("The playlist paints another track selected as selected, and, deselected, lit as the track the lower panel shows")
+{
+    // Selecting a track makes it the lower panel's (MixerModel.h: getShownChannel()): its header paints selected, and,
+    // deselected, goes on lit as the track shown, where the one shown before is no longer.
+    PlaylistScreen screen;
+    const auto paint = [&screen] { return screen.window.paintEverything (juce::SoftwareImageType()); };
+    const auto header = [&screen] (phazite::TrackID track) -> phazite::ui::TrackHeader&
+    {
+        phazite::ui::TrackHeader* found = nullptr;
+
+        for (auto* each : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (each->getTrack() == track)
+                found = each;
+
+        REQUIRE (found != nullptr);
+        return *found;
+    };
+
+    const auto first = phazite::getShownChannel (screen.context);
+    REQUIRE (first.has_value());
+    const auto other = *first == screen.tracks[0] ? screen.tracks[1] : screen.tracks[0];
+    CHECK (header (*first).isLitAsShown());
+    const auto before = paint();
+
+    screen.selection.selectOnly (other);
+    phazite::test::dispatchPendingMessages();
+    const auto selected = paint();
+    CHECK (countChanged (before, selected, before.getBounds()) > 0);
+    CHECK_FALSE (header (other).isLitAsShown()); // selected, washed as such
+    CHECK_FALSE (header (*first).isLitAsShown());
+
+    screen.selection.deselectAll();
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::getShownChannel (screen.context) == other);
+    CHECK (header (other).isLitAsShown());
+    CHECK_FALSE (header (*first).isLitAsShown());
+    const auto after = paint();
+    CHECK (countChanged (before, after, before.getBounds()) > 0);
+    CHECK (countChanged (selected, after, before.getBounds()) > 0);
+
+    // The first selected and deselected again: as it was.
+    screen.selection.selectOnly (*first);
+    phazite::test::dispatchPendingMessages();
+    screen.selection.deselectAll();
     phazite::test::dispatchPendingMessages();
     CHECK (countChanged (before, paint(), before.getBounds()) == 0);
 }

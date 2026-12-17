@@ -3,6 +3,7 @@
 #include "TrackHeights.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/TimelineModel.h"
+#include "model/mixer/MixerModel.h"
 #include "services/Settings.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
@@ -579,6 +580,11 @@ void Playlist::songChanged (const SongChanges& changes)
 
     if ((changes.clips && ! fewClips) || changes.tempo || changes.sections)
         lanes->repaint();
+
+    // The track the lower panel shows may be another with the selection as it was (a selected clip or device moved to another
+    // track, the clip editor's clip moved): its header is the one lit as shown.
+    if ((changes.clips || changes.devices) && getShownChannel (context) != shownChannel)
+        updateHeaders();
 
     showOverview();
 }

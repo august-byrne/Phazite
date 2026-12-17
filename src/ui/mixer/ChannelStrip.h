@@ -115,7 +115,7 @@ private:
     strip::CpuBar cpuBar;
     ParameterAttachment volumeAttachment { volume }, panAttachment { pan };
 
-    juce::Rectangle<float> getColourMarkArea() const; // its track's mark, across, over its name
+    juce::Rectangle<float> getColourMarkArea() const; // its track's mark, across its top, over its name
     void refresh();                                   // shows the channel as it is now: its name, kind, devices and sends
     void refreshIfChanged();                          // the same, where what it would show differs from what it shows
     Shown readShown() const;

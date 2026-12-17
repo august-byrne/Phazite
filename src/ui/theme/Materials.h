@@ -381,6 +381,13 @@ void drawLamp (juce::Graphics&, Look, const Palette&, const LampSpec&);
 float getShapeCorner (Look, float corner);
 float getShapeCorner (const juce::Component&, float corner); // in the component's look
 
+// The corners of a plate laid within a panel's card (a mixer's strip in the mixer's), so far from the card's edge: nested in
+// the card's, as Apple nests corners, the card's corner less the gap, so that both curves keep one centre, and never less
+// than a control's (cornerRadius). Porcelain from its plate's (Porcelain::plateRadius); Slate from its card's, cut square
+// (Slate::plateCorner), never less than a control's cut as its shapes are (getShapeCorner()); Classic a control's, as its
+// cards have none. Quarter circles, which Direct2D draws as a rounded rectangle.
+float getNestedCorner (Look, float gap);
+
 //==============================================================================
 // A track's colour as one mark: a capsule in the colour (a track's, a folder's, a channel's), down its area or across it, the
 // same in every look but its ends: round in Porcelain (half its width), cut in Slate (Classic's corner cut squarer,

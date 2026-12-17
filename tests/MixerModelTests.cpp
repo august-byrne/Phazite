@@ -14,6 +14,7 @@
 #include "engine/nodes/Channel.h"
 #include "engine/nodes/DeviceNode.h"
 #include "engine/nodes/Strip.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/Schema.h"
@@ -279,6 +280,126 @@ TEST_CASE ("Mute and solo by ID, and the channel the inspector shows")
     context.getSongSelection().selectOnly (tracks.b);
     CHECK (phazite::getInspectedChannel (context) == tracks.b);
     context.getSongSelection().clear();
+}
+
+TEST_CASE ("The lower panel shows one track: the one the selection names, the one the clip editor moved to, or the one it kept")
+{
+    // The owner, 2026-12-17: the clip editor's track and the Devices view's channel are always the same one. What it is read
+    // from is written as the selection changes and as the clip editor moves, never as it is read.
+    TwoTracks tracks;
+    auto& context = tracks.context;
+    auto& song = *tracks.song;
+    auto& selection = context.getSongSelection();
+    const auto a = tracks.a, b = tracks.b;
+    const auto midiA = phazite::test::addMidiClip (song, a, { phazite::test::at (0.0), phazite::test::at (4.0) });
+    const auto midiB = phazite::test::addMidiClip (song, b, { phazite::test::at (4.0), phazite::test::at (8.0) });
+    const auto effectB = phazite::addDeviceTo (song, b, tracks.find ("phaziteReverb"), nullptr);
+    const auto masterEffect = phazite::addDeviceTo (song, {}, tracks.find ("phaziteLimiter"), nullptr);
+    REQUIRE (effectB.isValid());
+    REQUIRE (masterEffect.isValid());
+    const auto shown = [&context] { return phazite::getShownChannel (context); };
+
+    // Nothing chosen yet: the inspected channel, the first track, for want of one.
+    selection.clear();
+    CHECK_FALSE (phazite::getChosenChannel (context).has_value());
+    CHECK (shown() == std::optional (a));
+
+    // A device's channel, the master's too; a selected track, whatever it is; with clips, the clip editor's: the first MIDI
+    // clip's, in the playlist's order, though another was selected first.
+    selection.selectOnly (effectB);
+    CHECK (shown() == std::optional (b));
+    selection.selectOnly (masterEffect);
+    CHECK (shown() == std::optional (phazite::TrackID()));
+    selection.selectOnly (b);
+    CHECK (shown() == std::optional (b));
+    selection.selectOnly (midiB);
+    selection.add (midiA);
+    CHECK (shown() == std::optional (a));
+    CHECK (phazite::getChosenChannel (context) == std::optional (a));
+
+    // Reading it writes nothing.
+    const auto writes = getLowerPanelChoice (context).writes;
+    CHECK (shown() == shown());
+    CHECK (getLowerPanelChoice (context).writes == writes);
+
+    // A clip it names moved to another track: that track, though the selection didn't change.
+    {
+        const phazite::UndoStep step (song, "Move Clip");
+        phazite::moveClip (context, midiA, phazite::test::at (12.0), b);
+    }
+
+    CHECK (shown() == std::optional (b));
+    phazite::undo (song);
+    CHECK (shown() == std::optional (a));
+
+    // The clip editor's clip, which new notes go into, where it is one of the clips selected: its track.
+    struct Heard : public juce::ChangeListener
+    {
+        int count = 0;
+        void changeListenerCallback (juce::ChangeBroadcaster*) override { ++count; }
+    } heard;
+
+    selection.addChangeListener (&heard);
+    phazite::test::dispatchPendingMessages();
+    heard.count = 0;
+    phazite::followClipEditor (context, midiB);
+    CHECK (shown() == std::optional (b));
+    phazite::test::dispatchPendingMessages();
+    CHECK (heard.count == 1); // what shows it read again
+    phazite::followClipEditor (context, midiB);
+    phazite::test::dispatchPendingMessages();
+    CHECK (heard.count == 1); // the one shown already: nothing to tell
+
+    // Notes, and nothing: the one chosen stays, the clip editor's.
+    const auto noteB = phazite::test::addMidiNote (song, midiB, 60, phazite::test::at (0.0), phazite::BeatDuration::fromBeats (1.0));
+    selection.setNoteClips ({ midiA, midiB });
+    selection.selectNotes ({ noteB });
+    CHECK (shown() == std::optional (b));
+    selection.clear();
+    CHECK (shown() == std::optional (b));
+
+    // A channel the selection named and took back before anything read it is the one chosen: it is kept as the selection
+    // changes, not as a view reads it.
+    selection.selectOnly (a);
+    selection.clear();
+    CHECK (shown() == std::optional (a));
+
+    // The clip editor moved to another track on its own while nothing is selected: that one, until the selection names
+    // another; and nothing for what is no clip.
+    phazite::followClipEditor (context, midiB);
+    CHECK (shown() == std::optional (b));
+    phazite::test::dispatchPendingMessages();
+    CHECK (heard.count == 2);
+    phazite::followClipEditor (context, phazite::ClipID());
+    CHECK (shown() == std::optional (b));
+    selection.removeChangeListener (&heard);
+
+    // A device or a track selected chooses it over the clip editor, which moves nothing then.
+    selection.selectOnly (masterEffect);
+    phazite::followClipEditor (context, midiA);
+    CHECK (shown() == std::optional (phazite::TrackID()));
+    selection.selectOnly (a);
+    CHECK (shown() == std::optional (a));
+
+    // A track added and selected, its adding undone: one that is there (the inspected channel, for want of one); redone: it
+    // again, still selected.
+    const auto c = phazite::addTrackAtEnd (context, false);
+    REQUIRE (selection.getTracks() == std::vector { c });
+    CHECK (shown() == std::optional (c));
+    phazite::undo (song);
+    REQUIRE_FALSE (phazite::getTrackRow (context, c).has_value());
+    CHECK (shown() == std::optional (a));
+    phazite::redo (song);
+    REQUIRE (phazite::getTrackRow (context, c).has_value());
+    CHECK (shown() == std::optional (c));
+
+    // Another project: nothing chosen.
+    selection.selectOnly (b);
+    CHECK (shown() == std::optional (b));
+    setSong (context, nullptr);
+    CHECK_FALSE (shown().has_value());
+    setSong (context, tracks.song.get());
+    CHECK_FALSE (phazite::getChosenChannel (context).has_value());
 }
 
 TEST_CASE ("A channel's devices by ID: its instrument, its effects in their order, switched, moved and removed")

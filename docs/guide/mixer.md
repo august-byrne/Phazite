@@ -13,9 +13,9 @@ effects show in the lower panel's **Devices** tab (**F6**).
 
 A strip reads in the order the sound goes:
 
-1. **The name,** and under it what feeds the channel: the tracks that send to a return or play into a track,
-   or the input an armed track records. Beside the name are the track's switch for mute and solo and, while it records,
-   its arm switch. A folder has its **Bus** switch here, lit while it is a bus.
+1. **The name,** under the track's colour across the strip's top, and under it what feeds the channel: the tracks that
+   send to a return or play into a track, or the input an armed track records. Beside the name are the track's switch
+   for mute and solo and, while it records, its arm switch. A folder has its **Bus** switch here, lit while it is a bus.
 2. **The instrument** (tracks only), in a slot of its own above the effects. A track with notes and no instrument says
    **Choose instrument**, tinted, so you can see why it makes no sound.
 3. **The effects,** each one line: its on/off switch and its name. **+ Effect** adds one. Drag an effect's name up or
@@ -147,9 +147,10 @@ in LUFS, and the true peak. **Reset** starts the integrated loudness and the tru
 
 ## The Devices view
 
-The lower panel's **Devices** tab (**F6**) shows the selected track's devices. The panel's tab row names the track after
-its tabs, with its colour; the track is lit in the playlist and the mixer too, also while you have one of its devices or
-clips selected instead.
+The lower panel's **Devices** tab (**F6**) shows the selected track's devices, or those of the track whose clip the clip
+editor shows: the lower panel shows one track in both its tabs. The panel's tab row names the track after its tabs, with
+its colour; the track is lit in the playlist and the mixer too, also while you have one of its devices or clips selected
+instead.
 
 - **A column down the left** holds the track's whole chain. First its instrument, or **+ Instrument** (**Choose
   instrument** while the track's notes make no sound); a folder, a return and the master have none. Then the effects

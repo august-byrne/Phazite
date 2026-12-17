@@ -30,6 +30,11 @@ namespace strip
     inline constexpr float reductionMeterRange = 24.0f; // in decibels, as the compressor's editor shows it
     inline constexpr int panKnobSize = 44, meterWidth = 10, headerHeight = 46, outputHeight = 18;
     inline constexpr int markRoom = 4; // over a strip's name, below its margin: what its track's mark takes besides the margin
+
+    // A strip's plate inside its bounds, at either side: half the gap between two strips, which the mixer lays side by side,
+    // and so the gap between the mixer's card's edge and the first strip's plate, or the master's. Its corners nest in the
+    // card's by it (ui/theme/Materials.h: getNestedCorner()).
+    inline constexpr int plateInset = 2;
     inline constexpr int minSlotsHeight = headingHeight + buttonHeight;
 
     // A strip's fader and meter: as tall in every strip, however many devices and sends it shows above them, which scroll

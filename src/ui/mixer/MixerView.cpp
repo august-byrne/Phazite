@@ -83,6 +83,11 @@ void MixerView::songChanged (const SongChanges& changes)
         rebuild();
     else if (changes.devices && ! isTimerRunning())
         startTimer (250); // sends added or removed change what is related; a fader's drag changes devices many times a second
+
+    // The track the lower panel shows may be another with the selection as it was (a selected clip or device moved to another
+    // track, the clip editor's clip moved): its strip is the one lit as shown.
+    if (! changes.tracks && (changes.clips || changes.devices) && getShownChannel (context) != shownChannel)
+        updateSelection();
 }
 
 void MixerView::rebuild()

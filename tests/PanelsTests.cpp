@@ -8,10 +8,15 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/notes/NotesModel.h"
 #include "model/project/internal/ProjectContext.h"
 #include "services/Settings.h"
 #include "ui/components/Controls.h"
 #include "ui/components/ToolRow.h"
+#include "ui/mixer/ChannelStrip.h"
+#include "ui/mixer/DevicesView.h"
+#include "ui/mixer/MixerView.h"
+#include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/ClipComponent.h"
 #include "ui/playlist/TrackHeader.h"
 #include "ui/shell/ActivityBar.h"
@@ -21,6 +26,9 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/TrackHue.h"
 
+#include <algorithm>
+#include <initializer_list>
+#include <optional>
 #include <vector>
 
 using phazite::ui::Panel;
@@ -474,6 +482,608 @@ TEST_CASE ("The lower panel's tab row names the track whose devices or clip it s
     CHECK_FALSE (upper.getTrackTag().isVisible());
 }
 
+TEST_CASE ("The lower panel shows one track: the clip editor's is the Devices view's, which the tab row names once, whatever "
+           "selects it")
+{
+    // The owner, 2026-12-17: "I can end up in a situation where the piano roll is for one track, but the Devices tab is for an
+    // effect on another track." A device selected on another track moved the Devices view there and left the clip editor on
+    // the clip it showed, so the tab row named one track under one tab and another under the other. The window tall enough
+    // for the mixer's strips to show their devices' names over the lower panel.
+    phazite::test::AppScreen screen;
+    screen.window.setSize (1280, 1400);
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto& song = *phazite::findSong (context);
+    auto& selection = context.getSongSelection();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto tracks = phazite::getAllPlaylistTracks (context);
+    REQUIRE (tracks.size() == 2);
+    const auto a = tracks[0], b = tracks[1];
+    phazite::renameTrack (context, a, "Bass");
+    phazite::renameTrack (context, b, "Keys");
+    const auto clipA = phazite::test::addMidiClip (song, a, { phazite::test::at (0.0), phazite::test::at (4.0) });
+    const auto clipB = phazite::test::addMidiClip (song, b, { phazite::test::at (8.0), phazite::test::at (12.0) });
+
+    const auto addEffect = [&context] (phazite::TrackID channel, const char* type)
+    {
+        for (const auto& each : phazite::getDeviceTypes (context))
+            if (each.description.fileOrIdentifier == juce::String (type))
+                phazite::addEffect (context, channel, each);
+
+        const auto effects = phazite::getEffects (context, channel);
+        REQUIRE_FALSE (effects.empty());
+        return effects.back().id;
+    };
+
+    const auto effectA = addEffect (a, "phaziteReverb");
+    const auto effectB = addEffect (b, "phaziteReverb");
+    const auto limiter = addEffect ({}, "phaziteLimiter");
+    selection.clear();
+    phazite::test::dispatchPendingMessages();
+
+    // The views, each found while its tab shows (a view out of sight is in no area).
+    auto& lower = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0);
+    lower.showTab (View::clipEditor);
+    auto* pianoRoll = phazite::test::findAll<phazite::ui::PianoRoll> (screen.shell).getFirst();
+    lower.showTab (View::devices);
+    auto* devices = phazite::test::findAll<phazite::ui::DevicesView> (screen.shell).getFirst();
+    REQUIRE (pianoRoll != nullptr);
+    REQUIRE (devices != nullptr);
+
+    // What the tab row names after the tabs under a tab, which shows.
+    const auto namedUnder = [&lower] (View tab)
+    {
+        lower.showTab (tab);
+        const auto shown = lower.getTrackTag().getShown();
+        return shown.has_value() ? shown->name : juce::String();
+    };
+
+    // Whether a track's header in the playlist is lit as the one the lower panel shows; nothing while no header of it shows.
+    const auto headerLit = [&screen] (phazite::TrackID track) -> std::optional<bool>
+    {
+        for (auto* each : phazite::test::findAll<phazite::ui::TrackHeader> (screen.shell))
+            if (each->getTrack() == track && each->isShowing())
+                return each->isLitAsShown();
+
+        return std::nullopt;
+    };
+
+    // The piano roll's track, the Devices view's channel, the header lit in the playlist as shown while no track is selected,
+    // and what the tab row names under either tab: one track.
+    const auto showsBelow = [&] (phazite::TrackID track, const juce::String& name)
+    {
+        phazite::test::dispatchPendingMessages();
+        CHECK (pianoRoll->getTrack() == track);
+        CHECK (devices->getChannel() == std::optional (track));
+        CHECK (phazite::getShownChannel (context) == std::optional (track));
+
+        if (selection.getTracks().empty())
+            for (const auto each : phazite::getAllPlaylistTracks (context))
+                if (const auto lit = headerLit (each))
+                    CHECK (*lit == (each == track));
+
+        REQUIRE (lower.getTabNames() == juce::StringArray { "Piano roll", "Devices" });
+        CHECK (namedUnder (View::clipEditor) == name);
+        CHECK (namedUnder (View::devices) == name);
+    };
+
+    // A clip of the bass selected: the bass's, in both.
+    selection.selectOnly (clipA);
+    showsBelow (a, "Bass");
+
+    // A click on the keys' reverb in the mixer: the keys', the piano roll on their clip.
+    {
+        screen.showView<phazite::ui::MixerView> ("view.mixer");
+        phazite::ui::ChannelStrip* strip = nullptr;
+
+        for (auto* each : phazite::test::findAll<phazite::ui::ChannelStrip> (screen.shell))
+            if (each->getTrack() == b && each->isShowing())
+                strip = each;
+
+        REQUIRE (strip != nullptr);
+        auto* effects = phazite::test::findComponentWithTitle (*strip, "Effects");
+        REQUIRE (effects != nullptr);
+        juce::Button* name = nullptr;
+
+        for (auto* button : phazite::test::findAll<juce::TextButton> (*effects))
+            if (button->getButtonText() == juce::String ("Reverb"))
+                name = button;
+
+        REQUIRE (name != nullptr);
+        auto& top = name->getPeer()->getComponent();
+        REQUIRE (top.getComponentAt (top.getLocalPoint (name, name->getLocalBounds().getCentre())) == name); // in view
+        phazite::test::Mouse mouse (*name);
+        mouse.pause();
+        mouse.click (name->getLocalBounds().getCentre());
+        REQUIRE (selection.getDevices() == std::vector { effectB });
+        showsBelow (b, "Keys");
+        CHECK (pianoRoll->getClips() == std::vector { clipB });
+
+        // The strip of the bass clicked, which selects the track: the bass's.
+        for (auto* each : phazite::test::findAll<phazite::ui::ChannelStrip> (screen.shell))
+            if (each->getTrack() == a && each->isShowing())
+                strip = each;
+
+        REQUIRE (strip->getTrack() == a);
+        phazite::test::Mouse stripMouse (*strip);
+        stripMouse.pause();
+        stripMouse.click ({ strip->getWidth() / 2, phazite::ui::Space::xs + 1 });
+        REQUIRE (selection.getTracks() == std::vector { a });
+        showsBelow (a, "Bass");
+        CHECK (pianoRoll->getClips() == std::vector { clipA });
+        REQUIRE (screen.registry.invoke ("view.playlist"));
+    }
+
+    // A device selected in the Devices view, as a click on its name there selects it, and shown, as the inspector's Effects
+    // button shows a track's first effect: its track.
+    selection.selectOnly (effectB);
+    REQUIRE (screen.registry.invoke ("device.show"));
+    showsBelow (b, "Keys");
+
+    // A track's header selected: that track.
+    selection.selectOnly (a);
+    showsBelow (a, "Bass");
+
+    // A clip opened by a double-click in the playlist: its track.
+    {
+        auto* lanes = phazite::test::findComponentWithTitle (screen.shell, "Tracks");
+        REQUIRE (lanes != nullptr);
+        juce::Rectangle<int> bounds;
+
+        for (auto* each : phazite::test::findAll<phazite::ui::ClipComponent> (screen.shell))
+            if (each->getClip() == clipB)
+                bounds = lanes->getLocalArea (each, each->getLocalBounds());
+
+        REQUIRE_FALSE (bounds.isEmpty());
+        phazite::test::Mouse mouse (*lanes);
+        mouse.pause();
+        mouse.doubleClick ({ bounds.getCentreX(), bounds.getBottom() - 4 });
+        showsBelow (b, "Keys");
+        CHECK (pianoRoll->getClips() == std::vector { clipB });
+    }
+
+    // Notes selected, then nothing: both stay.
+    const auto note = phazite::test::addMidiNote (song, clipB, 60, phazite::test::at (0.0), phazite::BeatDuration::fromBeats (1.0));
+    selection.selectNotes ({ note });
+    showsBelow (b, "Keys");
+    selection.clear();
+    showsBelow (b, "Keys");
+
+    // The master's limiter selected: the master's devices, and no clip editor, whose tab goes; nothing selected keeps it so,
+    // as nothing selected keeps a track.
+    selection.selectOnly (limiter);
+    phazite::test::dispatchPendingMessages();
+    CHECK (devices->getChannel() == std::optional (phazite::TrackID()));
+    CHECK (lower.getTabNames() == juce::StringArray { "Devices" });
+    CHECK (namedUnder (View::devices) == juce::String ("Master"));
+    selection.clear();
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getTabNames() == juce::StringArray { "Devices" });
+    CHECK (devices->getChannel() == std::optional (phazite::TrackID()));
+
+    // The bass's reverb: the bass's again, its clip editor's tab back.
+    selection.selectOnly (effectA);
+    showsBelow (a, "Bass");
+
+    // Clips of both tracks: the piano roll shows both, and edits the first's track, the bass.
+    const auto noteA = phazite::test::addMidiNote (song, clipA, 60, phazite::test::at (1.0), phazite::BeatDuration::fromBeats (1.0));
+    REQUIRE (noteA.isValid());
+    selection.selectOnly (clipA);
+    selection.add (clipB);
+    showsBelow (a, "Bass");
+    REQUIRE (pianoRoll->getClips() == (std::vector { clipA, clipB }));
+    lower.showTab (View::clipEditor);
+    phazite::test::dispatchPendingMessages();
+
+    // Where a note is in the piano roll's notes, as the mouse finds it (at a beat of its own), by its rows' height (the rows'
+    // scroll bar spans the 128 of them).
+    auto* notes = phazite::test::findComponentWithTitle (*pianoRoll, "Notes");
+    REQUIRE (notes != nullptr);
+    const auto pointAt = [pianoRoll, notes] (double beat, int pitch)
+    {
+        auto rowHeight = 0;
+
+        for (auto* bar : phazite::test::findAll<juce::ScrollBar> (*pianoRoll))
+            if (bar->isVertical() && bar->findParentComponentOfClass<juce::Viewport>() == nullptr)
+                rowHeight = juce::roundToInt (bar->getMaximumRangeLimit() / 128.0);
+
+        const juce::Point<int> point { juce::roundToInt (pianoRoll->getView().beatToX (phazite::BeatPosition::fromBeats (beat))),
+                                       (127 - pitch) * rowHeight - pianoRoll->getScrollY() + rowHeight / 2 };
+        REQUIRE (notes->getLocalBounds().contains (point));
+        return point;
+    };
+
+    // A note of the keys' clip pressed and held: the keys' track (new notes go into their clip), while the note is selected;
+    // Escape puts the clips back as they were selected, and the keys' it stays, the clip pressed being one of them: in the
+    // piano roll, the Devices view, the headers, the strips and the tab row, never the bass under one tab and the keys under
+    // the other.
+    {
+        phazite::test::Mouse mouse (*notes);
+        mouse.pause();
+        mouse.press (pointAt (8.5, 60));
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (selection.getNotes() == std::vector { note });
+        CHECK (pianoRoll->getTrack() == b);
+        CHECK (devices->getChannel() == std::optional (b));
+        CHECK (phazite::getShownChannel (context) == std::optional (b));
+        CHECK (lower.getTrackTag().getShown()->name == juce::String ("Keys"));
+        CHECK (pianoRoll->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+        mouse.release();
+        mouse.pause();
+    }
+
+    REQUIRE (selection.getClips() == (std::vector { clipA, clipB }));
+    showsBelow (b, "Keys");
+    CHECK (pianoRoll->getClips() == (std::vector { clipA, clipB }));
+
+    {
+        auto& mixer = screen.showView<phazite::ui::MixerView> ("view.mixer");
+
+        for (auto* strip : phazite::test::findAll<phazite::ui::ChannelStrip> (mixer))
+            if (strip->getTrack() == a || strip->getTrack() == b)
+                CHECK (strip->isLitAsShown() == (strip->getTrack() == b));
+
+        REQUIRE (screen.registry.invoke ("view.playlist"));
+        phazite::test::dispatchPendingMessages();
+    }
+
+    // Select All, naming the same clips again after a press in the keys' clip: the keys' still. (First the bass's clip alone,
+    // then both again, each told: the piano roll shows the clips anew, and edits the first's.)
+    lower.showTab (View::clipEditor);
+    selection.selectOnly (clipA);
+    phazite::test::dispatchPendingMessages();
+    selection.add (clipB);
+    showsBelow (a, "Bass");
+    lower.showTab (View::clipEditor);
+    {
+        phazite::test::Mouse mouse (*notes);
+        mouse.pause();
+        mouse.click (pointAt (8.5, 60));
+    }
+
+    REQUIRE (selection.getNotes() == std::vector { note });
+    REQUIRE (screen.registry.invoke ("edit.selectAll"));
+    REQUIRE (selection.getClips() == (std::vector { clipA, clipB }));
+    showsBelow (b, "Keys");
+
+    // With both clips selected and the selection left as it is, the clip new notes go into moved by a click of the Slice tool
+    // that splits nothing (at a note's start), or of the Zoom tool, on a note of the other clip: every view follows at once.
+    lower.showTab (View::clipEditor);
+    pianoRoll->setTool (phazite::ui::Tool::slice);
+    {
+        phazite::test::Mouse mouse (*notes);
+        mouse.pause();
+        mouse.click (pointAt (1.02, 60));
+    }
+
+    REQUIRE (selection.getClips() == (std::vector { clipA, clipB }));
+    REQUIRE (phazite::getNotes (context, { clipA }).size() == 1); // nothing split
+    showsBelow (a, "Bass");
+
+    lower.showTab (View::clipEditor);
+    pianoRoll->setTool (phazite::ui::Tool::zoom);
+    {
+        phazite::test::Mouse mouse (*notes);
+        mouse.pause();
+        mouse.click (pointAt (8.5, 60));
+    }
+
+    REQUIRE (selection.getClips() == (std::vector { clipA, clipB }));
+    showsBelow (b, "Keys");
+    pianoRoll->setTool (phazite::ui::Tool::smart);
+
+    // A clip opened while the selection names others too: its track, and it alone shows.
+    selection.selectOnly (clipA);
+    phazite::test::dispatchPendingMessages();
+    selection.add (clipB);
+    showsBelow (a, "Bass");
+    lower.showTab (View::clipEditor);
+    auto* clipEditor = phazite::test::findAll<phazite::ui::ClipEditorView> (screen.shell).getFirst();
+    REQUIRE (clipEditor != nullptr);
+    clipEditor->openClip (clipB);
+    showsBelow (b, "Keys");
+    CHECK (pianoRoll->getClips() == std::vector { clipB });
+
+    // The clip the clip editor shows deleted: what its track holds (here, nothing yet: where a note drawn starts a clip), as
+    // for a track selected, so that the tab row still names it under both tabs.
+    selection.selectOnly (clipB);
+    showsBelow (b, "Keys");
+    REQUIRE (screen.registry.invoke ("edit.delete"));
+    REQUIRE (phazite::getClips (context, b).empty());
+    showsBelow (b, "Keys");
+    CHECK (pianoRoll->getClips().empty());
+    REQUIRE (screen.registry.invoke ("edit.undo"));
+    phazite::test::dispatchPendingMessages();
+
+    // A track made and selected by Add Track or Duplicate, then Undo: one that is there, in both; Redo: it again, still
+    // selected, in both. (Tracks aren't copied to the clipboard: Copy takes clips, notes and time ranges.)
+    const auto newTrackAfter = [&context] (const std::vector<phazite::TrackID>& before)
+    {
+        for (const auto each : phazite::getAllPlaylistTracks (context))
+            if (std::find (before.begin(), before.end(), each) == before.end())
+                return each;
+
+        return phazite::TrackID();
+    };
+
+    const auto undoAndRedo = [&] (const char* command, phazite::TrackID from)
+    {
+        INFO (command);
+        selection.selectOnly (from);
+        phazite::test::dispatchPendingMessages();
+        const auto before = phazite::getAllPlaylistTracks (context);
+        REQUIRE (screen.registry.invoke (command));
+        phazite::test::dispatchPendingMessages();
+        const auto made = newTrackAfter (before);
+        REQUIRE (made.isValid());
+        REQUIRE (selection.getTracks() == std::vector { made });
+        const auto name = phazite::getTrackRow (context, made)->name;
+        showsBelow (made, name);
+
+        REQUIRE (screen.registry.invoke ("edit.undo"));
+        phazite::test::dispatchPendingMessages();
+        REQUIRE_FALSE (phazite::getTrackRow (context, made).has_value());
+        const auto there = phazite::getShownChannel (context);
+        REQUIRE (there.has_value());
+        REQUIRE (phazite::getTrackRow (context, *there).has_value());
+        showsBelow (*there, phazite::getTrackRow (context, *there)->name);
+
+        REQUIRE (screen.registry.invoke ("edit.redo"));
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (phazite::getTrackRow (context, made).has_value());
+        CHECK (selection.getTracks() == std::vector { made });
+        showsBelow (made, name);
+    };
+
+    undoAndRedo ("track.add", a);
+    undoAndRedo ("edit.duplicate", b);
+}
+
+namespace
+{
+// The whole window with a track for each name, as Add Track makes them, in their order, and the lower panel's views and what
+// it names, as the lower panel's track tests read them.
+struct LowerPanelScreen
+{
+    explicit LowerPanelScreen (std::initializer_list<const char*> names)
+    {
+        screen.window.setSize (1280, 1400);
+        screen.session.openAtStartup();
+        phazite::test::dispatchPendingMessages();
+
+        for (const auto* name : names)
+        {
+            REQUIRE (screen.registry.invoke ("track.add"));
+            phazite::renameTrack (context(), phazite::getAllPlaylistTracks (context()).back(), name);
+        }
+
+        tracks = phazite::getAllPlaylistTracks (context());
+        REQUIRE (tracks.size() == names.size());
+        lower().showTab (View::clipEditor);
+        clipEditor = phazite::test::findAll<phazite::ui::ClipEditorView> (screen.shell).getFirst();
+        pianoRoll = phazite::test::findAll<phazite::ui::PianoRoll> (screen.shell).getFirst();
+        lower().showTab (View::devices);
+        devices = phazite::test::findAll<phazite::ui::DevicesView> (screen.shell).getFirst();
+        REQUIRE (clipEditor != nullptr);
+        REQUIRE (pianoRoll != nullptr);
+        REQUIRE (devices != nullptr);
+    }
+
+    phazite::ProjectContext& context() { return screen.session.getContext(); }
+    phazite::Song& song() { return *phazite::findSong (context()); }
+    ViewArea& lower() { return dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0); }
+
+    // A click on a clip in the playlist, where the Smart Tool takes it, with keys held, or two.
+    void clickClip (phazite::ClipID clip, juce::ModifierKeys mods = {}, bool twice = false)
+    {
+        auto* lanes = phazite::test::findComponentWithTitle (screen.shell, "Tracks");
+        REQUIRE (lanes != nullptr);
+        juce::Rectangle<int> bounds;
+
+        for (auto* each : phazite::test::findAll<phazite::ui::ClipComponent> (screen.shell))
+            if (each->getClip() == clip && each->isShowing())
+                bounds = lanes->getLocalArea (each, each->getLocalBounds());
+
+        REQUIRE_FALSE (bounds.isEmpty());
+        phazite::test::Mouse mouse (*lanes);
+        mouse.pause();
+
+        if (twice)
+            mouse.doubleClick ({ bounds.getCentreX(), bounds.getBottom() - 4 }, mods);
+        else
+            mouse.click ({ bounds.getCentreX(), bounds.getBottom() - 4 }, mods);
+
+        phazite::test::dispatchPendingMessages();
+    }
+
+    // What the tab row names under a tab, which shows.
+    juce::String namedUnder (View tab)
+    {
+        lower().showTab (tab);
+        const auto shown = lower().getTrackTag().getShown();
+        return shown.has_value() ? shown->name : juce::String();
+    }
+
+    // One track in every view of the lower panel and in what its tab row names under either tab.
+    void checkShows (phazite::TrackID track)
+    {
+        phazite::test::dispatchPendingMessages();
+        const auto name = phazite::getTrackRow (context(), track)->name;
+        INFO ("the lower panel shows " << name);
+        CHECK (clipEditor->getShownTrack() == std::optional (track));
+        CHECK (devices->getChannel() == std::optional (track));
+        CHECK (phazite::getShownChannel (context()) == std::optional (track));
+        CHECK (namedUnder (View::clipEditor) == name);
+        CHECK (namedUnder (View::devices) == name);
+    }
+
+    phazite::test::TemporaryFolder temp; // the sound files', which outlives the window
+    phazite::test::AppScreen screen;
+    std::vector<phazite::TrackID> tracks;
+    phazite::ui::ClipEditorView* clipEditor = nullptr;
+    phazite::ui::PianoRoll* pianoRoll = nullptr;
+    phazite::ui::DevicesView* devices = nullptr;
+};
+} // namespace
+
+TEST_CASE ("The lower panel shows one track as the clip editor shows its other editor: an audio clip opened, then a MIDI clip "
+           "added to the selection")
+{
+    // The editor that shows within the selection's change hears of it before the clip editor shows it: it tells the panel its
+    // clip as it shows, and an audio clip the clip editor edited counts no more once a MIDI clip is selected with it.
+    LowerPanelScreen s ({ "Bass", "Loop" });
+    const auto bass = s.tracks[0], loop = s.tracks[1];
+    const auto file = phazite::test::writeSound (s.temp.folder.getChildFile ("Loop.wav"), 4.0);
+    const auto audio = phazite::test::addAudioClip (s.song(), loop, "Loop", file, 0.0, 2.0);
+    const auto midi = phazite::test::addMidiClip (s.song(), bass, { phazite::test::at (8.0), phazite::test::at (12.0) });
+    phazite::test::dispatchPendingMessages();
+
+    // The audio clip opened by a double-click: the loop's, in the audio clip editor.
+    s.lower().showTab (View::clipEditor);
+    s.clickClip (audio, {}, true);
+    REQUIRE (s.clipEditor->showsAudioClip());
+    s.checkShows (loop);
+
+    // The MIDI clip added to the selection: the piano roll shows it, and the bass's in every view.
+    s.clickClip (midi, juce::ModifierKeys::commandModifier);
+    REQUIRE (s.screen.session.getContext().getSongSelection().getClips().size() == 2);
+    CHECK_FALSE (s.clipEditor->showsAudioClip());
+    CHECK (s.pianoRoll->getClips() == std::vector { midi });
+    s.checkShows (bass);
+}
+
+TEST_CASE ("The lower panel shows one track after a press in one clip, an audio clip, and Select All")
+{
+    LowerPanelScreen s ({ "A", "B", "C", "D" });
+    auto& selection = s.context().getSongSelection();
+    const auto a = s.tracks[0], b = s.tracks[1], c = s.tracks[2], d = s.tracks[3];
+    const auto clipA = phazite::test::addMidiClip (s.song(), a, { phazite::test::at (0.0), phazite::test::at (4.0) });
+    const auto clipB = phazite::test::addMidiClip (s.song(), b, { phazite::test::at (0.0), phazite::test::at (4.0) });
+    const auto clipD = phazite::test::addMidiClip (s.song(), d, { phazite::test::at (0.0), phazite::test::at (4.0) });
+    const auto file = phazite::test::writeSound (s.temp.folder.getChildFile ("Loop.wav"), 4.0);
+    const auto audio = phazite::test::addAudioClip (s.song(), c, "Loop", file, 0.0, 2.0);
+    const auto noteB = phazite::test::addMidiNote (s.song(), clipB, 72, phazite::test::at (1.0), phazite::BeatDuration::fromBeats (1.0));
+    REQUIRE (noteB.isValid());
+    phazite::test::dispatchPendingMessages();
+
+    // The clips of A and B in the piano roll, and a press on B's note: B's.
+    selection.selectOnly (clipA);
+    phazite::test::dispatchPendingMessages();
+    selection.add (clipB);
+    s.lower().showTab (View::clipEditor);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (s.pianoRoll->getClips() == (std::vector { clipA, clipB }));
+    {
+        auto* notes = phazite::test::findComponentWithTitle (*s.pianoRoll, "Notes");
+        REQUIRE (notes != nullptr);
+        auto rowHeight = 0;
+
+        for (auto* bar : phazite::test::findAll<juce::ScrollBar> (*s.pianoRoll))
+            if (bar->isVertical() && bar->findParentComponentOfClass<juce::Viewport>() == nullptr)
+                rowHeight = juce::roundToInt (bar->getMaximumRangeLimit() / 128.0);
+
+        const juce::Point<int> point { juce::roundToInt (s.pianoRoll->getView().beatToX (phazite::BeatPosition::fromBeats (1.5))),
+                                       (127 - 72) * rowHeight - s.pianoRoll->getScrollY() + rowHeight / 2 };
+        REQUIRE (notes->getLocalBounds().contains (point));
+        phazite::test::Mouse mouse (*notes);
+        mouse.pause();
+        mouse.click (point);
+    }
+
+    REQUIRE (selection.getNotes() == std::vector { noteB });
+    s.checkShows (b);
+
+    // The audio clip clicked: C's, in the audio clip editor.
+    s.clickClip (audio);
+    REQUIRE (selection.getClips() == std::vector { audio });
+    REQUIRE (s.clipEditor->showsAudioClip());
+    s.checkShows (c);
+
+    // Select All: the piano roll shows the MIDI clips, A's first, and A's it is in every view.
+    REQUIRE (s.screen.registry.invoke ("edit.selectAll"));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (selection.getClips().size() == 4);
+    CHECK_FALSE (s.clipEditor->showsAudioClip());
+    CHECK (s.pianoRoll->getClips() == (std::vector { clipA, clipB, clipD }));
+    s.checkShows (a);
+}
+
+TEST_CASE ("The lower panel stays on its track as the clip editor shows its other editor for a song change: the audio clip it "
+           "showed deleted")
+{
+    // The editor that shows for a change of the song, not of the selection, shows the panel's track: the piano roll, left behind
+    // on a MIDI clip of another track while the audio clip editor showed, doesn't take the panel back there.
+    LowerPanelScreen s ({ "U", "K" });
+    auto& selection = s.context().getSongSelection();
+    const auto u = s.tracks[0], k = s.tracks[1];
+    const auto clipU = phazite::test::addMidiClip (s.song(), u, { phazite::test::at (0.0), phazite::test::at (4.0) });
+    const auto file = phazite::test::writeSound (s.temp.folder.getChildFile ("Loop.wav"), 4.0);
+    const auto audio = phazite::test::addAudioClip (s.song(), k, "Loop", file, 0.0, 2.0);
+    phazite::test::dispatchPendingMessages();
+
+    // U's MIDI clip in the piano roll, then K's audio clip, its only clip, in the audio clip editor.
+    s.lower().showTab (View::clipEditor);
+    s.clickClip (clipU);
+    REQUIRE_FALSE (s.clipEditor->showsAudioClip());
+    REQUIRE (s.pianoRoll->getClips() == std::vector { clipU });
+    s.checkShows (u);
+    s.clickClip (audio);
+    REQUIRE (selection.getClips() == std::vector { audio });
+    REQUIRE (s.clipEditor->showsAudioClip());
+    s.checkShows (k);
+
+    // Deleted: K holds nothing, so the clip editor shows the piano roll, which shows K, empty, in every view.
+    REQUIRE (s.screen.registry.invoke ("edit.delete"));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE_FALSE (phazite::getClip (s.context(), audio).has_value());
+    CHECK_FALSE (s.clipEditor->showsAudioClip());
+    CHECK (s.pianoRoll->getClips().empty());
+    s.checkShows (k);
+}
+
+TEST_CASE ("As a project opens, with nothing chosen yet, the lower panel shows one track in both its tabs, and what it holds")
+{
+    // The owner, 2026-12-17: no exception to the lower panel's one track. As a project opens, the Devices view shows the
+    // track the computer keyboard plays, or the first that holds clips, and the clip editor shows the same.
+    phazite::test::AppScreen screen;
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto* song = phazite::findSong (context);
+    REQUIRE (song != nullptr);
+    const auto tracks = phazite::ensureTracks (*song, 2);
+    phazite::setTrackName (*song, tracks[0], "Bass");
+    phazite::setTrackName (*song, tracks[1], "Keys");
+    const auto clip = phazite::test::addMidiClip (*song, tracks[0], { phazite::test::at (4.0), phazite::test::at (8.0) });
+
+    // Opened again, as another project opens: nothing selected, nothing chosen but by the clip editor, which shows the track
+    // the panel shows for want of one, the first that holds clips.
+    setSong (context, nullptr);
+    phazite::test::dispatchPendingMessages();
+    setSong (context, song);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (context.getSongSelection().getTracks().empty());
+    REQUIRE (phazite::getShownChannel (context) == std::optional (tracks[0]));
+
+    auto& lower = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0);
+    REQUIRE (lower.getTabNames() == juce::StringArray { "Piano roll", "Devices" });
+    lower.showTab (View::clipEditor);
+    auto* pianoRoll = phazite::test::findAll<phazite::ui::PianoRoll> (screen.shell).getFirst();
+    REQUIRE (pianoRoll != nullptr);
+    CHECK (pianoRoll->getTrack() == tracks[0]);
+    CHECK (pianoRoll->getClips() == std::vector { clip });
+    REQUIRE (lower.getTrackTag().getShown().has_value());
+    CHECK (lower.getTrackTag().getShown()->name == juce::String ("Bass"));
+    lower.showTab (View::devices);
+    auto* devices = phazite::test::findAll<phazite::ui::DevicesView> (screen.shell).getFirst();
+    REQUIRE (devices != nullptr);
+    CHECK (devices->getChannel() == std::optional (tracks[0]));
+    REQUIRE (lower.getTrackTag().getShown().has_value());
+    CHECK (lower.getTrackTag().getShown()->name == juce::String ("Bass"));
+}
+
 namespace
 {
 // The view the keys are in: the focused component, or the view it is in, by its title.
@@ -568,8 +1178,12 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     phazite::test::dispatchPendingMessages();
     CHECK (lower.getTabNames() == juce::StringArray { "Devices" });
 
-    // Nothing selected: the editor keeps what it showed, so its tab is there.
+    // Nothing selected: the lower panel keeps the track it showed, the master, so the clip editor's tab stays away (the owner,
+    // 2026-12-17: the lower panel shows one track); a track brings it back.
     selection.clear();
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getTabNames() == juce::StringArray { "Devices" });
+    selection.selectOnly (track);
     phazite::test::dispatchPendingMessages();
     CHECK (lower.getTabNames() == both);
 

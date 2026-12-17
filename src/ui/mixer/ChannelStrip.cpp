@@ -376,38 +376,42 @@ void ChannelStrip::itemDropped (const SourceDetails& details)
 
 void ChannelStrip::paint (juce::Graphics& g)
 {
+    // A plate within the mixer's card, its corners nested in the card's (getNestedCorner()), as the master's are; the outlines
+    // on its edge round with it. Rounded rectangles, which Direct2D draws as they are, with no path made at a paint.
     const auto& p = getPalette (*this);
-    auto area = getLocalBounds().reduced (2, 0);
+    const auto look = getLook (*this);
+    const auto plate = getLocalBounds().reduced (plateInset, 0).toFloat();
+    const auto corner = getNestedCorner (look, (float) plateInset);
     const auto wash = selected ? TrackTint::selectedStrip : shownBelow ? TrackTint::shownStrip : 0.0f;
     const auto body = p.surfaceRaised.interpolatedWith (p.accent, wash);
     g.setColour (body);
-    g.fillRoundedRectangle (area.toFloat(), cornerRadius);
+    g.fillRoundedRectangle (plate, corner);
 
-    // The track's colour as its mark, across, centred over its name, as a header has it down its left in the playlist.
+    // The track's colour as its mark, across its top, as a header has it down its left in the playlist.
     if (shown.channel.has_value())
-        drawTrackMark (g, getLook (*this), p,
-                       { .area = getColourMarkArea(), .colour = getTrackHue (shown.channel->colour, *this), .ground = body });
+        drawTrackMark (g, look, p, { .area = getColourMarkArea(), .colour = getTrackHue (shown.channel->colour, *this), .ground = body });
 
     // Selected, or related to the selected channel by a send or a bus: then fainter, so the routing shows. Thicker while a
     // device from the browser is dragged over it.
     if (selected || related || dropping)
     {
         g.setColour (p.accent.withAlpha (selected || dropping ? 1.0f : relatedOutlineAlpha));
-        g.drawRoundedRectangle (getLocalBounds().reduced (2, 0).toFloat().reduced (0.5f), cornerRadius, dropping ? 2.0f : 1.0f);
+        g.drawRoundedRectangle (plate.reduced (0.5f), corner, dropping ? 2.0f : 1.0f);
     }
 }
 
 juce::Rectangle<float> ChannelStrip::getColourMarkArea() const
 {
-    // Its foot where the room over the name ends.
+    // As wide as what the strip holds, inside the padding its parts keep (resized()), so centred on the strip; its foot where
+    // the room over the name ends.
+    const auto inset = (float) (Space::xs + plateInset);
     const auto foot = (float) (Space::xs + markRoom);
-    return juce::Rectangle<float> ((float) TrackStrip::length, (float) TrackStrip::width)
-        .withCentre ({ nameLabel.getBounds().toFloat().getCentreX(), foot - (float) TrackStrip::width / 2.0f });
+    return { inset, foot - (float) TrackStrip::width, (float) getWidth() - 2.0f * inset, (float) TrackStrip::width };
 }
 
 void ChannelStrip::resized()
 {
-    auto area = getLocalBounds().reduced (Space::xs + 2, Space::xs);
+    auto area = getLocalBounds().reduced (Space::xs + plateInset, Space::xs);
 
     // Along the bottom, how much CPU the track's devices take.
     cpuBar.setBounds (area.removeFromBottom (CpuBar::height).reduced (Space::xs, 0));

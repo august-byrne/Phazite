@@ -35,6 +35,7 @@
 #include "ui/theme/Icons.h"
 #include "ui/timeline/TimelineEditor.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -55,6 +56,18 @@ public:
     // itself (AudioClipModel.h: getAudioClipToEdit()); this is for opening a clip, as double-clicking it does.
     void showClip (ClipID);
     ClipID getClip() const; // the clip shown, while it is still an audio clip in the song
+
+    // Tells the lower panel the clip it edits, while it shows (model/mixer/MixerModel.h: followClipEditor()): as the clip editor
+    // shows it in the piano roll's place too (ui/shell/Panels.h: ClipEditorView), which it heard of the selection before, hidden.
+    void tellLowerPanel();
+
+    // The lower panel shows one track (model/mixer/MixerModel.h: getShownChannel()), which is this one's clip's: it shows the
+    // panel's track's clip where that is another track, or its clip went, and tells the panel the clip it moved to on its own
+    // (a clip opened, its clip moved to another track), while it is the clip editor's editor that shows (visible: the clip
+    // editor shows it or the piano roll, one at a time). Also as the clip editor shows it in the piano roll's place for
+    // anything but audio clips selected (ui/shell/Panels.h: ClipEditorView::show()), where what it held while hidden may be
+    // another track's.
+    void followLowerPanel();
 
     // The state of the clip's audio as it shows now (ready, preparing, failed, missing), which it says over the waveform when
     // not ready; nothing while no clip shows (for tests).
@@ -142,6 +155,12 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection changed
 
     void setClip (ClipID);
+
+    // What it follows of the lower panel (followLowerPanel(), above): its clip's track as it was shown last, the selection's
+    // change count as it followed it last, and the panel's track as it followed it last or told it of its own.
+    TrackID getShownTrack() const; // its clip's track, as it was shown last; none without one
+    std::uint64_t selectionFollowed = 0;
+    std::optional<TrackID> followedTrack;
     void refresh();   // shows the clip as it is now
     int readAt = -1;  // the song's version refresh() read it at: a change told at it was shown already, by the editor's own edit
     int reads = 0;    // countReads()

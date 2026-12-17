@@ -33,6 +33,7 @@
 #include "ui/mixer/StripParts.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/Popups.h"
 #include "ui/theme/TrackHue.h"
 
@@ -1435,10 +1436,13 @@ TEST_CASE ("A mixer strip's lit lights, playing, soloed and armed, and a device'
     }
 }
 
-TEST_CASE ("A mixer strip shows its track's colour as a mark across, centred over its name, inset from its top")
+TEST_CASE ("A mixer strip shows its track's colour as a mark across its top, as wide as what it holds and centred on it, and its "
+           "corners nest in the mixer's card")
 {
     // The same mark a header has down its left in the playlist (ui/theme/Materials.h: drawTrackMark()), where a bar of the
-    // colour ran along the strip's whole top.
+    // colour ran along the strip's whole top. The owner, 2026-12-17: the short mark over the name, which the switches pushed
+    // left, was "small and off centre: it should fill the full width, minus some padding"; and a strip's corners nest in the
+    // mixer's card's, as Apple nests corners (getNestedCorner()).
     phazite::ui::LookAndFeel lookAndFeel;
     MixerScreen screen;
     const auto tracks = phazite::ensureTracks (*screen.song, 1);
@@ -1465,11 +1469,37 @@ TEST_CASE ("A mixer strip shows its track's colour as a mark across, centred ove
 
         REQUIRE (name != nullptr);
 
-        // The mark's middle over the name's middle; the strip's top corners and the ends of the old bar no longer in the colour.
+        // The mark across the strip's top, in from either side as far as what the strip holds (its name's left, the switches'
+        // right), so centred on the strip, not on the name the switches push left; under it, the strip's top no longer in the
+        // colour.
         const auto markY = phazite::ui::TrackStrip::inset + phazite::ui::TrackStrip::width / 2;
-        CHECK (image.getPixelAt (name->getBounds().getCentreX(), markY) == hue);
-        CHECK (image.getPixelAt (name->getBounds().getCentreX(), 1) != hue);
-        CHECK (image.getPixelAt (4, markY) != hue);
-        CHECK (image.getPixelAt (strip.getWidth() - 5, markY) != hue);
+        const auto inset = phazite::ui::Space::xs + phazite::ui::strip::plateInset;
+        CHECK (name->getX() == inset);
+        CHECK (image.getPixelAt (strip.getWidth() / 2, markY) == hue);
+        CHECK (image.getPixelAt (inset + 3, markY) == hue);
+        CHECK (image.getPixelAt (strip.getWidth() - inset - 4, markY) == hue);
+        CHECK (image.getPixelAt (inset - 2, markY) != hue);
+        CHECK (image.getPixelAt (strip.getWidth() - inset + 1, markY) != hue);
+        CHECK (image.getPixelAt (strip.getWidth() / 2, 1) != hue);
+        CHECK (name->getBounds().getCentreX() < strip.getWidth() / 2); // the name, which the switches push left
+
+        // Its corners, the card's less the plate's gap from the card's edge: a point in the top left corner, inside a control's
+        // corner and outside Porcelain's, is the plate in Classic and Slate and the mixer's ground in Porcelain.
+        const auto look = phazite::ui::getLook (theme);
+        const auto corner = phazite::ui::getNestedCorner (look, (float) phazite::ui::strip::plateInset);
+        CHECK (corner
+               == doctest::Approx (look == phazite::ui::Look::porcelain ? phazite::ui::Porcelain::plateRadius - 2.0f
+                                   : look == phazite::ui::Look::slate   ? phazite::ui::getShapeCorner (look, phazite::ui::cornerRadius)
+                                                                        : phazite::ui::cornerRadius));
+        const auto inCorner = image.getPixelAt (phazite::ui::strip::plateInset + 1, 1);
+        CHECK ((inCorner.getAlpha() == 0) == (look == phazite::ui::Look::porcelain));
+
+        // The master's the same: there the mixer's ground, which it fills round its plate, and its plate below the corner.
+        auto* master = phazite::test::findAll<phazite::ui::MasterStrip> (*screen.mixer).getFirst();
+        REQUIRE (master != nullptr);
+        const auto masterImage = master->createComponentSnapshot (master->getLocalBounds(), true, 1.0f);
+        const auto masterCorner = masterImage.getPixelAt (phazite::ui::strip::plateInset + 1, 1);
+        const auto masterPlate = masterImage.getPixelAt (phazite::ui::strip::plateInset + 1, 20);
+        CHECK ((masterCorner != masterPlate) == (look == phazite::ui::Look::porcelain));
     }
 }

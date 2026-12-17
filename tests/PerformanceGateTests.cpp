@@ -9,6 +9,7 @@
 // paint): the benchmark gates (BenchmarkGates.cpp) compare such costs with a reference workload run beside them. The
 // allocations are counted where AudioThreadMonitor.h can count them (Windows Debug and Linux builds); elsewhere those
 // cases say so and check nothing.
+#include "AppScreen.h"
 #include "AudioThreadMonitor.h"
 #include "BenchmarkSong.h"
 #include "EditorScreens.h"
@@ -44,6 +45,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Grid.h"
 #include "model/arrangement/internal/Sections.h"
+#include "model/arrangement/internal/Selection.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/automation/internal/Automation.h"
@@ -6561,4 +6563,176 @@ TEST_CASE ("Performance gate: the synth's editor and a mixer painted at 125 % in
     // knobs and lit keys keeps all it needs, so that a second paint makes none.
     for (const auto theme : { phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark })
         paintSynthAndMixerTwice (theme);
+}
+
+TEST_CASE ("Performance gate: Select All on a song of 200 tracks of 10 clips looks at each clip as often as on one of 20, and works "
+           "the lower panel's track out once")
+{
+    // What the selection names is the lower panel's track (model/mixer/MixerModel.h: getShownChannel()), which the project
+    // remembers as the selection tells of its changes, a message a turn of the message loop, and just before what it names
+    // goes (model/base/internal/Selection.h: setBeforeItemsGo()); not at each item added, which made Select All
+    // (model/arrangement/internal/Selection.h: selectAllClipsOrTracks()), adding its clips one at a time, a walk of those
+    // selected for each clip it added. Counted (Visits.h: countElementsVisited(), a look at a clip each): Select All with one
+    // clip selected, the selection's message that follows, and the lower panel's track read three times after (as each
+    // view of it reads it), on songs of 20 and of 200 tracks of 10 MIDI clips each.
+    struct Counts
+    {
+        std::uint64_t selectAll = 0, heard = 0, read = 0;
+    };
+
+    const auto countFor = [] (int numTracks)
+    {
+        phazite::test::TestSong s;
+        auto& song = getSong (s);
+        std::vector<phazite::TrackID> tracks;
+
+        {
+            const phazite::UndoStep step (song, "Add Clips");
+            tracks = phazite::ensureTracks (song, numTracks);
+
+            for (const auto track : tracks)
+                for (int i = 0; i < 10; ++i)
+                    phazite::test::addMidiClip (song, track, { phazite::test::at (4.0 * i), phazite::test::at (4.0 * i + 2.0) });
+        }
+
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (tracks.size() == (size_t) numTracks);
+        auto& selection = phazite::getSelection (s.context);
+        selection.selectOnly (phazite::getClips (song, tracks[1]).front());
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (phazite::getShownChannel (s.context) == tracks[1]);
+
+        Counts counts;
+        auto visited = phazite::countElementsVisited();
+        phazite::selectAllClipsOrTracks (selection, phazite::getRangeSelection (s.context));
+        counts.selectAll = phazite::countElementsVisited() - visited;
+
+        visited = phazite::countElementsVisited();
+        phazite::test::dispatchPendingMessages();
+        counts.heard = phazite::countElementsVisited() - visited;
+
+        visited = phazite::countElementsVisited();
+        std::vector<std::optional<phazite::TrackID>> shown;
+
+        for (int i = 0; i < 3; ++i)
+            shown.push_back (phazite::getShownChannel (s.context));
+
+        counts.read = phazite::countElementsVisited() - visited;
+
+        // Every clip selected, and the first MIDI clip's track the lower panel's (no editor named its clip).
+        CHECK (selection.getClips().size() == (size_t) numTracks * 10);
+
+        for (const auto& each : shown)
+            CHECK (each == tracks.front());
+
+        return counts;
+    };
+
+    const auto few = countFor (20);
+    const auto many = countFor (200);
+
+    MESSAGE ("Select All on 20 tracks of 10 clips, then on 200: clips looked at by Select All "
+             << few.selectAll << ", " << many.selectAll << "; by the selection's message " << few.heard << ", " << many.heard
+             << "; by three reads of the lower panel's track " << few.read << ", " << many.read);
+
+    // As many looks for each clip on the big song as on the small one: ten times the clips, at most ten times the looks. A walk
+    // of those selected for each clip added made it a hundred times.
+    CHECK (many.selectAll <= few.selectAll * 10);
+    CHECK (many.heard <= few.heard * 10);
+
+    // The selection's message works the lower panel's track out from the clips selected, a look at each, once; and its reads
+    // after look at none (getChosenChannel()'s last read, kept until the selection, the song or the choice changes).
+    CHECK (many.heard <= 2000 + 10);
+    CHECK (few.read == 0);
+    CHECK (many.read == 0);
+}
+
+TEST_CASE ("Performance gate: a container's Mix, a knob or a fader dragged in the window brings no tab up to date, nor reads the "
+           "track named after the tabs again")
+{
+    // The window's tabs follow the lower panel's track and whether the clip editor applies to it (ui/shell/AppShell.cpp:
+    // songChanged()), brought up to date where a change of the song makes either another (an Undo of a track, a device moved
+    // to another channel), and the track named after the tabs read again where that track changed (renamed or recoloured):
+    // not at each value a container's or a plug-in's Mix knob sets as it is dragged, a change of the devices. Before, every
+    // change of the tracks or the devices brought the tabs up to date and read the track named again: once at each event of
+    // such a drag. (A parameter's value, a knob's, a fader's or the Mix of one of Phazite's own effects, is no change any
+    // view is told of: model/project/ProjectContext.cpp, devicesChanged() and tracksChanged().) Counted
+    // (AppShell::getTabUpdates()): ten events of a drag of a container's Mix, of a reverb's first knob and of the fader, on a
+    // track the lower panel doesn't show and on the one it shows, each told in a turn of its own. The container's Mix is what
+    // this guards now; the knob's and the fader's rows passed before too, as no view hears of them, and guard that they stay
+    // so.
+    phazite::test::AppScreen screen;
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto& song = *phazite::findSong (context);
+
+    for (int i = 0; i < 2; ++i)
+        REQUIRE (screen.registry.invoke ("track.add"));
+
+    phazite::test::dispatchPendingMessages();
+    const auto tracks = phazite::getAllPlaylistTracks (context);
+    REQUIRE (tracks.size() >= 2);
+    const auto shown = tracks[0], other = tracks[1];
+    std::map<phazite::TrackID, phazite::DeviceID> reverbs, containers;
+
+    for (const auto track : { shown, other })
+    {
+        {
+            const phazite::UndoStep step (song, "Add Reverb");
+            reverbs[track] = phazite::test::addOwnDevice (song, track, dev::Reverb::typeID);
+        }
+
+        containers[track] = phazite::addContainer (context, track);
+        REQUIRE (containers[track].isValid());
+    }
+
+    context.getSongSelection().selectOnly (shown);
+    phazite::test::dispatchPendingMessages();
+    auto& devices = screen.showView<phazite::ui::DevicesView> ("view.devices");
+    REQUIRE (phazite::getShownChannel (context) == shown);
+    REQUIRE (devices.getChannel() == shown);
+
+    const auto& knob = dev::Reverb::info.parameters.front();
+    const auto drag = [&screen] (auto handle, float from, float to)
+    {
+        REQUIRE (handle.isValid());
+        const auto before = screen.shell.getTabUpdates();
+        handle.beginGesture();
+
+        for (int i = 0; i < 10; ++i)
+        {
+            handle.setValue (from + (to - from) * (float) i / 9.0f);
+            phazite::test::dispatchPendingMessages();
+        }
+
+        handle.endGesture();
+        phazite::test::dispatchPendingMessages();
+        const auto after = screen.shell.getTabUpdates();
+        return std::pair { after.tabs - before.tabs, after.tags - before.tags };
+    };
+
+    std::map<std::string, std::pair<int, int>> counts;
+
+    for (const auto& [name, track] : { std::pair { std::string ("not shown"), other }, std::pair { std::string ("shown"), shown } })
+    {
+        const auto low = knob.minimum + 0.1f * (knob.maximum - knob.minimum);
+        const auto high = knob.minimum + 0.4f * (knob.maximum - knob.minimum);
+        const phazite::ParameterRef ref { reverbs.at (track), juce::String (knob.id.data(), knob.id.size()) };
+        counts["a container's Mix on a track " + name] = drag (phazite::getMix (context, containers.at (track)), 0.2f, 0.8f);
+        counts["a reverb's knob on a track " + name] = drag (phazite::makeParameterHandle (song, ref), low, high);
+        counts["the fader of a track " + name] = drag (phazite::getVolume (context, track), 0.3f, 0.75f);
+    }
+
+    for (const auto& [what, counted] : counts)
+    {
+        INFO (what);
+        MESSAGE ("Ten events of a drag in the window, " << what << ": the tabs brought up to date " << counted.first
+                                                        << " times, the track named after them read again " << counted.second);
+        CHECK (counted.first == 0);
+        CHECK (counted.second == 0);
+    }
+
+    CHECK (devices.getChannel() == shown);
+    CHECK (phazite::getShownChannel (context) == shown);
 }

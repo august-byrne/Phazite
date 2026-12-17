@@ -11,6 +11,7 @@
 #include <PhaziteText/ui-pianoroll.h>
 #include <PhaziteText/units.h>
 #include <algorithm>
+#include <utility>
 
 namespace phazite::ui
 {
@@ -234,6 +235,7 @@ void PianoRoll::projectChanged()
     setClips ({});
     clipViews.clear(); // another project's clips can have the same IDs
     emptyTrack = {};
+    followedTrack.reset();
     shownProject = context.getProjectNumber();
     songVersionHeard = context.getSongVersion();
     showProject();
@@ -263,11 +265,23 @@ void PianoRoll::songChanged (const SongChanges& changes)
     else
     {
         // Clips that left the song go, and the rest repaints. Bar 1 follows a clip moved in the song.
+        const auto trackBefore = shownSong.track;
+
         if (const auto inSong = getClips(); inSong.size() != clips.size())
             setClips (inSong, true);
 
         updateTimeOrigin (false);
         clipsChanged();
+
+        // Its clip gone (deleted, or with its track): what the lower panel's track holds, as for a track selected. Its clip moved
+        // to another track: the lower panel shows that one. The lower panel's track another with the selection as it was (an
+        // Undo or a Redo of a track selected): that one.
+        if (const auto track = getTrack(); ! track.isValid())
+            followLowerPanel();
+        else if (track != trackBefore)
+            tellLowerPanel();
+        else if (getShownChannel (context) != followedTrack)
+            followLowerPanel();
     }
 
     songVersionHeard = changes.version;
@@ -384,7 +398,13 @@ std::vector<NoteClip> PianoRoll::getShownClips() const
 TrackID PianoRoll::getTrack() const
 {
     if (const auto shown = getShownClips(); ! shown.empty())
+    {
+        for (const auto& clip : shown)
+            if (clip.id == targetClip)
+                return clip.track;
+
         return shown.front().track;
+    }
 
     return canHoldNotes (context, emptyTrack) ? emptyTrack : TrackID();
 }
@@ -404,9 +424,55 @@ void PianoRoll::showTrack (TrackID track)
     setClips ({});
     emptyTrack = holdsAudio ? TrackID() : track;
     drumMode = ! holdsAudio && isDrumTrack (context, track);
+    drumTrack = emptyTrack;
     updateTimeOrigin (true);
     clipsChanged();
     scrollToNotes();
+}
+
+void PianoRoll::setTargetClip (ClipID clip)
+{
+    if (clip == targetClip)
+        return;
+
+    const auto before = getTrack();
+    targetClip = clip;
+
+    // A clip of another track: the track it edits now, whose key shades the rows and whose instrument its button offers. Its
+    // drum rows stay the drum track's, as they are under the pointer. The lower panel hears of each clip it edits.
+    if (getTrack() != before)
+    {
+        readShown();
+        updateSettings();
+        keys->repaint();
+        grid->repaint();
+    }
+
+    tellLowerPanel();
+}
+
+void PianoRoll::followLowerPanel()
+{
+    // The track the lower panel shows (the one chosen, or as a project opens the one it shows for want of one), where it is
+    // another, or shows here without the clips it holds now. A track of audio clips is the audio clip editor's, which shows in
+    // its place: what this shows stays behind it.
+    const auto shown = getShownChannel (context);
+    followedTrack = shown;
+
+    if (! shown.has_value() || ! shown->isValid() || ! canHoldNotes (context, *shown) || hasAudioClips (context, *shown))
+        return;
+
+    if (*shown != getTrack() || (getShownClips().empty() && getMidiClipNearest (context, *shown, getPlayheadBeat()).has_value()))
+        showTrack (*shown);
+}
+
+void PianoRoll::tellLowerPanel()
+{
+    // The clip it edits, while it is the one the clip editor shows (model/mixer/MixerModel.h: followClipEditor()).
+    if (targetClip.isValid() && isVisible() && getNoteClip (context, targetClip).has_value())
+        followClipEditor (context, targetClip);
+
+    followedTrack = getShownChannel (context);
 }
 
 void PianoRoll::setClips (const std::vector<ClipID>& newClips, bool keepView)
@@ -427,6 +493,7 @@ void PianoRoll::setClips (const std::vector<ClipID>& newClips, bool keepView)
     // Drum mode follows the track.
     const auto track = getTrack();
     drumMode = track.isValid() && isDrumTrack (context, track);
+    drumTrack = track;
 
     if (transformOpen)
         closeTransform();
@@ -436,6 +503,8 @@ void PianoRoll::setClips (const std::vector<ClipID>& newClips, bool keepView)
 
     if (! keepView)
         showNewClips();
+
+    tellLowerPanel();
 }
 
 void PianoRoll::rememberView()
@@ -540,9 +609,9 @@ void PianoRoll::clipsChanged()
     drawnNotes.reset();
     overviewContentChanged();
 
-    if (const auto track = getTrack(); drumMode && track.isValid())
-        drumRows = getDrumRows (getSamplerSounds (context, track), getNoteNumbersPlayed (context, clips), getDrumRowOrder (context, track),
-                                getHiddenDrumRows (context, track));
+    if (drumMode && drumTrack.isValid())
+        drumRows = getDrumRows (getSamplerSounds (context, drumTrack), getNoteNumbersPlayed (context, clips),
+                                getDrumRowOrder (context, drumTrack), getHiddenDrumRows (context, drumTrack));
 
     updateVerticalScrollBar();
     updateScrollBar();
@@ -1035,25 +1104,40 @@ bool PianoRoll::cancelDrag()
 //==============================================================================
 void PianoRoll::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    // The MIDI clips selected in the playlist, or a newly selected track's clip. With notes or anything else
-    // selected, what is shown stays.
+    // The MIDI clips selected in the playlist; else the lower panel's track, where it is another (a track selected, or a device
+    // of one, anywhere). With notes selected, or anything else, what is shown stays, as the lower panel's track does.
     std::vector<ClipID> selectedClips;
 
     for (const auto& clip : getNoteClips (context, selection.getClips()))
         selectedClips.push_back (clip.id);
 
-    if (! selectedClips.empty())
+    // A message with the selection as it was tells only that the lower panel's track moved (model/mixer/MixerModel.h:
+    // followClipEditor()): what the selection asks of this was done already, and doing it again would undo a clip opened.
+    const auto changes = selection.getChangeCount();
+    const auto selectionChanged = std::exchange (selectionFollowed, changes) != changes;
+
+    if (! selectionChanged)
+    {
+        followLowerPanel();
+    }
+    else if (! selectedClips.empty())
     {
         setClips (selectedClips);
     }
-    else if (const auto noteClips = selection.getNoteClips(); ! selection.getNotes().empty() && noteClips != clips)
+    else if (! selection.getNotes().empty())
     {
-        setClips (noteClips); // notes of other clips selected again (Escape put back what a press in the playlist changed)
+        // Notes of other clips selected again (Escape put back what a press in the playlist changed) show. Notes are this
+        // editor's, which the clip editor shows for them, though the audio clip editor showed till now: the lower panel
+        // shows the track of the clip they go into.
+        if (const auto noteClips = selection.getNoteClips(); noteClips != clips)
+            setClips (noteClips);
+
+        if (targetClip.isValid() && getNoteClip (context, targetClip).has_value())
+            followClipEditor (context, targetClip);
     }
-    else if (const auto tracks = selection.getTracks(); ! tracks.empty())
+    else
     {
-        if (const auto track = tracks.front(); canHoldNotes (context, track) && track != getTrack())
-            showTrack (track);
+        followLowerPanel();
     }
 
     drawnSelectionChanged = true; // the notes shown read again only if the clips shown changed (clipsChanged())

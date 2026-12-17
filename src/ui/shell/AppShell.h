@@ -17,6 +17,7 @@
 #include "StatusBar.h"
 #include "TitleBar.h"
 #include "TopBar.h"
+#include "model/base/IDs.h"
 #include "services/CatalogueInstalls.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/Browser.h"
@@ -37,6 +38,8 @@
 
 #include <deque>
 #include <functional>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace phazite::ui
@@ -142,6 +145,15 @@ public:
     Lessons& getLessons() noexcept { return lessons; }
     LessonCard& getLessonCard() noexcept { return lessonCard; }
     DeviceNotices& getDeviceNotices() noexcept { return deviceNotices; }
+
+    // How often the tabs were brought up to date as the song changed (the views' tabs and the track named after them), and
+    // the track named after them read again alone, since it was made: for the speed gates (tests/PerformanceGateTests.cpp).
+    struct TabUpdates
+    {
+        int tabs = 0, tags = 0;
+    };
+
+    TabUpdates getTabUpdates() const noexcept { return tabUpdates; }
 
     // The control a lesson's step names (Lessons::Step::target), if it shows: a component with that ID, the first found depth
     // first, or one inside another ("playlist/track.add").
@@ -256,8 +268,13 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override { updateAudioAlert(); } // the audio devices changed
 
     // The views' tabs follow what is selected: the clip editor's shows only while the selection could have clips (the model's
-    // clipEditorApplies()). The selection tells of each change.
+    // clipEditorApplies()). The selection tells of each change; the song's changes only where the lower panel's track
+    // (MixerModel.h: getShownChannel()), or whether the clip editor applies to it, is another than the tabs followed last.
     bool viewApplies (View) const;
+    std::pair<std::optional<TrackID>, bool> getTabsToFollow() const;
+    void updateTabsShown();
+    std::pair<std::optional<TrackID>, bool> tabsFollowed {};
+    TabUpdates tabUpdates;
 
     struct SelectionListener : public juce::ChangeListener
     {

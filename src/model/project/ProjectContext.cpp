@@ -734,6 +734,17 @@ struct ProjectContext::Impl
     DeviceWindowHost* windows = nullptr;           // what shows the devices' windows, the app's
     ProblemReporter problems;                      // what tells the user of a problem with the song, the app's
     Clipboard clipboard;                           // what Cut and Copy keep for Paste
+    LowerPanelChoice lowerPanel;                   // what the lower panel shows its track by
+
+    // The selection's changes as it tells them, a message later: what it names then, kept for the lower panel
+    // (rememberNamedChannel()), as what it names can go from the song without a change of the selection (deleted).
+    struct SelectionHeard : public juce::ChangeListener
+    {
+        std::function<void()> onChange;
+        void changeListenerCallback (juce::ChangeBroadcaster*) override { onChange(); }
+    };
+
+    SelectionHeard selectionHeard;
     std::unique_ptr<SongWatcher> songWatcher;
     Transients transients;                // the hits found in audio files, whichever project plays them
     std::unique_ptr<AudioWork> audioWork; // what reads much of an audio file for a command, in the background
@@ -756,10 +767,16 @@ ProjectContext::ProjectContext (EngineContext& engine)
     : impl (std::make_unique<Impl> (engine))
 {
     impl->audioWork = std::make_unique<AudioWork> (*this);
+    // What the selection names, for the lower panel's track: as it goes from the selection, and as each change is told.
+    impl->selection.setBeforeItemsGo ([this] { rememberNamedChannel (*this); });
+    impl->selectionHeard.onChange = [this] { rememberNamedChannel (*this); };
+    impl->selection.addChangeListener (&impl->selectionHeard);
 }
 
 ProjectContext::~ProjectContext()
 {
+    impl->selection.setBeforeItemsGo (nullptr); // what follows changes no lower panel
+    impl->selection.removeChangeListener (&impl->selectionHeard);
     impl->audioWork = nullptr; // what it reads stopped, changing nothing
     impl->songWatcher = nullptr;
     impl->dropSong();
@@ -944,6 +961,11 @@ Clipboard& getClipboard (ProjectContext& context)
     return context.getImpl().clipboard;
 }
 
+LowerPanelChoice& getLowerPanelChoice (const ProjectContext& context)
+{
+    return context.getImpl().lowerPanel;
+}
+
 VersionHistory* getVersionHistory (const ProjectContext& context)
 {
     return context.getImpl().versions.get();
@@ -974,8 +996,11 @@ void setSong (ProjectContext& context, Song* song)
 {
     auto& impl = context.getImpl();
 
-    // Another project: views forget what they showed, and the clipboard what it held, which named its files.
-    if (song != impl.song.get())
+    // Another project: views forget what they showed, the clipboard what it held, which named its files, and the lower panel
+    // the track it showed, whose ID the new project's tracks can have too (once the selection has let go of the previous's).
+    const auto anotherProject = song != impl.song.get();
+
+    if (anotherProject)
     {
         ++impl.projectNumber;
         impl.clipboard = {};
@@ -987,7 +1012,10 @@ void setSong (ProjectContext& context, Song* song)
     impl.songSelection->setNoteClips ({}); // the editors show the new project's clips, or none
     impl.rangeSelection.clear();
     impl.selection.setSong (song); // nothing of the previous one selected
-    impl.dropSong();               // what played the previous one, any recording dropped
+
+    if (anotherProject)
+        impl.lowerPanel = {};
+    impl.dropSong(); // what played the previous one, any recording dropped
     impl.song = song;
 
     if (song != nullptr)

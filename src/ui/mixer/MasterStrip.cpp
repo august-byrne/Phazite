@@ -6,6 +6,7 @@
 #include "ui/input/PresetPick.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/units.h>
@@ -123,10 +124,29 @@ void MasterStrip::tick()
 
 void MasterStrip::paint (juce::Graphics& g)
 {
+    // Classic: across its area, parted from the tracks' strips by a line. Porcelain and Slate: a plate within the mixer's card
+    // on the mixer's ground, as a channel's strip is, in the raised surface theirs are in, so that it reads as strongly against
+    // the ground, its corners nested in the card's (getNestedCorner()), and so in the card's corner at its foot; the outline
+    // on its edge rounds with it.
     const auto& p = getPalette (*this);
-    g.fillAll (p.surface.interpolatedWith (p.accent, shownBelow ? TrackTint::shownStrip : 0.0f));
-    g.setColour (p.border);
-    g.fillRect (0, 0, 1, getHeight()); // between the tracks' strips and this
+    const auto look = getLook (*this);
+    const auto wash = shownBelow ? TrackTint::shownStrip : 0.0f;
+    const auto plate = getLocalBounds().reduced (plateInset, 0).withTrimmedBottom (plateInset).toFloat();
+    const auto corner = getNestedCorner (look, (float) plateInset);
+
+    if (look == Look::classic)
+    {
+        g.fillAll (p.surface.interpolatedWith (p.accent, wash));
+        g.setColour (p.border);
+        g.fillRect (0, 0, 1, getHeight()); // between the tracks' strips and this
+    }
+    else
+    {
+        g.fillAll (p.background); // the mixer's (MixerView::paint())
+        g.setColour (p.surfaceRaised.interpolatedWith (p.accent, wash));
+        g.fillRoundedRectangle (plate, corner);
+    }
+
     g.setColour (p.text);
     g.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
     g.drawText (words::masterStrip::master, getLocalBounds().reduced (Space::s).removeFromTop (controlHeight),
@@ -136,7 +156,11 @@ void MasterStrip::paint (juce::Graphics& g)
     if (dropping)
     {
         g.setColour (p.accent);
-        g.drawRect (getLocalBounds(), 2);
+
+        if (look == Look::classic)
+            g.drawRect (getLocalBounds(), 2);
+        else
+            g.drawRoundedRectangle (plate.reduced (0.5f), corner, 2.0f);
     }
 }
 

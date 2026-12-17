@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The UI round of 2026-12-16 and 17
 
 The owner's notes after the three looks, and a design audit's shortlist. Whether a person has tried each is in the
-hand checks UR1 to UR44.
+hand checks UR1 to UR51.
 
 - **S5.12 The audio clip editor zooms and scrolls** (2026-12-17): Ctrl and the wheel zoom about the pointer from the
   whole file down to single samples, the wheel and the overview scroll, Follow follows the playhead, and the view stays
@@ -54,6 +54,11 @@ hand checks UR1 to UR44.
   beside them are the editor's canvas, apart from the panel; the lane's chooser is a list with its own arrow under a
   bare fold chevron, its name never squeezed; in the light modes the lanes' marks in a pale track colour are deepened
   to read 3:1. The devices' sidechain list is drawn as every list is.
+- **The lower panel shows one track:** the piano roll's (or the audio clip editor's) track and the Devices view's
+  channel are always one, which the tab row names: a device, a strip or a header of another track selected moves the
+  clip editor too, and an Undo, a Redo, a clip moved or deleted and a project opened leave them on one track.
+- **Mixer strips nest in the panel:** a strip's colour runs across its top, centred, and in Porcelain and Slate its
+  corners, and the master's, are the panel's less the gap between them.
 
 ## Three looks, the fifth step: the gallery by look and a gate on frame times (2026-12-13)
 

@@ -7,7 +7,9 @@
 #include "internal/MixHandle.h"
 #include "internal/Mixer.h"
 #include "internal/Sidechain.h"
+#include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/internal/ClipsValue.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/TracksValue.h"
 #include "model/commands/internal/Undo.h"
@@ -28,6 +30,7 @@
 #include <PhaziteText/model-plugins.h>
 #include <algorithm>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 namespace phazite
@@ -265,8 +268,181 @@ TrackID getInspectedChannel (const ProjectContext& context)
     if (const auto live = getLiveMidiTrack (*song); live.isValid())
         return live;
 
+    // The first track that holds clips, which the clip editor can show too, or else the first.
+    if (const auto tracks = getTrackIDsOfKind (*song, TrackValue::Kind::track); ! tracks.empty())
+        return tracks.front();
+
     const auto tracks = getTrackIDs (*song);
     return tracks.empty() ? TrackID() : tracks.front();
+}
+
+std::optional<TrackID> getSelectedChannel (const ProjectContext& context)
+{
+    if (findSong (context) == nullptr)
+        return {};
+
+    // A selected device's channel first: the master's and a bus's too, which no selected track names.
+    const auto& selection = context.getSongSelection();
+
+    if (const auto devices = selection.getDevices(); ! devices.empty())
+        return getDeviceChannel (context, devices.front());
+
+    if (const auto tracks = selection.getTracks(); ! tracks.empty())
+        return tracks.front();
+
+    return {};
+}
+
+namespace
+{
+    // The track of the clip the clip editor edits of the clips selected, as it picks its editor (model/arrangement/AudioClipModel.h:
+    // getClipTypeToEdit(), getAudioClipToEdit()): with any MIDI clip selected, the piano roll's, whose clip new notes go into
+    // (the clip it was told of, where that is one of these MIDI clips, else the first MIDI clip); with none, the audio clip
+    // editor's (the clip it was told of, where that is one of these, else the first audio clip). First in the playlist's order:
+    // by the track's place, then from the earliest. One pass over the clips, and over the tracks' order where they are several.
+    std::optional<TrackID> findEditedClipTrack (const Song& song, const std::vector<ClipID>& clips, ClipID target)
+    {
+        std::unordered_map<std::uint64_t, size_t> rows;
+
+        if (clips.size() > 1)
+        {
+            const auto order = getTrackIDs (song);
+
+            for (size_t i = 0; i < order.size(); ++i)
+                rows[order[i].getRaw()] = i;
+        }
+
+        struct First
+        {
+            size_t row = 0;
+            BeatPosition start {};
+            TrackID track {};
+        };
+
+        std::optional<First> firstMidi, firstAudio;
+        std::optional<ClipValue> targetValue;
+
+        for (const auto id : clips)
+        {
+            const auto clip = getClipValue (song, id);
+
+            if (! clip.has_value())
+                continue;
+
+            const auto found = rows.find (clip->track.getRaw());
+            const First here { found != rows.end() ? found->second : rows.size(), clip->start, clip->track };
+            auto& first = clip->isAudio() ? firstAudio : firstMidi;
+
+            if (! first.has_value() || here.row < first->row || (here.row == first->row && here.start < first->start))
+                first = here;
+
+            if (id == target)
+                targetValue = clip;
+        }
+
+        if (targetValue.has_value() && (targetValue->isMidi() || ! firstMidi.has_value()))
+            return targetValue->track;
+
+        if (firstMidi.has_value())
+            return firstMidi->track;
+
+        if (firstAudio.has_value())
+            return firstAudio->track;
+
+        return {};
+    }
+
+    // The channel the selection names for the lower panel: a device's; with clips, the track of the clip the clip editor edits;
+    // a track; nothing for notes, automation points, sections or nothing. Read at each change of the song while the views
+    // follow the panel (a fader's drag makes many): the clips looked at once each, and the playlist's order of the tracks, which
+    // goes through every track, asked for only where several clips are selected, or tracks.
+    std::optional<TrackID> findNamedChannel (const ProjectContext& context, const Song& song)
+    {
+        const auto& selected = getSelection (context);
+
+        if (const auto devices = selected.getDevices(); ! devices.empty())
+            return getDeviceChannel (context, devices.front());
+
+        if (const auto clips = selected.getClips(); ! clips.empty())
+            if (const auto track = findEditedClipTrack (song, clips, getLowerPanelChoice (context).target))
+                return track;
+
+        // A track alone needs no order, unless it is the master, which the playlist's order leaves out.
+        const auto tracks = selected.getTracks();
+
+        if (tracks.size() == 1 && getTrackKind (song, tracks.front()) != TrackValue::Kind::master)
+            return tracks.front();
+
+        if (! tracks.empty())
+            if (const auto ordered = context.getSongSelection().getTracks(); ! ordered.empty())
+                return ordered.front();
+
+        return {};
+    }
+
+    // Whether the selection names a device or a track, which choose the lower panel's track over what the clip editor did.
+    bool namesChannel (const ProjectContext& context)
+    {
+        const auto& selected = getSelection (context);
+        return ! selected.getDevices().empty() || ! selected.getTracks().empty();
+    }
+
+    void keep (LowerPanelChoice& choice, std::optional<TrackID> kept, ClipID target)
+    {
+        if (choice.kept != kept || choice.target != target)
+        {
+            choice.kept = kept;
+            choice.target = target;
+            ++choice.writes;
+        }
+    }
+} // namespace
+
+void rememberNamedChannel (const ProjectContext& context)
+{
+    auto* song = findSong (context);
+
+    if (song == nullptr || getSelection (context).getSong() != song)
+        return;
+
+    auto& choice = getLowerPanelChoice (context);
+
+    if (const auto named = findNamedChannel (context, *song))
+    {
+        keep (choice, named, choice.target);
+
+        // And what a read works out now (getChosenChannel(): what the selection names first), for the reads that follow until
+        // the selection, the song or the choice changes: the views that the same message tells read it without a walk.
+        choice.lastRead =
+            LowerPanelChoice::Read { context.getSongSelection().getChangeCount(), context.getSongVersion(), choice.writes, named };
+    }
+}
+
+std::optional<TrackID> getChosenChannel (const ProjectContext& context)
+{
+    auto* song = findSong (context);
+
+    if (song == nullptr)
+        return {};
+
+    // Read again only where the selection, the song or what was kept changed since it was read last (the cache is no state:
+    // what it holds follows from those).
+    auto& choice = getLowerPanelChoice (context);
+    const auto selectionChanges = context.getSongSelection().getChangeCount();
+    const auto songVersion = context.getSongVersion();
+
+    if (const auto& last = choice.lastRead;
+        last.has_value() && last->selectionChanges == selectionChanges && last->songVersion == songVersion && last->writes == choice.writes)
+        return last->chosen;
+
+    // What the selection names now; else the track chosen last, while it is there (the master, an empty ID, always is).
+    auto chosen = findNamedChannel (context, *song);
+
+    if (! chosen.has_value() && choice.kept.has_value() && (! choice.kept->isValid() || getTrackKind (*song, *choice.kept).has_value()))
+        chosen = choice.kept;
+
+    choice.lastRead = LowerPanelChoice::Read { selectionChanges, songVersion, choice.writes, chosen };
+    return chosen;
 }
 
 std::optional<TrackID> getShownChannel (const ProjectContext& context)
@@ -274,12 +450,29 @@ std::optional<TrackID> getShownChannel (const ProjectContext& context)
     if (findSong (context) == nullptr)
         return {};
 
-    // A selected device's channel first: the master's and a bus's too, which no selected track names.
-    if (const auto devices = getSelection (context).getDevices(); ! devices.empty())
-        if (const auto channel = getDeviceChannel (context, devices.front()))
-            return channel;
+    if (const auto chosen = getChosenChannel (context))
+        return chosen;
 
     return getInspectedChannel (context);
+}
+
+void followClipEditor (ProjectContext& context, ClipID clip)
+{
+    auto* song = findSong (context);
+    const auto value = song != nullptr ? getClipValue (*song, clip) : std::nullopt;
+
+    if (! value.has_value() || getTrackKind (*song, value->track) != TrackValue::Kind::track)
+        return;
+
+    // The clip it edits, and its track as the one chosen last, unless the selection names a device or a track, which choose it
+    // as long as they are selected.
+    const auto before = getShownChannel (context);
+    auto& choice = getLowerPanelChoice (context);
+    keep (choice, namesChannel (context) ? choice.kept : std::optional (value->track), clip);
+
+    // Nothing in the selection changed, but what its listeners show of it did: they read it again.
+    if (getShownChannel (context) != before)
+        getSelection (context).sendChangeMessage();
 }
 
 //==============================================================================

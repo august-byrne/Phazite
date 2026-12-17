@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Devices view (docs/design.md, section 9; roadmap steps 2.5 and 2.17), the lower panel's Devices tab: one channel's
-// devices, the channel the selection points to (model/mixer/MixerModel.h: getShownChannel()), which the playlist's headers
-// and the mixer's strips light and its area's tab row names (ui/shell/Panels.h), so the view itself doesn't name it (the
-// owner, 2026-12-04: its name and kind atop the column, and a tab each for the instrument and the effects, said what the
-// tracks already show). Down its left side, a
+// devices, of the lower panel's one track, the clip editor's too (model/mixer/MixerModel.h: getShownChannel()), which the
+// playlist's headers and the mixer's strips light and its area's tab row names (ui/shell/Panels.h), so the view itself
+// doesn't name it (the owner, 2026-12-04: its name and kind atop the column, and a tab each for the instrument and the
+// effects, said what the tracks already show). Down its left side, a
 // column of the channel's whole chain, scrolled up and down when it is long: the instrument (a track's: its line, or a
 // button that chooses one), then the effects one under another, as FL Studio's mixer stacks its slots (the owner,
 // 2026-11-06: in a row, the more there were, the less room each had): each an on/off switch, its name (click to show it,
@@ -47,9 +47,9 @@ public:
     DevicesView (CommandBridge&, ProjectContext&);
     ~DevicesView() override;
 
-    // Shows a device's channel (MixerModel.h: getDeviceChannel()), the device beside the column. Until another device or
-    // track is chosen, it follows the selection (getShownChannel()): the channel of the device selected, else the selected
-    // track's, or the track live MIDI plays.
+    // Shows a device's channel (MixerModel.h: getDeviceChannel()), the device beside the column. Otherwise it shows the lower
+    // panel's track (getShownChannel(), the clip editor's too): a selected device's channel, the track of the clip the clip
+    // editor edits, a selected track, or the one the panel kept.
     void showDevice (DeviceID);
 
     // The channel shown: a track, or the master (an empty ID); nothing without a project. Told once it shows another.
@@ -97,6 +97,9 @@ private:
     CommandBridge& commands;
     ProjectContext& context;
     std::optional<TrackID> channel;
+
+    // The lower panel's track as it followed it last (followSelection()), which a device shown by showDevice() leaves.
+    std::optional<TrackID> followed;
     std::map<TrackID, DeviceID> shownDevices; // the device each channel shows (none: an invalid ID), remembered for the session
 
     juce::Viewport columnView; // the column's devices and modulators, scrolled up and down when they don't fit
@@ -121,7 +124,7 @@ private:
     DeviceID getShownDevice() const;                           // the device that shows beside the column, or none
     std::optional<DeviceSlot> findDeviceSlot (DeviceID) const; // a device in the column, or in a container there
     void rememberShown (DeviceID);                             // the device that shows, for the channel shown
-    void followSelection();                                    // shows the channel the selection points to
+    void followSelection();                                    // shows the lower panel's track (getShownChannel())
     void setChannel (std::optional<TrackID>);
     void refresh();        // the column's slots, and what shows beside it, as the song is now
     void showWhereStale(); // what changed while it couldn't be seen, once it can

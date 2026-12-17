@@ -106,8 +106,15 @@ bool Selection::holdsDevices() const
 
 void Selection::clearItems()
 {
+    itemsGo();
     items.clear();
     sections.clear();
+}
+
+void Selection::itemsGo()
+{
+    if (! items.empty() && beforeItemsGo != nullptr)
+        beforeItemsGo();
 }
 
 bool Selection::clearNotesAndPoints()
@@ -161,6 +168,7 @@ void Selection::deselect (Item item)
     if (item.id == 0 || found == items.end())
         return;
 
+    itemsGo();
     items.erase (found);
     changed();
 }
@@ -181,6 +189,9 @@ Selection::Kept Selection::keep() const
 
 void Selection::putBack (const Kept& kept)
 {
+    if (items != kept.items)
+        itemsGo();
+
     items = kept.items;
     sections = kept.sections;
     noteClips = kept.noteClips;

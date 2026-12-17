@@ -2599,6 +2599,21 @@ float getShapeCorner (const juce::Component& component, float corner)
     return getShapeCorner (getLook (component), corner);
 }
 
+float getNestedCorner (Look look, float gap)
+{
+    switch (look)
+    {
+        case Look::porcelain:
+            return std::max (cornerRadius, Porcelain::plateRadius - gap);
+        case Look::slate:
+            return std::max (getShapeCorner (look, cornerRadius), Slate::plateCorner - gap);
+        case Look::classic:
+            break;
+    }
+
+    return cornerRadius;
+}
+
 namespace
 {
     // A mark's corners: Porcelain's half its width, round; Classic's and Slate's their own, no rounder than that.

@@ -12,7 +12,9 @@
 #include "model/devices/ParameterRef.h"
 
 #include <cstdint>
+#include <functional>
 #include <juce_events/juce_events.h>
+#include <utility>
 #include <vector>
 
 namespace phazite
@@ -101,6 +103,12 @@ public:
     void endPointerChanges() noexcept { --pointerDepth; }
     std::uint64_t getLastChangeNotByPointer() const noexcept { return lastNotByPointer; }
 
+    // Called just before tracks, clips or devices selected are taken out of it (deselected, cleared, or put in another's
+    // place), with them still in it: the project's context keeps there what the selection named (model/project/internal/
+    // ProjectContext.h: LowerPanelChoice), as it names nothing once they are gone, though no view read it meanwhile. Adding
+    // to what is selected calls nothing: what is selected names itself. It changes nothing of the selection.
+    void setBeforeItemsGo (std::function<void()> hook) { beforeItemsGo = std::move (hook); }
+
     // The same for notes: how many times a note was compared with the notes chosen as notes are selected.
     static std::uint64_t getNoteComparisons() noexcept;
 
@@ -157,6 +165,9 @@ private:
 
         sendChangeMessage();
     }
+
+    std::function<void()> beforeItemsGo; // setBeforeItemsGo()
+    void itemsGo();                      // calls it, while there are items
 
     std::uint64_t changes = 0;          // getChangeCount()
     std::uint64_t lastNotByPointer = 0; // getLastChangeNotByPointer()

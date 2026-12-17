@@ -16,6 +16,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/notes/NotesModel.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
@@ -275,7 +276,10 @@ TEST_CASE ("The selection says which editor the dock's first tab shows, and whic
     Song song;
     auto& context = song.context;
     auto& selection = context.getSongSelection();
-    CHECK_FALSE (phazite::getClipTypeToEdit (context).has_value());
+
+    // Nothing chosen yet, as a project opens: the lower panel's track is the first (MixerModel.h: getShownChannel()), whose
+    // clips are MIDI, which the clip editor shows as the Devices view shows its devices.
+    CHECK (phazite::getClipTypeToEdit (context) == phazite::ClipType::midi);
 
     selection.add (song.midi);
     CHECK (phazite::getClipTypeToEdit (context) == phazite::ClipType::midi);
@@ -302,6 +306,21 @@ TEST_CASE ("The selection says which editor the dock's first tab shows, and whic
     selection.add (song.a);
     CHECK (phazite::getClipTypeToEdit (context) == phazite::ClipType::midi);
     CHECK_FALSE (phazite::getAudioClipToEdit (context, beat (0.0)).has_value());
+
+    // Whether the selection asks for an editor by what it names (isClipEditorAskedFor()): its clips, MIDI ones first; a track
+    // or nothing asks for neither, which then shows the lower panel's track.
+    using phazite::ClipType;
+    CHECK_FALSE (phazite::isClipEditorAskedFor (context, ClipType::midi));
+    CHECK_FALSE (phazite::isClipEditorAskedFor (context, ClipType::audio));
+    selection.selectOnly (song.audio);
+    CHECK (phazite::isClipEditorAskedFor (context, ClipType::audio));
+    CHECK_FALSE (phazite::isClipEditorAskedFor (context, ClipType::midi));
+    selection.add (song.midi);
+    CHECK (phazite::isClipEditorAskedFor (context, ClipType::midi));
+    CHECK_FALSE (phazite::isClipEditorAskedFor (context, ClipType::audio));
+    selection.clear();
+    CHECK_FALSE (phazite::isClipEditorAskedFor (context, ClipType::midi));
+    CHECK_FALSE (phazite::isClipEditorAskedFor (context, ClipType::audio));
 }
 
 TEST_CASE ("The clip editor applies to what is selected, but a folder, a return or the master, which hold no clips")
@@ -342,15 +361,128 @@ TEST_CASE ("The clip editor applies to what is selected, but a folder, a return 
     CHECK_FALSE (phazite::clipEditorApplies (context));
     selection.selectOnly (addReverb (returnTrack));
     CHECK_FALSE (phazite::clipEditorApplies (context));
+
+    // Nothing selected: the lower panel keeps the track it showed (MixerModel.h: getShownChannel()), the return, which holds
+    // none still.
+    selection.clear();
+    CHECK_FALSE (phazite::clipEditorApplies (context));
+
     selection.selectOnly (addReverb (song.b));
     CHECK (phazite::clipEditorApplies (context));
 
-    // Nothing selected again, and no project: nothing to hide it for.
+    // Nothing selected again, the track kept; and no project: nothing to hide it for.
     selection.clear();
     CHECK (phazite::clipEditorApplies (context));
     setSong (context, nullptr);
     CHECK (phazite::clipEditorApplies (context));
     setSong (context, song.song.get());
+}
+
+TEST_CASE ("The clip editor doesn't apply to a song of folders and returns alone, whose first the lower panel shows, but waits for "
+           "the first track in a song without any")
+{
+    // The lower panel shows one track (MixerModel.h: getShownChannel()); with nothing chosen, the first that holds clips, else
+    // the first of any kind, else the master. The clip editor's tab follows what it shows, chosen or not: a folder's or a
+    // return's holds no clips; the master shown for want of any track (a song without tracks) keeps the tab, empty.
+    auto song = phazite::createSong();
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    setSong (context, song.get());
+    auto& selection = context.getSongSelection();
+
+    phazite::deleteTracks (*song, phazite::getTrackIDs (*song), nullptr);
+    REQUIRE (phazite::getTrackIDs (*song).empty());
+    CHECK (phazite::getShownChannel (context) == phazite::TrackID());
+    CHECK (phazite::clipEditorApplies (context));
+
+    // A folder and a return, nothing selected, nothing chosen: the folder shows, and the clip editor doesn't apply.
+    const auto folder = phazite::insertFolder (*song, {}, nullptr);
+    const auto returnTrack = phazite::addReturnTrack (*song, "Reverb", nullptr);
+    REQUIRE (folder.isValid());
+    REQUIRE (returnTrack.isValid());
+    selection.clear();
+    CHECK_FALSE (phazite::getChosenChannel (context).has_value());
+    CHECK (phazite::getShownChannel (context) == folder);
+    CHECK_FALSE (phazite::clipEditorApplies (context));
+
+    // The return selected, then nothing: the return is kept, and still holds none.
+    selection.selectOnly (returnTrack);
+    CHECK_FALSE (phazite::clipEditorApplies (context));
+    selection.clear();
+    CHECK (phazite::getShownChannel (context) == returnTrack);
+    CHECK_FALSE (phazite::clipEditorApplies (context));
+
+    // A track added: it shows where nothing is chosen, and the clip editor applies to it.
+    const auto track = phazite::insertTrack (*song, returnTrack, nullptr);
+    REQUIRE (track.isValid());
+    selection.selectOnly (track);
+    selection.clear();
+    CHECK (phazite::getShownChannel (context) == track);
+    CHECK (phazite::clipEditorApplies (context));
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("A device of a track selected asks the clip editor for that track's clips, as the track selected does")
+{
+    // The owner, 2026-12-17: the lower panel shows one track, the clip editor's and the Devices view's alike.
+    Song song;
+    auto& context = song.context;
+    auto& selection = context.getSongSelection();
+    const auto addReverb = [&context] (phazite::TrackID channel)
+    {
+        for (const auto& type : phazite::getDeviceTypes (context))
+            if (type.description.fileOrIdentifier == juce::String ("phaziteReverb"))
+                phazite::addEffect (context, channel, type);
+
+        const auto effects = phazite::getEffects (context, channel);
+        REQUIRE_FALSE (effects.empty());
+        return effects.back().id;
+    };
+
+    // The audio track's: its audio clip, at the beat or the nearest; the MIDI track's: the piano roll.
+    selection.selectOnly (addReverb (song.b));
+    CHECK (phazite::getClipTypeToEdit (context) == phazite::ClipType::audio);
+    CHECK (phazite::getAudioClipToEdit (context, beat (20.0)) == song.audio);
+    selection.selectOnly (addReverb (song.a));
+    CHECK (phazite::getClipTypeToEdit (context) == phazite::ClipType::midi);
+    CHECK_FALSE (phazite::getAudioClipToEdit (context, beat (0.0)).has_value());
+
+    // Nothing selected: the panel keeps the MIDI track, the piano roll's; after the audio clip, the audio track, whose clip the
+    // audio clip editor shows still (the selection asks it for none: it follows the panel's track itself).
+    selection.clear();
+    CHECK (phazite::getClipTypeToEdit (context) == phazite::ClipType::midi);
+    selection.selectOnly (song.audio);
+    selection.clear();
+    CHECK (phazite::getShownChannel (context) == std::optional (song.b));
+    CHECK (phazite::getClipTypeToEdit (context) == phazite::ClipType::audio);
+    CHECK_FALSE (phazite::getAudioClipToEdit (context, beat (0.0)).has_value());
+}
+
+TEST_CASE ("Notes selected are those still there, for the clip editor as for the piano roll")
+{
+    // One rule of what "notes selected" means (Notes.h: hasSelectedNotes(), getSelectedNotes()): a note that is gone counts no
+    // more for the clip editor's choice than for the piano roll's.
+    Song song;
+    auto& context = song.context;
+    auto& selection = context.getSongSelection();
+    phazite::NoteRef note;
+
+    {
+        const phazite::UndoStep step (*song.song, "Add Note");
+        note = phazite::addNote (context, song.midi, 60, beat (5.0), phazite::BeatDuration::fromBeats (1.0), 100);
+    }
+
+    REQUIRE (note.isValid());
+    selection.selectOnly (song.b); // the audio track: the audio clip editor
+    REQUIRE (phazite::getClipTypeToEdit (context) == phazite::ClipType::audio);
+    selection.setNoteClips ({ song.midi });
+    selection.selectNotes ({ note });
+    REQUIRE (selection.getNotes() == std::vector { note });
+    CHECK (phazite::getClipTypeToEdit (context) == phazite::ClipType::midi);
+
+    // The note deleted, still named by the selection: none selected, and the lower panel's track says.
+    phazite::undo (*song.song);
+    REQUIRE (selection.getNotes().empty());
+    CHECK (phazite::getClipTypeToEdit (context) == phazite::ClipType::audio);
 }
 
 namespace

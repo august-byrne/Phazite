@@ -611,7 +611,6 @@ TrackStrip::hitWidth int 16
 TrackStrip::hoverWash float 0.35
 TrackStrip::indent int 12
 TrackStrip::inset int 3
-TrackStrip::length int 24
 TrackStrip::margin int 3
 TrackStrip::width int 5
 TrackTint::markInk float 0.7

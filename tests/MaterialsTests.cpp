@@ -35,6 +35,8 @@ namespace
 {
 using namespace phazite::ui;
 
+constexpr float acrossLength = 24.0f; // a track's mark across, as long as a short one
+
 // The themes the looks are built in, Classic's, Porcelain's and Slate's, and the high contrast theme, which Classic draws.
 constexpr ThemeName stateThemes[] { ThemeName::dark,      ThemeName::light,      ThemeName::porcelainDark, ThemeName::porcelainLight,
                                     ThemeName::slateDark, ThemeName::slateLight, ThemeName::highContrast };
@@ -1481,7 +1483,7 @@ TEST_CASE ("A track's mark reads at least 3:1 on every surface it sits on, on it
                     CAPTURE (scale);
 
                     for (const auto area : { juce::Rectangle<float> (3.0f, 3.0f, (float) TrackStrip::width, 40.0f),
-                                             juce::Rectangle<float> (8.0f, 3.0f, (float) TrackStrip::length, (float) TrackStrip::width) })
+                                             juce::Rectangle<float> (8.0f, 3.0f, acrossLength, (float) TrackStrip::width) })
                     {
                         const TrackMarkSpec mark { .area = area, .colour = hue, .ground = ground };
                         const auto width = (int) std::ceil (area.getRight() + 3.0f), height = (int) std::ceil (area.getBottom() + 3.0f);
@@ -1569,7 +1571,7 @@ TEST_CASE ("A track's mark drawn as rounded rectangles cut at its area paints wh
             CAPTURE (scale);
 
             for (const auto& area : { juce::Rectangle<float> (3.0f, 3.0f, (float) TrackStrip::width, 30.0f),
-                                      juce::Rectangle<float> (3.0f, 3.0f, (float) TrackStrip::length, (float) TrackStrip::width) })
+                                      juce::Rectangle<float> (3.0f, 3.0f, acrossLength, (float) TrackStrip::width) })
             {
                 for (const auto& [before, after] :
                      { std::pair { false, false }, std::pair { true, false }, std::pair { false, true }, std::pair { true, true } })
@@ -1747,4 +1749,21 @@ TEST_CASE ("A fader's groove is Porcelain's inset shade in Porcelain, its value 
                                                                                                                   : Porcelain::grooveDark))
                                    : p.surface.overlaidWith (p.controlBorder)));
     }
+}
+
+TEST_CASE ("A plate within a panel's card nests its corners in the card's: the card's corner less its gap, never less than a "
+           "control's")
+{
+    // The owner, 2026-12-17, of the mixer's strips: "should tracks in the mixer have rounded corners more like the main panels?"
+    // Porcelain's from its plate's, Slate's from its card's cut square, no less than a control's cut as its shapes are; Classic's
+    // cards have none, and its plates keep a control's.
+    CHECK (getNestedCorner (Look::classic, 2.0f) == doctest::Approx (cornerRadius));
+    CHECK (getNestedCorner (Look::classic, 0.0f) == doctest::Approx (cornerRadius));
+    CHECK (getNestedCorner (Look::porcelain, 2.0f) == doctest::Approx (Porcelain::plateRadius - 2.0f));
+    CHECK (getNestedCorner (Look::porcelain, 0.0f) == doctest::Approx (Porcelain::plateRadius));
+    CHECK (getNestedCorner (Look::porcelain, Porcelain::plateRadius) == doctest::Approx (cornerRadius));
+    CHECK (getNestedCorner (Look::slate, 0.0f) == doctest::Approx (Slate::plateCorner));
+    CHECK (getNestedCorner (Look::slate, 2.0f)
+           == doctest::Approx (std::max (Slate::plateCorner - 2.0f, getShapeCorner (Look::slate, cornerRadius))));
+    CHECK (getNestedCorner (Look::slate, Slate::plateCorner) == doctest::Approx (getShapeCorner (Look::slate, cornerRadius)));
 }

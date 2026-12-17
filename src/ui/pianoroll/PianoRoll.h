@@ -15,6 +15,7 @@
 #include "model/project/ProjectContext.h"
 #include "ui/timeline/TimelineEditor.h"
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <span>
@@ -41,7 +42,24 @@ public:
     // Shows a track's MIDI clip at the playhead, or the one nearest to it. Without one, the piano roll shows
     // the track from the bar the playhead is in, and the first note drawn makes a clip there.
     void showTrack (TrackID);
-    TrackID getTrack() const; // the track shown: the first clip's, or the one showTrack() was given
+
+    // The track it edits, the lower panel's (model/mixer/MixerModel.h: getShownChannel()), whose key shades the rows and whose
+    // instrument its button offers: the track of the clip new notes go into (the first clip's, until a press or a note drawn
+    // in another's), or the one showTrack() was given.
+    TrackID getTrack() const;
+
+    // Tells the lower panel the clip it edits, while it shows (model/mixer/MixerModel.h: followClipEditor()): as the clip editor
+    // shows it in the audio clip editor's place too (ui/shell/Panels.h: ClipEditorView), which it heard of the selection
+    // before, hidden.
+    void tellLowerPanel();
+
+    // The lower panel shows one track (model/mixer/MixerModel.h: getShownChannel()), which is this one's: it shows the panel's
+    // where that is another track that can hold notes, or its clips went, and tells the panel the track it moved to on its own,
+    // while it is the clip editor's editor that shows (visible: the clip editor shows it or the audio clip editor, one at a
+    // time), and while notes are selected, which are its. Also as the clip editor shows it in the audio clip editor's place for
+    // anything but MIDI clips or notes selected (ui/shell/Panels.h: ClipEditorView::show()), where what it held while hidden
+    // may be another track's.
+    void followLowerPanel();
 
     // The piano roll's commands: select and deselect all notes, and the transforms with their settings.
     void addCommands (CommandRegistry&);
@@ -153,13 +171,21 @@ private:
     SongSelection& selection;  // the context's
     int shownProject = -1;     // the project shown (ProjectContext::getProjectNumber()), to tell another one from the same one
     std::vector<ClipID> clips; // shown
-    ClipID targetClip;         // where new notes go, if the click isn't in a clip
+    ClipID targetClip;         // where new notes go, if the click isn't in a clip (setTargetClip())
     TrackID emptyTrack;        // a track shown without clips; a note drawn makes one
 
-    // The rows: one per pitch, high to low, or in drum mode one per drum.
+    // The selection's change count as it followed it last (SongSelection::getChangeCount()), and the lower panel's track as it
+    // followed it last or told it of its own (getShownChannel()).
+    std::uint64_t selectionFollowed = 0;
+    std::optional<TrackID> followedTrack;
+
+    // The rows: one per pitch, high to low, or in drum mode one per drum, of the track whose drums they are: the track it
+    // edited as drum mode followed it (setClips(), showTrack(), setDrumMode()), which a press in a clip of another track it
+    // shows leaves as they are.
     int rowHeight = 14;
     int scrollY = 0;
     bool drumMode = false;
+    TrackID drumTrack;
     std::vector<DrumRow> drumRows;
 
     // What new notes get: the length and velocity used last, a chord, and the song's key.
@@ -291,6 +317,10 @@ private:
     void showNewClips(); // the view the clips shown were left at, or else zoomed to fit them
     void zoomToClips();  // with room after them, never smaller than the editors' usual zoom
     void clipsChanged(); // the notes or the clips moved: repaint, and update the drum rows
+
+    // The clip new notes go into: of another track, that is the track it edits, and the lower panel's.
+    void setTargetClip (ClipID);
+
     std::vector<NoteClip> getShownClips() const;
     std::vector<NoteData> getAllNotes() const;
     const DrawnNotes& getDrawnNotes() const;                 // as they are now, for painting

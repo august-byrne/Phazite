@@ -13,6 +13,7 @@
 #include "model/base/internal/SongValues.h"
 #include "model/chords/ChordModel.h"
 #include "model/commands/internal/Undo.h"
+#include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
@@ -348,6 +349,45 @@ TEST_CASE ("Selecting a track shows its clip nearest the playhead, or lets the f
     // One undo step takes back the clip with its note.
     phazite::undo (screen.song);
     CHECK (phazite::getClips (screen.song, second).empty());
+}
+
+TEST_CASE ("Clips of two tracks show together: the piano roll edits the track of the clip new notes go into, which the lower "
+           "panel shows")
+{
+    // The owner, 2026-12-17: the lower panel shows one track (model/mixer/MixerModel.h: getShownChannel()). With clips of
+    // several tracks shown, the one new notes go into says which: the first, until a note is drawn or pressed in another.
+    PianoRollScreen screen;
+    auto& context = screen.context;
+    const auto first = screen.addClip (0, 0.0, 4.0);
+    const auto second = screen.addClip (1, 8.0, 4.0);
+    screen.selection.selectOnly (first);
+    screen.selection.addToSelection (second);
+    phazite::test::dispatchPendingMessages();
+    screen.pianoRoll.zoomTo ({ phazite::BeatPosition(), phazite::BeatPosition::fromBeats (16.0) });
+    REQUIRE (screen.pianoRoll.getClips() == (std::vector { first, second }));
+    CHECK (screen.pianoRoll.getTrack() == screen.tracks[0]);
+    CHECK (phazite::getShownChannel (context) == std::optional (screen.tracks[0]));
+
+    // A note drawn in the second clip: its track, in the lower panel too, and with the note selected, still.
+    phazite::test::Mouse mouse (*screen.notes);
+    mouse.click (screen.at (9.1));
+    REQUIRE (screen.notesOf (second).size() == 1);
+    CHECK (screen.pianoRoll.getTrack() == screen.tracks[1]);
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::getShownChannel (context) == std::optional (screen.tracks[1]));
+    CHECK (screen.pianoRoll.getClips() == (std::vector { first, second }));
+
+    // One drawn in the first: the first's again; then nothing selected keeps it.
+    mouse.pause();
+    mouse.click (screen.at (1.1));
+    REQUIRE (screen.notesOf (first).size() == 1);
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.pianoRoll.getTrack() == screen.tracks[0]);
+    CHECK (phazite::getShownChannel (context) == std::optional (screen.tracks[0]));
+    context.getSongSelection().clear();
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.pianoRoll.getTrack() == screen.tracks[0]);
+    CHECK (phazite::getShownChannel (context) == std::optional (screen.tracks[0]));
 }
 
 namespace

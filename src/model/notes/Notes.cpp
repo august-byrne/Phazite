@@ -760,7 +760,20 @@ void selectNotes (Selection& selection, const std::vector<NoteRef>& notes)
 
 bool hasSelectedNotes (const Selection& selection)
 {
-    return ! getSelectedNotes (selection).empty();
+    // As getSelectedNotes() gives them, found at the first: what asks whether there are any reads no more of them.
+    auto* song = selection.getSong();
+
+    if (song == nullptr || selection.getNotes().empty())
+        return false;
+
+    MidiClips clips (*song);
+    const auto& noteClips = selection.getNoteClips();
+
+    for (const auto& ref : selection.getNotes())
+        if (std::find (noteClips.begin(), noteClips.end(), ref.clip) != noteClips.end() && isPlayedIn (*song, clips, ref))
+            return true;
+
+    return false;
 }
 
 //==============================================================================

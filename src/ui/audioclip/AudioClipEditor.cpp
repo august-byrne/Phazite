@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AudioClipEditor.h"
+#include "model/mixer/MixerModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandUI.h"
 #include "ui/playlist/ClipComponent.h"
@@ -1270,6 +1271,7 @@ void AudioClipEditor::projectChanged()
         return;
 
     shownProject = context.getProjectNumber();
+    followedTrack.reset();
     fieldDrag = nullptr;
     waveform->endDrag(); // a drag going on ends, holding the clip by an ID that the new project's clips can have too
     showProject();
@@ -1288,18 +1290,72 @@ void AudioClipEditor::songChanged (const SongChanges& changes)
     // at, or since, by its own edit (a field or a handle dragged reads the clip as it changes it, to show it in that frame), it
     // shows them already: read once for each step of a drag, not twice.
     if ((changes.clips || changes.tempo || changes.tracks) && readAt < changes.version)
+    {
+        const auto trackBefore = getShownTrack();
         refresh();
+
+        // Its clip gone (deleted, or with its track): the lower panel's track's clip, as for a track selected. Its clip moved to
+        // another track: the lower panel shows that one. The lower panel's track another with the selection as it was (an
+        // Undo or a Redo of a track selected): that one's.
+        if (const auto track = getShownTrack(); ! track.isValid())
+            followLowerPanel();
+        else if (track != trackBefore)
+            tellLowerPanel();
+        else if (getShownChannel (context) != followedTrack)
+            followLowerPanel();
+    }
 }
 
 void AudioClipEditor::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    if (const auto toShow = getAudioClipToEdit (context, getPlayheadBeat()); toShow.has_value() && *toShow != clip)
-        setClip (*toShow);
+    // A message with the selection as it was tells only that the lower panel's track moved (model/mixer/MixerModel.h:
+    // followClipEditor()): what the selection asks of this was done already, and doing it again would undo a clip opened.
+    const auto& selection = context.getSongSelection();
+    const auto changes = selection.getChangeCount();
+
+    if (std::exchange (selectionFollowed, changes) != changes)
+    {
+        if (const auto toShow = getAudioClipToEdit (context, getPlayheadBeat()))
+        {
+            if (*toShow != clip)
+                setClip (*toShow);
+
+            return;
+        }
+    }
+
+    followLowerPanel();
+}
+
+void AudioClipEditor::followLowerPanel()
+{
+    // The lower panel's track (the one chosen, or as a project opens the one it shows for want of one), where it is another
+    // than its clip's, or its clip is gone: that track's audio clip at the playhead, or the nearest.
+    const auto shown = getShownChannel (context);
+    followedTrack = shown;
+
+    if (shown.has_value() && shown->isValid() && *shown != getShownTrack())
+        if (const auto nearest = getAudioClipNearest (context, *shown, getPlayheadBeat()))
+            setClip (*nearest);
 }
 
 void AudioClipEditor::showClip (ClipID toShow)
 {
     setClip (toShow);
+}
+
+TrackID AudioClipEditor::getShownTrack() const
+{
+    return info.has_value() ? info->clip.track : TrackID();
+}
+
+void AudioClipEditor::tellLowerPanel()
+{
+    // The clip it edits, while it is the one the clip editor shows (model/mixer/MixerModel.h: followClipEditor()).
+    if (getShownTrack().isValid() && isVisible())
+        followClipEditor (context, clip);
+
+    followedTrack = getShownChannel (context);
 }
 
 ClipID AudioClipEditor::getClip() const
@@ -1318,6 +1374,7 @@ void AudioClipEditor::setClip (ClipID toShow)
 
     clip = shown;
     refresh();
+    tellLowerPanel();
 }
 
 void AudioClipEditor::refresh()

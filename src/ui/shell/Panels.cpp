@@ -289,10 +289,12 @@ ClipEditorView::ClipEditorView (ProjectContext& projectContext, PianoRoll& notes
     addAndMakeVisible (pianoRoll);
     addChildComponent (audioClipEditor);
     context.getSongSelection().addChangeListener (this);
+    context.addListener (this);
 }
 
 ClipEditorView::~ClipEditorView()
 {
+    context.removeListener (this);
     context.getSongSelection().removeChangeListener (this);
 }
 
@@ -306,6 +308,7 @@ void ClipEditorView::openClip (ClipID clip)
             pianoRoll.showClip (clip);
 
         show (info->kind);
+        followClipEditor (context, clip); // the lower panel shows its track (model/mixer/MixerModel.h)
     }
 }
 
@@ -343,6 +346,17 @@ void ClipEditorView::show (ClipType type)
     {
         showingAudio = audio;
 
+        // The editor that shows now heard of the selection before this did, hidden, and told the lower panel nothing of the clip
+        // it took: where the selection asks for it by its clips (or notes), it tells it now (model/mixer/MixerModel.h:
+        // followClipEditor()); where it shows for anything else (a song's change, a track or a device selected), what it held
+        // while hidden may be another track's, so it shows the panel's track instead and tells the panel nothing new.
+        const auto asked = isClipEditorAskedFor (context, type);
+
+        if (audio)
+            asked ? audioClipEditor.tellLowerPanel() : audioClipEditor.followLowerPanel();
+        else
+            asked ? pianoRoll.tellLowerPanel() : pianoRoll.followLowerPanel();
+
         if (onEditorChanged != nullptr)
             onEditorChanged();
     }
@@ -352,6 +366,14 @@ void ClipEditorView::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     if (const auto type = getClipTypeToEdit (context))
         show (*type);
+}
+
+void ClipEditorView::songChanged (const SongChanges& changes)
+{
+    // Tracks come or go (an Undo, a Redo), or the clip it shows went: the editor for what the lower panel's track holds.
+    if (changes.tracks || (changes.clips && ! getShownTrack().has_value()))
+        if (const auto type = getClipTypeToEdit (context))
+            show (*type);
 }
 
 void ClipEditorView::resized()

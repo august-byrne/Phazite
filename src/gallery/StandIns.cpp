@@ -6,6 +6,7 @@
 #include "ui/components/ArmButton.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/components/ValueText.h"
+#include "ui/mixer/StripParts.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
@@ -85,9 +86,10 @@ void OnGround::paint (juce::Graphics& g)
 {
     g.setColour (getGroundColour (ground, *this));
 
-    // A header's tint and the editor's surface fill their rows; a strip is rounded, as ChannelStrip::paint() fills it.
+    // A header's tint and the editor's surface fill their rows; a strip is rounded, its corners nested in the mixer's card's, as
+    // ChannelStrip::paint() fills it.
     if (ground == Ground::mixerStrip)
-        g.fillRoundedRectangle (getLocalBounds().toFloat(), ui::cornerRadius);
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), ui::getNestedCorner (ui::getLook (*this), (float) ui::strip::plateInset));
     else
         g.fillAll();
 }

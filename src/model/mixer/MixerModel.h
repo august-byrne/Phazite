@@ -65,14 +65,38 @@ std::optional<Channel> getChannel (const ProjectContext&, TrackID);
 // channel its saved output names, a track or a bus, and on from there).
 bool feeds (const ProjectContext&, TrackID from, TrackID to);
 
-// The channel the inspector shows: the selected track, or with none the track live MIDI plays, or else the first.
+// The channel the lower panel shows for want of one chosen (getShownChannel()): the selected track; or the track of the
+// selected clips, notes or devices; or the track live MIDI plays; or else the first track that holds clips, or the first; the
+// master's ID in a song without tracks.
 TrackID getInspectedChannel (const ProjectContext&);
 
-// The channel the lower panel's views show (the Devices view its devices), which the playlist's headers and the mixer's
-// strips light while it isn't selected itself, so that the tracks always tell whose devices the panel shows: the channel of
-// the device selected (the master's is an empty ID), else the inspected channel (getInspectedChannel(): the master's ID in a
-// song without tracks). Nothing without a project.
+// The channel the selection names: the first selected device's (the master's is an empty ID), else the first selected track,
+// in the playlist's order, whatever it is (a folder, a return, the master); nothing while it names none.
+std::optional<TrackID> getSelectedChannel (const ProjectContext&);
+
+// The one track the lower panel shows (docs/design/window.md, "The lower panel shows one track"): the clip editor's track and
+// the Devices view's channel alike, which its tab row names once and the playlist's headers and the mixer's strips light while
+// it isn't selected itself. What the selection names chooses it: a selected device's channel (the master's is an empty ID);
+// else, with clips selected, the track of the clip the clip editor edits (the clip new notes go into, where it is one of
+// them; else the first MIDI clip, or with none the first audio clip, in the playlist's order); else the first selected track,
+// a folder, a return or the master too. With notes, automation points, sections or nothing selected, the track chosen last:
+// the channel the selection named last, or the track the clip editor moved to on its own since (followClipEditor()), while it
+// is there. Else, as a project opens, or once the one chosen is gone (its adding undone), the inspected channel
+// (getInspectedChannel()). Nothing without a project. A read, which changes nothing: what it reads is written as the selection
+// changes and as the clip editor moves (model/project/internal/ProjectContext.h: LowerPanelChoice).
 std::optional<TrackID> getShownChannel (const ProjectContext&);
+
+// The lower panel's track as the selection or the clip editor chose it (getShownChannel()): nothing while the panel shows the
+// inspected channel for want of one.
+std::optional<TrackID> getChosenChannel (const ProjectContext&);
+
+// The clip the clip editor edits, as it moved on its own, not as the selection asked: the clip new notes go into, after a press
+// or a note drawn in another of the clips the piano roll shows (with a Zoom or a Slice click too); notes of other clips
+// selected again; a clip opened by a double-click; the clip it shows moved to another track. Its track is the one chosen last
+// (getShownChannel()), unless a device or a track is selected; with clips selected, it is their track where it is one of
+// them. Where the lower panel's track is another as a result, the selection's listeners are told, as the views that show it
+// follow the selection. Nothing for what isn't a clip on a track.
+void followClipEditor (ProjectContext&, ClipID);
 
 //==============================================================================
 // A volume's value as its fader moves it, a position from 0 to 1, and the level in decibels that it stands for.

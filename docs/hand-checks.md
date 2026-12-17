@@ -728,7 +728,7 @@ The owner's notes after the three looks and a design audit's shortlist ([changel
 | UR27 | Point at a header's left edge and click | The capsule lightens; the click opens the colour menu | |
 | UR28 | Look at the lower panel's tab row while it shows the Devices view; rename the track; select the master | A capsule and the track's name after the tabs, which follows the rename; the master shows “Master” with no capsule; the Devices view has no colour bar | |
 | UR29 | Open the piano roll on a track with no clip | Its corner says “No clip” | |
-| UR30 | Look at the mixer's strips and the inspector's title, selected and not, in each look | A short capsule over each strip's name and one beside the inspector's title, every one clearly visible | |
+| UR30 | Look at the mixer's strips and the inspector's title, selected and not, in each look | A capsule across each strip's top, centred, and one beside the inspector's title, every one clearly visible | |
 | UR31 | Start Phazite with no saved settings (or after deleting its settings file); open Settings, Look; choose Light | It opens in Porcelain, dark; the Look reads “Porcelain”; Light gives Porcelain light | |
 | UR32 | Put a folder in a folder, with tracks in both, in the playlist; show a track's lanes | No row's line crosses a folder's rail; under each folder's last track the line runs under its rail and closes it | |
 | UR33 | Play a song in Porcelain at 100 % and 125 %; watch the level strips on the track headers; let one clip | Their ends are round, the level's top moves smoothly, the clip light shows at the top | |
@@ -743,6 +743,13 @@ The owner's notes after the three looks and a design audit's shortlist ([changel
 | UR42 | In the light modes, give tracks yellow, orange, sky blue and grey, and look at their velocity stems and controller lines | Each reads clearly on the lane, the pale ones in a deeper shade of their colour, the others in their own; the dark modes unchanged | |
 | UR43 | In Porcelain and Slate, open a Vocoder or a Compressor with a sidechain | Its sidechain list looks like the device's other lists; Classic unchanged | |
 | UR44 | Move the lower panel and the inspector into windows of their own; point at a tab and the X | Their washes have a control's plain corners there | |
+| UR45 | In the playlist, click a MIDI clip on track A; in the mixer, click the name of an effect on track B | The Piano roll and Devices tabs both show B, and the tab row names B under either tab | |
+| UR46 | Click an empty spot of A's mixer strip | Both tabs show A, the piano roll A's clip | |
+| UR47 | Click the master's limiter in the mixer; click an empty place in the playlist; click a track | Only the Devices tab, named “Master”; it stays so; the Piano roll tab comes back with the track | |
+| UR48 | Select MIDI clips on two tracks; press a note in the second track's clip and hold, then press Escape; draw a note in the second clip | The tab row's name, the Devices tab and the Key button follow the second track and stay on one track after Escape | |
+| UR49 | Drag a selected clip to another track | The Devices view, the tab row's name and the lit header follow it | |
+| UR50 | Add a track, press Undo, then Redo; delete the clip the piano roll shows | Both tabs name one track after each; after the Redo the new track again; after the delete the piano roll shows what the track still holds | |
+| UR51 | Look at the mixer in each look, dark and light | The colour mark runs across each strip's top, centred; in Porcelain the strips and the master are plates with 10 px corners nested in the card's, in Slate 2 px, Classic as before | |
 
 ## Performance on other machines
 

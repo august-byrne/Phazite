@@ -176,7 +176,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
     // already; and the tabs follow what the selection names.
     playlist.onTrackPicked = [this] { layout.followClick (View::devices, View::playlist); };
     playlist.onClipPicked = [this] { layout.followClick (View::clipEditor, View::playlist); };
-    selectionListener.onChange = [this] { layout.updateTabsShown(); };
+    selectionListener.onChange = [this] { updateTabsShown(); };
     projectContext.getSongSelection().addChangeListener (&selectionListener);
 
     clipEditor.onEditorChanged = [this]
@@ -338,7 +338,7 @@ bool AppShell::viewApplies (View view) const
 
 void AppShell::projectChanged()
 {
-    layout.updateTabsShown(); // another project's selection
+    updateTabsShown(); // another project's selection
     openingLabel.setVisible (! projectContext.hasProject());
     previewer.stop(); // which may be in time with the project that closes
 
@@ -348,10 +348,35 @@ void AppShell::projectChanged()
 
 void AppShell::songChanged (const SongChanges& changes)
 {
-    // A track renamed or recoloured, a clip moved to another track, a device moved to another channel.
-    if (changes.tracks || changes.clips || changes.devices)
+    if (! changes.tracks && ! changes.clips && ! changes.devices)
+        return;
+
+    // The lower panel's track another with the selection as it was (an Undo or a Redo of a track, a device moved to another
+    // channel): the tabs follow it, and the track named after them. Not at each value of a fader dragged, which leaves it as
+    // it was. The track named after the tabs renamed or recoloured, or a clip moved to another track: that track alone.
+    if (getTabsToFollow() != tabsFollowed)
+    {
+        ++tabUpdates.tabs;
+        updateTabsShown();
+    }
+    else if (changes.clips || (changes.tracks && tabsFollowed.first.has_value() && changes.changedTracks.mayInclude (*tabsFollowed.first)))
+    {
+        ++tabUpdates.tags;
+
         for (auto* area : layout.getAreas())
             area->refreshTrackTagSoon();
+    }
+}
+
+std::pair<std::optional<TrackID>, bool> AppShell::getTabsToFollow() const
+{
+    return { getShownChannel (projectContext), clipEditorApplies (projectContext) };
+}
+
+void AppShell::updateTabsShown()
+{
+    tabsFollowed = getTabsToFollow();
+    layout.updateTabsShown();
 }
 
 void AppShell::startSwap (DeviceID device, int pad)

@@ -74,7 +74,7 @@ void PianoRoll::NoteGrid::press (const juce::MouseEvent& e)
     {
         gesture->note = hit->getRef();
         gesture->zone = getZone (*hit, e.position);
-        roll.targetClip = hit->clip;
+        roll.setTargetClip (hit->clip);
     }
 
     // Right-click deletes, as in FL Studio: this note and those the mouse moves on to; a right-click on empty grid that
@@ -237,7 +237,7 @@ void PianoRoll::NoteGrid::addNoteAt (const juce::MouseEvent& e)
         return;
     }
 
-    roll.targetClip = clip;
+    roll.setTargetClip (clip);
     roll.selectNotes (added, false);
     roll.audition (clip, pitches, roll.lastVelocity);
 

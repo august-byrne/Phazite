@@ -9,7 +9,9 @@
 #include "model/base/Song.h"
 #include "model/base/internal/Selection.h"
 
+#include <cstdint>
 #include <functional>
+#include <optional>
 
 namespace phazite
 {
@@ -52,6 +54,38 @@ Transients& getTransientFinder (const ProjectContext&);
 
 // What Cut and Copy keep for Paste (model/arrangement/internal/Clipboard.h), of the open song: empty after another opens.
 Clipboard& getClipboard (ProjectContext&);
+
+// What the open project's lower panel shows its one track by (model/mixer/MixerModel.h: getShownChannel(), which reads it and
+// writes nothing), written only as things happen, never as it is read: the track chosen last, a channel the selection named
+// (rememberNamedChannel(), as what it names goes and as its changes are told) or the track the clip editor moved to on its
+// own (followClipEditor()); and the clip the clip editor edits, which new notes go into (followClipEditor()). Both cleared
+// as another project opens. And a cache of what was read last, by what it was worked out of. View state of the open
+// project, which no file holds and no undo step changes. Message thread.
+struct LowerPanelChoice
+{
+    std::optional<TrackID> kept {}; // a track, or the master (an empty ID); none until one is chosen
+    ClipID target {};
+    int writes = 0; // how many times either was written, which the cache is keyed by
+
+    struct Read
+    {
+        std::uint64_t selectionChanges = 0; // SongSelection::getChangeCount()
+        int songVersion = 0;                // ProjectContext::getSongVersion()
+        int writes = 0;
+        std::optional<TrackID> chosen {};
+    };
+
+    std::optional<Read> lastRead {};
+};
+
+LowerPanelChoice& getLowerPanelChoice (const ProjectContext&);
+
+// What the selection names for the lower panel, kept (model/mixer/MixerModel.cpp): the project's context calls it as what is
+// selected is about to go (Selection::setBeforeItemsGo()), so that a channel the selection named and took back before any view
+// read it is kept, and as each change of the selection is told, a message later, so that one whose clip or device goes from
+// the song after (deleted) is too. Adding to what is selected calls nothing at once: a Select All of thousands of clips works
+// it out once. Nothing while the selection's song isn't the open one (another opening).
+void rememberNamedChannel (const ProjectContext&);
 
 // The open song's versions (model/versions/internal/VersionHistory.h): nullptr while no project is open.
 VersionHistory* getVersionHistory (const ProjectContext&);

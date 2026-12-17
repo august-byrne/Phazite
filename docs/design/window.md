@@ -182,21 +182,46 @@ The centre has two rows of tabbed areas, the **Upper Panel** and the **Lower Pan
   the piano roll for MIDI clips and the audio clip editor for audio clips ([piano-roll.md](piano-roll.md)); and
   **Devices**, the selected track's instrument and effects ([devices.md](devices.md)).
 
-The lower panel's views don't name the track they show: it is lit where the tracks are. A selected track's header and
-mixer strip are lit as selected; while a device or a clip is selected instead, or nothing is, the track whose devices
-show is lit less, in the playlist and the mixer alike (the master's strip for the master's).
+The lower panel's views don't name the track they show: its tab row does, once (below), and it is lit where the tracks
+are. A selected track's header and mixer strip are lit as selected; while a device or a clip is selected instead, or
+nothing is, the track whose devices show is lit less, in the playlist and the mixer alike (the master's strip for the
+master's).
 
 The clip editor follows the selection: MIDI clips selected show in the piano roll, audio clips in the audio clip
 editor, a selected track in the editor for what it holds, and a double-click on a clip shows it there. Automation has
 no tab: it is edited in lanes under its tracks in the playlist
 ([automation-and-modulation.md](automation-and-modulation.md)).
 
+### The lower panel shows one track
+
+The clip editor's track and the Devices view's channel are always the same one, which the tab row names once and the
+tracks light (the owner, 2026-12-17: the piano roll showed one track while the Devices tab showed an effect on another).
+
+- **What is selected chooses it.** A clip selected or double-clicked shows its track in both. A track's header, its
+  strip, or one of its devices selected anywhere (the mixer, the Devices view, the inspector) shows that track in the
+  clip editor as a selected track does, and in the Devices view. A folder, a return or the master shows in the Devices
+  view, and takes the clip editor's tab away. Sends, modulators and macros are not selected: a click on one changes
+  nothing of what the panel shows (the modulators and macros the Devices view shows are its track's already).
+- **Clips of several tracks:** MIDI clips of several tracks selected show together in the piano roll, and the panel
+  shows the track of the one new notes go into: the first, top to bottom, until a note is drawn or pressed in another (a
+  click of the Zoom or Slice tool on one too), which new notes go into from then on, while those clips are selected
+  (Escape after a press, or Select All naming them again, keeps it).
+- **Notes selected, or nothing, keep it,** the tabs with it: after the master's limiter, nothing selected leaves the
+  master's devices and no clip editor's tab. A selected clip or device moved to another track takes the panel with it.
+  The clip the clip editor shows deleted, it shows what the track holds, as for a track selected. The track the panel
+  shows gone (its adding undone), the panel and the clip editor show the track the computer keyboard plays, or else the
+  first that holds clips; redone, it shows again where it is selected still.
+- **As a project opens,** with nothing chosen yet, the panel shows that track too, in the clip editor and the Devices
+  view alike. In a song of folders and returns alone the first of them shows, without the clip editor's tab. In a song
+  without any, the master's devices show, and the clip editor's tab waits, empty, for the first track, which then shows
+  in both.
+
 ### Tabs and clicks follow what is selected
 
 - **A view has a tab only while it applies.** A folder, a return and the master hold no clips, so while one of them is
-  selected, or one of its devices is, the clip editor has no tab and its command (F7) does nothing; the Devices tab
-  shows. Every channel holds devices, so the Devices tab always shows. With clips, notes or nothing selected the clip
-  editor keeps its tab and what it showed.
+  the lower panel's track (it, or one of its devices, is selected, or was last and nothing is now), the clip editor has
+  no tab and its command (F7) does nothing; the Devices tab shows. Every channel holds devices, so the Devices tab
+  always shows.
 - **A tab that comes back shows again** if it was the one that showed, or the one chosen last, in its area: from a
   track's notes to a bus and back, the notes show again.
 - **An area whose only view doesn't apply stays,** with a line that says why, in place of its tabs: the window is not
@@ -436,8 +461,11 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   same shade, deeper in the light, its value part in its colour as a knob's arc; a tick box and a radio are small
   fields in the one border every look gives them; a knob has a solid body with a round cap, inside the lane its arcs
   leave. The settings' modal card is one of its plates raised over the window, its corners the plates', the panels'
-  shadow round it in the light mode and tone alone in the dark, its header on the plate over a hairline. Lamps draw as
-  Classic's, and so do the shapes inside device editors. A wash, a focus ring, a key or a field in a corner of a plate
+  shadow round it in the light mode and tone alone in the dark, its header on the plate over a hairline. A mixer's
+  strip, the master's too, is a plate within the mixer's card, in the raised surface, its corners nested in the
+  card's as Apple nests corners: the card's 12 px less the strip's 2 px from the card's edge, 10 px (Slate's the same
+  rule on its own cut corners, 2 px; Classic's a control's 4 px; the owner, 2026-12-17). Lamps draw as Classic's, and
+  so do the shapes inside device editors. A wash, a focus ring, a key or a field in a corner of a plate
   is concentric with the plate's corner, as Apple's concentric rule has it (the owner, 2026-12-17: a tab's 4-pixel wash a
   few pixels inside the 12-pixel corner "clashes"): its corner is the plate's less its gap from the plate's edges, the
   larger gap where the two differ, so that the curves run parallel: 8 pixels for a view area's tabs, 6 for the activity
@@ -543,6 +571,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   with nothing to show, as a piano roll for a bus, said less than its absence, and Ableton Live's users know a click on
   a track for its devices and one on a clip for its notes. A click never opens a panel, and keys never switch tabs, so
   that neither surprises.
+- The lower panel shows one track (the owner, 2026-12-17): the clip editor's and the Devices view's are always the
+  same, which the tab row names once, so that the panel never edits one track's notes beside another's devices.
 - An editor's settings sit in that row too, not in a column down its left (the owner, 2026-12-04): the column took a
   quarter of the notes' width, or the audio's, in the first window size, and the row had room once the devices had
   one tab.

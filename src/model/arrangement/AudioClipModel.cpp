@@ -10,6 +10,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/MixerModel.h"
+#include "model/notes/internal/Notes.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
@@ -355,34 +356,50 @@ std::optional<ClipType> getClipTypeToEdit (const ProjectContext& context)
     if (type.has_value())
         return type;
 
-    if (const auto tracks = selection.getTracks(); ! tracks.empty())
-        if (isClipTrack (context, tracks.front()))
-            return hasClips (*findSong (context), tracks.front(), ClipValue::Kind::audio) ? ClipType::audio : ClipType::midi;
+    // Notes are the piano roll's (selected again, as Escape puts back what a press in the playlist changed): those still there,
+    // as everything that asks whether notes are selected counts them.
+    if (hasSelectedNotes (getSelection (context)))
+        return ClipType::midi;
+
+    // The lower panel's track (model/mixer/MixerModel.h: getShownChannel()): one the selection names, a track or a device's
+    // channel, or the one the panel kept, or, as a project opens, the one it shows for want of one.
+    if (const auto channel = getShownChannel (context); channel.has_value() && channel->isValid() && canHoldClips (context, *channel))
+        return hasClips (*findSong (context), *channel, ClipValue::Kind::audio) ? ClipType::audio : ClipType::midi;
 
     return {};
 }
 
+bool isClipEditorAskedFor (const ProjectContext& context, ClipType type)
+{
+    auto audio = false; // an audio clip selected, and no MIDI clip so far
+
+    for (const auto clip : context.getSongSelection().getClips())
+    {
+        if (const auto info = getClip (context, clip))
+        {
+            if (info->kind == ClipType::midi)
+                return type == ClipType::midi;
+
+            audio = true;
+        }
+    }
+
+    return type == ClipType::audio ? audio : ! audio && hasSelectedNotes (getSelection (context));
+}
+
 bool clipEditorApplies (const ProjectContext& context)
 {
-    const auto& selection = context.getSongSelection();
+    // Only tracks hold clips: not folders, returns or the master (an empty ID), but the master that shows, unchosen, for want of
+    // any track (a song without tracks), whose clip editor's tab waits, empty, for the first.
+    const auto shown = getShownChannel (context);
 
-    const auto* song = findSong (context);
-
-    if (song == nullptr || ! selection.getClips().empty())
+    if (! shown.has_value())
         return true;
 
-    // Only tracks hold clips: not folders, returns or the master.
-    const auto holdsClips = [song] (TrackID id) { return getTrackKind (*song, id) == TrackValue::Kind::track; };
+    if (! shown->isValid())
+        return ! getChosenChannel (context).has_value();
 
-    if (const auto tracks = selection.getTracks(); ! tracks.empty())
-        return holdsClips (tracks.front());
-
-    // A device's channel: the master's is an empty ID.
-    if (const auto devices = selection.getDevices(); ! devices.empty())
-        if (const auto channel = getDeviceChannel (context, devices.front()))
-            return channel->isValid() && holdsClips (*channel);
-
-    return true;
+    return canHoldClips (context, *shown);
 }
 
 std::optional<ClipID> getAudioClipToEdit (const ProjectContext& context, BeatPosition beat)
@@ -405,8 +422,9 @@ std::optional<ClipID> getAudioClipToEdit (const ProjectContext& context, BeatPos
     if (firstAudio.has_value())
         return firstAudio;
 
-    if (const auto tracks = selection.getTracks(); ! tracks.empty())
-        return getAudioClipNearest (context, tracks.front(), beat);
+    // A track selected, or a device of one: its clip at the beat, or the nearest.
+    if (const auto channel = getSelectedChannel (context); channel.has_value() && channel->isValid())
+        return getAudioClipNearest (context, *channel, beat);
 
     return {};
 }

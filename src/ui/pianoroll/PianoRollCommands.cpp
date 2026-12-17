@@ -314,6 +314,7 @@ void PianoRoll::setDrumMode (bool on)
         setDrumTrack (context, track, on);
 
     drumMode = on && track.isValid();
+    drumTrack = track;
     clipsChanged();
     scrollToNotes();
 }

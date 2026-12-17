@@ -1575,8 +1575,10 @@ void DevicesView::showInstrumentButton()
 
 void DevicesView::followSelection()
 {
-    // The channel of the device selected, else the selected track's (or live MIDI's); none without a project.
-    setChannel (getShownChannel (context));
+    // The lower panel's track, the clip editor's too: a selected device's channel, the track of the clip the clip editor edits,
+    // a selected track, or the one the panel kept; none without a project.
+    followed = getShownChannel (context);
+    setChannel (followed);
 }
 
 void DevicesView::setChannel (std::optional<TrackID> newChannel)
@@ -1836,6 +1838,7 @@ void DevicesView::projectChanged()
 {
     shownDevices.clear(); // another project's devices can have the same IDs
     channel.reset();
+    followed.reset();
     bodyView.setViewedComponent (nullptr, false);
     body = nullptr;
     bodyDevice = {};
@@ -1859,6 +1862,12 @@ void DevicesView::songChanged (const SongChanges& changes)
 
         describeChannel();
     }
+
+    // The lower panel's track may be another now with the selection as it was: a selected clip or device moved to another
+    // track, the clip editor's clip moved, the track chosen gone. (A device shown by showDevice() stays until it is.)
+    if (changes.tracks || changes.clips || changes.devices)
+        if (getShownChannel (context) != followed)
+            followSelection();
 
     if (changes.devices || changes.clips || changes.modulation)
     {

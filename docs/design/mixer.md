@@ -39,6 +39,9 @@ plug-in's own window opens too.
 - A folder is a strip of its own, with its tracks after it.
 - The returns come last, together, set apart by a gap, with a slim column after them whose "+" adds a return.
 - The master is on the right.
+- Each strip, the master's too, is a plate within the mixer's card, its corners nested in the card's: the card's corner
+  less the strip's gap from the card's edge, never less than a control's (10 px in Porcelain, 2 px in Slate, cut as its
+  shapes are, and Classic's 4 px; [window.md](window.md)).
 - The mixer has no toolbar or row of its own.
 - The strips scroll sideways. Only the channels in view have strips, and one more at either end, which the Tab key
   goes on to and scrolls into view, as a list shows a window of its rows: a song of hundreds of tracks costs the
@@ -50,12 +53,13 @@ plug-in's own window opens too.
 
 A strip reads as the sound goes.
 
-1. **The name,** with the track's colour over it as its mark, a short capsule across, centred (the same mark the
-   playlist's header has down its left; the selected strip's accent wash and the routing outlines say what is selected
-   and what is routed to it), and under it what feeds the channel: "Return, from Lead, Pad", or, for a track others play into,
-   "Track, from Lead, Pad". At the name's right, the track's switch for mute and solo, and its arm switch while it
-   records audio. A folder has its **Bus** switch here, lit while it is a bus, and no line under its name: the switch
-   says what it is, and its tooltip what that does.
+1. **The name,** with the track's colour over it as its mark, a capsule across the strip's top, as wide as what the
+   strip holds and centred on it (the same mark the playlist's header has down its left; the owner, 2026-12-17: a short
+   one over the name, which the switches pushed left, looked small and off centre; the selected strip's accent wash and
+   the routing outlines say what is selected and what is routed to it), and under it what feeds the channel: "Return,
+   from Lead, Pad", or, for a track others play into, "Track, from Lead, Pad". At the name's right, the track's switch
+   for mute and solo, and its arm switch while it records audio. A folder has its **Bus** switch here, lit while it is a
+   bus, and no line under its name: the switch says what it is, and its tooltip what that does.
 2. **The instrument** (tracks only): the device that turns the track's notes into sound, in a slot of its own above
    the effects. A track with notes and no instrument asks for one ("Choose instrument", tinted). Its menu lists
    instruments only. It has no on/off switch: the track's switch mutes it, and Freeze takes its CPU away while keeping

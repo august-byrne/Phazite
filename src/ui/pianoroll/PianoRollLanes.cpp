@@ -258,7 +258,7 @@ void PianoRoll::Keys::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
     {
         // Drum mode: hide this drum's row, or show them all again.
-        if (const auto track = roll.getTrack(); track.isValid() && roll.drumMode)
+        if (const auto track = roll.drumTrack; track.isValid() && roll.drumMode)
         {
             juce::PopupMenu menu;
             const juce::Component::SafePointer<Keys> safeThis (this);
@@ -341,7 +341,7 @@ void PianoRoll::Keys::mouseUp (const juce::MouseEvent&)
 {
     roll.stopAudition();
 
-    if (const auto track = roll.getTrack(); track.isValid() && roll.drumMode && draggedRow >= 0)
+    if (const auto track = roll.drumTrack; track.isValid() && roll.drumMode && draggedRow >= 0)
     {
         const auto note = roll.drumRows[(size_t) draggedRow].note;
 
