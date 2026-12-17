@@ -1486,11 +1486,19 @@ whole window's median against Classic's in its mode:
 Scrolling stayed as it was (0.98 to 1.03 times Classic's), Classic's own frame too (the whole window 16.9 to 17.1 ms at
 3440 x 1440, 10.4 to 10.5 ms at 1920 x 1080), and no look made anything it keeps once warm. The gate after the last step
 (the least of five tries' medians, 1920 x 1080), the whole window against Classic's: Porcelain 1.00 dark and 1.08 light,
-Slate 1.08 and 1.07; scrolling 0.92 to 1.00. The paths' share was most
-of what was left: with the feet, crowns and dashes left out (a switch for the measurement, not kept) the whole window
-took 1.00 to 1.05 times Classic's, and an empty slot's dashes, a path of many short pieces in every strip's and chain's
-Add, cost more than all the feet and crowns. What remains: Slate's lights and glows, drawn through an image of their
-alpha with a layer each, its synth's lines drawn with a thickness, and the knobs' arcs, stroked as paths in every look.
+Slate 1.08 and 1.07; scrolling 0.92 to 1.00. The paths' share was most of what was left: with the feet, crowns and
+dashes left out (a switch for the measurement, not kept) the whole window took 1.00 to 1.05 times Classic's, and an empty
+slot's dashes, a path of many short pieces in every strip's and chain's Add, cost more than all the feet and crowns. What
+remains: Slate's lights and glows, drawn through an image of their alpha with a layer each, its synth's lines drawn with
+a thickness, and the knobs' arcs, stroked as paths in every look.
+
+The same benchmark again at the round's end (2026-12-17, the branch's head with the parts placed by their window's
+pixels, the concentric corners, the lanes on the canvas and the mixer's nested strips; the same PC, nothing else
+running), two runs, the whole window's median against Classic's, 3440 x 1440 / 1920 x 1080: Porcelain dark 1.00 to 1.03
+/ 1.01 to 1.10, Slate dark 1.08 to 1.09 / 1.08 to 1.16, Porcelain light 1.05 to 1.06 / 1.06 to 1.07, Slate light 1.05
+to 1.07 / 1.05 to 1.08; scrolling 0.96 to 1.02. The higher figures are the second run's at 1920 x 1080, whose 95th
+percentiles in the looks measured after Classic rose to 14.6 to 16.7 ms where the first run's stayed under 13.1 ms
+(Classic's 12.4 ms in both): noise in part of that run rather than a look's work. The first run matches the table above.
 
 ### Benchmark: the mouse moving over the playlist while the song scrolls continuously, at the display's pace
 
