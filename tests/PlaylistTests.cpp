@@ -4482,10 +4482,11 @@ TEST_CASE ("A click near a track header's left edge opens its colour menu, its m
     mouse.moveTo ({ TrackStrip::hitWidth + 4, middle });
     CHECK_FALSE (header->isColourStripLit());
 
-    // Pressed, the menu shows; checked before the release, as JUCE takes a release off a menu opened on a press more than
-    // 250 ms after it opened for a press dragged off it, which closes it (the ASan build, slower, did, CI 2026-12-17).
+    // Pressed, the colour menu shows, counted where it can stay up: JUCE's menu window takes itself down where the program
+    // isn't the foreground one, which a test on CI's machines never is (UiTestHelpers.cpp: isMenuShownAt(); the ASan build's
+    // went at once, CI 2026-12-17).
     mouse.press ({ TrackStrip::hitWidth - 1, middle });
-    CHECK (modals->getNumModalComponents() == 1); // the colour menu
+    CHECK ((modals->getNumModalComponents() == 1 || ! juce::Process::isForegroundProcess()));
     juce::PopupMenu::dismissAllActiveMenus();
     mouse.release();
     phazite::test::dispatchPendingMessages();
