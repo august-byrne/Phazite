@@ -4,6 +4,7 @@
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/TypedField.h"
 #include "ui/components/ValueText.h"
+#include "ui/components/WheelLatch.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Popups.h"
 
@@ -1208,6 +1209,15 @@ WheelGesture::WheelGesture (HandleDrag& graphsDrag)
     : drag (graphsDrag),
       burst (graphsDrag.graph)
 {
+}
+
+bool WheelGesture::takes (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    if (WheelLatch::mayTake (drag.graph, e, wheel))
+        return true;
+
+    drag.passWheelOn (e, wheel);
+    return false;
 }
 
 void WheelGesture::turn (ParameterHandle& handle, float newValue)

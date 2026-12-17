@@ -135,6 +135,9 @@ public:
     // Anywhere on it, the wheel opens or closes the fan, in finer steps with Shift.
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& details) override
     {
+        if (! wheel.takes (e, details))
+            return;
+
         const auto fine = graph::getFineFactor (e.mods);
 
         if (const auto step = details.deltaY > 0.0f   ? 0.05f * fine

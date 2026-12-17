@@ -5,18 +5,6 @@
 
 namespace phazite::ui
 {
-// A press anywhere in the app ends the burst open: the desktop's listeners hear every press, after what was pressed.
-struct WheelBurst::Presses final : public juce::MouseListener
-{
-    void mouseDown (const juce::MouseEvent&) override { WheelBurst::endAll(); }
-
-    static Presses& get()
-    {
-        static Presses presses;
-        return presses;
-    }
-};
-
 WheelBurst::WheelBurst (juce::Component& turnedComponent)
     : turned (turnedComponent)
 {
@@ -31,7 +19,10 @@ void WheelBurst::turn (const std::function<void()>& onBegin, std::function<void(
 {
     if (! isOpen())
     {
-        endAll(); // a turn on another control is a step of its own
+        // A turn on another control is a step of its own; the turn of the wheel it is part of goes on (WheelLatch).
+        if (open != nullptr)
+            open->end();
+
         open = this;
         ending = std::move (onEnd);
         listen (true);
@@ -59,6 +50,8 @@ void WheelBurst::end()
 
 void WheelBurst::endAll()
 {
+    WheelLatch::end();
+
     if (open != nullptr)
         open->end();
 }
@@ -67,13 +60,11 @@ void WheelBurst::listen (bool shouldListen)
 {
     if (shouldListen)
     {
-        juce::Desktop::getInstance().addGlobalMouseListener (&Presses::get());
         turned.addComponentListener (this);
         turned.addMouseListener (this, true);
     }
     else
     {
-        juce::Desktop::getInstance().removeGlobalMouseListener (&Presses::get());
         turned.removeComponentListener (this);
         turned.removeMouseListener (this);
     }

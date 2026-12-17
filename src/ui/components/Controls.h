@@ -125,7 +125,7 @@ private:
 
     std::unique_ptr<ScopedDragNotification> wheelDrag; // while a burst of the wheel is open
     WheelBurst wheelBurst { *this };                   // after what it ends
-    juce::Time lastWheelTime;                          // JUCE may send one notch twice, with the same time
+    int lastWheelNotch = -1;                           // JUCE may send one notch twice (Desktop::getMouseWheelMoveCounter())
 
     bool fineNow = false;                                // Shift is held in the drag: no drag step (setDragStep())
     std::optional<juce::MouseInputSource> hiddenPointer; // the mouse whose pointer the drag hid, until it is given back

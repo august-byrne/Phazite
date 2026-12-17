@@ -1160,6 +1160,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/ViewTitle.h
     src/ui/components/WheelBurst.cpp
     src/ui/components/WheelBurst.h
+    src/ui/components/WheelLatch.cpp
+    src/ui/components/WheelLatch.h
     src/ui/components/WindowServices.cpp
     src/ui/components/WindowServices.h
     src/ui/devices/AgeEditor.cpp

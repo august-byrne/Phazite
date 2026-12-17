@@ -261,20 +261,10 @@ void PianoRoll::NoteGrid::paint (juce::Graphics& g)
         paintChordTones (g, area);
 
     // Where the clips are: a line in the clip's color at each end, and a tint between.
-    const auto& timeline = roll.getView();
     const auto& clipsShown = roll.shownSong.clips;
 
     for (const auto& clip : clipsShown)
-    {
-        const auto left = timeline.beatToColumn (clip.range.getStart());
-        const auto right = timeline.beatToColumn (clip.range.getEnd());
-        const auto hue = getTrackHue (clip.colour, *this);
-        g.setColour (hue.withAlpha (0.06f));
-        g.fillRect (left, area.getY(), right - left, area.getHeight());
-        g.setColour (hue.withAlpha (0.6f));
-        g.fillRect (left, area.getY(), 1, area.getHeight());
-        g.fillRect (right - 1, area.getY(), 1, area.getHeight());
-    }
+        paintClipPlace (g, *this, roll.getView(), clip.range, clip.colour, area);
 
     paintGridLines (g, roll, area);
 
@@ -319,6 +309,24 @@ void PianoRoll::NoteGrid::paint (juce::Graphics& g)
     }
 }
 
+juce::Colour getRowGround (const Palette& p, bool inKey)
+{
+    return inKey ? p.surface : p.background;
+}
+
+void paintClipPlace (juce::Graphics& g, const juce::Component& on, const TimelineView& timeline, BeatRange range, TrackColourKey colour,
+                     juce::Rectangle<int> area)
+{
+    const auto left = timeline.beatToColumn (range.getStart());
+    const auto right = timeline.beatToColumn (range.getEnd());
+    const auto hue = getTrackHue (colour, on);
+    g.setColour (hue.withAlpha (ControlLaneTint::clipWash));
+    g.fillRect (left, area.getY(), right - left, area.getHeight());
+    g.setColour (hue.withAlpha (ControlLaneTint::clipEdge));
+    g.fillRect (left, area.getY(), 1, area.getHeight());
+    g.fillRect (right - 1, area.getY(), 1, area.getHeight());
+}
+
 void PianoRoll::NoteGrid::paintRows (juce::Graphics& g, juce::Rectangle<int> area)
 {
     // Rows outside the track's key are darker; without a key, those of the black keys, as on a piano. In drum mode
@@ -335,7 +343,7 @@ void PianoRoll::NoteGrid::paintRows (juce::Graphics& g, juce::Rectangle<int> are
         juce::Rectangle<int> rowArea (area.getX(), roll.getRowTop (row), area.getWidth(), height);
         const auto inKey = roll.drumMode ? row % 2 == 0 : isInKey (pitch, key);
 
-        g.setColour (inKey ? p.surface : p.background);
+        g.setColour (getRowGround (p, inKey));
         g.fillRect (rowArea);
 
         // A line under each row, stronger under each C.

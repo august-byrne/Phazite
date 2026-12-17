@@ -4,14 +4,18 @@
 // draw, two clips shown, and the lane each clip opens on.
 #include "EditorScreens.h"
 #include "TestHelpers.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/Visits.h"
 #include "model/commands/internal/Undo.h"
+#include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -826,4 +830,111 @@ TEST_CASE ("The lane's chooser names the lanes its clips hold as they are when a
     phazite::test::dispatchPendingMessages();
 
     CHECK (chooserTooltip().contains ("Mod Wheel (CC 1)"));
+}
+
+TEST_CASE ("The lane under the notes, the velocities' or a controller's, paints on the note grid's ground in every theme, apart from the "
+           "panel round the editor, with each clip's wash where the clip is, as the note grid draws it")
+{
+    // 2026-12-16: the velocity lane filled the panel's colour (in Porcelain's light mode the white of the panel round the
+    // editor), with no clips and no grid lines, and read as empty panel rather than as the time line above it.
+    const auto paint = [] (juce::Component& component)
+    {
+        juce::Image image (juce::Image::ARGB, component.getWidth(), component.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        component.paintEntireComponent (g, false);
+        return image;
+    };
+
+    for (const auto theme : phazite::ui::everyTheme)
+    {
+        for (const auto controller : { false, true })
+        {
+            CAPTURE (static_cast<int> (theme));
+            CAPTURE (controller);
+            PianoRollScreen screen;
+            phazite::ui::LookAndFeel lookAndFeel;
+            lookAndFeel.setTheme (theme);
+            screen.pianoRoll.setLookAndFeel (&lookAndFeel);
+            const juce::ScopeGuard noLook { [&screen] { screen.pianoRoll.setLookAndFeel (nullptr); } };
+
+            if (controller)
+                screen.pianoRoll.showLane (pedal);
+
+            // The clip, 8 beats long, the left half of what shows.
+            screen.pianoRoll.zoomTo ({ beatAt (0.0), beatAt (16.0) });
+            phazite::test::dispatchPendingMessages();
+            auto* lane = controller ? phazite::test::findComponentWithTitle (screen.pianoRoll, "Controller lane") : screen.velocity;
+            REQUIRE (lane != nullptr);
+            REQUIRE (lane->isShowing());
+
+            const auto& p = lookAndFeel.getPalette();
+            const auto grid = paint (*screen.notes);
+            const auto shown = paint (*lane);
+            const auto inClip = screen.xOf (1.5), outside = screen.xOf (12.5); // between the grid's lines
+            const auto laneX = [lane, &screen] (int x) { return lane->getLocalPoint (screen.notes, juce::Point<int> (x, 0)).x; };
+            const auto y = lane->getHeight() / 8; // above the guide lines
+
+            // Past the clip, the ground of the grid's rows in the key; apart from the panel's, but in high contrast, whose
+            // rows are all black, parted by their lines.
+            CHECK (shown.getPixelAt (laneX (outside), y) == p.surface);
+
+            if (theme != phazite::ui::ThemeName::highContrast)
+                CHECK (shown.getPixelAt (laneX (outside), y) != p.background);
+
+            // In the clip, its wash, as the grid shows it on a row in the key.
+            std::optional<int> row;
+
+            for (int gridY = 0; gridY < grid.getHeight() && ! row.has_value(); ++gridY)
+                if (grid.getPixelAt (outside, gridY) == p.surface)
+                    row = gridY;
+
+            REQUIRE (row.has_value());
+            CHECK (shown.getPixelAt (laneX (inClip), y) == grid.getPixelAt (inClip, *row));
+            CHECK (shown.getPixelAt (laneX (inClip), y) != p.surface);
+
+            // And the second bar's line, as the grid has it.
+            const auto bar = screen.pianoRoll.getView().beatToColumn (beatAt (4.0));
+            CHECK (shown.getPixelAt (laneX (bar), y) == grid.getPixelAt (bar, *row));
+            CHECK (shown.getPixelAt (laneX (bar), y) != shown.getPixelAt (laneX (inClip), y));
+
+            // The clip made longer, its wash goes as far, as the grid's does; and back where it was after Undo.
+            const auto grown = screen.xOf (10.5);
+            const auto washedAt = [&] (int x)
+            {
+                const auto laneNow = paint (*lane);
+                const auto gridNow = paint (*screen.notes);
+                CHECK (laneNow.getPixelAt (laneX (x), y) == gridNow.getPixelAt (x, *row));
+                return laneNow.getPixelAt (laneX (x), y) != p.surface;
+            };
+
+            CHECK_FALSE (washedAt (grown));
+            phazite::trimClipEnd (screen.context, screen.clip, beatAt (12.0));
+            phazite::test::dispatchPendingMessages();
+            CHECK (washedAt (grown));
+            phazite::undo (screen.getSong());
+            phazite::test::dispatchPendingMessages();
+            CHECK_FALSE (washedAt (grown));
+        }
+    }
+}
+
+TEST_CASE ("The lane under the notes repaints as the grid's step changes, as the note grid does: it draws the grid's lines too")
+{
+    for (const auto controller : { false, true })
+    {
+        CAPTURE (controller);
+        PianoRollScreen screen;
+
+        if (controller)
+            screen.pianoRoll.showLane (pedal);
+
+        phazite::test::dispatchPendingMessages();
+        auto* lane = controller ? phazite::test::findComponentWithTitle (screen.pianoRoll, "Controller lane") : screen.velocity;
+        REQUIRE (lane != nullptr);
+        screen.window.takeRepaintedArea();
+        auto finer = phazite::test::getBeatGrid();
+        finer.makeFiner(); // a half beat
+        screen.pianoRoll.setGrid (finer);
+        CHECK (screen.window.takeRepaintedArea().intersects (screen.window.getLocalArea (lane, lane->getLocalBounds())));
+    }
 }

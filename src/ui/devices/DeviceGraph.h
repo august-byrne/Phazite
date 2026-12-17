@@ -441,6 +441,9 @@ class WheelGesture
 public:
     explicit WheelGesture (HandleDrag& graphsDrag);
 
+    // Whether a notch over a handle the wheel turns is the graph's to turn (WheelLatch: a turn of the wheel begun on it, not
+    // one scrolling the view it slid under); where it isn't, it has gone on to what is around the graph.
+    bool takes (const juce::MouseEvent&, const juce::MouseWheelDetails&);
     void turn (ParameterHandle&, float newValue);
     void end() { burst.end(); }
 

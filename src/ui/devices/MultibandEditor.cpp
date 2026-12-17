@@ -6,6 +6,7 @@
 #include "devices/core/Values.h"
 #include "devices/dynamics/Multiband.h"
 #include "text/Text.h"
+#include "ui/components/Controls.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/TrackHue.h"
@@ -126,7 +127,8 @@ public:
     std::array<bool, numTraces> traces { true, false, true, true, true, false, true };
     bool paused = false;
     double pausedAt = -1.0, pausedFor = 0.0; // when the pause under way began (none: under 0), and how long it has been paused in all
-    float speed = 0.5f;                      // from 0 (slowest) to 1
+    static constexpr float defaultSpeed = 0.5f;
+    float speed = defaultSpeed; // from 0 (slowest) to 1
 
     // A column: each band's level in, out, heard and gain, then what came into the device, in decibels, each the most since the
     // column before (the meters' most since they were last read).
@@ -421,11 +423,8 @@ public:
         { editor.getTracesMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&tracesButton)); };
         addAndMakeVisible (tracesButton);
 
-        speed.setSliderStyle (juce::Slider::LinearHorizontal);
-        speed.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         speed.setRange (0.0, 1.0);
         speed.setValue (editor.analysis->speed, juce::dontSendNotification);
-        speed.setTitle (words::multibandEditor::titles::speed);
         speed.setTooltip (words::multibandEditor::tooltips::howFastMonitorScrolls);
         speed.onValueChange = [this] { editor.analysis->speed = (float) speed.getValue(); };
         addAndMakeVisible (speed);
@@ -460,7 +459,9 @@ private:
 
     MultibandEditor& editor;
     juce::TextButton tracesButton { words::multibandEditor::texts::traces };
-    juce::Slider speed;
+    // A base control, as every slider is: the wheel turns it only in a turn of the wheel begun on it (WheelLatch), never as
+    // the view it is in scrolls it under the pointer, and a double-click puts the speed back.
+    ValueSlider speed { juce::Slider::LinearHorizontal, words::multibandEditor::titles::speed, Analysis::defaultSpeed };
     juce::Label speedName { {}, words::multibandEditor::texts::speed };
 };
 

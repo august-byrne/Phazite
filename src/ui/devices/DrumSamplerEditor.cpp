@@ -6,6 +6,7 @@
 #include "model/base/RealPath.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/notes/NoteValues.h"
+#include "ui/components/WheelLatch.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
@@ -513,8 +514,16 @@ public:
         }
     }
 
-    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel) override
+    // The wheel shows the rows above or below, in a turn begun on the pads (WheelLatch); a turn that scrolls the view they
+    // slid under goes on past them.
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
+        if (! WheelLatch::mayTake (*this, e, wheel))
+        {
+            juce::Component::mouseWheelMove (e, wheel); // NOLINT(bugprone-parent-virtual-call)
+            return;
+        }
+
         notches += (wheel.isReversed ? -wheel.deltaY : wheel.deltaY) / wheelNotch;
         const auto steps = (int) notches;
         notches -= steps;
@@ -529,6 +538,7 @@ private:
     std::array<std::unique_ptr<Pad>, shownPads> pads;
     std::array<ParameterHandle, shownPads> chokes, mutes, solos;
     double notches = 0.0; // a trackpad's movements, added up until they make a row
+    WheelLatch::Hearing hearing;
 };
 
 //==============================================================================

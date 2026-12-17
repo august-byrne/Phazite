@@ -333,6 +333,25 @@ TEST_CASE ("Every one of Phazite's devices has an editor of its own, given the p
     }
 }
 
+TEST_CASE ("Every slider of every one of Phazite's devices' editors is a base control, which the wheel turns only in a turn begun on it")
+{
+    // 2026-12-16: the Multiband's monitor speed was JUCE's own slider, which took every notch of the wheel: scrolling the Devices
+    // view past it changed it and stopped the scroll (ui/components/WheelLatch.h).
+    for (const auto* info : phazite::getOwnDevices())
+    {
+        CAPTURE (std::string (info->name));
+        SongWithDevice song (std::string (info->typeID).c_str());
+        const auto editor = phazite::ui::createDeviceEditor (song.context, song.id);
+        REQUIRE (editor != nullptr);
+
+        for (auto* slider : phazite::test::findAll<juce::Slider> (*editor))
+        {
+            CAPTURE (slider->getTitle());
+            CHECK (dynamic_cast<phazite::ui::ValueSlider*> (slider) != nullptr);
+        }
+    }
+}
+
 TEST_CASE ("Every knob of the Synth's editor is marked as able to show its own modulation, as the editor is made, and no knob of the "
            "Compressor's is")
 {

@@ -414,6 +414,9 @@ public:
             return;
         }
 
+        if (! qWheel.takes (e, wheel))
+            return;
+
         const auto& info = getInfo (indexOf (band, Eq::q));
         auto& q = qs[(size_t) band];
         const auto octaves = 2.0f * wheel.deltaY * graph::getFineFactor (e.mods);

@@ -2,6 +2,7 @@
 // The piano roll's keys, velocity lane and transform bar.
 #include "DrumRows.h"
 #include "PianoRollParts.h"
+#include "ui/components/WheelLatch.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/TrackHue.h"
@@ -379,8 +380,21 @@ int PianoRoll::VelocityLane::velocityAt (float y) const
 
 void PianoRoll::VelocityLane::paint (juce::Graphics& g)
 {
+    // On the note grid's ground, with its clips' places and its grid's lines, as part of its time line rather than the panel
+    // round it: what the piano roll keeps of the song (PianoRoll::ShownSong).
     const auto& p = getPalette (*this);
-    g.fillAll (p.background);
+    g.fillAll (getRowGround (p, true));
+    const auto& timeline = roll.getView();
+
+    if (roll.hasProject())
+    {
+        const auto area = g.getClipBounds();
+
+        for (const auto& clip : roll.shownSong.clips)
+            paintClipPlace (g, *this, timeline, clip.range, clip.colour, area);
+
+        paintGridLines (g, roll, area);
+    }
 
     // Lines at a quarter, half and three quarters of the full velocity.
     g.setColour (p.border.withMultipliedAlpha (0.5f));
@@ -388,7 +402,6 @@ void PianoRoll::VelocityLane::paint (juce::Graphics& g)
     for (const auto fraction : { 0.25f, 0.5f, 0.75f })
         g.fillRect (0.0f, 2.0f + ((float) getHeight() - 4.0f) * (1.0f - fraction), (float) getWidth(), 1.0f);
 
-    const auto& timeline = roll.getView();
     const auto usable = (float) getHeight() - 4.0f;
     const auto& [notes, colours, selected] = roll.getDrawnNotes();
     const auto hues = getTrackHues (*this); // once a paint, not once a note
@@ -517,6 +530,14 @@ void PianoRoll::VelocityLane::mouseWheelMove (const juce::MouseEvent& e, const j
     {
         endBurst();
         juce::Component::mouseWheelMove (e, details); // the piano roll's
+        return;
+    }
+
+    // A turn of the wheel begun elsewhere, scrolling the piano roll, goes on past the stems that slid under the pointer.
+    if (! WheelLatch::mayTake (*this, e, details))
+    {
+        endBurst();
+        juce::Component::mouseWheelMove (e, details); // NOLINT(bugprone-parent-virtual-call)
         return;
     }
 

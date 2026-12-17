@@ -83,7 +83,7 @@ shows a stem for each note.
 | Drag from a selected note's stem | Changes every selected note's velocity by as much, keeping their differences |
 | Drag elsewhere | Sets the velocities under the pointer |
 | Right-drag | Draws a straight ramp |
-| Wheel over a note's stem | Raises or lowers the velocities there, a burst of turns one undo step; elsewhere it scrolls |
+| Wheel over a note's stem | Raises or lowers the velocities there, a burst of turns one undo step; elsewhere it scrolls, and a scroll you began goes on past the stems |
 | Drag the line over the lane | Makes the lane taller or shorter |
 | The chevron at its top left | Folds the lane to a thin row, or opens it |
 

@@ -673,7 +673,7 @@
         "ball": { "$type": "dimension", "$value": { "value": 6.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "ControlLaneTint": {
-        "$description": "The piano roll's controller lane (ui/pianoroll/PianoRollParts.h: ControlLaneView): what is under its stepped line, in the clip's colour, the clips' wash behind it and their edges (alphas, as the note grid shows them); its line's thickness, the dot at each value's start and how far apart values must be to have one, and a program change's line (pixels); the wash over what the Delete tool passed (alpha); and the mark on its chooser while the clips hold values it doesn't show (pixels).",
+        "$description": "The piano roll's controller lane (ui/pianoroll/PianoRollParts.h: ControlLaneView): what is under its stepped line, in the clip's colour (an alpha); the clips' wash and their edges (alphas), which the note grid and the velocity lane show the clips with too (ui/pianoroll/PianoRollParts.h: paintClipPlace()); its line's thickness, the dot at each value's start and how far apart values must be to have one, and a program change's line (pixels); the wash over what the Delete tool passed (alpha); and the mark on its chooser while the clips hold values it doesn't show (pixels).",
         "fill": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } } },
         "clipWash": { "$type": "number", "$value": 0.06, "$extensions": { "phazite": { "cpp": "float" } } },
         "clipEdge": { "$type": "number", "$value": 0.6, "$extensions": { "phazite": { "cpp": "float" } } },

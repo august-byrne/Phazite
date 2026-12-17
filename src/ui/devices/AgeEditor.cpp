@@ -320,7 +320,7 @@ public:
             return;
         }
 
-        if (juce::approximatelyEqual (details.deltaY, 0.0f))
+        if (! wheelGesture.takes (e, details) || juce::approximatelyEqual (details.deltaY, 0.0f))
             return;
 
         const auto range = rate.getRange();

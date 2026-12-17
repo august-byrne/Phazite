@@ -19,6 +19,7 @@
 #include "ui/components/ScrollBarFade.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/components/ValueText.h"
+#include "ui/components/WheelLatch.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -1258,6 +1259,119 @@ TEST_CASE ("A burst of the wheel on a knob or a fader is one undo step, which a 
 
     phazite::ui::WheelBurst::endAll();
     phazite::setSong (context, nullptr);
+}
+
+TEST_CASE ("A turn of the wheel stays with what its first notch moved: a knob or a number field that a list scrolls under a still "
+           "pointer changes nothing, and the list goes on scrolling")
+{
+    // A list the wheel scrolls up and down, with a knob in it and a number field at its foot, below what shows.
+    juce::Component content;
+    phazite::ui::Knob knob { "Pan", 0.0 };
+    knob.setRange (-1.0, 1.0);
+    knob.setValue (0.0); // in the middle, free to turn either way
+    phazite::ui::showAsPan (knob);
+    phazite::ui::NumberField field { "Tempo", 20.0, 300.0, 1.0, 120.0 };
+    content.addAndMakeVisible (knob);
+    content.addAndMakeVisible (field);
+    knob.setBounds (40, 200, 120, 160);
+    field.setBounds (40, 560, 120, 140);
+    content.setSize (200, 700);
+    juce::Viewport view;
+    view.setViewedComponent (&content, false);
+    phazite::test::TestWindow window (view, 200, 100);
+    phazite::test::Mouse mouse (view);
+    const juce::Point<int> pointer (100, 50);
+    const auto down = -(float) phazite::ui::wheelNotch;
+
+    // A notch, and what the app does before the next: JUCE's moves as the list slides under the pointer.
+    const auto turn = [&mouse] (juce::Point<int> at, float delta)
+    {
+        mouse.wheel (at, delta);
+        phazite::test::dispatchPendingMessages();
+    };
+    const auto isOver = [&view, &pointer] (const juce::Component& control)
+    {
+        auto* under = view.getComponentAt (pointer);
+        return under == &control || control.isParentOf (under);
+    };
+
+    field.grabKeyboardFocus(); // as a number field the wheel steps while it has the keys
+    phazite::ui::WheelBurst::endAll();
+
+    SUBCASE ("A turn begun on the list passes over the knob and the field, and past the list's end")
+    {
+        auto overKnob = 0, overField = 0;
+
+        for (int notch = 0; notch < 16; ++notch)
+        {
+            const auto before = view.getViewPositionY();
+            overKnob += isOver (knob) ? 1 : 0;
+            overField += isOver (field) ? 1 : 0;
+            turn (pointer, down);
+            CHECK ((view.getViewPositionY() > before || before == content.getHeight() - view.getViewHeight()));
+        }
+
+        CHECK (overKnob >= 2);
+        CHECK (overField >= 2);
+        CHECK (knob.getValue() == 0.0);
+        CHECK (field.getValue() == 120.0);
+
+        // Rested, the next turn is the field's, under the pointer now: it steps, and the list stays.
+        phazite::ui::WheelBurst::endAll();
+        turn (pointer, down);
+        CHECK (field.getValue() == 119.0);
+    }
+
+    SUBCASE ("A nudge of the mouse keeps the turn; a move after a tenth of a second ends it, and the next notch turns the knob")
+    {
+        while (! isOver (knob))
+            turn (pointer, down);
+
+        const auto nudged = pointer + juce::Point<int> (1, 0);
+        mouse.moveTo (nudged);
+        const auto before = view.getViewPositionY();
+        turn (nudged, down);
+        CHECK (view.getViewPositionY() > before);
+        CHECK (knob.getValue() == 0.0);
+        REQUIRE (isOver (knob));
+
+        mouse.setEventInterval (phazite::ui::WheelLatch::nudgeMilliseconds + 20);
+        mouse.moveTo (pointer);
+        mouse.setEventInterval (20);
+        const auto still = view.getViewPositionY();
+        turn (pointer, down);
+        CHECK (knob.getValue() < 0.0);
+        CHECK (view.getViewPositionY() == still);
+    }
+
+    SUBCASE ("A turn begun on the knob keeps turning it, past its end, and never scrolls the list")
+    {
+        view.setViewPosition (0, 200);
+        REQUIRE (isOver (knob));
+        auto last = knob.getValue();
+
+        for (int notch = 0; notch < 40; ++notch)
+        {
+            turn (pointer, -down);
+            CHECK ((knob.getValue() > last || juce::exactlyEqual (knob.getValue(), knob.getMaximum())));
+            last = knob.getValue();
+            CHECK (view.getViewPositionY() == 200);
+        }
+
+        CHECK (knob.getValue() == knob.getMaximum());
+    }
+
+    SUBCASE ("A trackpad's momentum over the knob, with no turn open, scrolls the list")
+    {
+        view.setViewPosition (0, 200);
+        REQUIRE (isOver (knob));
+        mouse.scroll (pointer, 0.0f, down, {}, true);
+        phazite::test::dispatchPendingMessages();
+        CHECK (knob.getValue() == 0.0);
+        CHECK (view.getViewPositionY() > 200);
+    }
+
+    phazite::ui::WheelBurst::endAll();
 }
 
 TEST_CASE ("A knob's lanes, from its middle out, never overlap at the sizes knobs are drawn at, the ring's dot reaching its bounds")

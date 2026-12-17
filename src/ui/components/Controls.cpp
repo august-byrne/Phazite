@@ -4,6 +4,7 @@
 #include "ParameterText.h"
 #include "TypedField.h"
 #include "ValueText.h"
+#include "WheelLatch.h"
 #include "devices/core/Clock.h"
 #include "devices/core/Values.h"
 #include "model/automation/AutomationModel.h"
@@ -438,14 +439,24 @@ void ValueSlider::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
         return;
     }
 
-    // JUCE sometimes sends one notch twice; and while it is dragged, the wheel turns nothing.
-    if (e.eventTime == lastWheelTime)
+    // JUCE sometimes sends one notch twice (the desktop counts each notch once, whatever its time, which on Windows several
+    // share); and while it is dragged, the wheel turns nothing.
+    const auto notch = juce::Desktop::getInstance().getMouseWheelMoveCounter();
+
+    if (notch == lastWheelNotch)
         return;
 
-    lastWheelTime = e.eventTime;
+    lastWheelNotch = notch;
 
     if (! (getMaximum() > getMinimum()) || e.mods.isAnyMouseButtonDown())
         return;
+
+    // A turn of the wheel begun elsewhere, scrolling the view this slid under, goes on past it.
+    if (! WheelLatch::mayTake (*this, e, wheel))
+    {
+        juce::Component::mouseWheelMove (e, wheel); // NOLINT(bugprone-parent-virtual-call)
+        return;
+    }
 
     // A notch is the same part of the travel on every platform: JUCE's on Windows (W22).
     const auto amount =
@@ -868,6 +879,12 @@ void NumberField::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
 
     if (! isEnabled() || e.mods.isAnyMouseButtonDown())
         return;
+
+    if (! WheelLatch::mayTake (*this, e, wheel))
+    {
+        juce::Component::mouseWheelMove (e, wheel); // a turn begun elsewhere. NOLINT(bugprone-parent-virtual-call)
+        return;
+    }
 
     // A step a notch, from a mouse wheel's notches or a trackpad's smaller movements added up.
     const auto amount = std::abs (wheel.deltaX) > std::abs (wheel.deltaY) ? -wheel.deltaX : wheel.deltaY;

@@ -709,8 +709,9 @@ void PianoRoll::ControlLaneView::RampValues::putRamp()
 //==============================================================================
 void PianoRoll::ControlLaneView::paint (juce::Graphics& g)
 {
+    // On the note grid's ground, as part of its time line rather than the panel round it.
     const auto& p = getPalette (*this);
-    g.fillAll (p.background);
+    g.fillAll (getRowGround (p, true));
 
     if (! roll.hasProject() || ! roll.laneShown.has_value())
         return;
@@ -719,18 +720,9 @@ void PianoRoll::ControlLaneView::paint (juce::Graphics& g)
     const auto& timeline = roll.getView();
     const auto& shown = getDrawn();
 
-    // Where the clips are, as the note grid shows them: a wash in the clip's colour, a line at each end. Nothing is drawn
-    // outside them.
+    // Where the clips are, as the note grid shows them. Nothing is drawn outside them.
     for (const auto& clip : shown.clips)
-    {
-        const auto left = timeline.beatToColumn (clip.range.getStart()), right = timeline.beatToColumn (clip.range.getEnd());
-        const auto hue = getTrackHue (clip.colour, *this);
-        g.setColour (hue.withAlpha (ControlLaneTint::clipWash));
-        g.fillRect (left, area.getY(), right - left, area.getHeight());
-        g.setColour (hue.withAlpha (ControlLaneTint::clipEdge));
-        g.fillRect (left, area.getY(), 1, area.getHeight());
-        g.fillRect (right - 1, area.getY(), 1, area.getHeight());
-    }
+        paintClipPlace (g, *this, timeline, clip.range, clip.colour, area);
 
     paintGridLines (g, roll, area);
 

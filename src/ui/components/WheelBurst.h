@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A burst of the mouse wheel on a control, as one gesture: one undo step and, for a value a device's latency follows, one new
 // plan, however many notches it has (known bug 201 until 2026-11-18), as a drag of the control is one. A knob or a fader (ValueSlider) and
-// a graph's handle (graph::WheelGesture) turn through it.
+// a graph's handle (graph::WheelGesture) turn through it. Which notches are a control's to turn at all, rather than the view's
+// around it that a turn of the wheel began scrolling, WheelLatch says.
 #pragma once
+
+#include "WheelLatch.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -18,6 +21,7 @@ namespace phazite::ui
 //   - what it turns hidden, or destroyed with this;
 //   - endAll(), which its owner calls where a key reaches the control, the control loses the keyboard focus or a drag
 //     starts on it, and the window's shortcuts call before they run a command (an Undo then takes the burst back whole).
+//     It ends the turn of the wheel open too (WheelLatch::end()), as a press does.
 // One is open at a time, in the whole app. Message thread only.
 class WheelBurst : private juce::Timer,
                    private juce::ComponentListener,
@@ -34,18 +38,18 @@ public:
     bool isOpen() const noexcept { return open == this; }
     void end();
 
-    // Ends the burst that is open, if one is. Tests call it in place of waiting for the wheel to rest.
+    // Ends the burst that is open, if one is, and the turn of the wheel (WheelLatch::end()). Tests call it in place of
+    // waiting for the wheel to rest.
     static void endAll();
     static bool isAnyOpen() noexcept { return open != nullptr; }
 
     static constexpr int restMilliseconds = 500;
 
 private:
-    struct Presses; // the desktop's presses, heard while a burst is open
-
     juce::Component& turned;
     std::function<void()> ending;
     static inline WheelBurst* open = nullptr;
+    WheelLatch::Hearing hearing; // the desktop's presses end the burst open
 
     void listen (bool shouldListen);
     void timerCallback() override { end(); }

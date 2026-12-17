@@ -21,8 +21,11 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/RecordingModel.h"
 #include "ui/components/ArmButton.h"
+#include "ui/components/Controls.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/components/TrackSwitch.h"
+#include "ui/components/WheelBurst.h"
+#include "ui/components/WheelLatch.h"
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/DeviceSlots.h"
 #include "ui/mixer/MasterStrip.h"
@@ -35,8 +38,10 @@
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 TEST_CASE ("The mixer's strips keep their parts apart, however short the window is")
 {
@@ -841,6 +846,111 @@ TEST_CASE ("The mixer makes strips as their channels scroll into view, and keeps
     auto* name = phazite::test::findAll<juce::Label> (*again).getFirst();
     REQUIRE (name != nullptr);
     CHECK (name->getText() == phazite::getChannel (screen.context, screen.tracks.front())->name);
+}
+
+TEST_CASE ("A turn of the wheel scrolling the mixer sideways goes on past the knobs and faders that slide under the pointer, which turn "
+           "in a turn begun on them")
+{
+    BigMixer screen (40);
+    phazite::ui::WheelBurst::endAll();
+    const auto pans = [&screen]
+    {
+        std::vector<float> values;
+
+        for (const auto track : screen.tracks)
+            values.push_back (phazite::getChannelPan (*screen.song, track));
+
+        return values;
+    };
+
+    const auto isControl = [] (juce::Component* c)
+    {
+        return c != nullptr
+               && (dynamic_cast<phazite::ui::ValueSlider*> (c) != nullptr
+                   || c->findParentComponentOfClass<phazite::ui::ValueSlider>() != nullptr);
+    };
+
+    // The pointer on the pan knobs' row, where no control is: a turn begun there scrolls the strips.
+    auto* firstKnob = phazite::test::findComponentWithTitle (*screen.stripOf (screen.tracks.front()), "Pan");
+    REQUIRE (firstKnob != nullptr);
+    const auto row = screen.mixer.getLocalPoint (firstKnob, firstKnob->getLocalBounds().getCentre()).y;
+    std::optional<juce::Point<int>> start;
+
+    for (int x = 0; x < screen.channels->getWidth() && ! start.has_value(); ++x)
+        if (const juce::Point<int> at (x, row); ! isControl (screen.mixer.getComponentAt (at)))
+            start = at;
+
+    REQUIRE (start.has_value());
+    const auto initial = pans();
+    phazite::test::Mouse mouse (screen.mixer);
+
+    // A notch, and what the app does before the next: JUCE's moves as the strips slide under the pointer, and the strips made
+    // as they come into view.
+    const auto turn = [&mouse] (juce::Point<int> at, float delta)
+    {
+        mouse.wheel (at, delta);
+        phazite::test::dispatchPendingMessages();
+    };
+
+    // A turn of 30 notches from there, passing over knobs and faders: none turns, and the strips go on scrolling.
+    const auto scrollPast = [&]
+    {
+        auto overControls = 0;
+
+        for (int notch = 0; notch < 30; ++notch)
+        {
+            overControls += isControl (screen.mixer.getComponentAt (*start)) ? 1 : 0;
+            const auto before = screen.channels->getViewPositionX();
+            turn (*start, -(float) phazite::ui::wheelNotch);
+            CHECK (screen.channels->getViewPositionX() > before);
+        }
+
+        CHECK (overControls > 0);
+        CHECK (pans() == initial);
+        CHECK_FALSE (screen.song->getHistory().canUndo());
+    };
+
+    scrollPast();
+
+    // The same with every notch at the same time, as a fast wheel's on Windows, whose notches share the time of the message
+    // they came in (a step of 10 to 16 ms): a notch is told from the one before by the desktop's count, not by its time.
+    phazite::ui::WheelBurst::endAll();
+    screen.channels->setViewPosition (0, 0);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE_FALSE (isControl (screen.mixer.getComponentAt (*start)));
+    mouse.moveTo (*start); // a moment later than the last notch: the time every notch of this turn has
+    mouse.setEventInterval (0);
+    scrollPast();
+    mouse.setEventInterval (20);
+
+    // Rested, and the pointer moved onto a pan knob in view: a turn there turns it, one step to undo, and the strips stay.
+    phazite::ui::WheelBurst::endAll();
+    const auto shownArea = screen.mixer.getLocalArea (screen.channels, screen.channels->getLocalBounds());
+    juce::Component* knob = nullptr;
+    phazite::TrackID knobsTrack;
+
+    for (auto* strip : phazite::test::findAll<phazite::ui::ChannelStrip> (screen.mixer))
+        if (auto* pan = phazite::test::findComponentWithTitle (*strip, "Pan");
+            knob == nullptr && pan != nullptr && shownArea.contains (screen.mixer.getLocalArea (pan, pan->getLocalBounds())))
+        {
+            knob = pan;
+            knobsTrack = strip->getTrack();
+        }
+
+    REQUIRE (knob != nullptr);
+    const auto onKnob = screen.mixer.getLocalPoint (knob, knob->getLocalBounds().getCentre());
+    mouse.setEventInterval (phazite::ui::WheelLatch::nudgeMilliseconds + 20);
+    mouse.moveTo (onKnob);
+    mouse.setEventInterval (20);
+    const auto still = screen.channels->getViewPositionX();
+    turn (onKnob, (float) phazite::ui::wheelNotch);
+    turn (onKnob, (float) phazite::ui::wheelNotch);
+    phazite::ui::WheelBurst::endAll();
+    CHECK (phazite::getChannelPan (*screen.song, knobsTrack) > 0.0f);
+    CHECK (screen.channels->getViewPositionX() == still);
+    phazite::undo (*screen.song);
+    CHECK (pans() == initial);
+    CHECK_FALSE (screen.song->getHistory().canUndo());
 }
 
 namespace

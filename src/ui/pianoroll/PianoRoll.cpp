@@ -345,6 +345,7 @@ void PianoRoll::readShownAfterOwnEdit()
         shownSong.clips = getShownClips();
         shownSongReadAt = now;
         grid->repaint();
+        velocityLane->repaint(); // which shows where the clips are too
     }
 }
 
@@ -830,7 +831,10 @@ void PianoRoll::toolChanged()
 
 void PianoRoll::gridChanged()
 {
+    // The lane under the notes draws the grid's lines too.
     grid->repaint();
+    velocityLane->repaint();
+    controlLane->repaint();
 
     if (transformOpen)
         transformBar->show (transform); // its text names the grid

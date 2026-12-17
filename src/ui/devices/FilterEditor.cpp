@@ -151,6 +151,9 @@ public:
     // Anywhere on it, the wheel turns the drive, in finer steps with Shift.
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
+        if (! wheelGesture.takes (e, wheel))
+            return;
+
         const auto range = drive.getRange();
         const auto step = (wheel.deltaY > 0.0f ? driveStep : -driveStep) * graph::getFineFactor (e.mods);
         wheelGesture.turn (drive, juce::jlimit (range.start, range.end, drive.getBaseValue() + step));

@@ -654,6 +654,7 @@ TEST_CASE (
 
     mouse.wheel ({ 2, 2 }, 0.5f);
     CHECK_FALSE (s.getHistory().canUndo());
+    phazite::ui::WheelBurst::endAll(); // the wheel rests: a turn begun away from the dots goes on past them (WheelLatch)
 
     for (int band = 1; band <= phazite::devices::Equalizer::numBands; ++band)
         CHECK (valueOf (song, eq, ("band" + juce::String (band) + "Q").toRawUTF8()) == doctest::Approx (qs[(size_t) band - 1]));
@@ -670,6 +671,70 @@ TEST_CASE (
     phazite::undo (s);
     CHECK (valueOf (song, eq, "band4Q") == doctest::Approx (qs[3]));
     CHECK_FALSE (s.getHistory().canUndo());
+}
+
+//==============================================================================
+TEST_CASE ("A turn of the wheel that scrolls a view goes on past a graph that slides under the pointer; one begun on the graph turns "
+           "it")
+{
+    TestSong song;
+    auto& s = songOf (song);
+    const auto filter = song.addEffect (song.firstTrack, phazite::devices::FilterEffect::typeID);
+    phazite::ui::FilterEditor editor (phazite::getDeviceHandle (song.context, filter));
+
+    // The filter's editor in a list the wheel scrolls up and down, below what shows, as a device's window or the Devices view
+    // holds one. Anywhere on its graph, the wheel turns the drive.
+    juce::Component content;
+    content.addAndMakeVisible (editor);
+    editor.setTopLeftPosition (0, 200);
+    content.setSize (editor.getWidth(), editor.getBottom() + 100);
+    juce::Viewport view;
+    view.setViewedComponent (&content, false);
+    TestWindow window (view, editor.getWidth(), 100);
+    s.getHistory().clear();
+    auto& graph = editor.getGraph();
+    const auto graphCentre = content.getLocalPoint (&graph, graph.getLocalBounds().getCentre());
+    const juce::Point<int> pointer (graphCentre.x, 50);
+    const auto overGraph = [&view, &graph, pointer]
+    {
+        auto* under = view.getComponentAt (pointer);
+        return under == &graph || graph.isParentOf (under);
+    };
+
+    Mouse mouse (view);
+    const auto drive = valueOf (song, filter, "drive");
+    phazite::ui::WheelBurst::endAll();
+    auto over = 0;
+
+    for (int notch = 0; notch < 40 && view.getViewPositionY() < content.getHeight() - view.getHeight(); ++notch)
+    {
+        over += overGraph() ? 1 : 0;
+        const auto before = view.getViewPositionY();
+        mouse.wheel (pointer, -(float) phazite::ui::wheelNotch);
+        CHECK (view.getViewPositionY() > before);
+    }
+
+    CHECK (over >= 2);
+    CHECK (valueOf (song, filter, "drive") == drive);
+    CHECK_FALSE (s.getHistory().canUndo());
+
+    // Rested, with the graph under the pointer, a turn turns its drive, and the list stays.
+    phazite::ui::WheelBurst::endAll();
+    view.setViewPosition (0, graphCentre.y - pointer.y);
+    REQUIRE (overGraph());
+    const auto still = view.getViewPositionY();
+    mouse.wheel (pointer, (float) phazite::ui::wheelNotch);
+    mouse.wheel (pointer, (float) phazite::ui::wheelNotch);
+    CHECK (valueOf (song, filter, "drive") > drive);
+    CHECK (view.getViewPositionY() == still);
+
+    // A trackpad's momentum over it, with no turn open, scrolls the list.
+    phazite::ui::WheelBurst::endAll();
+    const auto turned = valueOf (song, filter, "drive");
+    mouse.scroll (pointer, 0.0f, -(float) phazite::ui::wheelNotch, {}, true);
+    CHECK (valueOf (song, filter, "drive") == turned);
+    CHECK (view.getViewPositionY() > still);
+    phazite::ui::WheelBurst::endAll();
 }
 
 //==============================================================================

@@ -248,11 +248,17 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   device's latency follows (the Compressor's Look-Ahead, the EQ's Phase) makes the device anew once, as the burst ends
   (`WheelBurst`): it ends when the wheel has rested for half a second, at once at a press anywhere, the pointer leaving
   the control, a key reaching it or a shortcut run, its losing the keyboard focus, its being hidden, or a turn of the
-  wheel on another control. A key's step (the arrow keys) is a step of its own for each press. A right-click on any of
-  them, a knob, a switch, a list, a choice's buttons or tabs and a part's switch, offers the parameter's menu: its name,
-  Type a Value... (on a knob or a fader), Automate, Delete Automation while it has automation, and Modulate; a left
-  click does what it did. A switch or a choice that a lane or a modulator moves shows the value as it plays, as a knob
-  does.
+  wheel on another control. A turn of the wheel stays with what its first notch moved (`WheelLatch`), as a browser keeps
+  a scroll with what it began scrolling: a turn begun over a scrolling view (the mixer, the Devices view, the inspector,
+  the settings, a device's window) goes on scrolling past every knob, fader, number field and handle that slides under
+  the pointer, even where the view can go no further, and one begun on a control turns it to the end, never handing over
+  to the view. A turn ends when the wheel rests for half a second, at a press, a key, the pointer leaving the control
+  that took it, or a move of the pointer a tenth of a second after the last notch (a hand that nudges the mouse while it
+  rolls the wheel keeps the turn); a trackpad's momentum never begins a control's turn. A key's step (the arrow keys) is
+  a step of its own for each press. A right-click on any of them, a knob, a switch, a list, a choice's buttons or tabs
+  and a part's switch, offers the parameter's menu: its name, Type a Value... (on a knob or a fader), Automate, Delete
+  Automation while it has automation, and Modulate; a left click does what it did. A switch or a choice that a lane or a
+  modulator moves shows the value as it plays, as a knob does.
 - **Analyzers show both channels as one trace,** as Pro-Q's and Ableton's Spectrum's (L+R) do, but each channel
   analyzed apart and each level the louder of the two, so that a sound in the middle reads as before, and one panned
   hard or out of phase between the channels reads at its level (an average read it 6 dB low, or cancelled it). What

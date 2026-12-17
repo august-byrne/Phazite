@@ -7,6 +7,7 @@
 
 #include "PianoRoll.h"
 #include "ui/components/Controls.h"
+#include "ui/components/WheelLatch.h"
 #include "ui/timeline/TimelineGesture.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -18,6 +19,14 @@ namespace phazite::ui
 {
 // The colors the notes of these clips are drawn in: each clip's, its track's.
 std::map<ClipID, TrackColourKey> getNoteColours (const ProjectContext&, const std::vector<NoteData>&);
+
+// The ground of the note grid's rows: those in the key (in drum mode, every other row) a step off the panel, the others the
+// panel's. The lane under the notes paints on the ground of a row in the key, so that it reads as the grid's time line,
+// apart from the panel round the editor.
+juce::Colour getRowGround (const Palette&, bool inKey);
+
+// Where a clip shown is, as the note grid and the lane under it show it: a wash in its track's colour, a line at each end.
+void paintClipPlace (juce::Graphics&, const juce::Component& on, const TimelineView&, BeatRange, TrackColourKey, juce::Rectangle<int> area);
 
 //==============================================================================
 // Down the left: the piano keys, which play their note while held and select its notes, as in Live and Logic Pro, or
@@ -158,6 +167,7 @@ struct PianoRoll::VelocityLane : public juce::Component,
     std::unique_ptr<TimelineGesture> gesture;         // a drag, with its undo step, from mouse down to mouse up
     double wheelRest = 0.0;                           // the part of a notch the wheel has turned by and not yet changed velocities for
     VelocityWheel wheel { roll.context };             // the wheel's burst, one undo step
+    WheelLatch::Hearing hearing;                      // a turn of the wheel begun elsewhere goes on past the stems
     static constexpr int wheelRestMilliseconds = 500; // as long as the wheel rests before its burst ends
 
     bool isDragging() const noexcept { return gesture != nullptr; }

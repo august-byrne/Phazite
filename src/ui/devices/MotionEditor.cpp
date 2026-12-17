@@ -150,6 +150,9 @@ public:
     // The wheel turns the rate faster or slower, or in time with the song steps through the note values.
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
+        if (! wheelGesture.takes (e, wheel))
+            return;
+
         const auto faster = wheel.deltaY > 0.0f;
 
         if (devices::isOn (sync.getValue()))
@@ -345,6 +348,9 @@ public:
 
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
+        if (! wheelGesture.takes (e, wheel))
+            return;
+
         const auto range = depth.getRange();
         const auto step = (wheel.deltaY > 0.0f ? depthStep : -depthStep) * graph::getFineFactor (e.mods);
         wheelGesture.turn (depth, juce::jlimit (range.start, range.end, depth.getBaseValue() + step));
@@ -508,6 +514,9 @@ public:
 
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
+        if (! wheelGesture.takes (e, wheel))
+            return;
+
         const auto range = depth.getRange();
         const auto step = (wheel.deltaY > 0.0f ? depthStep : -depthStep) * graph::getFineFactor (e.mods);
         wheelGesture.turn (depth, juce::jlimit (range.start, range.end, depth.getBaseValue() + step));

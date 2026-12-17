@@ -493,6 +493,9 @@ void LfoView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelD
         return;
     }
 
+    if (! wheel.takes (e, details))
+        return;
+
     const auto step = details.deltaY > 0.0f ? 1 : details.deltaY < 0.0f ? -1 : 0;
 
     if (step == 0)
