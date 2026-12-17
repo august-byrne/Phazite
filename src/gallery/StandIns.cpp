@@ -325,7 +325,7 @@ void Plates::paint (juce::Graphics& g)
     for (const auto index : { 0, 1 })
         ui::drawPlate (
             g, look, p,
-            { .kind = ui::PlateKind::panel, .area = getCard (index).toFloat(), .fill = p.surface, .radius = ui::cardCornerRadius });
+            { .kind = ui::PlateKind::panel, .area = getCard (index).toFloat(), .fill = p.surface, .radius = ui::getPanelCorner (look) });
 
     // In the first card, a component's ground (ActivityBar::paint()).
     const auto first = getCard (0);

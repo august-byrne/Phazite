@@ -343,5 +343,16 @@ void ActivityBar::resized()
     }
 
     settingsItem->setBounds (area.removeFromBottom (Shell::activityItemHeight));
+
+    // The bar is the left edge of its panel's card (with the left panel beside it), and its first icon's box sits in the card's
+    // top left corner, the settings' in its bottom left one, as far in: their washes and focus rings concentric with the card's
+    // corners, every icon's the column's.
+    const auto& first = *browserItem;
+    const juce::Point<float> gaps { (float) first.getX() + ((float) first.getWidth() - Shell::activityBoxSize) / 2.0f,
+                                    (float) first.getY() + ((float) first.getHeight() - Shell::activityBoxSize) / 2.0f };
+
+    for (auto* item :
+         std::initializer_list<juce::Component*> { browserItem.get(), projectItem.get(), versionsItem.get(), settingsItem.get() })
+        setCardCornerGaps (*item, gaps);
 }
 } // namespace phazite::ui

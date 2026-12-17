@@ -437,8 +437,17 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   fields in the one border every look gives them; a knob has a solid body with a round cap, inside the lane its arcs
   leave. The settings' modal card is one of its plates raised over the window, its corners the plates', the panels'
   shadow round it in the light mode and tone alone in the dark, its header on the plate over a hairline. Lamps draw as
-  Classic's, and so do the shapes inside device editors. Its numbers are tokens in `base.tokens.json`'s
-  `Porcelain` group, its colours in its two theme files.
+  Classic's, and so do the shapes inside device editors. A wash, a focus ring, a key or a field in a corner of a plate
+  is concentric with the plate's corner, as Apple's concentric rule has it (the owner, 2026-12-17: a tab's 4-pixel wash a
+  few pixels inside the 12-pixel corner "clashes"): its corner is the plate's less its gap from the plate's edges, the
+  larger gap where the two differ, so that the curves run parallel: 8 pixels for a view area's tabs, 6 for the activity
+  bar's icons, 8 for the lower panel's corner buttons and 7 for a side panel's title actions and the inspector's X, every
+  pill of a row the same; and the control at the end of a view area's tools, where a narrow window brings it within a few
+  pixels of the card's corner, alone, as each tool is a button of its own. A panel in a window of its own is no card, and
+  its pills keep their own corners. A disclosure chevron is bare, its icon brighter under the pointer, with no wash (the
+  piano roll's lane's fold, which folded sits two pixels from the card's corner, where no wash's corner could run with
+  it). Classic's cards and Slate's cut panels, less the same gaps, come to no more than a control's corner, which their
+  pills keep. Its numbers are tokens in `base.tokens.json`'s `Porcelain` group, its colours in its two theme files.
 - **Marks:** a tick box and a radio share one edge (1 px, `checkboxBorder`; the text colour under the pointer, the
   focus colour with the keyboard's focus) and one fill; a chosen radio shows by its dot, a ticked box by its tick, and a
   disabled one is the whole control at half its alpha. The lamps (a track's arm, its mute and solo, a device's power

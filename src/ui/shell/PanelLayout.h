@@ -188,6 +188,10 @@ public:
     int getButtonSize() const noexcept; // and how tall the buttons are
     void resized() override;
 
+    // Where its row sits in its panel's card's top right corner, so far in from the card's edges, as its place sets it: its
+    // buttons' washes and focus rings concentric with the card's corner (ui::setCardCornerGaps()).
+    void setCornerGaps (juce::Point<float> gaps);
+
 private:
     CommandBridge& commands;
     Panel panel;

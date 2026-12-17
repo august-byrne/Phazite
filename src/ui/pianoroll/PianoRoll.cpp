@@ -177,12 +177,13 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
     addAndMakeVisible (clipLabel);
     addAndMakeVisible (keys.get());
 
-    // The lane under the notes folds by its chevron to a thin row, and sizes by its edge; its chooser, beside the chevron,
-    // picks what it shows.
+    // The lane under the notes folds by its chevron to a thin row, and sizes by its edge; its chooser, by the chevron (under it
+    // while the lane is open, beside it folded: placeLaneControls()), picks what it shows.
     setButtonIntent (velocityFoldButton, ButtonIntent::toggle);
-    velocityFoldButton.setQuiet (true);
+    velocityFoldButton.setBare (true); // a disclosure chevron: no wash in the card's corner
     velocityFoldButton.setMouseClickGrabsKeyboardFocus (false);
     velocityFoldButton.onClick = [this] { setVelocityFolded (! velocityFolded); };
+    showFoldState();
     addAndMakeVisible (velocityFoldButton);
     laneButton->onClick = [this] { showLaneMenu(); };
     addAndMakeVisible (*laneButton);
@@ -858,11 +859,17 @@ void PianoRoll::paint (juce::Graphics& g)
     paintEditorBackground (g);
     const auto& p = getPalette (*this);
 
-    // The lane's corner under the keys, where its chevron and its chooser are; folded, the lane is that row alone, all of it.
-    g.setColour (p.surfaceRaised);
+    // The lane's column under the keys, where its chevron and its chooser are, on the lane's own ground, the editor's canvas
+    // (getRowGround()), so that the lane reads as one band from the keys' column to the right edge, under the note grid as the
+    // keys are, apart from the panel's plate round it; parted from the lane by a line where the keys' edge runs above it (as
+    // Keys::paint() draws that). Folded, the lane is that row alone, all of it, on the same ground.
+    g.setColour (getRowGround (p, false));
     g.fillRect (velocityFolded ? velocityRow : velocityRow.withWidth (keysWidth));
     g.setColour (p.border);
     g.fillRect (velocityRow.getX(), velocityRow.getY() - 1, velocityRow.getWidth(), 1);
+
+    if (! velocityFolded)
+        g.fillRect (velocityRow.getX() + keysWidth - 1, velocityRow.getY(), 1, velocityRow.getHeight());
 }
 
 void PianoRoll::resized()
@@ -896,15 +903,8 @@ void PianoRoll::resized()
     placeTimelinePart (*velocityLane, velocityRow.withTrimmedLeft (keysWidth));
     placeTimelinePart (*controlLane, velocityRow.withTrimmedLeft (keysWidth));
 
-    // The lane's chevron at its top left, its chooser after it, and its edge over the line above it, which a folded lane hasn't.
-    const auto chevron = chevronSize;
-    velocityFoldButton.setIcon (velocityFolded ? Icon::folded : Icon::expanded);
-    velocityFoldButton.setTooltip (velocityFolded ? words::pianoRoll::velocityFold::show : words::pianoRoll::velocityFold::fold);
-    velocityFoldButton.setBounds (velocityRow.getX() + Space::xs / 2, velocityRow.getY() + (foldedVelocityHeight - chevron) / 2, chevron,
-                                  chevron);
-    const auto chooserLeft = velocityFoldButton.getRight() + Space::xs / 2;
-    laneButton->setBounds (chooserLeft, velocityRow.getY() + 1, velocityRow.getX() + keysWidth - Space::xs / 2 - chooserLeft,
-                           foldedVelocityHeight - 2);
+    // The lane's chevron and its chooser; its edge over the line above it, which a folded lane hasn't.
+    placeLaneControls();
     velocityEdge->setVisible (! velocityFolded);
     velocityEdge->setBounds (velocityRow.getX(), velocityRow.getY() - velocityEdgeHeight / 2, velocityRow.getWidth(), velocityEdgeHeight);
     velocityEdge->toFront (false);
@@ -917,12 +917,43 @@ void PianoRoll::resized()
     setViewStart (getScrollTarget());
 }
 
+void PianoRoll::placeLaneControls()
+{
+    // The chevron at the lane's top left. Open, the chooser on the row under it, across the column under the keys, where its
+    // name has the column's room at its size (the lane is two rows tall at least); folded, beside the chevron in the one row
+    // the lane is then, as wide as its name, its mark and its arrow need.
+    const auto chevron = chevronSize;
+    velocityFoldButton.setBounds (velocityRow.getX() + Space::xs / 2, velocityRow.getY() + (foldedVelocityHeight - chevron) / 2, chevron,
+                                  chevron);
+
+    if (velocityFolded)
+    {
+        const auto left = velocityFoldButton.getRight() + Space::xs / 2;
+        laneButton->setBounds (left, velocityRow.getY() + 1, std::min (laneButton->getIdealWidth(), velocityRow.getRight() - left),
+                               foldedVelocityHeight - 2);
+    }
+    else
+    {
+        laneButton->setBounds (velocityRow.getX() + Space::xs / 2, velocityRow.getY() + foldedVelocityHeight + 1, keysWidth - Space::xs,
+                               foldedVelocityHeight - 2);
+    }
+}
+
 void PianoRoll::setVelocityLane (int height, bool folded)
 {
     velocityHeight = std::max (minimumVelocityHeight, height);
     velocityFolded = folded;
+    showFoldState();
     resized();
     repaint();
+}
+
+void PianoRoll::showFoldState()
+{
+    // The chevron's icon and its tooltip, set as the lane folds or opens, not at each layout (placeLaneControls() runs at every
+    // change of the clips' lanes, and a tooltip is a string made afresh).
+    velocityFoldButton.setIcon (velocityFolded ? Icon::folded : Icon::expanded);
+    velocityFoldButton.setTooltip (velocityFolded ? words::pianoRoll::velocityFold::show : words::pianoRoll::velocityFold::fold);
 }
 
 int PianoRoll::getVelocityLaneHeight() const noexcept
@@ -939,6 +970,7 @@ int PianoRoll::clampVelocityHeight (int height) const
 void PianoRoll::setVelocityFolded (bool shouldFold)
 {
     velocityFolded = shouldFold;
+    showFoldState();
     resized();
     repaint();
     velocityLaneChanged();

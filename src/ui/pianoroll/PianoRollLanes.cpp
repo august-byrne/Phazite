@@ -380,10 +380,10 @@ int PianoRoll::VelocityLane::velocityAt (float y) const
 
 void PianoRoll::VelocityLane::paint (juce::Graphics& g)
 {
-    // On the note grid's ground, with its clips' places and its grid's lines, as part of its time line rather than the panel
-    // round it: what the piano roll keeps of the song (PianoRoll::ShownSong).
+    // On the editor's canvas, the ground of the note grid's rows out of the key, with its clips' places and its grid's lines, as
+    // part of its time line rather than the panel's plate round it: what the piano roll keeps of the song (PianoRoll::ShownSong).
     const auto& p = getPalette (*this);
-    g.fillAll (getRowGround (p, true));
+    g.fillAll (getRowGround (p, false));
     const auto& timeline = roll.getView();
 
     if (roll.hasProject())
@@ -404,7 +404,10 @@ void PianoRoll::VelocityLane::paint (juce::Graphics& g)
 
     const auto usable = (float) getHeight() - 4.0f;
     const auto& [notes, colours, selected] = roll.getDrawnNotes();
-    const auto hues = getTrackHues (*this); // once a paint, not once a note
+    auto inks = getTrackHues (*this); // once a paint, not once a note: each colour's ink on its clips' wash (getLaneMarkInk())
+
+    for (auto& ink : inks)
+        ink = getLaneMarkInk (p, ink);
 
     for (const auto& note : notes)
     {
@@ -416,7 +419,7 @@ void PianoRoll::VelocityLane::paint (juce::Graphics& g)
         const auto height = usable * (float) note.velocity / 127.0f;
         const auto top = 2.0f + usable - height;
         const auto found = colours.find (note.clip);
-        auto colour = selected.contains (note.getRef()) ? p.accent : (found != colours.end() ? hues[(size_t) found->second] : p.textMuted);
+        auto colour = selected.contains (note.getRef()) ? p.accent : (found != colours.end() ? inks[(size_t) found->second] : p.textMuted);
 
         if (note.muted)
             colour = colour.withAlpha (0.4f);

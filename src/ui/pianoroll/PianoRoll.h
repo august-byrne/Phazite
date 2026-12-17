@@ -63,9 +63,10 @@ public:
     int getVelocityLaneHeight() const noexcept;
     bool isVelocityLaneFolded() const noexcept { return velocityFolded; }
     std::function<void (int height, bool folded)> onVelocityLaneChanged; // by a drag or the chevron
-    static constexpr int defaultVelocityHeight = 72, minimumVelocityHeight = 32, foldedVelocityHeight = 20;
+    // Open, it is two rows tall at least: its chevron's and, under it, its chooser's (placeLaneControls()).
+    static constexpr int defaultVelocityHeight = 72, foldedVelocityHeight = 20, minimumVelocityHeight = 2 * foldedVelocityHeight;
 
-    // What that lane shows, as the chooser beside its chevron picks it: the notes' velocities (none), or one controller's
+    // What that lane shows, as the chooser by its chevron picks it: the notes' velocities (none), or one controller's
     // values on one channel (NoteValues.h: ControlLane), as FL Studio's event lane and Ableton Live's envelope show one at a
     // time. A clip shown alone opens on the lane it was left on, as its view (ClipView), and one not seen before on the
     // velocities. And the chooser's menu (for the tests too): Velocity, the lanes the clips shown hold, the usual ones, the
@@ -208,6 +209,8 @@ private:
     void setVelocityFolded (bool);
     int clampVelocityHeight (int) const; // tall enough to draw on, and leaving the notes some room
     void velocityLaneChanged();          // tells the settings (onVelocityLaneChanged)
+    void placeLaneControls();            // the chevron and the chooser in the lane's row, open or folded
+    void showFoldState();                // the chevron's icon and tooltip, as the lane folds or opens
 
     std::unique_ptr<Keys> keys;
     std::unique_ptr<NoteGrid> grid;
@@ -231,7 +234,7 @@ private:
     std::optional<LanesHeld> lanesHeld;
     const std::vector<ControlLane>& getLanesHeld();
     bool isDraggingInNotesOrLane() const;
-    void updateLaneButton(); // its name, its title, its mark and its tooltip; after the drag, during one
+    void updateLaneButton(); // its name, its title, its mark and its tooltip (and its width, folded); after the drag, during one
     void showLaneMenu();
     TrackID auditionTrack; // the track a note is being auditioned on
 

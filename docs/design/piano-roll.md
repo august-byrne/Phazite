@@ -120,16 +120,27 @@ Delete and Zoom.
 
 - Quieter notes are paler, with a bar along each note's foot as long as its velocity's share of the most.
 - The velocity lane under the notes shows a stem for each note.
-- The lane under the notes, the velocities' or a controller's, is part of the same time line as the note grid: it paints on
-  the ground of the grid's rows in the key, with the clips' wash and end lines and the grid's lines as the grid draws them,
-  so that it reads apart from the panel round it in every look.
+- The lane under the notes, the velocities' or a controller's, is part of the same time line as the note grid: it paints
+  on the editor's canvas, the ground of the grid's rows out of the key (the background colour), with the clips' wash and
+  end lines and the grid's lines as the grid draws them, so that it reads apart from the panel's plate round it in every
+  look. Its column under the keys, where its chevron and its chooser are, is on the same ground, parted from the lane by
+  a line where the keys' edge runs, so that the lane reads as one band from the keys' column to the right edge (the
+  owner, 2026-12-17: "the velocity left area is still very close in colour to the background panel"); folded, its row is
+  that ground all across. Its marks in a track's colour (stems and balls, a controller's steps, dots and stems, a program
+  change's line) are that colour in the dark modes, and in the light ones that colour deepened until it reads 3:1 on the
+  clip's wash, as a track's capsule's edge is; selected, in the accent.
+- The chevron at the lane's top left folds it, bare: its icon alone with no wash, muted until the pointer is over it.
+  The chooser is drawn as every list to pick from is, its name at its left at the small size (never squeezed, cut short
+  with "…" where the room is short and whole in its tooltip), its arrow at its right, and before the arrow a dot while
+  the clips hold values the lane doesn't show. Open, it sits on its own row under the chevron, across the column under the keys, so that the lane
+  is two rows tall at least (40 pixels); folded, beside the chevron, as wide as its name needs.
 
 | In the velocity lane | Does |
 | --- | --- |
 | Drag from a selected note's bar | Moves every selected note's velocity by as much, keeping their differences |
 | Drag elsewhere | Sets the velocities under the pointer |
 | Right drag | Draws a straight ramp |
-| Drag the line between the lane and the notes | Makes the lane taller or shorter (32 pixels at least) |
+| Drag the line between the lane and the notes | Makes the lane taller or shorter (40 pixels at least) |
 | Click the chevron at its top left | Folds the lane to a thin row, or opens it |
 
 The settings keep the lane's height and whether it is folded.
@@ -142,7 +153,7 @@ number ("Sustain Pedal (CC 64)", "Mod Wheel (CC 1)", "Brightness (CC 74)", or "C
 pitch bend, the channel's pressure, a note's pressure (every note's) or program changes, with ", Channel 2" after its
 name on another channel than the first. Its height, its fold and the line that sizes it are the velocity lane's.
 
-- **The chooser**, a button beside the lane's chevron (the folded row shows it too), shows the lane's name, cut where
+- **The chooser**, a list under the lane's chevron (beside it in the folded row), shows the lane's name, cut where
   the room is short and whole in its tooltip. Its menu: Velocity; "In these clips", each lane the clips shown hold values
   of, by channel, then kind, then number; the usual ones they don't hold, on the first channel (Pitch Bend, Mod Wheel,
   Sustain Pedal, Expression, Volume, Pan, Channel Pressure, Program Change); Other Controller, the controllers 0 to 119;

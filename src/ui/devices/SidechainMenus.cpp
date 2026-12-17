@@ -3,7 +3,6 @@
 #include "model/mixer/MixerModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
-#include "ui/theme/Materials.h"
 #include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-components.h>
@@ -16,7 +15,6 @@ namespace words = ::phazite::text::ui::devices;
 namespace
 {
     constexpr float dotSize = 8.0f;
-    constexpr float arrowSize = 8.0f; // the chevron, as a list's (LookAndFeel::drawComboBox())
 
     // A dot in a track's colour, for its menu item.
     std::unique_ptr<juce::Drawable> makeDot (juce::Colour colour)
@@ -167,30 +165,11 @@ juce::PopupMenu SidechainButton::getMenu()
 
 void SidechainButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
 {
-    // As a list to pick from (LookAndFeel::drawComboBox()): on the surface, outlined (in the focus colour while it has the
-    // keys), its arrow at its right; lit under the pointer, as a button is.
+    // A list to pick from, as every list is drawn in the look (paintListField()), its arrow at its right; washed under the
+    // pointer, outlined in the focus colour while it has the keys.
     const auto& p = getPalette (*this);
-    const auto bounds = getLocalBounds().toFloat();
     const auto alpha = isEnabled() ? 1.0f : 0.5f;
-    g.setColour (p.surface);
-    g.fillRoundedRectangle (bounds, getShapeCorner (*this, cornerRadius));
-
-    if (isEnabled() && (isHighlighted || isDown))
-    {
-        g.setColour (isDown ? p.selected : p.hover);
-        g.fillRoundedRectangle (bounds, getShapeCorner (*this, cornerRadius));
-    }
-
-    g.setColour ((hasKeyboardFocus (false) ? p.focus : p.controlBorder).withMultipliedAlpha (alpha));
-    g.drawRoundedRectangle (bounds.reduced (0.5f), getShapeCorner (*this, cornerRadius), 1.0f);
-
-    const juce::Point<float> arrow { bounds.getRight() - (float) Space::m, bounds.getCentreY() };
-    juce::Path chevron;
-    chevron.startNewSubPath (arrow.x - arrowSize / 2.0f, arrow.y - arrowSize / 4.0f);
-    chevron.lineTo (arrow.x, arrow.y + arrowSize / 4.0f);
-    chevron.lineTo (arrow.x + arrowSize / 2.0f, arrow.y - arrowSize / 4.0f);
-    g.setColour (p.text.withMultipliedAlpha (alpha));
-    g.strokePath (chevron, juce::PathStrokeType (1.25f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    paintListField (g, *this, isEnabled() && (isHighlighted || isDown), hasKeyboardFocus (false));
 
     // The track's dot, then its name; or a hollow dot and None while it listens to no other track.
     auto area = getLocalBounds().withTrimmedRight (Space::xl).reduced (Space::s, 0);

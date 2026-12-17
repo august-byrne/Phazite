@@ -47,6 +47,8 @@ namespace
         g.strokePath (chevron, juce::PathStrokeType (1.25f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
+    constexpr float listArrowSize = 8.0f; // a list's chevron, pointing down at its right (paintListField())
+
     // A tick, as VS Code's menus and tick boxes show one, inside the area.
     void drawTick (juce::Graphics& g, juce::Rectangle<float> area)
     {
@@ -328,7 +330,7 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
         // outline, inside that box.
         const FieldSpec field { .kind = isDisplayPart (slider) ? FieldKind::display : FieldKind::number,
                                 .state = { .enabled = slider.isEnabled(), .over = slider.isMouseOver (true), .focused = focused },
-                                .shape = MaterialShape::rounded (box, cornerRadius),
+                                .shape = MaterialShape::rounded (box, getCornerInCard (slider, cornerRadius)),
                                 .bounds = box };
 
         if (field.kind == FieldKind::display)
@@ -660,24 +662,34 @@ void LookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int heigh
                      .edge = editor.findColour (focused ? juce::TextEditor::focusedOutlineColourId : juce::TextEditor::outlineColourId) });
 }
 
-void LookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool, int, int, int, int, juce::ComboBox& box)
+void LookAndFeel::drawComboBox (juce::Graphics& g, int, int, bool, int, int, int, int, juce::ComboBox& box)
 {
-    const auto bounds = juce::Rectangle<int> (width, height).toFloat();
-    const auto alpha = box.isEnabled() ? 1.0f : 0.5f;
-    const auto focused = isDrawnFocused (box, true);
+    paintListField (g, box, box.isMouseOver (true), isDrawnFocused (box, true));
+}
+
+void paintListField (juce::Graphics& g, const juce::Component& list, bool isMouseOver, bool focused, int arrowInset)
+{
+    const auto bounds = list.getLocalBounds().toFloat();
+    const auto alpha = list.isEnabled() ? 1.0f : 0.5f;
 
     // A field of the list kind (ui/theme/Materials.h), and its chevron.
-    drawField (g, getLook (theme), palette,
+    drawField (g, getLook (list), getPalette (list),
                { .kind = FieldKind::list,
-                 .state = { .enabled = box.isEnabled(), .over = box.isMouseOver (true), .focused = focused, .alpha = alpha },
+                 .state = { .enabled = list.isEnabled(), .over = isMouseOver, .focused = focused, .alpha = alpha },
                  .shape = MaterialShape::rounded (bounds, cornerRadius),
                  .bounds = bounds,
-                 .fill = box.findColour (juce::ComboBox::backgroundColourId),
-                 .edge = box.findColour (focused ? juce::ComboBox::focusedOutlineColourId : juce::ComboBox::outlineColourId),
-                 .origin = getWindowOrigin (box) });
+                 .fill = list.findColour (juce::ComboBox::backgroundColourId),
+                 .edge = list.findColour (focused ? juce::ComboBox::focusedOutlineColourId : juce::ComboBox::outlineColourId),
+                 .origin = getWindowOrigin (list) });
 
-    g.setColour (box.findColour (juce::ComboBox::arrowColourId).withMultipliedAlpha (alpha));
-    drawChevron (g, { bounds.getRight() - (float) Space::m, bounds.getCentreY() }, 8.0f, true);
+    g.setColour (list.findColour (juce::ComboBox::arrowColourId).withMultipliedAlpha (alpha));
+    drawChevron (g, { bounds.getRight() - (float) arrowInset, bounds.getCentreY() }, listArrowSize, true);
+}
+
+juce::Rectangle<float> getListFieldNameArea (juce::Rectangle<float> bounds, int arrowInset)
+{
+    const auto arrowLeft = bounds.getRight() - (float) arrowInset - listArrowSize / 2.0f;
+    return bounds.withTrimmedLeft ((float) Space::xs).withRight (arrowLeft - (float) Space::xs);
 }
 
 juce::Font LookAndFeel::getComboBoxFont (juce::ComboBox& box)
@@ -986,18 +998,19 @@ void paintTab (juce::Graphics& g, juce::Button& tab, juce::Rectangle<float> area
     const auto& p = getPalette (tab);
     const auto pill = area.reduced (look.pillInset, 0.0f)
                           .withSizeKeepingCentre (area.getWidth() - 2.0f * look.pillInset, std::min (look.pillHeight, area.getHeight()));
+    const auto corner = getCornerInCard (tab, cornerRadius);
 
     // Under the pointer, the hover wash behind it; none behind the one in front, which a click doesn't change.
     if (! front && (isMouseOver || isMouseDown))
     {
         g.setColour (isMouseDown ? p.selected : p.hover);
-        g.fillRoundedRectangle (pill, cornerRadius);
+        g.fillRoundedRectangle (pill, corner);
     }
 
     if (isDrawnFocused (tab))
     {
         g.setColour (p.focus);
-        g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
+        g.drawRoundedRectangle (pill.reduced (0.5f), corner, 1.0f);
     }
 
     const auto font = look.getFont();
@@ -1157,6 +1170,79 @@ bool isTabInUse (const juce::TabBarButton& button)
 {
     static const juce::Identifier property ("phaziteTabInUse");
     return (bool) button.getProperties()[property];
+}
+
+float getConcentricCorner (Look look, float gapAcross, float gapDown, float least)
+{
+    return std::max (least, getPanelCorner (look) - std::max (gapAcross, gapDown));
+}
+
+namespace
+{
+    const juce::Identifier& getCardGapAcrossProperty()
+    {
+        static const juce::Identifier property ("phaziteCardGapAcross");
+        return property;
+    }
+
+    const juce::Identifier& getCardGapDownProperty()
+    {
+        static const juce::Identifier property ("phaziteCardGapDown");
+        return property;
+    }
+
+    const juce::Identifier& getWithoutCardsProperty()
+    {
+        static const juce::Identifier property ("phaziteWithoutCards");
+        return property;
+    }
+} // namespace
+
+void setWithoutCards (juce::Component& window)
+{
+    window.getProperties().set (getWithoutCardsProperty(), true);
+}
+
+void setCardCornerGaps (juce::Component& component, std::optional<juce::Point<float>> gaps)
+{
+    auto& properties = component.getProperties();
+    const auto* across = properties.getVarPointer (getCardGapAcrossProperty());
+    const auto* down = properties.getVarPointer (getCardGapDownProperty());
+    const auto had = across != nullptr && down != nullptr;
+
+    if (had == gaps.has_value()
+        && (! had || (juce::exactlyEqual ((float) (double) *across, gaps->x) && juce::exactlyEqual ((float) (double) *down, gaps->y))))
+        return;
+
+    if (gaps.has_value())
+    {
+        properties.set (getCardGapAcrossProperty(), (double) gaps->x);
+        properties.set (getCardGapDownProperty(), (double) gaps->y);
+    }
+    else
+    {
+        properties.remove (getCardGapAcrossProperty());
+        properties.remove (getCardGapDownProperty());
+    }
+
+    component.repaint();
+}
+
+float getCornerInCard (const juce::Component& component, float own)
+{
+    const auto& properties = component.getProperties();
+    const auto* across = properties.getVarPointer (getCardGapAcrossProperty());
+    const auto* down = properties.getVarPointer (getCardGapDownProperty());
+
+    if (across == nullptr || down == nullptr)
+        return own;
+
+    // In a window of its own (a panel in its own window), its panel is no card.
+    if (const auto* window = component.getTopLevelComponent();
+        window != nullptr && (bool) window->getProperties()[getWithoutCardsProperty()])
+        return own;
+
+    return getConcentricCorner (getLook (component), (float) (double) *across, (float) (double) *down, own);
 }
 
 namespace

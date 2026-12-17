@@ -140,6 +140,12 @@ public:
     // inside other controls, such as the chevron that collapses a track.
     void setQuiet (bool);
 
+    // A bare button is its icon alone, never washed: muted at rest, in the text colour under the pointer and while held (the
+    // light themes' bright text is their text, so muted is what leaves room to show the pointer), the focus outline with the
+    // keyboard. A disclosure chevron with no row to wash (the piano roll's lane's fold, whose wash would sit in its card's
+    // corner where no corner a wash could take runs parallel with the card's).
+    void setBare (bool);
+
     // A button of an action bar as VS Code's (the modal card's header, the settings' search): no border, its icon in the muted
     // text colour (icon.foreground), toolbar.hoverBackground under the pointer and toolbar.activeBackground pressed, rounded as a
     // menu's items (itemCornerRadius).
@@ -157,7 +163,7 @@ public:
 
 private:
     Icon icon;
-    bool quiet = false, toolbar = false, accented = false, attention = false;
+    bool quiet = false, toolbar = false, accented = false, attention = false, bare = false;
     std::unique_ptr<juce::Drawable> drawable;
     juce::Colour drawableColour { madeIconColour }; // the color the drawing is in now
 };

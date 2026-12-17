@@ -4,6 +4,7 @@
 #include "PianoRollParts.h"
 #include "model/chords/ChordModel.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 #include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-pianoroll.h>
@@ -312,6 +313,11 @@ void PianoRoll::NoteGrid::paint (juce::Graphics& g)
 juce::Colour getRowGround (const Palette& p, bool inKey)
 {
     return inKey ? p.surface : p.background;
+}
+
+juce::Colour getLaneMarkInk (const Palette& p, juce::Colour hue)
+{
+    return getTrackMarkInk (p, hue, getRowGround (p, false).overlaidWith (hue.withAlpha (ControlLaneTint::clipWash)));
 }
 
 void paintClipPlace (juce::Graphics& g, const juce::Component& on, const TimelineView& timeline, BeatRange range, TrackColourKey colour,

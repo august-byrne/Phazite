@@ -10,10 +10,14 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/project/internal/ProjectContext.h"
 #include "services/Settings.h"
+#include "ui/components/Controls.h"
 #include "ui/components/ToolRow.h"
 #include "ui/playlist/ClipComponent.h"
 #include "ui/playlist/TrackHeader.h"
+#include "ui/shell/ActivityBar.h"
+#include "ui/shell/PanelLayout.h"
 #include "ui/shell/Panels.h"
+#include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/TrackHue.h"
 
@@ -710,4 +714,271 @@ TEST_CASE ("A plain click on a track's header shows its devices and one on a cli
     clickHeader();
     CHECK (upper.getShownTab() == View::playlist);
     REQUIRE (screen.registry.invoke ("view.resetViewPlaces"));
+}
+
+TEST_CASE ("A tab's wash and focus ring, and a key's, in a corner of the panel's card are concentric with the card's corner: its "
+           "corner less their gap from its edges, never less than their own")
+{
+    // The owner, 2026-12-17, in Porcelain's dark mode with the pointer over the lower panel's first tab: "the highlight's corner
+    // radius clashes with the corner radius of the panel". The wash had a control's corners (4 pixels) a few pixels inside the
+    // card's 12-pixel corner, so the two curves didn't run parallel.
+    using phazite::ui::getConcentricCorner;
+    using phazite::ui::getCornerInCard;
+    using phazite::ui::Look;
+    namespace tokens = phazite::ui;
+
+    // The card's corner less the larger of the two gaps, so that the curve keeps at least the smaller one all round; never less
+    // than the least given (a control's corner, where none is).
+    CHECK (getConcentricCorner (Look::porcelain, 2.0f, 4.0f) == doctest::Approx (tokens::Porcelain::plateRadius - 4.0f));
+    CHECK (getConcentricCorner (Look::porcelain, 4.0f, 2.0f) == doctest::Approx (tokens::Porcelain::plateRadius - 4.0f));
+    CHECK (getConcentricCorner (Look::porcelain, 2.0f, 4.0f, 10.0f) == doctest::Approx (10.0f));
+    CHECK (getConcentricCorner (Look::classic, 2.0f, 4.0f) == doctest::Approx (tokens::cornerRadius));
+    CHECK (getConcentricCorner (Look::classic, 1.0f, 1.0f) == doctest::Approx (tokens::cardCornerRadius - 1.0f));
+    CHECK (getConcentricCorner (Look::slate, 2.0f, 4.0f) == doctest::Approx (tokens::cornerRadius));
+
+    for (const auto theme : tokens::everyTheme)
+    {
+        CAPTURE (static_cast<int> (theme));
+        phazite::ui::LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+        phazite::test::AppScreen screen;
+        screen.session.openAtStartup();
+        phazite::test::dispatchPendingMessages();
+        const auto look = tokens::getLook (theme);
+
+        // A view area's tabs: their pill as far in from the card's top left corner as the bar's depth and a view tab's pill
+        // leave it, every tab of the row with the first one's corner. Porcelain's 12 less 4: 8; Classic's 8 less 4 and Slate's
+        // 4 less 4 come to no more than a control's, which they keep.
+        for (const auto row : { Panel::song, Panel::editor })
+        {
+            CAPTURE (static_cast<int> (row));
+            auto& area = dynamic_cast<ViewRow&> (screen.shell.getPanel (row)).getArea (0);
+            auto& bar = area.getTabbedButtonBar();
+            REQUIRE (bar.getNumTabs() > 1);
+            REQUIRE (bar.getPosition() == juce::Point<int>());
+            REQUIRE (bar.getTabButton (0)->getPosition() == juce::Point<int>());
+            area.setCurrentTabIndex (1); // the first behind, which a click would change: it shows its wash
+            phazite::test::dispatchPendingMessages();
+
+            const auto gapDown = ((float) area.getTabBarDepth() - tokens::TabTint::pillHeight) / 2.0f;
+            const auto corner = getConcentricCorner (look, tokens::TabTint::pillInset, gapDown);
+            CHECK (corner == doctest::Approx (look == Look::porcelain ? tokens::Porcelain::plateRadius - gapDown : tokens::cornerRadius));
+
+            for (int i = 0; i < bar.getNumTabs(); ++i)
+                CHECK (getCornerInCard (*bar.getTabButton (i), tokens::cornerRadius) == doctest::Approx (corner));
+
+            // Under the pointer: the pixel just inside the pill's top left, which a control's corner washes, clear in Porcelain,
+            // whose curve begins as far from the corner as the card's; further along its top, past the corner, washed.
+            auto& first = *bar.getTabButton (0);
+            first.setState (juce::Button::buttonOver);
+            const auto image = first.createComponentSnapshot (first.getLocalBounds());
+            first.setState (juce::Button::buttonNormal);
+            const auto x = (int) tokens::TabTint::pillInset + 1, y = (int) gapDown + 1;
+
+            if (look == Look::porcelain)
+                CHECK (image.getPixelAt (x, y).getAlpha() == 0);
+            else
+                CHECK (image.getPixelAt (x, y).getAlpha() > 0);
+
+            CHECK (image.getPixelAt ((int) (tokens::TabTint::pillInset + corner) + 1, y).getAlpha() > 0);
+        }
+
+        // The activity bar's icons, whose first box sits in its card's top left corner; the lower panel's corner buttons in its
+        // top right one, and the inspector's X; each row with its corner, Porcelain's larger than its keys' own.
+        auto& activity = screen.shell.getActivityBar();
+        auto& browser = activity.getButton (phazite::ui::LeftView::browser);
+        const auto activityCorner =
+            getConcentricCorner (look, ((float) browser.getWidth() - tokens::Shell::activityBoxSize) / 2.0f,
+                                 (float) browser.getY() + ((float) browser.getHeight() - tokens::Shell::activityBoxSize) / 2.0f);
+
+        for (const auto view : { phazite::ui::LeftView::browser, phazite::ui::LeftView::project, phazite::ui::LeftView::versions })
+            CHECK (getCornerInCard (activity.getButton (view), tokens::cornerRadius) == doctest::Approx (activityCorner));
+
+        CHECK (getCornerInCard (activity.getSettingsButton(), tokens::cornerRadius) == doctest::Approx (activityCorner));
+        auto buttons = phazite::test::findAll<phazite::ui::PanelButtons> (screen.shell);
+        REQUIRE (buttons.size() == 2);
+
+        for (auto* each : buttons)
+        {
+            REQUIRE (each->getNumChildComponents() > 0);
+            const auto down = each->getNumChildComponents() == 3
+                                  ? (float) (tokens::Space::xs / 2)
+                                  : (float) ((tokens::SideBar::titleHeight - tokens::SideBar::actionSize) / 2);
+            const auto across = each->getNumChildComponents() == 3 ? (float) tokens::Space::xs : (float) tokens::SideBar::titlePadding;
+
+            for (auto* button : each->getChildren())
+                CHECK (getCornerInCard (*button, tokens::cornerRadius) == doctest::Approx (getConcentricCorner (look, across, down)));
+        }
+
+        if (look == Look::porcelain)
+        {
+            CHECK (activityCorner > tokens::cornerRadius);
+            CHECK (getConcentricCorner (look, (float) tokens::Space::xs, (float) (tokens::Space::xs / 2)) > tokens::Porcelain::tileCorner);
+        }
+        else
+        {
+            CHECK (activityCorner == doctest::Approx (tokens::cornerRadius));
+        }
+    }
+}
+
+TEST_CASE ("The control at the end of a view area's tools, where a narrow window brings it to the card's top right corner, takes a "
+           "corner concentric with the card's; the others keep their own, and so does it short of the corner")
+{
+    using phazite::ui::getConcentricCorner;
+    using phazite::ui::getCornerInCard;
+    namespace tokens = phazite::ui;
+
+    for (const auto theme : tokens::everyTheme)
+    {
+        CAPTURE (static_cast<int> (theme));
+        phazite::ui::LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+        phazite::test::AppScreen screen;
+        screen.session.openAtStartup();
+        phazite::test::dispatchPendingMessages();
+        const auto look = tokens::getLook (theme);
+
+        // The playlist in the upper area, whose tab row has no buttons after its tools: they run on to the card's corner.
+        auto& upper = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::song)).getArea (0);
+        REQUIRE (upper.getShownTab() == View::playlist);
+        auto* tools = upper.getShownTools();
+        REQUIRE (tools != nullptr);
+
+        const auto atEnd = [tools]
+        {
+            juce::Component* end = nullptr;
+
+            for (auto* control : tools->getChildren())
+                if (control->isVisible() && (end == nullptr || control->getRight() > end->getRight()))
+                    end = control;
+
+            return end;
+        };
+
+        const auto fromCorner = [&upper] (juce::Component& control)
+        { return upper.getLocalArea (&control, control.getLocalBounds()).withRight (upper.getWidth()); };
+
+        // At the window's width the row ends far from the corner: its end keeps its own corner.
+        auto* end = atEnd();
+        REQUIRE (end != nullptr);
+        REQUIRE (fromCorner (*end).getWidth() > 2 * tokens::ToolRowTint::button);
+        CHECK (getCornerInCard (*end, tokens::cornerRadius) == doctest::Approx (tokens::cornerRadius));
+
+        // Narrower, a pixel at a time, until the row's end comes as near the card's edge as a pill's gap from it.
+        auto inCorner = false;
+
+        for (int width = upper.getWidth(); width > tokens::Shell::minimumAreaWidth && ! inCorner; --width)
+        {
+            upper.setSize (width, upper.getHeight());
+            end = atEnd();
+            inCorner = end != nullptr && fromCorner (*end).getWidth() - end->getWidth() <= tokens::Space::xs;
+        }
+
+        REQUIRE (inCorner);
+        const auto place = fromCorner (*end);
+        const auto corner = getConcentricCorner (look, (float) (place.getWidth() - end->getWidth()), (float) place.getY());
+        CHECK (getCornerInCard (*end, tokens::cornerRadius) == doctest::Approx (corner));
+
+        if (look == tokens::Look::porcelain)
+            CHECK (corner > tokens::Porcelain::tileCorner);
+        else
+            CHECK (corner == doctest::Approx (tokens::cornerRadius));
+
+        for (auto* control : tools->getChildren())
+            if (control != end)
+                CHECK (getCornerInCard (*control, tokens::cornerRadius) == doctest::Approx (tokens::cornerRadius));
+    }
+}
+
+TEST_CASE ("A key in a panel's corner paints its wash concentric with the card's corner, as a number field in one does; a panel in a "
+           "window of its own is no card, and keeps its pills' own corners")
+{
+    using phazite::ui::getConcentricCorner;
+    using phazite::ui::getCornerInCard;
+    using phazite::ui::setCardCornerGaps;
+    namespace tokens = phazite::ui;
+
+    // The sum of the alpha a picture has at its top left or top right corner, so many pixels square.
+    const auto cornerAlpha = [] (const juce::Image& image, bool right)
+    {
+        auto sum = 0;
+
+        for (int x = 0; x < 3; ++x)
+            for (int y = 0; y < 3; ++y)
+                sum += image.getPixelAt (right ? image.getWidth() - 1 - x : x, y).getAlpha();
+
+        return sum;
+    };
+
+    for (const auto theme : { tokens::ThemeName::porcelainDark, tokens::ThemeName::porcelainLight })
+    {
+        CAPTURE (static_cast<int> (theme));
+        phazite::ui::LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+        {
+            phazite::test::AppScreen screen;
+            screen.session.openAtStartup();
+            phazite::test::dispatchPendingMessages();
+
+            // The lower panel's X, in its card's top right corner, under the pointer: just inside its corner, clear, as its curve
+            // begins as far from the corner as the card's does; with a key's own corner there, washed further into it.
+            phazite::ui::PanelButtons* lower = nullptr;
+
+            for (auto* each : phazite::test::findAll<phazite::ui::PanelButtons> (screen.shell))
+                if (each->getNumChildComponents() == 3)
+                    lower = each;
+
+            REQUIRE (lower != nullptr);
+            auto& hide = dynamic_cast<juce::Button&> (*lower->getChildComponent (2));
+            const auto paintOver = [&hide]
+            {
+                hide.setState (juce::Button::buttonOver);
+                auto image = hide.createComponentSnapshot (hide.getLocalBounds());
+                hide.setState (juce::Button::buttonNormal);
+                return image;
+            };
+
+            const auto concentric = paintOver();
+            CHECK (concentric.getPixelAt (hide.getWidth() - 2, 1).getAlpha() == 0);
+            CHECK (concentric.getPixelAt (hide.getWidth() / 2 + 2, 1).getAlpha() > 0); // its top, past the corner
+            setCardCornerGaps (hide, std::nullopt);
+            CHECK (cornerAlpha (paintOver(), true) > cornerAlpha (concentric, true));
+        }
+
+        // A number field (the audio clip editor's last tool), told it sits in a card's corner: its corner the concentric one.
+        phazite::ui::NumberField field ("Tempo", 20.0, 999.0, 0.01, 120.0);
+        field.setSize (64, 24);
+        const auto paint = [&field]
+        {
+            juce::Image image (juce::Image::ARGB, field.getWidth(), field.getHeight(), true, juce::SoftwareImageType());
+            juce::Graphics g (image);
+            field.paintEntireComponent (g, false);
+            return image;
+        };
+
+        const auto own = paint();
+        setCardCornerGaps (field, juce::Point<float> (2.0f, 4.0f));
+        CHECK (getCornerInCard (field, tokens::cornerRadius) == doctest::Approx (tokens::Porcelain::plateRadius - 4.0f));
+        CHECK (cornerAlpha (paint(), false) < cornerAlpha (own, false));
+    }
+
+    // A panel in a window of its own (ui/shell/ShellLayout.h) is no card: what sits in it keeps its own corner, whatever its gaps.
+    phazite::ui::LookAndFeel lookAndFeel;
+    lookAndFeel.setTheme (tokens::ThemeName::porcelainDark);
+    juce::Component window, pill;
+    window.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&window] { window.setLookAndFeel (nullptr); } };
+    window.addAndMakeVisible (pill);
+    setCardCornerGaps (pill, juce::Point<float> (2.0f, 4.0f));
+    CHECK (getCornerInCard (pill, tokens::cornerRadius) == doctest::Approx (tokens::Porcelain::plateRadius - 4.0f));
+    phazite::ui::setWithoutCards (window);
+    CHECK (getCornerInCard (pill, tokens::cornerRadius) == doctest::Approx (tokens::cornerRadius));
 }

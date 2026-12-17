@@ -90,11 +90,11 @@ shows a stem for each note.
 ## Controllers
 
 The lane under the notes shows the velocities, or a controller's values: the sustain pedal, the mod wheel, any other
-controller, the pitch bend, the keys' pressure or program changes, on one MIDI channel. Click the button beside the
-lane's chevron (it reads **Velocity**) and pick one:
+controller, the pitch bend, the keys' pressure or program changes, on one MIDI channel. Click the list under the
+lane's chevron (it reads **Velocity**; beside the chevron while the lane is folded) and pick one:
 
-- **In these clips** lists what the clips you are editing hold. While they hold values the lane doesn't show, the button
-  has a dot, and its tooltip names them: they play, whichever lane shows.
+- **In these clips** lists what the clips you are editing hold. While they hold values the lane doesn't show, the list
+  has a dot before its arrow, and its tooltip names them: they play, whichever lane shows.
 - Then the usual ones (**Pitch Bend**, **Mod Wheel**, **Sustain Pedal**, **Expression**, **Volume**, **Pan**,
   **Channel Pressure**, **Program Change**), **Other Controller** for any controller by its number, and **Channel** for
   the same kind on another channel.

@@ -63,6 +63,7 @@ struct ShellLayout::PanelWindow : public juce::DocumentWindow,
           close (std::move (onClose))
     {
         setUsingNativeTitleBar (true);
+        setWithoutCards (*this); // its panel fills it: no card, whose corners the pills in its rows would follow
         setContentNonOwned (&panel, false);
         setResizable (true, false);
         setResizeLimits (240, 240, 16384, 16384);
@@ -780,6 +781,7 @@ void ShellLayout::placePanelButtons()
         const auto bounds = parts.lowerRow.getBounds();
         const auto width = parts.editorButtons.getPreferredWidth();
         parts.editorButtons.setBounds (bounds.getRight() - width - Space::xs, bounds.getY() + Space::xs / 2, width, Shell::panelButtonSize);
+        parts.editorButtons.setCornerGaps ({ (float) Space::xs, (float) (Space::xs / 2) });
     }
 
     // At the right end of the inspector's title while it is docked, where a side panel's view's title has its actions
@@ -790,6 +792,7 @@ void ShellLayout::placePanelButtons()
         const auto width = parts.inspectorButtons.getPreferredWidth();
         const auto size = parts.inspectorButtons.getButtonSize();
         parts.inspectorButtons.setBounds (row.getRight() - width - SideBar::titlePadding, row.getCentreY() - size / 2, width, size);
+        parts.inspectorButtons.setCornerGaps ({ (float) SideBar::titlePadding, (float) (row.getCentreY() - size / 2 - row.getY()) });
     }
 
     parts.inspector.setTitleRoom (

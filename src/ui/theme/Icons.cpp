@@ -394,6 +394,12 @@ void IconButton::setQuiet (bool shouldBeQuiet)
     repaint();
 }
 
+void IconButton::setBare (bool shouldBeBare)
+{
+    bare = shouldBeBare;
+    repaint();
+}
+
 void IconButton::setToolbarStyle (bool isToolbar)
 {
     toolbar = isToolbar;
@@ -417,7 +423,23 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
     const auto& p = getPalette (*this);
     const bool on = getToggleState() || accented;
 
-    if (attention && ! on)
+    if (bare)
+    {
+        // Its focus outline alone, as a quiet key draws it (ui/theme/Materials.h), with no wash.
+        if (isDrawnFocused (*this))
+        {
+            const auto bounds = getLocalBounds().toFloat();
+            drawKey (g, getLook (*this), p,
+                     { .intent = getButtonIntent (*this),
+                       .face = KeyFace::quiet,
+                       .legend = KeyLegend::icon,
+                       .state = { .enabled = isEnabled(), .focused = true, .alpha = isEnabled() ? 1.0f : 0.5f },
+                       .shape = MaterialShape::rounded (bounds, cornerRadius),
+                       .bounds = bounds,
+                       .origin = getWindowOrigin (*this) });
+        }
+    }
+    else if (attention && ! on)
     {
         getLookAndFeel().drawButtonBackground (g, *this, p.surfaceRaised.interpolatedWith (p.warning, attentionTint), isHighlighted,
                                                isDown);
@@ -427,9 +449,11 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
         // A key of a toolbar (ui/theme/Materials.h): as VS Code's toolbars' buttons, no border, the hover wash under the
         // pointer, the focus outline with the keyboard; the window's toolbars' in their own washes, with a menu item's corners.
         // On, it is drawn as a button that is on is (LookAndFeel::drawButtonBackground()): lit while it is a switch, else
-        // filled in its on colour, in the button's shape.
+        // filled in its on colour, in the button's shape. In a corner of its panel's card, its corners concentric with the
+        // card's (getCornerInCard()).
         const auto bounds = getLocalBounds().toFloat();
         const auto focused = isDrawnFocused (*this);
+        const auto corner = getCornerInCard (*this, toolbar && ! on ? itemCornerRadius : cornerRadius);
         drawKey (g, getLook (*this), p,
                  { .intent = getButtonIntent (*this),
                    .face = toolbar ? KeyFace::toolbar : KeyFace::quiet,
@@ -440,8 +464,8 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
                               .on = on,
                               .focused = focused,
                               .alpha = isEnabled() ? 1.0f : 0.5f },
-                   .shape = on ? MaterialShape::joined (bounds, cornerRadius, isConnectedOnLeft(), isConnectedOnRight())
-                               : MaterialShape::rounded (bounds, toolbar ? itemCornerRadius : cornerRadius),
+                   .shape = on ? MaterialShape::joined (bounds, corner, isConnectedOnLeft(), isConnectedOnRight())
+                               : MaterialShape::rounded (bounds, corner),
                    .bounds = bounds,
                    .fill = on ? findColour (juce::TextButton::buttonOnColourId) : juce::Colour(),
                    .joinLine = findColour (juce::TextButton::textColourOnId).withAlpha (0.4f),
@@ -466,6 +490,7 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
                                                             .ink = p.textOnAccent,
                                                             .onColour = findColour (juce::TextButton::buttonOnColourId),
                                                             .accented = accented || getButtonRole (*this) != ButtonRole::neither })
+                     : bare                  ? (isHighlighted || isDown ? p.text : p.textMuted)
                      : toolbar               ? p.textMuted
                                              : p.text;
     const auto colour = ink.withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f);

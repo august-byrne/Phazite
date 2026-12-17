@@ -5,6 +5,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <optional>
+
 namespace phazite::ui
 {
 class TintedIcon; // Icons.h
@@ -46,9 +48,33 @@ struct TabLook
 // In front: its name bright, and a line on the side that faces what it shows (TabLook::side), as long as its name or its icon
 // (TabTint::lineLeast at least), in the text colour or the look's own; behind, its name muted; under the pointer, the hover
 // wash behind it (the selection's while pressed); ringed while it has the keyboard focus. Never the colour of something
-// switched on: a tab switches nothing on.
+// switched on: a tab switches nothing on. The wash and the ring have a control's corners (cornerRadius), or, where the tab's
+// row sits in a corner of its panel's card, corners concentric with the card's (getCornerInCard()).
 void paintTab (juce::Graphics&, juce::Button& tab, juce::Rectangle<float> area, bool front, bool isMouseOver, bool isMouseDown,
                const TabLook&);
+
+// The corner of a pill (a tab's wash and its focus ring, a key's) in a corner of the panel's card it sits in, so far in from
+// the card's edges across and down: concentric with the card's corner in a look (getPanelCorner(), ui/theme/Materials.h), as
+// Apple's concentric rule has it, so that the two curves run parallel: the card's corner less the pill's gap from its edges,
+// the larger gap where the two differ, so that the pill's curve keeps at least its smaller gap from the card's all round its
+// corner; never less than the least corner given (a control's, or the pill's own). Classic's and Slate's corners less the gaps
+// their rows leave come to no more than a control's, so their pills keep theirs.
+float getConcentricCorner (Look, float gapAcross, float gapDown, float least = cornerRadius);
+
+// Where a pill sits in a corner of its panel's card: so far in from the card's edges across (x) and down (y), as the place that
+// lays out its row works them out (a view area's tabs, the activity bar's icons, a side panel's title actions, a panel's
+// corner buttons), the same for every pill of the row, which is one row; or nowhere (nullopt). Setting it repaints the
+// component only when it changes.
+void setCardCornerGaps (juce::Component&, std::optional<juce::Point<float>> gaps);
+
+// The corner a component draws its pill with: its own, or, where it sits in a corner of its card (setCardCornerGaps()), the
+// one concentric with the card's in the component's look where that is larger (getConcentricCorner()); its own in a window
+// without cards (setWithoutCards()), whatever its gaps.
+float getCornerInCard (const juce::Component&, float own);
+
+// A window whose content is no card: a panel in a window of its own (ui/shell/ShellLayout.h), whose rows' pills keep their own
+// corners (getCornerInCard()), as nothing round them is rounded.
+void setWithoutCards (juce::Component& window);
 
 // How the option in effect of a choice is lit: as a switch that is on (switchedOn, switchedOnEdge, its text in switchedOnInk:
 // getChoiceChip()), or in the group's own colours where it has them (a device's tint).
@@ -72,6 +98,19 @@ void paintChoiceOption (juce::Graphics&, const juce::Component& option, juce::Re
 
 // The smallest rectangle round a choice's options that show: where its group paints its frame.
 juce::Rectangle<int> getChoiceFrame (const juce::Component& group);
+
+// A list to pick one of (FieldKind::list, ui/theme/Materials.h), in its bounds: a juce::ComboBox (LookAndFeel::drawComboBox()),
+// or a button that opens a list of one kind of thing and names the one chosen (the piano roll's lane chooser). Its field in the
+// list's colours (juce::ComboBox's colour IDs, the component's own or its look's), washed under the pointer, outlined in the
+// focus colour while it has the keyboard; its arrow at its right, its middle so far in (a juce::ComboBox's Space::m; a list
+// too narrow to spare that, nearer), in the list's arrow colour; half as opaque while disabled. The name chosen is the
+// component's to write, left of the arrow (getListFieldNameArea()).
+void paintListField (juce::Graphics&, const juce::Component& list, bool isMouseOver, bool focused, int arrowInset = Space::m);
+
+// Where the name of a list that writes its own fits (the piano roll's lane chooser), in a list so wide, its arrow so far in
+// (paintListField()): from its left inset to the arrow, less a gap. A juce::ComboBox's name is its label's, which
+// LookAndFeel::positionComboBoxText() places where JUCE's label puts it, with its own border.
+juce::Rectangle<float> getListFieldNameArea (juce::Rectangle<float> bounds, int arrowInset);
 
 // A knob's lanes (KnobLane), from its middle out, which never touch, as radii from its centre in pixels: the pointer, the
 // device's own modulation on the inner disc's rim, the groove the keyboard's focus lights, the track and value arcs, a clear

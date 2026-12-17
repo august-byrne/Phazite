@@ -456,7 +456,8 @@ void AppShell::paint (juce::Graphics& g)
     // as they move (PanelCards::setCards()), this with it, as the overlay isn't opaque.
     for (const auto& card : cards.getCards())
         if (! card.isEmpty() && g.clipRegionIntersects (card.expanded (getPlateReach (look, p, PlateKind::panel))))
-            drawPlate (g, look, p, { .kind = PlateKind::panel, .area = card.toFloat(), .fill = p.surface, .radius = cardCornerRadius });
+            drawPlate (g, look, p,
+                       { .kind = PlateKind::panel, .area = card.toFloat(), .fill = p.surface, .radius = getPanelCorner (look) });
 }
 
 void AppShell::keepOverlaysInFront()

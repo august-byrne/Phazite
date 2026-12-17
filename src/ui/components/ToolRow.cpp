@@ -256,6 +256,35 @@ void ToolRow::resized()
     const auto moreX = x + (first ? 0 : ToolRowTint::gap);
     moreButton.setBounds (moreX, y, ToolRowTint::button, ToolRowTint::button);
     moreButton.setVisible (needsMore() && moreX + ToolRowTint::button <= getWidth());
+
+    // The control at its right end in the card's corner, where the row runs on to one: its corner concentric with the card's.
+    juce::Component* last = moreButton.isVisible() ? &moreButton : nullptr;
+
+    for (size_t i = 0; i < count && last == nullptr; ++i)
+        if (inRow[count - 1 - i])
+            last = items[count - 1 - i].control;
+
+    for (auto* control : getChildren())
+    {
+        const auto inCorner = cardCorner.has_value() && control == last;
+        setCardCornerGaps (*control, inCorner
+                                         ? std::optional (juce::Point<float> (cardCorner->x + (float) (getWidth() - control->getRight()),
+                                                                              cardCorner->y + (float) control->getY()))
+                                         : std::nullopt);
+    }
+}
+
+void ToolRow::setCardCorner (std::optional<juce::Point<float>> fromRowEnd)
+{
+    const auto same = fromRowEnd.has_value() == cardCorner.has_value()
+                      && (! fromRowEnd.has_value()
+                          || (juce::exactlyEqual (fromRowEnd->x, cardCorner->x) && juce::exactlyEqual (fromRowEnd->y, cardCorner->y)));
+
+    if (same)
+        return;
+
+    cardCorner = fromRowEnd;
+    resized();
 }
 
 juce::PopupMenu ToolRow::getMoreMenu() const

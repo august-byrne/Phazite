@@ -1389,8 +1389,10 @@ namespace
                     }
 
                     // While it has the keyboard focus, all of it inside the focus outline, as a tile is: the glaze's rim lies
-                    // on its outline, where the focus would be drawn over it in its colour (the same in the light mode).
-                    const auto placed = place (classic::getFocusedFill (key), key.bounds, Porcelain::tileCorner);
+                    // on its outline, where the focus would be drawn over it in its colour (the same in the light mode). Its
+                    // corners a tile's, or the place's where larger: a key in a corner of its panel's card, concentric with it.
+                    const auto corner = std::max (Porcelain::tileCorner, key.shape.corner);
+                    const auto placed = place (classic::getFocusedFill (key), key.bounds, corner);
                     const auto onColour = key.lit || key.fill.isTransparent() ? p.accent : key.fill;
 
                     if (key.accented)
@@ -1400,7 +1402,7 @@ namespace
                                 state.enabled && state.over, state.enabled && state.down, state.alpha);
 
                     if (state.focused)
-                        drawFocus (g, p, key, Porcelain::tileCorner + Porcelain::focusCornerGrowth);
+                        drawFocus (g, p, key, corner + Porcelain::focusCornerGrowth);
 
                     return;
                 }
@@ -1670,16 +1672,17 @@ namespace
                     // Its corners, between its rectangle and its continuous corners, in the table's colour; no edge.
                     PlatePaths made;
                     auto& paths = plate.paths != nullptr ? *plate.paths : made;
+                    const auto radius = getPanelCorner (Look::porcelain);
 
                     if (paths.look != Look::porcelain || ! isSameArea (paths.area, plate.area)
-                        || ! juce::exactlyEqual (paths.radius, Porcelain::plateRadius))
+                        || ! juce::exactlyEqual (paths.radius, radius))
                     {
                         paths.look = Look::porcelain;
                         paths.area = plate.area;
-                        paths.radius = Porcelain::plateRadius;
+                        paths.radius = radius;
                         paths.fill.clear();
                         paths.fill.addRectangle (plate.area);
-                        addSoftRect (paths.fill, plate.area, Porcelain::plateRadius);
+                        addSoftRect (paths.fill, plate.area, radius);
                         paths.fill.setUsingNonZeroWinding (false);
                         paths.edge.clear();
                     }
@@ -1756,11 +1759,12 @@ namespace
                 case FieldKind::number:
                 case FieldKind::display:
                 {
-                    // A translucent shade of what it sits on.
+                    // A translucent shade of what it sits on, with a tile's corners, or the shape's where larger (a field in a
+                    // corner of its panel's card, concentric with it).
                     if (field.fill.isTransparent())
                         return;
 
-                    const auto placed = place (field.shape, field.bounds, Porcelain::tileCorner);
+                    const auto placed = place (field.shape, field.bounds, std::max (Porcelain::tileCorner, field.shape.corner));
                     fillOutline (g, placed, getFieldShade (p, field.state.enabled ? 1.0f : ButtonTint::disabledAlpha));
                     return;
                 }
@@ -1809,7 +1813,7 @@ namespace
                         return;
 
                     const auto shape = field.kind == FieldKind::search ? field.shape.withArea (field.bounds) : field.shape;
-                    const auto placed = place (shape, field.bounds, Porcelain::tileCorner);
+                    const auto placed = place (shape, field.bounds, std::max (Porcelain::tileCorner, field.shape.corner));
                     edgeOutline (g, placed, field.edge.withMultipliedAlpha (field.state.alpha));
                     return;
                 }
@@ -2233,12 +2237,12 @@ namespace
         //==============================================================================
         void drawPlate (juce::Graphics& g, const Palette& p, const PlateSpec& plate)
         {
-            // Slate lies flat: no shadow under a panel's card, whose corners are cut square (Slate::plateCorner), its edge a
+            // Slate lies flat: no shadow under a panel's card, whose corners are cut square (getPanelCorner()), its edge a
             // scored line in the border colour; the rest as Classic's (no plate on a plate: a device's parts keep their lines).
             if (plate.kind == PlateKind::panelRim)
             {
                 auto rim = plate;
-                rim.radius = Slate::plateCorner;
+                rim.radius = getPanelCorner (Look::slate);
                 classic::drawPlate (g, Look::slate, p, rim);
                 return;
             }
@@ -2470,6 +2474,21 @@ juce::Colour getFrameColour (Look look, const Palette& p)
     return look == Look::porcelain ? porcelain::getTable (p) : p.surface;
 }
 
+float getPanelCorner (Look look)
+{
+    switch (look)
+    {
+        case Look::porcelain:
+            return Porcelain::plateRadius;
+        case Look::slate:
+            return Slate::plateCorner;
+        case Look::classic:
+            break;
+    }
+
+    return cardCornerRadius;
+}
+
 void drawKey (juce::Graphics& g, Look look, const Palette& p, const KeySpec& key)
 {
     if (look == Look::porcelain)
@@ -2611,29 +2630,40 @@ namespace
     {
         return mark.area.getSmallestIntegerContainer();
     }
+
+    // A track's colour mixed toward black (light) or white (dark) by this share at least, or further, a step at a time: the
+    // least that reads 3:1 on its ground (WCAG 2.2, 1.4.11).
+    juce::Colour deepenUntilItReads (const Palette& p, juce::Colour colour, juce::Colour ground, float leastShare)
+    {
+        constexpr auto least = 3.0;  // WCAG 2.2, 1.4.11
+        constexpr auto step = 0.05f; // how much further each try mixes it
+        const auto toward = isLight (p) ? juce::Colours::black : juce::Colours::white;
+        auto share = leastShare;
+        auto mixed = colour.interpolatedWith (toward, share);
+
+        while (getContrastRatio (mixed, ground) < least && share < 1.0f)
+        {
+            share = std::min (1.0f, share + step);
+            mixed = colour.interpolatedWith (toward, share);
+        }
+
+        return mixed;
+    }
 } // namespace
 
 std::optional<juce::Colour> getTrackMarkEdge (const Palette& p, juce::Colour colour, juce::Colour ground)
 {
-    constexpr auto least = 3.0;  // WCAG 2.2, 1.4.11
-    constexpr auto step = 0.05f; // how much further each try mixes it
-    const auto light = isLight (p);
-
-    if (! light && getContrastRatio (colour, ground) >= least)
+    if (! isLight (p) && getContrastRatio (colour, ground) >= 3.0) // WCAG 2.2, 1.4.11
         return {};
 
-    // Its own hue, mixed toward black (light) or white (dark) by the lit lights' edge's share, or further: the least that reads.
-    const auto toward = light ? juce::Colours::black : juce::Colours::white;
-    auto share = SwitchTint::litEdge;
-    auto edge = colour.interpolatedWith (toward, share);
+    // Its own hue, mixed by the lit lights' edge's share at least, so that an edge reads as one round the mark.
+    return deepenUntilItReads (p, colour, ground, SwitchTint::litEdge);
+}
 
-    while (getContrastRatio (edge, ground) < least && share < 1.0f)
-    {
-        share = std::min (1.0f, share + step);
-        edge = colour.interpolatedWith (toward, share);
-    }
-
-    return edge;
+juce::Colour getTrackMarkInk (const Palette& p, juce::Colour colour, juce::Colour ground)
+{
+    // Its own hue where it reads, else deepened no further than it must: the mark stays the colour the notes are filled in.
+    return isLight (p) ? deepenUntilItReads (p, colour, ground, 0.0f) : colour;
 }
 
 void fillTrackMark (juce::Graphics& g, Look look, const TrackMarkSpec& mark, juce::Colour colour)

@@ -167,12 +167,18 @@ bool hasOwnCardShadow (Look);
 // Classic and Slate: the surface; Porcelain: its grey table.
 juce::Colour getFrameColour (Look, const Palette&);
 
+// The corner of a panel's card in a look, round which its rim is drawn (PlateKind::panelRim; ui/shell/PanelLayout.h:
+// PanelCards): Classic's cards' (cardCornerRadius), Porcelain's plates' continuous ones (Porcelain::plateRadius), Slate's cut
+// square (Slate::plateCorner).
+float getPanelCorner (Look);
+
 //==============================================================================
 // The key: a button, by what it is for (its intent, ui::ButtonIntent), its state and its shape. Classic draws each face
 // as the window always drew it. Porcelain: a button that changes the music a thin flat tile laid on the plate (a white
 // of the plate's tone; in the light its foot's shade and its edge, in the dark a crown of light along the inside of its
 // upper half; pressed while held), one filled in its colour that colour on the tile; the workspace's quiet and toolbar
-// buttons and an icon that opens something etched into the plate with no body (a veil under the pointer); an add an
+// buttons and an icon that opens something etched into the plate with no body (a veil under the pointer, with a tile's
+// corners, or the shape's where they are larger: a quiet key in a corner of its panel's card, concentric with it); an add an
 // empty slot; on, the glaze of its colour with a rim (getGlaze()); a chosen option and a set filter chip glazed in
 // their colours; a fader's thumb raised and lit from above; a tick box and a radio small fields (a field's inset shade,
 // a tick box's corners a field's scaled to its size, a radio round) in the one border every look gives them; the
@@ -294,7 +300,8 @@ juce::Colour getGlaze (Look, const Palette&, juce::Colour);
 //==============================================================================
 // The field: where a value is typed, read or picked, and the frame a choice's options sit in. Classic: its fill, and its edge
 // half a pixel inside its outline. Porcelain: a text, number or display field and the command search a translucent shade of
-// what it sits on, with no rim but the focus's while it has the keys; a list to pick from a tile; a choice's frame and a meter's
+// what it sits on, with no rim but the focus's while it has the keys, its corners a tile's or the shape's where larger (a
+// field in a corner of its panel's card, concentric with it); a list to pick from a tile; a choice's frame and a meter's
 // well as Classic's. Slate: a text, number or display field, the command search and a choice's frame a darker bed cut into the
 // slate (Slate::bedDark, bedLight), the display's warmed by its own light; no rim but the focus's while it has the keys (a
 // choice's frame keeps its line); a list to pick from a stone key; a meter's well as Classic's.
@@ -406,6 +413,12 @@ void drawTrackMark (juce::Graphics&, Look, const Palette&, const TrackMarkSpec&)
 // A mark's edge on its ground (drawTrackMark()): its colour, or nothing where the mark's own colour reads 3:1 there in the dark
 // mode.
 std::optional<juce::Colour> getTrackMarkEdge (const Palette&, juce::Colour colour, juce::Colour ground);
+
+// A track's colour drawn as a line or a dot on a ground (the piano roll's lane under the notes: a velocity's stem and ball, a
+// controller's steps and dots): in the dark mode the colour as it is; in the light mode, where the paler hues read under 2:1 on
+// a near-white ground, its own hue deepened by the same rule as a mark's edge (getTrackMarkEdge()) but from none: no further
+// than it must to read 3:1, so a hue that reads already stays the colour the notes are filled in.
+juce::Colour getTrackMarkInk (const Palette&, juce::Colour colour, juce::Colour ground);
 
 // The wash of a row that is chosen, in its own colour (a selected track's header): inset from its column's edges by the place,
 // its corners the look's: Classic a control's (cornerRadius), Porcelain a tile's (Porcelain::tileCorner), Slate

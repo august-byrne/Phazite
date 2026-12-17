@@ -20,10 +20,16 @@ namespace phazite::ui
 // The colors the notes of these clips are drawn in: each clip's, its track's.
 std::map<ClipID, TrackColourKey> getNoteColours (const ProjectContext&, const std::vector<NoteData>&);
 
-// The ground of the note grid's rows: those in the key (in drum mode, every other row) a step off the panel, the others the
-// panel's. The lane under the notes paints on the ground of a row in the key, so that it reads as the grid's time line,
-// apart from the panel round the editor.
+// The ground of the note grid's rows: those in the key (in drum mode, every other row) the panel's own (the surface), the
+// others a step off it, the editor's canvas (the background). The lane under the notes and its column under the keys paint
+// on the canvas, the ground of a row out of the key, so that the lane reads as the grid's time line, apart from the panel's
+// plate round the editor.
 juce::Colour getRowGround (const Palette&, bool inKey);
+
+// The ink of a mark in a track's colour in the lane under the notes (a velocity's stem and ball, a controller's steps, dots and
+// stems, a program change's line), on that colour's clip wash over the lane's ground: the colour itself in the dark modes; in
+// the light ones deepened until it reads 3:1 there, as a capsule's edge is (ui::getTrackMarkInk(), ui/theme/Materials.h).
+juce::Colour getLaneMarkInk (const Palette&, juce::Colour hue);
 
 // Where a clip shown is, as the note grid and the lane under it show it: a wash in its track's colour, a line at each end.
 void paintClipPlace (juce::Graphics&, const juce::Component& on, const TimelineView&, BeatRange, TrackColourKey, juce::Rectangle<int> area);
@@ -180,15 +186,24 @@ struct PianoRoll::VelocityLane : public juce::Component,
 };
 
 //==============================================================================
-// The chooser of what the lane under the notes shows (PianoRoll::getLaneMenu()), beside its chevron: the lane's name, cut
-// where the room is short and whole in its tooltip, with a mark while the clips shown hold values the lane doesn't show,
-// which its tooltip names (nothing plays unseen).
+// The chooser of what the lane under the notes shows (PianoRoll::getLaneMenu()), with its chevron: a list to pick from, as every
+// list is drawn (paintListField()), the lane's name at its size, cut short with an ellipsis where the room is short and whole in
+// its tooltip, its arrow at its right, and before the arrow, clear of it, a mark while the clips shown hold values the lane
+// doesn't show, which its tooltip names (nothing plays unseen).
 struct PianoRoll::LaneButton : public juce::TextButton
 {
     LaneButton();
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+    int getIdealWidth() const; // its name whole, its mark while it shows, and its arrow
 
     bool marked = false;
+    static constexpr int arrowInset = Space::s; // its arrow's middle from its right edge (paintListField())
+
+private:
+    // In its bounds: its mark's place, at the right of where a list's name goes (getListFieldNameArea()), and its name's, the
+    // rest of that, less a gap, while the mark shows.
+    juce::Rectangle<float> getMarkArea (juce::Rectangle<float> bounds) const;
+    juce::Rectangle<float> getNameArea (juce::Rectangle<float> bounds) const;
 };
 
 //==============================================================================

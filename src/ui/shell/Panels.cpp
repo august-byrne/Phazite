@@ -17,6 +17,7 @@
 #include <PhaziteText/ui-shell.h>
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace phazite::ui
@@ -833,6 +834,24 @@ void ViewArea::resized()
 
     if (hasTools)
         shownTools->setBounds (rest.withTrimmedLeft (ToolRowTint::fromTabs));
+
+    // The tools run on to the card's top right corner where no corner buttons come after them: the one at their end, as the
+    // row fills, takes a corner concentric with the card's.
+    if (auto* toolRow = hasTools ? dynamic_cast<ToolRow*> (shownTools.getComponent()) : nullptr)
+        toolRow->setCardCorner (
+            cornerButtons == 0 ? std::optional (juce::Point<float> ((float) (getWidth() - toolRow->getRight()), (float) toolRow->getY()))
+                               : std::nullopt);
+
+    // The area is a panel's card (PanelCards), and its first tab's wash and focus ring sit in the card's top left corner, so
+    // far in as the bar's place and a view tab's pill leave them (LookAndFeel::drawViewTab()): their corners concentric with
+    // the card's, every tab's the row's.
+    const auto depth = (float) getTabBarDepth();
+    const juce::Point<float> gaps { (float) row.getX() + TabTint::pillInset,
+                                    (float) row.getY() + (depth - std::min (TabTint::pillHeight, depth)) / 2.0f };
+
+    for (int i = 0; i < bar.getNumTabs(); ++i)
+        if (auto* tab = bar.getTabButton (i))
+            setCardCornerGaps (*tab, gaps);
 
     repaint (getLocalBounds().withHeight (getTabBarDepth())); // the line between them, which moves with the tabs
 

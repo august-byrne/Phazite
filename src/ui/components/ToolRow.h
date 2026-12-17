@@ -13,6 +13,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace phazite::ui
@@ -75,6 +76,13 @@ public:
     // How wide the row is with every control it wants in it, and the More button if it always shows.
     int getIdealWidth() const;
 
+    // Where the row runs on to a corner of its panel's card (a view area's tab row with nothing after it, ui/shell/Panels.h):
+    // how far the card's top right corner is from the row's right end and its top, across and down; nowhere (nullopt) where the
+    // row ends short of the card's edge. The control at the row's right end, the one that comes near the corner as the row
+    // fills, takes a corner concentric with the card's there (ui::setCardCornerGaps()); the others keep their own, as each is
+    // a button of its own.
+    void setCardCorner (std::optional<juce::Point<float>> fromRowEnd);
+
     void resized() override;
 
 private:
@@ -82,6 +90,7 @@ private:
     std::vector<bool> inRow; // each item's, as laid out last
     std::function<void (juce::PopupMenu&)> moreItems;
     IconButton moreButton;
+    std::optional<juce::Point<float>> cardCorner; // setCardCorner()'s
 
     bool isWanted (size_t index) const;
     void showMoreMenu();

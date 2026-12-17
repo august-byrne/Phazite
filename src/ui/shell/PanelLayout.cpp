@@ -507,6 +507,12 @@ int PanelButtons::getPreferredWidth() const noexcept
     return buttons * getButtonSize() + (buttons - 1) * (Space::xs / 2);
 }
 
+void PanelButtons::setCornerGaps (juce::Point<float> gaps)
+{
+    for (auto* button : getButtons())
+        setCardCornerGaps (*button, gaps);
+}
+
 void PanelButtons::resized()
 {
     auto area = getLocalBounds();
@@ -609,7 +615,7 @@ void PanelCards::paint (juce::Graphics& g)
                        { .kind = PlateKind::panelRim,
                          .area = card.toFloat(),
                          .fill = p.surface,
-                         .radius = cardCornerRadius,
+                         .radius = getPanelCorner (look),
                          .paths = &paths[(size_t) i] });
 }
 } // namespace phazite::ui

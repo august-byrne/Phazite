@@ -162,15 +162,47 @@ PianoRoll::LaneButton::LaneButton()
 
 void PianoRoll::LaneButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
-    juce::TextButton::paintButton (g, highlighted, down);
+    // A list to pick the lane from, drawn as every list to pick from is (paintListField(), as a device's filter type): the lane's
+    // name at its left, its arrow at its right, so that the chevron by it reads as the lane's fold. Its arrow nearer its edge
+    // than a wider list's, for its name's room in the column under the keys; its name at the small size, never squeezed, cut
+    // short with an ellipsis where it doesn't fit, whole in its tooltip.
+    const auto bounds = getLocalBounds().toFloat();
+    paintListField (g, *this, highlighted || down, isDrawnFocused (*this), arrowInset);
+    g.setColour (findColour (juce::ComboBox::textColourId).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
+    g.setFont (juce::FontOptions (TextSize::small));
+    g.drawText (getButtonText(), getNameArea (bounds), juce::Justification::centredLeft, true);
 
-    // The clips shown hold values this lane doesn't show: they play, so the chooser says so.
+    // The clips shown hold values this lane doesn't show: they play, so the chooser says so, before its arrow.
     if (marked)
     {
-        const auto size = ControlLaneTint::mark;
         g.setColour (getPalette (*this).accent);
-        g.fillEllipse (juce::Rectangle<float> (size, size).withPosition ((float) getWidth() - size - 1.0f, 1.0f));
+        g.fillEllipse (getMarkArea (bounds));
     }
+}
+
+juce::Rectangle<float> PianoRoll::LaneButton::getMarkArea (juce::Rectangle<float> bounds) const
+{
+    return getListFieldNameArea (bounds, arrowInset)
+        .removeFromRight (ControlLaneTint::mark)
+        .withSizeKeepingCentre (ControlLaneTint::mark, ControlLaneTint::mark);
+}
+
+juce::Rectangle<float> PianoRoll::LaneButton::getNameArea (juce::Rectangle<float> bounds) const
+{
+    auto area = getListFieldNameArea (bounds, arrowInset);
+
+    if (marked)
+        area.removeFromRight (ControlLaneTint::mark + (float) Space::xs / 2.0f);
+
+    return area;
+}
+
+int PianoRoll::LaneButton::getIdealWidth() const
+{
+    constexpr float wide = 1000.0f; // any width more than its name needs: what its name doesn't take of it is the same in all
+    const juce::Rectangle<float> bounds { wide, (float) getHeight() };
+    const auto name = juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (TextSize::small)), getButtonText());
+    return (int) std::ceil (wide - getNameArea (bounds).getWidth() + name);
 }
 
 //==============================================================================
@@ -229,6 +261,8 @@ void PianoRoll::updateLaneButton()
         laneButton->marked = marked;
         laneButton->repaint();
     }
+
+    placeLaneControls(); // folded, as wide as its name and its mark need
 }
 
 void PianoRoll::showLaneMenu()
@@ -709,9 +743,10 @@ void PianoRoll::ControlLaneView::RampValues::putRamp()
 //==============================================================================
 void PianoRoll::ControlLaneView::paint (juce::Graphics& g)
 {
-    // On the note grid's ground, as part of its time line rather than the panel round it.
+    // On the editor's canvas, the ground of the note grid's rows out of the key, as part of its time line rather than the
+    // panel's plate round it.
     const auto& p = getPalette (*this);
-    g.fillAll (getRowGround (p, true));
+    g.fillAll (getRowGround (p, false));
 
     if (! roll.hasProject() || ! roll.laneShown.has_value())
         return;
@@ -776,11 +811,12 @@ void PianoRoll::ControlLaneView::paintValues (juce::Graphics& g, const Drawn& sh
     auto it = std::lower_bound (begin, end, viewStart, [] (const ControlPoint& point, BeatPosition beat) { return point.beat < beat; });
     const auto& p = getPalette (*this);
     const auto hue = getTrackHue (clip.colour, *this);
+    const auto ink = getLaneMarkInk (p, hue); // its lines and dots: in the light modes deepened to read 3:1 on the clip's wash
 
     // A note's pressure: a stem for each value, as the velocities show, since the notes' values overlap.
     if (shown.lane.kind == ControlKind::aftertouch)
     {
-        g.setColour (hue);
+        g.setColour (ink);
 
         for (; it != end && it->beat <= viewEnd; ++it)
         {
@@ -804,7 +840,7 @@ void PianoRoll::ControlLaneView::paintValues (juce::Graphics& g, const Drawn& sh
         for (; it != end && it->beat <= viewEnd; ++it)
         {
             const auto x = timeline.beatToColumn (it->beat);
-            g.setColour (hue);
+            g.setColour (ink);
             g.fillRect ((float) x, 0.0f, ControlLaneTint::programLine, (float) getHeight());
             g.setColour (p.text);
             g.drawText (juce::String (it->value + 1), x + Space::xs, Space::xs / 2, getWidth(),
@@ -827,7 +863,7 @@ void PianoRoll::ControlLaneView::paintValues (juce::Graphics& g, const Drawn& sh
         const auto y = yOf (each.value);
         g.setColour (hue.withAlpha (ControlLaneTint::fill));
         g.fillRect (juce::Rectangle<float> (left, std::min (y, base), width, std::abs (base - y)));
-        g.setColour (hue);
+        g.setColour (ink);
         g.fillRect (juce::Rectangle<float> (left, y - line / 2.0f, width, line));
 
         // Up and down its column, from the value before it, through every value in the column.

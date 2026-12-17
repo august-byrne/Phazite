@@ -45,8 +45,11 @@ void ViewTitle::paint (juce::Graphics& g)
 
 void ViewTitle::resized()
 {
-    // From the right edge, inset as VS Code's title actions are, each so far from the next.
+    // From the right edge, inset as VS Code's title actions are, each so far from the next. The title runs along the top of a
+    // side panel's card to its right edge, so the last action sits in the card's top right corner: their washes and focus rings
+    // concentric with the card's corner, every action's the row's.
     auto area = getLocalBounds().withTrimmedRight (SideBar::titlePadding);
+    const juce::Point<float> gaps { (float) SideBar::titlePadding, (float) ((getHeight() - SideBar::actionSize) / 2) };
 
     for (auto action = actions.rbegin(); action != actions.rend(); ++action)
     {
@@ -55,6 +58,7 @@ void ViewTitle::resized()
 
         (*action)->setBounds (area.removeFromRight (SideBar::actionSize).withSizeKeepingCentre (SideBar::actionSize, SideBar::actionSize));
         area.removeFromRight (SideBar::actionGap);
+        setCardCornerGaps (**action, gaps);
     }
 }
 } // namespace phazite::ui

@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The UI round of 2026-12-16 and 17
 
 The owner's notes after the three looks, and a design audit's shortlist. Whether a person has tried each is in the
-hand checks UR1 to UR34.
+hand checks UR1 to UR44.
 
 - **S5.12 The audio clip editor zooms and scrolls** (2026-12-17): Ctrl and the wheel zoom about the pointer from the
   whole file down to single samples, the wheel and the overview scroll, Follow follows the playhead, and the view stays
@@ -48,6 +48,12 @@ hand checks UR1 to UR34.
 - **A track's header paints less while the song plays:** its level strip paints its own ground, so a level's repaint
   is the strip alone, and its colour marks are rounded rectangles rather than paths; under a folder's tracks the
   row's line no longer crosses its rail, and closes it under its last track.
+- **Corners in a panel's corner:** in Porcelain a tab's wash and focus ring, and a key or a field, in a panel's corner
+  run parallel with its rounded corner (the card's corner less the gap); Classic and Slate are as they were.
+- **The piano roll's lanes on the editor's canvas:** the velocity and controller lanes and the column under the keys
+  beside them are the editor's canvas, apart from the panel; the lane's chooser is a list with its own arrow under a
+  bare fold chevron, its name never squeezed; in the light modes the lanes' marks in a pale track colour are deepened
+  to read 3:1. The devices' sidechain list is drawn as every list is.
 
 ## Three looks, the fifth step: the gallery by look and a gate on frame times (2026-12-13)
 
