@@ -1235,6 +1235,8 @@ Playlist::AutomationLaneHeader::AutomationLaneHeader (Playlist& p, TrackID t, co
       track (t),
       parameter (shown)
 {
+    // It fills itself in opaque colours (paint()), so that what is behind it needn't repaint with it.
+    setOpaque (true);
     setDescription (words::header::description);
 
     // The header handles clicks on the name.
@@ -1294,12 +1296,12 @@ void Playlist::AutomationLaneHeader::updateColours()
 
 void Playlist::AutomationLaneHeader::paint (juce::Graphics& g)
 {
-    // On the panel's surface, as its track's header, its line from the track's own column on, and the track's mark and its
-    // folders' rails running on down its left.
+    // On the panel's surface, as its track's header, its line after the columns whose marks run on into the row below, and
+    // the track's mark and its folders' rails running on down its left.
     const auto& p = getPalette (*this);
     g.fillAll (p.surface);
     g.setColour (p.border);
-    g.fillRect (getLocalBounds().withTrimmedLeft (row.depth * TrackStrip::indent).removeFromBottom (1));
+    g.fillRect (getLocalBounds().withTrimmedLeft (runs.intoBelow * TrackStrip::indent).removeFromBottom (1));
     paintTrackStrips (g, *this, row, runs);
 }
 

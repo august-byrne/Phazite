@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The UI round of 2026-12-16 and 17
 
 The owner's notes after the three looks, and a design audit's shortlist. Whether a person has tried each is in the
-hand checks UR1 to UR30.
+hand checks UR1 to UR34.
 
 - **S5.12 The audio clip editor zooms and scrolls** (2026-12-17): Ctrl and the wheel zoom about the pointer from the
   whole file down to single samples, the wheel and the overview scroll, Follow follows the playhead, and the view stays
@@ -38,6 +38,16 @@ hand checks UR1 to UR30.
 - **A track's colour is one mark:** neutral headers with a slim capsule of the track's colour, folder rails as
   capsules, the selected track a soft wash of its colour with no outline, the lower panel's tab row naming its track
   instead of the Devices view's colour bar, and capsules in the mixer and the inspector.
+- **Porcelain is the default look:** a first start, and settings with no look saved, open in Porcelain, dark by
+  default; high contrast stays drawn the Classic way.
+- **Porcelain and Slate cost what Classic does to draw:** their whole window costs 1.00 to 1.09 times Classic's (1.13
+  to 1.28 before): keys, tiles, fields and thumbs are rounded rectangles Direct2D draws as they are, the light panels'
+  shadows plain images, and the keys' feet and crowns and the empty slots' dashes pictures kept on the window's
+  pixels at every scale; Porcelain's keys' corners are quarter circles, within a tenth of a pixel of the continuous
+  ones.
+- **A track's header paints less while the song plays:** its level strip paints its own ground, so a level's repaint
+  is the strip alone, and its colour marks are rounded rectangles rather than paths; under a folder's tracks the
+  row's line no longer crosses its rail, and closes it under its last track.
 
 ## Three looks, the fifth step: the gallery by look and a gate on frame times (2026-12-13)
 

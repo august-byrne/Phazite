@@ -13,6 +13,7 @@
 #include "ui/theme/Popups.h"
 #include "ui/theme/TrackHue.h"
 
+#include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/ui-shell.h>
 #include <algorithm>
 #include <cmath>
@@ -21,6 +22,7 @@
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
+namespace mixerWords = ::phazite::text::ui::mixer;
 
 namespace
 {
@@ -749,7 +751,7 @@ std::optional<TrackTag::Shown> ViewArea::findShownTrack() const
         return {};
 
     if (! track->isValid())
-        return TrackTag::Shown { .name = words::viewAreas::shownTrack::master }; // the master's channel is an empty ID
+        return TrackTag::Shown { .name = mixerWords::masterStrip::master }; // the master's channel is an empty ID
 
     if (const auto channel = getChannel (views.context, *track))
         return TrackTag::Shown { .name = channel->name, .colour = channel->colour };

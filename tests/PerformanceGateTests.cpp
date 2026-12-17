@@ -6434,11 +6434,12 @@ TEST_CASE ("Performance gate: an instrument of long recordings reads only their 
     CHECK (more == fewer);
 }
 
-TEST_CASE ("Performance gate: a vertical fader's thumb moved through many places in Porcelain and Slate makes a few outlines, then none")
+TEST_CASE ("Performance gate: a vertical fader's thumb moved through many places in Porcelain and Slate makes a few outlines and "
+           "pictures of its foot, then none")
 {
-    // Porcelain and Slate keep each shape's outline by its size and corners and where its foot may reach
-    // (ui/theme/Materials.cpp): a thumb that moves keeps the same few, so that a fader's drag makes no path at a paint, however
-    // far it goes.
+    // Porcelain and Slate keep each shape's outline by its size and corners and where its foot may reach, and its foot's
+    // picture by where it starts within a pixel, in quarters (ui/theme/Materials.cpp): a thumb that moves keeps the same few, so
+    // that a fader's drag makes no path and no picture at a paint, however far it goes.
     for (const auto theme : { phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark })
     {
         CAPTURE (static_cast<int> (theme));
@@ -6450,10 +6451,11 @@ TEST_CASE ("Performance gate: a vertical fader's thumb moved through many places
         fader.setSize (30, 200);
         juce::Image image (juce::Image::ARGB, 30, 200, true, juce::SoftwareImageType());
 
+        // What it made: outlines, and pictures of its foot's shade.
         const auto sweep = [&]
         {
             constexpr int places = 600; // three places a pixel
-            const auto before = phazite::ui::getMaterialsMade().outlines;
+            const auto before = phazite::ui::getMaterialsMade();
 
             for (int i = 0; i <= places; ++i)
             {
@@ -6462,13 +6464,17 @@ TEST_CASE ("Performance gate: a vertical fader's thumb moved through many places
                 fader.paintEntireComponent (g, false);
             }
 
-            return phazite::ui::getMaterialsMade().outlines - before;
+            const auto after = phazite::ui::getMaterialsMade();
+            return std::pair { after.outlines - before.outlines, after.partPictures - before.partPictures };
         };
 
         const auto first = sweep(), second = sweep();
-        MESSAGE ("outlines made: " << first << " in the first sweep, " << second << " in the second");
-        CHECK (first <= 5); // its outline with its foot's room where the fader ends, in quarters of a pixel
-        CHECK (second == 0);
+        MESSAGE ("outlines made: " << first.first << " in the first sweep, " << second.first
+                                   << " in the second; its foot's pictures: " << first.second << ", " << second.second);
+        CHECK (first.first <= 5); // its outline with its foot's room where the fader ends, in quarters of a pixel
+        CHECK (second.first == 0);
+        CHECK (first.second <= 4 * 5); // and its foot at each quarter of a pixel it starts at
+        CHECK (second.second == 0);
         fader.setLookAndFeel (nullptr);
     }
 }
@@ -6519,13 +6525,15 @@ void paintSynthAndMixerTwice (phazite::ui::ThemeName theme)
             return phazite::ui::MaterialsMade { .outlines = after.outlines - before.outlines,
                                                 .knobPictures = after.knobPictures - before.knobPictures,
                                                 .shadows = after.shadows - before.shadows,
-                                                .glows = after.glows - before.glows };
+                                                .glows = after.glows - before.glows,
+                                                .partPictures = after.partPictures - before.partPictures };
         };
 
         const auto first = paint(), second = paint();
-        MESSAGE ("knob pictures made at 125 %: " << first.knobPictures << " in the first paint, " << second.knobPictures
-                                                 << " in the second; glows " << first.glows << ", then " << second.glows << "; outlines "
-                                                 << first.outlines << ", then " << second.outlines);
+        MESSAGE ("knob pictures made at 125 %: "
+                 << first.knobPictures << " in the first paint, " << second.knobPictures << " in the second; glows " << first.glows
+                 << ", then " << second.glows << "; outlines " << first.outlines << ", then " << second.outlines
+                 << "; pictures of feet, crowns and dashes " << first.partPictures << ", then " << second.partPictures);
         CHECK (first.knobPictures > 0);
         CHECK (second.knobPictures == 0);
 
@@ -6535,6 +6543,8 @@ void paintSynthAndMixerTwice (phazite::ui::ThemeName theme)
 
         CHECK (second.glows == 0);
         CHECK (second.outlines == 0);
+        CHECK (first.partPictures > 0); // the mixer's empty slots' dashes, at least
+        CHECK (second.partPictures == 0);
     }
 
     mixer.setLookAndFeel (nullptr);
@@ -6546,8 +6556,9 @@ void paintSynthAndMixerTwice (phazite::ui::ThemeName theme)
 TEST_CASE ("Performance gate: the synth's editor and a mixer painted at 125 % in Porcelain and Slate make what they keep once, then none")
 {
     // Porcelain and Slate keep a knob's body as a picture by its size, its state, its colours and where it starts within a pixel
-    // of its window (ui/theme/Materials.cpp), which at 125 % is one of sixteen places, and Slate its blooms and glows as masks
-    // by their size and the scale: a window full of knobs and lit keys keeps all it needs, so that a second paint makes none.
+    // of its window (ui/theme/Materials.cpp), which at 125 % is one of sixteen places, a shape's foot, its crown and a slot's
+    // dashes as pictures the same way, and Slate its blooms and glows as masks by their size and the scale: a window full of
+    // knobs and lit keys keeps all it needs, so that a second paint makes none.
     for (const auto theme : { phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark })
         paintSynthAndMixerTwice (theme);
 }

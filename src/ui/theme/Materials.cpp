@@ -20,6 +20,14 @@ Look getLook (const juce::Component& component)
     return Look::classic;
 }
 
+juce::Point<float> getWindowOrigin (const juce::Component& component)
+{
+    if (const auto* top = component.getTopLevelComponent(); top != nullptr && top != &component)
+        return top->getLocalPoint (&component, juce::Point<float>());
+
+    return {};
+}
+
 //==============================================================================
 juce::Path MaterialShape::getPath() const
 {
@@ -520,11 +528,15 @@ namespace
     // What Porcelain and Slate keep between paints (Kept), and the drawings both make of it. Every shape they add is made once
     // for its size and corners and kept (getOutline()), a knob's lit body once for its size, scale and colours, a plate's shadow
     // once for the scale in nine pieces, Slate's blooms and glows once for their size, kind, strength and scale (a mask, which
-    // a paint fills in its colour): a paint fills what is kept, moved where it goes.
+    // a paint fills in its colour): a paint fills what is kept, moved where it goes. A shape that is a plain rounded rectangle
+    // or an ellipse, as most keys, fields and thumbs are, is filled and edged as one (fillOutline(), edgeOutline()), which
+    // Direct2D draws as it is; its kept paths are for its parts (its foot, its crown, an empty slot's dashes) and for a shape
+    // joined to a neighbour.
     namespace kept
     {
-        // A rectangle with continuous corners, as Apple's: the curve eases into the straight edge (its corners reach 1.53 radii
-        // along each side), not a quarter circle's sudden start; the corners smaller where the rectangle is too small for them.
+        // A rectangle with continuous corners, as Apple's (a plate's, a modal card's): the curve eases into the straight edge
+        // (its corners reach 1.53 radii along each side), not a quarter circle's sudden start; the corners smaller where the
+        // rectangle is too small for them.
         // Square where a corner's flag is false.
         constexpr float softCornerReach = 1.52866483f; // how far along each side, in radii, a continuous corner reaches
 
@@ -602,30 +614,32 @@ namespace
         };
 
         //==============================================================================
-        // A shape's outline at the origin and what is drawn of it, kept by its size and corners.
+        // A shape's outline at the origin and what is drawn of it, kept by its size and corners (quarter circles, square where
+        // it joins a neighbour), and its look, whose dashes an empty slot of it has.
         struct OutlineKey
         {
             float width = 0.0f, height = 0.0f, corner = 0.0f;
             bool round = false, joinedLeft = false, joinedRight = false;
             float footLimit = 0.0f; // how far down its foot's shade may reach: no further than the bounds it may draw in
-            bool soft = true;       // its corners continuous (Porcelain's), else plain quarter circles (Slate's)
+            Look look = Look::porcelain;
 
             bool operator== (const OutlineKey& other) const
             {
                 return juce::exactlyEqual (width, other.width) && juce::exactlyEqual (height, other.height)
                        && juce::exactlyEqual (corner, other.corner) && round == other.round && joinedLeft == other.joinedLeft
-                       && joinedRight == other.joinedRight && juce::exactlyEqual (footLimit, other.footLimit) && soft == other.soft;
+                       && joinedRight == other.joinedRight && juce::exactlyEqual (footLimit, other.footLimit) && look == other.look;
             }
         };
 
         struct Outline
         {
             OutlineKey key {};
-            juce::Path fill {};  // the shape
+            juce::Path fill {};  // the shape (drawn as one where it is no plain rounded rectangle: fillOutline())
             juce::Path foot {};  // the shade of its thickness: the pixel below its lower half, none under the shape itself
             juce::Path crown {}; // the light catching its upper half: the pixel inside its outline there, the foot's mirror
-            juce::Path top {};   // the light along its top: its first pixel down
-            juce::Path inset {}; // a line a pixel wide just inside its edge: a tile's edge, a glaze's rim, the focus's outline
+            juce::Path top {};   // the light along its top: its first pixel down (as fill, fillTop())
+            // A line a pixel wide just inside its edge: a tile's edge, a glaze's rim, the focus's outline (edgeOutline()).
+            juce::Path inset {};
             mutable std::optional<juce::Path> dashes {}; // an empty slot's dashed outline, just inside its edge, made as one is drawn
             juce::uint64 used = 0;
         };
@@ -636,8 +650,6 @@ namespace
 
             if (key.round)
                 path.addEllipse (area);
-            else if (key.soft)
-                addSoftRect (path, area, key.corner, ! key.joinedLeft, ! key.joinedRight, ! key.joinedRight, ! key.joinedLeft);
             else
                 path.addRoundedRectangle (area.getX(), area.getY(), area.getWidth(), area.getHeight(), key.corner, key.corner,
                                           ! key.joinedLeft, ! key.joinedRight, ! key.joinedLeft, ! key.joinedRight);
@@ -737,8 +749,9 @@ namespace
             {
                 const auto inside =
                     makeOutlinePath (outline.key, juce::Rectangle<float> (outline.key.width, outline.key.height).reduced (0.5f));
-                const float lengths[] = { outline.key.soft ? Porcelain::slotDash : Slate::slotDash,
-                                          outline.key.soft ? Porcelain::slotGap : Slate::slotGap };
+                const auto porcelainDashes = outline.key.look == Look::porcelain;
+                const float lengths[] = { porcelainDashes ? Porcelain::slotDash : Slate::slotDash,
+                                          porcelainDashes ? Porcelain::slotGap : Slate::slotGap };
                 juce::Path dashes;
                 juce::PathStrokeType (1.0f).createDashedStroke (dashes, inside, lengths, 2);
                 outline.dashes = std::move (dashes);
@@ -797,6 +810,46 @@ namespace
         };
 
         //==============================================================================
+        // A part of a shape that is no shape Direct2D draws as it is (its foot, its crown, an empty slot's dashes), in its
+        // colour, drawn once into a picture for its outline, its colour, the scale and its place within its first pixel of the
+        // window (in quarters of a pixel), which a paint draws on the window's whole pixels: Direct2D makes a path into a
+        // geometry afresh at every fill, and tessellates it.
+        enum class Part
+        {
+            foot,
+            crown,
+            dashes
+        };
+
+        const juce::Path& getPartPath (const Outline& outline, Part part)
+        {
+            return part == Part::foot ? outline.foot : part == Part::crown ? outline.crown : getDashes (outline);
+        }
+
+        struct PartKey
+        {
+            OutlineKey outline {};
+            Part part = Part::foot;
+            juce::uint32 colour = 0;
+            float scale = 1.0f;
+            juce::Point<float> phase {};
+
+            bool operator== (const PartKey& other) const
+            {
+                return outline == other.outline && part == other.part && colour == other.colour && juce::exactlyEqual (scale, other.scale)
+                       && juce::exactlyEqual (phase.x, other.phase.x) && juce::exactlyEqual (phase.y, other.phase.y);
+            }
+        };
+
+        struct PartPicture
+        {
+            PartKey key {};
+            juce::Image image {};
+            juce::Point<int> offset {}; // where its picture starts, in the screen's pixels from the shape's first
+            juce::uint64 used = 0;
+        };
+
+        //==============================================================================
         // Slate's light: a soft spot of it, brightest in its middle, fading to nothing at its edge, as a mask (its strength at
         // each pixel) that a paint fills with the light's colour: a lamp's glow, a circle as wide as its mask, or a bloom behind
         // a lit face, an ellipse a pixel inside its mask, which is the face's size, so that all of it fades out inside the face.
@@ -835,6 +888,7 @@ namespace
                 knobs.limit = 64;
                 shadows.limit = 4;
                 glows.limit = 64;
+                parts.limit = 256;
             }
 
             ~Kept() override { clearSingletonInstance(); }
@@ -845,6 +899,7 @@ namespace
             KeptKind<KnobPicture> knobs {};
             KeptKind<Shadow> shadows {};
             KeptKind<GlowPicture> glows {};
+            KeptKind<PartPicture> parts {};
 
             JUCE_DECLARE_SINGLETON_SINGLETHREADED_INLINE (Kept, false)
 
@@ -865,15 +920,31 @@ namespace
             return kept.outlines.find (key, kept.now(), [&key] { return makeOutline (key); });
         }
 
-        // A key's outline: its corners as given, continuous (Porcelain's) or plain (Slate's), square where it joins a neighbour;
-        // round where it is round. Where it is drawn: its area's top left.
+        // A key's outline: its corners as given, square where it joins a neighbour; round where it is round. Where it is drawn:
+        // its area's top left; and where its outline is a plain rounded rectangle (its four corners round, one radius, no more
+        // than half its shorter side) or an ellipse, that, which a paint draws as Direct2D's own shape (fillOutline()).
         struct Placed
         {
             const Outline& outline;
             juce::AffineTransform at {};
+            juce::Rectangle<float> area {};
+            // Its corners' radius; its shorter side over the most they may be (getCornerFit()).
+            float corner = 0.0f, fit = 2.0f;
+            bool plain = false, round = false;
+            juce::Point<float> origin {}; // its component's top left in its window, which its parts' pictures land on (drawPart())
         };
 
-        Placed place (const MaterialShape& shape, juce::Rectangle<float> bounds, float corner, bool soft = true)
+        // How many of a shape's corners fit along its shorter side, the most they may be: two, where they would meet; in
+        // Porcelain as many as a continuous corner as large did, which reached 1.53 radii along a side (softCornerReach), so
+        // that a short key's corners are no rounder than they were (a quarter circle meets a continuous corner of its radius
+        // halfway round, and lies within a tenth of a pixel of it at Porcelain's corners).
+        float getCornerFit (Look look)
+        {
+            return look == Look::porcelain ? 2.0f * softCornerReach : 2.0f;
+        }
+
+        Placed place (const MaterialShape& shape, juce::Rectangle<float> bounds, float corner, Look look = Look::porcelain,
+                      juce::Point<float> origin = {})
         {
             const auto& area = shape.area;
             const auto joined = shape.kind == MaterialShape::Kind::joined;
@@ -881,15 +952,23 @@ namespace
             // a fader's thumb that moves keeps a few outlines, not one at every place.
             constexpr float footSteps = 4.0f;
             const auto room = std::clamp (bounds.getBottom() - area.getBottom(), 0.0f, 1.0f);
+            const auto fit = getCornerFit (look);
             const OutlineKey key { .width = area.getWidth(),
                                    .height = area.getHeight(),
-                                   .corner = corner,
+                                   .corner = std::min (corner, std::min (area.getWidth(), area.getHeight()) / fit),
                                    .round = shape.kind == MaterialShape::Kind::round,
                                    .joinedLeft = joined && shape.joinedLeft,
                                    .joinedRight = joined && shape.joinedRight,
                                    .footLimit = area.getHeight() + std::floor (room * footSteps) / footSteps,
-                                   .soft = soft };
-            return { getOutline (key), juce::AffineTransform::translation (area.getX(), area.getY()) };
+                                   .look = look };
+            return { .outline = getOutline (key),
+                     .at = juce::AffineTransform::translation (area.getX(), area.getY()),
+                     .area = area,
+                     .corner = key.corner,
+                     .fit = fit,
+                     .plain = ! key.joinedLeft && ! key.joinedRight,
+                     .round = key.round,
+                     .origin = origin };
         }
 
         void fill (juce::Graphics& g, const juce::Path& path, const juce::AffineTransform& at, juce::Colour colour)
@@ -898,16 +977,118 @@ namespace
             g.fillPath (path, at);
         }
 
+        // A shape filled: as Direct2D's own ellipse or rounded rectangle where it is one, which Direct2D draws as it is (a path
+        // it makes into a geometry afresh at every fill, and tessellates); else its kept path.
+        void fillOutline (juce::Graphics& g, const Placed& placed, juce::Colour colour)
+        {
+            g.setColour (colour);
+
+            if (placed.round)
+                g.fillEllipse (placed.area);
+            else if (placed.plain)
+                g.fillRoundedRectangle (placed.area, placed.corner);
+            else
+                g.fillPath (placed.outline.fill, placed.at);
+        }
+
+        // The line a pixel wide just inside a shape's edge, on its corners (Outline::inset), as fillOutline() fills it.
+        void edgeOutline (juce::Graphics& g, const Placed& placed, juce::Colour colour)
+        {
+            g.setColour (colour);
+            const auto inside = placed.area.reduced (0.5f);
+
+            if (placed.round)
+                g.drawEllipse (inside, 1.0f);
+            else if (placed.plain)
+                g.drawRoundedRectangle (inside, std::min (placed.corner, std::min (inside.getWidth(), inside.getHeight()) / placed.fit),
+                                        1.0f);
+            else
+                g.fillPath (placed.outline.inset, placed.at);
+        }
+
+        // The light along a shape's top, its first pixel down (Outline::top): where its top lies on a whole pixel, the shape filled
+        // (fillOutline()) in the row it begins on, cut there.
+        void fillTop (juce::Graphics& g, const Placed& placed, juce::Colour colour)
+        {
+            const auto top = placed.area.getY();
+
+            if (! placed.plain || placed.round || ! juce::exactlyEqual (top, std::floor (top)) || placed.area.getHeight() < 2.0f)
+            {
+                fill (g, placed.outline.top, placed.at, colour);
+                return;
+            }
+
+            const juce::Graphics::ScopedSaveState state (g);
+            g.reduceClipRegion (placed.area.getSmallestIntegerContainer().withHeight (1));
+            fillOutline (g, placed, colour);
+        }
+
+        PartPicture makePartPicture (const Outline& outline, const PartKey& key)
+        {
+            // Its bounds in the screen's pixels, from the whole pixel the shape starts in, a pixel round them for its edges.
+            const auto& path = getPartPath (outline, key.part);
+            const auto bounds = path.getBounds();
+            const auto x = (int) std::floor (bounds.getX() * key.scale + key.phase.x) - 1;
+            const auto y = (int) std::floor (bounds.getY() * key.scale + key.phase.y) - 1;
+            const auto right = (int) std::ceil (bounds.getRight() * key.scale + key.phase.x) + 1;
+            const auto bottom = (int) std::ceil (bounds.getBottom() * key.scale + key.phase.y) + 1;
+            PartPicture picture { .key = key, .offset = { x, y } };
+
+            if (path.isEmpty() || right <= x || bottom <= y)
+                return picture;
+
+            juce::Image image (juce::Image::ARGB, right - x, bottom - y, true, juce::SoftwareImageType());
+
+            {
+                juce::Graphics g (image);
+                g.setColour (juce::Colour (key.colour));
+                g.fillPath (path, juce::AffineTransform::scale (key.scale).translated (key.phase.x - (float) x, key.phase.y - (float) y));
+            }
+
+            picture.image = juce::NativeImageType().convert (image);
+            return picture;
+        }
+
+        // A shape's foot, its crown or its dashes in a colour, as its picture (PartKey), on the screen's whole pixels.
+        void drawPart (juce::Graphics& g, const Placed& placed, Part part, juce::Colour colour)
+        {
+            const auto& path = getPartPath (placed.outline, part);
+
+            if (path.isEmpty() || colour.isTransparent())
+                return;
+
+            // Where its shape starts in its window's pixels, by its component's place in the window (Placed::origin), as JUCE's
+            // Graphics doesn't say where its origin lies in them, which at 125 % and 150 % isn't on a whole one: the whole pixel
+            // it starts in, and its place within it in quarters of a pixel, so that a thumb that moves keeps a few pictures, not
+            // one at every place. Drawn there, the picture lands on whole pixels of the window. JUCE workaround W75
+            // (docs/juce-workarounds.md).
+            constexpr float steps = 4.0f;
+            const auto scale = std::max (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+            const auto at = (placed.origin + placed.area.getTopLeft()) * scale;
+            // Rounded to the nearest quarter, a pixel on where it rounds up to the next whole one: within an eighth of a pixel of
+            // its place, which a shade or a dash a pixel wide doesn't show, and at most four places a side at any scale, which a
+            // view scrolled at an odd one walks through (finer steps make sixteen at 1.5625: one kind could fill the pictures).
+            const auto whole = juce::Point<float> (std::floor (at.x * steps + 0.5f), std::floor (at.y * steps + 0.5f)) / steps;
+            const auto first = juce::Point<float> (std::floor (whole.x), std::floor (whole.y));
+            const auto phase = whole - first;
+            const PartKey key { .outline = placed.outline.key, .part = part, .colour = colour.getARGB(), .scale = scale, .phase = phase };
+            auto& kept = getKept();
+            const auto& picture = kept.parts.find (key, kept.now(), [&] { return makePartPicture (placed.outline, key); });
+
+            if (picture.image.isValid())
+                g.drawImageTransformed (picture.image, juce::AffineTransform::translation (first.x + (float) picture.offset.x,
+                                                                                           first.y + (float) picture.offset.y)
+                                                           .scaled (1.0f / scale)
+                                                           .translated (-placed.origin));
+        }
+
         // A focus outline twice as wide (ButtonTint::focusWide) just inside a shape's outline: two lines a pixel wide, the
         // second a pixel inside the first, its corners a pixel less round, so that both keep one centre.
-        void drawWideFocus (juce::Graphics& g, const Palette& p, const MaterialShape& shape, float corner, bool soft)
+        void drawWideFocus (juce::Graphics& g, const Palette& p, const MaterialShape& shape, float corner, Look look)
         {
             for (auto inset = 0.0f; inset < ButtonTint::focusWide; inset += 1.0f)
-            {
-                const auto [outline, at] =
-                    place (shape.withArea (shape.area.reduced (inset)), shape.area, std::max (0.0f, corner - inset), soft);
-                fill (g, outline.inset, at, p.focus);
-            }
+                edgeOutline (g, place (shape.withArea (shape.area.reduced (inset)), shape.area, std::max (0.0f, corner - inset), look),
+                             p.focus);
         }
 
         //==============================================================================
@@ -922,7 +1103,7 @@ namespace
             float dropShare = 0.0f, dropMost = 0.0f;                 // how far a knob's shade drops: a share of its groove, at most
             float thumbDark = 0.0f, thumbLight = 0.0f, thumbEdgeLight = 0.0f; // a thumb's face, its light, its edge in the light
             float thumbCorner = 0.0f, thumbFocusInset = 0.0f;                 // a thumb's corners, its focus's second line
-            bool soft = true;     // a thumb's corners continuous (Porcelain's), else plain (Slate's)
+            Look look = Look::porcelain;
             bool darkFoot = true; // a thumb's foot's shade in the dark mode too (Slate's stone key), else in the light alone
         };
 
@@ -1012,25 +1193,24 @@ namespace
         void drawRaisedThumb (juce::Graphics& g, const Palette& p, const KeySpec& key, const RaisedRecipe& recipe)
         {
             const auto light = isLight (p);
-            const auto placed = place (key.shape, key.bounds, recipe.thumbCorner, recipe.soft);
-            const auto& outline = placed.outline;
+            const auto placed = place (key.shape, key.bounds, recipe.thumbCorner, recipe.look, key.origin);
 
             if (light || recipe.darkFoot)
-                fill (g, outline.foot, placed.at, juce::Colours::black.withAlpha (light ? recipe.shadeLight : recipe.shadeDark));
+                drawPart (g, placed, Part::foot, juce::Colours::black.withAlpha (light ? recipe.shadeLight : recipe.shadeDark));
 
-            fill (g, outline.fill, placed.at, light ? juce::Colours::white : p.surfaceRaised.interpolatedWith (p.text, recipe.thumbDark));
-            fill (g, outline.top, placed.at,
-                  juce::Colours::white.withAlpha (std::min (1.0f, (light ? recipe.lightLight : recipe.lightDark) * recipe.thumbLight)));
+            fillOutline (g, placed, light ? juce::Colours::white : p.surfaceRaised.interpolatedWith (p.text, recipe.thumbDark));
+            fillTop (g, placed,
+                     juce::Colours::white.withAlpha (std::min (1.0f, (light ? recipe.lightLight : recipe.lightDark) * recipe.thumbLight)));
 
             if (key.state.focused)
             {
                 const auto inner = place (key.shape.withArea (key.shape.area.reduced (recipe.thumbFocusInset)), key.bounds,
-                                          std::max (0.0f, recipe.thumbCorner - recipe.thumbFocusInset), recipe.soft);
-                fill (g, outline.inset, placed.at, p.focus);
-                fill (g, inner.outline.inset, inner.at, p.focus);
+                                          std::max (0.0f, recipe.thumbCorner - recipe.thumbFocusInset), recipe.look);
+                edgeOutline (g, placed, p.focus);
+                edgeOutline (g, inner, p.focus);
             }
             else if (light)
-                fill (g, outline.inset, placed.at, juce::Colours::black.withAlpha (recipe.thumbEdgeLight));
+                edgeOutline (g, placed, juce::Colours::black.withAlpha (recipe.thumbEdgeLight));
         }
     } // namespace kept
 
@@ -1081,22 +1261,21 @@ namespace
                                         .thumbEdgeLight = Porcelain::thumbEdgeLight,
                                         .thumbCorner = Porcelain::thumbCorner,
                                         .thumbFocusInset = Porcelain::thumbFocusInset,
-                                        .soft = true,
+                                        .look = Look::porcelain,
                                         .darkFoot = false };
 
         // The keyboard's focus: an outline just inside the bounds, its corners as given (a tile's: Porcelain::focusCornerGrowth
         // rounder than the tile's inside it, one centre for both).
         void drawFocus (juce::Graphics& g, const Palette& p, const KeySpec& key, float corner)
         {
-            const auto [outline, at] = place (key.shape.withArea (key.bounds), key.bounds, corner);
-            fill (g, outline.inset, at, p.focus);
+            edgeOutline (g, place (key.shape.withArea (key.bounds), key.bounds, corner), p.focus);
         }
 
         // On: the glaze in its colour (the colour translucent), its rim a pixel inside its edge, 3:1 from what is off.
         void drawGlaze (juce::Graphics& g, const Palette& p, const Placed& placed, juce::Colour colour, float alpha)
         {
-            fill (g, placed.outline.fill, placed.at, getGlaze (p, colour).withMultipliedAlpha (alpha));
-            fill (g, placed.outline.inset, placed.at, colour.withMultipliedAlpha (Porcelain::glazeRim * alpha));
+            fillOutline (g, placed, getGlaze (p, colour).withMultipliedAlpha (alpha));
+            edgeOutline (g, placed, colour.withMultipliedAlpha (Porcelain::glazeRim * alpha));
         }
 
         // A mark etched into the plate: nothing at rest, a veil under the pointer, the glaze while on.
@@ -1107,7 +1286,7 @@ namespace
                 drawGlaze (g, p, placed, *on, alpha);
 
             if (hot || down)
-                fill (g, placed.outline.fill, placed.at, getVeil (p, down, alpha));
+                fillOutline (g, placed, getVeil (p, down, alpha));
         }
 
         // A tile laid on the plate: flat, translucent white so that the plate's tone shows through; in the light mode its
@@ -1118,27 +1297,25 @@ namespace
                        float alpha)
         {
             const auto light = isLight (p);
-            const auto& outline = placed.outline;
 
             if (light && ! down)
-                fill (g, outline.foot, placed.at, juce::Colours::black.withAlpha (Porcelain::footLight * alpha));
+                drawPart (g, placed, Part::foot, juce::Colours::black.withAlpha (Porcelain::footLight * alpha));
 
             const auto white =
                 light ? (hot ? Porcelain::tileLightOver : Porcelain::tileLight) : (hot ? Porcelain::tileDarkOver : Porcelain::tileDark);
-            fill (g, outline.fill, placed.at, juce::Colours::white.withAlpha (white * alpha));
+            fillOutline (g, placed, juce::Colours::white.withAlpha (white * alpha));
 
             if (! light && ! down)
-                fill (g, outline.crown, placed.at, juce::Colours::white.withAlpha (Porcelain::crownDark * alpha));
+                drawPart (g, placed, Part::crown, juce::Colours::white.withAlpha (Porcelain::crownDark * alpha));
 
             if (light) // its edge, so that a white tile shows on a white plate
-                fill (g, outline.inset, placed.at, juce::Colours::black.withAlpha (Porcelain::tileEdgeLight * alpha));
+                edgeOutline (g, placed, juce::Colours::black.withAlpha (Porcelain::tileEdgeLight * alpha));
 
             if (on.has_value())
                 drawGlaze (g, p, placed, *on, alpha);
 
             if (down)
-                fill (g, outline.fill, placed.at,
-                      juce::Colours::black.withAlpha ((light ? Porcelain::pressLight : Porcelain::pressDark) * alpha));
+                fillOutline (g, placed, juce::Colours::black.withAlpha ((light ? Porcelain::pressLight : Porcelain::pressDark) * alpha));
         }
 
         // A key that changes the music: a tile; one filled in its colour (the main button, an accented one) that colour on the
@@ -1147,7 +1324,7 @@ namespace
         {
             const auto& state = key.state;
             const auto shape = classic::getFocusedFill (key);
-            const auto placed = place (shape, key.bounds, Porcelain::tileCorner);
+            const auto placed = place (shape, key.bounds, Porcelain::tileCorner, Look::porcelain, key.origin);
             const auto hot = state.enabled && state.over, down = state.enabled && state.down;
             const auto joined = key.shape.kind == MaterialShape::Kind::joined && (key.shape.joinedLeft || key.shape.joinedRight);
             const auto on = state.on && ! key.accented;
@@ -1155,7 +1332,7 @@ namespace
 
             if (key.intent == ButtonIntent::add)
             {
-                fill (g, getDashes (placed.outline), placed.at, p.textMuted.withMultipliedAlpha (Porcelain::slot * state.alpha));
+                drawPart (g, placed, Part::dashes, p.textMuted.withMultipliedAlpha (Porcelain::slot * state.alpha));
                 drawEtched (g, p, placed, std::nullopt, hot, down, 1.0f);
             }
             else if (key.intent == ButtonIntent::open && key.legend == KeyLegend::icon && ! joined)
@@ -1173,7 +1350,7 @@ namespace
                     if (hot || down)
                         colour = down ? colour.darker (Porcelain::fillDown) : colour.brighter (Porcelain::fillOver);
 
-                    fill (g, placed.outline.fill, placed.at, colour);
+                    fillOutline (g, placed, colour);
 
                     if (key.shape.joinedLeft) // Commit and its menu: the line between them
                     {
@@ -1217,7 +1394,7 @@ namespace
                     const auto onColour = key.lit || key.fill.isTransparent() ? p.accent : key.fill;
 
                     if (key.accented)
-                        fill (g, placed.outline.fill, placed.at, p.accent.withMultipliedAlpha (state.alpha));
+                        fillOutline (g, placed, p.accent.withMultipliedAlpha (state.alpha));
 
                     drawEtched (g, p, placed, state.on && ! key.accented ? std::optional (onColour) : std::nullopt,
                                 state.enabled && state.over, state.enabled && state.down, state.alpha);
@@ -1306,13 +1483,13 @@ namespace
                 case KeyFace::radio:
                 {
                     // A small field: its inset shade, as a field's (getFieldShade()), a tick box's corners a field's scaled to its
-                    // size, continuous, a radio round; its edge every look's one border (ButtonTint::markEdge, the place's
+                    // size, a radio round; its edge every look's one border (ButtonTint::markEdge, the place's
                     // colour), a pixel inside its outline; chosen, a radio's dot, as Classic's. At the state's alpha (1: the
                     // look and feel draws a disabled one whole, as one layer).
                     const auto corner = Porcelain::tileCorner * key.shape.area.getHeight() / (float) controlHeight;
                     const auto placed = place (key.shape, key.bounds, corner);
-                    fill (g, placed.outline.fill, placed.at, getFieldShade (p, state.alpha));
-                    fill (g, placed.outline.inset, placed.at, key.edge.withMultipliedAlpha (state.alpha));
+                    fillOutline (g, placed, getFieldShade (p, state.alpha));
+                    edgeOutline (g, placed, key.edge.withMultipliedAlpha (state.alpha));
 
                     if (key.face == KeyFace::radio && state.on)
                     {
@@ -1351,8 +1528,10 @@ namespace
         Shadow makeShadow (const ShadowKey& key)
         {
             // A plate of the corners' size either side of a short straight edge, its columns and rows cut at its corners' pieces
-            // and that edge's ends. Drawn by JUCE's software renderer, the same on every platform, then made the platform's own
-            // kind of picture once, which a paint draws without converting it.
+            // and that edge's ends. Drawn by JUCE's software renderer, the same on every platform, in the shadow's colour (black,
+            // as strong as it is), then made the platform's own kind of picture once, which a paint draws as it is, without
+            // converting it: a picture of the shadow's strength alone, filled in its colour, Direct2D draws through a layer it
+            // pushes for each.
             constexpr float edge = 8.0f; // the straight edge's length in the pieces: whole pixels at every scale up to 8
             Shadow shadow { .key = key };
             const auto margin = (float) getShadowMargin(), corner = (float) getShadowCorner();
@@ -1374,7 +1553,7 @@ namespace
                     const auto x = juce::roundToInt (cuts[column] * key.scale), y = juce::roundToInt (cuts[row] * key.scale);
                     const auto width = std::max (1, juce::roundToInt (cuts[column + 1] * key.scale) - x);
                     const auto height = std::max (1, juce::roundToInt (cuts[row + 1] * key.scale) - y);
-                    juce::Image piece (juce::Image::SingleChannel, width, height, true, juce::SoftwareImageType());
+                    juce::Image piece (juce::Image::ARGB, width, height, true, juce::SoftwareImageType());
 
                     {
                         juce::Graphics g (piece);
@@ -1416,7 +1595,7 @@ namespace
             const float ys[] = { plate.getY() - margin, plate.getY() + corner, plate.getBottom() - corner, plate.getBottom() + margin };
             const auto narrow = xs[1] > xs[2], low = ys[1] > ys[2];
             const auto middle = plate.getCentre().roundToInt();
-            g.setColour (juce::Colours::black);
+            g.setOpacity (1.0f);
 
             for (int row = 0; row < 3; ++row)
             {
@@ -1442,11 +1621,9 @@ namespace
 
                     const auto draw = [&]
                     {
-                        g.drawImageTransformed (piece,
-                                                juce::AffineTransform::scale (area.getWidth() / (float) piece.getWidth(),
-                                                                              area.getHeight() / (float) piece.getHeight())
-                                                    .translated (area.getX(), area.getY()),
-                                                true);
+                        g.drawImageTransformed (piece, juce::AffineTransform::scale (area.getWidth() / (float) piece.getWidth(),
+                                                                                     area.getHeight() / (float) piece.getHeight())
+                                                           .translated (area.getX(), area.getY()));
                     };
 
                     if (! narrow && ! low)
@@ -1584,7 +1761,7 @@ namespace
                         return;
 
                     const auto placed = place (field.shape, field.bounds, Porcelain::tileCorner);
-                    fill (g, placed.outline.fill, placed.at, getFieldShade (p, field.state.enabled ? 1.0f : ButtonTint::disabledAlpha));
+                    fillOutline (g, placed, getFieldShade (p, field.state.enabled ? 1.0f : ButtonTint::disabledAlpha));
                     return;
                 }
 
@@ -1592,10 +1769,10 @@ namespace
                 {
                     // A field: its shade, the wash under the pointer over it.
                     const auto placed = place (field.shape.withArea (field.bounds), field.bounds, Porcelain::tileCorner);
-                    fill (g, placed.outline.fill, placed.at, getFieldShade (p));
+                    fillOutline (g, placed, getFieldShade (p));
 
                     if (! field.fill.isTransparent())
-                        fill (g, placed.outline.fill, placed.at, field.fill);
+                        fillOutline (g, placed, field.fill);
 
                     return;
                 }
@@ -1604,7 +1781,8 @@ namespace
                 {
                     // A list to pick from is a tile, its foot inside its bounds.
                     const auto area = field.shape.area.reduced (0.0f, 0.5f).withTrimmedBottom (0.5f);
-                    const auto placed = place (field.shape.withArea (area), field.bounds, Porcelain::tileCorner);
+                    const auto placed =
+                        place (field.shape.withArea (area), field.bounds, Porcelain::tileCorner, Look::porcelain, field.origin);
                     drawTile (g, p, placed, std::nullopt, field.state.enabled && field.state.over, false, field.state.alpha);
                     return;
                 }
@@ -1632,7 +1810,7 @@ namespace
 
                     const auto shape = field.kind == FieldKind::search ? field.shape.withArea (field.bounds) : field.shape;
                     const auto placed = place (shape, field.bounds, Porcelain::tileCorner);
-                    fill (g, placed.outline.inset, placed.at, field.edge.withMultipliedAlpha (field.state.alpha));
+                    edgeOutline (g, placed, field.edge.withMultipliedAlpha (field.state.alpha));
                     return;
                 }
 
@@ -1672,9 +1850,9 @@ namespace
         }
 
         // A shape's outline in Slate: cut square, its corners its own (small and plain), square where it joins a neighbour.
-        Placed cut (const MaterialShape& shape, juce::Rectangle<float> bounds)
+        Placed cut (const MaterialShape& shape, juce::Rectangle<float> bounds, juce::Point<float> origin = {})
         {
-            return place (shape, bounds, shape.corner, false);
+            return place (shape, bounds, shape.corner, Look::slate, origin);
         }
 
         // A colour at the alpha whose line over a surface reads with the contrast given, found by halving (WCAG's ratio grows
@@ -1822,13 +2000,13 @@ namespace
         void drawLitFace (juce::Graphics& g, const Palette& p, const MaterialShape& shape, const Placed& placed, juce::Colour colour,
                           LitIn litIn, float alpha, std::optional<juce::Colour> wash = std::nullopt)
         {
-            fill (g, placed.outline.fill, placed.at, colour.withMultipliedAlpha ((isLight (p) ? Slate::litLight : Slate::litDark) * alpha));
+            fillOutline (g, placed, colour.withMultipliedAlpha ((isLight (p) ? Slate::litLight : Slate::litDark) * alpha));
             drawBloom (g, p, shape, colour, alpha);
 
             if (wash.has_value())
-                fill (g, placed.outline.fill, placed.at, *wash);
+                fillOutline (g, placed, *wash);
 
-            fill (g, placed.outline.inset, placed.at, getRim (p, colour, litIn).withMultipliedAlpha (alpha));
+            edgeOutline (g, placed, getRim (p, colour, litIn).withMultipliedAlpha (alpha));
         }
 
         // What a key is lit in while on, and that colour: the switch's where it is drawn as one or is on in the theme's colour
@@ -1846,34 +2024,31 @@ namespace
         void drawStoneKey (juce::Graphics& g, const Palette& p, const Placed& placed, bool hot, bool down, float alpha)
         {
             const auto light = isLight (p);
-            const auto& outline = placed.outline;
 
             if (! down)
-                fill (g, outline.foot, placed.at,
-                      juce::Colours::black.withAlpha ((light ? Slate::keyFootLight : Slate::keyFootDark) * alpha));
+                drawPart (g, placed, Part::foot,
+                          juce::Colours::black.withAlpha ((light ? Slate::keyFootLight : Slate::keyFootDark) * alpha));
 
             const auto white =
                 light ? (hot ? Slate::keyFaceLightOver : Slate::keyFaceLight) : (hot ? Slate::keyFaceDarkOver : Slate::keyFaceDark);
-            fill (g, outline.fill, placed.at, juce::Colours::white.withAlpha (white * alpha));
-            fill (g, outline.top, placed.at, juce::Colours::white.withAlpha ((light ? Slate::keyArrisLight : Slate::keyArrisDark) * alpha));
+            fillOutline (g, placed, juce::Colours::white.withAlpha (white * alpha));
+            fillTop (g, placed, juce::Colours::white.withAlpha ((light ? Slate::keyArrisLight : Slate::keyArrisDark) * alpha));
 
             if (down)
-                fill (g, outline.fill, placed.at,
-                      juce::Colours::black.withAlpha ((light ? Slate::keyPressLight : Slate::keyPressDark) * alpha));
+                fillOutline (g, placed, juce::Colours::black.withAlpha ((light ? Slate::keyPressLight : Slate::keyPressDark) * alpha));
         }
 
         // An engraved mark's veil under the pointer.
         void drawVeil (juce::Graphics& g, const Palette& p, const Placed& placed, bool hot, bool down, float alpha)
         {
             if (hot || down)
-                fill (g, placed.outline.fill, placed.at, getVeil (p, down, alpha));
+                fillOutline (g, placed, getVeil (p, down, alpha));
         }
 
         // The keyboard's focus: a line a pixel wide just inside the key's outline, its corners the key's, as Classic's.
         void drawFocus (juce::Graphics& g, const Palette& p, const KeySpec& key)
         {
-            const auto [outline, at] = cut (key.shape, key.bounds);
-            fill (g, outline.inset, at, p.focus);
+            edgeOutline (g, cut (key.shape, key.bounds), p.focus);
         }
 
         // An empty slot: its dashes in the fern of what plays, a pixel inside its outline; at rest as strong against the raised
@@ -1883,7 +2058,7 @@ namespace
         {
             const auto hot = state.enabled && (state.over || state.down);
             const auto ink = hot ? p.playing : getFadedInk (p.surfaceRaised, p.playing, isLight (p) ? Slate::slotLight : Slate::slotDark);
-            fill (g, getDashes (placed.outline), placed.at, ink.withMultipliedAlpha (state.alpha));
+            drawPart (g, placed, Part::dashes, ink.withMultipliedAlpha (state.alpha));
         }
 
         // A key that changes the music: a stone key; one filled in its colour (the main button, an accented one) that colour on
@@ -1892,7 +2067,7 @@ namespace
         {
             const auto& state = key.state;
             const auto shape = classic::getFocusedFill (key);
-            const auto placed = cut (shape, key.bounds);
+            const auto placed = cut (shape, key.bounds, key.origin);
             const auto hot = state.enabled && state.over, down = state.enabled && state.down;
             const auto joined = key.shape.kind == MaterialShape::Kind::joined && (key.shape.joinedLeft || key.shape.joinedRight);
             const auto on = state.on && ! key.accented;
@@ -1923,7 +2098,7 @@ namespace
                     if (hot || down)
                         colour = down ? colour.darker (Slate::fillDown) : colour.brighter (Slate::fillOver);
 
-                    fill (g, placed.outline.fill, placed.at, colour);
+                    fillOutline (g, placed, colour);
 
                     if (key.shape.joinedLeft) // Commit and its menu: the line between them
                     {
@@ -1955,7 +2130,7 @@ namespace
                                         .thumbEdgeLight = Slate::thumbEdgeLight,
                                         .thumbCorner = Slate::thumbCorner,
                                         .thumbFocusInset = Slate::thumbFocusInset,
-                                        .soft = false,
+                                        .look = Look::slate,
                                         .darkFoot = true };
 
         void drawKey (juce::Graphics& g, const Palette& p, const KeySpec& key)
@@ -1984,7 +2159,7 @@ namespace
                     const auto placed = cut (shape, key.bounds);
 
                     if (key.accented)
-                        fill (g, placed.outline.fill, placed.at, p.accent.withMultipliedAlpha (state.alpha));
+                        fillOutline (g, placed, p.accent.withMultipliedAlpha (state.alpha));
                     else if (state.on)
                     {
                         const auto [litIn, onColour] = getOnColour (p, key);
@@ -2085,11 +2260,10 @@ namespace
                         return;
 
                     const auto placed = cut (field.shape, field.bounds);
-                    fill (g, placed.outline.fill, placed.at, getBed (p, field.state.enabled ? 1.0f : ButtonTint::disabledAlpha));
+                    fillOutline (g, placed, getBed (p, field.state.enabled ? 1.0f : ButtonTint::disabledAlpha));
 
                     if (field.kind == FieldKind::display)
-                        fill (g, placed.outline.fill, placed.at,
-                              p.accent.withAlpha (isLight (p) ? Slate::displayWarmLight : Slate::displayWarmDark));
+                        fillOutline (g, placed, p.accent.withAlpha (isLight (p) ? Slate::displayWarmLight : Slate::displayWarmDark));
 
                     return;
                 }
@@ -2098,10 +2272,10 @@ namespace
                 {
                     // A bed, the wash under the pointer over it.
                     const auto placed = cut (field.shape.withArea (field.bounds), field.bounds);
-                    fill (g, placed.outline.fill, placed.at, getBed (p));
+                    fillOutline (g, placed, getBed (p));
 
                     if (! field.fill.isTransparent())
-                        fill (g, placed.outline.fill, placed.at, field.fill);
+                        fillOutline (g, placed, field.fill);
 
                     return;
                 }
@@ -2110,8 +2284,8 @@ namespace
                 {
                     // A list to pick from is a stone key, its foot inside its bounds.
                     const auto area = field.shape.area.reduced (0.0f, 0.5f).withTrimmedBottom (0.5f);
-                    drawStoneKey (g, p, cut (field.shape.withArea (area), field.bounds), field.state.enabled && field.state.over, false,
-                                  field.state.alpha);
+                    drawStoneKey (g, p, cut (field.shape.withArea (area), field.bounds, field.origin),
+                                  field.state.enabled && field.state.over, false, field.state.alpha);
                     return;
                 }
 
@@ -2119,7 +2293,7 @@ namespace
                 {
                     // A choice's frame: a bed its options sit in, its line as Classic's.
                     const auto placed = cut (field.shape, field.bounds);
-                    fill (g, placed.outline.fill, placed.at, getBed (p, field.state.alpha));
+                    fillOutline (g, placed, getBed (p, field.state.alpha));
                     return;
                 }
 
@@ -2145,7 +2319,7 @@ namespace
 
                     const auto shape = field.kind == FieldKind::search ? field.shape.withArea (field.bounds) : field.shape;
                     const auto placed = cut (shape, field.bounds);
-                    fill (g, placed.outline.inset, placed.at, field.edge.withMultipliedAlpha (field.state.alpha));
+                    edgeOutline (g, placed, field.edge.withMultipliedAlpha (field.state.alpha));
                     return;
                 }
 
@@ -2174,10 +2348,10 @@ namespace
         {
             // Its dashes inside the focus outline while it has the keyboard, as an add key's are (drawButton()), the outline
             // twice as wide, as Classic's.
-            drawEmpty (g, p, cut (classic::getFocusedSlot (slot), slot.bounds), slot.state);
+            drawEmpty (g, p, cut (classic::getFocusedSlot (slot), slot.bounds, slot.origin), slot.state);
 
             if (slot.state.focused)
-                drawWideFocus (g, p, slot.shape, slot.shape.corner, false);
+                drawWideFocus (g, p, slot.shape, slot.shape.corner, Look::slate);
         }
 
         void drawKnobBody (juce::Graphics& g, const Palette& p, const KnobBodySpec& knob)
@@ -2406,20 +2580,38 @@ float getShapeCorner (const juce::Component& component, float corner)
     return getShapeCorner (getLook (component), corner);
 }
 
-juce::Path getTrackMarkOutline (Look look, const TrackMarkSpec& mark)
+namespace
 {
-    const auto& area = mark.area;
-    const auto down = area.getHeight() >= area.getWidth();
-    const auto across = down ? area.getWidth() : area.getHeight();
-    const auto corner = std::min (across / 2.0f, look == Look::porcelain ? across / 2.0f : getShapeCorner (look, TrackStrip::corner));
+    // A mark's corners: Porcelain's half its width, round; Classic's and Slate's their own, no rounder than that.
+    float getTrackMarkCorner (Look look, juce::Rectangle<float> area)
+    {
+        const auto across = std::min (area.getWidth(), area.getHeight());
+        return std::min (across / 2.0f, look == Look::porcelain ? across / 2.0f : getShapeCorner (look, TrackStrip::corner));
+    }
 
-    // Its ends rounded where they are its own; square where it runs on into the next row.
-    const auto roundStart = ! mark.runsOnBefore, roundEnd = ! mark.runsOnAfter;
-    juce::Path outline;
-    outline.addRoundedRectangle (area.getX(), area.getY(), area.getWidth(), area.getHeight(), corner, corner, roundStart,
-                                 down ? roundStart : roundEnd, down ? roundEnd : roundStart, roundEnd);
-    return outline;
-}
+    // The rounded rectangle a mark is drawn as: its area, run on past each end that runs on by more than its corners, so that
+    // cut at its area there (getTrackMarkCut()) its end is square.
+    juce::Rectangle<float> getTrackMarkBox (const TrackMarkSpec& mark, juce::Rectangle<float> area, float corner)
+    {
+        const auto down = mark.area.getHeight() >= mark.area.getWidth();
+        const auto past = corner + 2.0f * SwitchTint::edge;
+        auto box = area;
+
+        if (mark.runsOnBefore)
+            box = down ? box.withTop (mark.area.getY() - past) : box.withLeft (mark.area.getX() - past);
+
+        if (mark.runsOnAfter)
+            box = down ? box.withBottom (mark.area.getBottom() + past) : box.withRight (mark.area.getRight() + past);
+
+        return box;
+    }
+
+    // Where a mark that runs on is cut: its area, on the whole units round it (a row's).
+    juce::Rectangle<int> getTrackMarkCut (const TrackMarkSpec& mark)
+    {
+        return mark.area.getSmallestIntegerContainer();
+    }
+} // namespace
 
 std::optional<juce::Colour> getTrackMarkEdge (const Palette& p, juce::Colour colour, juce::Colour ground)
 {
@@ -2444,37 +2636,42 @@ std::optional<juce::Colour> getTrackMarkEdge (const Palette& p, juce::Colour col
     return edge;
 }
 
-void drawTrackMark (juce::Graphics& g, Look look, const Palette& p, const TrackMarkSpec& mark)
+void fillTrackMark (juce::Graphics& g, Look look, const TrackMarkSpec& mark, juce::Colour colour)
 {
-    if (mark.area.isEmpty())
+    if (mark.area.isEmpty() || ! g.clipRegionIntersects (getTrackMarkCut (mark)))
         return;
 
-    // Its fill, then its edge a pixel inside its outline, on the same corners. An end that runs on into the next row has no
-    // edge across it: the edge's outline goes on past the area there, and what of it lies outside the fill is clipped away.
-    const auto outline = getTrackMarkOutline (look, mark);
-    g.setColour (mark.colour);
-    g.fillPath (outline);
+    const juce::Graphics::ScopedSaveState state (g);
+
+    if (mark.runsOnBefore || mark.runsOnAfter)
+        g.reduceClipRegion (getTrackMarkCut (mark));
+
+    const auto corner = getTrackMarkCorner (look, mark.area);
+    g.setColour (colour);
+    g.fillRoundedRectangle (getTrackMarkBox (mark, mark.area, corner), corner);
+}
+
+void drawTrackMark (juce::Graphics& g, Look look, const Palette& p, const TrackMarkSpec& mark)
+{
+    if (mark.area.isEmpty() || ! g.clipRegionIntersects (getTrackMarkCut (mark)))
+        return;
+
+    // Its fill, then its edge a pixel inside its outline, on its own corners. An end that runs on into the next row has no
+    // edge across it: the edge goes on past the area there, and is cut at it, as the fill is; inside the area the edge lies
+    // inside the fill, so that cut at the area is cut at the fill's outline.
+    fillTrackMark (g, look, mark, mark.colour);
 
     if (const auto edge = getTrackMarkEdge (p, mark.colour, mark.ground))
     {
-        const auto down = mark.area.getHeight() >= mark.area.getWidth();
-        const auto past = 2.0f * SwitchTint::edge;
-        auto inside = mark;
-        inside.area = mark.area.reduced (SwitchTint::edge / 2.0f);
-
-        if (mark.runsOnBefore)
-            inside.area = down ? inside.area.withTop (mark.area.getY() - past) : inside.area.withLeft (mark.area.getX() - past);
-
-        if (mark.runsOnAfter)
-            inside.area =
-                down ? inside.area.withBottom (mark.area.getBottom() + past) : inside.area.withRight (mark.area.getRight() + past);
-
-        juce::Path stroke;
-        juce::PathStrokeType (SwitchTint::edge).createStrokedPath (stroke, getTrackMarkOutline (look, inside));
         const juce::Graphics::ScopedSaveState state (g);
-        g.reduceClipRegion (outline);
+
+        if (mark.runsOnBefore || mark.runsOnAfter)
+            g.reduceClipRegion (getTrackMarkCut (mark));
+
+        const auto inside = mark.area.reduced (SwitchTint::edge / 2.0f);
+        const auto corner = getTrackMarkCorner (look, inside);
         g.setColour (*edge);
-        g.fillPath (stroke);
+        g.drawRoundedRectangle (getTrackMarkBox (mark, inside, corner), corner, SwitchTint::edge);
     }
 }
 
@@ -2483,16 +2680,9 @@ void drawRowWash (juce::Graphics& g, Look look, juce::Rectangle<float> area, juc
     if (area.isEmpty())
         return;
 
+    const auto corner = look == Look::porcelain ? Porcelain::tileCorner : getShapeCorner (look, cornerRadius);
     g.setColour (colour);
-
-    if (look == Look::porcelain)
-    {
-        const auto placed = kept::place (MaterialShape::rounded (area, Porcelain::tileCorner), area, Porcelain::tileCorner);
-        g.fillPath (placed.outline.fill, placed.at);
-        return;
-    }
-
-    g.fillRoundedRectangle (area, getShapeCorner (look, cornerRadius));
+    g.fillRoundedRectangle (area, std::min (corner, std::min (area.getWidth(), area.getHeight()) / 2.0f));
 }
 
 void drawGroove (juce::Graphics& g, Look look, const Palette& p, const GrooveSpec& groove)
@@ -2544,17 +2734,17 @@ void drawSlot (juce::Graphics& g, Look look, const Palette& p, const SlotSpec& s
         return;
     }
 
-    // Its dashes in the place's colour, fainter, just inside its outline, with continuous corners; the veil under the
+    // Its dashes in the place's colour, fainter, just inside its outline, on a tile's corners; the veil under the
     // pointer; all of it inside the focus outline while it has the keyboard, as an add key's is, the outline on the
     // slot's edge, twice as wide, as Classic's.
-    const auto placed = kept::place (classic::getFocusedSlot (slot), slot.bounds, Porcelain::tileCorner);
-    kept::fill (g, kept::getDashes (placed.outline), placed.at, slot.edge.withMultipliedAlpha (Porcelain::slot * slot.state.alpha));
+    const auto placed = kept::place (classic::getFocusedSlot (slot), slot.bounds, Porcelain::tileCorner, Look::porcelain, slot.origin);
+    kept::drawPart (g, placed, kept::Part::dashes, slot.edge.withMultipliedAlpha (Porcelain::slot * slot.state.alpha));
 
     if (slot.state.enabled && (slot.state.over || slot.state.down))
-        kept::fill (g, placed.outline.fill, placed.at, porcelain::getVeil (p, slot.state.down));
+        kept::fillOutline (g, placed, porcelain::getVeil (p, slot.state.down));
 
     if (slot.state.focused)
-        kept::drawWideFocus (g, p, slot.shape, Porcelain::tileCorner + Porcelain::focusCornerGrowth, true);
+        kept::drawWideFocus (g, p, slot.shape, Porcelain::tileCorner + Porcelain::focusCornerGrowth, Look::porcelain);
 }
 
 void drawKnobBody (juce::Graphics& g, Look look, const Palette& p, const KnobBodySpec& knob)
@@ -2601,7 +2791,11 @@ juce::Colour getGridInk (Look look, GridLineType level, juce::Colour lane, juce:
 MaterialsMade getMaterialsMade()
 {
     const auto& kept = kept::getKept();
-    return { .outlines = kept.outlines.made, .knobPictures = kept.knobs.made, .shadows = kept.shadows.made, .glows = kept.glows.made };
+    return { .outlines = kept.outlines.made,
+             .knobPictures = kept.knobs.made,
+             .shadows = kept.shadows.made,
+             .glows = kept.glows.made,
+             .partPictures = kept.parts.made };
 }
 
 GlowsLeftOut::GlowsLeftOut()

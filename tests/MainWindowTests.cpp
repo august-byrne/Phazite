@@ -376,10 +376,11 @@ void closeDialog (MainScreen& screen, juce::DialogWindow* dialog)
     CHECK (screen.getOpenDialogs().isEmpty());
 }
 
+// The modes' commands and the theme each draws in the look a window starts in, Porcelain (Settings::look).
 const std::array<std::pair<const char*, phazite::ui::ThemeName>, 3> themeCommands {
-    { { "options.theme.light", phazite::ui::ThemeName::light },
+    { { "options.theme.light", phazite::ui::ThemeName::porcelainLight },
       { "options.theme.highcontrast", phazite::ui::ThemeName::highContrast },
-      { "options.theme.dark", phazite::ui::ThemeName::dark } }
+      { "options.theme.dark", phazite::ui::ThemeName::porcelainDark } }
 };
 } // namespace
 
@@ -423,7 +424,7 @@ TEST_CASE ("The main window's menus name the app's commands, each shown as its c
     checkMenus (screen, recent);
 }
 
-TEST_CASE ("The main window's dialogs open by their commands, show their panels in each theme, and close")
+TEST_CASE ("The main window's dialogs open by their commands, show their panels in each theme of Porcelain and Classic, and close")
 {
     MainScreen screen;
     phazite::test::dispatchPendingMessages();
@@ -444,14 +445,24 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
         CHECK (screen.getOpenDialogs().size() == 1);
         CHECK (dialog->isResizable() == (juce::String (id) == "chords.progressions")); // the one that may be made larger
 
-        for (const auto& [theme, name] : themeCommands)
+        // In Porcelain, the look a window starts in, then in Classic.
+        for (const auto* look : { "options.look.porcelain", "options.look.classic" })
         {
-            REQUIRE (screen.registry.invoke (theme));
-            dispatchPendingMessages();
-            CHECK (screen.lookAndFeel.getTheme() == name);
-            phazite::test::checkPaints (*dialog->getContentComponent(), dialog->getName() + " in " + theme);
+            REQUIRE (screen.registry.invoke (look));
+
+            for (const auto& [theme, name] : themeCommands)
+            {
+                REQUIRE (screen.registry.invoke (theme));
+                dispatchPendingMessages();
+                const auto expected = juce::String (look) == "options.look.classic"
+                                          ? phazite::ui::getThemeFor (phazite::ui::Look::classic, phazite::ui::getMode (name))
+                                          : name;
+                CHECK (screen.lookAndFeel.getTheme() == expected);
+                phazite::test::checkPaints (*dialog->getContentComponent(), dialog->getName() + " in " + theme + " (" + look + ")");
+            }
         }
 
+        REQUIRE (screen.registry.invoke ("options.look.porcelain"));
         closeDialog (screen, dialog);
     }
 
@@ -503,10 +514,10 @@ TEST_CASE ("The look commands choose what the window is made of in each mode, ea
             CHECK (ticked (other) == (juce::String (other) == id));
     };
 
-    REQUIRE (screen.registry.invoke ("options.theme.dark"));
-    CHECK (screen.services.settings.get (phazite::Settings::look) == "classic");
-    CHECK (screen.lookAndFeel.getTheme() == ThemeName::dark);
-    checkTicked ("options.look.classic");
+    // A first start: Porcelain, dark.
+    CHECK (screen.services.settings.get (phazite::Settings::look) == "porcelain");
+    CHECK (screen.lookAndFeel.getTheme() == ThemeName::porcelainDark);
+    checkTicked ("options.look.porcelain");
 
     // Each look in the dark mode, then the light: the theme the two make, the window re-themed at once.
     const std::tuple<const char*, const char*, ThemeName, ThemeName> each[] {
@@ -550,7 +561,7 @@ TEST_CASE ("The look commands choose what the window is made of in each mode, ea
     checkTicked ("options.look.slate");
 }
 
-TEST_CASE ("A look kept in the settings is the one the window opens in, with the mode kept beside it")
+TEST_CASE ("A look kept in the settings is the one the window opens in, with the mode kept beside it; with none kept, Porcelain")
 {
     using phazite::ui::ThemeName;
 
@@ -568,6 +579,11 @@ TEST_CASE ("A look kept in the settings is the one the window opens in, with the
         CHECK (screen.lookAndFeel.getTheme() == expected);
         CHECK (screen.services.settings.get (phazite::Settings::look) == look);
     }
+
+    // No look kept (settings from before there were looks, or a first start with a mode chosen elsewhere): Porcelain, in the
+    // mode kept.
+    MainScreen screen ([] (phazite::Settings& settings) { settings.set (phazite::Settings::theme, "light"); });
+    CHECK (screen.lookAndFeel.getTheme() == ThemeName::porcelainLight);
 }
 
 TEST_CASE ("The main window's commands switch the theme, the interface size, the keymap, hover help and the computer keyboard")
@@ -594,11 +610,12 @@ TEST_CASE ("The main window's commands switch the theme, the interface size, the
     CHECK (screen.services.settings.get (phazite::Settings::theme) == "dark");
     REQUIRE (screen.registry.invoke ("options.theme.followsystem"));
     CHECK (ticked ("options.theme.followsystem"));
-    CHECK (screen.lookAndFeel.getTheme() == (desktop.isDarkModeActive() ? phazite::ui::ThemeName::dark : phazite::ui::ThemeName::light));
+    CHECK (screen.lookAndFeel.getTheme()
+           == (desktop.isDarkModeActive() ? phazite::ui::ThemeName::porcelainDark : phazite::ui::ThemeName::porcelainLight));
     CHECK (screen.services.settings.get (phazite::Settings::theme) == "system");
     REQUIRE (screen.registry.invoke ("options.theme.dark"));
 
-    CHECK (screen.lookAndFeel.getTheme() == phazite::ui::ThemeName::dark);
+    CHECK (screen.lookAndFeel.getTheme() == phazite::ui::ThemeName::porcelainDark);
 
     // The interface sizes, larger to the largest and smaller to the smallest, each kept in the settings; painted at both.
     REQUIRE (screen.registry.invoke ("view.interfaceNormal"));
@@ -1816,7 +1833,7 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     CHECK (theme->getText() == "Dark");
     theme->setText ("Light", juce::sendNotificationSync);
     dispatchPendingMessages();
-    CHECK (screen.lookAndFeel.getTheme() == phazite::ui::ThemeName::light);
+    CHECK (screen.lookAndFeel.getTheme() == phazite::ui::ThemeName::porcelainLight);
     CHECK (ticked ("options.theme.light"));
     CHECK (panel->findRow ("Mode")->isModified());
     REQUIRE (screen.registry.invoke ("options.theme.dark"));
@@ -1829,7 +1846,7 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     auto& lookRow = *panel->findRow ("Look");
     auto* look = dynamic_cast<juce::ComboBox*> (lookRow.getControl());
     REQUIRE (look != nullptr);
-    CHECK (look->getText() == "Classic");
+    CHECK (look->getText() == "Porcelain");
     const auto lookDescription = lookRow.getDescriptionText();
     look->setText ("Slate", juce::sendNotificationSync);
     dispatchPendingMessages();
@@ -1845,10 +1862,10 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     CHECK (lookRow.getDescriptionText() != lookDescription);
     CHECK (lookRow.getDescriptionText().startsWith ("High contrast always draws the Classic way"));
     REQUIRE (screen.registry.invoke ("options.theme.dark"));
-    REQUIRE (screen.registry.invoke ("options.look.classic"));
+    REQUIRE (screen.registry.invoke ("options.look.porcelain"));
     dispatchPendingMessages();
     CHECK (lookRow.isEnabled());
-    CHECK (look->getText() == "Classic");
+    CHECK (look->getText() == "Porcelain");
     CHECK (lookRow.getDescriptionText() == lookDescription);
     CHECK_FALSE (lookRow.isModified());
 

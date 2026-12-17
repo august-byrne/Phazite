@@ -6,6 +6,8 @@
 
 #include <PhaziteText/ui-components.h>
 
+#include <cmath>
+
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::components;
@@ -20,6 +22,8 @@ namespace
 PeakBar::PeakBar()
     : DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
+    // It fills itself (paint()), so that a repaint as its level moves, many a second while the song plays, paints it alone.
+    setOpaque (true);
     setTitle (words::peakBar::title);
     setInterceptsMouseClicks (false, false);
 }
@@ -74,28 +78,51 @@ void PeakBar::tick()
 
 void PeakBar::paint (juce::Graphics& g)
 {
+    // On the surface of the header it sits on, beside its wash (TrackHeader::getWashArea()): it paints all of itself, so
+    // that a repaint as its level moves paints it alone.
+    const auto& p = getPalette (*this);
+    g.fillAll (p.surface);
+
     if (! measuring || ! fill.has_value())
         return;
 
-    // The trough, faint in the track's colour, its whole height; the level up from the bottom, brighter: both inside its
-    // outline, a track's mark's, its ends in the look's corners.
-    const auto bar = getLocalBounds().toFloat();
-    g.reduceClipRegion (getTrackMarkOutline (getLook (*this), { .area = bar }));
-    g.setColour (fill->withAlpha (PeakBarTint::trough));
-    g.fillRect (bar);
+    // The trough, faint in the track's colour, its whole height; the level up from the bottom, brighter: both its outline, a
+    // track's mark's, its ends in the look's corners, filled, the level's cut at its top (fillTrackMark()).
+    const auto look = getLook (*this);
+    const TrackMarkSpec bar { .area = getLocalBounds().toFloat() };
+    fillTrackMark (g, look, bar, fill->withAlpha (PeakBarTint::trough));
+
+    // Its outline filled in a colour within rows from the top of one: the whole rows, and the share of the one above them
+    // that it covers, as a share of the colour (what a level's top drawn between rows covers of that row).
+    const auto fillRows = [&] (float top, float bottom, juce::Colour colour)
+    {
+        const auto whole = std::ceil (top);
+
+        if (whole < bottom)
+        {
+            const juce::Graphics::ScopedSaveState state (g);
+            g.reduceClipRegion (juce::Rectangle<float>::leftTopRightBottom (bar.area.getX(), whole, bar.area.getRight(), bottom)
+                                    .getSmallestIntegerContainer());
+            fillTrackMark (g, look, bar, colour);
+        }
+
+        if (whole > top)
+        {
+            const juce::Graphics::ScopedSaveState state (g);
+            g.reduceClipRegion (juce::Rectangle<float>::leftTopRightBottom (bar.area.getX(), whole - 1.0f, bar.area.getRight(), whole)
+                                    .getSmallestIntegerContainer());
+            fillTrackMark (g, look, bar, colour.withMultipliedAlpha (whole - top));
+        }
+    };
 
     if (shown > minDb)
     {
         const auto proportion = (juce::jlimit (minDb, maxDb, shown) - minDb) / (maxDb - minDb);
-        g.setColour (fill->brighter (PeakBarTint::brighter));
-        g.fillRect (bar.withTop (bar.getBottom() - proportion * bar.getHeight()));
+        fillRows (bar.area.getBottom() - proportion * bar.area.getHeight(), bar.area.getBottom(), fill->brighter (PeakBarTint::brighter));
     }
 
     if (clipTicks > 0)
-    {
-        g.setColour (getPalette (*this).danger);
-        g.fillRect (bar.withHeight ((float) PeakBarTint::clipHeight));
-    }
+        fillRows (bar.area.getY(), bar.area.getY() + (float) PeakBarTint::clipHeight, p.danger);
 }
 
 juce::String PeakBar::getLevelText() const

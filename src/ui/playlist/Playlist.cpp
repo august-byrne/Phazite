@@ -254,7 +254,8 @@ void paintAddTrackRow (juce::Graphics& g, const juce::Button& button, bool highl
               { .state = { .enabled = button.isEnabled(), .over = highlighted, .down = down, .focused = isDrawnFocused (button) },
                 .shape = MaterialShape::rounded (area, cornerRadius),
                 .bounds = button.getLocalBounds().toFloat(),
-                .edge = ink });
+                .edge = ink,
+                .origin = getWindowOrigin (button) });
 
     g.setColour (ink);
     g.setFont (juce::FontOptions (TextSize::body));

@@ -877,7 +877,7 @@
         "plateRadius": { "$type": "dimension", "$value": { "value": 12.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
             "$description": "A plate's corners (a panel's card), continuous as Apple's: the curve eases into the straight edge" },
         "tileCorner": { "$type": "dimension", "$value": { "value": 6.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
-            "$description": "A tile's and the glaze over it while it is on (a switch's), an etched mark's and its glaze, a field's, an empty slot's and a key's focus outline's corners, continuous; the glaze of a chosen option, of a set filter chip and of what is lit outside a key (drawLit(): the status bar's item) keeps the corners its place gives it" },
+            "$description": "A tile's and the glaze over it while it is on (a switch's), an etched mark's and its glaze, a field's, an empty slot's and a key's focus outline's corners, quarter circles (drawn as Direct2D draws a rounded rectangle), on a short key no rounder than a continuous corner as large; the glaze of a chosen option, of a set filter chip and of what is lit outside a key (drawLit(): the status bar's item) keeps the corners its place gives it" },
         "focusCornerGrowth": { "$type": "dimension", "$value": { "value": 1.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
             "$description": "The keyboard focus's outline around a tile: its line half a pixel inside the key's bounds and the tile's edge ButtonTint::focusGap (2 px) inside them, so its corners this much rounder than the tile's, which gives the line and the tile's edge one centre" },
         "table": { "$type": "number", "$value": 0.07, "$extensions": { "phazite": { "cpp": "float" } },

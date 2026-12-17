@@ -3974,7 +3974,7 @@ TEST_CASE ("Benchmark: a frame of the window in each look and mode, painted as t
 
                     const auto after = phazite::ui::getMaterialsMade();
                     m.made += after.outlines - before.outlines + after.knobPictures - before.knobPictures + after.shadows - before.shadows
-                              + after.glows - before.glows;
+                              + after.glows - before.glows + after.partPictures - before.partPictures;
                 }
             }
         }

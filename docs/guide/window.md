@@ -196,12 +196,13 @@ size, maximized if it was, unless the screen it was on is gone: then it opens on
 ## Looks, modes and interface size
 
 **Look**, in the gear's menu and in the settings' Appearance group, has **Classic**, **Porcelain** and **Slate**: what
-the window's surfaces are made of. **Porcelain** is a softer look: panels as plates on a grey table, buttons as thin
-tiles, tools as marks etched in it, and what is on glazed in its colour. **Slate** is cut stone: square panels parted
-by fine lines, buttons as honed keys, tools engraved, what is on lit amber from within (ochre in light), and fern
-green for what plays and where to add; the playlist's grid lines step down evenly from bar to beat to step. **Mode** has **Dark**, **Light**, **High Contrast** and **Follow System**,
-which takes dark or light as your operating system is set and changes with it. High contrast always draws the Classic
-way: while it is on, the looks are greyed, and the look you chose comes back when you leave it.
+the window's surfaces are made of. **Porcelain**, the look Phazite starts in, is a softer look: panels as plates on a
+grey table, buttons as thin tiles, tools as marks etched in it, and what is on glazed in its colour. **Slate** is cut
+stone: square panels parted by fine lines, buttons as honed keys, tools engraved, what is on lit amber from within
+(ochre in light), and fern green for what plays and where to add; the playlist's grid lines step down evenly from bar
+to beat to step. **Mode** has **Dark**, **Light**, **High Contrast** and **Follow System**, which takes dark or light
+as your operating system is set and changes with it. High contrast always draws the Classic way: while it is on, the
+looks are greyed, and the look you chose comes back when you leave it.
 
 A track's colour is one of eight, named (orange, sky blue, bluish green, yellow, blue, vermilion, reddish purple,
 grey), and each look draws them in its own shades; colours from another DAW's project take the nearest of the eight.

@@ -62,6 +62,21 @@ std::string getThemeName (ThemeName theme)
     return "other";
 }
 
+// A track's mark's outline (Materials.h: drawTrackMark()): its area, its corners the look's (Porcelain's half its width, round;
+// Classic's and Slate's their own, no rounder), its ends rounded where they are its own and square where it runs on.
+juce::Path getTrackMarkOutline (Look look, const TrackMarkSpec& mark)
+{
+    const auto& area = mark.area;
+    const auto down = area.getHeight() >= area.getWidth();
+    const auto across = std::min (area.getWidth(), area.getHeight());
+    const auto corner = std::min (across / 2.0f, look == Look::porcelain ? across / 2.0f : getShapeCorner (look, TrackStrip::corner));
+    const auto roundStart = ! mark.runsOnBefore, roundEnd = ! mark.runsOnAfter;
+    juce::Path outline;
+    outline.addRoundedRectangle (area.getX(), area.getY(), area.getWidth(), area.getHeight(), corner, corner, roundStart,
+                                 down ? roundStart : roundEnd, down ? roundEnd : roundStart, roundEnd);
+    return outline;
+}
+
 // A picture of something painted on the surface it sits on in the window (a plate's, or the window's frame for what sits on
 // it: the transport's and the status bar's keys), by JUCE's software renderer.
 juce::Image paintOn (juce::Colour surface, int width, int height, const std::function<void (juce::Graphics&)>& paint)
@@ -1147,6 +1162,62 @@ TEST_CASE ("A Porcelain knob's body lands on the same pixels of its window at 12
     CHECK (differ == 0);
 }
 
+TEST_CASE ("An empty slot's dashes and a tile's foot land on the same pixels of their window at 125 %, wherever their component "
+           "starts in them, in Porcelain and Slate")
+{
+    // The pictures a look keeps of what no shape draws (a slot's dashes, a key's foot: drawPart()) are placed by their place in
+    // the window (the specs' origin), as a knob's body is: the same slot and key painted in a component half a device pixel
+    // along its window, saying so, and as far along inside a component on whole pixels give the same pixels, where placed
+    // by the component's origin alone they landed between the window's pixels, blended over their neighbours. JUCE workaround
+    // W75 (docs/juce-workarounds.md).
+    constexpr float scale = 1.25f, along = 0.4f;
+
+    for (const auto theme : { ThemeName::porcelainLight, ThemeName::porcelainDark, ThemeName::slateDark, ThemeName::slateLight })
+    {
+        CAPTURE (getThemeName (theme));
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        const auto& p = lookAndFeel.getPalette();
+        const auto look = getLook (theme);
+
+        const auto paint = [&] (float componentAt, float shapeAt)
+        {
+            juce::Image image (juce::Image::ARGB, 160, 60, true, juce::SoftwareImageType());
+            juce::Graphics g (image);
+            g.addTransform (juce::AffineTransform::scale (scale));
+            g.addTransform (juce::AffineTransform::translation (componentAt, 0.0f)); // the component this far along its window
+            const auto slot = juce::Rectangle<float> (4.0f, 4.0f, 60.0f, 24.0f).translated (shapeAt, 0.0f);
+            const auto key = juce::Rectangle<float> (70.0f, 4.0f, 50.0f, 24.0f).translated (shapeAt, 0.0f);
+            const auto bounds = juce::Rectangle<float> (0.0f, 0.0f, 126.0f, 40.0f);
+            drawSlot (g, look, p,
+                      { .shape = MaterialShape::rounded (slot, cornerRadius),
+                        .bounds = bounds,
+                        .edge = p.textMuted,
+                        .origin = { componentAt, 0.0f } });
+            drawKey (g, look, p,
+                     { .intent = ButtonIntent::act,
+                       .shape = MaterialShape::rounded (key, cornerRadius),
+                       .bounds = bounds,
+                       .fill = juce::Colours::transparentBlack,
+                       .origin = { componentAt, 0.0f } });
+            return image;
+        };
+
+        const auto inMovedComponent = paint (along, 0.0f), movedInComponent = paint (0.0f, along);
+        auto differ = 0, drawn = 0;
+
+        for (int y = 0; y < inMovedComponent.getHeight(); ++y)
+            for (int x = 0; x < inMovedComponent.getWidth(); ++x)
+            {
+                drawn += inMovedComponent.getPixelAt (x, y).getAlpha() > 0 ? 1 : 0;
+                differ += inMovedComponent.getPixelAt (x, y) != movedInComponent.getPixelAt (x, y) ? 1 : 0;
+            }
+
+        CHECK (drawn > 0);
+        CHECK (differ == 0);
+    }
+}
+
 TEST_CASE ("A panel's rim covers its corners to the edges of the window's pixels its panel fills, at 125 % as at 100 %, wherever the "
            "card starts in them and whatever the window's scales across and down")
 {
@@ -1444,6 +1515,127 @@ TEST_CASE ("A track's mark reads at least 3:1 on every surface it sits on, on it
                                              .runsOnAfter = true };
                 const auto image = paintOn (ground, 12, 23, [&] (juce::Graphics& g) { drawTrackMark (g, look, p, runsOn); });
                 CHECK (image.getPixelAt (5, 22) == hue);
+            }
+        }
+    }
+}
+
+TEST_CASE ("A track's mark drawn as rounded rectangles cut at its area paints what its outline filled and its edge clipped to "
+           "it painted wherever its fill covers a pixel whole, its ends its own or running on, down and across, at 100 % and 125 %")
+{
+    // drawTrackMark() draws no path: its fill and its edge as rounded rectangles, an end that runs on drawn past its area and
+    // cut square at it. The same mark drawn from its outline (getTrackMarkOutline()): the outline filled, and its edge (the
+    // outline a pixel inside it, run on past each end that runs on) stroked and clipped to the outline.
+    const auto byOutline = [] (juce::Graphics& g, Look look, const Palette& p, const TrackMarkSpec& mark)
+    {
+        const auto outline = getTrackMarkOutline (look, mark);
+        g.setColour (mark.colour);
+        g.fillPath (outline);
+
+        if (const auto edge = getTrackMarkEdge (p, mark.colour, mark.ground))
+        {
+            const auto down = mark.area.getHeight() >= mark.area.getWidth();
+            const auto past = 2.0f * SwitchTint::edge;
+            auto inside = mark;
+            inside.area = mark.area.reduced (SwitchTint::edge / 2.0f);
+
+            if (mark.runsOnBefore)
+                inside.area = down ? inside.area.withTop (mark.area.getY() - past) : inside.area.withLeft (mark.area.getX() - past);
+
+            if (mark.runsOnAfter)
+                inside.area =
+                    down ? inside.area.withBottom (mark.area.getBottom() + past) : inside.area.withRight (mark.area.getRight() + past);
+
+            juce::Path stroke;
+            juce::PathStrokeType (SwitchTint::edge).createStrokedPath (stroke, getTrackMarkOutline (look, inside));
+            const juce::Graphics::ScopedSaveState state (g);
+            g.reduceClipRegion (outline);
+            g.setColour (*edge);
+            g.fillPath (stroke);
+        }
+    };
+
+    for (const auto theme : everyTheme)
+    {
+        CAPTURE (getThemeName (theme));
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        const auto& p = lookAndFeel.getPalette();
+        const auto look = getLook (theme);
+        const auto hue = getTrackHue (phazite::TrackColourKey::yellow, theme); // a pale one, edged in every light mode
+
+        for (const auto scale : { 1.0f, 1.25f })
+        {
+            CAPTURE (scale);
+
+            for (const auto& area : { juce::Rectangle<float> (3.0f, 3.0f, (float) TrackStrip::width, 30.0f),
+                                      juce::Rectangle<float> (3.0f, 3.0f, (float) TrackStrip::length, (float) TrackStrip::width) })
+            {
+                for (const auto& [before, after] :
+                     { std::pair { false, false }, std::pair { true, false }, std::pair { false, true }, std::pair { true, true } })
+                {
+                    CAPTURE (area.toString());
+                    CAPTURE (before);
+                    CAPTURE (after);
+                    const TrackMarkSpec mark { .area = area,
+                                               .colour = hue,
+                                               .ground = p.surface,
+                                               .runsOnBefore = before,
+                                               .runsOnAfter = after };
+                    // Each in the bounds of its row (a header's, a lane's), which an end that runs on reaches: cut there by the
+                    // row's clip, as the window cuts it, whether or not the mark cuts it.
+                    const auto size = juce::roundToInt (40.0f * scale);
+                    const auto down = area.getHeight() >= area.getWidth();
+                    const auto row = (down ? juce::Rectangle<float> (0.0f, area.getY(), 40.0f, area.getHeight())
+                                           : juce::Rectangle<float> (area.getX(), 0.0f, area.getWidth(), 40.0f))
+                                         .toNearestInt();
+                    const auto paint = [&] (auto&& draw)
+                    {
+                        return paintOn (p.surface, size, size,
+                                        [&] (juce::Graphics& g)
+                                        {
+                                            g.addTransform (juce::AffineTransform::scale (scale));
+                                            g.reduceClipRegion (row);
+                                            draw (g);
+                                        });
+                    };
+
+                    const auto drawn = paint ([&] (juce::Graphics& g) { drawTrackMark (g, look, p, mark); });
+                    const auto expected = paint ([&] (juce::Graphics& g) { byOutline (g, look, p, mark); });
+                    const auto fillOnly = paint ([&] (juce::Graphics& g) { fillTrackMark (g, look, mark, hue); });
+
+                    // The pixels a run-on end lies within at 125 %: the row's clip, which the window's component has too, takes
+                    // the whole pixel there (and the next row's covers it again), where the outline's square end took a share.
+                    const auto isSeam = [&] (int x, int y)
+                    {
+                        const auto at = [scale] (float edge) { return (int) std::floor (edge * scale); };
+                        const auto along = down ? y : x;
+                        const auto start = down ? area.getY() : area.getX(), end = down ? area.getBottom() : area.getRight();
+                        return (before && along == at (start)) || (after && along == at (end));
+                    };
+
+                    auto checked = 0, differ = 0;
+
+                    for (int y = 0; y < size; ++y)
+                    {
+                        for (int x = 0; x < size; ++x)
+                        {
+                            // Wherever the fill covers a pixel whole, the same pixel: the edge lies inside the fill, so that cut
+                            // at the area it is cut at the outline. Where the fill covers a pixel in part (at a round end), the
+                            // clip to the outline thinned the edge there by that share again, and the rectangle doesn't.
+                            if (fillOnly.getPixelAt (x, y) != hue || isSeam (x, y))
+                                continue;
+
+                            ++checked;
+
+                            if (drawn.getPixelAt (x, y) != expected.getPixelAt (x, y))
+                                ++differ;
+                        }
+                    }
+
+                    CHECK (differ == 0);
+                    CHECK (checked > juce::roundToInt (area.getWidth() * area.getHeight() * scale * scale / 2.0f));
+                }
             }
         }
     }

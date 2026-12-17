@@ -729,6 +729,10 @@ The owner's notes after the three looks and a design audit's shortlist ([changel
 | UR28 | Look at the lower panel's tab row while it shows the Devices view; rename the track; select the master | A capsule and the track's name after the tabs, which follows the rename; the master shows “Master” with no capsule; the Devices view has no colour bar | |
 | UR29 | Open the piano roll on a track with no clip | Its corner says “No clip” | |
 | UR30 | Look at the mixer's strips and the inspector's title, selected and not, in each look | A short capsule over each strip's name and one beside the inspector's title, every one clearly visible | |
+| UR31 | Start Phazite with no saved settings (or after deleting its settings file); open Settings, Look; choose Light | It opens in Porcelain, dark; the Look reads “Porcelain”; Light gives Porcelain light | |
+| UR32 | Put a folder in a folder, with tracks in both, in the playlist; show a track's lanes | No row's line crosses a folder's rail; under each folder's last track the line runs under its rail and closes it | |
+| UR33 | Play a song in Porcelain at 100 % and 125 %; watch the level strips on the track headers; let one clip | Their ends are round, the level's top moves smoothly, the clip light shows at the top | |
+| UR34 | In Porcelain and Slate, dark and light, at 100 % and 125 %, look at the mixer and a device: keys, faders' thumbs, fields and the “+ Track”, “+ Effect”, “+ Send” slots; scroll them and switch looks | Each looks as before, the slots' dashes crisp and even; nothing flickers | |
 
 ## Performance on other machines
 

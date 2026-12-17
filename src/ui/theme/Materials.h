@@ -27,10 +27,12 @@ namespace phazite::ui
 // cut into the slate; a lit lamp glowing in its colour; a knob a round cap of stone lit from above.
 //
 // What Porcelain and Slate paint that Classic doesn't is kept between paints, never made at each one: their shapes' paths (a
-// tile's or a key's, its foot's shade, its edge or its arris, a glaze's or a lit face's rim, a focus outline, a slot's dashes)
-// by their size and corners, a knob's body as a picture by its size, scale and colours, a plate's shadow as nine pieces by the
-// scale, Slate's blooms and glows as masks by their size and scale, drawn in their colour (getMaterialsMade() counts what was
-// made).
+// key joined to a neighbour) by their size and corners, a shape's foot's shade, its crown and a slot's dashes as pictures by
+// its size, colour, scale and place in its window's pixels (getWindowOrigin()), a knob's body as a picture by its size, scale
+// and colours, a plate's shadow as nine pieces by the scale, in its colour, Slate's blooms and glows as masks by their size
+// and scale, drawn in their colour (getMaterialsMade() counts what was made). A shape that is a plain rounded rectangle or
+// an ellipse, as most keys, fields and thumbs are, is filled and edged as one, which Direct2D draws as it is: a path it
+// makes into a geometry at every fill.
 //
 // What a material may draw in: its shape is its outline, and a look may draw outside it (a shadow, a glow) but never outside
 // the bounds it is given, which are the component's own: JUCE clips a component's painting to its bounds, so a glow cut off
@@ -210,6 +212,13 @@ enum class LitIn
     switchColours // a switch that is on, the status bar's lit item, a key on in the theme's on colour (a tool that is on)
 };
 
+// Where a component's top left lies in its window (its top-level component): the pictures a look keeps of what it draws (a
+// shape's foot, its crown, a slot's dashes, a knob's body) land on whole pixels of the window by it at every scale, as at
+// 125 % and 150 % a component may start between two of them, and JUCE's Graphics doesn't tell where its origin lies in
+// them. Each spec that may draw one carries it (KeySpec, FieldSpec, SlotSpec, KnobBodySpec): a place that leaves it at the
+// origin draws them a little soft at those scales, never misplaced. JUCE workaround W75 (docs/juce-workarounds.md).
+juce::Point<float> getWindowOrigin (const juce::Component&);
+
 struct KeySpec
 {
     std::optional<ButtonIntent> intent {}; // what the button is for, where it says (ui::getButtonIntent())
@@ -227,6 +236,7 @@ struct KeySpec
     LitIn litIn = LitIn::ownColour;                     // what fill is while on (ui::isOnInOwnColour())
     std::optional<juce::Colour> litFill {}, litEdge {}; // a chosen option's chip colours where its own (ui::ChoiceChip), else
                                                         // the palette's switch
+    juce::Point<float> origin {};                       // its component's top left in its window (getWindowOrigin())
 };
 
 // A quiet or a toolbar key that is on (state.on) is drawn as a button that is on (KeyFace::button's lit or filled): give it the
@@ -309,6 +319,7 @@ struct FieldSpec
     juce::Colour fill {};             // transparent: none
     juce::Colour edge {};             // as the place works it out (the focus's while focused); transparent: none
     float edgeWidth = 1.0f;
+    juce::Point<float> origin {}; // its component's top left in its window (getWindowOrigin())
 };
 
 // A text editor draws its body under its text and its edge over it (JUCE's fillTextEditorBackground() and
@@ -385,7 +396,11 @@ struct TrackMarkSpec
     bool runsOnAfter = false;  // past its foot (right)
 };
 
-juce::Path getTrackMarkOutline (Look, const TrackMarkSpec&);
+// The mark, and its outline filled in a colour (its fill; a header's mark lit under the pointer, a level strip's trough and
+// level). Drawn as rounded rectangles (Direct2D draws them as they are, where it makes a path into a geometry afresh at
+// every fill), an end that runs on drawn past its area and cut square at it, so that no paint makes a path; a mark whose
+// area meets nothing of what is painted draws nothing.
+void fillTrackMark (juce::Graphics&, Look, const TrackMarkSpec&, juce::Colour);
 void drawTrackMark (juce::Graphics&, Look, const Palette&, const TrackMarkSpec&);
 
 // A mark's edge on its ground (drawTrackMark()): its colour, or nothing where the mark's own colour reads 3:1 there in the dark
@@ -393,7 +408,7 @@ void drawTrackMark (juce::Graphics&, Look, const Palette&, const TrackMarkSpec&)
 std::optional<juce::Colour> getTrackMarkEdge (const Palette&, juce::Colour colour, juce::Colour ground);
 
 // The wash of a row that is chosen, in its own colour (a selected track's header): inset from its column's edges by the place,
-// its corners the look's: Classic a control's (cornerRadius), Porcelain a tile's continuous ones (Porcelain::tileCorner), Slate
+// its corners the look's: Classic a control's (cornerRadius), Porcelain a tile's (Porcelain::tileCorner), Slate
 // a control's cut squarer (getShapeCorner()).
 void drawRowWash (juce::Graphics&, Look, juce::Rectangle<float> area, juce::Colour);
 
@@ -413,7 +428,7 @@ void drawGroove (juce::Graphics&, Look, const Palette&, const GrooveSpec&);
 
 //==============================================================================
 // The slot: an empty place where a new thing will go (the row that adds a track). Classic: a dashed outline. Porcelain: its
-// dashes in the place's colour, fainter (Porcelain::slot), a pixel inside its outline with continuous corners, a veil under the
+// dashes in the place's colour, fainter (Porcelain::slot), a pixel inside its outline on a tile's corners, a veil under the
 // pointer. Slate: its dashes in the fern of what plays (the playing colour), a pixel inside its outline, cut square: at rest as
 // strong against the raised surface as Classic's outline is against its own (Slate::slotDark, slotLight), whole under the pointer.
 // Every look: while it has the keyboard's focus (state.focused), the focus outline on its outline twice as wide
@@ -425,6 +440,7 @@ struct SlotSpec
     MaterialShape shape {};           // its outline
     juce::Rectangle<float> bounds {}; // what it may draw in: the component's bounds
     juce::Colour edge {};             // as the place works it out
+    juce::Point<float> origin {};     // its component's top left in its window (getWindowOrigin())
 };
 
 void drawSlot (juce::Graphics&, Look, const Palette&, const SlotSpec&);
@@ -479,7 +495,7 @@ juce::Colour getGridInk (Look, GridLineType level, juce::Colour lane, juce::Colo
 // shapes' outlines, their knobs' pictures, Porcelain's plates' shadows, Slate's blooms and glows), since the program started.
 struct MaterialsMade
 {
-    int outlines = 0, knobPictures = 0, shadows = 0, glows = 0;
+    int outlines = 0, knobPictures = 0, shadows = 0, glows = 0, partPictures = 0;
 };
 
 MaterialsMade getMaterialsMade();

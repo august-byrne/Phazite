@@ -1277,9 +1277,8 @@
     },
     "tabTip_note": "A view's tab's hover help: {{about}} says what the view shows (tabs).",
     "tabTip": "{{about}}. Drag the tab onto another panel to move it there, or onto a panel's side to put it beside",
-    "shownTrack_note": "After a panel's tabs, the track whose content its shown tab shows (the piano roll's, the Devices view's): the master's name there, and what screen readers call it ({{track}}: the track's name).",
+    "shownTrack_note": "After a panel's tabs, the track whose content its shown tab shows (the piano roll's, the Devices view's): what screen readers call it ({{track}}: the track's name). The master's name there is the mixer's (ui-mixer: masterStrip.master).",
     "shownTrack": {
-      "master": "Master",
       "title": "Shows {{track}}"
     },
     "noClips_note": "Where the clip editor would be, while what is selected holds no clips.",

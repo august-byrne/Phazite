@@ -5,8 +5,8 @@
 // example song: the whole window as the README shows it (ReadmePicture.cpp), the playlist, the piano roll with chords and
 // with drums, the mixer while the song plays, and each of Phazite's own devices as an example song sets it (or with a
 // preset of its own, for those the songs don't use). Each is painted in the dark theme and in the light one ("-light"),
-// as the site has both, in the Classic look, or in the one PHAZITE_SITE_PICTURES_LOOK names (porcelain or slate). ctest and
-// CI skip them; after a change to how the window looks, run them from a build in the
+// as the site has both, in the app's default look (Porcelain), or in the one PHAZITE_SITE_PICTURES_LOOK names (classic,
+// porcelain or slate). ctest and CI skip them; after a change to how the window looks, run them from a build in the
 // repository with
 //   phazite_tests.exe --test-suite=site-pictures --no-skip
 // with the environment variable PHAZITE_SITE_PICTURES naming the folder for them, the site's src/pictures. The home
@@ -24,6 +24,7 @@
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
 #include "services/Library.h"
+#include "services/Settings.h"
 #include "ui/browser/Browser.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/Inspector.h"
@@ -76,8 +77,8 @@ struct Look
     }
 
     // The theme of the windows made from now on, and of their pictures' names: in the look PHAZITE_SITE_PICTURES_LOOK names
-    // (classic, porcelain or slate; Classic where it names none), so that the pictures of one look can be painted beside
-    // another's and compared.
+    // (classic, porcelain or slate; where it names none, the app's default, Settings::look's), so that the pictures of one
+    // look can be painted beside another's and compared.
     void show (const Theme& theme)
     {
         lookAndFeel.setTheme (phazite::ui::getThemeFor (getLookToPaint(), phazite::ui::getMode (theme.name)));
@@ -86,7 +87,7 @@ struct Look
 
     static phazite::ui::Look getLookToPaint()
     {
-        const auto word = juce::SystemStats::getEnvironmentVariable ("PHAZITE_SITE_PICTURES_LOOK", "classic");
+        const auto word = juce::SystemStats::getEnvironmentVariable ("PHAZITE_SITE_PICTURES_LOOK", phazite::Settings::look.defaultValue);
         const auto look = word == "porcelain" ? phazite::ui::Look::porcelain
                           : word == "slate"   ? phazite::ui::Look::slate
                                               : phazite::ui::Look::classic;

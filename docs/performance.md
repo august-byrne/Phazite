@@ -32,7 +32,7 @@ the run of 2026-11-16.
 | Target | Met? |
 |---|---|
 | Audio: no dropouts at a buffer of 128 samples (about 3 ms) with a typical electronic project, 20 to 40 tracks and a dozen third-party synths, on a mid-range laptop | On the PC above, 20 tracks of synths with their effects with room to spare (16 % of a block on four threads; 40 tracks and the third-party synths not measured). At 128 samples, 100 busy tracks of Phazite's own devices take 52 to 54 % of a block on four threads on average as an audio device asks for them, and with Render Ahead (on by default) the block it waits for 4 to 5 %, none over its length in nine runs (without it, 0 to 2 blocks of 7,500 over); on eight threads 34 to 37 % (7 to 8 % with Render Ahead); one thread plays about 55 of them; at 512 samples on four, 47 % (none over in nine runs). The devices take 97 % of that time (the song of 100 tracks below, 2026-12-09). Not measured on a laptop |
-| UI: 60 frames a second scrolling and zooming the playlist and the piano roll with 100 tracks or more | Yes: a wheel notch or a zoom takes under 0.7 ms of the message thread and the playlist's paint after it under 1.4 ms; a clip's move 2.4 ms, and its paint 3.2 ms. At 180 frames a second on a 3440 x 1440 screen, no: while the song scrolled continuously a quarter of the frames came a frame late ([the app playing on such a screen](#the-app-playing-on-a-3440-x-1440-screen-at-180-hz)). Text laid out once has since cut the paint by about 37 %; the live log isn't taken again yet. Porcelain and Slate scroll as Classic does (0.93 to 1.06 times its frame's paint, the top bar's position and time included) and paint the whole window in 1.14 to 1.32 times its time ([the looks' frames](#benchmark-a-frame-of-the-window-in-each-look-and-mode-painted-as-the-window-paints-it), 2026-12-13) |
+| UI: 60 frames a second scrolling and zooming the playlist and the piano roll with 100 tracks or more | Yes: a wheel notch or a zoom takes under 0.7 ms of the message thread and the playlist's paint after it under 1.4 ms; a clip's move 2.4 ms, and its paint 3.2 ms. At 180 frames a second on a 3440 x 1440 screen, no: while the song scrolled continuously a quarter of the frames came a frame late ([the app playing on such a screen](#the-app-playing-on-a-3440-x-1440-screen-at-180-hz)). Text laid out once has since cut the paint by about 37 %; the live log isn't taken again yet. Porcelain and Slate scroll as Classic does (0.93 to 1.06 times its frame's paint, the top bar's position and time included) and paint the whole window in 1.00 to 1.09 times its time ([the looks' frames](#benchmark-a-frame-of-the-window-in-each-look-and-mode-painted-as-the-window-paints-it), 2026-12-17) |
 | UI: near-zero CPU at rest, only what changed repainted | Nothing repaints at rest. The CPU is low, not zero: about 1 % of a core goes to the views' own timers |
 | Startup: under 3 seconds to a project that plays, on an SSD, with the plug-in scan in the background | What Phazite does itself takes under 0.2 s. The whole start, with the process and the audio device, is not timed |
 | Memory: long audio streams from disk rather than loading into memory | Yes |
@@ -1462,6 +1462,35 @@ offer. On Windows the whole window in Porcelain's light mode painted into a JUCE
 Classic's 21 ms (an earlier run of the benchmark had that scene), most likely for the shadows' pieces, which are
 Direct2D images that a software paint reads back; the window doesn't pay it, nor Linux, where the platform's images
 are the software renderer's.
+
+On 2026-12-17 the looks drew what that sampling found the dearest another way, a step at a time, each measured alone:
+a key, a tile, a field, a fader's thumb and a selected header's wash whose outline is a plain rounded rectangle (its four
+corners round, not joined to a neighbour) or an ellipse is filled and edged as Direct2D's own shape, and a stone key's
+and a thumb's light along the top as that shape cut to its first row (Porcelain's keys' corners became quarter circles
+for it, no rounder than its continuous ones were at their size, within a tenth of a pixel of them at 6 px); the light
+panels' shadows' nine pieces kept as pictures in the shadow's colour, drawn as they are, not through a layer; and a
+shape's foot's shade, its crown of light and an empty slot's dashes, which are no shape Direct2D draws, as pictures kept
+by their outline, colour, scale and quarter of a pixel, placed by their component's place in its window so that they land
+on its whole pixels at every scale, as the knobs' bodies are. A run of the frames' benchmark after each
+step, `windows-profile`, on the PC above, no build running beside them (another agent's builds ran between them), the
+whole window's median against Classic's in its mode:
+
+| The whole window, against Classic's | Porcelain, dark | Slate, dark | Porcelain, light | Slate, light |
+|---|---|---|---|---|
+| Before, 3440 x 1440 / 1920 x 1080 (two runs) | 1.13 / 1.14 to 1.16 | 1.17 to 1.18 / 1.18 | 1.24 to 1.28 / 1.26 to 1.27 | 1.13 to 1.15 / 1.18 to 1.20 |
+| Keys, tiles, fields and thumbs as Direct2D's shapes | 1.10 / 1.16 | 1.14 / 1.20 | 1.19 / 1.25 | 1.15 / 1.19 |
+| And the shadows' pieces in their colour | 1.09 / 1.13 | 1.17 / 1.18 | 1.16 / 1.20 | 1.15 / 1.14 |
+| And the feet and crowns as pictures (two runs) | 1.08 / 1.06 to 1.08 | 1.10 to 1.12 / 1.15 to 1.17 | 1.15 to 1.16 / 1.13 to 1.16 | 1.10 to 1.11 / 1.14 to 1.17 |
+| And the slots' dashes as pictures | 1.00 / 1.00 | 1.06 / 1.09 | 1.05 / 1.05 | 1.04 / 1.08 |
+
+Scrolling stayed as it was (0.98 to 1.03 times Classic's), Classic's own frame too (the whole window 16.9 to 17.1 ms at
+3440 x 1440, 10.4 to 10.5 ms at 1920 x 1080), and no look made anything it keeps once warm. The gate after the last step
+(the least of five tries' medians, 1920 x 1080), the whole window against Classic's: Porcelain 1.00 dark and 1.08 light,
+Slate 1.08 and 1.07; scrolling 0.92 to 1.00. The paths' share was most
+of what was left: with the feet, crowns and dashes left out (a switch for the measurement, not kept) the whole window
+took 1.00 to 1.05 times Classic's, and an empty slot's dashes, a path of many short pieces in every strip's and chain's
+Add, cost more than all the feet and crowns. What remains: Slate's lights and glows, drawn through an image of their
+alpha with a layer each, its synth's lines drawn with a thickness, and the knobs' arcs, stroked as paths in every look.
 
 ### Benchmark: the mouse moving over the playlist while the song scrolls continuously, at the display's pace
 

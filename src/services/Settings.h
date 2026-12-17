@@ -97,12 +97,13 @@ class Settings
 public:
     // Every setting Phazite keeps, each by the key its file keeps it under, a number with its range and a choice with its
     // words. The theme, shown as the mode: one of Phazite's, or "system", as the operating system is set (app/MainWindow.cpp).
-    // The look, what the window's surfaces are made of (ui::Look), in every mode but high contrast, which is Classic's alone.
+    // The look, what the window's surfaces are made of (ui::Look), in every mode but high contrast, which is Classic's alone:
+    // Porcelain until one is chosen (the owner's choice).
     // The interface's size, from the least to the greatest the interface takes (ui/shell/SettingsPanel.h: interfaceScales).
     static constexpr const char* themeWords[] { "dark", "light", "highContrast", "system" };
     static constexpr ChoiceSetting theme { "phaziteTheme", "dark", SaveTiming::now, themeWords };
     static constexpr const char* lookWords[] { "classic", "porcelain", "slate" };
-    static constexpr ChoiceSetting look { "phaziteLook", "classic", SaveTiming::now, lookWords };
+    static constexpr ChoiceSetting look { "phaziteLook", "porcelain", SaveTiming::now, lookWords };
     static constexpr BoolSetting startupSound { "phaziteStartupSound", true, SaveTiming::now }; // model/engine/StartupSound.h
     static constexpr BoolSetting hoverHelp { "phaziteHoverHelp", true, SaveTiming::now };
     static constexpr BoolSetting scrollContinuously { "phaziteScrollContinuously", false, SaveTiming::now }; // or turn pages

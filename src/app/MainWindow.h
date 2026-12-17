@@ -158,7 +158,7 @@ private:
     bool canChooseLookNow() const;           // not in high contrast, which is Classic's alone
     bool isModeChosen (ui::ThemeMode) const; // the mode chosen, while the window doesn't follow the system's
     ui::ThemeMode mode = ui::ThemeMode::dark;
-    ui::Look look = ui::Look::classic;
+    ui::Look look = ui::Look::porcelain; // until the settings' (Settings::look) is read, the app's default
 
     // Mode: Follow System: dark or light as the operating system is set, changing with it, as Ableton Live 12's Follow System,
     // VS Code's and Figma's do (the owner's UX audit, 2026-11-12); the settings keep it as "system".

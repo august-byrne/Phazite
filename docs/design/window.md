@@ -410,9 +410,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   in the Design Tokens Community Group's format (`resources/design/`), made into C++ as Phazite builds; a designer
   changes them and sees each theme's colours at once in the gallery, `PhaziteGallery`
   ([../designer-guide.md](../designer-guide.md)). The **look** (Classic, Porcelain, Slate) and the **mode** (dark,
-  light, high contrast) are two settings, in the settings' Appearance group and the gear's menu; each pair has a theme
-  file of its own, but high contrast, which always draws the Classic way (its look's choices grey, and the chosen look
-  comes back when it goes). **Mode: Follow System** takes dark or light as the operating system is set and changes
+  light, high contrast) are two settings, in the settings' Appearance group and the gear's menu, Porcelain and dark at a
+  first start (the owner, 2026-12-17: the look the owner liked best); each pair has a theme file of its own, but
+  high contrast, which always draws the Classic way (its look's choices grey, and the chosen look comes back when it
+  goes). **Mode: Follow System** takes dark or light as the operating system is set and changes
   with it. A track's, a section's and a version branch's colour is one of eight keys (orange, sky blue, bluish green,
   yellow, blue, vermilion, reddish purple, grey), saved by its word; each look draws a key in a hue of its own, from
   its theme file's `track` group, Classic's being Okabe and Ito's palette, which colour-blind users can tell apart.

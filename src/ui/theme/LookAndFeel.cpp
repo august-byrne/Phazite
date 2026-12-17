@@ -220,7 +220,7 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
                     .arc = arcRadius,
                     .line = lineWidth,
                     .bounds = slider.getLocalBounds().toFloat(),
-                    .origin = slider.getTopLevelComponent()->getLocalPoint (&slider, juce::Point<float>()) });
+                    .origin = getWindowOrigin (slider) });
 
     const auto strokeArc = [&] (float from, float to, juce::Colour colour)
     {
@@ -382,7 +382,8 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
                .shape = MaterialShape::rounded (thumb, 2.0f),
                .bounds = bounds,
                .fill = p.surfaceRaised,
-               .edge = focused ? p.focus : p.textMuted });
+               .edge = focused ? p.focus : p.textMuted,
+               .origin = getWindowOrigin (slider) });
 }
 
 int LookAndFeel::getSliderThumbRadius (juce::Slider& slider)
@@ -465,7 +466,8 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
                .fill = backgroundColour,
                .joinLine = button.findColour (juce::TextButton::textColourOnId).withAlpha (0.4f),
                .lit = isDrawnAsSwitch (button),
-               .litIn = isOnInOwnColour (button) ? LitIn::ownColour : LitIn::switchColours });
+               .litIn = isOnInOwnColour (button) ? LitIn::ownColour : LitIn::switchColours,
+               .origin = getWindowOrigin (button) });
 }
 
 juce::Font LookAndFeel::getTextButtonFont (juce::TextButton& button, int buttonHeight)
@@ -671,7 +673,8 @@ void LookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool, 
                  .shape = MaterialShape::rounded (bounds, cornerRadius),
                  .bounds = bounds,
                  .fill = box.findColour (juce::ComboBox::backgroundColourId),
-                 .edge = box.findColour (focused ? juce::ComboBox::focusedOutlineColourId : juce::ComboBox::outlineColourId) });
+                 .edge = box.findColour (focused ? juce::ComboBox::focusedOutlineColourId : juce::ComboBox::outlineColourId),
+                 .origin = getWindowOrigin (box) });
 
     g.setColour (box.findColour (juce::ComboBox::arrowColourId).withMultipliedAlpha (alpha));
     drawChevron (g, { bounds.getRight() - (float) Space::m, bounds.getCentreY() }, 8.0f, true);

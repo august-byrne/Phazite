@@ -264,7 +264,6 @@ and nothing is listed in both.
 | A session with Narrator, and what it finds fixed | `docs/hand-checks.md` | M | 3 | plan |
 | Clips, notes, automation points and graphs' handles in a form a screen reader finds | `src/ui/playlist/ClipComponent.cpp` | L | 7 | tests-ui 5 |
 | The Project view (`ProjectView.cpp`, about line 967) and the Versions view (`VersionsView.cpp`, about line 1692) work out a text field's line height as its font's height times 1.2, a literal: take it from the text sizes' tokens (a line height token beside them), so that it follows the scale | `src/ui/project/ProjectView.cpp` | S | — | the three looks' second step (TH2b), 2026-12-12 |
-| What makes Porcelain's and Slate's whole window 14 to 32 % dearer than Classic's (the frame benchmark by look, 2026-12-13): Direct2D builds each filled path again at every fill, and the looks' keys, tiles, fields and thumbs are paths (19 to 27 samples a frame against Classic's 3), their knobs stroke more arcs, and Porcelain light's panel shadows take about 0.9 ms a frame. Keep a key's fill as a picture on whole device pixels, as the knobs' bodies are, or draw a plain rounded key as Direct2D's own rounded rectangle; measure each with the benchmark, and keep every pixel (`MaterialsTests`) | `src/ui/theme/Materials.cpp` | M | — | the gate on frame times by look, 2026-12-13 |
 
 ## App and services
 

@@ -320,16 +320,14 @@ void TrackHeader::paint (juce::Graphics& g)
     if (background != p.surface)
         drawRowWash (g, look, getWashArea(), background);
 
-    // Its line from its own column on, so that the folders' rails beside it run on into the rows below.
+    // Its line after the columns whose marks run on into the row below (a folder's rail, its own mark down its lanes), so
+    // that it crosses none of them, and closes a folder's rail under its last track.
     g.setColour (p.border);
-    g.fillRect (getLocalBounds().withTrimmedLeft (row.depth * TrackStrip::indent).removeFromBottom (1));
+    g.fillRect (getLocalBounds().withTrimmedLeft (runs.intoBelow * TrackStrip::indent).removeFromBottom (1));
     paintTrackStrips (g, *this, row, runs);
 
     if (overColour)
-    {
-        g.setColour (p.textBright.withAlpha (TrackStrip::hoverWash));
-        g.fillPath (getTrackMarkOutline (look, getOwnTrackMark (*this, row, runs)));
-    }
+        fillTrackMark (g, look, getOwnTrackMark (*this, row, runs), p.textBright.withAlpha (TrackStrip::hoverWash));
 
     // A folder's or a return's icon, before its name, in the header's ink, muted as its other secondary marks.
     if (kindIcon != nullptr && ! kindIconArea.isEmpty())

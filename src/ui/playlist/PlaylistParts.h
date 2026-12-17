@@ -169,9 +169,10 @@ struct Playlist::AutomationLaneView : public juce::Component,
 
 //==============================================================================
 // An automation lane's header, under its track's header, on the panel's surface, with the track's mark and its folders' rails
-// running on down its left edge (paintTrackStrips()): the parameter it shows (in a lane without automation, a button that shows another of the
-// track's), and the track's write mode. A double-click collapses the lane to a thin row, or expands it, as a track's
-// header does; dragging its bottom edge resizes the lane, collapsing it as a track collapses; right-clicking shows its menu.
+// running on down its left edge (paintTrackStrips()): the parameter it shows (in a lane without automation, a button that
+// shows another of the track's), and the track's write mode. A double-click collapses the lane to a thin row, or expands
+// it, as a track's header does; dragging its bottom edge resizes the lane, collapsing it as a track collapses;
+// right-clicking shows its menu.
 struct Playlist::AutomationLaneHeader : public juce::Component
 {
     AutomationLaneHeader (Playlist&, TrackID, const ParameterRef&);

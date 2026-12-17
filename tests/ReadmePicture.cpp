@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The README's picture of the window (docs/images/phazite.png): the window as the app builds it (AppScreen.h), at its
-// default size and in its look, painted without a screen at twice its size, for sharp screens. Inter comes from the source
-// tree, as the tests have no fonts next to them. It shows the House Groove example song: the whole song in the playlist from
-// its first track, the drums' folder collapsed and every track a step shorter so that more of them show, the chords' synth
-// in the dock, Phazite's instruments in the browser, and the audio output as an open device shows it (the tests open none).
+// default size and in its default look and mode (Porcelain, dark), painted without a screen at twice its size, for sharp
+// screens. Inter comes from the source tree, as the tests have no fonts next to them. It shows the House Groove example
+// song: the whole song in the playlist from its first track, the drums' folder collapsed and every track a step shorter so
+// that more of them show, the chords' synth in the dock, Phazite's instruments in the browser, and the audio output as an
+// open device shows it (the tests open none).
 // ctest and CI skip it; after a change to how the window looks, run it from a build in the repository with
 //   phazite_tests.exe --test-suite=readme-picture --no-skip
 // then tools\social-preview.ps1, which draws the picture GitHub shows for links to the repository from it.
@@ -14,6 +15,7 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/engine/EngineContext.h"
+#include "services/Settings.h"
 #include "ui/browser/Browser.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/Inspector.h"
@@ -54,6 +56,10 @@ TEST_CASE ("The README's picture of the window" * doctest::test_suite ("readme-p
     const auto repository = phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory();
     phazite::ui::LookAndFeel lookAndFeel (repository.getChildFile ("resources/fonts/Inter"));
     REQUIRE (lookAndFeel.hasInter());
+    // The app's default look and mode (services/Settings.h: look, theme).
+    REQUIRE (juce::String (phazite::Settings::look.defaultValue) == "porcelain");
+    REQUIRE (juce::String (phazite::Settings::theme.defaultValue) == "dark");
+    lookAndFeel.setTheme (phazite::ui::ThemeName::porcelainDark);
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
     const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
 

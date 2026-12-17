@@ -4358,6 +4358,61 @@ TEST_CASE ("A folder's rail runs from its header to its last track's foot as one
     CHECK (image.getPixelAt (ownX, last.getY() + 1) == p.surface);
 }
 
+TEST_CASE ("Under a folder's rows its rail's column has no line, and the line under its last track closes it: a folder in a folder")
+{
+    // The folders' rails run on from row to row, so the line under a row starts after the columns that run on into the row
+    // below: none crosses a rail, and under a folder's last track the line runs under its rail, as a bracket closing it.
+    namespace TrackStrip = phazite::ui::TrackStrip;
+    phazite::ui::LookAndFeel lookAndFeel;
+    lookAndFeel.setTheme (phazite::ui::ThemeName::porcelainDark);
+    PlaylistScreen screen;
+    screen.window.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window.setLookAndFeel (nullptr); } };
+
+    // An outer folder of an inner folder (of the first two tracks) and the third track.
+    const auto inner = phazite::groupIntoFolder (screen.getSong(), { screen.tracks[0], screen.tracks[1] }, nullptr);
+    REQUIRE (inner.isValid());
+    const auto outer = phazite::groupIntoFolder (screen.getSong(), { inner, screen.tracks[2] }, nullptr);
+    REQUIRE (outer.isValid());
+    phazite::test::dispatchPendingMessages();
+
+    const auto areaOf = [&screen] (phazite::TrackID track)
+    {
+        for (auto* each : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (each->getTrack() == track)
+                return screen.playlist.getLocalArea (each, each->getLocalBounds());
+
+        FAIL ("no header for the track");
+        return juce::Rectangle<int>();
+    };
+
+    const auto image = screen.playlist.createComponentSnapshot (screen.playlist.getLocalBounds(), true, 1.0f);
+    const auto& p = lookAndFeel.getPalette();
+
+    // Whether the line under a row is drawn in a column: at the column's left, beside its mark.
+    const auto lineIn = [&] (phazite::TrackID track, int column)
+    {
+        const auto area = areaOf (track);
+        return image.getPixelAt (area.getX() + column * TrackStrip::indent + 1, area.getBottom() - 1) != p.surface;
+    };
+
+    // The outer folder's header, the inner one's, its first track: no line under them in the columns whose rails run on.
+    CHECK_FALSE (lineIn (outer, 0));
+    CHECK_FALSE (lineIn (inner, 0));
+    CHECK_FALSE (lineIn (inner, 1));
+    CHECK_FALSE (lineIn (screen.tracks[0], 0));
+    CHECK_FALSE (lineIn (screen.tracks[0], 1));
+    CHECK (lineIn (screen.tracks[0], 2));
+
+    // The inner folder's last track: its line closes the inner folder's rail, not the outer one's, which runs on.
+    CHECK_FALSE (lineIn (screen.tracks[1], 0));
+    CHECK (lineIn (screen.tracks[1], 1));
+
+    // The outer folder's last track, the last row: its line closes the outer folder's rail too.
+    CHECK (lineIn (screen.tracks[2], 0));
+    CHECK (lineIn (screen.tracks[2], 1));
+}
+
 TEST_CASE ("A click near a track header's left edge opens its colour menu, its mark lit under the pointer; further in, it selects")
 {
     namespace TrackStrip = phazite::ui::TrackStrip;

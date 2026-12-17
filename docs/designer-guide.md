@@ -27,13 +27,13 @@ The tokens are in `resources/design/`, in eight files ([its README](../resources
 | `porcelain-dark.tokens.json`, `porcelain-light.tokens.json` | The Porcelain look's dark and light colours. |
 | `slate-dark.tokens.json`, `slate-light.tokens.json` | The Slate look's dark and light colours: slate, amber (a darker ochre in light) and fern. |
 
-A look (Classic, Porcelain, Slate) and a mode (dark, light, high contrast) are two settings; each pair but high
-contrast has a theme file of its own. The seven theme files hold the same names, in four groups: `palette` (the colours
-of text, backgrounds, borders, buttons, selection and so on), `family` (the colours of the kinds of device: dynamics,
-tone, drive...), `change` (the colours of what was added, changed and taken away, in the Versions view) and `track`
-(the hue a look draws each of the eight track colours in: a song saves which of the eight a track has, by its word,
-`orange` to `gray`, never the hue, so that each look gives them hues of its own; Classic's are Okabe and Ito's
-colour-blind-safe palette, which a test keeps equal to the colours an export writes).
+A look (Classic, Porcelain, Slate) and a mode (dark, light, high contrast) are two settings, Porcelain and dark by
+default; each pair but high contrast has a theme file of its own. The seven theme files hold the same names, in four
+groups: `palette` (the colours of text, backgrounds, borders, buttons, selection and so on), `family` (the colours of
+the kinds of device: dynamics, tone, drive...), `change` (the colours of what was added, changed and taken away, in
+the Versions view) and `track` (the hue a look draws each of the eight track colours in: a song saves which of the
+eight a track has, by its word, `orange` to `gray`, never the hue, so that each look gives them hues of its own;
+Classic's are Okabe and Ito's colour-blind-safe palette, which a test keeps equal to the colours an export writes).
 
 How a look draws its controls, beyond its colours (a panel's plate, a key, what is lit, a field, a lamp), is in the
 code, one function per material (`src/ui/theme/Materials.h`), not in the tokens: a contributor who writes C++ changes
