@@ -30,9 +30,14 @@ double TimelineGrid::getStepInBeats() const
     return tempoMap.getStepInBeats (getStep(), view.get().start);
 }
 
+bool TimelineGrid::snaps (juce::ModifierKeys mods) const
+{
+    return settings.snap && ! mods.isAltDown();
+}
+
 BeatPosition TimelineGrid::snap (BeatPosition beat, juce::ModifierKeys mods) const
 {
-    if (! settings.snap || mods.isAltDown())
+    if (! snaps (mods))
         return beat;
 
     const auto origin = fromSongStart (view.getOrigin());
@@ -41,7 +46,7 @@ BeatPosition TimelineGrid::snap (BeatPosition beat, juce::ModifierKeys mods) con
 
 BeatPosition TimelineGrid::snapDown (BeatPosition beat, juce::ModifierKeys mods) const
 {
-    if (! settings.snap || mods.isAltDown())
+    if (! snaps (mods))
         return beat;
 
     const auto origin = fromSongStart (view.getOrigin());

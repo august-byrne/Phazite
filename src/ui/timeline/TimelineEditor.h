@@ -28,9 +28,11 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/KeptText.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <unordered_map>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -40,11 +42,14 @@ class TimelineEditor;
 //==============================================================================
 // The ruler over a time line: the bar numbers, each by a tick from its foot, and shorter ticks for the other bars and the
 // beats where they are far enough apart to read, nothing finer (the owner, 2026-11-06: "less busy"; the grid under the
-// ruler shows the rest). Its lane along the top holds the loop, as Logic Pro's cycle strip does, washed under the pointer:
-// a drag there loops what it covers, a drag on the loop's edges or middle changes or moves it, a click turns looping on or
-// off and a double-click loops the whole song. Ctrl+drag anywhere makes a loop too, as FL Studio's does. Lower down, a
-// press takes the playhead there and a drag takes it along; the song is silent meanwhile and plays on from where it is let
-// go, if it played.
+// ruler shows the rest). Zoomed in further, so that the ruler always says where it is: each beat labelled with its bar and
+// beat ("5.2") once a beat is wide enough for it, then each sixteenth ("5.2.3"), in the muted text colour; and the number
+// of the bar under its left edge stays there while the bar's start is scrolled out of view, as a clip's name stays in view,
+// pushed aside by the next bar's number as it comes. Its lane along the top holds the loop, as Logic Pro's cycle strip
+// does, washed under the pointer: a drag there loops what it covers, a drag on the loop's edges or middle changes or
+// moves it, a click turns looping on or off and a double-click loops the whole song. Ctrl+drag anywhere makes a loop too,
+// as FL Studio's does. Lower down, a press takes the playhead there and a drag takes it along; the song is silent
+// meanwhile and plays on from where it is let go, if it played.
 class TimelineRuler : public juce::Component
 {
 public:
@@ -62,6 +67,17 @@ public:
 
     juce::Rectangle<int> getLoopLane() const;                   // along the top
     bool isLoopLaneLit() const noexcept { return laneHovered; } // under the pointer (for tests)
+
+    // The labels its last paint drew, each with its text, its left and whether it is a bar's number kept in view at the
+    // ruler's left (for tests).
+    struct Label
+    {
+        juce::String text;
+        float x = 0.0f;
+        bool pinned = false;
+    };
+
+    const std::vector<Label>& getLabelsPainted() const noexcept { return labelsPainted; }
 
     // Escape while the mouse is down here (TimelineEditor::keyPressed()): the loop, or the playhead, goes back to where it was
     // as the mouse went down, the song playing on from there if it played; the mouse does nothing more until it goes up.
@@ -97,6 +113,11 @@ private:
     // far from what it painted last let go once there are many.
     const juce::Font numberFont;
     std::unordered_map<int, KeptText> barNumbers;
+    std::unordered_map<std::int64_t, KeptText> placeLabels; // the beats' and sixteenths' labels, by their place
+    std::vector<Label> labelsPainted;
+
+    KeptText& getBarNumber (int bar);                           // bar from 0
+    KeptText& getPlaceLabel (int bar, int beat, int sixteenth); // sixteenth -1 for a beat's label
 
     double getBeatAt (const juce::MouseEvent&) const; // snapped, unless Alt is held
     Place getPlaceAt (const juce::MouseEvent&) const;
@@ -173,22 +194,28 @@ public:
     void setScrollingAtFrames (bool);
     void showDisplayFrame (double seconds);
 
-    void zoomAround (double x, double factor); // x from the left of the time line
-    void zoom (double factor);                 // around the playhead if it is in view, otherwise the middle
+    // Zooms around a place on the time line (x from its left): the beat there stays there, through a run of zooms at the same
+    // place (the wheel's notches, a pinch), as the run began, though each view starts on a whole pixel.
+    void zoomAround (double x, double factor);
+    void zoom (double factor); // around the playhead if it is in view, otherwise the middle
     void zoomTo (BeatRange);
     void zoomToFit(); // shows getContentRange()
     void centreOnPlayhead();
 
     // Zoom to Selection shows what is selected (getSelectedRange()), filling the editor but for a little room either side, and
     // Zoom Back goes back to how the editor was zoomed before that or Zoom to Fit (getZoomHistory()), as Ableton Live's Z and
-    // X do (the owner's UX audit, 2026-11-12). Neither moves a view the editor keeps fixed (isViewFixed()).
+    // X do (the owner's UX audit, 2026-11-12).
     void zoomToSelection();
     void zoomBack();
     virtual std::optional<BeatRange> getSelectedRange() const { return {}; }
 
-    // Whether the view stays where the editor puts it (zoomTo()): zooming, scrolling and centring by the user, and turning
-    // the page while playing, leave it. The audio clip editor's shows its clip's whole audio, always.
-    virtual bool isViewFixed() const { return false; }
+    // How far the view zooms out and in, in pixels per beat: as far as suits the song's bars (TimelineView::minPixelsPerBeat
+    // to maxPixelsPerBeat), unless the editor shows something finer (the audio clip editor, to a sample of its clip's audio).
+    virtual juce::Range<double> getZoomLimits() const { return { TimelineView::minPixelsPerBeat, TimelineView::maxPixelsPerBeat }; }
+
+    // What the view stays within, if anything: it zooms out no further than all of it and scrolls no further than its ends,
+    // Zoom to Fit shows it across the whole width, and the overview spans it. The time line goes on past the song otherwise.
+    virtual std::optional<BeatRange> getViewBounds() const { return {}; }
     void movePlayheadTo (BeatPosition); // playback starts there from now on (phazite::movePlayhead())
     BeatPosition getPlayheadBeat() const;
     BeatPosition getShownPlayheadBeat() const; // where its line shows: while playing, the beat heard at the frame shown
@@ -247,6 +274,7 @@ public:
     void setGrid (const GridSettings&); // and keeps it in the project
     GridStep getGridStep() const;       // the grid's size at the current zoom
     double getGridStepInBeats() const;
+    bool snaps (juce::ModifierKeys) const;                                        // whether snap() moves anything: Snap on, Alt not held
     BeatPosition snap (BeatPosition, juce::ModifierKeys) const;                   // to the nearest line; Alt places freely
     BeatPosition snapDown (BeatPosition, juce::ModifierKeys) const;               // to the line at or before it
     const TimelineGrid& getTimelineGrid() const noexcept { return timelineGrid; } // what paintGridLines() draws, and what tests ask
@@ -310,7 +338,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
     // A trackpad's pinch, anywhere over the editor: zooms around the pointer by as much as the fingers spread or close, as
-    // Ctrl and the wheel zoom (nothing in a view the editor keeps fixed, isViewFixed()).
+    // Ctrl and the wheel zoom.
     void mouseMagnify (const juce::MouseEvent&, float scaleFactor) override;
 
 protected:
@@ -339,6 +367,11 @@ protected:
 
     // Moves the time origin; the view stays where it is in the song, unless that is before the new origin.
     void setTimeOrigin (BeatPosition);
+
+    // What the view stays within, or how far it zooms, changed (getViewBounds(), getZoomLimits()): the view is placed again
+    // within them where it is no longer, and left as it is otherwise, a part of a pixel the playhead's following moved it by
+    // too.
+    void keepViewWithinBounds();
 
     // Where beats are drawn, in this component's coordinates: x starts from beat view.start at the left.
     virtual juce::Rectangle<int> getTimelineArea() const = 0;
@@ -389,8 +422,7 @@ protected:
     virtual juce::String describeToolHere (Tool toolToDescribe) const { return describeTool (toolToDescribe); }
 
     // The row's controls (getToolRow()): Snap, the grid, a button for each of allTools, in order, that the editor uses
-    // (canUseTool()), and Follow, which a derived editor whose view doesn't follow the playhead leaves out (isViewFixed()).
-    // A derived editor adds its own after them.
+    // (canUseTool()), and Follow. A derived editor adds its own after them.
     juce::OwnedArray<IconButton> toolButtons;
     IconButton snapButton;
     RowMenuButton gridButton; // the grid's size as the editor uses it now, a quieter word after it while it adapts to the zoom
@@ -468,12 +500,26 @@ private:
     void scrollHeldDrag (double seconds);
 
     void placeView (BeatPosition, bool readContent); // setViewStart(), a scroll on its way kept; the content's end read again or not
-    void advanceScrolls (double seconds);            // a frame's share of the scrolls by hand on their way
-    void finishScrolls();                            // all of them, at once
-    void showViewInScrollBar();                      // the view, for the content's end as the scroll bar knows it
-    void setSubPixel (float);                        // moves the time line's parts left by it, in their windows
-    void updateViewStep();                           // for the display's scale now
-    void applyTool (Tool);                           // the tool chosen: its button lit, and the derived editor told
+
+    // The beat a run of zooms around a place began on, and the view it left (zoomAround()): another zoom there, from that view,
+    // keeps that beat there. Read again from the view, it moved by the part of a pixel each zoom's whole start rounded it by,
+    // which every zoom after multiplied: a hundred pixels away after zooming into a sample from a whole file.
+    struct ZoomAnchor
+    {
+        double x = 0.0;
+        BeatPosition beat, start;
+        double pixelsPerBeat = 0.0;
+    };
+
+    std::optional<ZoomAnchor> zoomAnchor;
+    void applyZoomLimits();                         // the editor's (getZoomLimits(), getViewBounds()) for the view's width now
+    BeatPosition keepInBounds (BeatPosition) const; // a start of the view within getViewBounds(), at the zoom now
+    void advanceScrolls (double seconds);           // a frame's share of the scrolls by hand on their way
+    void finishScrolls();                           // all of them, at once
+    void showViewInScrollBar();                     // the view, for the content's end as the scroll bar knows it
+    void setSubPixel (float);                       // moves the time line's parts left by it, in their windows
+    void updateViewStep();                          // for the display's scale now
+    void applyTool (Tool);                          // the tool chosen: its button lit, and the derived editor told
 
     // Follow's look and tooltip: lit while the view follows the playhead; in the attention colour while a scroll has paused it as
     // the song plays, a click following again, as Ableton Live's Follow turns orange while paused; plain while it is off. Only

@@ -36,7 +36,7 @@ warp markers. The tab is named for what it shows and follows the selection ([win
 | Normalize | Built | |
 | Warp markers and Quantize Audio | Built | |
 | A choice of stretch algorithms, formants | Planned | No roadmap step |
-| Zoom and scroll in the audio clip editor | Planned | Stage 5 ([roadmap](../roadmap.md), S5.12); today it shows the whole file |
+| Zoom and scroll in the audio clip editor, to a sample; snapping to the clip's edges, its markers and its hits | Built | |
 
 ## What it shows
 
@@ -248,9 +248,29 @@ Capture (Ctrl+Shift+C) turns what was played in the last 30 seconds, recording o
 While the selection is an audio clip, or a track that holds audio, the tab shows the audio clip editor and is called
 "Audio clip". It edits one clip: the first audio clip selected.
 
-- **The whole file, as wide as the editor.** It doesn't scroll or zoom yet (Planned, S5.12). The clip's part is in
-  its track's colour and the audio its edges trim off is shaded, so the clip can be trimmed back out to it. Gain shows
-  in the waveform's height. The waveform is drawn backwards while the clip plays backwards.
+- **It opens on the whole file, as wide as the editor,** with a little room either side for the edges' grips, and
+  zooms and scrolls as the piano roll does: Ctrl+wheel and a trackpad's pinch zoom around the pointer, the wheel either
+  way scrolls along time (it has no rows), the zoom commands act on it while it was used last, and the overview along
+  its top shows the whole file, the clip's part and its warp markers in miniature, its part in view dragged to scroll
+  and its ends to zoom. It zooms out no further than the whole file and in until a sample is 4 pixels wide where the
+  clip plays its audio fastest, past the piano roll's deepest zoom, so that a hit in a four-minute file can be placed to
+  the millisecond. Follow follows the playhead in it as in the piano roll. The view stays where it was put across edits,
+  Undo, Redo and the clip's renders; another clip, or Zoom to Fit, shows the whole file again, and so does a change that
+  leaves the view wholly outside the audio (the clip moved far in the song). While a drag on the audio goes on, the view
+  holds as it was, the audio growing past it or shrinking in it.
+- **The clip's part is in its track's colour** and the audio its edges trim off is shaded, so the clip can be trimmed
+  back out to it. Gain shows in the waveform's height. The waveform is drawn backwards while the clip plays backwards.
+  Zoomed in closer than its levels (fewer than 256 samples a pixel), it is drawn from the file's samples, read in the
+  background for the stretch in view and as much either side: each pixel from the lowest sample under it to the
+  highest, and, where a sample is wider than a pixel, a line through them, with a dot on each from 4 pixels apart. Until
+  they are read it shows the levels, in steps. The playlist zoomed in far draws them so too.
+- **Snapping:** with Snap on, what a drag places (an edge, a fade's end, the audio slipped under the clip, a warp
+  marker or a hit dragged as one) goes onto the clip's start or end, a warp marker or a hit within 6 pixels of it,
+  before the grid, with a line in the accent colour where it went while the mouse is down; a fade goes onto no grid.
+  Alt frees it from both. A marker's drag goes onto nothing it stretches: not the hits between the markers either side
+  of it, nor the clip's end where no marker comes after it. While a marker is dragged, the hint bar says where it is and
+  how many times as long as it plays straight the audio is either side of it ("Warp marker at 5.2.3: ×1.25 before it,
+  ×0.80 after it").
 - **The ruler counts the song's bars** where the audio plays, so trims and fades line up with the song's grid. Its
   grid is the lower panel's, which the piano roll shares.
 - **There are no tools to choose.** Alt places freely, as everywhere.
@@ -263,10 +283,10 @@ While the selection is an audio clip, or a track that holds audio, the tab shows
 | Drag the hollow handle half way along a fade | Bends its curve |
 | Double-click that handle | Straightens the fade |
 | Right-click that handle | Switches the fade between a curve and an S-curve |
-| Drag the clip's part | Moves it along the audio: the clip stays where it is in the song and plays another part of its audio |
+| Drag the clip's part | Slips the audio under it with the pointer, as the playlist's Slip tool does: the clip stays where it is in the song and plays another part of its audio |
 | Right-click elsewhere on the clip | The four fade shapes |
 | Double-click along the top | Pins the audio there with a warp marker |
-| Drag a warp marker or a hit | Moves it, on the grid unless Alt is held; a hit becomes a marker |
+| Drag a warp marker or a hit | Moves it, onto the clip's edge, a marker or a hit near it or else the grid, unless Alt is held; a hit becomes a marker |
 | Double-click a warp marker | Removes it |
 | Right-click along the top | Delete Warp Marker, Quantize Audio, Delete Warp Markers |
 
@@ -335,7 +355,8 @@ plays the earlier render at once.
 - A key belongs to a track and is off until chosen.
 - No "stamp the current chord": the chord lane's tones are tinted in the rows to draw by.
 - Transforms stay editable until applied, so that a preview is never made permanent by selecting something else.
-- The audio clip editor opens on the whole file, so that the clip cannot be lost in it; it has handles and no tools.
+- The audio clip editor opens on the whole file, so that the clip cannot be lost in it, and zooms and scrolls within
+  the file alone; it has handles and no tools.
   Zooming into it is planned (S5.12: a hit in a four-minute file can't be placed to the millisecond at the whole
   file's width; the owner, 2026-12-05).
 - Normalize sets the clip's gain to -1 dB and writes no file, with no level to choose.
@@ -371,7 +392,6 @@ plays the earlier render at once.
   clip: Planned. Warp commands that detect the tempo (Warp From Here, Set 1.1.1 Here, Warp as a loop of so many bars),
   with a sensitivity for the hits: Planned, after version 1.
 - A waveform zoom for the whole playlist: Planned.
-- Zoom and scroll in the audio clip editor, with snapping to the clip's edges and its markers: Planned, stage 5
   (S5.12).
 
 ## In the code

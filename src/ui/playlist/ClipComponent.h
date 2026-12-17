@@ -111,6 +111,8 @@ private:
 };
 
 // Shades what a fade takes away from an audio clip, above its curve from silence (at x0) to full volume (at x1) between
-// a top and a bottom, as the playlist and the audio clip editor draw fades.
-void paintFade (juce::Graphics&, float x0, float x1, float top, float bottom, FadeCurve);
+// a top and a bottom, as the playlist and the audio clip editor draw fades: all of it, or the part of it across a range of x
+// (the audio clip editor's, near its view, where a fade zoomed in on is millions of pixels long).
+void paintFade (juce::Graphics&, double x0, double x1, float top, float bottom, FadeCurve,
+                std::optional<juce::Range<double>> across = std::nullopt);
 } // namespace phazite::ui

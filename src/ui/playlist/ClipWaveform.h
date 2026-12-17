@@ -24,6 +24,10 @@ namespace phazite::ui
 // draws of it only what the Graphics context's clip region asks for: give it the same area while the view stays the same
 // (the part of the clip in view, not the part being painted), and a strip that repaints, such as under the playhead,
 // reads nothing again. It looks the same wherever a part of a pixel moves it, as the playlist moves the song it glides.
+// Zoomed in closer than its levels (fewer than 256 of the file's samples a pixel), it draws from the samples themselves: of
+// the stretch it draws and as much again either side, read on a thread of their own, the file opened for the read alone,
+// and kept while it draws them; until they are read, its levels, in steps. Each pixel is the lowest and highest sample
+// under it; where a sample is wider than a pixel, a line goes through them, with a dot on each where they are far apart.
 class ClipWaveform
 {
 public:
@@ -47,6 +51,9 @@ public:
     // file along the song, its gain, its file or the levels read of it), and true while it has drawn nothing: a picture of
     // the clip keeps its waveform exactly while this is false.
     virtual bool readClip() { return true; }
+
+    // Whether it waits for the samples of a stretch it draws closer than its levels (for tests).
+    virtual bool isReadingSamples() const { return false; }
 };
 
 // What makes the waveforms of the open project's audio clips for a view, which it outlives. Each calls loaded() on the
@@ -75,11 +82,16 @@ public:
     // until let go, as a drive that is slow to wake), or nothing. Any thread.
     void setBeforeFileOpens (std::function<void (const juce::File&)>);
 
-    // Tests: how many times its waveforms opened a file to read it (each a reader made), how many of those were on the
-    // message thread, and how many of the readers are alive now. Any thread.
+    // Tests: likewise what the thread that reads the samples of a stretch drawn close in does before it opens the file.
+    void setBeforeSamplesRead (std::function<void (const juce::File&)>);
+
+    // Tests: how many times its waveforms opened a file to read its levels (each a reader made), how many of those and of
+    // the reads of samples were on the message thread, and how many of the readers are alive now; and how many times they
+    // opened a file to read the samples of a stretch drawn close in, and how many of those readers are alive; and how many
+    // times they drew their pictures anew. Any thread.
     struct Files
     {
-        int opens = 0, opensOnMessageThread = 0, readersAlive = 0;
+        int opens = 0, opensOnMessageThread = 0, readersAlive = 0, sampleReads = 0, sampleReadersAlive = 0, drawings = 0;
     };
 
     Files countFiles() const;
@@ -87,6 +99,7 @@ public:
 private:
     struct Levels;
     struct Shared;
+    struct Samples;
     class Waveform;
 
     std::shared_ptr<Shared> shared; // what the files' openings and readers count, and the tests' hold before an open

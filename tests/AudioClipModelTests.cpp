@@ -731,3 +731,47 @@ TEST_CASE ("What a waveform draws of an audio clip along the song's tempo change
     CHECK (info->beats == phazite::getClipRange (model, song.audio));
     CHECK (givesTheTimesPlayed (*info, context, song.audio, { 0.0, 4.0, 7.5 }));
 }
+
+TEST_CASE ("The most of an audio clip's samples a beat plays, where it plays them fastest: what the audio clip editor zooms in to")
+{
+    Song s;
+
+    // At its own speed, two beats a second: 22,050 samples a beat; nothing for a MIDI clip.
+    CHECK (phazite::getMostSamplesPerBeat (s.context, s.audio) == doctest::Approx (22050.0));
+    CHECK (phazite::getMostSamplesPerBeat (s.context, s.midi) == doctest::Approx (0.0));
+
+    // Following the tempo with a warp marker at a second dragged from beat 2 to beat 1: that second plays in a beat.
+    REQUIRE (phazite::addWarpMarker (s.context, s.audio, 1.0));
+    phazite::moveWarpMarker (s.context, s.audio, 1.0, beat (1.0));
+    CHECK (phazite::getMostSamplesPerBeat (s.context, s.audio) == doctest::Approx (44100.0).epsilon (0.001));
+
+    // Not following it, at its own speed under a tempo that halves from beat 4: a beat there is a second of it.
+    phazite::setClipFollowsTempo (s.context, s.audio, false);
+    CHECK (phazite::getMostSamplesPerBeat (s.context, s.audio) == doctest::Approx (22050.0).epsilon (0.001));
+    phazite::addTempoChange (*s.song, beat (4.0), 60.0);
+    CHECK (phazite::getMostSamplesPerBeat (s.context, s.audio) == doctest::Approx (44100.0).epsilon (0.001));
+}
+
+TEST_CASE ("The most samples a beat of an audio clip plays, played backwards, and along a tempo that ramps: its fastest end")
+{
+    Song s;
+
+    // Backwards, as many as forwards.
+    phazite::setClipReversed (s.context, s.audio, true);
+    CHECK (phazite::getMostSamplesPerBeat (s.context, s.audio) == doctest::Approx (22050.0).epsilon (0.001));
+    phazite::setClipReversed (s.context, s.audio, false);
+
+    // At its own speed under a tempo ramping from 120 BPM at the song's start to 30 at beat 40: most where the clip's audio
+    // ends, its slowest tempo, as many as play in a beat there.
+    phazite::setClipFollowsTempo (s.context, s.audio, false);
+    phazite::addTempoChange (*s.song, beat (40.0), 30.0);
+    phazite::setTempoCurve (*s.song, 0, phazite::tempoRamp);
+    const auto end = s.get().content.getEnd();
+    REQUIRE (end < beat (40.0));
+    constexpr double step = 1.0e-4;
+    const auto atEnd = (phazite::getFileTimeAt (*s.song, s.audio, end)
+                        - phazite::getFileTimeAt (*s.song, s.audio, end - phazite::BeatDuration::fromBeats (step)))
+                       / step * 44100.0;
+    REQUIRE (atEnd > 22050.0 * 1.05);
+    CHECK (phazite::getMostSamplesPerBeat (s.context, s.audio) == doctest::Approx (atEnd).epsilon (0.002));
+}

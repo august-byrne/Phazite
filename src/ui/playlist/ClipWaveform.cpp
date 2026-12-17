@@ -15,7 +15,6 @@
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <set>
 #include <utility>
 #include <vector>
 
@@ -24,6 +23,26 @@ namespace phazite::ui
 namespace
 {
     constexpr int samplesPerLevel = 256; // how many of a file's samples each level the cache keeps sums up
+
+    // A level's height as JUCE's thumbnail draws it: a sample at full scale is a level of 127 of 256, so that the samples
+    // drawn close in meet the levels drawn further out.
+    constexpr float levelScale = 127.0f / 256.0f;
+
+    // Close in, the samples read for each pixel: blocks of at most an eighth of a pixel's samples, each its lowest and highest
+    // sample, which a pixel draws the lowest and highest of; read again once a block is more than a quarter of a pixel's.
+    constexpr double blocksPerPixel = 8.0, coarsestBlocksPerPixel = 4.0;
+    constexpr int samplesPerRead = 65536; // a slice of the file read at a time, between which a read that isn't wanted stops
+
+    // The largest power of two no greater than a number of samples, and at least 1.
+    int getBlockFor (double samples)
+    {
+        auto block = 1;
+
+        while (block * 2 <= samples && block < samplesPerLevel)
+            block *= 2;
+
+        return block;
+    }
 } // namespace
 
 // What the tests count of the files the waveforms open, and what they run before one is opened: shared with the threads that
@@ -31,13 +50,20 @@ namespace
 struct ClipWaveforms::Shared
 {
     std::mutex beforeOpenLock;
-    std::function<void (const juce::File&)> beforeOpen;
-    std::atomic<int> opens { 0 }, opensOnMessageThread { 0 }, readersAlive { 0 };
+    std::function<void (const juce::File&)> beforeOpen, beforeSamples;
+    std::atomic<int> opens { 0 }, opensOnMessageThread { 0 }, readersAlive { 0 }, sampleReads { 0 }, sampleReadersAlive { 0 },
+        drawings { 0 };
 
     std::function<void (const juce::File&)> getBeforeOpen()
     {
         const std::scoped_lock held (beforeOpenLock);
         return beforeOpen;
+    }
+
+    std::function<void (const juce::File&)> getBeforeSamples()
+    {
+        const std::scoped_lock held (beforeOpenLock);
+        return beforeSamples;
     }
 };
 
@@ -54,18 +80,25 @@ struct ClipWaveforms::Levels
 
     juce::AudioThumbnailCache cache { 200 };
 
-    // The hashes whose levels the waveforms put into the cache, which the openings ask (any thread): one of them is taken
-    // from the cache, the file not opened. The cache lets the oldest go, so a hash found here may miss there: it is
-    // forgotten, and the file opened.
+    // The hashes whose levels the waveforms put into the cache, with their files' sample rates, which the openings ask (any
+    // thread): one of them is taken from the cache, the file not opened. The cache lets the oldest go, so a hash found here may
+    // miss there: it is forgotten, and the file opened.
     struct Stored
     {
         std::mutex lock;
-        std::set<juce::int64> hashes;
+        std::map<juce::int64, double> rates;
 
         bool contains (juce::int64 hash)
         {
             const std::scoped_lock held (lock);
-            return hashes.count (hash) > 0;
+            return rates.count (hash) > 0;
+        }
+
+        double getRate (juce::int64 hash)
+        {
+            const std::scoped_lock held (lock);
+            const auto found = rates.find (hash);
+            return found != rates.end() ? found->second : 0.0;
         }
     };
 
@@ -78,11 +111,11 @@ struct ClipWaveforms::Levels
 
     static juce::String getKey (const juce::File& file, const juce::String& identity) { return file.getFullPathName() + "\n" + identity; }
 
-    void remember (juce::int64 hash, const juce::File& file, const juce::String& identity)
+    void remember (juce::int64 hash, double sampleRate, const juce::File& file, const juce::String& identity)
     {
         {
             const std::scoped_lock held (stored->lock);
-            stored->hashes.insert (hash);
+            stored->rates[hash] = sampleRate;
         }
 
         if (identity.isNotEmpty())
@@ -93,7 +126,7 @@ struct ClipWaveforms::Levels
     {
         {
             const std::scoped_lock held (stored->lock);
-            stored->hashes.erase (hash);
+            stored->rates.erase (hash);
         }
 
         std::erase_if (hashesByIdentity, [hash] (const auto& entry) { return entry.second == hash; });
@@ -104,43 +137,86 @@ struct ClipWaveforms::Levels
     class CountedReader final : public juce::AudioSubsectionReader
     {
     public:
-        CountedReader (juce::AudioFormatReader* reader, std::shared_ptr<Shared> counts)
+        CountedReader (juce::AudioFormatReader* reader, std::shared_ptr<Shared> counts, std::atomic<int>& alive)
             : juce::AudioSubsectionReader (reader, 0, reader->lengthInSamples, true),
-              counted (std::move (counts))
+              counted (std::move (counts)),
+              readers (alive)
         {
-            ++counted->readersAlive;
+            ++readers;
         }
 
-        ~CountedReader() override { --counted->readersAlive; }
+        ~CountedReader() override { --readers; }
 
     private:
-        const std::shared_ptr<Shared> counted;
+        const std::shared_ptr<Shared> counted; // which holds what it counts in
+        std::atomic<int>& readers;
     };
 
-    // The one place a waveform opens a file: none if it isn't sound. Any thread.
+    // The places a waveform opens a file, for its levels and for the samples of a stretch of it: none if it isn't sound. Any
+    // thread.
     static std::unique_ptr<juce::AudioFormatReader> openReader (const juce::File& file, const std::shared_ptr<Shared>& counts)
     {
         ++counts->opens;
+        return open (file, counts, counts->readersAlive);
+    }
 
+    static std::unique_ptr<juce::AudioFormatReader> openSampleReader (const juce::File& file, const std::shared_ptr<Shared>& counts)
+    {
+        ++counts->sampleReads;
+        return open (file, counts, counts->sampleReadersAlive);
+    }
+
+    static std::unique_ptr<juce::AudioFormatReader> open (const juce::File& file, const std::shared_ptr<Shared>& counts,
+                                                          std::atomic<int>& alive)
+    {
         if (juce::MessageManager::existsAndIsCurrentThread())
             ++counts->opensOnMessageThread;
 
         if (auto reader = makeAudioReader (file))
-            return std::make_unique<CountedReader> (reader.release(), counts);
+            return std::make_unique<CountedReader> (reader.release(), counts, alive);
 
         return {};
     }
 
     BackgroundJobs openings { "Phazite waveform files", 2, juce::Thread::Priority::normal };
+    BackgroundJobs sampleReads { "Phazite waveform samples", 1, juce::Thread::Priority::normal }; // drawn close in
 
     // As the last waveform goes (the project closes): its thread stopped first, however long the slice of a file it reads
     // takes, a read of 65,536 of a file's samples at most, through a reader already open: JUCE's own stop, as the cache
     // goes, ends a thread that hasn't stopped within 2 s by force, which can leave a lock it held held for ever. Then
-    // the openings (its member, which goes after this) drop those that wait and wait for those that run, each the open of
-    // a file and the read of its header, however long the drive takes. JUCE workaround W1 (docs/juce-workarounds.md).
+    // the reads of samples and the openings (its members, which go after this) drop those that wait and wait for those that
+    // run, a read of samples stopping at its next slice, an opening the open of a file and the read of its header, however
+    // long the drive takes. JUCE workaround W1 (docs/juce-workarounds.md).
     ~Levels() { cache.getTimeSliceThread().stopThread (-1); }
 
     JUCE_DECLARE_NON_COPYABLE (Levels)
+};
+
+//==============================================================================
+// The samples of a stretch of a file, read for a waveform drawn closer than its levels: of each channel, the lowest and
+// highest sample of every block of so many, from a sample of the file on (one sample a block, close enough in).
+struct ClipWaveforms::Samples
+{
+    juce::int64 start = 0, end = 0; // the file's samples they cover, from start to before end
+    juce::int64 fileLength = 0;     // and how many the file has: they cover all after it too
+    int block = 1;                  // samples a block
+    std::vector<std::vector<juce::Range<float>>> channels;
+
+    bool covers (juce::int64 first, juce::int64 last) const noexcept { return first >= start && (last <= end || end >= fileLength); }
+
+    // A channel's lowest and highest sample from one sample of the file to before another, by the blocks across them.
+    juce::Range<float> getRange (size_t channel, double from, double to) const
+    {
+        const auto& blocks = channels[channel];
+        const auto first = std::max ((juce::int64) 0, (juce::int64) std::floor ((from - (double) start) / block));
+        const auto last = std::min ((juce::int64) blocks.size(), (juce::int64) std::ceil ((to - (double) start) / block));
+        auto range = first < last ? blocks[(size_t) first] : juce::Range<float>();
+
+        for (auto i = first + 1; i < last; ++i)
+            range = range.getUnionWith (blocks[(size_t) i]);
+
+        return range;
+    }
 };
 
 //==============================================================================
@@ -163,6 +239,7 @@ public:
     {
         removeFileIdentityListener (*this);
         forgetOpening();
+        forgetSamples();
 
         if (thumbnail != nullptr)
             thumbnail->removeChangeListener (this);
@@ -187,7 +264,14 @@ public:
             draw (g, area, *info, { span, area.getX(), area.getWidth(), false });
     }
 
-    void forgetDrawing() override { mask = {}; }
+    // What it drew, and the samples it read to draw close in, which it reads again as it next draws close in.
+    void forgetDrawing() override
+    {
+        mask = {};
+        forgetSamples();
+    }
+
+    bool isReadingSamples() const override { return reading != nullptr; }
 
     bool readClip() override
     {
@@ -214,7 +298,22 @@ private:
     std::unique_ptr<juce::AudioThumbnail> thumbnail;
     juce::File shownFile;       // what it shows
     juce::String shownIdentity; // and the file's identity on the disk as it was known then (empty if it wasn't)
-    int levelsChanged = 0;      // how often the thumbnail's levels changed: more of them read, or another file's
+    double sampleRate = 0.0;    // the file's, once known (from its reader, or with its levels in the cache)
+    int levelsChanged = 0;      // how often what it draws from changed: more levels read, another file's, samples read
+
+    // Drawn closer than its levels: the samples of the stretch of its file in view and as much either side, once read, and the
+    // read it waits for, if any, which it drops for another (the view scrolled away) and the read stops then, unwaited for.
+    struct Reading
+    {
+        std::atomic<bool> wanted { true };
+        Waveform* waveform = nullptr;
+        juce::int64 start = 0, end = 0;
+        int block = 1;
+    };
+
+    std::shared_ptr<const Samples> samples;
+    std::shared_ptr<Reading> reading;
+    bool samplesUnreadable = false; // its file opened for none (gone since): its levels, until it shows another file
 
     // A file being opened for it in the background (open()): whether it still wants what the open makes, which the job
     // reads; and the waveform to take it, on the message thread, until it goes or wants another file.
@@ -305,6 +404,258 @@ private:
             loaded();
     }
 
+    //==============================================================================
+    // Where a stretch is drawn closer than the levels (a pixel fewer than a level's samples): the file's samples it covers,
+    // and how many a pixel; nothing further out, or before the file's rate is known.
+    struct CloseIn
+    {
+        juce::int64 first = 0, last = 0;
+        double samplesPerPixel = 0.0;
+    };
+
+    std::optional<CloseIn> findCloseIn (const Stretch& stretch) const
+    {
+        if (sampleRate <= 0.0 || stretch.area.getWidth() <= 0)
+            return {};
+
+        const auto perPixel = (stretch.to - stretch.from) * sampleRate / stretch.area.getWidth();
+
+        if (perPixel >= samplesPerLevel || perPixel <= 0.0)
+            return {};
+
+        // Within the file: the first pixel of a stretch at its start plays a time a little before it (the stretch begins on a
+        // whole pixel), and none before its first sample can be read.
+        auto last = (juce::int64) std::ceil (stretch.to * sampleRate) + 1;
+
+        if (const auto length = thumbnail->getTotalLength(); length > 0.0)
+            last = std::min (last, (juce::int64) std::ceil (length * sampleRate));
+
+        return CloseIn { std::max ((juce::int64) 0, (juce::int64) std::floor (stretch.from * sampleRate)), last, perPixel };
+    }
+
+    // Whether the samples read draw a stretch close in: they cover it, at least a block a pixel (a sample, where a sample is
+    // wider than a pixel).
+    bool canDraw (const CloseIn& closeIn) const
+    {
+        return samples != nullptr && samples->covers (closeIn.first, closeIn.last)
+               && (samples->block == 1 || samples->block <= closeIn.samplesPerPixel);
+    }
+
+    // The samples the stretches drawn close in want: what they cover and as much again either side, in blocks of an eighth of a
+    // pixel's samples; read in the background unless those read, or being read, already cover what they cover and half as
+    // much again either side (so that a view scrolling on, as it follows the playhead, has its next samples read before it
+    // gets there, those read drawn meanwhile). Nothing close in, the samples go.
+    void readSamplesFor (const std::vector<Stretch>& stretches)
+    {
+        std::optional<CloseIn> wanted;
+
+        for (const auto& stretch : stretches)
+            if (const auto closeIn = findCloseIn (stretch))
+                wanted = wanted.has_value() ? CloseIn { std::min (wanted->first, closeIn->first), std::max (wanted->last, closeIn->last),
+                                                        std::min (wanted->samplesPerPixel, closeIn->samplesPerPixel) }
+                                            : *closeIn;
+
+        if (! wanted.has_value())
+        {
+            forgetSamples();
+            return;
+        }
+
+        if (samplesUnreadable)
+            return;
+
+        const auto margin = (wanted->last - wanted->first) / 2;
+        const auto aheadFirst = std::max ((juce::int64) 0, wanted->first - margin), aheadLast = wanted->last + margin;
+        const auto fineEnough = [&wanted, aheadFirst, aheadLast] (juce::int64 start, juce::int64 end, bool toFileEnd, int block)
+        {
+            return aheadFirst >= start && (aheadLast <= end || toFileEnd)
+                   && (block == 1 || block <= wanted->samplesPerPixel / coarsestBlocksPerPixel);
+        };
+
+        if ((samples != nullptr && fineEnough (samples->start, samples->end, samples->end >= samples->fileLength, samples->block))
+            || (reading != nullptr && fineEnough (reading->start, reading->end, false, reading->block)))
+            return;
+
+        const auto block = getBlockFor (wanted->samplesPerPixel / blocksPerPixel);
+        const auto length = wanted->last - wanted->first;
+        forgetReading();
+        reading = std::make_shared<Reading>();
+        reading->waveform = this;
+        reading->start = std::max ((juce::int64) 0, wanted->first - length) / block * block;
+        reading->end = wanted->last + length;
+        reading->block = block;
+
+        levels->sampleReads.add (
+            [file = shownFile, wantedRead = reading, counts = levels->shared] (const BackgroundJobs::ShouldStop& shouldStop)
+            {
+                if (shouldStop() || ! wantedRead->wanted)
+                    return;
+
+                if (const auto before = counts->getBeforeSamples())
+                {
+                    before (file);
+
+                    if (shouldStop() || ! wantedRead->wanted)
+                        return;
+                }
+
+                // Opened for this read alone, and closed after it, on this thread: no waveform keeps a reader open
+                // (letGoOfReader()).
+                auto reader = Levels::openSampleReader (file, counts);
+
+                if (reader == nullptr || reader->numChannels <= 0)
+                {
+                    juce::MessageManager::callAsync (
+                        [wantedRead]
+                        {
+                            if (wantedRead->waveform != nullptr)
+                                wantedRead->waveform->takeSamples (wantedRead, nullptr);
+                        });
+
+                    return;
+                }
+
+                auto read = std::make_shared<Samples>();
+                const auto blockSize = wantedRead->block;
+                read->block = blockSize;
+                read->start = std::min (wantedRead->start, reader->lengthInSamples);
+                read->end = std::min (wantedRead->end, reader->lengthInSamples);
+                read->fileLength = reader->lengthInSamples;
+                const auto channels = (int) reader->numChannels;
+                const auto blocks = (size_t) ((read->end - read->start + blockSize - 1) / blockSize);
+                read->channels.assign ((size_t) channels, std::vector<juce::Range<float>> (blocks));
+                const auto slice = samplesPerRead / blockSize * blockSize;
+                juce::AudioBuffer<float> buffer (channels, slice);
+
+                for (auto from = read->start; from < read->end; from += slice)
+                {
+                    if (shouldStop() || ! wantedRead->wanted)
+                        return; // scrolled away, or the waveform went: what was read goes with the reader
+
+                    const auto count = (int) std::min ((juce::int64) slice, read->end - from);
+                    reader->read (&buffer, 0, count, from, true, true);
+
+                    for (int channel = 0; channel < channels; ++channel)
+                    {
+                        const auto* data = buffer.getReadPointer (channel);
+                        auto& out = read->channels[(size_t) channel];
+
+                        for (int i = 0; i < count; i += blockSize)
+                            out[(size_t) ((from - read->start + i) / blockSize)] =
+                                juce::FloatVectorOperations::findMinAndMax (data + i, std::min (blockSize, count - i));
+                    }
+                }
+
+                reader = nullptr; // the file closed before the samples are handed over
+
+                juce::MessageManager::callAsync (
+                    [wantedRead, done = std::shared_ptr<const Samples> (std::move (read))]
+                    {
+                        if (wantedRead->waveform != nullptr)
+                            wantedRead->waveform->takeSamples (wantedRead, done);
+                    });
+            });
+    }
+
+    void takeSamples (const std::shared_ptr<Reading>& done, std::shared_ptr<const Samples> read)
+    {
+        if (done != reading)
+            return;
+
+        reading = nullptr;
+        samplesUnreadable = read == nullptr;
+        samples = std::move (read);
+        ++levelsChanged; // drawn otherwise now
+        mask = {};
+
+        if (loaded != nullptr)
+            loaded();
+    }
+
+    void forgetReading()
+    {
+        if (reading != nullptr)
+        {
+            reading->wanted = false;
+            reading->waveform = nullptr;
+            reading = nullptr;
+        }
+    }
+
+    void forgetSamples()
+    {
+        forgetReading();
+        samples = nullptr;
+    }
+
+    // Draws a stretch from the samples read, into a mask (drawMask()): each channel in a band of its own, as JUCE's thumbnail
+    // draws its levels. A pixel that holds a sample or more is a column from the lowest of them to the highest; where a sample
+    // is wider than a pixel, a line goes through them, with a dot on each where they are far enough apart.
+    void drawSamples (juce::Graphics& g, const Stretch& stretch, double samplesPerPixel) const
+    {
+        const auto area = stretch.area;
+        const auto firstSample = stretch.from * sampleRate;
+        const auto channels = (int) samples->channels.size();
+
+        for (int channel = 0; channel < channels; ++channel)
+        {
+            const auto y1 = (channel * area.getHeight()) / channels, y2 = ((channel + 1) * area.getHeight()) / channels;
+            const auto top = (float) (area.getY() + y1), bottom = (float) (area.getY() + y2), middle = (top + bottom) * 0.5f;
+            const auto scale = stretch.gain * (bottom - top) * levelScale;
+            const auto yOf = [middle, scale] (float value) { return middle - value * scale; };
+
+            if (samplesPerPixel >= 1.0)
+            {
+                juce::RectangleList<float> columns;
+                columns.ensureStorageAllocated (area.getWidth());
+
+                for (int x = 0; x < area.getWidth(); ++x)
+                {
+                    const auto from = firstSample + x * samplesPerPixel;
+                    const auto range = samples->getRange ((size_t) channel, from, from + samplesPerPixel);
+
+                    // Silent as the levels are, where they keep nothing: under a level's step.
+                    if (std::abs (range.getStart()) * 127.0f < 0.5f && std::abs (range.getEnd()) * 127.0f < 0.5f)
+                        continue;
+
+                    const auto columnTop = std::max (yOf (range.getEnd()) - 0.3f, top);
+                    const auto columnBottom = std::min (yOf (range.getStart()) + 0.3f, bottom);
+                    columns.addWithoutMerging ({ (float) (area.getX() + x), columnTop, 1.0f, columnBottom - columnTop });
+                }
+
+                g.fillRectList (columns);
+                continue;
+            }
+
+            // A sample at each of its times, from the one before the stretch to the one after it, a line through them.
+            const auto pixelsPerSample = 1.0 / samplesPerPixel;
+            const auto first = std::max (samples->start, (juce::int64) std::floor (firstSample) - 1);
+            const auto last = std::min (samples->end - 1, (juce::int64) std::ceil (firstSample + area.getWidth() * samplesPerPixel) + 1);
+            const auto& values = samples->channels[(size_t) channel];
+            juce::Path line;
+            std::vector<juce::Point<float>> points;
+
+            for (auto i = first; i <= last; ++i)
+            {
+                const auto point = juce::Point<float> ((float) (area.getX() + ((double) i - firstSample) * pixelsPerSample),
+                                                       juce::jlimit (top, bottom, yOf (values[(size_t) (i - samples->start)].getStart())));
+
+                if (i == first)
+                    line.startNewSubPath (point);
+                else
+                    line.lineTo (point);
+
+                points.push_back (point);
+            }
+
+            g.strokePath (line, juce::PathStrokeType (WaveformTint::line));
+
+            if (pixelsPerSample >= WaveformTint::dotSpacing * (1.0 - 1.0e-6)) // at the deepest zoom too, worked out to the same
+                for (const auto point : points)
+                    g.fillEllipse (juce::Rectangle<float> (WaveformTint::dot * 2.0f, WaveformTint::dot * 2.0f).withCentre (point));
+        }
+    }
+
     // Whether the thumbnail, reading from a reader, has every level it will have.
     bool hasEveryLevel() const
     {
@@ -324,7 +675,7 @@ private:
         levels->cache.storeThumb (*thumbnail, hash);
         thumbnail->clear();
         levels->cache.loadThumb (*thumbnail, hash);
-        levels->remember (hash, shownFile, shownIdentity);
+        levels->remember (hash, sampleRate, shownFile, shownIdentity);
     }
 
     // Its file was found written again in its place, by what asked the disk (the player's next plan): its picture let
@@ -356,6 +707,8 @@ private:
 
         if (stretches.empty())
             return;
+
+        readSamplesFor (stretches); // drawn close in: from the samples, once read, and until then from the levels
 
         const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
 
@@ -474,11 +827,15 @@ private:
                 if (stretch.backwards)
                     g.addTransform (juce::AffineTransform::scale (-1.0f, 1.0f, stretch.area.toFloat().getCentreX(), 0.0f));
 
-                thumbnail->drawChannels (g, stretch.area, stretch.from, stretch.to, stretch.gain);
+                if (const auto closeIn = findCloseIn (stretch); closeIn.has_value() && canDraw (*closeIn))
+                    drawSamples (g, stretch, closeIn->samplesPerPixel);
+                else
+                    thumbnail->drawChannels (g, stretch.area, stretch.from, stretch.to, stretch.gain);
             }
         }
 
         // As the display's own image, which the graphics card keeps from one paint to the next.
+        ++levels->shared->drawings;
         mask = { juce::NativeImageType().convert (drawn), area, scale, stretches, levelsChanged, span };
     }
 
@@ -502,8 +859,11 @@ private:
 
         shownFile = file;
         shownIdentity = identity;
+        sampleRate = 0.0;
+        samplesUnreadable = false;
         ++levelsChanged;
         forgetOpening();
+        forgetSamples();
         readingHash.reset();
 
         if (thumbnail == nullptr)
@@ -523,7 +883,10 @@ private:
             if (const auto found = levels->hashesByIdentity.find (Levels::getKey (file, identity)); found != levels->hashesByIdentity.end())
             {
                 if (levels->cache.loadThumb (*thumbnail, found->second))
+                {
+                    sampleRate = levels->stored->getRate (found->second);
                     return;
+                }
 
                 levels->forget (found->second);
             }
@@ -596,7 +959,8 @@ private:
                 return;
             }
 
-            levels->remember (opened.hash, shownFile, shownIdentity);
+            sampleRate = levels->stored->getRate (opened.hash);
+            levels->remember (opened.hash, sampleRate, shownFile, shownIdentity);
         }
         else
         {
@@ -604,6 +968,7 @@ private:
             {
                 readingHash = opened.hash;
                 readingLength = opened.reader->lengthInSamples;
+                sampleRate = opened.reader->sampleRate;
             }
 
             thumbnail->setReader (opened.reader.release(), opened.hash);
@@ -657,8 +1022,15 @@ void ClipWaveforms::setBeforeFileOpens (std::function<void (const juce::File&)> 
     shared->beforeOpen = std::move (before);
 }
 
+void ClipWaveforms::setBeforeSamplesRead (std::function<void (const juce::File&)> before)
+{
+    const std::scoped_lock held (shared->beforeOpenLock);
+    shared->beforeSamples = std::move (before);
+}
+
 ClipWaveforms::Files ClipWaveforms::countFiles() const
 {
-    return { shared->opens.load(), shared->opensOnMessageThread.load(), shared->readersAlive.load() };
+    return { shared->opens.load(),       shared->opensOnMessageThread.load(), shared->readersAlive.load(),
+             shared->sampleReads.load(), shared->sampleReadersAlive.load(),   shared->drawings.load() };
 }
 } // namespace phazite::ui

@@ -17,6 +17,11 @@ inline constexpr double sixteenthBeats = 0.25;
 // "17.3.2": the place's bar, its time signature's beat in that, and the sixteenth in that, each from 1, rounded down.
 juce::String formatBarPosition (const ProjectContext&, BeatPosition);
 
+// The same of a bar, a beat and a sixteenth counted from 0 ("17.3.2"), and of a bar and a beat ("17.3"), as the rulers label
+// them (TimelineRuler).
+juce::String formatBarPosition (int bar, int beat, int sixteenth);
+juce::String formatBarBeat (int bar, int beat);
+
 // A place typed as a bar, then its beat and its sixteenth if wanted: "17", "17.3", "17.3.2" or "17 3 2". Nothing without a
 // bar.
 std::optional<BeatPosition> parseBarPosition (const ProjectContext&, const juce::String&);

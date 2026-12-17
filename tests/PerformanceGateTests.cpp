@@ -3919,6 +3919,88 @@ TEST_CASE ("Performance gate: the piano roll's hover and selection rectangle fin
     CHECK (phazite::test::holdsExactTrackOrder (song));
 }
 
+TEST_CASE ("Performance gate: the audio clip editor's paints and the mouse's moves over it read nothing of the song, draw its "
+           "waveform's picture no more and allocate no more each than the one before, and an edit reads its clip once")
+{
+    phazite::test::AudioClipScreen screen (
+        [] (const juce::File& folder)
+        { return phazite::test::writeHits (folder.getChildFile ("Hits.wav"), 4.0, { 0.6, 1.3, 2.15, 3.05 }); });
+    screen.getHits();
+    auto& editor = screen.editor;
+    auto& waveform = screen.waveform();
+
+    // Its waveform's levels read and its file let go, and the paint's first pictures made.
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            screen.window.paintEverything();
+            const auto files = screen.waveforms.countFiles();
+            return files.opens > 0 && files.readersAlive == 0;
+        }));
+
+    // Painted by JUCE's software renderer, as every platform paints a picture, and as the paint gates beside paint.
+    juce::Image image (juce::Image::ARGB, waveform.getWidth(), waveform.getHeight(), true, juce::SoftwareImageType());
+    const auto paint = [&waveform, &image]
+    {
+        juce::Graphics g (image);
+        waveform.paintEntireComponent (g, false);
+    };
+
+    paint();
+    const auto reads = editor.countReads();
+    const auto drawings = screen.waveforms.countFiles().drawings;
+    const auto onePaint = phazite::test::countAllocations (paint);
+    const auto tenPaints = phazite::test::countAllocations (
+        [&]
+        {
+            for (int i = 0; i < 10; ++i)
+                paint();
+        });
+
+    CHECK (editor.countReads() == reads);
+    CHECK (screen.waveforms.countFiles().drawings == drawings); // the waveform's picture kept
+
+    // The mouse moved over the audio and along its warp strip, by turns, away from the hits: each move as much as the first
+    // of its kind (into the strip from the audio, or out of it).
+    phazite::test::Mouse mouse (waveform);
+    mouse.moveTo (screen.onAudio (7.0));
+    const auto intoStrip = phazite::test::countAllocations ([&] { mouse.moveTo (screen.onStrip (7.1)); });
+    const auto outOfStrip = phazite::test::countAllocations ([&] { mouse.moveTo (screen.onAudio (7.2)); });
+    const auto tenMoves = phazite::test::countAllocations (
+        [&]
+        {
+            for (int i = 0; i < 10; ++i)
+                mouse.moveTo (i % 2 == 0 ? screen.onStrip (7.3 + i * 0.05) : screen.onAudio (7.3 + i * 0.05));
+        });
+
+    CHECK (editor.countReads() == reads);
+    CHECK (screen.waveforms.countFiles().drawings == drawings);
+
+    // An edit: the clip read once as its change is told, the view kept where it is.
+    const auto start = editor.getView().start;
+    phazite::setClipGain (screen.context, screen.clip, -3.0f);
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.countReads() == reads + 1);
+    CHECK (editor.getView().start == start);
+
+    // Measured 2026-12-17 on Windows (MSVC's Debug build): 114 allocations a paint (JUCE's software renderer's paths, clip
+    // regions and saved states), the same at each of ten; a move from one zone to the other some tens (its description and
+    // cursor set).
+    MESSAGE ("A paint: " << onePaint.value_or (-1) << " allocations, ten: " << tenPaints.value_or (-1) << "; a move into the strip "
+                         << intoStrip.value_or (-1) << ", out of it " << outOfStrip.value_or (-1) << ", ten by turns "
+                         << tenMoves.value_or (-1));
+
+    // A little room over the counts, which another compiler's library or a sanitizer can move by an allocation or two: a
+    // paint or a move that makes something more each time still passes it within a few.
+    constexpr int slack = 16;
+
+    if (onePaint.has_value() && tenPaints.has_value())
+        CHECK (*tenPaints <= 10 * *onePaint + slack);
+
+    if (intoStrip.has_value() && outOfStrip.has_value() && tenMoves.has_value())
+        CHECK (*tenMoves <= 5 * (*intoStrip + *outOfStrip) + slack);
+}
+
 TEST_CASE ("Performance gate: a note added in a clip the piano roll doesn't show repaints nothing there and reads nothing again")
 {
     // A note added in another clip of its track, or in another track's clip while its ghost notes are off, changes nothing the

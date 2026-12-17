@@ -418,16 +418,35 @@ void ClipComponent::paintFades (juce::Graphics& g, juce::Rectangle<int> area)
         paintFade (g, width, width - fadeOut, 0.0f, height, info.fadeOutCurve);
 }
 
-void paintFade (juce::Graphics& g, float x0, float x1, float top, float bottom, FadeCurve shape)
+void paintFade (juce::Graphics& g, double x0, double x1, float top, float bottom, FadeCurve shape,
+                std::optional<juce::Range<double>> across)
 {
-    // The curve, from x0 (silence) to x1 (full volume), and the part of the clip above it.
+    // The curve, from x0 (silence) to x1 (full volume), and the part of the clip above it: from where the fade is drawn from
+    // to where it is drawn to, as parts of the fade.
+    if (juce::exactlyEqual (x0, x1))
+        return;
+
+    const auto toPart = [x0, x1] (double x) { return (x - x0) / (x1 - x0); };
+    auto from = 0.0, to = 1.0;
+
+    if (across.has_value())
+    {
+        const auto partA = toPart (across->getStart()), partB = toPart (across->getEnd());
+        from = juce::jlimit (0.0, 1.0, std::min (partA, partB));
+        to = juce::jlimit (0.0, 1.0, std::max (partA, partB));
+
+        if (to <= from)
+            return;
+    }
+
     juce::Path curve;
     constexpr int steps = 32;
 
     for (int i = 0; i <= steps; ++i)
     {
-        const auto alpha = (float) i / (float) steps;
-        const auto point = juce::Point<float> (x0 + (x1 - x0) * alpha, bottom - (bottom - top) * getFadeGain (shape, alpha));
+        const auto part = from + (to - from) * ((double) i / (double) steps);
+        const auto alpha = (float) part;
+        const auto point = juce::Point<float> ((float) (x0 + (x1 - x0) * part), bottom - (bottom - top) * getFadeGain (shape, alpha));
 
         if (i == 0)
             curve.startNewSubPath (point);
@@ -436,8 +455,8 @@ void paintFade (juce::Graphics& g, float x0, float x1, float top, float bottom, 
     }
 
     auto shade = curve;
-    shade.lineTo (x1, top);
-    shade.lineTo (x0, top);
+    shade.lineTo ((float) (x0 + (x1 - x0) * to), top);
+    shade.lineTo ((float) (x0 + (x1 - x0) * from), top);
     shade.closeSubPath();
 
     g.setColour (juce::Colour (FadeTint::colour).withAlpha (FadeTint::shade));

@@ -160,6 +160,12 @@ struct ClipWaveformInfo
 
 std::optional<ClipWaveformInfo> getClipWaveformInfo (const ProjectContext&, ClipID); // nothing for what isn't an audio clip
 
+// How many of its file's samples play in a beat of the song where it plays them fastest, across all of its file (from before
+// its start to after its end, as AudioClipInfo::content): between its warp markers, and where the song's tempo changes or
+// ramps for a clip that plays the song's seconds. What the audio clip editor zooms in to, a sample at a time. 0 for what
+// isn't an audio clip, or a file that can't be read.
+double getMostSamplesPerBeat (const ProjectContext&, ClipID);
+
 // "Add Warp Marker": one at a time of the file, where that plays now, so that nothing moves, the clip following the tempo from
 // then on. False, and no step, for a time outside the file or within 10 ms of a marker.
 bool addWarpMarker (ProjectContext&, ClipID, double time);

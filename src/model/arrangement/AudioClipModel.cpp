@@ -501,6 +501,57 @@ std::optional<ClipWaveformInfo> getClipWaveformInfo (const ProjectContext& conte
     return info;
 }
 
+double getMostSamplesPerBeat (const ProjectContext& context, ClipID id)
+{
+    const auto clip = getAudioClip (context, id);
+    const auto waveform = getClipWaveformInfo (context, id);
+
+    if (! clip.has_value() || ! waveform.has_value() || clip->sampleRate <= 0.0 || waveform->fileTimeAt == nullptr)
+        return 0.0;
+
+    // The file's time goes evenly along the beats between its warp markers and the song's changes of tempo, and along a ramp
+    // or a bend from one tempo to the next it goes faster or slower all the way: fastest at one of the ends of each stretch
+    // between them, where the file's time it goes through in a moment is taken.
+    constexpr double moment = 1.0e-4; // beats
+    const auto& content = clip->content;
+    std::vector<BeatPosition> beats { content.getStart(), content.getEnd() };
+    const auto add = [&beats, &content] (BeatPosition beat)
+    {
+        if (beat > content.getStart() && beat < content.getEnd())
+            beats.push_back (beat);
+    };
+
+    for (const auto beat : waveform->warpBeats)
+        add (beat);
+
+    for (const auto beat : waveform->tempoChanges)
+        add (beat);
+
+    for (const auto& ramp : waveform->tempoRamps)
+    {
+        add (ramp.getStart());
+        add (ramp.getEnd());
+    }
+
+    std::sort (beats.begin(), beats.end());
+    auto most = 0.0;
+    const auto& timeAt = waveform->fileTimeAt;
+
+    for (size_t i = 0; i + 1 < beats.size(); ++i)
+    {
+        const auto from = beats[i], to = beats[i + 1];
+
+        if (const auto length = (to - from).inBeats(); length > 1.0e-9)
+        {
+            const auto step = BeatDuration::fromBeats (std::min (moment, length / 2.0));
+            const auto atStart = std::abs (timeAt (from + step) - timeAt (from)), atEnd = std::abs (timeAt (to) - timeAt (to - step));
+            most = std::max (most, std::max (atStart, atEnd) / step.inBeats());
+        }
+    }
+
+    return most * clip->sampleRate;
+}
+
 bool addWarpMarker (ProjectContext& context, ClipID id, double time)
 {
     auto* song = findSong (context);

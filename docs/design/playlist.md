@@ -267,7 +267,10 @@ The top strip of the playlist's and the piano roll's rulers is for the loop; low
   let go. A recording is not paused.
 - The playhead is in the focus colour: a marker at the foot of the ruler with its line over the tracks.
 - The rulers show a tick and a number for the numbered bars and short, faint ticks for the other bars and the beats
-  where there is room.
+  where there is room. Zoomed in, so that a ruler always says where it is: each beat is labelled with its bar and beat
+  ("5.2") once a beat is wide enough for it, then each sixteenth ("5.2.3"), in the muted text colour; and while the
+  start of the bar under a ruler's left edge is scrolled out of view, that bar's number stays at the ruler's left, as a
+  clip's name stays in view, pushed aside by the next bar's number as it comes. Every editor's ruler does this.
 - **Follow Playback** (Ctrl+Shift+F; on in the playlist, off in the piano roll): the view turns the page when the
   playhead reaches its right edge. Scrolling sideways while the song plays pauses following until playback starts
   again, the playhead is moved or the view is centred on it; holding the mouse down keeps the page from turning under

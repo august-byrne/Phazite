@@ -2160,12 +2160,19 @@ TEST_CASE ("A precision touchpad scrolls the editors by its own distance, either
         CHECK (playlistScreen.getSong().getHistory().countChangesInOpenStep() == 0);
     }
 
-    SUBCASE ("The audio clip editor, which shows its clip whole, as Ctrl and the wheel leave it")
+    SUBCASE ("The audio clip editor: in by its factor, the beat under the pointer staying under it, and out no further than "
+             "its whole audio, as Ctrl and the wheel zoom it")
     {
         AudioScreen screen;
         const auto before = screen.editor.getView();
+        const auto x = screen.xOf (6.0);
+        const auto beatUnder = before.xToBeat (x).inBeats();
         Mouse mouse (screen.waveform());
-        mouse.pinch ({ screen.xOf (6.0), screen.waveform().getHeight() / 2 }, 1.5f);
+        mouse.pinch ({ x, screen.waveform().getHeight() / 2 }, 1.5f);
+        CHECK (screen.editor.getView().pixelsPerBeat == doctest::Approx (before.pixelsPerBeat * 1.5));
+        CHECK (screen.editor.getView().xToBeat (x).inBeats() == doctest::Approx (beatUnder).epsilon (0.01)); // within a pixel
+
+        mouse.pinch ({ x, screen.waveform().getHeight() / 2 }, 1.0f / 3.0f);
         CHECK (screen.editor.getView().pixelsPerBeat == doctest::Approx (before.pixelsPerBeat));
         CHECK (screen.editor.getView().start == before.start);
     }

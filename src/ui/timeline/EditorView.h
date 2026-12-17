@@ -44,18 +44,29 @@ public:
     // Starts the view at the whole start nearest a beat (getWholeStart()).
     void setStart (BeatPosition start) { view.start = getWholeStart (start); }
 
-    // The zoom, within its limits (TimelineView::minPixelsPerBeat to maxPixelsPerBeat), the start left where it is: as given,
-    // or as much as shows a range across a width of pixels.
+    // How far the view zooms out and in, in pixels per beat: TimelineView::minPixelsPerBeat to maxPixelsPerBeat unless the
+    // editor sets others (TimelineEditor::getZoomLimits()). Set, the zoom is kept within them, the start left where it is;
+    // returns whether the zoom changed.
+    bool setZoomLimits (double least, double most);
+    double getLeastPixelsPerBeat() const noexcept { return leastPixelsPerBeat; }
+    double getMostPixelsPerBeat() const noexcept { return mostPixelsPerBeat; }
+
+    // The zoom, within its limits, the start left where it is: as given, or as much as shows a range across a width of
+    // pixels.
     void setPixelsPerBeat (double pixelsPerBeat);
     void fitRange (BeatDuration length, int width) { setPixelsPerBeat (std::max (1, width) / length.inBeats()); }
-    void zoomAround (double x, double factor) { view.zoomAround (x, factor); } // the start then given to setStart()
+    void zoomAbout (BeatPosition anchor, double x, double factor) // the start then given to setStart()
+    {
+        view.zoomAbout (anchor, x, factor, leastPixelsPerBeat, mostPixelsPerBeat);
+    }
 
-    // Back to the song's start at the default zoom, from the song's start.
+    // Back to the song's start at the default zoom and its limits, from the song's start.
     void reset() noexcept;
 
 private:
     TimelineView view;
     BeatPosition origin;
     int step = 1;
+    double leastPixelsPerBeat = TimelineView::minPixelsPerBeat, mostPixelsPerBeat = TimelineView::maxPixelsPerBeat;
 };
 } // namespace phazite::ui

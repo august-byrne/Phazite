@@ -54,9 +54,12 @@ struct TimelineView
     // line does.
     static constexpr float getColumnMiddle (int column) noexcept { return (float) column + 0.5f; }
 
-    // Zooms in (a factor above 1) or out, keeping the beat at x where it is. The zoom stays within its
-    // limits, and the view doesn't start before the song does.
-    void zoomAround (double x, double factor);
+    // Zooms in (a factor above 1) or out, keeping the beat at x where it is, or putting a beat there. The zoom stays within
+    // limits, its own unless given others (an editor's: EditorView::setZoomLimits()), and the view doesn't start before the
+    // song does.
+    void zoomAround (double x, double factor, double leastPixelsPerBeat = minPixelsPerBeat, double mostPixelsPerBeat = maxPixelsPerBeat);
+    void zoomAbout (BeatPosition anchor, double x, double factor, double leastPixelsPerBeat = minPixelsPerBeat,
+                    double mostPixelsPerBeat = maxPixelsPerBeat);
 
     // Moves the view sideways by some pixels (positive: later in the song), but not before beat 0.
     void scrollBy (double pixels);

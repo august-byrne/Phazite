@@ -4225,3 +4225,52 @@ TEST_CASE ("The lanes' grid as painted: Slate's lines fade by one ratio a level 
         CHECK (stepStrength.high >= phazite::ui::getContrastRatio (classicStep, ground));
     }
 }
+
+TEST_CASE ("The playlist zoomed in far draws an audio clip's waveform from its file's samples, read in the background")
+{
+    // Known bug 224: zoomed in past 256 of its file's samples a pixel, a clip's waveform drew a step a level wide.
+    phazite::test::TemporaryFolder temp;
+    phazite::Song::Ptr song = phazite::createSong(); // 120 BPM
+    const auto tracks = phazite::ensureTracks (*song, 1);
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    setSong (context, song.get());
+    phazite::CommandRegistry registry;
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
+    phazite::ui::Playlist playlist { commands, context, &waveforms };
+    phazite::test::TestWindow window { playlist, 1000, 400 };
+    const auto file = phazite::test::writeSound (temp.folder.getChildFile ("Tone.wav"), 2.0, 220.5, 0.9f);
+    const auto clips = phazite::importFiles (context, { file.getFullPathName() }, tracks[0], phazite::BeatPosition());
+    REQUIRE (clips.size() == 1);
+    phazite::test::dispatchPendingMessages();
+
+    // Its levels read, at a zoom where a pixel is many levels: nothing more read.
+    const auto before = waveforms.countFiles();
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            window.paintEverything();
+            return waveforms.countFiles().readersAlive == 0 && waveforms.countFiles().opens > before.opens;
+        }));
+    window.paintEverything();
+    phazite::test::dispatchPendingMessages();
+    CHECK (waveforms.countFiles().sampleReads == before.sampleReads);
+
+    // Zoomed in as far as it goes, about a beat in: a pixel is 21 samples, and the samples are read, once, on a thread of
+    // their own, and the playlist told to paint again.
+    playlist.zoomTo ({ phazite::BeatPosition::fromBeats (1.0), phazite::BeatPosition::fromBeats (1.5) });
+    REQUIRE (playlist.getView().pixelsPerBeat == doctest::Approx (phazite::ui::TimelineView::maxPixelsPerBeat));
+    window.paintEverything();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return waveforms.countFiles().sampleReads == before.sampleReads + 1; }));
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            window.paintEverything();
+            return waveforms.countFiles().sampleReadersAlive == 0;
+        }));
+    window.paintEverything();
+    CHECK (waveforms.countFiles().sampleReads == before.sampleReads + 1);
+    CHECK (waveforms.countFiles().opensOnMessageThread == before.opensOnMessageThread);
+
+    setSong (context, nullptr);
+}

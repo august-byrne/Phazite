@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <vector>
 
 // doctest (external/doctest), whose warnings are off as a system header.
 #include <doctest/doctest.h>
@@ -265,6 +266,29 @@ inline juce::File writeClicks (const juce::File& folder, int beats, double bpm)
     REQUIRE (writer != nullptr);
     writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
     writer.reset();
+    return file;
+}
+
+// Writes a WAV file of silence but for a hit at each of some times (in seconds): a short burst of noise, falling away, which
+// Phazite finds as a hit (model/arrangement/AudioClipModel.h: getTransients()).
+inline juce::File writeHits (const juce::File& file, double seconds, const std::vector<double>& times)
+{
+    constexpr double sampleRate = 44100.0;
+    juce::AudioBuffer<float> audio (1, (int) (seconds * sampleRate));
+    audio.clear();
+    juce::Random random (5);
+
+    for (const auto time : times)
+        for (int i = 0, start = (int) std::lround (time * sampleRate); i < 441 && start + i < audio.getNumSamples(); ++i)
+            audio.setSample (0, start + i, 0.8f * std::exp ((float) -i / 60.0f) * (random.nextFloat() * 2.0f - 1.0f));
+
+    file.getParentDirectory().createDirectory();
+    file.deleteFile();
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
+    auto writer = juce::WavAudioFormat().createWriterFor (
+        stream, juce::AudioFormatWriterOptions {}.withSampleRate (sampleRate).withNumChannels (1).withBitsPerSample (16));
+    REQUIRE (writer != nullptr);
+    writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
     return file;
 }
 } // namespace phazite::test

@@ -147,7 +147,7 @@ The playlist, which reaches the song by IDs through the model's `src/model/arran
 | `PlaylistRecording.cpp` | What is being recorded: a clip growing on each track as it comes in. |
 | `TrackHeader.*` | A track's header. |
 | `ClipComponent.*` | A clip, with an audio clip's waveform (`ClipWaveform.*`). |
-| `ClipWaveform.*` | An audio clip's waveform as the playlist and the audio clip editor draw it, from what the model gives of the clip (`AudioClipModel.h`: `getClipWaveformInfo()`); and `ClipWaveforms`, which makes them, with the cache of their files' levels (JUCE's thumbnails), their files opened in the background, never in a paint: the main window owns it and hands it to the views. |
+| `ClipWaveform.*` | An audio clip's waveform as the playlist and the audio clip editor draw it, from what the model gives of the clip (`AudioClipModel.h`: `getClipWaveformInfo()`); and `ClipWaveforms`, which makes them, with the cache of their files' levels (JUCE's thumbnails), their files opened in the background, never in a paint, and closer in than the levels the samples of the stretch in view, read in the background for the read alone: the main window owns it and hands it to the views. |
 | `SectionsStrip.*` | The song's sections in a thin band of the time bar above the bar numbers, each dragged with everything in it. |
 | `TempoLane.*` | The tempo lane under the bar numbers while the song's tempo changes: its points dragged, its lines ramped and bent, with its header. |
 | `ChordLane.*` | The chord lane under the tempo lane, with its header. |
@@ -174,7 +174,7 @@ The piano roll, which reaches the notes by their IDs through the model's `src/mo
 
 | File | What it holds |
 |---|---|
-| `AudioClipEditor.*` | One audio clip in the song's bars, by its ID through the model's `src/model/arrangement/AudioClipModel.h`: its edges and fades as handles on its audio, its warp markers and the hits in its audio along its top, and its gain, pitch, reverse and tempo in its tool row. |
+| `AudioClipEditor.*` | One audio clip in the song's bars, by its ID through the model's `src/model/arrangement/AudioClipModel.h`, zoomed and scrolled within its audio down to a sample, with an overview of it along the top: its edges and fades as handles on its audio, its warp markers and the hits in its audio along its top, which a drag snaps to, and its gain, pitch, reverse and tempo in its tool row. |
 
 ## mixer/
 

@@ -38,7 +38,17 @@ juce::String formatBarPosition (const ProjectContext& context, BeatPosition plac
     const auto beat = (int) std::floor (intoBar / beatLength + edge);
     const auto intoBeat = std::max (0.0, intoBar - beat * beatLength);
     const auto sixteenth = (int) std::floor (intoBeat / sixteenthBeats + edge);
-    return juce::String (bar + 1) + "." + juce::String (beat + 1) + "." + juce::String (sixteenth + 1);
+    return formatBarPosition (bar, beat, sixteenth);
+}
+
+juce::String formatBarPosition (int bar, int beat, int sixteenth)
+{
+    return formatBarBeat (bar, beat) + "." + juce::String (sixteenth + 1);
+}
+
+juce::String formatBarBeat (int bar, int beat)
+{
+    return juce::String (bar + 1) + "." + juce::String (beat + 1);
 }
 
 std::optional<BeatPosition> parseBarPosition (const ProjectContext& context, const juce::String& text)

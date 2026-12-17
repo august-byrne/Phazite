@@ -1,6 +1,6 @@
 ---
 title: Audio clips
-description: The audio clip editor - trimming, fades, gain, pitch, reverse, following the tempo, warp markers, Quantize Audio - and consolidating clips.
+description: The audio clip editor - zooming in to the sample, snapping, trimming, fades, gain, pitch, reverse, following the tempo, warp markers, Quantize Audio - and consolidating clips.
 sidebar:
   order: 5
 ---
@@ -21,10 +21,34 @@ selected.
 
 ## The audio clip editor
 
-The editor shows the whole file, as wide as the editor: it doesn't scroll or zoom, so the clip can't get lost in it.
-The part the clip plays is in its track's colour, and what its edges trim off is shaded, so you can drag them back out.
-The ruler counts the song's bars where the audio plays, so trims and fades line up with the song's grid. There are no
-tools to choose: everything is a handle on the audio, and **Alt** places freely, as everywhere.
+The editor opens a clip on its whole file, as wide as the editor. The part the clip plays is in its track's colour, and
+what its edges trim off is shaded, so you can drag them back out. The ruler counts the song's bars where the audio plays,
+so trims and fades line up with the song's grid. There are no tools to choose: everything is a handle on the audio, and
+**Alt** places freely, as everywhere.
+
+### Zooming and scrolling
+
+It zooms and scrolls as the piano roll does:
+
+- **Ctrl+wheel** (or a trackpad's pinch) zooms in or out around the pointer. It zooms out as far as the whole file, and
+  in until a single sample of the audio is a few pixels wide, so that a hit can be placed to the sample. Close in, the
+  waveform shows the samples themselves: a line through them, with a dot on each.
+- **The wheel**, up and down or sideways, scrolls along the audio.
+- **The overview** along the top shows the whole file in miniature, with the clip's part and its warp markers: drag the
+  lighter part in view to scroll, or its ends to zoom.
+- **Zoom In**, **Zoom Out** and **Zoom to Fit** (in the View menu, or their keys) act on the editor while it was the
+  editor used last. Zoom to Fit shows the whole file again.
+- **Follow** in the tab row scrolls the view along with the playhead while the song plays, as in the piano roll.
+
+The view stays where you put it while you edit, undo and redo. Another clip opens on its whole file.
+
+### Snapping
+
+With **Snap** on, what you drag in the editor (an edge, a fade, the audio under the clip, a warp marker or a hit) goes
+onto the clip's start or end, a warp marker or a hit when you bring it near one, and otherwise onto the grid (fades
+don't go onto the grid). A line in the accent colour shows what it snapped to while you drag. **Alt** places freely.
+While you drag a warp marker, the hint bar at the window's foot says where it is and how stretched the audio is on
+either side of it (×1.00 plays at its own speed).
 
 | On the audio | Does |
 |---|---|
@@ -35,7 +59,7 @@ tools to choose: everything is a handle on the audio, and **Alt** places freely,
 | Double-click that handle | Straightens the fade |
 | Right-click that handle | Switches the fade between **Curve** and **S-Curve** |
 | Right-click elsewhere on the clip | The four fade shapes |
-| Drag the clip's part | Plays another part of the audio: the clip stays where it is in the song |
+| Drag the clip's part | Slips the audio under the clip, with the pointer: the clip stays where it is in the song and plays another part of the audio |
 
 ## Gain, pitch and reverse
 
@@ -79,7 +103,7 @@ markers as flags with a line down the audio.
 | Along the top | Does |
 |---|---|
 | Double-click | Pins the audio there with a marker; on a hit, pins the hit |
-| Drag a marker or a hit | Moves it, on the grid unless **Alt** is held. A hit dragged becomes a marker |
+| Drag a marker or a hit | Moves it, onto a marker, a hit or the clip's edge nearby or else the grid, unless **Alt** is held. A hit dragged becomes a marker |
 | Double-click a marker | Removes it |
 | Right-click | **Delete Warp Marker** (over a marker), **Quantize Audio** and **Delete Warp Markers** |
 

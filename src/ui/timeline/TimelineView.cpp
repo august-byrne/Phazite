@@ -79,10 +79,14 @@ std::vector<TimelineView::LineSample> TimelineView::getLineSamples (int firstCol
     return samples;
 }
 
-void TimelineView::zoomAround (double x, double factor)
+void TimelineView::zoomAround (double x, double factor, double leastPixelsPerBeat, double mostPixelsPerBeat)
 {
-    const auto anchor = xToBeat (x);
-    pixelsPerBeat = juce::jlimit (minPixelsPerBeat, maxPixelsPerBeat, pixelsPerBeat * factor);
+    zoomAbout (xToBeat (x), x, factor, leastPixelsPerBeat, mostPixelsPerBeat);
+}
+
+void TimelineView::zoomAbout (BeatPosition anchor, double x, double factor, double leastPixelsPerBeat, double mostPixelsPerBeat)
+{
+    pixelsPerBeat = juce::jlimit (leastPixelsPerBeat, std::max (leastPixelsPerBeat, mostPixelsPerBeat), pixelsPerBeat * factor);
     start = BeatPosition::fromBeats (std::max (0.0, anchor.inBeats() - x / pixelsPerBeat));
 }
 

@@ -312,8 +312,10 @@ void TimelineRuler::paint (juce::Graphics& g)
 
     if (const auto& loop = kept.getLoopShown(); loop.has_value() && ! loop->isEmpty())
     {
-        // Its edges in the columns where the grid draws their beats (TimelineView::beatToColumn()).
-        const auto loopStart = (float) view.beatToColumn (loop->getStart()), loopEnd = (float) view.beatToColumn (loop->getEnd());
+        // Its edges in the columns where the grid draws their beats (TimelineView::beatToColumn()), near the ruler: zoomed in
+        // far, an edge out of view is so far that a float puts the one in view a few pixels off.
+        const auto nearRuler = [this] (int column) { return (float) juce::jlimit (-1, getWidth() + 1, column); };
+        const auto loopStart = nearRuler (view.beatToColumn (loop->getStart())), loopEnd = nearRuler (view.beatToColumn (loop->getEnd()));
         const juce::Rectangle<float> area (loopStart, 0.0f, loopEnd - loopStart, (float) getHeight() - 1.0f);
         // Red while Record punches into it, as Logic Pro's autopunch range is.
         const auto colour = kept.isPunchShown() ? p.danger : p.loop;
@@ -357,26 +359,101 @@ void TimelineRuler::paint (juce::Graphics& g)
     // The numbered bars, each a tick from the loop's lane down to the foot with its number beside it: from a little before
     // the area being drawn, so a number its edge cuts is drawn whole, to the bar its end is in, so that the loop ends however
     // far along the view is.
-    constexpr int numberWidth = 48;
+    constexpr int numberWidth = 48, placeWidth = 64;
     const auto top = LoopTint::laneHeight;
-    auto bar = std::max (0, map.getBarAt (view.xToBeat (clip.getX() - numberWidth) - origin));
+    auto bar = std::max (0, map.getBarAt (view.xToBeat (clip.getX() - placeWidth) - origin));
     bar -= bar % every;
     const auto firstBar = bar;
     const auto lastBar = map.getBarAt (view.xToBeat (clip.getRight() + 1) - origin);
+    labelsPainted.clear();
+
+    // The numbered bar under the ruler's left edge as it shows (getShownTimeline(): it stays put on the screen while the view
+    // glides), its number kept there while its start is out of view, but no nearer the next numbered bar's than a gap.
+    const auto shown = getShownTimeline (*this);
+    auto leftBar = std::max (0, map.getBarAt (view.xToBeat (shown.getX()) - origin));
+    leftBar -= leftBar % every;
+    const auto pinnedX = shown.getX() + (float) RulerTint::numberGap;
+    const auto pinned = (float) (columnOf (map.getBarStart (leftBar)) + RulerTint::numberGap) < pinnedX;
+    auto pinnedRight = shown.getX();
+    g.setColour (p.textMuted);
+
+    if (pinned)
+    {
+        auto& number = getBarNumber (leftBar);
+        const auto nextX = (float) (columnOf (map.getBarStart (leftBar + every)) + RulerTint::numberGap);
+        const auto x = std::min (pinnedX, nextX - number.getWidth() - (float) RulerTint::numberGap);
+        number.draw (g, juce::Rectangle<float> (x, (float) top, (float) numberWidth, (float) (foot - top)),
+                     juce::Justification::centredLeft, false);
+        labelsPainted.push_back ({ number.getText(), x, true });
+        pinnedRight = x + number.getWidth() + (float) RulerTint::numberGap;
+    }
 
     for (; bar <= lastBar; bar += every)
     {
         const auto x = columnOf (map.getBarStart (bar));
         g.setColour (p.textMuted.withAlpha (RulerTint::numberTick));
         g.fillRect (x, top, 1, foot - top);
+
+        if (pinned && bar == leftBar)
+            continue; // its number is kept in view, above
+
         g.setColour (p.textMuted);
-        auto found = barNumbers.find (bar + 1);
+        auto& number = getBarNumber (bar);
+        number.draw (g, juce::Rectangle<int> (x + RulerTint::numberGap, top, numberWidth, foot - top), juce::Justification::centredLeft,
+                     false);
+        labelsPainted.push_back ({ number.getText(), (float) (x + RulerTint::numberGap), false });
+    }
 
-        if (found == barNumbers.end())
-            found = barNumbers.try_emplace (bar + 1, numberFont, juce::String (bar + 1)).first;
+    // Zoomed in, the beats' places ("5.2") in each bar whose beat is wide enough for its label, and then the sixteenths'
+    // ("5.2.3"), each by a short tick, in the muted text colour; none under the number kept at the left. Decided bar by bar:
+    // a time signature that changes in view changes how wide its beats are.
+    const auto sixteenthsWide = view.pixelsPerBeat * sixteenthBeats >= RulerTint::sixteenthLabelSpacing;
 
-        found->second.draw (g, juce::Rectangle<int> (x + RulerTint::numberGap, top, numberWidth, foot - top),
-                            juce::Justification::centredLeft, false);
+    if (every == 1)
+    {
+        const auto label = [&] (BeatPosition place, int labelBar, int beat, int sixteenth)
+        {
+            const auto x = columnOf (place);
+
+            if (x < clip.getX() - placeWidth || x > clip.getRight())
+                return;
+
+            if (sixteenth >= 0)
+            {
+                g.setColour (beatTick);
+                g.fillRect (x, foot - RulerTint::beatTick, 1, RulerTint::beatTick);
+            }
+
+            const auto left = (float) (x + RulerTint::numberGap);
+
+            if (left < pinnedRight)
+                return;
+
+            auto& text = getPlaceLabel (labelBar, beat, sixteenth);
+            g.setColour (p.textMuted);
+            text.draw (g, juce::Rectangle<float> (left, (float) top, (float) placeWidth, (float) (foot - top)),
+                       juce::Justification::centredLeft, false);
+            labelsPainted.push_back ({ text.getText(), left, false });
+        };
+
+        for (auto each = firstBar; each <= lastBar; ++each)
+        {
+            const auto barStart = map.getBarStart (each);
+            const auto beatLength = map.getBeatLength (barStart);
+
+            if (view.pixelsPerBeat * beatLength.inBeats() < RulerTint::beatLabelSpacing)
+                continue;
+
+            const auto beats = std::max (1, (int) std::round (map.getBarLength (barStart).inBeats() / beatLength.inBeats()));
+            const auto labelsSixteenths = sixteenthsWide && beatLength.inBeats() > sixteenthBeats;
+            const auto sixteenths = labelsSixteenths ? std::max (1, (int) std::round (beatLength.inBeats() / sixteenthBeats)) : 1;
+
+            for (int beat = 0; beat < beats; ++beat)
+                for (int sixteenth = 0; sixteenth < sixteenths; ++sixteenth)
+                    if (beat > 0 || sixteenth > 0)
+                        label (barStart + beatLength * (double) beat + BeatDuration::fromBeats (sixteenthBeats * sixteenth), each, beat,
+                               labelsSixteenths ? sixteenth : -1);
+        }
     }
 
     // A long song scrolled through, or zoomed out of, keeps a few hundred at most: those it drew now.
@@ -387,6 +464,38 @@ void TimelineRuler::paint (juce::Graphics& g)
                            const auto shownBar = entry.first - 1;
                            return shownBar < firstBar || shownBar > lastBar || shownBar % every != 0;
                        });
+
+    if (constexpr size_t mostPlaces = 512; placeLabels.size() > mostPlaces)
+        std::erase_if (placeLabels,
+                       [firstBar, lastBar] (const auto& entry)
+                       {
+                           const auto placeBar = (int) (entry.first >> 16);
+                           return placeBar < firstBar || placeBar > lastBar;
+                       });
+}
+
+KeptText& TimelineRuler::getBarNumber (int bar)
+{
+    auto found = barNumbers.find (bar + 1);
+
+    if (found == barNumbers.end())
+        found = barNumbers.try_emplace (bar + 1, numberFont, juce::String (bar + 1)).first;
+
+    return found->second;
+}
+
+KeptText& TimelineRuler::getPlaceLabel (int bar, int beat, int sixteenth)
+{
+    // By the place, so that a paint makes no text for a label it laid out before.
+    const auto key = ((std::int64_t) bar << 16) | ((std::int64_t) beat << 8) | (std::int64_t) (sixteenth + 1);
+    auto found = placeLabels.find (key);
+
+    if (found == placeLabels.end())
+        found =
+            placeLabels.try_emplace (key, numberFont, sixteenth >= 0 ? formatBarPosition (bar, beat, sixteenth) : formatBarBeat (bar, beat))
+                .first;
+
+    return found->second;
 }
 
 juce::Rectangle<int> TimelineRuler::getLoopLane() const
@@ -735,13 +844,12 @@ TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, 
               .isWanted = [this, toolToShow] { return canUseTool (toolToShow) && ! usesSmartToolFor (toolToShow); } });
     }
 
-    // Follow, in editors whose view follows the playhead.
+    // Follow.
     toolRow.add ({ .control = &followPlaybackButton,
                    .getWidth = [] { return ToolRowTint::button; },
                    .addToMenu = [this] (juce::PopupMenu& menu) { addCommandItems (menu, commands, { "view.followPlayback" }); },
                    .priority = followPriority,
-                   .gapBefore = ToolRowTint::groupGap,
-                   .isWanted = [this] { return ! isViewFixed(); } });
+                   .gapBefore = ToolRowTint::groupGap });
 
     for (auto* button : std::initializer_list<juce::Button*> { &snapButton, &gridButton, &followPlaybackButton })
         button->setMouseClickGrabsKeyboardFocus (false);
@@ -885,10 +993,12 @@ void TimelineEditor::setViewStart (BeatPosition start)
 void TimelineEditor::placeView (BeatPosition start, bool readContent)
 {
     // On a whole step, which only following the playhead continuously (followPlayhead()) and a scroll by hand that glides
-    // (advanceScrolls()) move the time line's parts by a part of, after this.
+    // (advanceScrolls()) move the time line's parts by a part of, after this; within what the view stays within, at a zoom
+    // that fits its width now (a wider editor, another clip).
     updateViewStep();
     setSubPixel (0.0f);
-    editorView.setStart (start);
+    applyZoomLimits();
+    editorView.setStart (keepInBounds (start));
     ruler.repaint();
     timelineChanged();
     updatePlayhead();
@@ -925,7 +1035,7 @@ void TimelineEditor::showDisplayFrame (double seconds)
 void TimelineEditor::scrollViewTo (BeatPosition start, bool gliding)
 {
     updateViewStep();
-    const auto target = editorView.getWholeStart (start);
+    const auto target = editorView.getWholeStart (keepInBounds (start));
 
     // Without frames to wait for, or where nothing shows, now.
     if (! handScrolls.isAtFrames() || ! isShowing())
@@ -1024,13 +1134,52 @@ void TimelineEditor::setTimeOrigin (BeatPosition newOrigin)
     setViewStart (getScrollTarget());
 }
 
+void TimelineEditor::applyZoomLimits()
+{
+    // As far in as the editor goes, and out as far as shows what the view stays within across its width, if anything.
+    auto limits = getZoomLimits();
+
+    if (const auto bounds = getViewBounds(); bounds.has_value() && bounds->getLength() > BeatDuration())
+    {
+        const auto all = std::max (1, getTimelineArea().getWidth()) / bounds->getLength().inBeats();
+        limits = limits.withStart (std::min (limits.getEnd(), std::max (limits.getStart(), all)));
+    }
+
+    if (editorView.setZoomLimits (limits.getStart(), limits.getEnd()))
+        updateGridControls(); // an adaptive grid's size changes with the zoom
+}
+
+BeatPosition TimelineEditor::keepInBounds (BeatPosition start) const
+{
+    const auto bounds = getViewBounds();
+
+    if (! bounds.has_value())
+        return start;
+
+    const auto shown = BeatDuration::fromBeats (std::max (1, getTimelineArea().getWidth()) / getView().pixelsPerBeat);
+    return std::clamp (start, bounds->getStart(), std::max (bounds->getStart(), bounds->getEnd() - shown));
+}
+
+void TimelineEditor::keepViewWithinBounds()
+{
+    const auto zoomBefore = getView().pixelsPerBeat;
+    applyZoomLimits();
+    const auto start = getScrollTarget();
+
+    if (! juce::exactlyEqual (zoomBefore, getView().pixelsPerBeat) || keepInBounds (start) != start)
+        setViewStart (start);
+}
+
 void TimelineEditor::zoomAround (double x, double factor)
 {
-    if (isViewFixed())
-        return;
-
-    editorView.zoomAround (x, factor);
+    applyZoomLimits();
+    const auto& view = getView();
+    const auto goesOn = zoomAnchor.has_value() && juce::exactlyEqual (zoomAnchor->x, x) && zoomAnchor->start == view.start
+                        && juce::exactlyEqual (zoomAnchor->pixelsPerBeat, view.pixelsPerBeat);
+    const auto anchor = goesOn ? zoomAnchor->beat : view.xToBeat (x);
+    editorView.zoomAbout (anchor, x, factor);
     setViewStart (getView().start);
+    zoomAnchor = ZoomAnchor { x, anchor, getView().start, getView().pixelsPerBeat };
     updateGridControls(); // an adaptive grid's size changes with the zoom
 }
 
@@ -1051,6 +1200,7 @@ void TimelineEditor::zoomTo (BeatRange range)
         return;
 
     handScrolls.dropZoomAim(); // one on its way (zoomViewTo()) gives way to this
+    applyZoomLimits();
     editorView.fitRange (range.getLength(), getTimelineArea().getWidth());
     setViewStart (range.getStart());
     updateGridControls();
@@ -1065,7 +1215,7 @@ void TimelineEditor::zoomToSelection()
 {
     const auto selected = getSelectedRange();
 
-    if (isViewFixed() || ! selected.has_value() || selected->getLength() <= BeatDuration())
+    if (! selected.has_value() || selected->getLength() <= BeatDuration())
         return;
 
     rememberZoom();
@@ -1075,11 +1225,9 @@ void TimelineEditor::zoomToSelection()
 
 void TimelineEditor::zoomBack()
 {
-    if (isViewFixed())
-        return;
-
     if (const auto previous = zoomHistory.takeLatest())
     {
+        applyZoomLimits();
         editorView.setPixelsPerBeat (previous->pixelsPerBeat);
         setViewStart (previous->start);
         updateGridControls();
@@ -1088,14 +1236,16 @@ void TimelineEditor::zoomBack()
 
 void TimelineEditor::zoomToFit()
 {
-    // The content fills the width but for a margin at the right.
-    const auto content = getContentRange();
+    // The content fills the width but for a margin at the right; or what the view stays within, all of the width.
+    const auto bounds = getViewBounds();
+    const auto content = bounds.value_or (getContentRange());
 
     if (content.getLength() <= BeatDuration())
         return;
 
     rememberZoom(); // for Zoom Back
-    editorView.fitRange (content.getLength(), std::max (1, getTimelineArea().getWidth() - Space::l));
+    applyZoomLimits();
+    editorView.fitRange (content.getLength(), std::max (1, getTimelineArea().getWidth() - (bounds.has_value() ? 0 : Space::l)));
     setViewStart (content.getStart());
     updateGridControls();
 }
@@ -1123,9 +1273,6 @@ void TimelineEditor::pauseFollowing()
 
 void TimelineEditor::centreOnPlayhead()
 {
-    if (isViewFixed())
-        return;
-
     playheadFollow.resume();
     updateFollowButton();
     setViewStart (getShownPlayheadBeat() - BeatDuration::fromBeats (getTimelineArea().getWidth() / 2.0 / getView().pixelsPerBeat));
@@ -1226,9 +1373,12 @@ void TimelineEditor::showViewInScrollBar()
     // drags it, and the view comes after.
     const auto pixelsPerBeat = getView().pixelsPerBeat;
     const auto visibleBeats = std::max (1, getTimelineArea().getWidth()) / pixelsPerBeat;
+    // Where the view stays within, that: the overview spans it.
     const auto start = getScrollTarget().inBeats();
-    const auto origin = getTimeOrigin().inBeats();
-    const auto total = TimelineScrolls::getTimelineEnd (keptSong.getContentEnd(), start + visibleBeats, origin);
+    const auto bounds = getViewBounds();
+    const auto origin = bounds.has_value() ? std::min (bounds->getStart().inBeats(), start) : getTimeOrigin().inBeats();
+    const auto total = bounds.has_value() ? std::max (bounds->getEnd().inBeats(), start + visibleBeats)
+                                          : TimelineScrolls::getTimelineEnd (keptSong.getContentEnd(), start + visibleBeats, origin);
     const auto limitsBefore = horizontalScrollBar.getRangeLimit(), shownBefore = horizontalScrollBar.getCurrentRange();
     horizontalScrollBar.setRangeLimits (origin, total, juce::dontSendNotification);
     horizontalScrollBar.setCurrentRange (start, visibleBeats, juce::dontSendNotification);
@@ -1275,9 +1425,6 @@ void TimelineEditor::zoomByWheel (float x, float wheelDelta)
 
 void TimelineEditor::scrollByWheel (float wheelDelta)
 {
-    if (isViewFixed())
-        return;
-
     // By whole steps, from where the view is going, should the turn before's scroll be on its way still (scrollViewTo()).
     pauseFollowing();
     const auto whole = handScrolls.takeWheelPixels (getWheelNotches (wheelDelta), editorView.getStep());
@@ -1287,7 +1434,7 @@ void TimelineEditor::scrollByWheel (float wheelDelta)
 void TimelineEditor::autoScroll (const juce::MouseEvent& e, juce::Rectangle<int> area, ScrollDirections directions,
                                  HeldDragCallback placeAgain)
 {
-    const auto alongTime = directions != ScrollDirections::upAndDown && ! isViewFixed();
+    const auto alongTime = directions != ScrollDirections::upAndDown;
     const auto acrossRows = directions != ScrollDirections::sideways;
 
     // While the display's frames come, the frames scroll (scrollHeldDrag()): a report says only how fast, from where the pointer
@@ -1393,6 +1540,11 @@ GridStep TimelineEditor::getGridStep() const
 double TimelineEditor::getGridStepInBeats() const
 {
     return timelineContext.hasProject() ? timelineGrid.getStepInBeats() : 1.0;
+}
+
+bool TimelineEditor::snaps (juce::ModifierKeys mods) const
+{
+    return timelineContext.hasProject() && timelineGrid.snaps (mods);
 }
 
 BeatPosition TimelineEditor::snap (BeatPosition beat, juce::ModifierKeys mods) const
@@ -1602,7 +1754,7 @@ void TimelineEditor::followPlayhead()
     // in view; a press anywhere else in the editor, a track's mute, a piano key, doesn't), the view stays where it is, the
     // part of a pixel too, rather than stepping to a whole pixel and back as the press comes and goes. The playhead followed
     // is the one shown: the piano roll's, where a clip linked to its notes plays.
-    const auto follows = playheadFollow.wouldFollow (playing) && ! isViewFixed();
+    const auto follows = playheadFollow.wouldFollow (playing);
 
     if (handScrolls.getViewTarget().has_value())
     {
@@ -1624,11 +1776,22 @@ void TimelineEditor::followPlayhead()
             // The view moves under the playhead, which stays put in the middle, the song shifted by the rest of a step
             // (PlayheadFollow::placeContinuously(): the parts are a step wider than their windows for it, addTimelinePart()).
             const auto place = PlayheadFollow::placeContinuously (beat, editorView, width);
-            playheadFollow.setHoldsPlayhead (place.holdsPlayhead);
-            shift = place.shift;
+
+            // Held at an end of what the view stays within (getViewBounds()), the playhead goes on through the view.
+            const auto atAnEnd = keepInBounds (place.start) != place.start;
 
             if (place.start != getView().start)
                 placeView (place.start, false); // at each frame that takes the song a step on
+
+            if (! atAnEnd)
+            {
+                playheadFollow.setHoldsPlayhead (place.holdsPlayhead);
+                shift = place.shift;
+            }
+            else
+            {
+                playheadFollow.setHoldsPlayhead (false); // it glides between pixels, the view still
+            }
         }
         else if (const auto page = PlayheadFollow::turnPage (beat, getView(), width))
         {
@@ -1819,15 +1982,14 @@ void addTimelineCommands (CommandRegistry& registry, std::function<TimelineEdito
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.zoomToFit(); }),
                     .isEnabled = hasEdit });
 
-    registry.add (
-        { .id = "view.zoomToSelection",
-          .name = words::commands::view::zoomToSelection::name,
-          .category = categories::view,
-          .description = words::commands::view::zoomToSelection::description,
-          .synonyms = phazite::splitSynonyms (words::commands::view::zoomToSelection::synonyms),
-          .perform = withEditor ([] (TimelineEditor& editor) { editor.zoomToSelection(); }),
-          .isEnabled = ticked ([] (const TimelineEditor& editor)
-                               { return editor.hasProject() && ! editor.isViewFixed() && editor.getSelectedRange().has_value(); }) });
+    registry.add ({ .id = "view.zoomToSelection",
+                    .name = words::commands::view::zoomToSelection::name,
+                    .category = categories::view,
+                    .description = words::commands::view::zoomToSelection::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::view::zoomToSelection::synonyms),
+                    .perform = withEditor ([] (TimelineEditor& editor) { editor.zoomToSelection(); }),
+                    .isEnabled = ticked ([] (const TimelineEditor& editor)
+                                         { return editor.hasProject() && editor.getSelectedRange().has_value(); }) });
 
     registry.add ({ .id = "view.zoomBack",
                     .name = words::commands::view::zoomBack::name,

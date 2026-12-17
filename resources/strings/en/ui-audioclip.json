@@ -1,7 +1,7 @@
 {
   "audioClipEditor": {
     "title": "Audio clip editor",
-    "description": "The selected audio clip's whole audio. Drag the clip's edges to trim it, the round handles at its top to fade it, the handle in a fade's middle to bend it, and the clip along its audio to play another part of it. Along the top, warp markers pin the audio to beats: double-click to add one, and drag it or a hit to stretch the audio",
+    "description": "The selected audio clip's audio, which Ctrl and the wheel zoom and the wheel scrolls. Drag the clip's edges to trim it, the round handles at its top to fade it, the handle in a fade's middle to bend it, and the audio under the clip to play another part of it. Along the top, warp markers pin the audio to beats: double-click to add one, and drag it or a hit to stretch the audio",
     "toolsTitle": "Audio clip tools",
     "audioTitle": "Audio clip",
     "fileTitle": "Audio file",
@@ -65,7 +65,7 @@
       "fadeOut": "Drag to fade the clip out, and double-click to take the fade away.",
       "bendIn": "Drag up or down to bend the fade in, double-click to straighten it, and right-click to switch between a curve and an S-curve.",
       "bendOut": "Drag up or down to bend the fade out, double-click to straighten it, and right-click to switch between a curve and an S-curve.",
-      "audio": "Drag the clip along its audio to play another part of it: the clip stays where it is in the song. Hold Alt to move it freely. Right-click for the fades' shape.",
+      "audio": "Drag the audio under the clip to play another part of it: the clip stays where it is in the song. Hold Alt to move it freely. Right-click for the fades' shape.",
       "warpMarker": "A warp marker: drag it to move this point of the audio to another beat, the audio either side stretching to fit; double-click it to take it away. Hold Alt to place it off the grid.",
       "hit": "A hit in the audio: drag it to another beat, which makes a warp marker of it, or double-click to pin it where it is with one. Hold Alt to place it off the grid.",
       "warpStrip": "Warp markers: double-click to pin the audio here to its beat with a marker, then drag the marker to stretch the audio to fit. Right-click to quantize the hits to the grid."
@@ -73,6 +73,10 @@
     "trim_note": "What the hint bar says while a clip's edge is dragged: {{span}} is where the clip starts and how long it is (\"5.1.1, 2 bars long\").",
     "trim": {
       "startsAt": "Starts at {{span}}"
+    },
+    "warp_note": "What the hint bar says while a warp marker is dragged: {{place}} is where it is (\"5.2.3\"), {{before}} and {{after}} how many times as long as it plays straight the audio is between it and the marker before it and after it (\"×1.25\"; \"×1.00\" where there is none).",
+    "warp": {
+      "readout": "Warp marker at {{place}}: {{before}} before it, {{after}} after it"
     },
     "states_note": "What the audio says where its waveform would be: with no clip to show, while its audio is prepared, if it couldn't be, and without its file ({{file}} is the file's name).",
     "states": {

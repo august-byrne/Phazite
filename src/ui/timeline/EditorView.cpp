@@ -40,14 +40,25 @@ BeatPosition EditorView::getEarliestStart() const
     return BeatPosition::fromBeats (steps * step / view.pixelsPerBeat);
 }
 
+bool EditorView::setZoomLimits (double least, double most)
+{
+    leastPixelsPerBeat = least;
+    mostPixelsPerBeat = std::max (least, most);
+    const auto before = view.pixelsPerBeat;
+    setPixelsPerBeat (before);
+    return ! juce::exactlyEqual (before, view.pixelsPerBeat);
+}
+
 void EditorView::setPixelsPerBeat (double pixelsPerBeat)
 {
-    view.pixelsPerBeat = juce::jlimit (TimelineView::minPixelsPerBeat, TimelineView::maxPixelsPerBeat, pixelsPerBeat);
+    view.pixelsPerBeat = juce::jlimit (leastPixelsPerBeat, mostPixelsPerBeat, pixelsPerBeat);
 }
 
 void EditorView::reset() noexcept
 {
     view = {};
     origin = {};
+    leastPixelsPerBeat = TimelineView::minPixelsPerBeat;
+    mostPixelsPerBeat = TimelineView::maxPixelsPerBeat;
 }
 } // namespace phazite::ui

@@ -24,6 +24,7 @@ public:
     GridStep getStep() const; // its size at the view's zoom: an adaptive grid's lines at least minGridSpacing apart
     double getStepInBeats() const;
 
+    bool snaps (juce::ModifierKeys) const;                          // Snap on, and Alt not held
     BeatPosition snap (BeatPosition, juce::ModifierKeys) const;     // to the nearest line; Alt, or snapping off, places freely
     BeatPosition snapDown (BeatPosition, juce::ModifierKeys) const; // to the line at or before it
 

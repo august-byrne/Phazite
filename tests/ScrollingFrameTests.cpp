@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The playlist and the piano roll frame by frame while they follow the playhead, painted as the screen shows them, by each
+// The playlist, the piano roll and the audio clip editor frame by frame while they follow the playhead, painted as the screen shows them, by each
 // of JUCE's renderers that Phazite's windows paint with (Direct2D on Windows, the software renderer on Linux): nothing
 // beside the time line changes, what the time line shows moves exactly as far as the song played, and what stays in view
 // stays put on the screen's pixels. Each of these broke as the owner watched the song play (docs/archive/performance-audit.md,
 // section 16).
 #include "UiTestHelpers.h"
+#include "model/arrangement/AudioClipModel.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Selection.h"
@@ -18,6 +20,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
+#include "ui/audioclip/AudioClipEditor.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/ClipComponent.h"
 #include "ui/playlist/Playlist.h"
@@ -75,7 +78,7 @@ struct Difference
 };
 
 Difference compare (const juce::Image& before, const juce::Image& after, juce::Rectangle<int> area, int moved = 0,
-                    juce::Range<int> skipped = {})
+                    juce::Range<int> skipped = {}, juce::Rectangle<int> excluded = {})
 {
     const auto tolerance = moved == 0 ? 2 : 25;
     const auto near = [tolerance] (juce::uint8 x, juce::uint8 y) { return std::abs ((int) x - (int) y) <= tolerance; };
@@ -86,7 +89,7 @@ Difference compare (const juce::Image& before, const juce::Image& after, juce::R
     for (auto y = area.getY(); y < area.getBottom(); ++y)
         for (auto x = area.getX(); x + moved < area.getRight(); ++x)
         {
-            if (skipped.contains (x) || skipped.contains (x + moved))
+            if (skipped.contains (x) || skipped.contains (x + moved) || excluded.contains (x, y) || excluded.contains (x + moved, y))
                 continue;
 
             const auto p = pixelsBefore.getPixelColour (x + moved, y), q = pixelsAfter.getPixelColour (x, y);
@@ -245,9 +248,10 @@ void checkBesideTheTimelineStaysStill (PlayingSong& song, phazite::ui::TimelineE
 // An editor scrolling continuously as the song plays on by whole pixels, each frame at the same part of a pixel past one:
 // what each shows of the time line, in every part of it (the ruler, the lanes and what is on them), is the last one's moved
 // left by as many pixels as the song went, but for the playhead's columns, which stay where they are. Anything placed where
-// it is in view rather than where it is in the song (rounded there, or sampled at the view's pixels) moves otherwise.
+// it is in view rather than where it is in the song (rounded there, or sampled at the view's pixels) moves otherwise. What
+// stays where it is over the time line's foot (the audio clip editor's file name), from its top down, isn't compared.
 void checkTimelineMovesWithTheSong (PlayingSong& song, phazite::ui::TimelineEditor& editor, phazite::test::TestWindow& window,
-                                    juce::Component& timelinePart, const juce::ImageType& renderer)
+                                    juce::Component& timelinePart, const juce::ImageType& renderer, juce::Rectangle<int> staysPut = {})
 {
     followContinuously (editor);
     auto* overview = phazite::test::findComponentWithTitle (editor, "Overview");
@@ -265,8 +269,19 @@ void checkTimelineMovesWithTheSong (PlayingSong& song, phazite::ui::TimelineEdit
             right = std::min (right, editor.getLocalArea (bar, bar->getLocalBounds()).getX());
 
     const auto top = editor.getLocalArea (overview, overview->getLocalBounds()).getBottom();
-    const juce::Rectangle<int> timeline (left, top, right - left, editor.getHeight() - top);
+    auto timeline = juce::Rectangle<int> (left, top, right - left, editor.getHeight() - top);
+
+    if (! staysPut.isEmpty())
+        timeline = timeline.withBottom (staysPut.getY());
+
     REQUIRE (timeline.getWidth() > 400);
+
+    // The ruler's left, where the number of the bar its start has left the view stays (TimelineRuler), and the places' labels
+    // that go under it.
+    auto* ruler = phazite::test::findComponentWithTitle (editor, "Timeline");
+    REQUIRE (ruler != nullptr);
+    const auto rulerShown = editor.getLocalArea (ruler->getParentComponent(), ruler->getParentComponent()->getLocalBounds());
+    const auto keptNumber = rulerShown.withWidth (96);
 
     song.play();
     const auto first = std::floor (40.0 * editor.getView().pixelsPerBeat);
@@ -289,7 +304,7 @@ void checkTimelineMovesWithTheSong (PlayingSong& song, phazite::ui::TimelineEdit
             if (before.has_value())
             {
                 const auto line = editor.getLocalArea (playhead, playhead->getLocalBounds());
-                const auto difference = compare (*before, frame, timeline, step, { line.getX(), line.getRight() });
+                const auto difference = compare (*before, frame, timeline, step, { line.getX(), line.getRight() }, keptNumber);
                 CAPTURE (difference.first.toString().toStdString());
                 CHECK (difference.pixels == 0);
             }
@@ -335,6 +350,51 @@ struct PianoRollOn
     phazite::test::TestWindow window { pianoRoll, 1000, 600 };
     juce::Component* notes = nullptr;
 };
+
+// An audio clip editor on a song, in a window, showing a sound of its own track from beat 24 for 20 seconds, with hits in it and
+// fades at its ends, its waveform's levels all read.
+struct AudioClipOn
+{
+    explicit AudioClipOn (PlayingSong& song)
+        : editor (commands, song.context, &waveforms)
+    {
+        const auto track = phazite::ensureTracks (*song.song, (int) phazite::getTrackIDs (*song.song).size() + 1).back();
+        const auto file = phazite::test::writeHits (temp.folder.getChildFile ("Hits.wav"), 20.0, { 6.5, 7.25, 8.0, 9.5, 10.25 });
+        const auto clips = phazite::importFiles (song.context, { file.getFullPathName() }, track, beats (24.0));
+        REQUIRE (clips.size() == 1);
+        clip = clips[0];
+        phazite::setClipFollowsTempo (song.context, clip, false); // at its own speed: nothing to render
+        phazite::fadeClipTo (song.context, clip, true, beats (26.0));
+        song.song->getHistory().clear();
+        editor.showClip (clip);
+
+        // Its hits found, and its waveform's levels read, its file let go.
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getTransients (song.context, clip).has_value(); }));
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&]
+            {
+                editor.tickNow();
+                window.paintEverything();
+                const auto files = waveforms.countFiles();
+                return files.opens > 0 && files.readersAlive == 0;
+            }));
+
+        audio = &editor.getWaveformComponent();
+        auto* label = phazite::test::findComponentWithTitle (editor, "Audio file");
+        REQUIRE (label != nullptr);
+        fileLabel = editor.getLocalArea (label, label->getLocalBounds());
+    }
+
+    phazite::test::TemporaryFolder temp;
+    phazite::ClipID clip;
+    phazite::CommandRegistry registry;
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
+    phazite::ui::AudioClipEditor editor;
+    phazite::test::TestWindow window { editor, 1000, 400 };
+    juce::Component* audio = nullptr;
+    juce::Rectangle<int> fileLabel; // at the audio's foot, which stays where it is
+};
 } // namespace
 
 TEST_CASE ("Scrolling continuously, the track headers and the corner over them stay still while the song glides under the playhead")
@@ -377,6 +437,15 @@ TEST_CASE ("Scrolling continuously, everything on the piano roll's time line mov
     song.fill();
     PianoRollOn shown (song);
     checkTimelineMovesWithTheSong (song, shown.pianoRoll, shown.window, *shown.notes, renderer);
+}
+
+TEST_CASE ("Scrolling continuously, everything on the audio clip editor's time line moves with the song, as far as it played")
+{
+    const auto& renderer = eachRenderer();
+    PlayingSong song;
+    song.fill();
+    AudioClipOn on (song);
+    checkTimelineMovesWithTheSong (song, on.editor, on.window, *on.audio, renderer, on.fileLabel);
 }
 
 TEST_CASE ("Scrolling continuously, the piano roll's controller lane moves with the song, as far as it played")

@@ -201,7 +201,9 @@ clips later. **Go to End** (**End**) goes to that same place.
 - **Loop Selection** (**Ctrl+L**) loops the selected range of time, or the whole song when none is selected.
 - **Loop Section** loops the selected sections. **Loop the Song** goes back to looping the whole song.
 
-The top strip of the ruler is for the loop; below it, the ruler moves the playhead.
+The top strip of the ruler is for the loop; below it, the ruler moves the playhead. It numbers the bars; zoomed in, it
+labels the beats too ("5.2": bar 5, beat 2), and further in the sixteenths ("5.2.3"). Scrolled into the middle of a bar,
+the bar's number stays at the ruler's left. The rulers of the piano roll and the audio clip editor do the same.
 
 | In the ruler | Does |
 |---|---|

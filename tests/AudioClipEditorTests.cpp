@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The audio clip editor (src/ui/audioclip/AudioClipEditor.h), driven with the mouse as the user would: it shows the
-// selected audio clip's whole audio, and stays on it; its edges trim the clip, its handles fade it and a drag moves the
-// clip along its audio; its fields and switches change the clip's gain, pitch, direction and tempo; and every change is
-// one undo step (the roadmap's step 2.6: a vocal clip trimmed, faded, turned up, pitched and stretched to the tempo). And
-// the clip editor's tab, which shows the piano roll or the audio clip editor as the selection asks, named for what it
-// shows.
+// The audio clip editor (src/ui/audioclip/AudioClipEditor.h), driven with the mouse as the user would: it opens the
+// selected audio clip on its whole audio, and zooms and scrolls in it; its edges trim the clip, its handles fade it and a
+// drag slips the audio under the clip; its fields and switches change the clip's gain, pitch, direction and tempo; with
+// Snap on, a drag goes onto the clip's edges, its warp markers and the hits in its audio; and every change is one undo step
+// (the roadmap's step 2.6: a vocal clip trimmed, faded, turned up, pitched and stretched to the tempo; and S5.12: a hit in a
+// four-minute file placed to the millisecond). And the clip editor's tab, which shows the piano roll or the audio clip
+// editor as the selection asks, named for what it shows.
+#include "EditorScreens.h"
 #include "UiTestHelpers.h"
+#include "devices/core/Clock.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Clips.h"
@@ -13,17 +16,24 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
+#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/Playback.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/shell/Panels.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
+
+#include <algorithm>
+#include <vector>
 
 namespace
 {
 using phazite::BeatPosition;
+using phazite::test::beatAt;
 
 // An audio clip editor in a window, in a project at 120 BPM with a MIDI clip on track A from beat 4 to 8, and a "vocal"
 // on track B from beat 4 to 12: a sine 4 seconds long.
@@ -264,8 +274,8 @@ TEST_CASE ("In the audio clip editor, the clip's edges trim it and its handles f
     CHECK (screen.get().clip.fadeOut == doctest::Approx (1.0 / 6.0).epsilon (0.01));
     CHECK (screen.describeUndo() == juce::String ("Undo Fade Out"));
 
-    // The clip, dragged a beat later along its audio: it plays from a beat later in it, and stays where it is in the song,
-    // so its audio starts a beat earlier there. The audio stays where it was on the screen.
+    // The audio under the clip, dragged a beat later, as the playlist's Slip tool drags it: the clip stays where it is in the
+    // song and plays from a beat earlier in its audio, which starts a beat later there, under the pointer.
     mouse.pause();
     const auto audioStartX = screen.xOf (screen.get().content.getStart().inBeats());
     const auto pressX = screen.xOf (8.0), beatWidth = screen.xOf (9.0) - pressX;
@@ -273,9 +283,10 @@ TEST_CASE ("In the audio clip editor, the clip's edges trim it and its handles f
     mouse.dragTo ({ pressX + beatWidth / 2, middleY });
     mouse.dragTo ({ pressX + beatWidth, middleY });
     mouse.release();
-    CHECK (screen.get().content.getStart().inBeats() == doctest::Approx (3.0));
+    CHECK (screen.get().content.getStart().inBeats() == doctest::Approx (5.0));
     CHECK (screen.get().clip.range.getStart().inBeats() == doctest::Approx (5.0));
     CHECK (screen.describeUndo() == juce::String ("Undo Slip Clip"));
+    // Zoomed out as far as it goes, the view shows the whole audio as it is now: where it was on the screen.
     CHECK (std::abs (screen.xOf (screen.get().content.getStart().inBeats()) - audioStartX) <= 1);
 }
 
@@ -341,13 +352,11 @@ TEST_CASE ("In the audio clip editor, the handle in a fade's middle bends it up 
     CHECK (screen.get().clip.fadeInCurve == phazite::FadeCurve { phazite::FadeShape::sCurve, -1.0f });
 }
 
-TEST_CASE ("The audio clip editor shows the clip's whole audio and stays on it: no scrolling or zooming, wherever the clip goes")
+TEST_CASE ("The audio clip editor opens a clip on its whole audio, and keeps the view where it was put across an edit, an Undo "
+           "and a resize; another clip opens on its whole audio again")
 {
-    // The owner (2026-10-30): it scrolled like a playlist, so the clip could be lost in it, and selecting the clip again
-    // didn't bring it back.
-    EditorScreen screen;
-    screen.editor.showClip (screen.vocal);
-    phazite::test::dispatchPendingMessages();
+    phazite::test::AudioClipScreen screen;
+    auto& editor = screen.editor;
     auto& waveform = screen.waveform();
 
     // The audio, from beat 4 to 12, fills the width, but for a narrow margin either side for the edges' grips.
@@ -360,25 +369,157 @@ TEST_CASE ("The audio clip editor shows the clip's whole audio and stays on it: 
 
     CHECK (fills());
 
-    // The wheel, with or without Ctrl, and the zoom and centre commands, leave it.
-    phazite::test::Mouse mouse (waveform);
-    const auto start = screen.editor.getView().start;
-    mouse.wheel (waveform.getLocalBounds().getCentre(), -0.5f);
-    mouse.wheel (waveform.getLocalBounds().getCentre(), 0.5f, juce::ModifierKeys::commandModifier);
-    screen.editor.zoom (2.0);
-    screen.editor.centreOnPlayhead();
-    CHECK (screen.editor.getView().start == start);
-    CHECK (fills());
-
-    // Moved later in the song, it still fills the width.
-    phazite::moveClip (screen.context, screen.vocal, BeatPosition::fromBeats (40.0), screen.b);
+    // Zoomed in on beat 6, with the zoom command; then the clip's gain changed, undone, and the editor made wider: the view
+    // stays where it was put, by beats, at its zoom.
+    editor.zoomTo ({ beatAt (6.0), beatAt (7.0) });
+    const auto start = editor.getView().start;
+    const auto zoom = editor.getView().pixelsPerBeat;
+    const auto kept = [&] { return editor.getView().start == start && juce::exactlyEqual (editor.getView().pixelsPerBeat, zoom); };
+    phazite::setClipGain (screen.context, screen.clip, -6.0f);
     phazite::test::dispatchPendingMessages();
-    CHECK (screen.get().content.getStart().inBeats() == doctest::Approx (40.0));
+    CHECK (kept());
+    phazite::undo (screen.getSong());
+    phazite::test::dispatchPendingMessages();
+    CHECK (kept());
+    screen.window.setSize (1200, 400);
+    CHECK (kept());
+
+    // Trimmed, so that the audio after the clip shrinks: the view stays within it.
+    phazite::trimClipEnd (screen.context, screen.clip, beatAt (10.0));
+    phazite::test::dispatchPendingMessages();
+    CHECK (kept());
+
+    // Another clip opens on its whole audio, and the first again too.
+    const auto file = phazite::test::writeSound (screen.temp.folder.getChildFile ("Other.wav"), 2.0);
+    const auto other = phazite::importFiles (screen.context, { file.getFullPathName() }, screen.tracks[1], beatAt (20.0));
+    REQUIRE (other.size() == 1);
+    editor.showClip (other[0]);
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.xOf (20.0) > 0);
+    CHECK (screen.xOf (24.0) < waveform.getWidth());
+    CHECK (screen.xOf (24.0) > waveform.getWidth() * 9 / 10);
+    editor.showClip (screen.clip);
+    phazite::test::dispatchPendingMessages();
     CHECK (fills());
 
-    // A narrower editor too.
-    screen.window.setSize (600, 400);
+    // Moved far later in the song, where the view would show none of it: all of it again.
+    editor.zoomTo ({ beatAt (6.0), beatAt (7.0) });
+    phazite::moveClip (screen.context, screen.clip, beatAt (80.0), screen.tracks[1]);
+    phazite::test::dispatchPendingMessages();
     CHECK (fills());
+
+    // Zoom to Fit, after a zoom in: all of it.
+    editor.zoomTo ({ beatAt (82.0), beatAt (83.0) });
+    REQUIRE_FALSE (fills());
+    screen.registry.invoke ("view.zoomToFit");
+    CHECK (fills());
+}
+
+TEST_CASE ("Ctrl and the wheel zoom the audio clip editor about the pointer, in until a sample is four pixels wide and out to all "
+           "of its audio")
+{
+    phazite::test::AudioClipScreen screen;
+    auto& editor = screen.editor;
+    phazite::test::Mouse mouse (screen.waveform());
+    const auto fitted = editor.getView().pixelsPerBeat;
+
+    // Out: no further than all of the audio, as it opened.
+    mouse.wheel (screen.onAudio (8.0), -0.5f, juce::ModifierKeys::commandModifier);
+    CHECK (editor.getView().pixelsPerBeat == doctest::Approx (fitted));
+
+    // In about the pointer: the beat under it stays under it.
+    const auto pointer = screen.onAudio (7.3);
+    const auto under = screen.beatOf (pointer.x);
+
+    for (int notch = 0; notch < 6; ++notch)
+        mouse.wheel (pointer, 0.5f, juce::ModifierKeys::commandModifier);
+
+    CHECK (editor.getView().pixelsPerBeat > fitted * 2.0);
+    CHECK (std::abs (screen.xOf (under) - pointer.x) <= 1);
+
+    // In as far as it goes: a sample of the audio (44.1 kHz, two beats a second) four pixels wide, past the piano roll's
+    // deepest zoom; and no further.
+    const auto deepest = 4.0 * 44100.0 / 2.0;
+    CHECK (phazite::getMostSamplesPerBeat (screen.context, screen.clip) == doctest::Approx (44100.0 / 2.0));
+
+    for (int notch = 0; notch < 80; ++notch)
+        mouse.wheel (pointer, 0.5f, juce::ModifierKeys::commandModifier);
+
+    CHECK (editor.getView().pixelsPerBeat == doctest::Approx (deepest));
+    CHECK (editor.getView().pixelsPerBeat > phazite::ui::TimelineView::maxPixelsPerBeat);
+    CHECK (std::abs (screen.xOf (under) - pointer.x) <= 1);
+
+    // The zoom commands act on it too.
+    screen.registry.invoke ("view.zoomOut");
+    CHECK (editor.getView().pixelsPerBeat < deepest);
+    screen.registry.invoke ("view.zoomToFit");
+    CHECK (editor.getView().pixelsPerBeat == doctest::Approx (fitted));
+}
+
+TEST_CASE ("The wheel scrolls the audio clip editor along time within its audio, and the overview's part in view drags it")
+{
+    phazite::test::AudioClipScreen screen;
+    auto& editor = screen.editor;
+    editor.zoomTo ({ beatAt (6.0), beatAt (8.0) });
+    phazite::test::Mouse mouse (screen.waveform());
+
+    // The wheel up or down moves it along time, as the wheel sideways does: it has no rows.
+    const juce::Point<int> pointer (screen.waveform().getWidth() / 2, screen.waveform().getHeight() / 2);
+    auto start = editor.getView().start;
+    mouse.wheel (pointer, -0.5f);
+    CHECK (editor.getView().start > start);
+    start = editor.getView().start;
+    mouse.scroll (pointer, 0.5f, 0.0f);
+    CHECK (editor.getView().start < start);
+
+    // As far as the audio's end, and no further, however far it is turned.
+    for (int notch = 0; notch < 200; ++notch)
+        mouse.wheel (pointer, -0.5f);
+
+    const auto end = screen.get().content.getEnd();
+    CHECK (editor.getView().xToBeat (screen.waveform().getWidth()) >= end);
+    CHECK (editor.getView().xToBeat (screen.waveform().getWidth()) < end + phazite::BeatDuration::fromBeats (0.5));
+
+    // The overview spans all of the audio: its part in view, dragged to its left end, shows the audio's start.
+    auto* overview = phazite::test::findComponentWithTitle (editor, "Overview");
+    REQUIRE (overview != nullptr);
+    phazite::test::Mouse overviewMouse (*overview);
+    const auto bounds = editor.getViewBounds();
+    REQUIRE (bounds.has_value());
+    CHECK (bounds->getStart() < screen.get().content.getStart());
+    const auto middle = editor.getView().xToBeat (screen.waveform().getWidth() / 2.0);
+    const auto thumbX = juce::roundToInt ((middle - bounds->getStart()).inBeats() / bounds->getLength().inBeats() * overview->getWidth());
+    overviewMouse.press ({ thumbX, overview->getHeight() / 2 });
+    overviewMouse.dragTo ({ thumbX - overview->getWidth() / 2, overview->getHeight() / 2 });
+    overviewMouse.dragTo ({ thumbX - overview->getWidth(), overview->getHeight() / 2 });
+    overviewMouse.release();
+    CHECK (editor.getView().start <= screen.get().content.getStart());
+    CHECK (screen.xOf (screen.get().content.getStart().inBeats()) >= 0);
+}
+
+TEST_CASE ("The audio clip editor follows the playhead while Follow is on, within its audio")
+{
+    phazite::test::AudioClipScreen screen;
+    auto& editor = screen.editor;
+    editor.zoomTo ({ beatAt (4.0), beatAt (6.0) });
+    editor.setFollowingPlayback (true);
+    phazite::playOrStop (screen.getSong());
+    auto* session = phazite::findPlayingSession (screen.getSong());
+    REQUIRE (session != nullptr);
+
+    // Played on to beat 9, past the view's end: the next frame turns the page there.
+    session->locate (beatAt (9.0));
+    editor.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0);
+    CHECK (editor.getView().start <= beatAt (9.0));
+    CHECK (editor.getView().xToBeat (screen.waveform().getWidth()) > beatAt (9.0));
+
+    // Off, it stays.
+    editor.setFollowingPlayback (false);
+    const auto start = editor.getView().start;
+    session->locate (beatAt (11.5));
+    editor.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0 + 0.1);
+    CHECK (editor.getView().start == start);
+    phazite::playOrStop (screen.getSong());
 }
 
 TEST_CASE ("In the audio clip editor, a vocal is turned up, pitched, reversed and stretched to the tempo, each change one undo step")
@@ -502,7 +643,7 @@ TEST_CASE ("The audio clip editor's settings are in its tool row; one that doesn
     EditorScreen screen;
     screen.editor.showClip (screen.vocal);
     phazite::test::dispatchPendingMessages();
-    CHECK (screen.waveform().getWidth() == screen.editor.getWidth());
+    CHECK (screen.waveform().getParentComponent()->getWidth() == screen.editor.getWidth()); // the audio's window
     auto& row = screen.editor.getToolRow();
 
     // Each in the row, left to right, where the row is wide enough for them all: no More button.
@@ -632,4 +773,366 @@ TEST_CASE ("A field dragged in the audio clip editor reads the clip once for eac
     phazite::setClipGain (screen.context, screen.vocal, 1.0f);
     phazite::test::dispatchPendingMessages();
     CHECK (screen.editor.countReads() == before + 1);
+}
+
+namespace
+{
+// A sound 4 seconds long with hits off the grid's beats: at 120 BPM from beat 4, at beats 5.2, 6.6, 8.3 and 10.1.
+juce::File writeOffBeatHits (const juce::File& folder)
+{
+    return phazite::test::writeHits (folder.getChildFile ("Hits.wav"), 4.0, { 0.6, 1.3, 2.15, 3.05 });
+}
+
+// The hit nearest a beat.
+phazite::WarpMarker nearestHit (const std::vector<phazite::WarpMarker>& hits, double beat)
+{
+    REQUIRE_FALSE (hits.empty());
+    return *std::min_element (hits.begin(), hits.end(), [beat] (const auto& a, const auto& b)
+                              { return std::abs (a.beat.inBeats() - beat) < std::abs (b.beat.inBeats() - beat); });
+}
+} // namespace
+
+TEST_CASE ("In the audio clip editor, with Snap on, a drag goes onto a hit, a warp marker or the clip's edge near the pointer "
+           "before the grid, a line showing where; Alt frees it")
+{
+    phazite::test::AudioClipScreen screen (writeOffBeatHits);
+    const auto hits = screen.getHits();
+    const auto hit = nearestHit (hits, 8.3);
+    REQUIRE (std::abs (hit.beat.inBeats() - 8.3) < 0.05);
+    phazite::test::Mouse mouse (screen.waveform());
+    using Handle = phazite::ui::AudioClipEditor::Handle;
+    const auto middleY = screen.waveform().getHeight() / 2;
+    const auto clipRange = [&screen] { return screen.get().clip.range; };
+
+    // The clip's end, trimmed to three pixels short of the hit: onto it, the line there while the mouse is down.
+    mouse.press (screen.editor.getHandleBounds (Handle::trimEnd).getCentre());
+    mouse.dragTo ({ screen.xOf (10.0), middleY });
+    mouse.dragTo ({ screen.xOf (hit.beat.inBeats()) - 3, middleY });
+    REQUIRE (screen.editor.getSnappedBeat().has_value());
+    CHECK (screen.editor.getSnappedBeat()->inBeats() == doctest::Approx (hit.beat.inBeats()));
+    mouse.release();
+    CHECK (clipRange().getEnd().inBeats() == doctest::Approx (hit.beat.inBeats()));
+    CHECK_FALSE (screen.editor.getSnappedBeat().has_value());
+    phazite::undo (screen.getSong());
+    phazite::test::dispatchPendingMessages();
+
+    // Far from any, onto the grid's beat.
+    mouse.pause();
+    mouse.press (screen.editor.getHandleBounds (Handle::trimEnd).getCentre());
+    mouse.dragTo ({ screen.xOf (10.0), middleY });
+    mouse.dragTo ({ screen.xOf (9.6), middleY });
+    CHECK_FALSE (screen.editor.getSnappedBeat().has_value());
+    mouse.release();
+    CHECK (clipRange().getEnd().inBeats() == doctest::Approx (10.0));
+    phazite::undo (screen.getSong());
+    phazite::test::dispatchPendingMessages();
+
+    // With Alt, where the pointer is, near the hit or not.
+    mouse.pause();
+    const auto x = screen.xOf (hit.beat.inBeats()) - 3;
+    mouse.press (screen.editor.getHandleBounds (Handle::trimEnd).getCentre(), juce::ModifierKeys::altModifier);
+    mouse.dragTo ({ screen.xOf (10.0), middleY });
+    mouse.dragTo ({ x, middleY });
+    CHECK_FALSE (screen.editor.getSnappedBeat().has_value());
+    mouse.release();
+    CHECK (clipRange().getEnd().inBeats() == doctest::Approx (screen.beatOf (x)).epsilon (1.0e-6));
+    phazite::undo (screen.getSong());
+    phazite::test::dispatchPendingMessages();
+
+    // A fade, which goes onto no grid, onto the hit at 6.6.
+    const auto early = nearestHit (hits, 6.6);
+    mouse.pause();
+    const auto fadeIn = screen.editor.getHandleBounds (Handle::fadeIn).getCentre();
+    mouse.press (fadeIn);
+    mouse.dragTo ({ screen.xOf (6.0), fadeIn.y });
+    mouse.dragTo ({ screen.xOf (early.beat.inBeats()) + 4, fadeIn.y });
+    mouse.release();
+    const auto fadeEnd = clipRange().getStart().inBeats() + screen.get().clip.fadeIn * clipRange().getLength().inBeats();
+    CHECK (fadeEnd == doctest::Approx (early.beat.inBeats()).epsilon (1.0e-6));
+    CHECK (screen.describeUndo() == "Undo Fade In");
+
+    // A hit dragged, as the marker it becomes, onto the clip's end.
+    const auto last = nearestHit (hits, 10.1);
+    const auto end = clipRange().getEnd().inBeats(); // which the audio's stretch moves as the hit is dragged
+    mouse.pause();
+    mouse.press (screen.onStrip (last.beat.inBeats()));
+    mouse.dragTo (screen.onStrip (last.beat.inBeats() + 0.5));
+    mouse.dragTo ({ screen.xOf (end) - 2, screen.onStrip (0.0).y });
+    mouse.release();
+    const auto markers = phazite::getWarpMarkers (screen.context, screen.clip);
+    const auto moved =
+        std::find_if (markers.begin(), markers.end(), [&] (const auto& m) { return std::abs (m.time - last.time) < 1.0e-6; });
+    REQUIRE (moved != markers.end());
+    CHECK (moved->beat.inBeats() == doctest::Approx (12.0));
+    CHECK (screen.describeUndo() == "Undo Move Warp Marker");
+}
+
+TEST_CASE ("In the audio clip editor, the audio dragged under the clip slips with the pointer, a hit onto the clip's start near it")
+{
+    phazite::test::AudioClipScreen screen (writeOffBeatHits);
+    const auto hits = screen.getHits();
+    const auto hit = nearestHit (hits, 5.2);
+    phazite::test::Mouse mouse (screen.waveform());
+    const auto middleY = screen.waveform().getHeight() / 2;
+    const auto contentStart = [&screen] { return screen.get().content.getStart().inBeats(); };
+
+    // The clip trimmed to beats 5 to 11, which leaves its audio room to slip; then the audio dragged a beat to the right: it
+    // goes a beat later under the clip, which stays where it is in the song.
+    phazite::trimClipStart (screen.context, screen.clip, beatAt (5.0));
+    phazite::trimClipEnd (screen.context, screen.clip, beatAt (11.0));
+    screen.getSong().getHistory().clear();
+    phazite::test::dispatchPendingMessages();
+    mouse.press ({ screen.xOf (8.0), middleY });
+    mouse.dragTo ({ screen.xOf (8.5), middleY });
+    mouse.dragTo ({ screen.xOf (9.0), middleY });
+    mouse.release();
+    CHECK (contentStart() == doctest::Approx (5.0));
+    CHECK (screen.get().clip.range.getStart().inBeats() == doctest::Approx (5.0));
+    CHECK (screen.describeUndo() == "Undo Slip Clip");
+    phazite::undo (screen.getSong());
+    phazite::test::dispatchPendingMessages();
+
+    // Left until the hit at 5.2 comes a few pixels short of the clip's start at 5: it goes onto it, the line there.
+    mouse.pause();
+    const auto distance = hit.beat.inBeats() - 5.0;
+    mouse.press ({ screen.xOf (8.0), middleY });
+    mouse.dragTo ({ screen.xOf (7.9), middleY });
+    mouse.dragTo ({ screen.xOf (8.0 - distance) + 3, middleY });
+    REQUIRE (screen.editor.getSnappedBeat().has_value());
+    CHECK (screen.editor.getSnappedBeat()->inBeats() == doctest::Approx (5.0));
+    mouse.release();
+    CHECK (contentStart() == doctest::Approx (4.0 - distance).epsilon (1.0e-4));
+}
+
+TEST_CASE ("In the audio clip editor, a warp marker dragged past the view's edge scrolls the view, the marker under the pointer")
+{
+    phazite::test::AudioClipScreen screen;
+    auto& editor = screen.editor;
+    REQUIRE (phazite::addWarpMarker (screen.context, screen.clip, 1.0)); // at beat 6
+    screen.getSong().getHistory().clear();
+    editor.zoomTo ({ beatAt (5.0), beatAt (7.0) });
+    phazite::test::dispatchPendingMessages();
+    phazite::test::Mouse mouse (screen.waveform());
+    const auto edge = juce::Point<int> (screen.waveform().getWidth() + 20, screen.onStrip (0.0).y);
+    const auto before = editor.getView().start;
+
+    mouse.press (screen.onStrip (6.0));
+    mouse.dragTo (screen.onStrip (6.2));
+    mouse.dragTo (edge);
+
+    for (int report = 0; report < 60; ++report)
+        mouse.dragTo (edge.translated (0, report % 2));
+
+    CHECK (editor.getView().start > before);
+    const auto markers = phazite::getWarpMarkers (screen.context, screen.clip);
+    const auto moved = std::find_if (markers.begin(), markers.end(), [] (const auto& m) { return std::abs (m.time - 1.0) < 1.0e-6; });
+    REQUIRE (moved != markers.end());
+    CHECK (std::abs (moved->beat.inBeats() - screen.beatOf (edge.x)) <= 0.5); // on the grid's beat nearest the pointer
+    CHECK (moved->beat.inBeats() > 7.0);
+    mouse.release();
+    CHECK (screen.describeUndo() == "Undo Move Warp Marker");
+}
+
+TEST_CASE ("In a four-minute file in the audio clip editor, zoomed in, a hit dragged with snapping off lands within a millisecond "
+           "of where the mouse puts it, as one undo step")
+{
+    // The roadmap's S5.12: a hit every three quarters of a second; the one at two minutes, from beat 244 at 120 BPM.
+    phazite::test::AudioClipScreen screen (
+        [] (const juce::File& folder)
+        {
+            std::vector<double> times;
+
+            for (auto time = 0.75; time < 240.0; time += 0.75)
+                times.push_back (time);
+
+            return phazite::test::writeHits (folder.getChildFile ("Song.wav"), 240.0, times);
+        });
+    const auto hit = nearestHit (screen.getHits(), 244.0);
+    REQUIRE (std::abs (hit.time - 120.0) < 0.01);
+    auto& editor = screen.editor;
+    auto grid = editor.getGrid();
+    grid.snap = false;
+    editor.setGrid (grid);
+    phazite::test::Mouse mouse (screen.waveform());
+
+    // Zoomed in on it with Ctrl and the wheel, the pointer on it, until a millisecond is many pixels wide.
+    for (int notch = 0; notch < 200 && editor.getView().pixelsPerBeat < 20000.0; ++notch)
+        mouse.wheel ({ screen.xOf (hit.beat.inBeats()), screen.waveform().getHeight() / 2 }, 0.5f, juce::ModifierKeys::commandModifier);
+
+    REQUIRE (editor.getView().pixelsPerBeat >= 20000.0);
+    const auto from = screen.onStrip (hit.beat.inBeats());
+    REQUIRE (from.x > 0);
+    REQUIRE (from.x < screen.waveform().getWidth());
+
+    // Dragged 37 pixels later.
+    const auto to = from.translated (37, 0);
+    const auto aimed = screen.beatOf (to.x);
+    mouse.press (from);
+    mouse.dragTo (from.translated (12, 0));
+    mouse.dragTo (to);
+    mouse.release();
+
+    const auto markers = phazite::getWarpMarkers (screen.context, screen.clip);
+    const auto moved = std::find_if (markers.begin(), markers.end(), [&] (const auto& m) { return std::abs (m.time - hit.time) < 1.0e-6; });
+    REQUIRE (moved != markers.end());
+    const auto secondsOff = std::abs (moved->beat.inBeats() - aimed) * 0.5; // two beats a second
+    CAPTURE (secondsOff);
+    CHECK (secondsOff < 0.001);
+    CHECK (screen.describeUndo() == "Undo Move Warp Marker");
+    phazite::undo (screen.getSong());
+    CHECK (phazite::getWarpMarkers (screen.context, screen.clip).empty());
+}
+
+TEST_CASE ("In the audio clip editor, a warp marker is a target the clip's edges snap to, and a hit dragged as a marker never "
+           "snaps to where a hit its drag stretches was")
+{
+    phazite::test::AudioClipScreen screen (writeOffBeatHits);
+    const auto hits = screen.getHits();
+
+    // Markers at 0.3 and 3.2 seconds into the audio: beats 4.6 and 10.4, the hits at 5.2, 6.6, 8.3 and 10.1 between them.
+    REQUIRE (phazite::addWarpMarker (screen.context, screen.clip, 0.3));
+    REQUIRE (phazite::addWarpMarker (screen.context, screen.clip, 3.2));
+    screen.getSong().getHistory().clear();
+    screen.editor.showClip (screen.clip);
+    phazite::test::dispatchPendingMessages();
+    phazite::test::Mouse mouse (screen.waveform());
+    using Handle = phazite::ui::AudioClipEditor::Handle;
+    const auto middleY = screen.waveform().getHeight() / 2;
+
+    // The clip's end trimmed to a few pixels past the marker at 10.4: onto it.
+    mouse.press (screen.editor.getHandleBounds (Handle::trimEnd).getCentre());
+    mouse.dragTo ({ screen.xOf (11.0), middleY });
+    mouse.dragTo ({ screen.xOf (10.4) + 3, middleY });
+    REQUIRE (screen.editor.getSnappedBeat().has_value());
+    mouse.release();
+    CHECK (screen.get().clip.range.getEnd().inBeats() == doctest::Approx (10.4).epsilon (1.0e-4));
+    phazite::undo (screen.getSong());
+    phazite::test::dispatchPendingMessages();
+
+    // The hit at 8.3, between the markers, dragged to a few pixels short of where the hit at 6.6 was, which the drag stretches
+    // along with it: no target, so onto the grid's nearest beat.
+    const auto dragged = nearestHit (hits, 8.3);
+    const auto passed = nearestHit (hits, 6.6);
+    mouse.pause();
+    mouse.press (screen.onStrip (dragged.beat.inBeats()));
+    mouse.dragTo (screen.onStrip (dragged.beat.inBeats() - 0.5));
+    mouse.dragTo ({ screen.xOf (passed.beat.inBeats()) + 3, screen.onStrip (0.0).y });
+    CHECK_FALSE (screen.editor.getSnappedBeat().has_value());
+    mouse.release();
+    const auto markers = phazite::getWarpMarkers (screen.context, screen.clip);
+    const auto moved =
+        std::find_if (markers.begin(), markers.end(), [&] (const auto& m) { return std::abs (m.time - dragged.time) < 1.0e-6; });
+    REQUIRE (moved != markers.end());
+    CHECK (moved->beat.inBeats() == doctest::Approx (7.0));
+}
+
+TEST_CASE ("A warp marker dragged in the audio clip editor says where it is and how the audio either side of it is stretched")
+{
+    // As a trim says where the clip's edge is (the hint bar's readout).
+    phazite::test::AudioClipScreen screen;
+    REQUIRE (phazite::addWarpMarker (screen.context, screen.clip, 1.0)); // at beat 6
+    screen.getSong().getHistory().clear();
+    screen.editor.showClip (screen.clip);
+    phazite::test::dispatchPendingMessages();
+    phazite::test::Mouse mouse (screen.waveform());
+
+    // Dragged from beat 6 to 7: the second of audio before it, two beats long played straight, takes three; after it, none
+    // other: straight.
+    CHECK (screen.editor.getDragReadout().isEmpty());
+    mouse.press (screen.onStrip (6.0));
+    mouse.dragTo (screen.onStrip (6.5));
+    mouse.dragTo (screen.onStrip (7.0));
+    CHECK (screen.editor.getDragReadout()
+           == juce::String (juce::CharPointer_UTF8 ("Warp marker at 2.4.1: \xc3\x97"
+                                                    "1.50 before it, \xc3\x97"
+                                                    "1.00 after it")));
+    mouse.release();
+    CHECK (screen.editor.getDragReadout().isEmpty());
+}
+
+TEST_CASE ("At the audio clip editor's deepest zoom, the clip's part of its audio begins in the column of the clip's start, "
+           "however far before the view its trimmed audio starts")
+{
+    // A clip two minutes into a long sound: the audio its start trims off begins more than twenty million pixels left of the
+    // view, a place a float holds only to a few pixels.
+    phazite::test::AudioClipScreen screen ([] (const juce::File& folder)
+                                           { return phazite::test::writeSound (folder.getChildFile ("Long.wav"), 130.0, 55.125, 0.9f); });
+    auto& editor = screen.editor;
+    phazite::trimClipStart (screen.context, screen.clip, beatAt (244.0));
+    screen.getSong().getHistory().clear();
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            screen.window.paintEverything();
+            const auto files = screen.waveforms.countFiles();
+            return files.opens > 0 && files.readersAlive == 0;
+        }));
+
+    // Whether a pixel is the clip's (the track's colour, more blue than red) or the trimmed audio's (grey).
+    const auto isClips = [] (juce::Colour colour) { return colour.getBlue() > colour.getRed() + 40; };
+    const auto& theme = phazite::ui::getPalette (static_cast<const juce::Component&> (screen.waveform()));
+    const auto background = theme.background;
+
+    // Zoomed in as far as it goes on the clip's start, its samples read (the levels' steps drawn until then).
+    editor.zoomTo ({ beatAt (244.0) - phazite::BeatDuration::fromBeats (0.003), beatAt (244.003) });
+    REQUIRE (editor.getView().pixelsPerBeat > 50000.0);
+    const auto reads = screen.waveforms.countFiles().sampleReads;
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            editor.createComponentSnapshot (editor.getLocalBounds(), true);
+            const auto files = screen.waveforms.countFiles();
+            return files.sampleReads > reads && files.sampleReadersAlive == 0;
+        }));
+    phazite::test::dispatchPendingMessages();
+    const auto start = editor.getView().start;
+
+    // At each of a few pixels' starts of the view, the boundary between the two in the column of the clip's start.
+    for (const auto offset : { 0, 1, 2, 3 })
+    {
+        CAPTURE (offset);
+        editor.setViewStart (start - phazite::BeatDuration::fromBeats (offset / editor.getView().pixelsPerBeat));
+        const auto image = editor.createComponentSnapshot (editor.getLocalBounds(), true);
+        const auto boundary = editor.getView().beatToColumn (beatAt (244.0));
+        const auto audioTop = editor.getLocalPoint (&screen.waveform(), juce::Point<int>()).y;
+        const auto drawn = [&] (int x) -> std::optional<juce::Colour>
+        {
+            // The waveform's line in a column: its pixel furthest from the background, under the fade's handle at the top.
+            std::optional<juce::Colour> found;
+            auto most = 25;
+
+            for (int y = audioTop + 17; y < audioTop + screen.waveform().getHeight() - 30; ++y)
+            {
+                const auto c = image.getPixelAt (x, y);
+                const auto away = std::abs (c.getRed() - background.getRed()) + std::abs (c.getGreen() - background.getGreen())
+                                  + std::abs (c.getBlue() - background.getBlue());
+
+                if (away > most)
+                {
+                    most = away;
+                    found = c;
+                }
+            }
+
+            return found;
+        };
+
+        // Either side of the edge's line and its grip (eight pixels wide, in the middle of the edge).
+        auto checked = 0;
+
+        for (const auto x :
+             { boundary - 12, boundary - 10, boundary - 8, boundary - 6, boundary + 6, boundary + 8, boundary + 10, boundary + 12 })
+        {
+            CAPTURE (x - boundary);
+
+            if (const auto colour = drawn (x))
+            {
+                CHECK (isClips (*colour) == (x >= boundary));
+                ++checked;
+            }
+        }
+
+        CHECK (checked >= 6);
+    }
 }

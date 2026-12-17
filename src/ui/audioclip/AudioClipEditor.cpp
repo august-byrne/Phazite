@@ -12,7 +12,10 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <iterator>
+#include <limits>
 #include <utility>
+#include <vector>
 
 #include <PhaziteText/ui-audioclip.h>
 #include <PhaziteText/ui-playlist.h>
@@ -33,6 +36,11 @@ namespace
     constexpr int gainPriority = 70, pitchPriority = 68, normalizePriority = 60, followPriority = 58, reversePriority = 55,
                   tempoPriority = 50, finePriority = 40;
     constexpr double viewMargin = 0.02; // how much of the audio's length shows on either side of it, for its edges' grips
+
+    // How far past the view's edges what the audio is drawn with may be placed: far enough for the largest handle to show
+    // whole at an edge, and near enough that a float keeps every whole pixel (an edge of a four-minute file zoomed in to its
+    // samples is tens of millions of pixels away).
+    constexpr double drawReach = 64.0;
 
     // How the fields show their values.
     constexpr devices::ParameterInfo gainInfo { .id = "gain",
@@ -70,7 +78,8 @@ namespace
 } // namespace
 
 //==============================================================================
-// The clip's whole audio, with its handles. The hint bar shows what a drag does where the pointer is.
+// The clip's audio, with its handles, as one of the editor's parts that draw the time line (TimelineEditor::addTimelinePart()):
+// its x 0 is the view's start. The hint bar shows what a drag does where the pointer is.
 struct AudioClipEditor::Waveform : public juce::Component
 {
     explicit Waveform (AudioClipEditor& e)
@@ -107,12 +116,22 @@ struct AudioClipEditor::Waveform : public juce::Component
     std::optional<std::vector<WarpMarker>> hits;
     double hoveredTime = 0.0, draggedTime = 0.0;
 
+    // Snapping: where what the drag places may go besides the grid, as it was as the drag began (the clip's start and end, its
+    // markers and its hits, not what is dragged), and where it went, if onto one of them.
+    std::vector<BeatPosition> snapTargets;
+    std::optional<BeatPosition> snapped;
+
     static bool isBend (Zone zone) { return zone == Zone::bendIn || zone == Zone::bendOut; }
     static bool isWarp (Zone zone) { return zone == Zone::warpMarker || zone == Zone::hit || zone == Zone::warpStrip; }
 
     float beatToX (BeatPosition beat) const { return (float) editor.getView().beatToX (beat); }
+    double xOf (BeatPosition beat) const { return editor.getView().beatToX (beat); } // exact, however far from the view
     int beatToColumn (BeatPosition beat) const { return editor.getView().beatToColumn (beat); }
     BeatPosition xToBeat (float x) const { return editor.getView().xToBeat (x); }
+
+    // A place to draw at: within drawReach of the view, where a float holds it to well under a pixel.
+    float near (double x) const { return (float) juce::jlimit (-drawReach, (double) getWidth() + drawReach, x); }
+    bool isNear (int column) const { return column >= -(int) drawReach && column <= getWidth() + (int) drawReach; }
 
     void clipChanged()
     {
@@ -133,45 +152,48 @@ struct AudioClipEditor::Waveform : public juce::Component
 
     //==============================================================================
     // Where things are, in this component's coordinates.
+    // The clip, its edges placed near the view (near()).
     juce::Rectangle<float> getClipArea() const
     {
         const auto& range = editor.info->clip.range;
-        const auto x0 = beatToX (range.getStart()), x1 = beatToX (range.getEnd());
+        const auto x0 = near (xOf (range.getStart())), x1 = near (xOf (range.getEnd()));
         return { x0, 0.0f, x1 - x0, (float) getHeight() };
     }
 
     const FadeCurve& getCurve (bool fadeIn) const { return fadeIn ? editor.info->clip.fadeInCurve : editor.info->clip.fadeOutCurve; }
 
-    // Where a fade reaches full volume; it starts, silent, at the clip's edge.
-    float getFadeEnd (bool fadeIn) const
+    // Where a fade starts, silent, at the clip's edge, and where it reaches full volume, exactly.
+    double getFadeStart (bool fadeIn) const { return xOf (fadeIn ? editor.info->clip.range.getStart() : editor.info->clip.range.getEnd()); }
+
+    double getFadeEnd (bool fadeIn) const
     {
-        const auto area = getClipArea();
-        const auto fade = (float) (fadeIn ? editor.info->clip.fadeIn : editor.info->clip.fadeOut) * area.getWidth();
-        return fadeIn ? area.getX() + fade : area.getRight() - fade;
+        const auto& shown = editor.info->clip;
+        const auto start = xOf (shown.range.getStart()), end = xOf (shown.range.getEnd());
+        const auto fade = (fadeIn ? shown.fadeIn : shown.fadeOut) * (end - start);
+        return fadeIn ? start + fade : end - fade;
     }
 
     // A fade's handle: at the top, where the fade reaches full volume, within the clip.
     juce::Point<float> getFadeHandle (bool fadeIn) const
     {
-        const auto area = getClipArea();
-        const auto radius = AudioClipTint::handleRadius;
-        const auto x = juce::jlimit (area.getX() + radius, std::max (area.getX() + radius, area.getRight() - radius), getFadeEnd (fadeIn));
-        return { x, radius + (float) Space::xs };
+        const auto& range = editor.info->clip.range;
+        const auto start = xOf (range.getStart()), end = xOf (range.getEnd());
+        const auto radius = (double) AudioClipTint::handleRadius;
+        const auto x = juce::jlimit (start + radius, std::max (start + radius, end - radius), getFadeEnd (fadeIn));
+        return { near (x), AudioClipTint::handleRadius + (float) Space::xs };
     }
 
     // The handle that bends a fade: on its curve, half way along it, while the fade is wide enough to bend.
     std::optional<juce::Point<float>> getBendHandle (bool fadeIn) const
     {
-        const auto area = getClipArea();
-        const auto silent = fadeIn ? area.getX() : area.getRight();
-        const auto full = getFadeEnd (fadeIn);
+        const auto silent = getFadeStart (fadeIn), full = getFadeEnd (fadeIn);
 
-        if (std::abs (full - silent) < AudioClipTint::minimumBendWidth)
+        if (std::abs (full - silent) < (double) AudioClipTint::minimumBendWidth)
             return {};
 
         // As paintFade() draws it, from the bottom (silence) to the top.
         const auto height = (float) getHeight();
-        return juce::Point<float> ((silent + full) / 2.0f, height - height * getFadeGain (getCurve (fadeIn), 0.5f));
+        return juce::Point<float> (near ((silent + full) / 2.0), height - height * getFadeGain (getCurve (fadeIn), 0.5f));
     }
 
     // An edge's grip, in the middle of its height.
@@ -181,6 +203,85 @@ struct AudioClipEditor::Waveform : public juce::Component
         const auto x = start ? area.getX() : area.getRight();
         return juce::Rectangle<float> ((float) AudioClipTint::gripWidth, (float) AudioClipTint::gripHeight)
             .withCentre ({ x, area.getCentreY() });
+    }
+
+    //==============================================================================
+    // Snapping, with Snap on and Alt not held (TimelineEditor::snaps()): the nearest target within AudioClipTint::snapReach
+    // of a place, if any.
+    std::optional<BeatPosition> findTarget (BeatPosition beat, juce::ModifierKeys mods) const
+    {
+        if (! editor.snaps (mods))
+            return {};
+
+        std::optional<BeatPosition> found;
+        auto distance = (double) AudioClipTint::snapReach;
+        const auto x = xOf (beat);
+
+        for (const auto target : snapTargets)
+            if (const auto away = std::abs (xOf (target) - x); away <= distance)
+            {
+                distance = away;
+                found = target;
+            }
+
+        return found;
+    }
+
+    void showSnap (std::optional<BeatPosition> at)
+    {
+        if (snapped != at)
+        {
+            snapped = at;
+            repaint();
+        }
+    }
+
+    // Where a drag places what it moves at a beat: on a target within reach, which a line shows, else on the grid where it
+    // snaps to the grid at all.
+    BeatPosition place (BeatPosition beat, juce::ModifierKeys mods, bool onGrid)
+    {
+        showSnap (findTarget (beat, mods));
+        return snapped.value_or (onGrid ? editor.snap (beat, mods) : beat);
+    }
+
+    // The targets a drag from a zone may snap to: the clip's edges but one it trims, and the markers and hits but the one it
+    // drags (by its time in the file). A marker's drag stretches the audio between the markers either side of it, and the
+    // clip's end with it where no marker comes after it: what is in there moves with the drag, and is no target.
+    void takeSnapTargets (Zone zone)
+    {
+        snapTargets.clear();
+        snapped.reset();
+        const auto& range = editor.info->clip.range;
+        const auto dragsMarker = zone == Zone::warpMarker || zone == Zone::hit;
+        auto before = -std::numeric_limits<double>::infinity(), after = std::numeric_limits<double>::infinity();
+
+        if (dragsMarker)
+        {
+            for (const auto& marker : markers)
+            {
+                if (marker.time < draggedTime - 1.0e-7)
+                    before = std::max (before, marker.time);
+                else if (marker.time > draggedTime + 1.0e-7)
+                    after = std::min (after, marker.time);
+            }
+        }
+
+        if (zone != Zone::trimStart && zone != Zone::trimEnd)
+        {
+            snapTargets.push_back (range.getStart());
+
+            if (! dragsMarker || std::isfinite (after))
+                snapTargets.push_back (range.getEnd());
+        }
+
+        for (const auto& marker : markers)
+            if (! dragsMarker || std::abs (marker.time - draggedTime) >= 1.0e-7)
+                snapTargets.push_back (marker.beat);
+
+        if (hits.has_value())
+            for (const auto& hit : *hits)
+                if (! dragsMarker || hit.time <= before || hit.time >= after)
+                    snapTargets.push_back (hit.beat);
     }
 
     // In the warp strip along the top, over the audio: the marker or else the hit nearest the pointer within reach, with its
@@ -221,16 +322,16 @@ struct AudioClipEditor::Waveform : public juce::Component
             return Zone::none;
 
         const auto grab = (float) AudioClipTint::grabDistance;
-        const auto isNear = [point, grab] (juce::Point<float> centre, float radius)
+        const auto reaches = [point, grab] (juce::Point<float> centre, float radius)
         { return point.getDistanceFrom (centre) <= radius + grab / 2.0f; };
 
         // The handles first, which sit inside the clip's edges.
         for (const auto fadeIn : { true, false })
-            if (const auto bend = getBendHandle (fadeIn); bend.has_value() && isNear (*bend, AudioClipTint::bendRadius))
+            if (const auto bend = getBendHandle (fadeIn); bend.has_value() && reaches (*bend, AudioClipTint::bendRadius))
                 return fadeIn ? Zone::bendIn : Zone::bendOut;
 
         for (const auto fadeIn : { true, false })
-            if (isNear (getFadeHandle (fadeIn), AudioClipTint::handleRadius))
+            if (reaches (getFadeHandle (fadeIn), AudioClipTint::handleRadius))
                 return fadeIn ? Zone::fadeIn : Zone::fadeOut;
 
         // Then the warp strip along the top, over the edges too.
@@ -314,7 +415,7 @@ struct AudioClipEditor::Waveform : public juce::Component
             g.setColour (p.textMuted);
             g.setFont (juce::FontOptions (TextSize::body));
             g.drawFittedText (editor.hasProject() ? juce::String (words::states::nothing) : juce::String(),
-                              getLocalBounds().reduced (Space::l), juce::Justification::centred, 2);
+                              getShownTimeline (*this).toNearestInt().reduced (Space::l), juce::Justification::centred, 2);
             return;
         }
 
@@ -339,7 +440,9 @@ struct AudioClipEditor::Waveform : public juce::Component
 
             const auto paintPart = [&] (BeatRange part, juce::Colour partColour)
             {
-                const auto x0 = beatToColumn (part.getStart()), x1 = beatToColumn (part.getEnd());
+                // Near the view: a part's far edge, tens of millions of pixels away when zoomed in to the samples, put the
+                // near one a few pixels off as a float.
+                const auto x0 = (int) near (beatToColumn (part.getStart())), x1 = (int) near (beatToColumn (part.getEnd()));
                 juce::Graphics::ScopedSaveState state (g);
 
                 if (g.reduceClipRegion (shownAudio.withX (x0).withWidth (std::max (0, x1 - x0))))
@@ -355,19 +458,22 @@ struct AudioClipEditor::Waveform : public juce::Component
             paintPart (shown.clip.range, colour);
         }
 
-        // The fades, over the clip's height.
-        const auto width = clipArea.getWidth();
+        // The fades, over the clip's height, drawn across what of them is near the view.
+        const juce::Range<double> across (-drawReach, getWidth() + drawReach);
 
-        if (shown.clip.fadeIn > 0.0)
-            paintFade (g, clipArea.getX(), clipArea.getX() + (float) shown.clip.fadeIn * width, 0.0f, (float) getHeight(),
-                       shown.clip.fadeInCurve);
-
-        if (shown.clip.fadeOut > 0.0)
-            paintFade (g, clipArea.getRight(), clipArea.getRight() - (float) shown.clip.fadeOut * width, 0.0f, (float) getHeight(),
-                       shown.clip.fadeOutCurve);
+        for (const auto fadeIn : { true, false })
+            if ((fadeIn ? shown.clip.fadeIn : shown.clip.fadeOut) > 0.0)
+                paintFade (g, getFadeStart (fadeIn), getFadeEnd (fadeIn), 0.0f, (float) getHeight(), getCurve (fadeIn), across);
 
         // The warp strip along the top: the hits found in the audio, and its markers, each with a line down the audio.
         paintWarp (g);
+
+        // Where a drag snapped to the clip's start or end, a marker or a hit: a line in the accent colour.
+        if (snapped.has_value() && isNear (beatToColumn (*snapped)))
+        {
+            g.setColour (p.accent);
+            g.fillRect (TimelineView::getColumnMiddle (beatToColumn (*snapped)) - 0.5f, 0.0f, 1.0f, (float) getHeight());
+        }
 
         // Its edges as brackets, with their grips, and the fades' handles; the one under the pointer in the text color, which
         // stands out on a track of any color.
@@ -413,7 +519,8 @@ struct AudioClipEditor::Waveform : public juce::Component
             }
         }
 
-        // While Phazite renders the audio, or without its file, say so.
+        // While Phazite renders the audio, or without its file, say so: in what shows of the clip, which stays put on the
+        // screen while the view scrolls by parts of a pixel.
         if (shown.state != AudioState::ready)
         {
             g.setColour (p.textMuted);
@@ -421,8 +528,8 @@ struct AudioClipEditor::Waveform : public juce::Component
             g.drawFittedText (shown.state == AudioState::preparing ? juce::String (words::states::preparing)
                               : shown.state == AudioState::failed  ? juce::String (words::states::failed)
                                                                    : juce::String (words::states::missing (shown.fileName)),
-                              clipArea.toNearestInt().getIntersection (getLocalBounds()).reduced (Space::s), juce::Justification::centred,
-                              2);
+                              clipArea.getIntersection (getShownTimeline (*this)).toNearestInt().reduced (Space::s),
+                              juce::Justification::centred, 2);
         }
     }
 
@@ -449,11 +556,12 @@ struct AudioClipEditor::Waveform : public juce::Component
             g.setColour (p.textMuted.withAlpha (AudioClipTint::hitAlpha));
 
             for (const auto& hit : *hits)
-                g.fillRect (lineAt (hit.beat) - 0.5f, strip - AudioClipTint::hitTick, 1.0f, AudioClipTint::hitTick);
+                if (isNear (beatToColumn (hit.beat)))
+                    g.fillRect (lineAt (hit.beat) - 0.5f, strip - AudioClipTint::hitTick, 1.0f, AudioClipTint::hitTick);
 
             if (hovered == Zone::hit && dragging == Zone::none)
                 for (const auto& hit : *hits)
-                    if (juce::exactlyEqual (hit.time, hoveredTime))
+                    if (juce::exactlyEqual (hit.time, hoveredTime) && isNear (beatToColumn (hit.beat)))
                     {
                         g.setColour (p.text);
                         g.strokePath (flagAt (lineAt (hit.beat)), juce::PathStrokeType (1.0f));
@@ -463,6 +571,9 @@ struct AudioClipEditor::Waveform : public juce::Component
         // The markers, each a flag at the strip's foot with a line down the audio; the one under the pointer, or dragged, lit.
         for (const auto& marker : markers)
         {
+            if (! isNear (beatToColumn (marker.beat)))
+                continue;
+
             const auto drags = (dragging == Zone::warpMarker || dragging == Zone::hit) && std::abs (marker.time - draggedTime) < 1.0e-7;
             const auto lit = drags || (hovered == Zone::warpMarker && juce::exactlyEqual (marker.time, hoveredTime));
             const auto colour = lit ? p.text : p.warning;
@@ -500,10 +611,18 @@ struct AudioClipEditor::Waveform : public juce::Component
 
         dragging = hovered;
         draggedTime = hoveredTime;
+        takeSnapTargets (dragging);
         gesture = std::make_unique<TimelineGesture>();
         gesture->startPosition = e.getPosition();
         gesture->startBeat = xToBeat (e.position.x);
         gesture->propose (makeDrag (dragging));
+
+        // The view stays as it is while a drag that moves or stretches the audio goes on, the audio growing past it or shrinking
+        // in it; and goes on scrolling while the mouse rests past an edge.
+        if (dragging == Zone::audio || dragging == Zone::warpMarker || dragging == Zone::hit)
+            editor.holdView (true);
+
+        beginDragAutoRepeat (TimelineEditor::autoRepeatInterval);
     }
 
     //==============================================================================
@@ -524,13 +643,19 @@ struct AudioClipEditor::Waveform : public juce::Component
             return true;
         }
 
+        // Past the view's edges, it scrolls along time.
+        std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
+        {
+            return TimelineEditor::ScrollDirections::sideways;
+        }
+
         Waveform& waveform;
         AudioClipEditor& editor;
         const juce::String name;
     };
 
-    // A clip's start or end, trimmed to the pointer, on the grid unless Alt is held; the hint bar says where it is, with the
-    // clip's length.
+    // A clip's start or end, trimmed to the pointer: onto a warp marker or a hit near it, else the grid, unless Alt is held;
+    // the hint bar says where it is, with the clip's length.
     struct TrimEdge : public EditDrag
     {
         TrimEdge (Waveform& w, bool trimsStart)
@@ -541,7 +666,7 @@ struct AudioClipEditor::Waveform : public juce::Component
 
         bool move (const juce::MouseEvent& e) override
         {
-            const auto beat = editor.snap (waveform.xToBeat (e.position.x), e.mods);
+            const auto beat = waveform.place (waveform.xToBeat (e.position.x), e.mods, true);
 
             if (atStart)
                 trimClipStart (editor.context, editor.clip, beat);
@@ -567,7 +692,8 @@ struct AudioClipEditor::Waveform : public juce::Component
         const bool atStart;
     };
 
-    // A fade, as long as the pointer is far from the clip's edge.
+    // A fade, as long as the pointer is far from the clip's edge: onto the clip's other edge, a warp marker or a hit near it,
+    // unless Alt is held; not onto the grid, which a fade's length has nothing to do with.
     struct FadeEdge : public EditDrag
     {
         FadeEdge (Waveform& w, bool fadesIn)
@@ -578,7 +704,7 @@ struct AudioClipEditor::Waveform : public juce::Component
 
         bool move (const juce::MouseEvent& e) override
         {
-            fadeClipTo (editor.context, editor.clip, fadeIn, waveform.xToBeat (e.position.x));
+            fadeClipTo (editor.context, editor.clip, fadeIn, waveform.place (waveform.xToBeat (e.position.x), e.mods, false));
             return true;
         }
 
@@ -606,34 +732,71 @@ struct AudioClipEditor::Waveform : public juce::Component
             return true;
         }
 
+        std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override { return std::nullopt; } // up and down
+
         const bool fadeIn;
         const FadeCurve curveAtStart; // the bent fade's, when the drag began
     };
 
-    // The clip's part along the audio, which stays where it is on the screen (the view follows the audio): so by the pointer's
-    // distance from where it was pressed, and the audio the other way in the song.
+    // The audio under the clip, which stays where it is in the song, as the playlist's Slip tool slips it: with the pointer,
+    // a hit or a marker of the audio onto the clip's start or end near it, else by the grid's steps, unless Alt is held.
     struct SlipAudio : public EditDrag
     {
         explicit SlipAudio (Waveform& w)
             : EditDrag (w, words::steps::slip),
-              startOffset (getSlipOffset (w.editor.context, w.editor.clip))
+              startOffset (getSlipOffset (w.editor.context, w.editor.clip)),
+              edges { w.editor.info->clip.range.getStart(), w.editor.info->clip.range.getEnd() }
         {
+            for (const auto& marker : w.markers)
+                moving.push_back (marker.beat);
+
+            if (w.hits.has_value())
+                for (const auto& hit : *w.hits)
+                    moving.push_back (hit.beat);
         }
 
         bool move (const juce::MouseEvent& e) override
         {
             const auto& press = *waveform.gesture;
-            const auto along = BeatDuration::fromBeats ((e.position.x - (float) press.startPosition.x) / editor.getView().pixelsPerBeat);
-            slipClip (editor.context, editor.clip, startOffset, editor.snap (press.startBeat, e.mods),
-                      editor.snap (press.startBeat - along, e.mods));
+            const auto pointer = waveform.xToBeat (e.position.x);
+            const auto distance = pointer - press.startBeat;
+
+            // The hit or marker that comes nearest an edge of the clip, within reach.
+            std::optional<BeatDuration> onto;
+            std::optional<BeatPosition> edgeSnapped;
+
+            if (editor.snaps (e.mods))
+            {
+                auto reach = (double) AudioClipTint::snapReach;
+
+                for (const auto edge : edges)
+                    for (const auto beat : moving)
+                        if (const auto away = std::abs (waveform.xOf (beat + distance) - waveform.xOf (edge)); away <= reach)
+                        {
+                            reach = away;
+                            onto = edge - beat;
+                            edgeSnapped = edge;
+                        }
+            }
+
+            waveform.showSnap (edgeSnapped);
+
+            if (onto.has_value())
+                slipClip (editor.context, editor.clip, startOffset, press.startBeat, press.startBeat + *onto);
+            else
+                slipClip (editor.context, editor.clip, startOffset, editor.snap (press.startBeat, e.mods), editor.snap (pointer, e.mods));
+
             return true;
         }
 
-        const double startOffset; // the clip's offset when the drag began
+        const double startOffset;              // the clip's offset when the drag began
+        const std::vector<BeatPosition> edges; // the clip's start and end
+        std::vector<BeatPosition> moving;      // its audio's markers and hits, as the drag began
     };
 
-    // A warp marker, or a hit, which becomes a marker the drag moves, in its step; meanwhile the view stays as it is, the audio
-    // growing and shrinking in it.
+    // A warp marker, or a hit, which becomes a marker the drag moves, in its step: onto the clip's start or end, another marker
+    // or a hit near it, else the grid, unless Alt is held. Meanwhile the view stays as it is, the audio growing and shrinking in
+    // it.
     struct MoveWarpMarker : public EditDrag
     {
         MoveWarpMarker (Waveform& w, bool fromHit)
@@ -646,7 +809,6 @@ struct AudioClipEditor::Waveform : public juce::Component
         bool start (const juce::MouseEvent& e) override
         {
             EditDrag::start (e);
-            editor.viewHeld = true;
 
             if (hit && ! addWarpMarker (editor.context, editor.clip, time))
             {
@@ -659,8 +821,33 @@ struct AudioClipEditor::Waveform : public juce::Component
 
         bool move (const juce::MouseEvent& e) override
         {
-            moveWarpMarker (editor.context, editor.clip, time, editor.snap (waveform.xToBeat (e.position.x), e.mods));
+            moveWarpMarker (editor.context, editor.clip, time, waveform.place (waveform.xToBeat (e.position.x), e.mods, true));
             return true;
+        }
+
+        // Where it is, and how many times as long as it plays straight the audio is between it and the markers either side
+        // ("×1.00" where none is: it plays straight there).
+        juce::String describe() const override
+        {
+            const auto& shown = editor.info;
+            const auto& all = waveform.markers;
+            const auto found =
+                std::find_if (all.begin(), all.end(), [this] (const WarpMarker& m) { return std::abs (m.time - time) < 1.0e-7; });
+
+            if (! shown.has_value() || found == all.end())
+                return {};
+
+            const auto beatsPerSecond = shown->tempo / 60.0;
+            const auto stretch = [beatsPerSecond] (const WarpMarker& from, const WarpMarker& to)
+            {
+                const auto straight = (to.time - from.time) * beatsPerSecond;
+                return straight > 0.0 ? std::abs ((to.beat - from.beat).inBeats()) / straight : 1.0;
+            };
+
+            const auto before = found == all.begin() ? 1.0 : stretch (*std::prev (found), *found);
+            const auto after = std::next (found) == all.end() ? 1.0 : stretch (*found, *std::next (found));
+            return words::warp::readout (editor.describePlace (found->beat), units::multiple (juce::String (before, 2)),
+                                         units::multiple (juce::String (after, 2)));
         }
 
         const bool hit;
@@ -695,8 +882,26 @@ struct AudioClipEditor::Waveform : public juce::Component
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (gesture == nullptr || dragging == Zone::none || ! gesture->startIfFarEnough (e))
+        if (! dragTo (e))
             return;
+
+        // Past an edge of what shows of the audio, the time line scrolls along, and the drag goes on in the view it scrolled to.
+        if (const auto directions = gesture->getAutoScrollDirections())
+            editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions,
+                               [this] (const juce::MouseEvent* again)
+                               {
+                                   if (again != nullptr)
+                                       dragTo (*again);
+
+                                   return gesture != nullptr && dragging != Zone::none && gesture->getAutoScrollDirections().has_value();
+                               });
+    }
+
+    // Moves the drag to where the mouse is now, once it has gone far enough; returns whether it runs.
+    bool dragTo (const juce::MouseEvent& e)
+    {
+        if (gesture == nullptr || dragging == Zone::none || ! gesture->startIfFarEnough (e))
+            return false;
 
         gesture->move (e);
         editor.refresh();
@@ -704,6 +909,8 @@ struct AudioClipEditor::Waveform : public juce::Component
         // Where what it moves is now, for the hint bar: a trimmed edge.
         if (const auto readout = gesture->describe(); readout.isNotEmpty())
             editor.setDragReadout (readout);
+
+        return true;
     }
 
     void mouseUp (const juce::MouseEvent& e) override
@@ -721,11 +928,10 @@ struct AudioClipEditor::Waveform : public juce::Component
     {
         gesture = nullptr;
         dragging = Zone::none;
+        snapTargets.clear();
+        showSnap (std::nullopt);
         editor.setDragReadout ({});
-
-        // The view fits the clip's audio again, as it is now.
-        if (std::exchange (editor.viewHeld, false))
-            editor.refresh();
+        editor.holdView (false); // within the clip's audio as it is now
     }
 
     bool cancelDrag()
@@ -872,9 +1078,12 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
     toolRow.setTitle (words::toolsTitle);
     setDescription (words::description);
 
-    // The view shows the clip's whole audio, always: no scroll bar, and no turning pages while the song plays.
+    // The clip's audio stays in view while the song plays, as the piano roll's notes do; View > Follow Playback turns
+    // following on. The overview of the audio along the time bar's top scrolls and zooms it, as the piano roll's does: no
+    // scroll bar under the audio.
     setFollowingPlayback (false);
     horizontalScrollBar.setVisible (false);
+    addAndMakeVisible (getOverview());
 
     showAsParameter (gainField, gainInfo);
     showAsParameter (pitchField, pitchInfo);
@@ -945,7 +1154,7 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
                                       [this] { setFollowsTempo (! followButton.getToggleState()); });
                     });
     addFieldToRow (tempoField, tempoWidth, tempoPriority, ToolRowTint::gap);
-    addAndMakeVisible (waveform.get());
+    addTimelinePart (*waveform); // the audio draws the time line, through a window of its own (TimelineEditor::addTimelinePart())
 
     // Its file, written at the audio's foot, over it: clicks go through it to the audio.
     fileLabel.setFont (juce::FontOptions (TextSize::small));
@@ -1101,7 +1310,13 @@ ClipID AudioClipEditor::getClip() const
 void AudioClipEditor::setClip (ClipID toShow)
 {
     fieldDrag = nullptr;
-    clip = getAudioClip (context, toShow).has_value() ? toShow : ClipID();
+    const auto shown = getAudioClip (context, toShow).has_value() ? toShow : ClipID();
+
+    // Another clip opens on its whole audio; the same one stays where it is.
+    if (shown != clip)
+        fitDue = true;
+
+    clip = shown;
     refresh();
 }
 
@@ -1113,13 +1328,28 @@ void AudioClipEditor::refresh()
     const auto row = info.has_value() ? getTrackRow (context, info->clip.track) : std::nullopt;
     trackColour = row.has_value() ? std::optional (row->colour) : std::nullopt;
     updateControls();
-    fitView(); // wherever the clip and its audio are now in the song
 
     // Its warp markers, and the hits in its audio, where they play now: the hits once they are found.
     const auto hasAudio = info.has_value() && info->state != AudioState::missing;
     waveform->markers = hasAudio ? getWarpMarkers (context, clip) : std::vector<WarpMarker>();
     waveform->hits = hasAudio ? getTransients (context, clip) : std::optional<std::vector<WarpMarker>>();
     waveform->clipChanged();
+
+    // The view, within the audio as it is now (it may have grown, shrunk or moved in the song), as far in as a sample of it,
+    // unless a drag holds it; and the overview's marks, where they moved.
+    keepView();
+
+    if (const auto marks = getOverviewMarks(); ! std::equal (marks.begin(), marks.end(), shownMarks.begin(), shownMarks.end(),
+                                                             [] (const OverviewMark& a, const OverviewMark& b)
+                                                             {
+                                                                 return juce::exactlyEqual (a.start, b.start)
+                                                                        && juce::exactlyEqual (a.end, b.end) && a.colour == b.colour
+                                                                        && a.faint == b.faint;
+                                                             }))
+    {
+        shownMarks = marks;
+        overviewContentChanged();
+    }
 
     // Nothing tells the editor when the audio's render is ready, or its hits are found: look again until they are. A render
     // that failed is tried again as its source changes (the file fixed), and may come good: look again while it has failed
@@ -1213,6 +1443,26 @@ void AudioClipEditor::updateControls()
 
 void AudioClipEditor::fitView()
 {
+    if (const auto bounds = getViewBounds())
+        zoomTo (*bounds);
+}
+
+void AudioClipEditor::holdView (bool hold)
+{
+    if (hold)
+    {
+        heldBounds = getViewBounds();
+        return;
+    }
+
+    if (! std::exchange (heldBounds, std::nullopt).has_value())
+        return;
+
+    refresh(); // the clip as the drag left it, and the view within its audio as it is now
+}
+
+void AudioClipEditor::keepView()
+{
     // No clip shown (another selected, another project): the scroll bar for none, rather than the last one's end until the
     // song next changes (TimelineEditor asks again only then).
     if (! info.has_value())
@@ -1221,12 +1471,24 @@ void AudioClipEditor::fitView()
         return;
     }
 
-    if (waveform->getWidth() <= 0 || viewHeld)
+    if (heldBounds.has_value())
         return;
 
-    const auto shown = getContentRange();
-    const auto margin = shown.getLength() * viewMargin;
-    zoomTo ({ shown.getStart() - margin, shown.getEnd() + margin });
+    mostPixelsPerBeat = std::max (TimelineView::maxPixelsPerBeat, getMostSamplesPerBeat (context, clip) * AudioClipTint::deepestSample);
+
+    if (getTimelineArea().getWidth() <= 0)
+        return; // fitted once it is laid out (resized())
+
+    // Another clip, or the view left wholly outside the audio (the clip moved far in the song): all of it. Otherwise where it
+    // was, by beats, within the audio as it is now and as far in as it goes.
+    const auto bounds = getViewBounds();
+    const auto& view = getView();
+    const auto viewEnd = view.xToBeat (getTimelineArea().getWidth());
+
+    if (std::exchange (fitDue, false) || (bounds.has_value() && (viewEnd <= bounds->getStart() || view.start >= bounds->getEnd())))
+        fitView();
+    else
+        keepViewWithinBounds();
 }
 
 //==============================================================================
@@ -1265,7 +1527,49 @@ juce::Component& AudioClipEditor::getWaveformComponent() noexcept
 
 juce::Rectangle<int> AudioClipEditor::getTimelineArea() const
 {
-    return waveform->getBounds();
+    return getTimelineParts().getArea (*waveform);
+}
+
+juce::Range<double> AudioClipEditor::getZoomLimits() const
+{
+    return { TimelineView::minPixelsPerBeat, mostPixelsPerBeat };
+}
+
+std::optional<BeatRange> AudioClipEditor::getViewBounds() const
+{
+    if (heldBounds.has_value())
+        return heldBounds;
+
+    if (! info.has_value())
+        return {};
+
+    // The clip and all of its audio, and a little room either side, for its edges' grips.
+    const auto shown = getContentRange();
+    const auto margin = shown.getLength() * viewMargin;
+    return BeatRange { shown.getStart() - margin, shown.getEnd() + margin };
+}
+
+std::vector<OverviewMark> AudioClipEditor::getOverviewMarks() const
+{
+    // All of its audio, faint, as its edges trim it off; the clip's part of it; and its warp markers, from top to bottom, all
+    // in its track's colour.
+    if (! info.has_value())
+        return {};
+
+    const auto colour = trackColour;
+    std::vector<OverviewMark> marks { { info->content.getStart().inBeats(), info->content.getEnd().inBeats(), 0.25f, 0.75f, colour, true },
+                                      { info->clip.range.getStart().inBeats(), info->clip.range.getEnd().inBeats(), 0.25f, 0.75f, colour,
+                                        false } };
+
+    for (const auto& marker : waveform->markers)
+        marks.push_back ({ marker.beat.inBeats(), marker.beat.inBeats(), 0.0f, 1.0f, colour, false });
+
+    return marks;
+}
+
+std::optional<BeatPosition> AudioClipEditor::getSnappedBeat() const
+{
+    return waveform->snapped;
 }
 
 BeatRange AudioClipEditor::getContentRange() const
@@ -1293,7 +1597,7 @@ void AudioClipEditor::paint (juce::Graphics& g)
 void AudioClipEditor::placeFileLabel()
 {
     // At the audio's foot, at its left, as wide as its text, within the audio.
-    const auto area = waveform->getBounds().reduced (Space::s);
+    const auto area = getTimelineArea().reduced (Space::s);
     const auto width = juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (fileLabel.getFont(), fileLabel.getText())))
                        + fileLabel.getBorderSize().getLeftAndRight() + 1;
     const auto height = juce::roundToInt (std::ceil (fileLabel.getFont().getHeight())) + Space::xs;
@@ -1303,15 +1607,33 @@ void AudioClipEditor::placeFileLabel()
 
 void AudioClipEditor::resized()
 {
-    // Its settings are in its area's tab row (TimelineEditor::getToolRow()): the audio takes its whole width.
+    // Its settings are in its area's tab row (TimelineEditor::getToolRow()): the audio takes its whole width, under the
+    // overview of it and the ruler.
     auto area = getLocalBounds();
+    getOverview().setBounds (area.removeFromTop (overviewHeight));
     placeTimelinePart (ruler, area.removeFromTop (rulerHeight));
-    waveform->setBounds (area);
+    placeTimelinePart (*waveform, area);
     placeFileLabel();
 
-    if (info.has_value())
-        fitView();
+    // Where it was, at the zoom it had, unless a clip waits to be fitted at a width.
+    if (fitDue && info.has_value())
+        keepView();
     else
         setViewStart (getScrollTarget());
+}
+
+void AudioClipEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    // As in the piano roll: Ctrl+wheel zooms around the pointer, as in FL Studio. It has no rows, so the wheel either way
+    // scrolls along time.
+    if (e.mods.isCommandDown())
+    {
+        zoomByWheel (e.getEventRelativeTo (waveform.get()).position.x, wheel.deltaY);
+        return;
+    }
+
+    if (const auto along = std::abs (wheel.deltaX) > std::abs (wheel.deltaY) ? wheel.deltaX : wheel.deltaY;
+        ! juce::exactlyEqual (along, 0.0f))
+        scrollByWheel (along);
 }
 } // namespace phazite::ui

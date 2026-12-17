@@ -7,6 +7,7 @@ AudioClipTint::bendPerHalfHeight float 1
 AudioClipTint::bendRadius float 5
 AudioClipTint::bracketLength float 10
 AudioClipTint::clipWash float 0.16
+AudioClipTint::deepestSample double 4
 AudioClipTint::edgeWidth float 2
 AudioClipTint::grabDistance int 8
 AudioClipTint::gripHeight int 36
@@ -19,6 +20,7 @@ AudioClipTint::hoveredBendRadius float 6.5
 AudioClipTint::hoveredEdgeWidth float 3
 AudioClipTint::hoveredHandleRadius float 7.5
 AudioClipTint::minimumBendWidth float 24
+AudioClipTint::snapReach int 6
 AudioClipTint::trimmedAudio float 0.35
 AudioClipTint::warpFlag float 8
 AudioClipTint::warpLine float 0.7
@@ -317,10 +319,12 @@ RowMenuButtonTint::arrowSize float 12
 RulerTint::bar float 0.3
 RulerTint::barTick int 5
 RulerTint::beat float 0.2
+RulerTint::beatLabelSpacing double 48
 RulerTint::beatTick int 3
 RulerTint::numberGap int 4
 RulerTint::numberSpacing double 36
 RulerTint::numberTick float 0.4
+RulerTint::sixteenthLabelSpacing double 64
 RulerTint::tickSpacing double 10
 ScrollTint::dragAlpha float 1.17
 ScrollTint::fadeChecksPerSecond int 4
@@ -616,6 +620,9 @@ VelocityTint::ball float 6
 VelocityTint::stem float 2
 ViewDropTint::line float 2
 ViewDropTint::wash float 0.12
+WaveformTint::dot float 1.5
+WaveformTint::dotSpacing double 4
+WaveformTint::line float 1
 WavetableTint::dropWash float 0.2
 WavetableTint::frames float 0.22
 WavetableTint::framesDrawn int 24

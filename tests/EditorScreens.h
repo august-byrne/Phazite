@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The time line's editors in windows, as the app shows them, for the tests that use their tools with the mouse
-// (EditorToolTests.cpp) and change the song while the mouse is down (EditorDragTests.cpp): the playlist and the piano roll,
-// each with the commands the app gives it and the keys that run them (ui/input/KeyDispatcher.h), the grid fixed at a beat, so
-// that a test knows where every snap lands. What they act on is named through the model, by IDs.
+// (EditorToolTests.cpp, AudioClipEditorTests.cpp) and change the song while the mouse is down (EditorDragTests.cpp): the
+// playlist, the piano roll and the audio clip editor, each with the commands the app gives it and the keys that run them
+// (ui/input/KeyDispatcher.h), the grid fixed at a beat, so that a test knows where every snap lands. What they act on is
+// named through the model, by IDs.
 #pragma once
 
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
+#include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Selection.h"
@@ -19,9 +21,11 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
+#include "ui/audioclip/AudioClipEditor.h"
 #include "ui/input/KeyDispatcher.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/ClipComponent.h"
+#include "ui/playlist/ClipWaveform.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/playlist/TempoLane.h"
 #include "ui/playlist/TrackHeights.h"
@@ -269,4 +273,89 @@ struct PianoRollScreen
     juce::Component* notes = nullptr;
     juce::Component* velocity = nullptr;
 };
+//==============================================================================
+// An audio clip editor in a window, as the app shows it, with the waveforms the main window makes and the commands the app
+// gives it and the keys that run them, its grid a beat: in a song at 120 BPM with a MIDI clip on the first track from beat 4
+// to 8, and on the second a sound from beat 4 (two beats a second), which it shows, all of it in view: a sine 4 seconds long,
+// or the sound a test writes into the folder given.
+struct AudioClipScreen
+{
+    explicit AudioClipScreen (const std::function<juce::File (const juce::File& folder)>& writeIn = {})
+    {
+        tracks = ensureTracks (*song, 2);
+        setSong (context, song.get());
+        midi = insertMidiClip (*song, tracks[0], { beatAt (4.0), beatAt (8.0) }, nullptr);
+        REQUIRE (midi.isValid());
+
+        const auto file = writeIn != nullptr ? writeIn (temp.folder) : writeSound (temp.folder.getChildFile ("Vocal.wav"), 4.0);
+        const auto imported = importFiles (context, { file.getFullPathName() }, tracks[1], beatAt (4.0));
+        REQUIRE (imported.size() == 1);
+        clip = imported[0];
+        context.getSongSelection().clear();
+        song->getHistory().clear();
+
+        addUndoCommands (registry, getSelection (context));
+        addSelectionCommands (registry, getSelection (context), getRangeSelection (context), &context);
+        ui::addTimelineCommands (registry, [this] { return &editor; });
+        window.addKeyListener (&keys); // as the main window does
+        dispatchPendingMessages();
+        editor.setGrid (getBeatGrid());
+        editor.setActive (true);
+        editor.showClip (clip);
+        dispatchPendingMessages();
+    }
+
+    ~AudioClipScreen()
+    {
+        window.removeKeyListener (&keys);
+        setSong (context, nullptr);
+    }
+
+    Song& getSong() const { return *song; }
+
+    AudioClipInfo get() const
+    {
+        const auto info = getAudioClip (context, clip);
+        REQUIRE (info.has_value());
+        return *info;
+    }
+
+    // The hits in the sound, once they are found in the background.
+    std::vector<WarpMarker> getHits()
+    {
+        std::optional<std::vector<WarpMarker>> hits;
+        REQUIRE (dispatchMessagesUntil (
+            [&]
+            {
+                hits = getTransients (context, clip);
+                return hits.has_value();
+            }));
+        editor.showClip (clip); // shown again, with them, without waiting for its look
+        dispatchPendingMessages();
+        return *hits;
+    }
+
+    juce::Component& waveform() { return editor.getWaveformComponent(); }
+
+    // Where a beat is across the audio, and the beat at an x; along the warp strip at the top, or in the middle of the audio.
+    int xOf (double beat) const { return juce::roundToInt (editor.getView().beatToX (beatAt (beat))); }
+    double beatOf (int x) const { return editor.getView().xToBeat (x).inBeats(); }
+    juce::Point<int> onStrip (double beat) const { return { xOf (beat), ui::AudioClipTint::warpStrip / 2 }; }
+    juce::Point<int> onAudio (double beat) { return { xOf (beat), waveform().getHeight() / 2 }; }
+
+    juce::String describeUndo() const { return phazite::describeUndo (song.get()); }
+
+    TemporaryFolder temp;
+    Song::Ptr song = createSong(); // 120 BPM, 4/4
+    std::vector<TrackID> tracks;
+    ClipID midi, clip;
+    ProjectContext context { getEngineContext() }; // the open project, as the app has it
+    ui::ClipWaveforms waveforms;                   // as the main window has them
+    CommandRegistry registry;
+    ui::CommandBridge commands { registry }; // with the default keymap
+    ui::KeyDispatcher keys { commands, phazite::ui::getUsLayout() };
+    ui::AudioClipEditor editor { commands, context, &waveforms };
+    TestWindow window { editor, 1000, 400 };
+};
+
 } // namespace phazite::test

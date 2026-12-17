@@ -257,6 +257,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
     playlist.setHeaderWidth (roundToNearestInt (settings.get (Settings::playlistHeaderWidth)));
     playlist.onHeaderWidthChanged = [this] (int width) { settings.set (Settings::playlistHeaderWidth, (double) width); };
     pianoRoll.setScrollingContinuously (settings.get (Settings::scrollContinuously));
+    audioClipEditor.setScrollingContinuously (settings.get (Settings::scrollContinuously));
     pianoRoll.setVelocityLane (roundToNearestInt (settings.get (Settings::pianoRollVelocityHeight)),
                                settings.get (Settings::pianoRollVelocityFolded));
     pianoRoll.onVelocityLaneChanged = [this] (int height, bool folded)
@@ -413,6 +414,7 @@ void AppShell::setScrollingContinuously (bool on)
     settings.set (Settings::scrollContinuously, on);
     playlist.setScrollingContinuously (on);
     pianoRoll.setScrollingContinuously (on); // while it follows playback (View > Follow Playback)
+    audioClipEditor.setScrollingContinuously (on);
 }
 
 TimelineEditor* AppShell::getTimelineEditorInUse()

@@ -16,6 +16,7 @@
 #include "ui/playlist/ClipWaveform.h"
 
 #include <atomic>
+#include <set>
 
 namespace
 {
@@ -76,6 +77,23 @@ int countLit (const juce::Image& image, int fromX, int toX)
                 ++lit;
 
     return lit;
+}
+
+// How many heights the top of a waveform's columns comes to, each column's first pixel more than half lit from the top: a
+// level's step is flat (one or two), samples drawn close in a curve.
+size_t countTops (const juce::Image& image)
+{
+    std::set<int> found;
+
+    for (int x = 0; x < image.getWidth(); ++x)
+        for (int y = 0; y < image.getHeight(); ++y)
+            if (image.getPixelAt (x, y).getAlpha() > 128)
+            {
+                found.insert (y);
+                break;
+            }
+
+    return found.size();
 }
 
 // A waveform painted over an image, its span reaching a clip's length past the clip's end.
@@ -547,6 +565,14 @@ TEST_CASE ("A clip's waveform draws the same at every part of a pixel the playli
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return countLit (paintAt (0.0f), 490, 890) > 400; }));
     phazite::test::dispatchPendingMessages(); // every level loaded
 
+    // Two seconds across 400 pixels is closer than the levels: the samples read first, which it draws from then.
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            paintAt (0.0f);
+            return ! waveform->isReadingSamples();
+        }));
+
     // How much it draws in all is the same at every part of a pixel.
     const auto whole = drawn (paintAt (0.0f));
     juce::Random random (7);
@@ -565,6 +591,207 @@ TEST_CASE ("A clip's waveform draws the same at every part of a pixel the playli
     CAPTURE (report.toStdString());
     CHECK (whole > 400.0);
     CHECK (most < whole * 0.002);
+
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("A clip's waveform zoomed in closer than its levels draws its file's samples, read on a thread of their own, and its "
+           "levels' steps until then")
+{
+    // Known bug 224: where a pixel was fewer than the 256 samples of a level, a waveform drew a step a level wide.
+    phazite::test::TemporaryFolder temp;
+    juce::String error;
+    auto project = phazite::Project::create (temp.folder, "Waves", error);
+    REQUIRE (project != nullptr);
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
+    setSong (context, &project->getSong());
+
+    // A second of a loud tone, two beats at 120 BPM: a period of 200 samples.
+    const auto file = phazite::test::writeSound (temp.folder.getChildFile ("Tone.wav"), 1.0, 220.5, 0.9f);
+    const auto track = phazite::getTrackIDs (project->getSong()).front();
+    const auto clips = phazite::importFiles (context, { file.getFullPathName() }, track, phazite::BeatPosition());
+    REQUIRE (clips.size() == 1);
+    auto loads = 0;
+    auto waveform = waveforms.makeWaveform (context, clips[0], [&loads] { ++loads; });
+    REQUIRE (waveform != nullptr);
+
+    // Its levels in, painted far out: no samples read.
+    const phazite::BeatRange all { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (8.0) };
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return countLit (paint (*waveform, all), 0, 100) > 100 * 20; }));
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (waveform->isReadingSamples());
+    const auto before = waveforms.countFiles();
+
+    // A hundred samples across 400 pixels, four a sample, from half a second in. The highest point of each column the
+    // waveform lit: a level's step is flat across all of them, the samples a sine across two periods.
+    constexpr double samplesAcross = 100.0, samplesPerBeat = 22050.0;
+    const phazite::BeatRange close { phazite::BeatPosition::fromBeats (1.0),
+                                     phazite::BeatPosition::fromBeats (1.0 + samplesAcross / samplesPerBeat) };
+    const auto tops = [] (const juce::Image& image)
+    {
+        std::set<int> found;
+
+        for (int x = 0; x < image.getWidth(); ++x)
+            for (int y = 0; y < image.getHeight(); ++y)
+                if (image.getPixelAt (x, y).getAlpha() > 128)
+                {
+                    found.insert (y);
+                    break;
+                }
+
+        return found.size();
+    };
+
+    // Until they are read, the steps; the read never on the message thread.
+    CHECK (tops (paint (*waveform, close)) <= 2);
+    CHECK (waveform->isReadingSamples());
+    const auto loadsBefore = loads;
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! waveform->isReadingSamples(); }));
+    CHECK (loads > loadsBefore); // told to paint again
+    const auto after = waveforms.countFiles();
+    CHECK (after.sampleReads == before.sampleReads + 1);
+    CHECK (after.opensOnMessageThread == before.opensOnMessageThread);
+    CHECK (after.sampleReadersAlive == 0); // the file closed after the read
+    CHECK (after.opens == before.opens);   // and its levels not read again
+
+    // Then the samples: a line through them, its height changing along it.
+    CHECK (tops (paint (*waveform, close)) > 20);
+
+    // Scrolled on within what was read (a view's width either side), nothing read again while it is more than half a view's
+    // width from what was read's edge; nearer, the stretch ahead is read before the view gets there, the samples read drawn
+    // meanwhile, not the steps.
+    const auto shifted = phazite::BeatDuration::fromBeats (samplesAcross * 0.4 / samplesPerBeat);
+    paint (*waveform, { close.getStart() + shifted, close.getEnd() + shifted });
+    CHECK_FALSE (waveform->isReadingSamples());
+    const auto ahead = phazite::BeatDuration::fromBeats (samplesAcross * 0.6 / samplesPerBeat);
+    CHECK (tops (paint (*waveform, { close.getStart() + ahead, close.getEnd() + ahead })) > 20);
+    CHECK (waveform->isReadingSamples());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! waveform->isReadingSamples(); }));
+    CHECK (tops (paint (*waveform, { close.getStart() + ahead, close.getEnd() + ahead })) > 20);
+
+    // Zoomed out a little, closer than the levels still (64 samples a pixel): columns from the lowest sample under each to the
+    // highest, read again for the wider stretch.
+    const phazite::BeatRange wider { phazite::BeatPosition::fromBeats (1.0),
+                                     phazite::BeatPosition::fromBeats (1.0 + 400.0 * 64.0 / samplesPerBeat) };
+    paint (*waveform, wider);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! waveform->isReadingSamples(); }));
+    CHECK (waveforms.countFiles().sampleReads == before.sampleReads + 3);
+    const auto columnsWithAudio = (int) ((44100.0 - samplesPerBeat) / 64.0); // the file ends before the stretch does
+    CHECK (countLit (paint (*waveform, wider), 0, columnsWithAudio) > columnsWithAudio * 20);
+    CHECK (countLit (paint (*waveform, wider), columnsWithAudio + 2, 400) == 0);
+
+    // Further out than the levels, nothing is read.
+    paint (*waveform, all);
+    CHECK_FALSE (waveform->isReadingSamples());
+    CHECK (waveforms.countFiles().sampleReads == before.sampleReads + 3);
+
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("A read of a waveform's samples for a stretch scrolled away is dropped, not waited for, and the stretch in view read")
+{
+    phazite::test::TemporaryFolder temp;
+    juce::String error;
+    auto project = phazite::Project::create (temp.folder, "Waves", error);
+    REQUIRE (project != nullptr);
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
+    setSong (context, &project->getSong());
+
+    const auto file = phazite::test::writeSound (temp.folder.getChildFile ("Tone.wav"), 4.0, 220.5, 0.9f);
+    const auto track = phazite::getTrackIDs (project->getSong()).front();
+    const auto clips = phazite::importFiles (context, { file.getFullPathName() }, track, phazite::BeatPosition());
+    REQUIRE (clips.size() == 1);
+    auto waveform = waveforms.makeWaveform (context, clips[0], {});
+    const phazite::BeatRange all { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (8.0) };
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return countLit (paint (*waveform, all), 0, 400) > 400 * 20; }));
+    phazite::test::dispatchPendingMessages();
+
+    // Each read waits until the test lets it go, as a drive that is slow to wake.
+    std::atomic<int> held { 0 };
+    juce::WaitableEvent letGo { true };
+    waveforms.setBeforeSamplesRead (
+        [&] (const juce::File&)
+        {
+            ++held;
+            letGo.wait (phazite::test::hangTimeout);
+        });
+    const juce::ScopeGuard noLongerHeld { [&waveforms, &letGo]
+                                          {
+                                              waveforms.setBeforeSamplesRead ({});
+                                              letGo.signal();
+                                          } };
+
+    // Close in at beat 1, held; then at beat 6: the paint doesn't wait, and the read for beat 1 is dropped.
+    const auto at = [] (double beat)
+    { return phazite::BeatRange { phazite::BeatPosition::fromBeats (beat), phazite::BeatPosition::fromBeats (beat + 0.01) }; };
+    paint (*waveform, at (1.0));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&held] { return held == 1; }));
+    paint (*waveform, at (6.0));
+    CHECK (waveform->isReadingSamples());
+    letGo.signal();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! waveform->isReadingSamples(); }));
+    CHECK (held == 2);
+    CHECK (waveforms.countFiles().sampleReads == 1); // the dropped read stopped before it opened the file
+
+    // Beat 6 is drawn from its samples now: painted again, nothing more to read.
+    paint (*waveform, at (6.0));
+    CHECK_FALSE (waveform->isReadingSamples());
+
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("A clip's waveform zoomed in over its file's start or its end reads the samples there once, and draws them")
+{
+    // The review of the samples drawn close in, 2026-12-17: where the file's start is in view, its first pixel plays a time
+    // a little before it, and the samples read from the file's start never covered it: each paint dropped the read and began
+    // another, for ever, and the samples never drew.
+    phazite::test::TemporaryFolder temp;
+    juce::String error;
+    auto project = phazite::Project::create (temp.folder, "Waves", error);
+    REQUIRE (project != nullptr);
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
+    setSong (context, &project->getSong());
+
+    const auto file = phazite::test::writeSound (temp.folder.getChildFile ("Tone.wav"), 1.0, 220.5, 0.9f);
+    const auto track = phazite::getTrackIDs (project->getSong()).front();
+    const auto clips = phazite::importFiles (context, { file.getFullPathName() }, track, phazite::BeatPosition());
+    REQUIRE (clips.size() == 1);
+    auto waveform = waveforms.makeWaveform (context, clips[0], {});
+    REQUIRE (waveform != nullptr);
+    const phazite::BeatRange all { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (8.0) };
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return countLit (paint (*waveform, all), 0, 100) > 100 * 20; }));
+    phazite::test::dispatchPendingMessages();
+
+    // A hundred samples across 400 pixels, from a few samples before the file's start, and to a few past its end.
+    constexpr double samplesPerBeat = 22050.0, fileSamples = 44100.0;
+    const auto at = [] (double sample) { return phazite::BeatPosition::fromBeats (sample / samplesPerBeat); };
+
+    for (const auto& [where, span] : { std::pair { "the start", phazite::BeatRange { at (-7.3), at (92.7) } },
+                                       std::pair { "the end", phazite::BeatRange { at (fileSamples - 92.7), at (fileSamples + 7.3) } } })
+    {
+        CAPTURE (where);
+        const auto reads = waveforms.countFiles().sampleReads;
+        paint (*waveform, span);
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&]
+            {
+                paint (*waveform, span);
+                return ! waveform->isReadingSamples();
+            }));
+
+        for (int again = 0; again < 5; ++again)
+        {
+            paint (*waveform, span);
+            phazite::test::dispatchPendingMessages();
+        }
+
+        CHECK_FALSE (waveform->isReadingSamples());
+        CHECK (waveforms.countFiles().sampleReads == reads + 1);
+        CHECK (countTops (paint (*waveform, span)) > 20);
+    }
 
     setSong (context, nullptr);
 }

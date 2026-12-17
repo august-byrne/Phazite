@@ -740,7 +740,17 @@
         "hitTick": { "$type": "dimension", "$value": { "value": 5.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
             "$description": "Warping (docs/design.md, section 7): the strip along the audio's top that holds its warp markers, so tall (pixels); each marker a flag this wide at the strip's foot, in the palette's warning colour (Ableton Live's markers are yellow), with a line down the audio this opaque; the hits found in the audio as ticks so tall at the strip's foot, this opaque." },
         "hitAlpha": { "$type": "number", "$value": 0.6, "$extensions": { "phazite": { "cpp": "float" } },
-            "$description": "Warping (docs/design.md, section 7): the strip along the audio's top that holds its warp markers, so tall (pixels); each marker a flag this wide at the strip's foot, in the palette's warning colour (Ableton Live's markers are yellow), with a line down the audio this opaque; the hits found in the audio as ticks so tall at the strip's foot, this opaque." }
+            "$description": "Warping (docs/design.md, section 7): the strip along the audio's top that holds its warp markers, so tall (pixels); each marker a flag this wide at the strip's foot, in the palette's warning colour (Ableton Live's markers are yellow), with a line down the audio this opaque; the hits found in the audio as ticks so tall at the strip's foot, this opaque." },
+        "snapReach": { "$type": "dimension", "$value": { "value": 6, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
+            "$description": "With Snap on, what a drag places in the editor goes onto the clip's start or end, a warp marker or a hit this near the pointer's place (pixels), before the grid, with a line in the accent colour where it went." },
+        "deepestSample": { "$type": "dimension", "$value": { "value": 4.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } },
+            "$description": "How wide a sample of the clip's audio is at the editor's deepest zoom, where the audio plays fastest (pixels)." }
+    },
+    "WaveformTint": {
+        "$description": "A waveform zoomed in closer than its levels (ui/playlist/ClipWaveform.h), drawn from its file's samples: where a sample is wider than a pixel, a line through them this thick, with a dot of this radius on each where a sample is at least so wide (pixels).",
+        "line": { "$type": "dimension", "$value": { "value": 1.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "dot": { "$type": "dimension", "$value": { "value": 1.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "dotSpacing": { "$type": "dimension", "$value": { "value": 4.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } } }
     },
     "ArmTint": {
         "$description": "A track's arm switch (ui/components/ArmButton.h): its dot, as a part of the button's height, and while it is off the dot's outline (ButtonTint::markEdge wide, in the ink of the surface it sits on at TrackTint::markInk, as every switch's light out) with a dot inside it in the same colour, as a part of the dot, the record sign, so that it isn't the hollow ring of a muted track's light beside it (SwitchTint); lit, the dot is the danger colour, as record buttons are.",
@@ -834,7 +844,7 @@
         "edgeGrab": { "$type": "dimension", "$value": { "value": 6, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
     },
     "RulerTint": {
-        "$description": "How a ruler marks the time (ui/timeline/TimelineEditor.h: TimelineRuler), in the muted text colour, kept quiet (the owner, 2026-11-06: \"less busy\"): a numbered bar's tick up from the foot to the loop's lane, its number this far right of it; the other bars' and the beats' ticks shorter and fainter, and none between the beats, which the grid under the ruler shows (pixels, and alphas). Ticks show only where they are so far apart, and numbers where they are so far apart (pixels).",
+        "$description": "How a ruler marks the time (ui/timeline/TimelineEditor.h: TimelineRuler), in the muted text colour, kept quiet (the owner, 2026-11-06: \"less busy\"): a numbered bar's tick up from the foot to the loop's lane, its number this far right of it; the other bars' and the beats' ticks shorter and fainter, and none between the beats, which the grid under the ruler shows (pixels, and alphas). Ticks show only where they are so far apart, and numbers where they are so far apart (pixels). Zoomed in, each beat is labelled with its bar and beat (\"5.2\") where beats are so far apart, and then each sixteenth with its sixteenth too (\"5.2.3\") where sixteenths are, each with a short tick (pixels).",
         "barTick": { "$type": "dimension", "$value": { "value": 5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "beatTick": { "$type": "dimension", "$value": { "value": 3, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "numberGap": { "$type": "dimension", "$value": { "value": 4, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
@@ -842,7 +852,9 @@
         "bar": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } } },
         "beat": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } },
         "tickSpacing": { "$type": "dimension", "$value": { "value": 10.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } } },
-        "numberSpacing": { "$type": "dimension", "$value": { "value": 36.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } } }
+        "numberSpacing": { "$type": "dimension", "$value": { "value": 36.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } } },
+        "beatLabelSpacing": { "$type": "dimension", "$value": { "value": 48.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } } },
+        "sixteenthLabelSpacing": { "$type": "dimension", "$value": { "value": 64.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } } }
     },
     "WavetableTint": {
         "$description": "How the synth's editor draws an oscillator's table (ui/devices/SynthEditor.h): its frames one behind another in the muted text color, the further back the higher and further right (by these parts of the drawing's height and width at the back), the frame it plays in the accent color, and where a sound dropped on it would go in a wash of the accent color (alphas); at most so many frames, and the drawing's height, at most and at least (pixels).",

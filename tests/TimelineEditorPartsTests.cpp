@@ -5,7 +5,9 @@
 // editors (PlaylistTests.cpp, PianoRollTests.cpp, ScrollingFrameTests.cpp, EditorToolTests.cpp).
 #include "EditorScreens.h"
 #include "TestHelpers.h"
+#include "model/commands/internal/Undo.h"
 #include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Tempo.h"
 #include "ui/timeline/EditorView.h"
 #include "ui/timeline/KeptSong.h"
 #include "ui/timeline/PlayheadFollow.h"
@@ -14,7 +16,10 @@
 #include "ui/timeline/ToolChoice.h"
 #include "ui/timeline/ZoomHistory.h"
 
+#include <algorithm>
 #include <cmath>
+#include <optional>
+#include <vector>
 
 using phazite::BeatDuration;
 using phazite::BeatPosition;
@@ -368,3 +373,142 @@ TEST_CASE ("What an editor keeps of the song: the tempo map and the loop as told
     CHECK_FALSE (kept.getLoopShown().has_value());
 }
 } // namespace phazite::test
+
+TEST_CASE ("A ruler says where it is at every zoom: the bars' numbers, then the beats', then the sixteenths', and the number of "
+           "the bar its left edge is in kept there, pushed aside by the next")
+{
+    // A playlist's, as every editor's ruler is the same (TimelineRuler); in 4/4 at 120 BPM.
+    phazite::test::PlaylistScreen screen;
+    auto& editor = screen.playlist;
+    auto* ruler = dynamic_cast<phazite::ui::TimelineRuler*> (phazite::test::findComponentWithTitle (editor, "Timeline"));
+    REQUIRE (ruler != nullptr);
+
+    // The labels painted, left to right.
+    const auto paint = [ruler]
+    {
+        juce::Image image (juce::Image::ARGB, ruler->getWidth(), ruler->getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        ruler->paintEntireComponent (g, false);
+        return ruler->getLabelsPainted();
+    };
+
+    const auto texts = [] (const std::vector<phazite::ui::TimelineRuler::Label>& labels)
+    {
+        juce::StringArray all;
+
+        for (const auto& label : labels)
+            all.add (label.text);
+
+        return all;
+    };
+
+    // A beat 12 pixels wide: bars' numbers alone.
+    editor.zoomTo ({ phazite::test::beatAt (0.0), phazite::test::beatAt (screen.lanes->getWidth() / 12.0) });
+    auto labels = paint();
+    REQUIRE_FALSE (labels.empty());
+    CHECK_FALSE (texts (labels).joinIntoString (" ").contains ("."));
+
+    // A beat 60 pixels wide: each beat by its bar and beat.
+    editor.zoomTo ({ phazite::test::beatAt (0.0), phazite::test::beatAt (screen.lanes->getWidth() / 60.0) });
+    labels = paint();
+    CHECK (texts (labels).contains ("1.2"));
+    CHECK (texts (labels).contains ("1.4"));
+    CHECK (texts (labels).contains ("2"));
+    CHECK_FALSE (texts (labels).contains ("1.2.2"));
+
+    // A sixteenth 70 pixels wide: each sixteenth too.
+    editor.zoomTo ({ phazite::test::beatAt (0.0), phazite::test::beatAt (screen.lanes->getWidth() / 280.0) });
+    labels = paint();
+    CHECK (texts (labels).contains ("1.1.2"));
+    CHECK (texts (labels).contains ("1.1.3"));
+    CHECK_FALSE (texts (labels).contains ("1.2"));
+
+    // Scrolled into bar 3, its start out of view: its number at the ruler's left, before any place's label, kept there.
+    const auto pinnedOf = [] (const std::vector<phazite::ui::TimelineRuler::Label>& all) -> std::optional<phazite::ui::TimelineRuler::Label>
+    {
+        for (const auto& label : all)
+            if (label.pinned)
+                return label;
+
+        return std::nullopt;
+    };
+
+    editor.setViewStart (phazite::test::beatAt (9.3));
+    labels = paint();
+    auto pinned = pinnedOf (labels);
+    REQUIRE (pinned.has_value());
+    CHECK (pinned->text == juce::String ("3"));
+    const auto keptAt = pinned->x;
+
+    for (const auto& label : labels)
+        if (! label.pinned)
+            CHECK (label.x > pinned->x);
+
+    editor.setViewStart (phazite::test::beatAt (10.1));
+    pinned = pinnedOf (paint());
+    REQUIRE (pinned.has_value());
+    CHECK (pinned->x == doctest::Approx (keptAt));
+
+    // Bar 4's start nearing the left edge pushes it aside, left of where bar 4's number is.
+    const auto ppb = editor.getView().pixelsPerBeat;
+    editor.setViewStart (phazite::test::beatAt (12.0) - phazite::BeatDuration::fromBeats (10.0 / ppb));
+    labels = paint();
+    pinned = pinnedOf (labels);
+    REQUIRE (pinned.has_value());
+    CHECK (pinned->x < keptAt);
+    const auto four = std::find_if (labels.begin(), labels.end(), [] (const auto& label) { return label.text == "4"; });
+    REQUIRE (four != labels.end());
+    CHECK (pinned->x < four->x);
+
+    // A bar's start in view: nothing kept.
+    editor.setViewStart (phazite::test::beatAt (0.0));
+    CHECK_FALSE (pinnedOf (paint()).has_value());
+}
+
+TEST_CASE ("A ruler labels a bar's beats by that bar's own beat: a time signature that changes in view changes which bars' "
+           "beats have room for their labels")
+{
+    phazite::test::PlaylistScreen screen;
+    auto& editor = screen.playlist;
+    auto& song = screen.getSong();
+    auto* ruler = dynamic_cast<phazite::ui::TimelineRuler*> (phazite::test::findComponentWithTitle (editor, "Timeline"));
+    REQUIRE (ruler != nullptr);
+
+    // 4/4, then a bar of 7/16 from bar 2, then 4/4 again from bar 3.
+    {
+        const phazite::UndoStep step (song, "Change Time Signatures");
+        phazite::setTimeSignatureChanges (song, { { phazite::test::beatAt (0.0), { 4, 4 } },
+                                                  { phazite::test::beatAt (4.0), { 7, 16 } },
+                                                  { phazite::test::beatAt (5.75), { 4, 4 } } });
+    }
+
+    phazite::test::dispatchPendingMessages();
+
+    const auto texts = [ruler]
+    {
+        juce::Image image (juce::Image::ARGB, ruler->getWidth(), ruler->getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        ruler->paintEntireComponent (g, false);
+        juce::StringArray all;
+
+        for (const auto& label : ruler->getLabelsPainted())
+            all.add (label.text);
+
+        return all;
+    };
+
+    // A quarter 60 pixels wide: a beat of 4/4 has room for its label, a beat of 7/16 (a sixteenth, 15 pixels) hasn't.
+    editor.zoomTo ({ phazite::test::beatAt (0.0), phazite::test::beatAt (screen.lanes->getWidth() / 60.0) });
+    auto shown = texts();
+    CHECK (shown.contains ("1.2"));
+    CHECK (shown.contains ("2"));
+    CHECK_FALSE (shown.contains ("2.2"));
+    CHECK (shown.contains ("3.2"));
+
+    // Seen from inside the bar of 7/16, the bar of 4/4 after it still has its beats' labels.
+    editor.setViewStart (phazite::test::beatAt (4.5));
+    shown = texts();
+    CHECK_FALSE (shown.contains ("2.2"));
+    CHECK (shown.contains ("3.2"));
+    CHECK (shown.contains ("3.4"));
+}
