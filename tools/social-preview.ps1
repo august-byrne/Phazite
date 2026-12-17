@@ -5,7 +5,7 @@
     picture of the window in the README (docs/images/phazite.png).
 
 .DESCRIPTION
-    A 1280 x 640 card in the dark theme's colours (src/ui/theme/DesignTokens.h) and Inter: the parts'
+    A 1280 x 640 card in the default look's colours (Porcelain, dark: resources/design/) and Inter: the parts'
     colours, the name, what Phazite is, and the window bleeding off the right edge. Run it after a new
     docs/images/phazite.png (tests/ReadmePicture.cpp makes it), from the repository root:
 
@@ -51,8 +51,9 @@ function Text([string] $s, $face, [double] $size, [string] $colour, [double] $ma
     $ft
 }
 
-# The dark palette's background, border, bright text, text and focus colour (VS Code's 2026 Dark), and the parts' colours.
-$background = '#121314'; $border = '#2a2b2c'; $textColour = '#ededed'; $dimText = '#bfbfbf'; $accent = '#3994bc'
+# The default look's palette (Porcelain, dark: resources/design/porcelain-dark.tokens.json): its background, border, bright
+# text, text and focus colour; and the parts' colours (base.tokens.json: partColours), the same in every look.
+$background = '#1a1b1d'; $border = '#34363a'; $textColour = '#f2f3f5'; $dimText = '#d7d9dc'; $accent = '#8fb0f2'
 $parts = '#e5534b', '#f0883e', '#d4a72c', '#57ab5a', '#39c5cf', '#539bf5', '#986ee2', '#e275ad'
 
 $shot = New-Object System.Windows.Media.Imaging.BitmapImage
