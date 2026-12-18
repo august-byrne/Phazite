@@ -17,15 +17,24 @@
 #include "RealTimePlayback.h"
 #include "app/MainWindow.h"
 #include "devices/core/Clock.h"
+#include "devices/reverb/Reverb.h"
+#include "devices/sampler/Sampler.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/engine/EngineContext.h"
 #include "model/mixer/MixerModel.h"
+#include "model/modulation/ModulationModel.h"
 #include "model/presets/PresetModel.h"
 #include "services/Library.h"
 #include "services/Settings.h"
 #include "ui/browser/Browser.h"
+#include "ui/devices/DeviceEditorBase.h"
+#include "ui/devices/DeviceWindowContent.h"
+#include "ui/devices/FmEditor.h"
+#include "ui/devices/ModulatorEditor.h"
+#include "ui/devices/MultibandEditor.h"
+#include "ui/devices/ParameterControls.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/Inspector.h"
 #include "ui/pianoroll/PianoRoll.h"
@@ -159,6 +168,15 @@ struct Stage
     // display's frames move where it is now.
     void write (const juce::String& name, juce::Component* part = nullptr, float scale = 3.0f)
     {
+        const juce::File folder (juce::SystemStats::getEnvironmentVariable ("PHAZITE_SITE_PICTURES", {}));
+        REQUIRE_MESSAGE (folder.isDirectory(), "set PHAZITE_SITE_PICTURES to the folder for the pictures, phazite-site's src/pictures");
+        writeTo (folder.getChildFile (name + look.ending + ".png"), part != nullptr ? *part : static_cast<juce::Component&> (screen.window),
+                 scale);
+    }
+
+    // The same into a file, of a component in the window or of another window's.
+    void writeTo (const juce::File& file, juce::Component& painted, float scale)
+    {
         Mouse (screen.window).moveTo ({ -100, -100 });
         phazite::EngineContext::AudioOutput output;
         output.isOpen = true;
@@ -172,11 +190,7 @@ struct Stage
         settle (300);
         screen.window.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0);
 
-        auto& painted = part != nullptr ? *part : static_cast<juce::Component&> (screen.window);
         const auto picture = painted.createComponentSnapshot (painted.getLocalBounds(), true, scale);
-        const juce::File folder (juce::SystemStats::getEnvironmentVariable ("PHAZITE_SITE_PICTURES", {}));
-        REQUIRE_MESSAGE (folder.isDirectory(), "set PHAZITE_SITE_PICTURES to the folder for the pictures, phazite-site's src/pictures");
-        const auto file = folder.getChildFile (name + look.ending + ".png");
         file.deleteFile();
         juce::FileOutputStream stream (file);
         REQUIRE (stream.openedOk());
@@ -404,4 +418,358 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
 
         MESSAGE (("Painted " + painted.joinIntoString (", ")).toStdString());
     }
+}
+
+//==============================================================================
+// Every view of Phazite's own devices, for reviews of their design rather than for the site: each device's editor in each of
+// its modes, pages and tabs, and in the states its own choices and groups show (the sampler's modes and the reverb's, an FM
+// operator's groups, the multiband's bands), as an example song plays through it, in the Devices view with the window at
+// three sizes and in a window of its own; and each kind of modulator's editor, as its chip pops it out. In the dark theme
+// alone. Run them from a build in the repository with
+//   phazite_tests.exe --test-suite=device-pictures --no-skip
+// with PHAZITE_DEVICE_PICTURES naming the folder for them (a folder for each device, its pictures numbered, and views.txt
+// saying what each shows), and PHAZITE_DEVICE_PICTURES_ONLY, where set, the devices to paint by name, separated by commas
+// ("EQ,Synth"; "Modulators" for the modulators' editors).
+namespace
+{
+juce::File getDevicePicturesFolder()
+{
+    const juce::File folder (juce::SystemStats::getEnvironmentVariable ("PHAZITE_DEVICE_PICTURES", {}));
+    REQUIRE_MESSAGE (folder.isDirectory(), "set PHAZITE_DEVICE_PICTURES to the folder for the pictures");
+    return folder;
+}
+
+bool isWanted (const juce::String& name)
+{
+    const auto only =
+        juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable ("PHAZITE_DEVICE_PICTURES_ONLY", {}), ",", {});
+
+    if (only.isEmpty())
+        return true;
+
+    for (const auto& wanted : only)
+        if (wanted.trim().equalsIgnoreCase (name))
+            return true;
+
+    return false;
+}
+
+// What a device shows beyond its modes, pages and tabs: a choice of its own set, a group of its own shown. Each sets it in
+// the editor and says what it set.
+using Shown = std::function<juce::String (phazite::ui::DeviceEditorBase&)>;
+
+Shown showChoice (phazite::devices::DeviceParameter parameter, int option)
+{
+    return [parameter, option] (phazite::ui::DeviceEditorBase& editor)
+    {
+        auto handle = phazite::ui::getParameterOf (editor.getDevice(), parameter);
+        handle.setValue ((float) option);
+        return handle.getName() + " " + handle.getText ((float) option);
+    };
+}
+
+std::vector<Shown> getStatesOf (const juce::String& typeName)
+{
+    std::vector<Shown> states;
+
+    if (typeName == "Sampler")
+        for (int mode = 0; mode < 4; ++mode)
+            states.push_back (showChoice (phazite::devices::Sampler::mode, mode));
+    else if (typeName == "Reverb")
+        for (int mode = 0; mode < 4; ++mode)
+            states.push_back (showChoice (phazite::devices::Reverb::mode, mode));
+    else if (typeName == "FM")
+        for (int group = 0; group < phazite::ui::FmEditor::numGroups; ++group)
+            states.push_back (
+                [group] (phazite::ui::DeviceEditorBase& editor)
+                {
+                    auto& fm = dynamic_cast<phazite::ui::FmEditor&> (editor);
+                    fm.showGroup ((phazite::ui::FmEditor::Group) group);
+                    return "group " + fm.getGroupTab ((phazite::ui::FmEditor::Group) group).getButtonText();
+                });
+    else if (typeName == "Multiband")
+    {
+        for (int band = 0; band < 4; ++band)
+            states.push_back (
+                [band] (phazite::ui::DeviceEditorBase& editor)
+                {
+                    auto& multiband = dynamic_cast<phazite::ui::MultibandEditor&> (editor);
+                    multiband.selectBand (band);
+                    return "band " + multiband.getBandButton (band).getButtonText();
+                });
+
+        states.push_back (
+            [] (phazite::ui::DeviceEditorBase& editor)
+            {
+                auto& multiband = dynamic_cast<phazite::ui::MultibandEditor&> (editor);
+
+                if (multiband.getSidechainTab().isShowing())
+                    multiband.getSidechainTab().triggerClick();
+
+                return juce::String ("the Sidechain tab clicked where it shows");
+            });
+    }
+
+    if (states.empty())
+        states.push_back ([] (phazite::ui::DeviceEditorBase&) { return juce::String(); });
+
+    return states;
+}
+
+// A device's pictures, numbered, in its folder, and what each shows, in views.txt there.
+struct ViewPictures
+{
+    ViewPictures (Stage& s, const juce::File& f)
+        : stage (s),
+          folder (f)
+    {
+        folder.deleteRecursively();
+        REQUIRE (folder.createDirectory());
+    }
+
+    ~ViewPictures() { folder.getChildFile ("views.txt").replaceWithText (lines.joinIntoString ("\n") + "\n"); }
+
+    void write (juce::Component& painted, const juce::String& what)
+    {
+        const auto file = folder.getChildFile (juce::String (++count).paddedLeft ('0', 3) + ".png");
+        stage.writeTo (file, painted, 1.0f);
+        lines.add (file.getFileName() + "  " + what + "  (" + juce::String (painted.getWidth()) + " x " + juce::String (painted.getHeight())
+                   + ")");
+    }
+
+    // An editor in every view it has: each of its modes, in each the states given, each page, and each of its columns' tabs, the
+    // first of each column's together, then the second, and so on. An editor not on the shared frame, as it shows.
+    void writeEveryView (const juce::String& where, juce::Component& painted, phazite::ui::DeviceEditorBase* editor,
+                         const std::vector<Shown>& states)
+    {
+        if (editor == nullptr)
+        {
+            write (painted, where);
+            return;
+        }
+
+        for (int mode = 0; mode < editor->getNumLayouts(); ++mode)
+        {
+            juce::StringArray said { where };
+
+            if (auto* modes = editor->getModeTabs())
+            {
+                modes->getTab (mode).triggerClick();
+                dispatchPendingMessages();
+                said.add ("mode " + modes->getTab (mode).getButtonText());
+            }
+
+            for (const auto& state : states)
+            {
+                auto stateSaid = said;
+                stateSaid.add (state (*editor));
+                dispatchPendingMessages();
+                auto& layout = editor->getLayout();
+
+                for (int page = 0; page < std::max (1, layout.getNumPages()); ++page)
+                {
+                    auto pageSaid = stateSaid;
+
+                    if (layout.usesPages())
+                    {
+                        layout.showPage (page);
+                        pageSaid.add ("page " + juce::String (page + 1) + " of " + juce::String (layout.getNumPages()) + ": "
+                                      + layout.getPageName (page));
+                    }
+
+                    // The columns under tabs on the page shown.
+                    const auto showsTabs = [&layout] (int column)
+                    {
+                        const auto* tab = layout.usesTabs (column) ? layout.getPartTab (column, 0) : nullptr;
+                        return tab != nullptr && tab->isShowing();
+                    };
+
+                    int depth = 1;
+
+                    for (int column = 0; column < layout.getNumColumns(); ++column)
+                        if (showsTabs (column))
+                            depth = std::max (depth, layout.getNumParts (column));
+
+                    for (int tab = 0; tab < depth; ++tab)
+                    {
+                        auto tabSaid = pageSaid;
+
+                        for (int column = 0; column < layout.getNumColumns(); ++column)
+                        {
+                            if (! showsTabs (column))
+                                continue;
+
+                            const auto part = std::min (tab, layout.getNumParts (column) - 1);
+                            layout.showPart (column, part);
+                            tabSaid.add ("tab " + layout.getTitle (column, part));
+                        }
+
+                        tabSaid.removeEmptyStrings();
+                        write (painted, tabSaid.joinIntoString (", "));
+                    }
+                }
+            }
+        }
+    }
+
+    Stage& stage;
+    const juce::File folder;
+    juce::StringArray lines;
+    int count = 0;
+};
+
+phazite::ui::DeviceEditorBase* findEditorIn (juce::Component& shown)
+{
+    if (auto* editor = dynamic_cast<phazite::ui::DeviceEditorBase*> (&shown))
+        return editor;
+
+    return findAll<phazite::ui::DeviceEditorBase> (shown).getFirst();
+}
+
+// A device as a song plays through it, from a beat: in the Devices view at each window size, then in a window of its own.
+void writeDeviceViews (Stage& stage, const juce::String& typeName, phazite::DeviceID device, phazite::TrackID track, double beat)
+{
+    INFO (typeName);
+    ViewPictures pictures (stage, getDevicePicturesFolder().getChildFile (typeName.toLowerCase().replaceCharacter (' ', '-')));
+    const auto states = getStatesOf (typeName);
+
+    stage.context().getSongSelection().selectOnly (track);
+    dispatchPendingMessages();
+    phazite::movePlayhead (stage.context(), phazite::BeatPosition::fromBeats (beat));
+    RealTimePlayback playback;
+    stage.run ("transport.playStop");
+    REQUIRE (playback.waitForBlocks (400));
+
+    for (const auto& size : { juce::Point<int> { 1280, 800 }, juce::Point<int> { 1920, 1080 }, juce::Point<int> { 2560, 1440 } })
+    {
+        stage.screen.window.setSize (size.x, size.y);
+        dispatchPendingMessages();
+        auto& view = stage.screen.showInDevicesView (device);
+        REQUIRE (view.getShownBody() != nullptr);
+        auto& body = *view.getShownBody();
+        pictures.writeEveryView ("window " + juce::String (size.x) + " x " + juce::String (size.y), body, findEditorIn (body), states);
+    }
+
+    stage.screen.window.setSize (1280, 800);
+    dispatchPendingMessages();
+
+    {
+        phazite::ui::DeviceWindowContent content (stage.context(), device);
+        TestWindow window (content, content.getWidth(), content.getHeight());
+        dispatchPendingMessages();
+        REQUIRE (content.getEditor() != nullptr);
+        pictures.writeEveryView ("own window", content, findEditorIn (*content.getEditor()), states);
+    }
+
+    stage.run ("transport.playStop");
+}
+
+// Where a track plays: a beat into its first clip; a track without clips (a bus, a return, the master) at the song's 17th bar.
+double getBeatWhereItPlays (Stage& stage, phazite::TrackID track)
+{
+    const auto clips =
+        track.isValid() ? phazite::getClips (stage.context(), track) : decltype (phazite::getClips (stage.context(), track)) {};
+    return clips.empty() ? 64.0 : clips.front().range.getStart().inBeats() + 1.0;
+}
+} // namespace
+
+TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through them" * doctest::test_suite ("device-pictures")
+           * doctest::skip())
+{
+    Look look;
+    look.show (themes[0]);
+    juce::StringArray painted;
+
+    // Each as the first example song that has it sets it, playing where its track plays.
+    for (const auto* song : { "houseGroove", "loFiBeat", "exodus" })
+    {
+        Stage stage (look, song);
+        juce::StringArray own;
+
+        for (const auto& type : phazite::getDeviceTypes (stage.context()))
+            if (type.isBuiltIn)
+                own.add (type.name);
+
+        const auto channels = phazite::getMixerChannels (stage.context());
+        auto tracks = channels.tracks;
+        tracks.insert (tracks.end(), channels.returns.begin(), channels.returns.end());
+        tracks.push_back ({}); // the master
+
+        for (const auto track : tracks)
+        {
+            auto devices = phazite::getEffects (stage.context(), track);
+
+            if (const auto instrument = phazite::getInstrument (stage.context(), track))
+                devices.push_back (*instrument);
+
+            for (const auto& device : devices)
+            {
+                if (device.isContainer || ! own.contains (device.name) || painted.contains (device.name))
+                    continue;
+
+                painted.add (device.name);
+
+                if (isWanted (device.name))
+                    writeDeviceViews (stage, device.name, device.id, track, getBeatWhereItPlays (stage, track));
+            }
+        }
+    }
+
+    // The others after the effects of a track that plays, each with the first of its presets, or as it starts where it has
+    // none (the Tuner, which has nothing to keep).
+    {
+        Stage stage (look, "houseGroove");
+        const auto track = stage.track ("Chords");
+
+        for (const auto& type : phazite::getDeviceTypes (stage.context()))
+        {
+            if (! type.isBuiltIn || type.isInstrument || painted.contains (type.name))
+                continue;
+
+            painted.add (type.name);
+
+            if (! isWanted (type.name))
+                continue;
+
+            phazite::addEffect (stage.context(), track, type);
+            dispatchPendingMessages();
+            const auto device = phazite::getEffects (stage.context(), track).back().id;
+            auto presets = getFactoryPresetsFolder().getChildFile (type.name).findChildFiles (
+                juce::File::findFiles, true, juce::String ("*") + phazite::presetExtension);
+            presets.sort();
+
+            if (! presets.isEmpty())
+                REQUIRE (phazite::loadPresetInto (stage.context(), device, presets.getFirst()));
+
+            dispatchPendingMessages();
+            writeDeviceViews (stage, type.name, device, track, 64.0);
+        }
+    }
+
+    // Each kind of modulator's editor, on a track that plays, as its chip pops it out.
+    if (isWanted ("Modulators"))
+    {
+        Stage stage (look, "houseGroove");
+        const auto track = stage.track ("Chords");
+        ViewPictures pictures (stage, getDevicePicturesFolder().getChildFile ("modulators"));
+        phazite::movePlayhead (stage.context(), phazite::BeatPosition::fromBeats (64.0));
+        RealTimePlayback playback;
+        stage.run ("transport.playStop");
+        REQUIRE (playback.waitForBlocks (200));
+
+        for (const auto type : phazite::allModulatorTypes)
+        {
+            const auto modulator = phazite::addModulator (stage.context(), track, type);
+            REQUIRE (modulator.isValid());
+            dispatchPendingMessages();
+            phazite::ui::ModulatorEditor editor (stage.context(), modulator);
+            TestWindow window (editor, editor.getWidth(), editor.getHeight());
+            REQUIRE (playback.waitForBlocks (100));
+            pictures.write (editor, phazite::getModulator (stage.context(), modulator)->name);
+        }
+
+        stage.run ("transport.playStop");
+    }
+
+    MESSAGE (("Painted " + painted.joinIntoString (", ")).toStdString());
 }
