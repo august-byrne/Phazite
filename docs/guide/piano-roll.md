@@ -86,14 +86,16 @@ shows a stem for each note.
 | Drag elsewhere | Sets the velocities under the pointer |
 | Right-drag | Draws a straight ramp |
 | Wheel over a note's stem | Raises or lowers the velocities there, a burst of turns one undo step; elsewhere it scrolls, and a scroll you began goes on past the stems |
-| Drag the line over the lane | Makes the lane taller or shorter |
-| The chevron at its top left | Folds the lane to a thin row, or opens it |
+| Drag the line over the lane | Makes the lane taller or shorter; drag it all the way down to fold the lane to a thin row, and up from the row to open it |
+| Double-click the line over the lane | Opens the lane at its first height |
+
+**Fold the Lane**, last in the list at the lane's top left, folds it or opens it again as tall as it was.
 
 ## Controllers
 
 The lane under the notes shows the velocities, or a controller's values: the sustain pedal, the mod wheel, any other
-controller, the pitch bend, the keys' pressure or program changes, on one MIDI channel. Click the list under the
-lane's chevron (it reads **Velocity**; beside the chevron while the lane is folded) and pick one:
+controller, the pitch bend, the keys' pressure or program changes, on one MIDI channel. Click the list at the lane's
+top left (it reads **Velocity**) and pick one; on a folded lane, that opens it:
 
 - **In these clips** lists what the clips you are editing hold. While they hold values the lane doesn't show, the list
   has a dot before its arrow, and its tooltip names them: they play, whichever lane shows.

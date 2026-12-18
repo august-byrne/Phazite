@@ -428,6 +428,15 @@ void PianoRoll::addCommands (CommandRegistry& registry)
                     },
                     .isTicked = [this] { return showGhostNotes; } });
 
+    // The lane under the notes, as its edge folds it: the lane's menu lists it, and the keys and the palette reach it.
+    registry.add ({ .id = "pianoRoll.foldLane",
+                    .name = words::commands::pianoRoll::foldLane::name,
+                    .category = categories::pianoRoll,
+                    .description = words::commands::pianoRoll::foldLane::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::pianoRoll::foldLane::synonyms),
+                    .perform = [this] { setVelocityFolded (! velocityFolded); },
+                    .isTicked = [this] { return velocityFolded; } });
+
     registry.add ({ .id = "pianoRoll.snapToKey",
                     .name = words::commands::pianoRoll::snapToKey::name,
                     .category = categories::pianoRoll,

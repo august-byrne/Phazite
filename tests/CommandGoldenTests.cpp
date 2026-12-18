@@ -1142,6 +1142,7 @@ const std::vector<std::pair<juce::String, juce::String>>& getWindowCommandsNotRu
         { "note.selectAll", selects },
         { "note.deselectAll", selects },
         { "pianoRoll.ghostNotes", setting },
+        { "pianoRoll.foldLane", showsView },
         { "pianoRoll.snapToKey", setting },
         { "help.guide", help },
         { "help.lesson.beat", help },

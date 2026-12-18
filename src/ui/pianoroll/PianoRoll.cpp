@@ -31,7 +31,6 @@ namespace
     constexpr int minRowHeight = 6, maxRowHeight = 32;
     constexpr int minimumNotesHeight = 48; // what dragging the velocity lane taller leaves the notes
     constexpr int velocityEdgeHeight = 6;  // the line between them takes a drag this tall
-    constexpr int chevronSize = 16;        // the velocity lane's, which folds it
 
     // A clip opens zoomed to show it with a quarter of its length after it to draw on, and at least two bars of 4/4, but
     // never smaller than the editors' usual zoom, so that a quarter-beat note is wide enough to grab.
@@ -40,8 +39,12 @@ namespace
 } // namespace
 
 //==============================================================================
-// The line between the notes and the velocity lane: a drag up or down sizes the lane, as Ableton Live's lanes are sized by
-// the divider over them, and a double-click puts it back at its first height.
+// The line between the notes and the lane under them, open or folded: a drag up or down sizes the lane, as Ableton Live's
+// lanes and FL Studio's event area are sized by the divider over them. Dragged below the lane's smallest height, nearer the
+// thin row than that, it folds the lane to the row, as a panel's edge dragged small folds it in VS Code, so that the lane
+// has one control for its size and no fold button beside its chooser's arrow; dragged up from the row, the lane opens
+// again at the pointer. The lane folds where the pointer is, not as the button comes up, so that the drag shows what it
+// will leave. A double-click puts it back, open, at its first height.
 struct PianoRoll::VelocityEdge : public juce::Component
 {
     explicit VelocityEdge (PianoRoll& r)
@@ -52,11 +55,22 @@ struct PianoRoll::VelocityEdge : public juce::Component
         setHelpText (words::pianoRoll::velocityEdge::help);
     }
 
-    void mouseDown (const juce::MouseEvent&) override { heightAtPress = roll.velocityHeight; }
+    // Over the chooser's top, which it meets, the click is the chooser's: all of the chooser that shows takes it, and the
+    // edge's half over the line, above the chooser, stays the edge's.
+    bool hitTest (int x, int y) override { return ! roll.laneButton->getBounds().contains (getPosition() + juce::Point<int> (x, y)); }
+
+    void mouseDown (const juce::MouseEvent&) override
+    {
+        heightAtPress = roll.velocityHeight;
+        shownAtPress = roll.getVelocityLaneHeight();
+    }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        roll.velocityHeight = roll.clampVelocityHeight (heightAtPress - e.getDistanceFromDragStartY());
+        // Folded, the lane keeps the height it had open, which it opens at again by the command or its chooser.
+        const auto wanted = shownAtPress - e.getDistanceFromDragStartY();
+        roll.velocityFolded = wanted < (foldedVelocityHeight + minimumVelocityHeight) / 2;
+        roll.velocityHeight = roll.velocityFolded ? heightAtPress : roll.clampVelocityHeight (wanted);
         roll.resized();
     }
 
@@ -65,12 +79,14 @@ struct PianoRoll::VelocityEdge : public juce::Component
     void mouseDoubleClick (const juce::MouseEvent&) override
     {
         roll.velocityHeight = defaultVelocityHeight;
+        roll.velocityFolded = false;
         roll.resized();
         roll.velocityLaneChanged();
     }
 
     PianoRoll& roll;
-    int heightAtPress = defaultVelocityHeight;
+    int heightAtPress = defaultVelocityHeight; // open, as it was
+    int shownAtPress = defaultVelocityHeight;  // as it showed, open or folded
 };
 
 //==============================================================================
@@ -82,7 +98,6 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
       keyButton (words::pianoRoll::row::keyName),
       chordButton (words::pianoRoll::row::chordStamp),
       ghostButton (words::pianoRoll::row::ghostNotes, Icon::ghost),
-      velocityFoldButton (words::pianoRoll::velocityFold::title, Icon::expanded),
       velocityEdge (std::make_unique<VelocityEdge> (*this)),
       keys (std::make_unique<Keys> (*this)),
       grid (std::make_unique<NoteGrid> (*this)),
@@ -178,14 +193,8 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
     addAndMakeVisible (clipLabel);
     addAndMakeVisible (keys.get());
 
-    // The lane under the notes folds by its chevron to a thin row, and sizes by its edge; its chooser, by the chevron (under it
-    // while the lane is open, beside it folded: placeLaneControls()), picks what it shows.
-    setButtonIntent (velocityFoldButton, ButtonIntent::toggle);
-    velocityFoldButton.setBare (true); // a disclosure chevron: no wash in the card's corner
-    velocityFoldButton.setMouseClickGrabsKeyboardFocus (false);
-    velocityFoldButton.onClick = [this] { setVelocityFolded (! velocityFolded); };
-    showFoldState();
-    addAndMakeVisible (velocityFoldButton);
+    // The lane under the notes sizes, folds to a thin row and opens again by its edge; its chooser, at its top left
+    // (placeLaneControls()), picks what it shows.
     laneButton->onClick = [this] { showLaneMenu(); };
     addAndMakeVisible (*laneButton);
     addAndMakeVisible (*velocityEdge);
@@ -928,7 +937,7 @@ void PianoRoll::paint (juce::Graphics& g)
     paintEditorBackground (g);
     const auto& p = getPalette (*this);
 
-    // The lane's column under the keys, where its chevron and its chooser are, on the lane's own ground, the editor's canvas
+    // The lane's column under the keys, where its chooser is, on the lane's own ground, the editor's canvas
     // (getRowGround()), so that the lane reads as one band from the keys' column to the right edge, under the note grid as the
     // keys are, apart from the panel's plate round it; parted from the lane by a line where the keys' edge runs above it (as
     // Keys::paint() draws that). Folded, the lane is that row alone, all of it, on the same ground.
@@ -972,11 +981,11 @@ void PianoRoll::resized()
     placeTimelinePart (*velocityLane, velocityRow.withTrimmedLeft (keysWidth));
     placeTimelinePart (*controlLane, velocityRow.withTrimmedLeft (keysWidth));
 
-    // The lane's chevron and its chooser; its edge over the line above it, which a folded lane hasn't.
-    placeLaneControls();
-    velocityEdge->setVisible (! velocityFolded);
+    // The lane's edge over the line above it, open or folded, which leaves the click to the chooser where they meet; and the
+    // chooser.
     velocityEdge->setBounds (velocityRow.getX(), velocityRow.getY() - velocityEdgeHeight / 2, velocityRow.getWidth(), velocityEdgeHeight);
     velocityEdge->toFront (false);
+    placeLaneControls();
 
     // The rows' scroll bar over the notes' right edge, thin and see-through: it takes no room of their own.
     verticalScrollBar.setBounds (area.removeFromRight (ScrollTint::overlayWidth));
@@ -988,41 +997,23 @@ void PianoRoll::resized()
 
 void PianoRoll::placeLaneControls()
 {
-    // The chevron at the lane's top left. Open, the chooser on the row under it, across the column under the keys, where its
-    // name has the column's room at its size (the lane is two rows tall at least); folded, beside the chevron in the one row
-    // the lane is then, as wide as its name, its mark and its arrow need.
-    const auto chevron = chevronSize;
-    velocityFoldButton.setBounds (velocityRow.getX() + Space::xs / 2, velocityRow.getY() + (foldedVelocityHeight - chevron) / 2, chevron,
-                                  chevron);
+    // The chooser on the lane's first row, across the column under the keys, where its name has the column's room at its size;
+    // folded, in the same place, wider where its name, its mark and its arrow need more, as the one row the lane is then has
+    // the room all across.
+    auto width = keysWidth - Space::xs;
 
     if (velocityFolded)
-    {
-        const auto left = velocityFoldButton.getRight() + Space::xs / 2;
-        laneButton->setBounds (left, velocityRow.getY() + 1, std::min (laneButton->getIdealWidth(), velocityRow.getRight() - left),
-                               foldedVelocityHeight - 2);
-    }
-    else
-    {
-        laneButton->setBounds (velocityRow.getX() + Space::xs / 2, velocityRow.getY() + foldedVelocityHeight + 1, keysWidth - Space::xs,
-                               foldedVelocityHeight - 2);
-    }
+        width = std::min (std::max (width, laneButton->getIdealWidth()), velocityRow.getWidth() - Space::xs);
+
+    laneButton->setBounds (velocityRow.getX() + Space::xs / 2, velocityRow.getY() + 1, width, foldedVelocityHeight - 2);
 }
 
 void PianoRoll::setVelocityLane (int height, bool folded)
 {
     velocityHeight = std::max (minimumVelocityHeight, height);
     velocityFolded = folded;
-    showFoldState();
     resized();
     repaint();
-}
-
-void PianoRoll::showFoldState()
-{
-    // The chevron's icon and its tooltip, set as the lane folds or opens, not at each layout (placeLaneControls() runs at every
-    // change of the clips' lanes, and a tooltip is a string made afresh).
-    velocityFoldButton.setIcon (velocityFolded ? Icon::folded : Icon::expanded);
-    velocityFoldButton.setTooltip (velocityFolded ? words::pianoRoll::velocityFold::show : words::pianoRoll::velocityFold::fold);
 }
 
 int PianoRoll::getVelocityLaneHeight() const noexcept
@@ -1038,8 +1029,10 @@ int PianoRoll::clampVelocityHeight (int height) const
 
 void PianoRoll::setVelocityFolded (bool shouldFold)
 {
+    if (velocityFolded == shouldFold)
+        return;
+
     velocityFolded = shouldFold;
-    showFoldState();
     resized();
     repaint();
     velocityLaneChanged();

@@ -186,7 +186,7 @@ struct PianoRoll::VelocityLane : public juce::Component,
 };
 
 //==============================================================================
-// The chooser of what the lane under the notes shows (PianoRoll::getLaneMenu()), with its chevron: a list to pick from, as every
+// The chooser of what the lane under the notes shows (PianoRoll::getLaneMenu()), at its top left: a list to pick from, as every
 // list is drawn (paintListField()), the lane's name at its size, cut short with an ellipsis where the room is short and whole in
 // its tooltip, its arrow at its right, and before the arrow, clear of it, a mark while the clips shown hold values the lane
 // doesn't show, which its tooltip names (nothing plays unseen).

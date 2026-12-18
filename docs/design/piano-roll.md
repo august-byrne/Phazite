@@ -123,25 +123,33 @@ Delete and Zoom.
 - The lane under the notes, the velocities' or a controller's, is part of the same time line as the note grid: it paints
   on the editor's canvas, the ground of the grid's rows out of the key (the background colour), with the clips' wash and
   end lines and the grid's lines as the grid draws them, so that it reads apart from the panel's plate round it in every
-  look. Its column under the keys, where its chevron and its chooser are, is on the same ground, parted from the lane by
+  look. Its column under the keys, where its chooser is, is on the same ground, parted from the lane by
   a line where the keys' edge runs, so that the lane reads as one band from the keys' column to the right edge (the
   owner, 2026-12-17: "the velocity left area is still very close in colour to the background panel"); folded, its row is
   that ground all across. Its marks in a track's colour (stems and balls, a controller's steps, dots and stems, a program
   change's line) are that colour in the dark modes, and in the light ones that colour deepened until it reads 3:1 on the
   clip's wash, as a track's capsule's edge is; selected, in the accent.
-- The chevron at the lane's top left folds it, bare: its icon alone with no wash, muted until the pointer is over it.
-  The chooser is drawn as every list to pick from is, its name at its left at the small size (never squeezed, cut short
+- The line over the lane sizes it, folds it and opens it, as Ableton Live's lanes and FL Studio's event area are sized
+  by the divider over them and a panel's edge dragged small folds it in VS Code: dragged below the lane's smallest
+  height (32 pixels), nearer the 20-pixel row than that, the lane folds to the row as the pointer goes there; dragged up
+  from the row, it opens at the pointer; a double-click opens it at its first height. Fold the Lane (`pianoRoll.foldLane`,
+  last in the chooser's menu, ticked while folded) folds it and opens it again as tall as it was, and a lane chosen in
+  the chooser's menu opens it. Until 2026-12-18 a chevron at the lane's top left folded it, a second arrow pointing down
+  over the chooser's own (the owner: "why does the velocity section under the piano roll have two expansion arrows?"):
+  the line already set the lane's size, so the fold became its smallest end, and the chooser's arrow is the column's
+  only one.
+- The chooser is drawn as every list to pick from is, its name at its left at the small size (never squeezed, cut short
   with "…" where the room is short and whole in its tooltip), its arrow at its right, and before the arrow a dot while
-  the clips hold values the lane doesn't show. Open, it sits on its own row under the chevron, across the column under the keys, so that the lane
-  is two rows tall at least (40 pixels); folded, beside the chevron, as wide as its name needs.
+  the clips hold values the lane doesn't show. It sits on the lane's first row, across the column under the keys; folded,
+  in the same place, wider where its name needs more.
 
 | In the velocity lane | Does |
 | --- | --- |
 | Drag from a selected note's bar | Moves every selected note's velocity by as much, keeping their differences |
 | Drag elsewhere | Sets the velocities under the pointer |
 | Right drag | Draws a straight ramp |
-| Drag the line between the lane and the notes | Makes the lane taller or shorter (40 pixels at least) |
-| Click the chevron at its top left | Folds the lane to a thin row, or opens it |
+| Drag the line between the lane and the notes | Makes the lane taller or shorter (32 pixels at least); further down, folds it to a thin row; up from the row, opens it |
+| Double-click that line | Opens the lane at its first height |
 
 The settings keep the lane's height and whether it is folded.
 
@@ -153,12 +161,13 @@ number ("Sustain Pedal (CC 64)", "Mod Wheel (CC 1)", "Brightness (CC 74)", or "C
 pitch bend, the channel's pressure, a note's pressure (every note's) or program changes, with ", Channel 2" after its
 name on another channel than the first. Its height, its fold and the line that sizes it are the velocity lane's.
 
-- **The chooser**, a list under the lane's chevron (beside it in the folded row), shows the lane's name, cut where
+- **The chooser**, a list at the lane's top left (in the folded row too), shows the lane's name, cut where
   the room is short and whole in its tooltip. Its menu: Velocity; "In these clips", each lane the clips shown hold values
   of, by channel, then kind, then number; the usual ones they don't hold, on the first channel (Pitch Bend, Mod Wheel,
   Sustain Pedal, Expression, Volume, Pan, Channel Pressure, Program Change); Other Controller, the controllers 0 to 119;
-  Channel, 1 to 16, which shows the same kind on that channel; and Delete All of the lane's values that play in the
-  clips shown (what a trim hides stays), one undo step. The lane shown is ticked.
+  Channel, 1 to 16, which shows the same kind on that channel; Delete All of the lane's values that play in the
+  clips shown (what a trim hides stays), one undo step; and Fold the Lane. The lane shown is ticked, and a lane chosen
+  opens a folded lane.
 - **Nothing plays unseen:** while the clips shown hold values the lane doesn't show, the chooser has a mark, and its
   tooltip names them ("These clips also hold Sustain Pedal (CC 64) and Pitch Bend").
 - **Values are steps**, as MIDI has them: each holds until the next. The lane draws a stepped line with what is under it

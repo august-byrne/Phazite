@@ -215,6 +215,7 @@ note.applyTransform | return
 note.cancelTransform | escape
 pianoRoll.drumMode
 pianoRoll.ghostNotes
+pianoRoll.foldLane
 pianoRoll.snapToKey
 pianoRoll.keyForAllTracks
 help.guide

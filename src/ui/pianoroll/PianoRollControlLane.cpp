@@ -2,6 +2,7 @@
 // The piano roll's controller lane, in the velocity lane's place while a controller is chosen, and the chooser of what the
 // lane under the notes shows (docs/design/piano-roll.md, "Controller lanes").
 #include "PianoRollParts.h"
+#include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/TrackHue.h"
@@ -157,15 +158,15 @@ PianoRoll::LaneButton::LaneButton()
     setTitle (words::controlLane::chooser::title (words::shared::velocity));
     setDescription (words::controlLane::chooser::description);
     setTooltip (words::shared::velocity);
-    setMouseClickGrabsKeyboardFocus (false); // as the fold chevron beside it: the keys stay with the piano roll
+    setMouseClickGrabsKeyboardFocus (false); // as the row's settings: the keys stay with the piano roll
 }
 
 void PianoRoll::LaneButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
     // A list to pick the lane from, drawn as every list to pick from is (paintListField(), as a device's filter type): the lane's
-    // name at its left, its arrow at its right, so that the chevron by it reads as the lane's fold. Its arrow nearer its edge
-    // than a wider list's, for its name's room in the column under the keys; its name at the small size, never squeezed, cut
-    // short with an ellipsis where it doesn't fit, whole in its tooltip.
+    // name at its left, its arrow at its right. Its arrow nearer its edge than a wider list's, for its name's room in the
+    // column under the keys; its name at the small size, never squeezed, cut short with an ellipsis where it doesn't fit,
+    // whole in its tooltip.
     const auto bounds = getLocalBounds().toFloat();
     paintListField (g, *this, highlighted || down, isDrawnFocused (*this), arrowInset);
     g.setColour (findColour (juce::ComboBox::textColourId).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
@@ -275,12 +276,16 @@ juce::PopupMenu PianoRoll::getLaneMenu()
     juce::PopupMenu menu;
     const juce::Component::SafePointer<PianoRoll> safeThis (this);
 
+    // A lane chosen is wanted in view: a folded lane opens.
     const auto choose = [safeThis] (std::optional<ControlLane> lane)
     {
         return [safeThis, lane]
         {
-            if (safeThis != nullptr)
-                safeThis->showLane (lane);
+            if (safeThis == nullptr)
+                return;
+
+            safeThis->showLane (lane);
+            safeThis->setVelocityFolded (false);
         };
     };
 
@@ -346,6 +351,9 @@ juce::PopupMenu PianoRoll::getLaneMenu()
                       });
     }
 
+    // Folding it, ticked while it is folded: the lane's edge does it too, which a click here needn't find.
+    menu.addSeparator();
+    addCommandItem (menu, getCommands(), "pianoRoll.foldLane");
     return menu;
 }
 
