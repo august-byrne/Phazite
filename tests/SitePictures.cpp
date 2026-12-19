@@ -17,7 +17,6 @@
 #include "RealTimePlayback.h"
 #include "app/MainWindow.h"
 #include "devices/core/Clock.h"
-#include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
@@ -30,6 +29,7 @@
 #include "services/Settings.h"
 #include "ui/browser/Browser.h"
 #include "ui/devices/DeviceEditorBase.h"
+#include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceWindowContent.h"
 #include "ui/devices/FmEditor.h"
 #include "ui/devices/ModulatorEditor.h"
@@ -40,6 +40,9 @@
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/theme/LookAndFeel.h"
+
+#include <algorithm>
+#include <vector>
 
 namespace
 {
@@ -422,9 +425,10 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
 
 //==============================================================================
 // Every view of Phazite's own devices, for reviews of their design rather than for the site: each device's editor in each of
-// its modes, pages and tabs, and in the states its own choices and groups show (the sampler's modes and the reverb's, an FM
-// operator's groups, the multiband's bands), as an example song plays through it, in the Devices view with the window at
-// three sizes and in a window of its own; and each kind of modulator's editor, as its chip pops it out. In the dark theme
+// its modes, its Main and More, pages and tabs, and in the states its own choices and groups show (the sampler's modes, an
+// FM operator's groups, the multiband's bands), as an example song plays through it, in the Devices view with the window at
+// three sizes and at a third of the default dock's width, and in a window of its own; and each kind of modulator's editor,
+// as its chip pops it out. In the dark theme
 // alone. Run them from a build in the repository with
 //   phazite_tests.exe --test-suite=device-pictures --no-skip
 // with PHAZITE_DEVICE_PICTURES naming the folder for them (a folder for each device, its pictures numbered, and views.txt
@@ -475,9 +479,6 @@ std::vector<Shown> getStatesOf (const juce::String& typeName)
     if (typeName == "Sampler")
         for (int mode = 0; mode < 4; ++mode)
             states.push_back (showChoice (phazite::devices::Sampler::mode, mode));
-    else if (typeName == "Reverb")
-        for (int mode = 0; mode < 4; ++mode)
-            states.push_back (showChoice (phazite::devices::Reverb::mode, mode));
     else if (typeName == "FM")
         for (int group = 0; group < phazite::ui::FmEditor::numGroups; ++group)
             states.push_back (
@@ -486,6 +487,14 @@ std::vector<Shown> getStatesOf (const juce::String& typeName)
                     auto& fm = dynamic_cast<phazite::ui::FmEditor&> (editor);
                     fm.showGroup ((phazite::ui::FmEditor::Group) group);
                     return "group " + fm.getGroupTab ((phazite::ui::FmEditor::Group) group).getButtonText();
+                });
+    else if (typeName == "Synth")
+        for (int view = 0; view < 3; ++view)
+            states.push_back (
+                [view] (phazite::ui::DeviceEditorBase& editor)
+                {
+                    editor.showView (view);
+                    return "view " + editor.getViewName (view);
                 });
     else if (typeName == "Multiband")
     {
@@ -537,8 +546,9 @@ struct ViewPictures
                    + ")");
     }
 
-    // An editor in every view it has: each of its modes, in each the states given, each page, and each of its columns' tabs, the
-    // first of each column's together, then the second, and so on. An editor not on the shared frame, as it shows.
+    // An editor in every view it has: each of its modes, in each the states given, each of the mode's views (its Main, then
+    // its More, or the device's own views) that didn't show beside one painted already, each page, and each of its columns'
+    // tabs, the first of each column's together, then the second, and so on. An editor not on the shared frame, as it shows.
     void writeEveryView (const juce::String& where, juce::Component& painted, phazite::ui::DeviceEditorBase* editor,
                          const std::vector<Shown>& states)
     {
@@ -564,50 +574,86 @@ struct ViewPictures
                 auto stateSaid = said;
                 stateSaid.add (state (*editor));
                 dispatchPendingMessages();
-                auto& layout = editor->getLayout();
+                const auto shownFirst = editor->getShownView();
+                std::vector<int> viewsPainted;
 
-                for (int page = 0; page < std::max (1, layout.getNumPages()); ++page)
+                for (int view = 0; view < editor->getNumViews(); ++view)
                 {
-                    auto pageSaid = stateSaid;
+                    if ((editor->getModeTabs() != nullptr && editor->getViewMode (view) != mode)
+                        || std::find (viewsPainted.begin(), viewsPainted.end(), view) != viewsPainted.end())
+                        continue;
 
-                    if (layout.usesPages())
-                    {
-                        layout.showPage (page);
-                        pageSaid.add ("page " + juce::String (page + 1) + " of " + juce::String (layout.getNumPages()) + ": "
-                                      + layout.getPageName (page));
-                    }
+                    editor->showView (view);
 
-                    // The columns under tabs on the page shown.
-                    const auto showsTabs = [&layout] (int column)
-                    {
-                        const auto* tab = layout.usesTabs (column) ? layout.getPartTab (column, 0) : nullptr;
-                        return tab != nullptr && tab->isShowing();
-                    };
+                    if (editor->getShownView() != view)
+                        continue;
 
-                    int depth = 1;
+                    for (int each = 0; each < editor->getNumViews(); ++each)
+                        if (editor->isViewShown (each))
+                            viewsPainted.push_back (each);
 
-                    for (int column = 0; column < layout.getNumColumns(); ++column)
-                        if (showsTabs (column))
-                            depth = std::max (depth, layout.getNumParts (column));
+                    auto viewSaid = stateSaid;
 
-                    for (int tab = 0; tab < depth; ++tab)
-                    {
-                        auto tabSaid = pageSaid;
+                    if (editor->areViewsSideBySide())
+                        viewSaid.add ("views side by side");
+                    else if (editor->isMoreView (view))
+                        viewSaid.add ("More");
+                    else if (editor->getViewName (view).isNotEmpty())
+                        viewSaid.add ("view " + editor->getViewName (view));
 
-                        for (int column = 0; column < layout.getNumColumns(); ++column)
-                        {
-                            if (! showsTabs (column))
-                                continue;
-
-                            const auto part = std::min (tab, layout.getNumParts (column) - 1);
-                            layout.showPart (column, part);
-                            tabSaid.add ("tab " + layout.getTitle (column, part));
-                        }
-
-                        tabSaid.removeEmptyStrings();
-                        write (painted, tabSaid.joinIntoString (", "));
-                    }
+                    writeView (painted, *editor, viewSaid);
                 }
+
+                editor->showView (shownFirst);
+            }
+        }
+    }
+
+    // The view an editor shows, on each of its pages, and in each its columns' tabs.
+    void writeView (juce::Component& painted, phazite::ui::DeviceEditorBase& editor, const juce::StringArray& viewSaid)
+    {
+        auto& layout = editor.getLayout();
+
+        for (int page = 0; page < std::max (1, layout.getNumPages()); ++page)
+        {
+            auto pageSaid = viewSaid;
+
+            if (layout.usesPages())
+            {
+                layout.showPage (page);
+                pageSaid.add ("page " + juce::String (page + 1) + " of " + juce::String (layout.getNumPages()) + ": "
+                              + layout.getPageName (page));
+            }
+
+            // The columns under tabs on the page shown.
+            const auto showsTabs = [&layout] (int column)
+            {
+                const auto* tab = layout.usesTabs (column) ? layout.getPartTab (column, 0) : nullptr;
+                return tab != nullptr && tab->isShowing();
+            };
+
+            int depth = 1;
+
+            for (int column = 0; column < layout.getNumColumns(); ++column)
+                if (showsTabs (column))
+                    depth = std::max (depth, layout.getNumParts (column));
+
+            for (int tab = 0; tab < depth; ++tab)
+            {
+                auto tabSaid = pageSaid;
+
+                for (int column = 0; column < layout.getNumColumns(); ++column)
+                {
+                    if (! showsTabs (column))
+                        continue;
+
+                    const auto part = std::min (tab, layout.getNumParts (column) - 1);
+                    layout.showPart (column, part);
+                    tabSaid.add ("tab " + layout.getTitle (column, part));
+                }
+
+                tabSaid.removeEmptyStrings();
+                write (painted, tabSaid.joinIntoString (", "));
             }
         }
     }
@@ -652,6 +698,16 @@ void writeDeviceViews (Stage& stage, const juce::String& typeName, phazite::Devi
 
     stage.screen.window.setSize (1280, 800);
     dispatchPendingMessages();
+
+    // At a third of the default dock's width (a Windows-snapped half of a small screen gives about that), as tall: an editor of
+    // its own in a window that size.
+    {
+        auto editor = phazite::ui::createDeviceEditor (stage.context(), device);
+        REQUIRE (editor != nullptr);
+        TestWindow window (*editor, 552 / 3, 272);
+        dispatchPendingMessages();
+        pictures.writeEveryView ("a third of the dock", *editor, findEditorIn (*editor), states);
+    }
 
     {
         phazite::ui::DeviceWindowContent content (stage.context(), device);

@@ -4,6 +4,7 @@
 #include "DeviceTint.h"
 #include "GraphDot.h"
 #include "devices/core/Values.h"
+#include "devices/dsp/MultimodeFilter.h"
 #include "devices/filter/FilterEffect.h"
 #include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
@@ -31,27 +32,44 @@ namespace
     {
         return FilterEffect::info.parameters[(size_t) index];
     }
+
+    // Each type's picture in the header, by its number (devices::dsp::FilterMode): its response as a small curve.
+    juce::Path drawType (int type, juce::Rectangle<float> box)
+    {
+        using Icon = graph::ResponseIcon;
+        static constexpr Icon icons[] { Icon::lowPass,   Icon::highPass, Icon::bandPass, Icon::notch,        Icon::combPlus,
+                                        Icon::combMinus, Icon::vowel,    Icon::phaser,   Icon::sampleAndHold };
+        static_assert (std::size (icons) == std::size (devices::dsp::filterModeIDs));
+        return graph::makeResponseIcon (icons[(size_t) juce::jlimit (0, (int) std::size (icons) - 1, type)], box);
+    }
+
+    // Each type's name, as its button's tooltip says.
+    std::vector<juce::String> getTypeNames()
+    {
+        std::vector<juce::String> names;
+
+        for (const auto& name : getInfo (FilterEffect::filterType).choices)
+            names.push_back (phazite::toString (name));
+
+        return names;
+    }
 } // namespace
 
+// The response, which shows the values its editor read last (FilterEditor::refresh()).
 class FilterEditor::Graph : public juce::Component,
-                            public juce::TooltipClient,
-                            private DisplayTicker::Display
+                            public juce::TooltipClient
 {
 public:
-    explicit Graph (const DeviceHandle& d)
-        : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
-          device (d),
+    explicit Graph (FilterEditor& e)
+        : editor (e),
+          device (e.device),
+          values (e.values),
           cutoff (getParameterOf (device, FilterEffect::cutoff)),
           resonance (getParameterOf (device, FilterEffect::resonance)),
           drive (getParameterOf (device, FilterEffect::drive))
     {
         setTitle (words::filterEditor::titles::filterResponse);
         setDescription (words::filterEditor::descriptions::howTheFilterShapes);
-
-        parameters = getAllParameters (device, FilterEffect::info);
-        values = getDefaultValues (FilterEffect::info);
-
-        readValues();
 
         // A drag moves the dot, the cutoff with it sideways and the resonance up and down, as one undo step.
         dot.setDrag ({ &cutoff, [this] (float hertz) { return getFrequencies().xFor (hertz); },
@@ -60,7 +78,7 @@ public:
                        [this] (float y) { return (getCurveArea().getBottom() - y) / std::max (1.0f, getCurveArea().getHeight()); } },
                      [this]
                      {
-                         readValues();
+                         editor.readValues();
                          repaint();
                      });
         dot.setWheel ([this] { return &drive; });
@@ -109,10 +127,16 @@ public:
         // The dot: the cutoff, as high as the resonance.
         dot.paint (g, p, tint);
 
-        graph::paintReadouts (g, p, area, getReadout(),
-                              values[FilterEffect::drive] > 0.05f ? juce::String (words::filterEditor::readouts::drive (
-                                                                        graph::formatDecibels (values[FilterEffect::drive])))
-                                                                  : juce::String());
+        graph::paintReadouts (g, p, area, getReadout(), getRightReadout());
+    }
+
+    // The drive, which the curve doesn't draw: while it is up, and while the wheel turns it, at 0 dB too.
+    juce::String getRightReadout() const
+    {
+        if (values[FilterEffect::drive] > 0.05f || wheelGesture.isTurning())
+            return words::filterEditor::readouts::drive (graph::formatDecibels (values[FilterEffect::drive]));
+
+        return {};
     }
 
     // The curve's level at a frequency, in decibels, as drawn (down to just under its bottom).
@@ -158,30 +182,12 @@ public:
         const auto range = drive.getRange();
         const auto step = (wheel.deltaY > 0.0f ? driveStep : -driveStep) * graph::getFineFactor (e.mods);
         wheelGesture.turn (drive, juce::jlimit (range.start, range.end, drive.getBaseValue() + step));
-        readValues();
+        editor.readValues();
         repaint();
     }
 
-private:
-    DeviceHandle device;
-    std::vector<ParameterHandle> parameters; // every parameter, in the filter's order, for the curve
-    std::vector<float> values;
-    ParameterHandle cutoff, resonance, drive;
-    graph::SpectrumTrace input, output;
-    DrawnNumbers drawn;
-    GraphDot dot { *this, [this] { return getDotPosition(); } }; // after the handles it drags
-    graph::WheelGesture wheelGesture { dot.getDrag() };          // and the dot, whose press ends it
-
-    double getSampleRate() const
-    {
-        auto* scope = device.getScope();
-        return scope != nullptr ? scope->getSampleRate() : 48000.0;
-    }
-
-    void readValues() { ui::readValues (parameters, values); }
-
     // Shown again: the spectra of the sound now, not of what played while nobody looked.
-    void shownAgain() override
+    void clearSpectra()
     {
         if (auto* scope = device.getScope())
             scope->drain();
@@ -190,9 +196,10 @@ private:
         output.clear();
     }
 
-    void tick() override
+    // The spectra brought up to date, and the response repainted when what it draws moved: the values, the rate, the spectra,
+    // and whether the wheel turns the drive (its readout).
+    void update()
     {
-        readValues();
         auto spectraMoved = false;
 
         if (auto* scope = device.getScope())
@@ -213,70 +220,78 @@ private:
 
         auto numbers = values;
         numbers.push_back ((float) getSampleRate());
+        numbers.push_back (wheelGesture.isTurning() ? 1.0f : 0.0f);
 
         if (drawn.changed (std::move (numbers)) || spectraMoved)
             repaint();
     }
+
+private:
+    FilterEditor& editor;
+    DeviceHandle device;
+    const std::vector<float>& values; // the editor's
+    ParameterHandle cutoff, resonance, drive;
+    graph::SpectrumTrace input, output;
+    DrawnNumbers drawn;
+    GraphDot dot { *this, [this] { return getDotPosition(); } }; // after the handles it drags
+    graph::WheelGesture wheelGesture { dot.getDrag() };          // and the dot, whose press ends it
+
+    double getSampleRate() const
+    {
+        auto* scope = device.getScope();
+        return scope != nullptr ? scope->getSampleRate() : 48000.0;
+    }
 };
 
 //==============================================================================
-// The Character part: Clean and Driven as two buttons along its top, over the type, the slope and the drive.
-class FilterEditor::CharacterPart : public juce::Component
-{
-public:
-    CharacterPart (ChoiceButtons& b, ParameterControls& c)
-        : buttons (b),
-          controls (c)
-    {
-        addAndMakeVisible (buttons);
-        addAndMakeVisible (controls);
-    }
-
-    int getPreferredWidth() const { return std::max (buttons.getPreferredWidth(), controls.getPreferredWidth()); }
-    int getPreferredHeight() const { return buttons.getPreferredHeight() + Space::xs + controls.getPreferredHeight(); }
-
-    void resized() override
-    {
-        auto area = getLocalBounds();
-        buttons.setBounds (area.removeFromTop (buttons.getPreferredHeight()));
-        area.removeFromTop (Space::xs);
-        controls.setBounds (area);
-    }
-
-private:
-    ChoiceButtons& buttons;
-    ParameterControls& controls;
-};
-
 FilterEditor::FilterEditor (const DeviceHandle& handle)
-    : DeviceEditorBase (handle)
+    : DeviceEditorBase (handle),
+      DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
-    auto& shown = keep (std::make_unique<Graph> (device));
+    parameters = getAllParameters (device, FilterEffect::info);
+    values = getDefaultValues (FilterEffect::info);
+    readValues();
+
+    // The header: the types, as pictures.
+    addHeaderPictures (FilterEffect::filterType, drawType, getTypeNames());
+
+    auto& shown = keep (std::make_unique<Graph> (*this));
     graph = &shown;
 
-    const auto sweep = makeControlsPart (words::filterEditor::texts::sweep, { FilterEffect::cutoff, FilterEffect::resonance }, 2,
-                                         ParameterControls::Size::large);
+    // The response first, taking the width there is; then the Cutoff and the Resonance, large, over the Slope; then the drive:
+    // Clean or Driven, the Drive and its Quality. Each faint and still where it does nothing as the filter is set.
+    const auto hasSlope = [] (const std::vector<float>& shownValues)
+    { return devices::dsp::hasSlope (devices::dsp::toFilterMode (shownValues[FilterEffect::filterType])); };
+    const auto hasDriven = [] (const std::vector<float>& shownValues) { return FilterEffect::hasDrivenType (shownValues); };
+    const auto usesQuality = [] (const std::vector<float>& shownValues) { return FilterEffect::usesQuality (shownValues); };
+    using Shown = ParameterEntry::Shown;
 
-    auto& characters = keep (std::make_unique<ChoiceButtons> (
-        device, FilterEffect::character, ChoiceButtons::Direction::across,
-        std::vector<juce::String> { words::filterEditor::texts::cleanTheFilterIs, words::filterEditor::texts::drivenTheDrivePushes }));
-    addControl (FilterEffect::character, characters);
-    auto& knobs = makeControls ({ FilterEffect::filterType, FilterEffect::filterSlope, FilterEffect::drive }, 3);
-    auto& shownCharacter = keep (std::make_unique<CharacterPart> (characters, knobs));
-    const DeviceLayout::Part character { .title = words::filterEditor::texts::character,
-                                         .content = &shownCharacter,
-                                         .width = shownCharacter.getPreferredWidth(),
-                                         .height = shownCharacter.getPreferredHeight(),
-                                         .minimumHeight = shownCharacter.getPreferredHeight() };
-    const auto quality = makeControlsPart (words::filterEditor::texts::quality, { FilterEffect::quality }, 1);
-    const DeviceLayout::Part responsePart { .title = words::filterEditor::texts::response,
-                                            .content = &shown,
-                                            .width = 320,
+    const DeviceLayout::Part responsePart { .content = &shown,
+                                            .width = 260,
                                             .height = 196,
                                             .minimumHeight = 100,
                                             .grows = true,
-                                            .minimumWidth = GraphTint::minimumWidth };
-    setParts ({ { responsePart }, { sweep, character, quality } });
+                                            .minimumWidth = GraphTint::minimumWidth,
+                                            .takesWidth = true };
+    const auto sweep = makeControlsPart ({}, { FilterEffect::cutoff, FilterEffect::resonance }, 2, ParameterControls::Size::large);
+    const auto slope =
+        makeControlsPart ({}, { ParameterEntry (FilterEffect::filterSlope).showAs (Shown::buttons).doingSomethingWhile (hasSlope) }, 1);
+    const auto drive =
+        makeControlsPart ({},
+                          { ParameterEntry (FilterEffect::character).showAs (Shown::buttons).doingSomethingWhile (hasDriven),
+                            ParameterEntry (FilterEffect::drive),
+                            ParameterEntry (FilterEffect::quality).showAs (Shown::buttons).doingSomethingWhile (usesQuality) },
+                          1);
+
+    // What Clean and Driven each do, in their buttons' tooltips.
+    if (auto* characters = dynamic_cast<ChoiceButtons*> (findControl (FilterEffect::character)))
+    {
+        characters->getButton (0).setTooltip (words::filterEditor::texts::cleanTheFilterIs);
+        characters->getButton (1).setTooltip (words::filterEditor::texts::drivenTheDrivePushes);
+    }
+
+    setParts ({ { responsePart }, { sweep, slope }, { drive } });
+    refresh();
 }
 
 FilterEditor::~FilterEditor() = default;
@@ -284,6 +299,32 @@ FilterEditor::~FilterEditor() = default;
 juce::Component& FilterEditor::getGraph() const noexcept
 {
     return *graph;
+}
+
+juce::Button& FilterEditor::getTypeButton (int type)
+{
+    auto* types = dynamic_cast<ChoiceButtons*> (findControl (FilterEffect::filterType));
+    jassert (types != nullptr);
+    return types->getButton (type);
+}
+
+void FilterEditor::readValues()
+{
+    ui::readValues (parameters, values);
+}
+
+void FilterEditor::refresh()
+{
+    readValues();
+    refreshControls (values);
+
+    if (graph->isShowing())
+        graph->update();
+}
+
+void FilterEditor::shownAgain()
+{
+    graph->clearSpectra();
 }
 
 juce::Point<float> FilterEditor::getDotPosition() const
@@ -299,6 +340,11 @@ float FilterEditor::getCurveDecibels (double frequency) const
 juce::String FilterEditor::getReadout() const
 {
     return graph->getReadout();
+}
+
+juce::String FilterEditor::getRightReadout() const
+{
+    return graph->getRightReadout();
 }
 
 float FilterEditor::getSpectrumLevel (double frequency) const

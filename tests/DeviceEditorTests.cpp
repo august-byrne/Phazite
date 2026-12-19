@@ -514,21 +514,29 @@ TEST_CASE ("An editor's page and part tabs are bare names: the one in front with
         tab.giveAwayKeyboardFocus();
     };
 
-    SUBCASE ("The synth's pages, in a dock a third as wide")
+    SUBCASE ("A layout's pages, too many for its bar, and its More tab")
     {
-        SongWithDevice song ("phaziteSynth");
-        const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*song.song, song.id));
-        auto& base = dynamic_cast<phazite::ui::DeviceEditorBase&> (*editor);
-        phazite::test::TestWindow window (*editor, 552 / 3, 268);
-        auto& layout = base.getLayout();
+        using phazite::ui::DeviceLayout;
+        juce::Component editor;
+        juce::OwnedArray<juce::Component> contents;
+        std::vector<DeviceLayout::Column> columns;
+
+        for (const auto* name : { "Alpha Part", "Bravo Part", "Charlie Part", "Delta Part", "Echo Part" })
+            columns.push_back (
+                { { .title = name, .content = contents.add (new juce::Component()), .width = 200, .height = 120, .minimumHeight = 120 } });
+
+        DeviceLayout layout (editor, std::move (columns));
+        phazite::test::TestWindow window (editor, 220, 240);
+        layout.layOut ({ 0, 0, 220, 240 });
         REQUIRE (layout.usesPages());
         REQUIRE (layout.getNumPagesInBar() > 0);
         checkTab (*layout.getPageTab (0), false);
         REQUIRE (layout.getMoreTab() != nullptr);
+        REQUIRE (layout.getMoreTab()->isVisible());
         checkTab (*layout.getMoreTab(), false);
     }
 
-    SUBCASE ("The saturator's parts under tabs, and the synth's in a list down their column's left")
+    SUBCASE ("The saturator's parts under tabs, and a column's parts in a list down its left")
     {
         SongWithDevice saturator (phazite::devices::Saturator::typeID);
         const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*saturator.song, saturator.id));
@@ -537,14 +545,17 @@ TEST_CASE ("An editor's page and part tabs are bare names: the one in front with
         REQUIRE (base.getLayout().usesTabs (2));
         checkTab (*base.getLayout().getPartTab (2, 1), false);
 
-        SongWithDevice synth ("phaziteSynth");
-        const auto synthEditor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*synth.song, synth.id));
-        auto& synthBase = dynamic_cast<phazite::ui::DeviceEditorBase&> (*synthEditor);
-        phazite::test::TestWindow synthWindow (*synthEditor, synthBase.getWidthForHeight (0), synthBase.getMinimumHeight());
-        auto& layout = synthBase.getLayout();
-        constexpr int listed = 6; // the column whose parts are listed down its left (SynthEditor's setParts())
-        REQUIRE (layout.usesTabs (listed));
-        auto* tab = layout.getPartTab (listed, 1);
+        using phazite::ui::DeviceLayout;
+        juce::Component listed;
+        juce::Component first, second, third;
+        DeviceLayout layout (listed, { { { .title = "Alpha", .content = &first, .width = 200, .height = 120, .minimumHeight = 120 },
+                                         { .title = "Bravo", .content = &second, .width = 200, .height = 120, .minimumHeight = 120 },
+                                         { .title = "Charlie", .content = &third, .width = 200, .height = 120, .minimumHeight = 120 } } });
+        layout.setSideTabs (0);
+        phazite::test::TestWindow listWindow (listed, 300, 140);
+        layout.layOut ({ 0, 0, 300, 140 });
+        REQUIRE (layout.usesTabs (0));
+        auto* tab = layout.getPartTab (0, 1);
         REQUIRE (tab != nullptr);
         CHECK (tab->getHeight() < tab->getWidth()); // one of a list down a column, not a row
         checkTab (*tab, true);

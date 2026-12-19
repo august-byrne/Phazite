@@ -634,7 +634,7 @@ WavetableTint::frames float 0.22
 WavetableTint::framesDrawn int 24
 WavetableTint::height int 120
 WavetableTint::lineWidth float 1
-WavetableTint::minimumHeight int 44
+WavetableTint::minimumHeight int 40
 WavetableTint::playedWidth float 2
 WavetableTint::rise float 0.35
 WavetableTint::shift float 0.2

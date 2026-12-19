@@ -873,7 +873,7 @@
         "playedWidth": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "framesDrawn": { "$type": "number", "$value": 24, "$extensions": { "phazite": { "cpp": "int" } } },
         "height": { "$type": "dimension", "$value": { "value": 120, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
-        "minimumHeight": { "$type": "dimension", "$value": { "value": 44, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
+        "minimumHeight": { "$type": "dimension", "$value": { "value": 40, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
     },
     "Porcelain": {
         "$description": "The Porcelain look's materials (ui/theme/Materials.cpp; ui::Look): two matte surfaces, a grey table and the plates on it; what changes the music thin flat tiles laid on a plate, what matters less etched into it with no body, what is on a glaze in its colour (the colour translucent), fields a translucent shade of what they sit on. Its colours are its theme files'; these are how its surfaces are made of them.",

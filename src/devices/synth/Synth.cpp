@@ -192,7 +192,8 @@ namespace
           makeChoice ("filterSlope", words::parameters::filterSlope, dsp::filterSlopeNames, dsp::filterSlopeIDs, 1.0f) },
         { Synth::drive,
           { .id = "drive", .name = words::parameters::drive, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
-        { Synth::filterCharacter, makeChoice ("filterCharacter", words::parameters::filterCharacter, characters, characterIDs, 0.0f) },
+        { Synth::filterCharacter, makeChoice ("filterCharacter", words::parameters::filterCharacter, characters, characterIDs, 0.0f,
+                                              words::help::filterCharacter) },
         { Synth::keyTracking, makePercent ("keyTracking", words::parameters::keyTracking, 0.5f) },
         { Synth::env1Attack, makeTime ("env1Attack", words::parameters::env1Attack, 0.5f, 2.0f) }, // never instant, so a note doesn't click
         { Synth::env1Decay, makeTime ("env1Decay", words::parameters::env1Decay, 0.0f, 300.0f) },

@@ -114,9 +114,12 @@ namespace
 
     bool hasDriven (dsp::FilterMode mode) noexcept
     {
-        return mode == dsp::FilterMode::lowPass || mode == dsp::FilterMode::highPass || mode == dsp::FilterMode::bandPass
-               || mode == dsp::FilterMode::notch;
+        return dsp::hasSlope (mode);
     }
+
+    // A drive's gain above which Clean saturates what goes into the filter, at the Quality's rate: under it, the sound passes as
+    // it came.
+    constexpr float lowestDrive = 1.0001f;
 
     // A fade from 0 to 1 in a straight line, heard along an S (half a cosine), so that it starts and ends without a corner.
     float getEased (float along) noexcept
@@ -174,8 +177,17 @@ const DeviceInfo FilterEffect::info { .typeID = typeID,
 
 bool FilterEffect::isDriven (std::span<const float> values) noexcept
 {
-    return choice<Character> (values, character, (int) Character::driven + 1) == Character::driven
-           && hasDriven (dsp::toFilterMode (values[filterType]));
+    return choice<Character> (values, character, (int) Character::driven + 1) == Character::driven && hasDrivenType (values);
+}
+
+bool FilterEffect::hasDrivenType (std::span<const float> values) noexcept
+{
+    return hasDriven (dsp::toFilterMode (values[filterType]));
+}
+
+bool FilterEffect::usesQuality (std::span<const float> values) noexcept
+{
+    return isDriven (values) || dsp::decibelsToGain (values[drive]) > lowestDrive;
 }
 
 double FilterEffect::getMagnitude (std::span<const float> values, double frequency, double sampleRate)
@@ -621,7 +633,7 @@ int FilterEffect::play (const ProcessContext& block, int start, int most, bool u
     for (int w = 0; w < numWaysPlaying; ++w)
     {
         auto& path = paths[(size_t) (ways[w] % numQualities)];
-        const auto through = isDrivenWay (ways[w]) || targetDrive > 1.0001f || path.clean.driveBlend > 0.0f;
+        const auto through = isDrivenWay (ways[w]) || targetDrive > lowestDrive || path.clean.driveBlend > 0.0f;
         path.dryNeeded = path.dryNeeded || (usesDry && through);
     }
 
@@ -727,7 +739,7 @@ void FilterEffect::playClean (Path& path, const ProcessContext& block, int start
 {
     auto& stage = path.clean;
     const auto numChannels = std::min (block.numChannels, 2);
-    const auto driveOn = targetDrive > 1.0001f;
+    const auto driveOn = targetDrive > lowestDrive;
     const auto through = driveOn || stage.driveBlend > 0.0f;
 
     if (! through)
@@ -757,7 +769,7 @@ void FilterEffect::playClean (Path& path, const ProcessContext& block, int start
         for (size_t i = 0; i < fast.getNumSamples(); ++i)
         {
             stage.driveGain.step (targetDrive, path.smoothing);
-            const auto driven = stage.driveGain.value > 1.0001f;
+            const auto driven = stage.driveGain.value > lowestDrive;
 
             if (driven != stage.wasDriven)
             {

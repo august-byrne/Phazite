@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX14.
+hand checks DUX1 to DUX22.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -20,6 +20,25 @@ hand checks DUX1 to DUX14.
   the dock no name or value is cut.
 - **The EQ on the frame:** band tabs with their shapes over a graph as wide as the editor, the Output and Phase beside
   it, and the selected band's row in one line under both, where a cut's Slope takes the Gain's place.
+- **The Compressor:** its modes, Character and Duck's sidechain in the header; in Compress the curve beside the
+  history, with Drive and the sidechain under More; Output and Auto Makeup in a corner every mode shares, faint where a
+  mode doesn't use them.
+- **The Filter:** its types as picture buttons in the header, drawn as the EQ draws its shapes; its response as wide
+  as the editor; Slope, Character and Quality faint where they do nothing; the readout names Drive while the wheel
+  turns over it.
+- **A header too narrow for its items** takes another row, and a choice whose buttons don't fit shows as a list.
+- **The Synth** in three views, Sound, Envelopes & LFOs, and Matrix & Voice, side by side where the editor is wide
+  enough: an oscillator's table chosen beside its tabs, Octave as two buttons, the Level beside the Filter; an envelope
+  or LFO no slot uses says "not used"; an LFO's Rate turns into its Note while Sync is on.
+- **The instruments' shared blocks:** the Synth, the FM synth and the Sampler lay out their Filter, Envelope, LFO and
+  Voice in one order, Slope beside Type and faint for the types without one, the curves named in full.
+- **The Delay:** Character, Ping-Pong and a wide Freeze in the header; Time and Feedback large beside the echoes; the
+  right side's time faint while Link is on; the band's Low Cut and High Cut at its ends; Transition under More; the
+  readout says only the synced time in ms.
+- **The Reverb:** Room, Plate, Hall and Impulse as tabs, each showing its map and every value its handles move; Width
+  beside Decay and Size; Source and Choose Sound under the map in Impulse alone; the strip over the map says only the
+  sound's name, the plate's held-back values or a sound shorter than the Decay.
+- **The EQ's Dynamic switch** is faint and still on a cut or a notch, its menu still there.
 - **One word for each idea** across the editors (Input, Output, Drive, Width, Low Cut and High Cut, Hold, Look-Ahead),
   the Multiband's labels made plain (Band Mix, Slow Release, Release Curve, Hears Mid), the FM's Pitch Envelope, Start
   Phase and Key Scale, the Drum Sampler's Sample Mode, Layer Mode, Pad Velocity and Filter Velocity, and the Vocoder's

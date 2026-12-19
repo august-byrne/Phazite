@@ -786,58 +786,29 @@ private:
 //==============================================================================
 namespace
 {
-    // A band's shape as a small curve in a box: a cut's slope down from its flat side, a shelf's step, a bell's hump and a
-    // notch's dip, up or down as its gain goes (up at 0 dB).
+    // A band's shape as a small curve in a box (graph::makeResponseIcon()): a cut's slope down from its flat side, a shelf's
+    // step, a bell's hump and a notch's dip, up or down as its gain goes (up at 0 dB).
     juce::Path makeShapeCurve (int type, bool down, juce::Rectangle<float> box)
     {
-        const auto l = box.getX(), w = box.getWidth(), mid = box.getCentreY(), bottom = box.getBottom(), top = box.getY();
-        const auto lift = 0.45f * box.getHeight() * (down ? 1.0f : -1.0f); // a shelf's and a bell's, from the middle
-        juce::Path path;
+        using graph::ResponseIcon;
 
         switch ((Eq::BandType) type)
         {
             case Eq::BandType::lowCut:
-                path.startNewSubPath (l, bottom);
-                path.quadraticTo (l + 0.3f * w, mid, l + 0.55f * w, mid);
-                path.lineTo (l + w, mid);
-                break;
+                return graph::makeResponseIcon (ResponseIcon::highPass, box);
             case Eq::BandType::highCut:
-                path.startNewSubPath (l, mid);
-                path.lineTo (l + 0.45f * w, mid);
-                path.quadraticTo (l + 0.7f * w, mid, l + w, bottom);
-                break;
+                return graph::makeResponseIcon (ResponseIcon::lowPass, box);
             case Eq::BandType::lowShelf:
-                path.startNewSubPath (l, mid + lift);
-                path.lineTo (l + 0.25f * w, mid + lift);
-                path.cubicTo (l + 0.5f * w, mid + lift, l + 0.5f * w, mid, l + 0.75f * w, mid);
-                path.lineTo (l + w, mid);
-                break;
+                return graph::makeResponseIcon (ResponseIcon::lowShelf, box, down);
             case Eq::BandType::highShelf:
-                path.startNewSubPath (l, mid);
-                path.lineTo (l + 0.25f * w, mid);
-                path.cubicTo (l + 0.5f * w, mid, l + 0.5f * w, mid + lift, l + 0.75f * w, mid + lift);
-                path.lineTo (l + w, mid + lift);
-                break;
+                return graph::makeResponseIcon (ResponseIcon::highShelf, box, down);
             case Eq::BandType::notch:
-            {
-                const auto flat = top + 0.25f * box.getHeight();
-                path.startNewSubPath (l, flat);
-                path.lineTo (l + 0.35f * w, flat);
-                path.cubicTo (l + 0.47f * w, flat, l + 0.47f * w, bottom, l + 0.5f * w, bottom);
-                path.cubicTo (l + 0.53f * w, bottom, l + 0.53f * w, flat, l + 0.65f * w, flat);
-                path.lineTo (l + w, flat);
-                break;
-            }
+                return graph::makeResponseIcon (ResponseIcon::notch, box);
             case Eq::BandType::bell:
-                path.startNewSubPath (l, mid);
-                path.lineTo (l + 0.2f * w, mid);
-                path.cubicTo (l + 0.4f * w, mid, l + 0.4f * w, mid + lift, l + 0.5f * w, mid + lift);
-                path.cubicTo (l + 0.6f * w, mid + lift, l + 0.6f * w, mid, l + 0.8f * w, mid);
-                path.lineTo (l + w, mid);
                 break;
         }
 
-        return path;
+        return graph::makeResponseIcon (ResponseIcon::bell, box, down);
     }
 
     // A band's shape's curve is as wide as an icon's room and as tall as the small text beside it.
@@ -963,6 +934,63 @@ public:
 
 private:
     bool inRow = false;
+};
+
+//==============================================================================
+// The selected band's Dynamic switch: faint and still for a shape without a gain, as a grid's control that does nothing is
+// (ParameterControls), its press, click and keys taken and no wash under the pointer, while the right-click's menu, which its
+// ParameterMenuClicks hears after the button, still opens.
+class EqEditor::DynamicSwitch : public juce::TextButton
+{
+public:
+    DynamicSwitch()
+        : juce::TextButton (juce::String (words::eqEditor::texts::dynamic))
+    {
+    }
+
+    bool isStill() const noexcept { return still; }
+
+    void setStill (bool shouldBeStill)
+    {
+        if (std::exchange (still, shouldBeStill) == shouldBeStill)
+            return;
+
+        setAlpha (still ? SwitchTint::partOff : 1.0f);
+        setWantsKeyboardFocus (! still);
+
+        if (still && hasKeyboardFocus (true))
+            giveAwayKeyboardFocus();
+
+        repaint();
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (! still)
+            juce::TextButton::mouseDown (e);
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! still)
+            juce::TextButton::mouseUp (e);
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (! still)
+            juce::TextButton::mouseDrag (e);
+    }
+
+    bool keyPressed (const juce::KeyPress& key) override { return ! still && juce::TextButton::keyPressed (key); }
+
+    void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
+    {
+        juce::TextButton::paintButton (g, isMouseOver && ! still, isMouseDown && ! still);
+    }
+
+private:
+    bool still = false;
 };
 
 //==============================================================================
@@ -1158,14 +1186,14 @@ EqEditor::EqEditor (const DeviceHandle& handle)
           ParameterEntry (indexOf (selectedBand, Eq::threshold)).doingSomethingWhile (selectedHasGain) },
         2, ParameterControls::Size::compact, bandName);
 
-    dynamicSwitch = std::make_unique<juce::TextButton> (juce::String (words::eqEditor::texts::dynamic));
+    dynamicSwitch = std::make_unique<DynamicSwitch>();
     setButtonIntent (*dynamicSwitch, ButtonIntent::toggle);
     dynamicSwitch->setTooltip (words::eqEditor::dynamicSwitch);
     dynamicMenu = std::make_unique<ParameterMenuClicks> (*dynamicSwitch, dynamicParameter);
     dynamicSwitch->onClick = [this]
     {
-        if (dynamicMenu->isMenuClick())
-            return; // a right-click showed the menu
+        if (dynamicMenu->isMenuClick() || dynamicSwitch->isStill())
+            return; // a right-click showed the menu; or still, a click does nothing
 
         if (std::abs (values[(size_t) indexOf (selectedBand, Eq::dynamic)]) > 0.0f)
             getParameterOf (device, indexOf (selectedBand, Eq::dynamic), words::eqEditor::bands::noDynamic (selectedBand + 1))
@@ -1295,6 +1323,11 @@ juce::Button& EqEditor::getDynamicSwitch() const
     return *dynamicSwitch;
 }
 
+bool EqEditor::isDynamicSwitchStill() const
+{
+    return dynamicSwitch->isStill();
+}
+
 bool EqEditor::showsDynamicKnobs() const
 {
     return std::abs (values[(size_t) indexOf (selectedBand, Eq::dynamic)]) > 0.0f;
@@ -1387,11 +1420,11 @@ void EqEditor::refresh()
         bandTabs[band]->setShape (shown.on, shown.type, shown.gain < 0.0f);
     }
 
-    // The Dynamic switch, lit while the band's Dynamic isn't 0, still for a shape without a gain; and its knobs with it, as
-    // the row makes room for them or not.
+    // The Dynamic switch, lit while the band's Dynamic isn't 0, faint and still for a shape without a gain; and its knobs with
+    // it, as the row makes room for them or not.
     const BandValues selected (values, selectedBand);
     dynamicSwitch->setToggleState (std::abs (selected.dynamic) > 0.0f, juce::dontSendNotification);
-    dynamicSwitch->setEnabled (hasGain (selected.type));
+    dynamicSwitch->setStill (! hasGain (selected.type));
 
     if (panel != nullptr && panel->isVisible() && dynamics->isVisible() != showsDynamicKnobs())
         panel->resized();

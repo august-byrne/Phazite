@@ -3,23 +3,26 @@
 // each echo a bar at its time after it, on a scale where the left's first echo is a step along (on the song's beats, or in
 // milliseconds), fading as the feedback takes it down. While the sides differ (Link off) or bounce (Ping-Pong), the left's
 // echoes stand above the middle line and the right's hang below it, each side's at its own time. Frozen, every echo is as
-// tall as the first, and the word Frozen shows; ducked, they are as much lower as the duck takes them down now. What plays
+// tall as the first; ducked, they are as much lower as the duck takes them down now. What plays
 // lights the bar coming in, then each echo in its turn. A drag puts the first echo under the pointer, sideways for the time
 // (a note value while it follows the tempo) and up or down for the feedback, as one undo step: the left's, or with Link off
 // the right's where the press is under the middle line. Under them, the band its echoes keep, between the low and the high
-// cut, whose ends drag. Over the echoes the pointer is the grabbing hand and the first echo a press takes lights up; over
-// the band it points sideways and the end a press takes, the nearer, lights up (GraphDot.h). Then the Time (Sync, the notes
-// and times, Link, which shows the right's faint while on, and the Transition), the Feedback, large, with Ping-Pong and
-// Freeze, the Character with the modulation, and the Duck.
+// cut, whose ends drag, with the Low Cut's and the High Cut's knobs at its ends, which say them. A corner says only what no
+// control says: while synced, the time in milliseconds (each side's while unlinked), and which side is which while they are
+// drawn apart. Over the echoes the pointer is the grabbing hand and the first echo a press takes lights up; over the band it
+// points sideways and the end a press takes, the nearer, lights up (GraphDot.h).
+//
+// Its header: the Character's two buttons, then Ping-Pong and Freeze, Freeze as wide as a large knob, to be hit while the
+// song plays. Its Main: the echoes, untitled, taking the width; beside them the Time (or the Note, while synced) and the
+// Feedback, large, then Sync, Link and the right's Time (or Note), faint and still while Link is on, and the Mod Rate, the
+// Mod Depth and the Duck. Its More: the Transition, how a change of time sounds.
 #pragma once
 
 #include "DeviceEditorBase.h"
-#include "ui/components/DisplayTicker.h"
 
 namespace phazite::ui
 {
-class DelayEditor : public DeviceEditorBase,
-                    private DisplayTicker::Display
+class DelayEditor : public DeviceEditorBase
 {
 public:
     explicit DelayEditor (const DeviceHandle&);
@@ -38,16 +41,12 @@ public:
     float getInputLight() const;
     float getLightAgo (double seconds) const;
 
-    // What its readout says: the times, the feedback, and Frozen while it is.
+    // What its readout says: while synced, the time in milliseconds ("363 ms"; "L 363 ms  R 250 ms" while unlinked); else
+    // nothing.
     juce::String getReadout() const;
-
-    // Shows what changed elsewhere: the right's time faint while Link is on. The ticker does it.
-    void refresh();
 
 private:
     class Echoes;
     Echoes* echoes = nullptr;
-
-    void tick() override { refresh(); }
 };
 } // namespace phazite::ui

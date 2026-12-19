@@ -66,29 +66,40 @@ TEST_CASE ("The reverb's editor shows a knob for each control, and its graph fol
 
     phazite::ui::ReverbEditor editor (device);
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
-    // A knob for each, but its mix, which is its header's, and its mode, its source and its high cut's slope, which are lists.
+    // A knob for each, but its mix, which is its header's, its mode, its tabs', and its source and its high cut's slope, which
+    // are buttons.
     CHECK (phazite::test::findAll<phazite::ui::Knob> (editor).size() == Reverb::info.parameters.size() - 4);
     CHECK (dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("diffusion")) != nullptr);
     phazite::test::checkChildrenApart (editor);
 
-    // Its mode is a list, a room at first; a plate picked is one undo step, and the map says which it shows.
-    auto* mode = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("mode"));
-    REQUIRE (mode != nullptr);
-    CHECK (mode->getTitle() == juce::String ("Mode"));
-    CHECK (mode->getNumItems() == 4);
-    CHECK (mode->getText() == juce::String ("Room"));
-    CHECK (editor.getModeText() == juce::String ("Room"));
+    // Its modes are tabs along its top, a room's first, each with what it is for; the map's readout doesn't name the mode the
+    // tab names.
+    auto* modes = editor.getModeTabs();
+    REQUIRE (modes != nullptr);
+    REQUIRE (modes->getNumTabs() == 4);
+    CHECK (modes->getTab (Reverb::room).getButtonText() == juce::String ("Room"));
+    CHECK (modes->getTab (Reverb::impulse).getButtonText() == juce::String ("Impulse"));
+    CHECK (modes->getTab (Reverb::room).getTooltip().startsWith ("Room: "));
+    CHECK (modes->getTab (Reverb::plate).getTooltip().startsWith ("Plate: "));
+    CHECK (editor.getShownMode() == Reverb::room);
+    CHECK (editor.getModeText().isEmpty());
+    const auto pick = [&editor] (int mode)
+    {
+        auto& tab = editor.getModeTabs()->getTab (mode);
+        phazite::test::Mouse mouse (tab);
+        mouse.click (tab.getLocalBounds().getCentre());
+        editor.refresh();
+    };
 
-    // A hall picked: the map names it, and draws its tail.
-    mode->setSelectedItemIndex (Reverb::hall, juce::sendNotificationSync);
-    editor.refresh();
+    // A hall picked, then a plate, each one undo step.
+    pick (Reverb::hall);
     CHECK (valueOf ("mode") == (float) Reverb::hall);
-    CHECK (editor.getModeText() == juce::String ("Hall"));
-    mode->setSelectedItemIndex (Reverb::plate, juce::sendNotificationSync);
-    editor.refresh();
+    CHECK (editor.getShownMode() == Reverb::hall);
+    CHECK (editor.getModeText().isEmpty());
+    pick (Reverb::plate);
     CHECK (valueOf ("mode") == (float) Reverb::plate);
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Mode"));
-    CHECK (editor.getModeText() == juce::String ("Plate"));
+    CHECK (editor.getModeText().isEmpty());
 
     // A plate's decay too short for its diffusion and its size: the map says what it holds them to.
     auto* decayKnob = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("decay"));
@@ -98,13 +109,13 @@ TEST_CASE ("The reverb's editor shows a knob for each control, and its graph fol
     diffusion->setValue (1.0, juce::sendNotificationSync);
     decayKnob->setValue (0.5, juce::sendNotificationSync);
     editor.refresh();
-    CHECK (editor.getModeText().startsWith ("Plate  Diffusion "));
+    CHECK (editor.getModeText().startsWith ("Diffusion "));
     CHECK (editor.getModeText().contains ("  Size "));
     const auto shortTail = editor.getShownSeconds();
     decayKnob->setValue (2.0, juce::sendNotificationSync);
     diffusion->setValue (0.5, juce::sendNotificationSync);
     editor.refresh();
-    CHECK (editor.getModeText() == juce::String ("Plate"));
+    CHECK (editor.getModeText().isEmpty());
     CHECK (editor.getShownSeconds() > 2.0 * shortTail); // the map draws the plate's decay
 
     // Its high cut's slope is two buttons, their numbers without the unit their titles keep, 12 dB an octave at first.
@@ -203,35 +214,50 @@ TEST_CASE ("The reverb's editor in its Impulse space: where to drop a sound, one
     {
         phazite::getSession (song.context)->update();
         shown.refresh();
+        juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); // its controls' grids
     };
 
     phazite::ui::ReverbEditor editor (phazite::makeDeviceHandle (s, id));
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
 
-    // A room: its Source faint, its Diffusion and Damping not, and nothing to choose or drop.
-    CHECK (editor.isFaint (Reverb::source));
+    const auto shows = [&editor] (const char* parameter)
+    {
+        const auto* control = editor.findControlForTests (parameter);
+        return control != nullptr && control->isShowing();
+    };
+    const auto pick = [&editor, &settle] (int mode)
+    {
+        auto& tab = editor.getModeTabs()->getTab (mode);
+        phazite::test::Mouse mouse (tab);
+        mouse.click (tab.getLocalBounds().getCentre());
+        settle (editor);
+    };
+
+    // A room: its Diffusion and Damping not faint, and no Source, nothing to choose and nothing to drop.
     CHECK_FALSE (editor.isFaint (Reverb::diffusion));
     CHECK_FALSE (editor.isFaint (Reverb::damping));
-    CHECK_FALSE (editor.getChooseButton().isVisible());
+    CHECK_FALSE (shows ("source"));
+    CHECK_FALSE (editor.getChooseButton().isShowing());
     CHECK_FALSE (editor.isWaitingForSound());
 
-    // The Impulse space picked, with no sound yet: the map says where to drop one, and the button chooses one.
-    auto* mode = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("mode"));
-    auto* source = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("source"));
-    REQUIRE (mode != nullptr);
-    REQUIRE (source != nullptr);
-    CHECK (source->getTitle() == juce::String ("Source"));
-    CHECK (source->getNumItems() == 3);
-    CHECK (source->getText() == juce::String ("Sound"));
-    mode->setSelectedItemIndex (Reverb::impulse, juce::sendNotificationSync);
-    settle (editor);
+    // The Impulse space picked, with no sound yet: the map says where to drop one, and the button beside its Source's buttons
+    // chooses one.
+    pick (Reverb::impulse);
     CHECK (valueOf ("mode") == (float) Reverb::impulse);
-    CHECK (editor.getModeText() == juce::String ("Impulse"));
+    CHECK (editor.getShownMode() == Reverb::impulse);
+    auto* source = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("source"));
+    REQUIRE (source != nullptr);
+    CHECK (source->isShowing());
+    REQUIRE (source->getNumButtons() == 3);
+    CHECK (source->getButton (0).getButtonText() == juce::String ("Sound"));
+    CHECK (source->getButton (0).getToggleState());
+    CHECK (editor.getModeText().isEmpty());
     CHECK (editor.isWaitingForSound());
     CHECK (editor.getChooseButton().isShowing());
+    const auto& chooseButton = editor.getChooseButton();
+    CHECK (editor.getLocalArea (&chooseButton, chooseButton.getLocalBounds()).getY() >= editor.getGraph().getBottom()); // under the map
     CHECK (editor.isFaint (Reverb::diffusion));
     CHECK (editor.isFaint (Reverb::damping));
-    CHECK_FALSE (editor.isFaint (Reverb::source));
     CHECK_FALSE (editor.isFaint (Reverb::size)); // a sound is read at its Size
     phazite::test::checkChildrenApart (editor);
 
@@ -241,7 +267,7 @@ TEST_CASE ("The reverb's editor in its Impulse space: where to drop a sound, one
     phazite::test::waitForAudioWork(); // copied into the project in the background, as the sampler's sound is
     settle (editor);
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Put Hall on the Reverb"));
-    CHECK (editor.getModeText() == juce::String ("Impulse  Hall"));
+    CHECK (editor.getModeText() == juce::String ("Hall"));
     CHECK_FALSE (editor.isWaitingForSound());
     const auto text = temp.folder.getChildFile ("words.txt");
     REQUIRE (text.replaceWithText ("words"));
@@ -255,7 +281,7 @@ TEST_CASE ("The reverb's editor in its Impulse space: where to drop a sound, one
     // The sound is half a second long and the Decay 2 s: the response ends with the sound, its end drawn there and not at
     // the Decay, and the readout, the hint and the Decay knob say how long the sound is.
     CHECK (valueOf ("decay") == doctest::Approx (2.0f));
-    CHECK (editor.getReadout() == juce::String ("0.5 s, the whole sound  Pre-delay 10 ms"));
+    CHECK (editor.getReadout() == juce::String ("Sound 0.5 s, played whole"));
     CHECK (editor.getDecayHint().contains ("The sound is 0.5 s long at this Size"));
     const auto mapWidth = (float) editor.getGraph().getWidth() - 2.0f;
     const auto endSeconds = (double) ((editor.getDecayHandle().x - editor.getPredelayHandle().x) / mapWidth) * editor.getShownSeconds();
@@ -288,21 +314,22 @@ TEST_CASE ("The reverb's editor in its Impulse space: where to drop a sound, one
     CHECK (valueOf ("predelay") > 10.0f);
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pre-Delay"));
 
-    // A shape: the map's top names it, its Size faint, and nothing to drop.
-    source->setSelectedItemIndex ((int) phazite::devices::impulse::Source::reverse, juce::sendNotificationSync);
+    // A shape: its button names it, the map's readout doesn't again; its Size faint, and nothing to drop.
+    source->getButton ((int) phazite::devices::impulse::Source::reverse).triggerClick();
+    phazite::test::dispatchPendingMessages();
     settle (editor);
-    CHECK (editor.getModeText() == juce::String ("Impulse  Reverse"));
+    CHECK (valueOf ("source") == (float) phazite::devices::impulse::Source::reverse);
+    CHECK (editor.getModeText().isEmpty());
     CHECK (editor.isFaint (Reverb::size));
     CHECK_FALSE (editor.isWaitingForSound());
     juce::ignoreUnused (map.createComponentSnapshot (map.getLocalBounds()));
 
-    // Back to a hall: the Impulse space's controls faint again, and no button.
-    mode->setSelectedItemIndex (Reverb::hall, juce::sendNotificationSync);
-    settle (editor);
-    CHECK (editor.isFaint (Reverb::source));
+    // Back to a hall: no Source and no button, and its Diffusion and Size not faint.
+    pick (Reverb::hall);
+    CHECK_FALSE (shows ("source"));
     CHECK_FALSE (editor.isFaint (Reverb::diffusion));
     CHECK_FALSE (editor.isFaint (Reverb::size));
-    CHECK_FALSE (editor.getChooseButton().isVisible());
+    CHECK_FALSE (editor.getChooseButton().isShowing());
 
     // It fits the default dock, each page's controls apart.
     constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
@@ -318,4 +345,224 @@ TEST_CASE ("The reverb's editor in its Impulse space: where to drop a sound, one
 
         phazite::test::checkChildrenApart (editor);
     }
+}
+
+TEST_CASE ("The reverb's editor shows each mode whole in the default dock: its map, every value its handles move, its Width at the "
+           "right of the Decay and the Size, no corner, and the Impulse space's Source and button under its map, there alone")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = phazite::test::addOwnDevice (s, song.firstTrack, Reverb::typeID);
+    REQUIRE (id.isValid());
+    phazite::getSession (song.context)->update();
+    phazite::ui::ReverbEditor editor (phazite::makeDeviceHandle (s, id));
+    constexpr int dockWidth = 552, dockHeight = 260; // the default dock's, as the frame's tests give it
+    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    const auto areaOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+    const auto shows = [&editor] (const char* parameter)
+    {
+        const auto* control = editor.findControlForTests (parameter);
+        return control != nullptr && control->isShowing();
+    };
+    CHECK (editor.getCorner() == nullptr);
+    REQUIRE (editor.getModeTabs() != nullptr);
+
+    for (int mode = Reverb::room; mode <= Reverb::impulse; ++mode)
+    {
+        CAPTURE (mode);
+        auto& tab = editor.getModeTabs()->getTab (mode);
+        phazite::test::Mouse mouse (tab);
+        mouse.click (tab.getLocalBounds().getCentre());
+        editor.refresh();
+        REQUIRE (editor.getShownMode() == mode);
+
+        // Whole: no pages, no part under tabs, nothing More holds.
+        CHECK_FALSE (editor.getLayout().usesPages());
+
+        for (int column = 0; column < editor.getLayout().getNumColumns(); ++column)
+            CHECK_FALSE (editor.getLayout().usesTabs (column));
+
+        CHECK ((editor.getMoreButton() == nullptr || ! editor.getMoreButton()->isShowing()));
+        CHECK (editor.getGraph().isShowing());
+        CHECK (editor.getLocalBounds().contains (areaOf (editor.getGraph())));
+
+        for (const auto* parameter : { "decay", "size", "predelay", "damping", "diffusion", "lowCut", "highCut", "highCutSlope", "width" })
+        {
+            CAPTURE (parameter);
+            CHECK (shows (parameter));
+
+            if (const auto* control = editor.findControlForTests (parameter))
+                CHECK (editor.getLocalBounds().contains (areaOf (*control)));
+        }
+
+        // The Width at the right end of the Decay's and the Size's row, as far right as any control.
+        const auto* widthKnob = editor.findControlForTests ("width");
+        const auto* sizeKnob = editor.findControlForTests ("size");
+        REQUIRE (widthKnob != nullptr);
+        REQUIRE (sizeKnob != nullptr);
+        CHECK (areaOf (*widthKnob).getX() >= areaOf (*sizeKnob).getRight());
+        CHECK (areaOf (*widthKnob).getY() < areaOf (*sizeKnob).getBottom());
+
+        for (const auto* parameter : { "decay", "size", "predelay", "damping", "diffusion", "lowCut", "highCut", "highCutSlope" })
+        {
+            CAPTURE (parameter);
+
+            if (const auto* control = editor.findControlForTests (parameter))
+                CHECK (areaOf (*widthKnob).getRight() >= areaOf (*control).getRight());
+        }
+
+        // The Source and the button that chooses a sound in the Impulse space alone, under the map.
+        const auto impulse = mode == Reverb::impulse;
+        CHECK (shows ("source") == impulse);
+        CHECK (editor.getChooseButton().isShowing() == impulse);
+
+        if (impulse)
+        {
+            CHECK (areaOf (editor.getChooseButton()).getY() >= areaOf (editor.getGraph()).getBottom());
+            CHECK (editor.getLocalBounds().contains (areaOf (editor.getChooseButton())));
+        }
+
+        phazite::test::checkChildrenApart (editor);
+    }
+
+    // In a 1920 by 1080 window's dock, the map takes the width the controls leave it.
+    const auto docked = editor.getGraph().getWidth();
+    editor.setSize (1192, 398);
+    CHECK (editor.getGraph().getWidth() > docked + 500);
+    phazite::test::checkChildrenApart (editor);
+}
+
+TEST_CASE ("The reverb's controls follow the device where its map doesn't show: on the controls' page of a dock narrower than "
+           "its narrowest, an Undo moves the Width's knob and the mode's faint controls")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = phazite::test::addOwnDevice (s, song.firstTrack, Reverb::typeID);
+    REQUIRE (id.isValid());
+    phazite::getSession (song.context)->update();
+    const auto device = phazite::makeDeviceHandle (s, id);
+    phazite::ui::ReverbEditor editor (device);
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    const auto valueOf = [&s, id] (const char* parameter)
+    { return phazite::getValueSetByHand (s, phazite::ParameterRef { id, parameter }); };
+
+    // The Impulse space's Reverse shape with a Width of 30 %, then a room with 80 %, each change one undo step.
+    device.getParameter ("mode").setValue ((float) Reverb::impulse);
+    device.getParameter ("source").setValue ((float) phazite::devices::impulse::Source::reverse);
+    device.getParameter ("width").setValue (0.3f);
+    device.getParameter ("mode").setValue ((float) Reverb::room);
+    device.getParameter ("width").setValue (0.8f);
+
+    // Narrower than its narrowest, it shows pages: the controls' page, without the map, its parts under tabs where it is low.
+    const auto narrowest = editor.getLayout().getNarrowestWidth();
+    phazite::test::TestWindow window (editor, narrowest - 40, 260);
+    REQUIRE (editor.getLayout().usesPages());
+    auto* widthKnob = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("width"));
+    REQUIRE (widthKnob != nullptr);
+    auto* damping = editor.findControlForTests ("damping");
+    REQUIRE (damping != nullptr);
+
+    // Brings a control into view: its page, then its column's tab, in the layout of the mode shown.
+    const auto bringIntoView = [&editor] (const juce::Component& control)
+    {
+        auto& layout = editor.getLayout();
+
+        for (int page = 0; page < layout.getNumPages() && ! control.isShowing(); ++page)
+        {
+            layout.showPage (page);
+
+            for (int column = 0; column < layout.getNumColumns() && ! control.isShowing(); ++column)
+                for (int part = 0; layout.usesTabs (column) && part < layout.getNumParts (column) && ! control.isShowing(); ++part)
+                    layout.showPart (column, part);
+        }
+
+        return control.isShowing();
+    };
+
+    REQUIRE (bringIntoView (*widthKnob));
+    CHECK_FALSE (editor.getGraph().isShowing());
+    phazite::getSession (song.context)->update(); // what plays, which the controls show
+    ticker.tickNow();
+    CHECK (valueOf ("width") == doctest::Approx (0.8f));
+    CHECK (widthKnob->getValue() == doctest::Approx (0.8));
+    CHECK_FALSE (editor.isFaint (Reverb::size));
+    REQUIRE (bringIntoView (*damping));
+    ticker.tickNow();
+    CHECK_FALSE (editor.isFaint (Reverb::damping));
+
+    // Undone twice: the Reverse shape and 30 % again, which the knob and the faint Size beside it show at the next tick on the
+    // page without the map, and the faint Damping and Diffusion on theirs.
+    phazite::undo (s);
+    phazite::undo (s);
+    phazite::getSession (song.context)->update();
+    REQUIRE (valueOf ("mode") == (float) Reverb::impulse);
+    CHECK (valueOf ("width") == doctest::Approx (0.3f));
+    ticker.tickNow(); // the mode's tabs, which show the Impulse space's parts
+    REQUIRE (bringIntoView (*widthKnob));
+    ticker.tickNow();
+    CHECK_FALSE (editor.getGraph().isShowing());
+    CHECK (widthKnob->getValue() == doctest::Approx (0.3));
+    CHECK (editor.isFaint (Reverb::size));
+    REQUIRE (bringIntoView (*damping));
+    ticker.tickNow();
+    CHECK (editor.isFaint (Reverb::damping));
+    CHECK (editor.isFaint (Reverb::diffusion));
+}
+
+TEST_CASE ("The reverb's mode and source changed by an Undo show the Impulse space's row or hide it, and what each leaves faint")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = phazite::test::addOwnDevice (s, song.firstTrack, Reverb::typeID);
+    REQUIRE (id.isValid());
+    phazite::getSession (song.context)->update();
+    const auto device = phazite::makeDeviceHandle (s, id);
+    phazite::ui::ReverbEditor editor (device);
+    phazite::test::TestWindow window (editor, 552, 260);
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    const auto showsSource = [&editor]
+    {
+        const auto* control = editor.findControlForTests ("source");
+        return control != nullptr && control->isShowing();
+    };
+
+    // The Impulse space, then a Reverse shape, each one undo step.
+    device.getParameter ("mode").setValue ((float) Reverb::impulse);
+    device.getParameter ("source").setValue ((float) phazite::devices::impulse::Source::reverse);
+    phazite::getSession (song.context)->update(); // what plays, which the controls show
+    ticker.tickNow();
+    REQUIRE (editor.getShownMode() == Reverb::impulse);
+    CHECK (showsSource());
+    CHECK (editor.getChooseButton().isShowing());
+    CHECK (editor.isFaint (Reverb::damping));
+    CHECK (editor.isFaint (Reverb::diffusion));
+    CHECK (editor.isFaint (Reverb::size));
+
+    // The shape undone: a sound read at its Size, which is no longer faint.
+    phazite::undo (s);
+    phazite::getSession (song.context)->update(); // what plays, which the controls show
+    ticker.tickNow();
+    CHECK (editor.getShownMode() == Reverb::impulse);
+    CHECK_FALSE (editor.isFaint (Reverb::size));
+    CHECK (editor.isFaint (Reverb::damping));
+
+    // The mode undone: a room, with no row under its map and nothing faint.
+    phazite::undo (s);
+    phazite::getSession (song.context)->update(); // what plays, which the controls show
+    ticker.tickNow();
+    CHECK (editor.getShownMode() == Reverb::room);
+    CHECK_FALSE (showsSource());
+    CHECK_FALSE (editor.getChooseButton().isShowing());
+    CHECK_FALSE (editor.isFaint (Reverb::damping));
+    CHECK_FALSE (editor.isFaint (Reverb::diffusion));
+    CHECK_FALSE (editor.isFaint (Reverb::size));
+
+    // Redone: the Impulse space and its row again.
+    phazite::redo (s);
+    phazite::getSession (song.context)->update(); // what plays, which the controls show
+    ticker.tickNow();
+    CHECK (editor.getShownMode() == Reverb::impulse);
+    CHECK (showsSource());
+    CHECK (editor.isFaint (Reverb::damping));
+    phazite::test::checkChildrenApart (editor);
 }

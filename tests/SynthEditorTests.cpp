@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The synth's editor (src/ui/devices/SynthEditor.h), driven as the user would: its tables drawn and named,
-// the table menu, a sound dropped on a table, a drag through a table, its controls in their groups (the unison's stack and
-// drift among them), how it fits a shorter Devices view and a narrower one (its pages' More tab), its filter's dot and an envelope as a note plays, and its pitch
-// knob taking a value typed.
+// The synth's editor (src/ui/devices/SynthEditor.h), driven as the user would: its tables drawn and named, the table menu,
+// a sound dropped on a table, a drag through a table; its three views (Sound, Envelopes & LFOs, Matrix & Voice), at the
+// dock's size and at a maximized window's, side by side where they fit; the blocks it shares with the FM synth and the
+// Sampler, in one order; an LFO's rate or note by its Sync; the modulators no slot uses said so; its filter's dot and an
+// envelope as a note plays, and its pitch knob taking a value typed.
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
+#include "devices/fm/FmSynth.h"
+#include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
@@ -22,11 +25,13 @@
 #include "ui/devices/ParameterControls.h"
 #include "ui/devices/SynthEditor.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
 #include <span>
+#include <sstream>
 #include <vector>
 
 namespace
@@ -53,6 +58,67 @@ std::string getPageNames (const phazite::ui::DeviceLayout& layout)
         names.add (layout.getPageName (page));
 
     return names.joinIntoString (" | ").toStdString();
+}
+
+// The synth's Sound view's controls, in their order: the oscillators, the sub and the noise, the unison, the filter, and
+// the level.
+const std::vector<std::string> soundControls { "osc1Position",   "osc1Pitch",      "osc1Fine",     "osc1Warp",        "osc1WarpAmount",
+                                               "osc1Level",      "osc2Position",   "osc2Pitch",    "osc2Fine",        "osc2Warp",
+                                               "osc2WarpAmount", "osc2Level",      "subLevel",     "subOctave",       "subShape",
+                                               "noiseLevel",     "unisonVoices",   "unisonDetune", "unisonSpread",    "unisonStack",
+                                               "unisonDrift",    "unisonPosition", "filterType",   "filterSlope",     "cutoff",
+                                               "resonance",      "keyTracking",    "drive",        "filterCharacter", "level" };
+
+// Whether one control is before another as a grid of them is read: in a row above it, or in its row, left of it.
+bool isReadBefore (const juce::Component& first, const juce::Component& second)
+{
+    const auto a = first.getScreenBounds(), b = second.getScreenBounds();
+
+    if (a.getBottom() <= b.getY())
+        return true;
+
+    return a.getY() < b.getBottom() && b.getY() < a.getBottom() && a.getRight() <= b.getX();
+}
+
+// A device's parameter's ID.
+template <typename Device>
+std::string idOf (phazite::devices::DeviceParameter parameter)
+{
+    return std::string (Device::info.parameters[(size_t) parameter.getIndex()].id);
+}
+
+// The controls an editor shows somewhere, under any page or tab of the view it shows: each page and each tab shown in turn.
+juce::StringArray findShownSomewhere (phazite::ui::DeviceEditorBase& editor, const std::vector<std::string>& ids)
+{
+    juce::StringArray found;
+    auto& layout = editor.getLayout();
+
+    const auto look = [&]
+    {
+        for (const auto& id : ids)
+            if (auto* control = editor.findControlForTests (id);
+                control != nullptr && control->isShowing()
+                && editor.getLocalBounds().contains (editor.getLocalArea (control, control->getLocalBounds())))
+                found.addIfNotAlreadyThere (id);
+    };
+
+    for (int page = 0; page < std::max (1, layout.getNumPages()); ++page)
+    {
+        if (layout.usesPages())
+            layout.showPage (page);
+
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+            if (layout.usesTabs (column))
+                for (int part = 0; part < layout.getNumParts (column); ++part)
+                {
+                    layout.showPart (column, part);
+                    look();
+                }
+
+        look();
+    }
+
+    return found;
 }
 
 // The synth on a project's first track, and its editor in a window.
@@ -121,9 +187,6 @@ TEST_CASE ("The synth's editor draws each oscillator's table and names it")
     CHECK (phazite::test::findComponentWithTitle (editor, "Envelope 2") != nullptr);
     CHECK (phazite::test::findComponentWithTitle (editor, "Mod 8 Source") != nullptr);
 
-    // As wide in a short dock as in a tall one: a shorter dock shows a part at a time under tabs.
-    CHECK (editor.getWidthForHeight (editor.getMinimumHeight()) == editor.getWidthForHeight (editor.getHeight()));
-    CHECK (editor.getMinimumHeight() <= 235); // the default dock's height in a 1280 x 800 window
     CHECK (editor.getWidth() < 1100);
     CHECK_FALSE (names.contains ("2 Attack"));
     CHECK_FALSE (names.contains ("Envelope 2 Attack"));
@@ -198,147 +261,502 @@ TEST_CASE ("Dragging across a wavetable oscillator's drawing moves its position,
     CHECK (screen.getValue ("osc1Position") == doctest::Approx (before));
 }
 
-TEST_CASE ("The synth's editor fits the dock: its parts in pages, the modulation a list down the side")
+TEST_CASE ("The synth's editor has three views: Sound, Envelopes & LFOs, and Matrix & Voice, each block in its view")
 {
     Screen screen;
     auto& editor = *screen.editor;
-    const auto fullHeight = editor.getHeight();
-    const auto shortest = editor.getMinimumHeight();
-    REQUIRE (shortest <= fullHeight);
-    CHECK (editor.getWidthForHeight (shortest) == editor.getWidthForHeight (fullHeight));
+    REQUIRE (editor.getNumViews() == 3);
+    CHECK (editor.getViewName (SynthEditor::soundView) == juce::String ("Sound"));
+    CHECK (editor.getViewName (SynthEditor::envelopesView) == juce::String ("Envelopes & LFOs"));
+    CHECK (editor.getViewName (SynthEditor::matrixView) == juce::String ("Matrix & Voice"));
 
-    // As wide as its parts side by side, at its least height: every part showing; the modulation a list down the side, a part
-    // at a time.
-    editor.setSize (editor.getWidthForHeight (shortest), shortest);
-    phazite::test::checkChildrenApart (editor);
-    CHECK_FALSE (editor.getLayout().usesPages());
-    CHECK (editor.getTableView (0).isShowing());
-    CHECK (editor.getTableView (1).isShowing());
-    CHECK (editor.getLayout().usesTabs (6));
+    const auto titlesOf = [&editor] (int view)
+    {
+        juce::StringArray titles;
+        const auto& layout = editor.getViewLayout (view);
 
-    // As wide and as tall as the dock at the default window: pages, the first with both oscillators, whole, the last the
-    // modulation.
-    constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+            for (int part = 0; part < layout.getNumParts (column); ++part)
+                titles.add (layout.getTitle (column, part));
+
+        return titles.joinIntoString (" | ");
+    };
+
+    // Sound in the order the sound goes: each oscillator over the sub and the noise or the unison, the filter over the level,
+    // which is last and needs no title of its own.
+    CHECK (titlesOf (SynthEditor::soundView) == juce::String ("Osc 1 | Sub and Noise | Osc 2 | Unison | Filter | "));
+    CHECK (titlesOf (SynthEditor::envelopesView) == juce::String ("Amp | Envelope 2 | Envelope 3 | LFO 1 | LFO 2"));
+    CHECK (titlesOf (SynthEditor::matrixView) == juce::String ("Matrix | Voice"));
+
+    // The sub's octave two buttons, the unison's voices a knob that steps through its counts.
+    auto* octave = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("subOctave"));
+    REQUIRE (octave != nullptr);
+    REQUIRE (octave->getNumButtons() == 2);
+    CHECK (octave->getButton (0).getButtonText() == juce::String ("-1"));
+    CHECK (octave->getButton (1).getButtonText() == juce::String ("-2"));
+    CHECK (octave->getButton (1).getTitle().contains ("-2 Octaves"));
+    CHECK (dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("unisonVoices")) != nullptr);
+    octave->getButton (1).triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.getValue ("subOctave") == doctest::Approx (1.0f));
+    CHECK (screen.describeUndo() == juce::String ("Undo Change Sub Octave"));
+}
+
+TEST_CASE ("The synth's Sound view in the dock, 552 x 260: the oscillators' page, then the filter's, every control in it")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+
+    // Sound can't show whole there: its controls take some 1,900 pixels of rows 64 high, and the dock has 3 such rows of
+    // 536. Its nearest: the two oscillators side by side, each table's name in its tabs' row, the sub and the noise and the
+    // unison under their tabs; then the filter, with the level beside its controls.
+    constexpr int dockWidth = 552, dockHeight = 260;
     REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
     editor.setSize (dockWidth, dockHeight);
-    const auto pages = editor.getLayout().getNumPages();
-    CAPTURE (getPageNames (editor.getLayout()));
-    REQUIRE (pages >= 4);
-    CHECK (findPage (editor.getLayout(), "Unison") > 2);
-    CHECK (findPage (editor.getLayout(), "Modulation") == pages - 1);
-    CHECK (editor.getTableView (0).isShowing());
-    CHECK (editor.getTableView (1).isShowing());
-    CHECK (editor.getTableView (0).getHeight() > 0);
+    editor.showView (SynthEditor::soundView);
+    CHECK_FALSE (editor.areViewsSideBySide());
+    auto& layout = editor.getLayout();
+    REQUIRE (layout.getNumPages() == 2);
+    CHECK (layout.getPageName (0).startsWith ("Osc 1"));
+    CHECK (layout.getPageName (0).endsWith ("Osc 2"));
+    CHECK (layout.getPageName (1) == juce::String ("Filter"));
+
+    layout.showPage (0);
     phazite::test::checkChildrenApart (editor);
 
-    editor.getLayout().showPage (1);
-    CHECK_FALSE (editor.getTableView (0).isShowing());
-    CHECK (editor.findControlForTests ("cutoff")->isShowing());
-
-    // Every page's tab fits the dock's bar: no More tab.
-    CHECK (editor.getLayout().getNumPagesInBar() == pages);
-    CHECK_FALSE (editor.getLayout().getMoreTab()->isVisible());
-}
-
-TEST_CASE ("The synth's editor in a dock a third as wide shows its pages' tabs whole, the others in the More tab's menu")
-{
-    Screen screen;
-    auto& editor = *screen.editor;
-    constexpr int dockWidth = 552 / 3, dockHeight = 268;
-    editor.setSize (dockWidth, dockHeight);
-    auto& layout = editor.getLayout();
-    REQUIRE (layout.usesPages());
-    const auto pages = layout.getNumPages();
-    const auto inBar = layout.getNumPagesInBar();
-    REQUIRE (inBar < pages);
-
-    auto* more = layout.getMoreTab();
-    REQUIRE (more != nullptr);
-    CHECK (more->isShowing());
-    CHECK (editor.getLocalBounds().contains (more->getBounds()));
-
-    for (int page = 0; page < pages; ++page)
+    for (int osc = 0; osc < SynthEditor::numOscillators; ++osc)
     {
-        CAPTURE (page);
-        auto* tab = layout.getPageTab (page);
+        CAPTURE (osc);
+        CHECK (editor.getTableView (osc).isShowing());
+        auto& button = editor.getTableButton (osc);
+        REQUIRE (button.isShowing());
+        auto* tab = layout.getPartTab (osc, 0);
         REQUIRE (tab != nullptr);
-        CHECK (tab->isShowing() == (page < inBar));
-
-        if (page < inBar)
-            CHECK (tab->getRight() <= more->getX());
+        CHECK (button.getScreenBounds().getCentreY() == tab->getScreenBounds().getCentreY()); // in the tabs' row
+        CHECK (button.getScreenBounds().getX() >= tab->getScreenBounds().getRight());
+        auto* textButton = dynamic_cast<juce::TextButton*> (&button);
+        REQUIRE (textButton != nullptr);
+        const auto font = button.getLookAndFeel().getTextButtonFont (*textButton, button.getHeight());
+        CHECK ((float) button.getWidth() > juce::GlyphArrangement::getStringWidth (font, button.getButtonText()));
     }
 
-    // Its menu: the other pages, in order; one chosen shows, the More tab reading as its name.
-    juce::StringArray items;
-    auto menu = layout.getMorePagesMenu();
-    std::function<void()> lastAction;
-
-    for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
+    // The filter's page: the level beside the filter, no tabs, at the foot of the filter's controls.
+    layout.showPage (1);
+    CHECK_FALSE (layout.usesTabs (2));
+    CHECK (layout.showsTitled (2, 0));
+    const auto boundsOf = [&editor] (const char* id)
     {
-        items.add (item.getItem().text);
-        lastAction = item.getItem().action;
+        auto* control = editor.findControlForTests (id);
+        REQUIRE (control != nullptr);
+        return control->getScreenBounds();
+    };
+    const auto level = boundsOf ("level"), key = boundsOf ("keyTracking");
+    CHECK (level.getX() >= boundsOf ("resonance").getRight());
+    CHECK (level.getCentreY() > key.getY());
+    CHECK (level.getCentreY() < key.getBottom());
+    phazite::test::checkChildrenApart (editor);
+
+    // Every control found there, in a page and under a tab, inside the editor.
+    const auto found = findShownSomewhere (editor, soundControls);
+
+    for (const auto& id : soundControls)
+    {
+        CAPTURE (id);
+        CHECK (found.contains (id));
     }
-
-    juce::StringArray hidden;
-
-    for (int page = inBar; page < pages; ++page)
-        hidden.add (layout.getPageName (page));
-
-    CHECK (items == hidden);
-    REQUIRE (lastAction != nullptr);
-    lastAction();
-    CHECK (layout.getShownPage() == pages - 1);
-    CHECK (more->getButtonText() == layout.getPageName (pages - 1));
-    CHECK (more->getToggleState());
-    CHECK (editor.getLocalBounds().contains (more->getBounds()));
 }
 
-TEST_CASE ("The synth's editor shows the unison's stack and drift with its other controls, on one page of the dock")
+TEST_CASE ("The synth's oscillator tabs stay where they are whichever part shows, its table's name beside them while it shows")
 {
     Screen screen;
     auto& editor = *screen.editor;
+    editor.setSize (552, 260);
+    editor.showView (SynthEditor::soundView);
+    auto& layout = editor.getLayout();
+    layout.showPage (0);
 
-    // In the dock at the default window: the sub, the noise and how it plays on a page after the oscillators' (how it plays
-    // under a tab of its own where the page is too short for its controls whole under the sub's), and the unison's six
-    // controls on a page after it, all whole, none other under a tab.
-    constexpr int dockWidth = 552, dockHeight = 268;
-    editor.setSize (dockWidth, dockHeight);
-    CAPTURE (getPageNames (editor.getLayout()));
-    const auto sub = findPage (editor.getLayout(), "Sub and Noise");
-    const auto unison = findPage (editor.getLayout(), "Unison");
-    REQUIRE (sub > 0);
-    REQUIRE (unison > sub);
-
-    for (int column = 0; column < 6; ++column)
-        if (column != 4)
-            CHECK_FALSE (editor.getLayout().usesTabs (column));
-
-    const auto checkShowing = [&editor] (std::initializer_list<const char*> ids)
+    for (int osc = 0; osc < SynthEditor::numOscillators; ++osc)
     {
-        for (const auto* id : ids)
+        CAPTURE (osc);
+        auto* first = layout.getPartTab (osc, 0);
+        auto* second = layout.getPartTab (osc, 1);
+        REQUIRE (first != nullptr);
+        REQUIRE (second != nullptr);
+        const auto firstBounds = first->getBounds(), secondBounds = second->getBounds();
+        CHECK (editor.getTableButton (osc).isShowing());
+
+        // Sub and Noise, or the unison: the tabs where they were, so that a second click on the same spot shows the same part;
+        // the table's name gone with its oscillator.
+        second->triggerClick();
+        phazite::test::dispatchPendingMessages();
+        CHECK (layout.getShownPart (osc) == 1);
+        CHECK (first->getBounds() == firstBounds);
+        CHECK (second->getBounds() == secondBounds);
+        CHECK_FALSE (editor.getTableButton (osc).isVisible());
+
+        first->triggerClick();
+        phazite::test::dispatchPendingMessages();
+        CHECK (layout.getShownPart (osc) == 0);
+        CHECK (first->getBounds() == firstBounds);
+        CHECK (editor.getTableButton (osc).isShowing());
+    }
+}
+
+TEST_CASE ("At a maximized window's 1192 x 398 the synth shows Sound whole beside Envelopes & LFOs; Matrix & Voice shows with "
+           "what fits beside it")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (1192, 398);
+    editor.showView (SynthEditor::soundView);
+    phazite::test::checkChildrenApart (editor);
+    CHECK (editor.areViewsSideBySide());
+    CHECK (editor.isViewShown (SynthEditor::soundView));
+    CHECK (editor.isViewShown (SynthEditor::envelopesView));
+    CHECK_FALSE (editor.isViewShown (SynthEditor::matrixView));
+
+    // Sound whole: no page, no tab; every control showing.
+    const auto& sound = editor.getViewLayout (SynthEditor::soundView);
+    CHECK_FALSE (sound.usesPages());
+
+    for (int column = 0; column < sound.getNumColumns(); ++column)
+        CHECK_FALSE (sound.usesTabs (column));
+
+    for (const auto& id : soundControls)
+    {
+        CAPTURE (id);
+        auto* control = editor.findControlForTests (id);
+        REQUIRE (control != nullptr);
+        CHECK (control->isShowing());
+    }
+
+    // In the order the sound goes: the oscillators left of the filter, each over its other block; the level last, at the
+    // bottom right.
+    const auto rightOf = [&editor] (const char* id) { return editor.findControlForTests (id)->getScreenBounds().getRight(); };
+    const auto leftOf = [&editor] (const char* id) { return editor.findControlForTests (id)->getScreenX(); };
+    CHECK (rightOf ("osc1Level") <= leftOf ("osc2Position"));
+    CHECK (rightOf ("osc2Level") <= leftOf ("filterType"));
+    CHECK (editor.findControlForTests ("subLevel")->getScreenY() > editor.findControlForTests ("osc1Level")->getScreenY());
+    CHECK (editor.findControlForTests ("unisonVoices")->getScreenY() > editor.findControlForTests ("osc2Level")->getScreenY());
+    const auto levelBounds = editor.findControlForTests ("level")->getScreenBounds();
+
+    for (const auto& id : soundControls)
+        if (id != "level")
         {
             CAPTURE (id);
-            auto* control = editor.findControlForTests (id);
-            REQUIRE (control != nullptr);
-            CHECK (control->isShowing());
-            CHECK (editor.getLocalBounds().contains (editor.getLocalArea (control, control->getLocalBounds())));
+            const auto bounds = editor.findControlForTests (id)->getScreenBounds();
+            CHECK ((levelBounds.getY() >= bounds.getBottom() || levelBounds.getX() >= bounds.getRight()));
+        }
+
+    // Envelopes & LFOs beside it, a block at a time under its tabs.
+    CHECK (editor.getViewLayout (SynthEditor::envelopesView).usesTabs (0));
+    CHECK (editor.getEnvelope (0).isShowing());
+
+    // A click on Matrix & Voice: it shows, with Envelopes & LFOs beside it, the amp's envelope now under its own title.
+    auto* tab = editor.getViewTab (SynthEditor::matrixView);
+    REQUIRE (tab != nullptr);
+    tab->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.isViewShown (SynthEditor::matrixView));
+    CHECK (editor.isViewShown (SynthEditor::envelopesView));
+    CHECK_FALSE (editor.isViewShown (SynthEditor::soundView));
+    CHECK (editor.findControlForTests ("mod1Source")->isShowing());
+    CHECK (editor.findControlForTests ("voiceMode")->isShowing());
+    CHECK (editor.getViewLayout (SynthEditor::envelopesView).showsTitled (0, 0));
+    phazite::test::checkChildrenApart (editor);
+}
+
+TEST_CASE ("The synth's Envelopes & LFOs show the amp's beside one other where five don't fit, all five where they do")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    const auto showsTitled = [&editor]
+    {
+        std::vector<bool> titled;
+        const auto& layout = editor.getViewLayout (SynthEditor::envelopesView);
+
+        for (int part = 0; part < layout.getNumParts (0); ++part)
+            titled.push_back (layout.showsTitled (0, part));
+
+        return titled;
+    };
+
+    // In the dock: one at a time under tabs, Matrix & Voice a view of its own.
+    editor.setSize (552, 260);
+    editor.showView (SynthEditor::envelopesView);
+    CHECK (showsTitled() == std::vector<bool> { false, false, false, false, false });
+    CHECK (editor.getLayout().usesTabs (0));
+    phazite::test::checkChildrenApart (editor);
+
+    // Wider: the amp's under its title, the others under tabs beside it.
+    editor.setSize (760, 260);
+    editor.showView (SynthEditor::envelopesView);
+    CHECK (showsTitled() == std::vector<bool> { true, false, false, false, false });
+    CHECK (editor.getEnvelope (0).isShowing());
+    CHECK (editor.getEnvelope (1).isShowing());
+    phazite::test::checkChildrenApart (editor);
+
+    // As wide as a wide screen's dock: all five side by side, beside the other views.
+    editor.setSize (2900, 260);
+    editor.showView (SynthEditor::envelopesView);
+    CHECK (showsTitled() == std::vector<bool> { true, true, true, true, true });
+
+    for (int envelope = 0; envelope < 3; ++envelope)
+        CHECK (editor.getEnvelope (envelope).isShowing());
+
+    phazite::test::checkChildrenApart (editor);
+}
+
+TEST_CASE ("Envelope 2, Envelope 3 and the LFOs say they are not used while no slot of the matrix uses them, and not once one "
+           "does, through its Undo too")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (760, 260);
+    editor.showView (SynthEditor::envelopesView);
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+    ticker->tickNow();
+    const auto& layout = editor.getViewLayout (SynthEditor::envelopesView);
+    const auto notes = [&layout]
+    {
+        juce::StringArray all;
+
+        for (int part = 0; part < layout.getNumParts (0); ++part)
+            all.add (layout.getPartNote (0, part));
+
+        return all.joinIntoString (" | ");
+    };
+
+    // At first the first slot moves the cutoff by Envelope 2; Envelope 3 and the LFOs are not used. The amp's envelope plays
+    // every note, so it never says so.
+    CHECK (notes() == juce::String (" |  | not used | not used | not used"));
+    auto* envelopeTab = layout.getPartTab (0, 2);
+    REQUIRE (envelopeTab != nullptr);
+    CHECK (envelopeTab->getTooltip().contains ("No slot of the matrix uses it"));
+
+    // A slot from Envelope 3 with no target uses nothing; once it moves the resonance, Envelope 3 is used.
+    auto* source = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("mod2Source"));
+    auto* target = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("mod2Target"));
+    REQUIRE (source != nullptr);
+    REQUIRE (target != nullptr);
+    source->setSelectedItemIndex ((int) Synth::ModSource::envelope3, juce::sendNotificationSync);
+    ticker->tickNow();
+    CHECK (notes() == juce::String (" |  | not used | not used | not used"));
+
+    target->setSelectedItemIndex ((int) Synth::ModTarget::resonance, juce::sendNotificationSync);
+    ticker->tickNow();
+    CHECK (notes() == juce::String (" |  |  | not used | not used"));
+    CHECK_FALSE (envelopeTab->getTooltip().contains ("No slot of the matrix uses it"));
+
+    // Its Undo: not used again; its Redo: used.
+    phazite::undo (screen.getSong());
+    ticker->tickNow();
+    CHECK (notes() == juce::String (" |  | not used | not used | not used"));
+    phazite::redo (screen.getSong());
+    ticker->tickNow();
+    CHECK (notes() == juce::String (" |  |  | not used | not used"));
+
+    // Set outside a control (as automation sets it): LFO 2 on slot 8, at its own amount, does nothing, so it is still not
+    // used; on the pitch, used. Envelope 2 taken off the first slot: not used.
+    const auto set = [&screen] (const char* id, float value)
+    { phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
+    set ("mod8Source", (float) Synth::ModSource::lfo2);
+    set ("mod8Target", (float) Synth::getAmountTarget (7));
+    ticker->tickNow();
+    CHECK (notes() == juce::String (" |  |  | not used | not used"));
+    set ("mod8Target", (float) Synth::ModTarget::pitch);
+    set ("mod1Source", (float) Synth::ModSource::none);
+    ticker->tickNow();
+    CHECK (notes() == juce::String (" | not used |  | not used | "));
+}
+
+TEST_CASE ("Under tabs, an envelope or LFO no slot uses says \"not used\" in the tabs' row while it shows, the tabs staying put")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (552, 260);
+    editor.showView (SynthEditor::envelopesView);
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+    ticker->tickNow();
+    auto& layout = editor.getViewLayout (SynthEditor::envelopesView);
+    REQUIRE (layout.usesTabs (0));
+    const auto lastTab = [&layout] { return layout.getPartTab (0, layout.getNumParts (0) - 1)->getBounds(); };
+
+    // Envelope 2, which the first slot uses: no word.
+    layout.getPartTab (0, 1)->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (layout.getTabNoteArea (0).isEmpty());
+    const auto tabs = lastTab();
+
+    // Envelope 3, which no slot uses: the word after the tabs, in their row, whole; the tabs where they were.
+    layout.getPartTab (0, 2)->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    const auto area = layout.getTabNoteArea (0);
+    REQUIRE_FALSE (area.isEmpty());
+    CHECK (lastTab() == tabs);
+    CHECK (area.getX() >= tabs.getRight());
+    CHECK (area.getCentreY() == tabs.getCentreY());
+    CHECK (area.getRight() <= editor.getWidth());
+    const auto font = phazite::ui::TabLook { .textSize = phazite::ui::TextSize::small }.getFont();
+    CHECK ((float) area.getWidth() >= juce::GlyphArrangement::getStringWidth (font, layout.getPartNote (0, 2)) - 1.0f);
+
+    // Once a slot uses it, no word.
+    phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, "mod2Source" },
+                                (float) Synth::ModSource::envelope3);
+    phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, "mod2Target" },
+                                (float) Synth::ModTarget::resonance);
+    ticker->tickNow();
+    CHECK (layout.getTabNoteArea (0).isEmpty());
+    CHECK (lastTab() == tabs);
+}
+
+TEST_CASE ("A synth LFO's rate and its note share a cell, its Sync choosing which shows")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (1192, 398);
+    editor.showView (SynthEditor::envelopesView);
+    editor.getLayout().showPart (0, 3); // LFO 1
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+    ticker->tickNow();
+
+    auto* rate = editor.findControlForTests ("lfo1Rate");
+    auto* note = editor.findControlForTests ("lfo1Division");
+    auto* sync = editor.findControlForTests ("lfo1Sync");
+    REQUIRE (rate != nullptr);
+    REQUIRE (note != nullptr);
+    REQUIRE (sync != nullptr);
+    CHECK (rate->isShowing());
+    CHECK_FALSE (note->isShowing());
+    CHECK (note->getBounds().getCentre() == rate->getBounds().getCentre());
+
+    // After the shape and the rate, the sync; Fade In after Retrigger at the end.
+    CHECK (isReadBefore (*editor.findControlForTests ("lfo1Shape"), *rate));
+    CHECK (isReadBefore (*rate, *sync));
+    CHECK (isReadBefore (*sync, *editor.findControlForTests ("lfo1Retrigger")));
+    CHECK (isReadBefore (*editor.findControlForTests ("lfo1Retrigger"), *editor.findControlForTests ("lfo1FadeIn")));
+
+    // Synced: the note in the rate's place, named Note.
+    auto* syncButton = dynamic_cast<juce::Button*> (sync);
+    REQUIRE (syncButton != nullptr);
+    syncButton->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.getValue ("lfo1Sync") == doctest::Approx (1.0f));
+    ticker->tickNow();
+    CHECK (note->isShowing());
+    CHECK_FALSE (rate->isShowing());
+
+    juce::StringArray names;
+
+    for (auto* label : phazite::test::findAll<juce::Label> (editor))
+        if (label->isShowing())
+            names.add (label->getText());
+
+    CHECK (names.contains ("Note"));
+
+    // Its Undo: the rate again.
+    phazite::undo (screen.getSong());
+    ticker->tickNow();
+    CHECK (rate->isShowing());
+    CHECK_FALSE (note->isShowing());
+}
+
+TEST_CASE ("The synth, the FM synth and the Sampler show their filter, envelope and LFO blocks' controls in one order")
+{
+    using phazite::devices::FmSynth;
+    using phazite::devices::Sampler;
+    phazite::test::TestSong song;
+
+    // Each editor wide enough for every block to show, a block shown where it is under a tab.
+    const auto checkOrder = [] (phazite::ui::DeviceEditorBase& editor, const std::vector<std::vector<std::string>>& blocks)
+    {
+        editor.setSize (3000, 460);
+
+        for (const auto& block : blocks)
+        {
+            CAPTURE (block.front());
+
+            for (size_t n = 0; n + 1 < block.size(); ++n)
+            {
+                auto* first = editor.findControlForTests (block[n]);
+                auto* second = editor.findControlForTests (block[n + 1]);
+                REQUIRE (first != nullptr);
+                REQUIRE (second != nullptr);
+                CAPTURE (block[n + 1]);
+                CHECK (first->getParentComponent() == second->getParentComponent());
+                CHECK (isReadBefore (*first, *second));
+            }
         }
     };
 
-    editor.getLayout().showPage (sub);
-    phazite::test::checkChildrenApart (editor);
-    checkShowing ({ "subLevel", "noiseLevel" });
+    const auto synth = phazite::test::setOwnInstrument (*phazite::findSong (song.context), song.firstTrack, Synth::typeID);
+    auto synthEditor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*phazite::findSong (song.context), synth));
+    auto* synthBase = dynamic_cast<phazite::ui::DeviceEditorBase*> (synthEditor.get());
+    REQUIRE (synthBase != nullptr);
+    phazite::test::TestWindow synthWindow (*synthBase, 3000, 460);
+    checkOrder (*synthBase,
+                { { "filterType", "filterSlope", "cutoff", "resonance", "keyTracking", "drive", "filterCharacter" },
+                  { "env2Attack", "env2Decay", "env2Sustain", "env2Release", "env2AttackCurve", "env2DecayCurve", "env2ReleaseCurve" },
+                  { "lfo1Shape", "lfo1Rate", "lfo1Sync", "lfo1Retrigger", "lfo1FadeIn" },
+                  { "voiceMode", "glide", "glideMode", "bendRange", "velocity", "phase", "quality" } });
 
-    if (editor.getLayout().usesTabs (4))
-        editor.getLayout().showPart (4, 1);
+    const auto track = song.addTrack ("FM");
+    const auto fm = song.setInstrument (track, FmSynth::typeID);
+    auto fmEditor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*phazite::findSong (song.context), fm));
+    auto* fmBase = dynamic_cast<phazite::ui::DeviceEditorBase*> (fmEditor.get());
+    REQUIRE (fmBase != nullptr);
+    phazite::test::TestWindow fmWindow (*fmBase, 3000, 460);
+    checkOrder (*fmBase, { { idOf<FmSynth> (FmSynth::filterType), idOf<FmSynth> (FmSynth::filterSlope), idOf<FmSynth> (FmSynth::cutoff),
+                             idOf<FmSynth> (FmSynth::resonance), idOf<FmSynth> (FmSynth::keyTracking) },
+                           { idOf<FmSynth> (FmSynth::filterAttack), idOf<FmSynth> (FmSynth::filterDecay),
+                             idOf<FmSynth> (FmSynth::filterSustain), idOf<FmSynth> (FmSynth::filterRelease) },
+                           { idOf<FmSynth> (FmSynth::lfoShape), idOf<FmSynth> (FmSynth::lfoRate), idOf<FmSynth> (FmSynth::lfoDepth),
+                             idOf<FmSynth> (FmSynth::lfoTarget) } });
 
-    phazite::test::checkChildrenApart (editor);
-    checkShowing ({ "voiceMode", "glide", "glideMode", "phase", "bendRange", "velocity", "level", "quality" });
+    const auto other = song.addTrack ("Sampler");
+    const auto sampler = song.setInstrument (other, Sampler::typeID);
+    auto samplerEditor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*phazite::findSong (song.context), sampler));
+    auto* samplerBase = dynamic_cast<phazite::ui::DeviceEditorBase*> (samplerEditor.get());
+    REQUIRE (samplerBase != nullptr);
+    phazite::test::TestWindow samplerWindow (*samplerBase, 3000, 460);
+    checkOrder (*samplerBase,
+                { { idOf<Sampler> (Sampler::filterType), idOf<Sampler> (Sampler::filterSlope), idOf<Sampler> (Sampler::cutoff),
+                    idOf<Sampler> (Sampler::resonance), idOf<Sampler> (Sampler::keyTracking) },
+                  { idOf<Sampler> (Sampler::attack), idOf<Sampler> (Sampler::decay), idOf<Sampler> (Sampler::sustain),
+                    idOf<Sampler> (Sampler::release) },
+                  { idOf<Sampler> (Sampler::filterAttack), idOf<Sampler> (Sampler::filterDecay), idOf<Sampler> (Sampler::filterSustain),
+                    idOf<Sampler> (Sampler::filterRelease) },
+                  { idOf<Sampler> (Sampler::lfoShape), idOf<Sampler> (Sampler::lfoRate), idOf<Sampler> (Sampler::lfoDepth),
+                    idOf<Sampler> (Sampler::lfoTarget) } });
+}
 
-    editor.getLayout().showPage (unison);
-    phazite::test::checkChildrenApart (editor);
-    checkShowing ({ "unisonVoices", "unisonDetune", "unisonSpread", "unisonStack", "unisonDrift", "unisonPosition" });
+TEST_CASE ("The synth's slope shows faint for a filter type it doesn't shape")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+    auto* slope = editor.findControlForTests ("filterSlope");
+    REQUIRE (slope != nullptr);
+    ticker->tickNow();
+    CHECK (juce::exactlyEqual (slope->getAlpha(), 1.0f));
 
+    phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, "filterType" },
+                                (float) phazite::devices::dsp::FilterMode::vowel);
+    ticker->tickNow();
+    CHECK (slope->getAlpha() < 1.0f);
+
+    phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, "filterType" },
+                                (float) phazite::devices::dsp::FilterMode::notch);
+    ticker->tickNow();
+    CHECK (juce::exactlyEqual (slope->getAlpha(), 1.0f));
+}
+
+TEST_CASE ("The synth's unison shows its stack and drift with its other controls, named within their part")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (1192, 398);
+    editor.showView (SynthEditor::soundView);
     // Named within their part, as their neighbours are.
     juce::StringArray names;
 
@@ -377,6 +795,35 @@ TEST_CASE ("The synth's editor shows the unison's stack and drift with its other
     phazite::undo (screen.getSong());
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
     CHECK (stack->getText() == juce::String ("Off"));
+}
+
+TEST_CASE ("The synth's Sound view in a dock a third as wide shows a page for each oscillator and the filter, their tabs whole")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (552 / 3, 260);
+    editor.showView (SynthEditor::soundView);
+    auto& layout = editor.getLayout();
+    REQUIRE (layout.getNumPages() == 3);
+    CHECK (layout.getPageName (0) == juce::String ("Osc 1"));
+    CHECK (layout.getPageName (1) == juce::String ("Osc 2"));
+    CHECK (layout.getPageName (2) == juce::String ("Filter"));
+    CHECK (layout.getNumPagesInBar() == 3);
+
+    for (int page = 0; page < layout.getNumPages(); ++page)
+    {
+        CAPTURE (page);
+        auto* tab = layout.getPageTab (page);
+        REQUIRE (tab != nullptr);
+        CHECK (tab->isShowing());
+        CHECK (editor.getLocalBounds().contains (editor.getLocalArea (tab, tab->getLocalBounds())));
+    }
+
+    // Each oscillator's page shows its table and its controls.
+    layout.showPage (1);
+    CHECK (editor.getTableView (1).isShowing());
+    CHECK_FALSE (editor.getTableView (0).isShowing());
+    CHECK (findShownSomewhere (editor, soundControls).size() == (int) soundControls.size());
 }
 
 TEST_CASE (
@@ -486,6 +933,7 @@ TEST_CASE ("The synth's editor drags its filter's dot for the cutoff and resonan
     block.events = { &note, 1 };
     synth->process (block);
 
+    editor.showView (SynthEditor::envelopesView);
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
     CHECK (editor.getEnvelope (0).getShownLevel() > 0.1f);
 }

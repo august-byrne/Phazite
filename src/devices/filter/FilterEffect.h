@@ -84,8 +84,13 @@ public:
     // which has none, as getMagnitude() gives it. For its editor's curve and tests.
     static double getHeardMagnitude (std::span<const float> parameters, double frequency, double sampleRate);
 
-    // Whether the values play the Driven filter: Character on Driven, and a type that has it.
+    // Whether the values play the Driven filter: Character on Driven, and a type that has it. Whether their type has it (low-pass,
+    // high-pass, band-pass and notch, which its Slope changes too: dsp::hasSlope()); the others play Clean at either Character.
+    // And whether the Quality changes what they play: while Driven, or Clean with the drive turned up, which saturates what
+    // goes into the filter at the Quality's rate; Clean undriven, the sound passes at its own rate, whatever the Quality.
     static bool isDriven (std::span<const float> parameters) noexcept;
+    static bool hasDrivenType (std::span<const float> parameters) noexcept;
+    static bool usesQuality (std::span<const float> parameters) noexcept;
 
     // How late the sound comes, in samples, at any rate and every Quality: the latest Quality's, which the others wait for.
     static int getLatency();

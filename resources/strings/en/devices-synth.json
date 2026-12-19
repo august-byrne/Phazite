@@ -190,6 +190,7 @@
     "driven": "Driven"
   },
   "help": {
-    "phase": "Reset starts every oscillator at the start of its wave at each note, so that a note sounds the same every time; Free lets the oscillators run on from where they were"
+    "phase": "Reset starts every oscillator at the start of its wave at each note, so that a note sounds the same every time; Free lets the oscillators run on from where they were",
+    "filterCharacter": "Clean keeps the filter linear, the drive saturating what goes into it; Driven pushes the sound into the filter's loop, where its resonance saturates and sings at the top of the Resonance (low-pass, high-pass, band-pass and notch; the other types play Clean)"
   }
 }

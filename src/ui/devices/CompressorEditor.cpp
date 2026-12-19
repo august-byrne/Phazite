@@ -27,10 +27,9 @@ namespace
     constexpr float silence = -120.0f;
     constexpr float historyLowest = -60.0f; // the history's levels, from here to 0 dB: a ducking threshold's whole range
 
-    // Its pages' widths: the curve's column, as narrow as its characters' row takes; and the knobs', each at least a knob wide.
-    constexpr int curveWidth = 300, narrowestCurve = 216;
-    constexpr int historyWidth = 400;
-    constexpr int narrowestKnob = 40;
+    // Its pictures' sizes: the curve's column, and the history's, which takes the width there is; and the narrowest each goes.
+    constexpr int curveWidth = 320, curveHeight = 320, narrowestCurve = 140, lowestCurve = 150;
+    constexpr int historyWidth = 240, historyHeight = 140, lowestHistory = 96;
 
     const devices::ParameterInfo& getInfo (int index)
     {
@@ -56,47 +55,44 @@ namespace
 } // namespace
 
 //==============================================================================
-// The curve over its tools and Auto Makeup's switch, with the meter beside it of how far the sound goes down (from its middle
-// down, in the warning colour) or up (from its middle up), and that as a number by the tools.
+// The curve over its tools, with the meter beside it of how far the sound goes down (from its middle down, in the warning
+// colour) or up (from its middle up), and that as a number by the tools; where it is too narrow for the tools and the number,
+// the tools are the menu alone, with Freeze and Snap in it (as the multiband's are where its column is narrow).
 class CompressorEditor::CurvePart : public juce::Component
 {
 public:
     explicit CurvePart (CompressorEditor& e)
         : editor (e),
           curve (e.device, e.values),
-          tools (curve),
-          autoMakeup (e.device, Compressor::autoMakeup, words::compressorEditor::texts::autoText,
-                      words::compressorEditor::texts::autoMakeupTurnsThe)
+          tools (curve)
     {
         curve.setCurve (Compressor::points);
         curve.onEdit = [this] { editor.refresh(); };
         addAndMakeVisible (curve);
         addAndMakeVisible (tools);
-        addAndMakeVisible (autoMakeup);
     }
 
     void resized() override
     {
-        // The curve square, the meter right beside it, and the tools and the switch under both, the number at their right,
-        // with room for it.
+        // The curve square, the meter right beside it, and the tools right under both, the number at their right, with room
+        // for it.
+        tools.setCompact (false);
+        tools.setCompact (getWidth() < getNarrowestWidth());
         auto area = getLocalBounds();
-        auto toolbar = area.removeFromBottom (controlHeight);
-        area.removeFromBottom (Space::xs);
-        const auto side = std::min (area.getWidth() - GraphTint::meterWidth - Space::s, area.getHeight());
-        curve.setBounds (area.removeFromLeft (side).withHeight (side));
-        area.removeFromLeft (Space::s);
-        meter = area.removeFromLeft (GraphTint::meterWidth).withHeight (side).toFloat();
-        const auto switchWidth = autoMakeup.getPreferredWidth();
-        toolbar.setWidth (
-            std::max (side + Space::s + GraphTint::meterWidth, tools.getPreferredWidth() + Space::xs + switchWidth + readoutWidth));
+        const auto side =
+            std::max (0, std::min (area.getWidth() - GraphTint::meterWidth - Space::s, area.getHeight() - controlHeight - Space::xs));
+        auto top = area.removeFromTop (side);
+        curve.setBounds (top.removeFromLeft (side));
+        top.removeFromLeft (Space::s);
+        meter = top.removeFromLeft (GraphTint::meterWidth).toFloat();
+        area.removeFromTop (Space::xs);
+        auto toolbar = area.removeFromTop (controlHeight);
         tools.setBounds (toolbar.removeFromLeft (tools.getPreferredWidth()));
-        toolbar.removeFromLeft (Space::xs);
-        autoMakeup.setBounds (toolbar.removeFromLeft (switchWidth));
         readout = toolbar.toFloat();
     }
 
-    // The least width its toolbar takes.
-    int getNarrowestWidth() { return tools.getPreferredWidth() + Space::xs + autoMakeup.getPreferredWidth() + readoutWidth; }
+    // The least width its toolbar takes, with the tools as they are now.
+    int getNarrowestWidth() const { return tools.getPreferredWidth() + readoutWidth; }
 
     void paint (juce::Graphics& g) override
     {
@@ -125,7 +121,6 @@ public:
     CompressorEditor& editor;
     DynamicsCurve curve;
     DynamicsCurveTools tools;
-    ParameterSwitch autoMakeup;
 
 private:
     juce::Rectangle<float> meter, readout;
@@ -133,11 +128,11 @@ private:
 };
 
 //==============================================================================
-// What the compressor listens to while it compresses or ducks, under its part's title, Sidechain: the track picked (given the
-// project), as the multiband's Sidechain part shows its own, and under it the sidechain's cuts, and Listen beside them: while
-// it is on and shows, the compressor plays what its detector hears, through its cuts, instead of the sound
-// (Compressor::listenToKey(), which the refresh asks for again and again), to hear what makes it duck or compress. Hidden,
-// or with the editor gone, the sound comes back within half a second.
+// What the compressor listens to while it compresses or ducks, under its part's title, Sidechain: in Compress's More, the
+// track picked (given the project), as the multiband's Sidechain part shows its own (Duck picks it in the header); and under
+// it the sidechain's cuts, and Listen beside them: while it is on and shows, the compressor plays what its detector hears,
+// through its cuts, instead of the sound (Compressor::listenToKey(), which the refresh asks for again and again), to hear
+// what makes it duck or compress. Hidden, or with the editor gone, the sound comes back within half a second.
 class CompressorEditor::KeyPart : public juce::Component
 {
 public:
@@ -162,14 +157,29 @@ public:
         return picker != nullptr ? std::max (cuts, SidechainButton::minimumWidth) : cuts;
     }
 
-    int getPreferredHeight() const { return (picker != nullptr ? controlHeight + Space::xs : 0) + controls.getPreferredHeight(); }
+    // With its picker (Compress's), or without (Duck's).
+    int getPreferredHeight (bool withPicker) const
+    {
+        return (withPicker && picker != nullptr ? controlHeight + Space::xs : 0) + controls.getPreferredHeight();
+    }
+
+    void showPicker (bool shown)
+    {
+        if (picker != nullptr)
+            picker->setVisible (shown);
+
+        showsPicker = shown;
+        resized();
+    }
+
+    bool isPickerShown() const noexcept { return showsPicker && picker != nullptr; }
 
     void resized() override
     {
         // The track picked along the top, then the cuts and Listen.
         auto area = getLocalBounds();
 
-        if (picker != nullptr)
+        if (isPickerShown())
         {
             picker->setBounds (area.removeFromTop (controlHeight));
             area.removeFromTop (Space::xs);
@@ -186,6 +196,41 @@ public:
 
 private:
     static constexpr int listenWidth = 64;
+    bool showsPicker = true;
+};
+
+//==============================================================================
+// Duck's picker, in the header: the track it listens to, named as the Devices view names a plug-in's (getSidechainLabel()).
+class CompressorEditor::HeaderKey : public juce::Component
+{
+public:
+    HeaderKey (ProjectContext& context, DeviceID id)
+        : picker (context, id)
+    {
+        addAndMakeVisible (picker);
+    }
+
+    // Its label beside a picker with room for a track's name; the picker alone at its least.
+    int getPreferredWidth() const { return getSidechainLabelWidth() + SidechainButton::minimumWidth + Space::xl; }
+    static constexpr int leastWidth = SidechainButton::minimumWidth;
+
+    // Its label where the header has room for it beside the picker; the picker alone, as wide as it is given, where not.
+    void resized() override { picker.setBounds (getLocalBounds().withTrimmedLeft (showsLabel() ? getSidechainLabelWidth() : 0)); }
+
+    void paint (juce::Graphics& g) override
+    {
+        if (! showsLabel())
+            return;
+
+        g.setColour (getPalette (*this).textMuted);
+        g.setFont (juce::FontOptions (TextSize::small));
+        g.drawText (getSidechainLabel(), getLocalBounds().withWidth (getSidechainLabelWidth()), juce::Justification::centredLeft);
+    }
+
+    SidechainButton picker;
+
+private:
+    bool showsLabel() const { return getWidth() >= getSidechainLabelWidth() + leastWidth; }
 };
 
 //==============================================================================
@@ -200,53 +245,88 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
     values = getDefaultValues (Compressor::info);
     ui::readValues (parameters, values);
 
-    // What both pages show: its history, scrolling; each mode shows it its own way (modeShown()).
+    using Mode = Compressor::Mode;
+    const auto inMode = [] (Mode mode)
+    { return [mode] (const std::vector<float>& shown) { return Compressor::getMode (shown[(size_t) Compressor::mode]) == mode; }; };
+    const auto notInMode = [] (Mode mode)
+    { return [mode] (const std::vector<float>& shown) { return Compressor::getMode (shown[(size_t) Compressor::mode]) != mode; }; };
+
+    // The header: Compress's characters, and Duck's picker (given the project).
+    addHeaderChoice (Compressor::character, characterTips, (int) Mode::compress);
+    characters = dynamic_cast<ChoiceButtons*> (findControl (Compressor::character));
+    jassert (characters != nullptr);
+
+    if (context != nullptr)
+    {
+        auto& made = keep (std::make_unique<HeaderKey> (*context, id));
+        headerKey = &made;
+        addToHeader (made, made.getPreferredWidth(), HeaderKey::leastWidth, (int) Mode::duck);
+    }
+
+    // What every mode shows: its history, scrolling, first and taking the width there is; each mode shows it its own way
+    // (modeShown()).
     auto& shownHistory =
         keep (std::make_unique<LevelHistoryView> (words::compressorEditor::texts::compressorHistory, historyLowest, meterRange));
     history = &shownHistory;
-    const DeviceLayout::Part historyPart { .title = words::compressorEditor::texts::history,
-                                           .content = &shownHistory,
+    const DeviceLayout::Part historyPart { .content = &shownHistory,
                                            .width = historyWidth,
-                                           .height = 260,
-                                           .minimumHeight = 96,
+                                           .height = historyHeight,
+                                           .minimumHeight = lowestHistory,
                                            .grows = true,
-                                           .minimumWidth = GraphTint::minimumWidth };
+                                           .minimumWidth = GraphTint::minimumWidth,
+                                           .takesWidth = true };
 
-    // Compress: the characters over the curve, beside the history over the knobs and the key it hears.
+    // The corner, every mode's: the Output where the makeup acts (Compress's and Transient's), over Auto Makeup's switch,
+    // which acts in Compress alone.
+    const auto corner = makeControlsPart (
+        {},
+        { ParameterEntry (Compressor::makeup, words::compressorEditor::texts::output).doingSomethingWhile (notInMode (Mode::duck)),
+          ParameterEntry (Compressor::autoMakeup, words::compressorEditor::texts::autoText,
+                          juce::String (words::compressorEditor::texts::turnsTheSoundUp))
+              .doingSomethingWhile (inMode (Mode::compress)) },
+        1);
+    setCorner ({ corner });
+
+    // Compress: the curve, beside the history over its knobs in the order the sound meets them. Its More: the Drive, and the
+    // key it hears with its cuts and Listen.
     auto& shownCurve = keep (std::make_unique<CurvePart> (*this));
     curvePart = &shownCurve;
-    addControl (Compressor::autoMakeup, shownCurve.autoMakeup);
-    auto& shownCharacters =
-        keep (std::make_unique<ChoiceButtons> (device, Compressor::character, ChoiceButtons::Direction::across, characterTips));
-    characters = &shownCharacters;
-    addControl (Compressor::character, shownCharacters);
+    const DeviceLayout::Part curveGraph { .content = &shownCurve,
+                                          .width = std::max (curveWidth, shownCurve.getNarrowestWidth()),
+                                          .height = curveHeight,
+                                          .minimumHeight = lowestCurve,
+                                          .grows = true,
+                                          .minimumWidth = narrowestCurve };
+    const auto compressKnobs = makeControlsPart ({},
+                                                 { { Compressor::inputGain, words::compressorEditor::texts::input },
+                                                   { Compressor::attack, words::compressorEditor::texts::attack },
+                                                   { Compressor::release, words::compressorEditor::texts::release },
+                                                   { Compressor::levelHold, words::compressorEditor::texts::hold },
+                                                   { Compressor::lookahead, words::compressorEditor::texts::lookAhead } },
+                                                 0);
+    const auto drive = makeControlsPart ({}, { { Compressor::drive, words::compressorEditor::texts::drive } }, 1);
 
-    const std::vector<ParameterEntry> compressParameters { { Compressor::attack, words::compressorEditor::texts::attack },
-                                                           { Compressor::release, words::compressorEditor::texts::release },
-                                                           { Compressor::levelHold, words::compressorEditor::texts::hold },
-                                                           { Compressor::lookahead, words::compressorEditor::texts::lookAhead },
-                                                           { Compressor::inputGain, words::compressorEditor::texts::input },
-                                                           { Compressor::drive, words::compressorEditor::texts::drive },
-                                                           { Compressor::makeup, words::compressorEditor::texts::output } };
-    auto compressKnobs = makeControlsPart (words::compressorEditor::texts::compress, compressParameters, 0);
-    compressKnobs.minimumWidth = (int) compressParameters.size() * narrowestKnob;
-
-    const auto characterWidth = std::max (curveWidth, shownCharacters.getPreferredWidth());
-    const auto narrowest = std::max (narrowestCurve, shownCurve.getNarrowestWidth());
-
-    // Duck: the key over its cuts and Listen, beside the history over the knobs.
     auto& cuts = makeControls ({ { Compressor::keyLowCut, words::compressorEditor::texts::lowCut },
                                  { Compressor::keyHighCut, words::compressorEditor::texts::highCut } },
                                2, ParameterControls::Size::compact, getSidechainLabel());
     auto& shownKey =
         keep (std::make_unique<KeyPart> (cuts, context != nullptr ? std::make_unique<SidechainButton> (*context, id) : nullptr));
     keyPart = &shownKey;
-    keyPicker = shownKey.picker.get();
+    const auto keyPartOf = [&shownKey] (bool withPicker)
+    {
+        const auto height = shownKey.getPreferredHeight (withPicker);
+        return DeviceLayout::Part { .title = words::compressorEditor::texts::sidechain,
+                                    .content = &shownKey,
+                                    .width = shownKey.getPreferredWidth(),
+                                    .height = height,
+                                    .minimumHeight = height };
+    };
 
-    // What the Attack and the Release say of a gate (their help) is Compress's curve's; Duck takes a millisecond at least to
-    // come back, under the Release's floor, which is the gates': its Release says that instead.
-    auto duckKnobs = makeControlsPart (
-        words::compressorEditor::texts::duck,
+    // Duck: the history over its knobs; its picker in the header. What the Attack and the Release say of a gate (their help)
+    // is Compress's curve's; Duck takes a millisecond at least to come back, under the Release's floor, which is the gates':
+    // its Release says that instead. Its More: the key's cuts and Listen.
+    const auto duckKnobs = makeControlsPart (
+        {},
         { { Compressor::threshold, words::compressorEditor::texts::threshold },
           { Compressor::depth, words::compressorEditor::texts::depth },
           { Compressor::attack, words::compressorEditor::texts::attack, juce::String() },
@@ -254,40 +334,19 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
           { Compressor::release, words::compressorEditor::texts::release, words::compressorEditor::texts::theTimeTheSound },
           { Compressor::releaseCurve } },
         0);
-    duckKnobs.minimumWidth = 6 * narrowestKnob;
 
-    // Transient: the history, beside its punch and sustain, large, over its speed, low cut and output.
-    const auto punchAndSustain = makeControlsPart (words::compressorEditor::texts::transient, { Compressor::punch, Compressor::sustain }, 0,
-                                                   ParameterControls::Size::large);
-    auto transientKnobs = makeControlsPart (words::compressorEditor::texts::detectorAndOutput,
-                                            { { Compressor::speed, words::compressorEditor::texts::speed },
-                                              { Compressor::keyLowCut, words::compressorEditor::texts::lowCut },
-                                              { Compressor::makeup, words::compressorEditor::texts::output } },
-                                            0);
+    // Transient: the history, beside its punch and sustain, large, over its speed and its detector's low cut.
+    const auto punchAndSustain = makeControlsPart ({}, { Compressor::punch, Compressor::sustain }, 0, ParameterControls::Size::large);
+    const auto detector = makeControlsPart (
+        {},
+        { { Compressor::speed, words::compressorEditor::texts::speed }, { Compressor::keyLowCut, words::compressorEditor::texts::lowCut } },
+        0);
 
-    const DeviceLayout::Part charactersPart { .title = words::compressorEditor::texts::character,
-                                              .content = &shownCharacters,
-                                              .width = characterWidth,
-                                              .height = controlHeight,
-                                              .minimumHeight = controlHeight,
-                                              .minimumWidth = narrowest };
-    const DeviceLayout::Part curveGraph { .title = words::compressorEditor::texts::curve,
-                                          .content = &shownCurve,
-                                          .width = characterWidth,
-                                          .height = 300,
-                                          .minimumHeight = 150,
-                                          .grows = true,
-                                          .minimumWidth = narrowest };
-    const auto keyHeight = shownKey.getPreferredHeight();
-    const DeviceLayout::Part sidechainPart { .title = words::compressorEditor::texts::sidechain,
-                                             .content = &shownKey,
-                                             .width = shownKey.getPreferredWidth(),
-                                             .height = keyHeight,
-                                             .minimumHeight = keyHeight };
     setModes (Compressor::mode,
-              { { { charactersPart, curveGraph }, { historyPart, compressKnobs, sidechainPart } },
-                { { sidechainPart }, { historyPart, duckKnobs } },
-                { { historyPart }, { punchAndSustain, transientKnobs } } },
+              std::vector<ModeParts> {
+                  { .main = { { curveGraph }, { historyPart, compressKnobs } }, .more = { { drive }, { keyPartOf (true) } } },
+                  { .main = { { historyPart, duckKnobs } }, .more = { { keyPartOf (false) } } },
+                  { .main = { { historyPart }, { punchAndSustain, detector } } } },
               modeTips);
 
     // The meters' first readings would show what played before the editor opened.
@@ -333,6 +392,19 @@ juce::Button& CompressorEditor::getCharacterButton (int character)
     return characters->getButton (character);
 }
 
+SidechainButton* CompressorEditor::getKeyPicker() const noexcept
+{
+    if (isDucking())
+        return getHeaderKeyPicker();
+
+    return keyPart->picker.get();
+}
+
+SidechainButton* CompressorEditor::getHeaderKeyPicker() const noexcept
+{
+    return headerKey != nullptr ? &headerKey->picker : nullptr;
+}
+
 bool CompressorEditor::isShapingTransients() const noexcept
 {
     return getShownMode() == (int) Compressor::Mode::transient;
@@ -348,15 +420,8 @@ void CompressorEditor::modeShown (int)
     history->setLine (ducking ? &threshold : nullptr, phazite::toString (lineName));
     history->setReductionScale (ducking ? -historyLowest : meterRange, ducking ? 1.0f : 0.5f);
     history->setGainAroundMiddle (isShapingTransients() ? transientRange : 0.0f);
+    keyPart->showPicker (! ducking); // Duck's is in the header
     showKey();
-
-    // Where Compress's page is too short for its history, its knobs and its key one over another (the default dock), its
-    // knobs show first, under their tab beside the history's and the key's.
-    if (getShownMode() == (int) Compressor::Mode::compress && ! knobsChosen)
-    {
-        knobsChosen = true;
-        getLayout().showPart (1, 1);
-    }
 }
 
 void CompressorEditor::showKey()
@@ -364,8 +429,11 @@ void CompressorEditor::showKey()
     const auto key = device.getSidechainSource();
     history->setKey (isShapingTransients() ? juce::String() : key.name, key.colour);
 
-    if (keyPicker != nullptr)
-        keyPicker->show (key);
+    if (auto* picker = keyPart->picker.get())
+        picker->show (key);
+
+    if (auto* picker = getHeaderKeyPicker())
+        picker->show (key);
 }
 
 void CompressorEditor::shownAgain()
@@ -390,8 +458,7 @@ void CompressorEditor::refresh()
 {
     ui::readValues (parameters, values);
     curvePart->curve.valuesRead();
-
-    characters->refresh();
+    refreshControls (values);
 
     // The meters jump up and fall back smoothly; the history takes the trail's readings since the last refresh, a reading
     // every half millisecond.

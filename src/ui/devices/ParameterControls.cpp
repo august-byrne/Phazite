@@ -713,6 +713,7 @@ void ParameterControls::refresh()
 
 void ParameterControls::refresh (const std::vector<float>& deviceValues)
 {
+    jassert (allParameters.empty() || deviceValues.size() == allParameters.size()); // every one of the device's values
     refreshedByOwner = true;
     showValues (deviceValues);
 }
@@ -950,11 +951,47 @@ void ParameterSwitch::showParameter (const DeviceHandle& device, devices::Device
 }
 
 //==============================================================================
+namespace
+{
+    // A picture's room in an option of a choice (ChoiceButtons::Picture): an icon's width, as tall as small text.
+    const auto pictureBox = juce::Rectangle<float> (0.0f, 0.0f, (float) Space::xl, TextSize::small);
+
+    // An option of a choice drawn as a picture: its chip as the look paints a choice's option (LookAndFeel), the picture
+    // centred on it in the colour the option's name would take.
+    class PictureOption : public juce::TextButton
+    {
+    public:
+        PictureOption (ChoiceButtons::Picture p, int o)
+            : picture (std::move (p)),
+              option (o)
+        {
+        }
+
+        void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
+        {
+            getLookAndFeel().drawButtonBackground (g, *this, findColour (juce::TextButton::buttonColourId), isMouseOver, isMouseDown);
+            const auto& p = getPalette (*this);
+            const auto ink = getToggleState()
+                                 ? getLitInk (getLook (*this), p,
+                                              { .kind = LitKind::chosen, .intent = getButtonIntent (*this), .ink = getChoiceChip (p).ink })
+                                 : findColour (juce::TextButton::textColourOffId);
+            g.setColour (ink.withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
+            g.strokePath (picture (option, pictureBox.withCentre (getLocalBounds().toFloat().getCentre())),
+                          juce::PathStrokeType (iconLineWeight, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+    private:
+        const ChoiceButtons::Picture picture;
+        const int option;
+    };
+} // namespace
+
 ChoiceButtons::ChoiceButtons (const DeviceHandle& device, devices::DeviceParameter choiceParameter, Direction d,
-                              const std::vector<juce::String>& tooltips, const std::vector<juce::String>& shownTexts)
+                              const std::vector<juce::String>& tooltips, const std::vector<juce::String>& shownTexts, Picture picture)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
       parameter (getParameterOf (device, choiceParameter)),
-      direction (d)
+      direction (d),
+      pictures (picture != nullptr)
 {
     const auto info = parameter.getInfo();
 
@@ -968,7 +1005,8 @@ ChoiceButtons::ChoiceButtons (const DeviceHandle& device, devices::DeviceParamet
     {
         const auto choice = toString (info->choices[(size_t) i]);
         const auto shown = juce::isPositiveAndBelow (i, (int) shownTexts.size()) ? shownTexts[(size_t) i] : choice;
-        auto& button = *buttons.add (std::make_unique<juce::TextButton> (shown));
+        auto& button = picture != nullptr ? *buttons.add (std::make_unique<PictureOption> (picture, i))
+                                          : *buttons.add (std::make_unique<juce::TextButton> (shown));
         button.setTitle (words::parameterControls::choiceTitle (toString (info->name), choice));
         setButtonRole (button, ButtonRole::choiceOption); // in the one frame paint() draws round them all
 
@@ -990,6 +1028,9 @@ ChoiceButtons::~ChoiceButtons() = default;
 
 int ChoiceButtons::getPreferredWidth() const
 {
+    if (pictures)
+        return getCompactWidth();
+
     auto widest = 0;
 
     for (auto* button : buttons)
@@ -1002,7 +1043,7 @@ int ChoiceButtons::getPreferredWidth() const
 
 int ChoiceButtons::getCompactWidth() const
 {
-    auto widest = 0;
+    auto widest = pictures ? (int) pictureBox.getWidth() : 0;
 
     for (auto* button : buttons)
         widest = std::max (widest, juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (

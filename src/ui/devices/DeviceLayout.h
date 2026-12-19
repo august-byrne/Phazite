@@ -24,6 +24,7 @@
 
 #include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace phazite::ui
@@ -33,7 +34,7 @@ class DeviceLayout
 public:
     struct Part
     {
-        juce::String title;                     // shown over it, or on its tab, as given: in Title Case ("Sub and Noise")
+        juce::String title {};                  // shown over it, or on its tab, as given: in Title Case ("Sub and Noise")
         juce::Component* content = nullptr;     // the editor's
         int width = 0;                          // its width,
         int height = 0;                         // the height it wants,
@@ -58,6 +59,16 @@ public:
         // Takes what width its view has to spare beside the other columns (a picture), and is as tall as heightsAt says at
         // that width too.
         bool takesWidth = false;
+
+        // What picks what it shows, in its title's row after its title's words, up to its switch (an oscillator's table, a
+        // list): under tabs, in their row after them where it has this width beside their names whole, else in a row of a
+        // title's height over it, as its tab names it.
+        juce::Component* titleControl = nullptr;
+        int titleControlWidth = 0;
+
+        // Stands at its column's right end at its own width; at the others' foot where the column spreads (a synth's level,
+        // last as the sound goes).
+        bool standsAtEnd = false;
     };
 
     using Column = std::vector<Part>;
@@ -135,6 +146,33 @@ public:
     // device the others show, such as a multiband's band. A page isn't named by it.
     void setPinned (int column);
 
+    // Makes a column of several parts show as many of them side by side as the width it is given takes, never stacked: all of
+    // them, each under its title, where they fit at their own widths; else its first under its title beside the others under
+    // tabs, where those two fit; else all under tabs. It is as wide as its widest part and as tall as one under tabs, so that
+    // it takes no more room than a column of tabs, and spreads into what its view has to spare (a synth's envelopes and LFOs,
+    // the amp's beside the others).
+    void setSpreads (int column);
+
+    // A column whose parts may have notes (setPartNote()), declared before it is laid out: its tabs at their names' widths where
+    // they fit, whichever part shows and whether one has a note or not, to leave room for one after them.
+    void setTakesNotes (int column);
+
+    // A word after a part's title, faint (a synth's envelope that no slot of its matrix uses: "not used"), or none (empty), in
+    // a column that takes notes; under tabs, its tab's name faint and its tooltip the explanation given, and the word, faint,
+    // in the tabs' row after them while that part shows, where it has room there. Repaints only as it changes. And the word now.
+    void setPartNote (int column, int part, const juce::String& note, const juce::String& explanation = {});
+    juce::String getPartNote (int column, int part) const;
+
+    // Where the shown part's note is drawn in its column's tabs' row; empty where none is (for tests).
+    juce::Rectangle<int> getTabNoteArea (int column) const;
+
+    // Whether a column that spreads shows a part under its title now, beside the others (for tests).
+    bool showsTitled (int column, int part) const;
+
+    // Its width with each column that spreads as wide as the most of its parts under their titles take, within a width: all of
+    // them, or the first beside the others under tabs; or its own width, where neither fits.
+    int getSpreadWidthWithin (int width) const;
+
     // What a part shows, or nullptr if there is no such part.
     juce::Component* getContent (int column, int part) const;
 
@@ -161,23 +199,37 @@ private:
     // A column's heights at the width it is given (its parts' heights there: Part::heightsAt).
     int getStackHeight (size_t column, int width) const;
     int getStackMinimumHeight (size_t column, int width) const;
-    int getStackWholeHeight (size_t column, int width) const; // stacked, each part whole (Part::Heights::whole)
+    int getStackedMinimumHeight (size_t column, int width) const; // its parts one over another, whether it spreads or not
+    int getStackWholeHeight (size_t column, int width) const;     // stacked, each part whole (Part::Heights::whole)
     bool showsWholeUnderTabs (size_t column, int width, int height) const;
     int getColumnMinimumHeight (size_t column, int width) const; // stacked, or under its tabs
     int getPartsWidth (size_t column, int width) const;          // what its parts are given of it, beside its side tabs
     int getWidthOf (size_t column) const;
     int getMinimumWidthOf (size_t column) const;
+    std::pair<int, int> getSpreadWidths (size_t column) const; // a column that spreads: the first apart, and all apart
     // Narrowed to share the width, as wide as they are placed: none wider than what the width has left of it.
     std::vector<int> getWidthsOf (const std::vector<size_t>& row, int width) const;
     // The columns in rows as wide, each as many as fit; as pages, each led by the pinned columns.
     std::vector<std::vector<size_t>> split (int width, bool asPages) const;
     bool hasSideTabs (size_t column) const;
+    bool spreads (size_t column) const;
     bool takesWidth (size_t column) const;
+    bool holdsInTabRow (size_t column, const Part&, int width) const; // its title's control beside its tabs (Part::titleControlWidth)
+    bool hasTabsAtNameWidths (size_t column, int width) const;        // under tabs: its tabs as wide as their names, not shared
+    void placeAgain (int column);
+    void placeNoteArea (
+        size_t column,
+        size_t
+            part); // where a note after its title goes, as the title is placed                                          // where it shows: placed again in the same area
+    int getControlRowHeight (size_t column, const Part&, int width) const; // under tabs, the row over it for that control
     void placeRow (const std::vector<size_t>& row, juce::Rectangle<int>);
     void place (size_t column, juce::Rectangle<int>, bool leads);
     void placeStack (int column, juce::Rectangle<int>);
     void placeTabs (int column, juce::Rectangle<int>);
     void placeSideTabs (int column, juce::Rectangle<int>);
+    void placeSpread (int column, juce::Rectangle<int>);
+    void placeTitled (size_t column, size_t part, juce::Rectangle<int> title, juce::Rectangle<int> content);
+    void placeTitleControl (const Part&, juce::Rectangle<int>& title) const;
     void hide (size_t column);
     void hideSwitches (size_t column);
     void putSwitchesInTabs (size_t column);

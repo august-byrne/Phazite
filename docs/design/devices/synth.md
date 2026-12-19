@@ -18,7 +18,7 @@ under each heading. What an oscillator plays, its table, is not a parameter: see
 
 ### Osc 1 and Osc 2
 
-In the editor: Position, Pitch, Fine, Level, Warp, Amount; the switch is at the right end of the part's title.
+In the editor: Position, Pitch, Fine, Warp (a list), Amount, Level; the table's list and the switch are in the part's title row.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ In the editor: Position, Pitch, Fine, Level, Warp, Amount; the switch is at the 
 
 ### Sub and Noise
 
-In the editor: Sub, Octave, Shape, Noise.
+In the editor: Sub, Octave (two buttons, -1 and -2), Shape, Noise.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -43,7 +43,8 @@ In the editor: Sub, Octave, Shape, Noise.
 
 ### Unison
 
-In the editor: Voices, Detune, Spread, Stack, Drift, Position. The unison is one for both oscillators.
+In the editor: Voices (a knob that steps through its counts), Detune, Spread, Stack, Drift, Position. The unison is one for both
+oscillators.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -56,8 +57,9 @@ In the editor: Voices, Detune, Spread, Stack, Drift, Position. The unison is one
 
 ### Filter
 
-In the editor: Type, Cutoff, Resonance, Key, then Slope, Drive and the Character's two buttons, Clean and Driven, in the
-rest of that row; the switch is at the right end of the part's title.
+In the editor: Type (a list), Slope (two buttons, faint for a type it doesn't shape), Cutoff, Resonance, then Key, Drive
+and the Character's two buttons, Clean and Driven (faint for those types too); the switch is at the right end of the
+part's title.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -72,8 +74,8 @@ rest of that row; the switch is at the right end of the part's title.
 
 ### Amp, Envelope 2 and Envelope 3
 
-In the editor: Attack, Decay, Sustain, Release, A Curve, D Curve, R Curve. Envelope 1 is the part named Amp and shapes
-the level; Envelopes 2 and 3 do nothing until a modulation slot uses them.
+In the editor: Attack, Decay, Sustain, Release, Attack Curve, Decay Curve, Release Curve. Envelope 1 is the part named
+Amp and shapes the level; Envelopes 2 and 3 do nothing until a modulation slot uses them, and say "not used" until then.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -91,7 +93,8 @@ the level; Envelopes 2 and 3 do nothing until a modulation slot uses them.
 
 ### LFO 1 and LFO 2
 
-In the editor: Shape, Rate, Sync, Division, Retrigger, Fade In. An LFO has no depth of its own: the slot that uses it has.
+In the editor: Shape, Rate (or Note, the Division, in its cell while Sync is on), Sync, Retrigger, Fade In. An LFO has no
+depth of its own: the slot that uses it has. Each says "not used" while no slot uses it.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -117,7 +120,7 @@ note.
 
 ### Voice
 
-In the editor: Mode, Glide, Glide Mode, Phase, Bend, Velocity, Level, Quality.
+In the editor: Mode, Glide, Glide Mode, Bend, Velocity, Phase, Quality; Level is the last control of the Sound view.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -418,10 +421,29 @@ so that nothing sounds on after Stop.
 
 ## Its editor
 
-Seven columns, built on the frame every device editor shares ([devices.md](../devices.md)): Osc 1; Osc 2; Filter;
-Amp; Sub and Noise over Voice; Unison; and Modulation, a list down its side of Envelope 2, Envelope 3, LFO 1, LFO 2
-and Matrix, one showing at a time. In the dock they show in four pages: the oscillators; Filter and Amp; Sub and Noise
-over Voice; Unison and Modulation.
+Three views, built on the frame every device editor shares ([devices.md](../devices.md)), their tabs in the header:
+
+- **Sound**, in the order the sound goes: Osc 1 over Sub and Noise, Osc 2 over Unison, and the Filter with the Level,
+  last at the bottom right: beside the Filter's controls where the width takes both, else under them at their right end.
+  Each oscillator's title row holds its table's list and its switch; its tabs keep their names' widths whichever part
+  shows, so a second click on the same spot shows the same part.
+- **Envelopes & LFOs**: Amp, Envelope 2, Envelope 3, LFO 1 and LFO 2. All five side by side where the view is wide
+  enough; else Amp under its title beside the others under tabs; else all five under tabs. A view shown beside others
+  takes what it needs of their spare width first, to show more of them. Envelope 2, Envelope 3 and each LFO say "not
+  used", faint, after their title (under tabs, their tab's name faint, its tooltip saying why, and the word in the tabs'
+  row after them while it shows, where there is room; the tabs then at their names' widths) while no slot of the
+  matrix uses them: a slot with them as its source and a target, not its own amount. The word goes as soon as one does,
+  by a click, an Undo or automation, read at the displays' tick.
+- **Matrix & Voice**: the matrix, and how it plays.
+
+Where the views fit side by side they show together: in a maximized window on a 1920 by 1080 screen (a dock of 1192 by
+398), Sound whole beside Envelopes & LFOs; a click on Matrix & Voice shows it with Envelopes & LFOs beside it. In the
+default dock (552 by 260), each view alone. Sound can't show whole there: its controls take some 1,900 pixels of rows
+64 high, the dock 3 such rows of 536, before titles and pictures. Its nearest is two pages: the oscillators side by side,
+each with Sub and Noise or Unison under a tab and its table's list in its tabs' row; then the Filter with the Level beside
+its controls. At 1192 Level can't be beside them while Envelopes & LFOs is beside Sound (the two views at their own
+widths and the Level's column need more than the dock's 1,192), so it is under them at their right end. Narrower still, a page for each oscillator and one for the
+Filter.
 
 - **Each oscillator** draws its table as its frames one behind another, with the frame the newest note plays lit in
   the device's colour, moving as modulation moves it. Dragging across the drawing, right or up, moves the position:
@@ -456,7 +478,8 @@ over Voice; Unison and Modulation.
   sideways for the release. A hollow handle in the middle of each stage that rises or falls drags up or down to bend it.
   A double-click puts a point or a curve back. Shift drags in fine steps.
 - **LFO 1 and LFO 2** draw one cycle with a dot where the LFO is (the newest note's, for one that retriggers). The
-  wheel over the picture turns its rate, or its division while Sync is on.
+  wheel over the picture turns its rate, or its division while Sync is on. Rate and Note share one cell, Sync choosing
+  which shows.
 - **Matrix** is a row for each slot: two lists and a knob. In a slot's list of targets its own amount is shown but can't
   be chosen.
 
@@ -529,8 +552,8 @@ Ten minutes, on a track of its own, in a `windows-profile` build. Hand checks E5
   `src/devices/dsp/Oscillators.h`; the drive's oversampler in `src/devices/dsp/Oversampling.h`; the LFOs' note values in `src/devices/dsp/NoteValues.h`.
 - Model: what an oscillator plays, and reading a sound file as a table, in
   `src/model/devices/internal/Wavetables.h`; the editor reaches it through `src/model/devices/DeviceHandle.h`.
-- Editor: `src/ui/devices/SynthEditor.h`, `SynthEditor.cpp`; the envelope, LFO and filter pictures it shares with the
-  FM synth and the Sampler in `src/ui/devices/SynthParts.h`.
+- Editor: `src/ui/devices/SynthEditor.h`, `SynthEditor.cpp`; the Filter, Envelope, LFO and Voice blocks, with their
+  pictures, which it shares with the FM synth and the Sampler, in `src/ui/devices/SynthParts.h`.
 - Presets: `resources/presets/Synth/` ([presets.md](../../presets.md)).
 - Tests: `tests/SynthTests.cpp`, `tests/SynthModelTests.cpp`, `tests/SynthEditorTests.cpp`, `tests/GraphEditingTests.cpp`
   (the pictures' drags), `tests/AntialiasingTests.cpp` (the tables' aliases), `tests/RealtimeAuditTests.cpp` (guarded

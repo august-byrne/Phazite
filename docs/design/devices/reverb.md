@@ -11,7 +11,8 @@ the tail alone; its Mix blends the tail with the sound.
 
 ## Parameters
 
-The editor groups them as Space, Shape and Tone.
+The tables group them as Space, Shape and Tone; the editor shows the Mode as its modes along its top, the Source under
+its map in the Impulse space, and every other one beside its map ("Its editor").
 
 ### Space
 
@@ -49,7 +50,7 @@ whole, and a Decay past its end changes nothing. So one Decay means the same in 
 presets carry over from one space and one sound to another, and a Decay of 1.2 s is 1.2 s whatever was dropped. Putting
 a sound on the reverb raises the Decay to what plays it whole (a third longer than the sound, its fade's quarter), never
 lowers it. The editor doesn't pretend past the sound's end: the map's Decay handle stops where the response ends, the
-map's readout gives that length, and the hint and the Decay knob's tooltip say how long the sound is.
+strip over the map gives that length, and the hint and the Decay knob's tooltip say how long the sound is.
 
 ## How it works
 
@@ -178,27 +179,39 @@ each keeps on a pass (its loss and its damping at the pitch), times e^(s × its 
 renewal equation), found by halves in at most 768 line updates, 0.01 to 0.03 ms a pitch in a Debug build; it comes within a tenth of the hall's measured third-octave decays (at two dampings and both ends of Size, 300 Hz to
 3 kHz). The map works its 43 pitches out once when a value changes, not for each paint. Hits coming in drift into the map
 and fade: the loudest of what came in at each refresh, kept with its moment and drawn across the time it covers; shown
-again after it was hidden, the map has none from meanwhile. The map's top names the mode, and for a plate what a short Decay holds back ("Plate  Diffusion 58%").
+again after it was hidden, the map has none from meanwhile. A strip of its own over it, which none of its edges crosses and
+which keeps its height when it is empty, says only what no control says: for a plate, what a short Decay holds back
+("Diffusion 58%  Size 40%"), and in the Impulse space the sound's name and its length where it ends before the Decay.
+The Decay and the Pre-Delay are their knobs', the mode's name its tab's.
 
 The map's edges drag, each as one undo step: the wedge's end (or a drag anywhere in the tail) for the Decay, the gap
 for the Pre-Delay, the slant's corner for the Damping, the floor for the Low Cut and the ceiling for the High Cut, each
 as far as the pointer moves from where it is set (a press changes nothing; Escape takes a drag back). The edge a press
-would take lights up, the pointer shows which way it moves, and the hint bar says what it does. Beside the
-map are Decay and Size as large knobs, then Mode, Source and Pre-Delay, then the Tone controls (Low Cut, High Cut,
-Damping, Diffusion, Width and the Slope).
+would take lights up, the pointer shows which way it moves, and the hint bar says what it does.
+
+Room, Plate, Hall and Impulse are the modes along the editor's top, each tab saying what its space is. Every mode shows the
+map first, taking the width, untitled, and beside it every value its handles move, untitled too: Decay and Size as large
+knobs, with the Width, what the reverb puts out, compact at their row's right end, at the editor's right in every mode;
+then Pre-Delay, Damping and Diffusion, then Low Cut, High Cut and its Slope (6 or 12, two buttons) beside it. The editor
+has no corner: a column as tall as the view for one knob would leave the rest of it empty, and the map takes that width
+instead. Each mode fits the default dock whole, with no pages or tabs; wider, the map takes the width. Narrower than
+that row (a third of the dock), the Width goes under the Decay and the Size, still at the right.
 
 In the Impulse space the map is the response instead, as a sound's drawing is: its level across its time after the
 Pre-Delay's gap, out from a middle line; a sound's read at its Size (its peaks over blocks of 64 samples, worked out
 once for each sound, from where its silence at the start is trimmed), with the Decay's fade drawn over it; Reverse's
 swell and Gate's even level as the reverb makes them. Its end (or a drag anywhere in it) drags for the Decay and its gap
 for the Pre-Delay, as the map's do. A sound's end stops where the sound ends at its Size, however much longer the Decay
-is: the readout then gives the sound's length ("6.0 s, the whole sound"), and the hint and the Decay knob's tooltip say
-"The sound is 6.0 s long at this Size". It takes a sound file dropped on it, from the browser or Explorer, and **Choose
-Sound...** at its lower right opens one; either puts it on the reverb as one undo step ("Put Stairwell on the Reverb"),
-which also sets the Mode to Impulse, the Source to Sound and the Decay long enough for the sound to play whole. With the
-Source a sound and none to play, the map says "Drop a sound here"; its top names the file, or the shape ("Impulse
-Reverse"). What a mode doesn't use shows faint: the Diffusion and the Damping in the Impulse space, the Size for a shape,
-and the Source outside it. It fits the default dock as the other modes do.
+is: the strip then gives the sound's length ("Sound 6.0 s, played whole"), and the hint and the Decay knob's tooltip say
+"The sound is 6.0 s long at this Size".
+
+Under the map, in the Impulse mode alone, are the Source's buttons (Sound, Reverse, Gate) and **Choose Sound...** beside
+them, or under them where the dock is too narrow for both. The map takes a sound file dropped on it, from the browser or
+Explorer, and Choose Sound opens one; either puts it on the reverb as one undo step ("Put Stairwell on the Reverb"), which
+also sets the Mode to Impulse, the Source to Sound and the Decay long enough for the sound to play whole. With the Source
+a sound and none to play, the map says "Drop a sound here"; its strip names the file. What the Impulse space doesn't use shows faint and still, its
+menu still opening: the Diffusion and the Damping, and the Size for a shape. It fits the default dock as the other modes
+do.
 
 ## Limits
 

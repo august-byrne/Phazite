@@ -1,27 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The compressor's editor (roadmap steps 1.6 and S6.3, devices/dynamics/Compressor.h): three tabs along its top, Compress,
+// The compressor's editor (roadmap steps 1.6 and S6.3, devices/dynamics/Compressor.h): three tabs along its header, Compress,
 // Duck and Transient, which are its modes, as Fruity Limiter's LIMIT and COMP tabs are its own (the owner, 2026-11-11:
 // "should the line graph even co-exist in the same effect as sidechaining"; the research found no transfer curve helps
-// while ducking, so the curve and the ducking don't share a page: Compress shows the curve, Duck shows time). A click on a
-// tab sets the mode, as one undo step, and shows its page; each fits the default dock on one page. Each shows its history
-// (LevelHistoryView.h), the last two bars at the song's tempo with its beats and bars, a reading every half millisecond from
-// the compressor's trail (devices/core/LevelTrail.h), and how far it turns the sound down in red from the top (Transient's,
-// up and down about the middle).
+// while ducking, so the curve and the ducking don't share a view: Compress shows the curve, Duck shows time). A click on a
+// tab sets the mode, as one undo step, and shows its views. Each mode's Main shows whole in the default dock, with what is
+// reached for in the first minute; its More (Compress's and Duck's) the rest, beside it where the editor is wide enough
+// (docs/design/devices/compressor.md, "Its editor"). Each shows its history (LevelHistoryView.h), first and taking the width
+// there is: the last two bars at the song's tempo with its beats and bars, a reading every half millisecond from the
+// compressor's trail (devices/core/LevelTrail.h), and how far it turns the sound down in red from the top (Transient's, up
+// and down about the middle). Every mode has the output corner at its right: Output, faint while ducking, where the makeup
+// does nothing, over Auto Makeup's switch, faint but in Compress.
 //
-// - Compress, kept plain for a quick compressor (the owner, 2026-11-01): its characters as a row of buttons; its curve, drawn
-//   and edited as the multiband's are, as Maximus's (DynamicsCurve.h), lit up to the level it hears, with its menu's shapes
-//   to start from, and a meter beside it of how far it turns the sound down (from its middle down) or up (from its middle up);
-//   beside them its history, what comes in pale and what goes out in its colour, the pairing of Maximus's curve and Fruity
-//   Limiter's display the owner finds useful (with a key, the key as Duck's page shows it); under the history its attack,
-//   release, hold and look-ahead, its input, drive and output, Auto Makeup's switch by the curve's tools, and the key
-//   it hears with its cuts and Listen, Duck's Sidechain part; where the dock is too short for the three one over another,
-//   they show under tabs, the knobs first.
-// - Duck, for sidechain pumping: its key, the track it listens to, picked there (SidechainMenus.h; given the project), over
-//   the key's cuts and Listen, which plays the key instead of the sound while the editor shows; beside it the history as its
-//   graph, with no curve: the key filled in its track's colour and named, its threshold a line across it to drag, and how far
-//   it ducks the sound on the levels' own scale; under it its threshold, depth, attack, hold, release and release curve.
+// - Compress, kept plain for a quick compressor (the owner, 2026-11-01): its characters as a row of buttons in the header;
+//   its curve, drawn and edited as the multiband's are, as Maximus's (DynamicsCurve.h), lit up to the level it hears, with
+//   its menu's shapes to start from, and a meter beside it of how far it turns the sound down (from its middle down) or up
+//   (from its middle up), that as a number by the curve's tools; beside them its history, what comes in pale and what goes
+//   out in its colour, the pairing of Maximus's curve and Fruity Limiter's display the owner finds useful (with a key, the
+//   key as Duck's shows it), over its knobs in the order the sound meets them: Input, Attack, Release, Hold and Look-Ahead.
+//   Its More: the Drive, and the sidechain, the track it listens to picked there (SidechainMenus.h; given the project), over
+//   the key's cuts and Listen, which plays the key instead of the sound while it shows.
+// - Duck, for sidechain pumping: the track it listens to picked in the header; its history as its graph, with no curve: the
+//   key filled in its track's colour and named, its threshold a line across it to drag, and how far it ducks the sound on
+//   the levels' own scale; under it its threshold, depth, attack, hold, release and release curve. Its More: the key's cuts
+//   and Listen.
 // - Transient: its history, with how far it turns the sound up and down as a line about the middle, beside its punch and
-//   sustain, large, over its speed, low cut and output.
+//   sustain, large, over its speed and its detector's low cut.
 //
 // Its mix, for parallel compression, is its row's in the Devices view.
 #pragma once
@@ -61,7 +64,10 @@ public:
     LevelHistoryView& getHistory();
     juce::Button& getListenButton(); // plays the key instead of the sound, while on and showing
     juce::Button& getCharacterButton (int character);
-    SidechainButton* getKeyPicker() const noexcept { return keyPicker; } // nullptr without the project
+
+    // The track picker of the mode shown: Duck's in the header, else Compress's in its More; nullptr without the project.
+    SidechainButton* getKeyPicker() const noexcept;
+    SidechainButton* getHeaderKeyPicker() const noexcept; // Duck's, in the header
 
     // What the meters show: the level the detector hears, and how far the sound goes down and up (0 or more), in decibels.
     float getShownLevel() const noexcept { return shownLevel; }
@@ -75,6 +81,7 @@ public:
 private:
     class CurvePart;
     class KeyPart;
+    class HeaderKey;
 
     ProjectContext* const context;
     std::vector<ParameterHandle> parameters; // every parameter, in the compressor's order, for the curve
@@ -84,12 +91,11 @@ private:
     TrailReader trailReader; // the compressor's trail into its history, at each refresh
     DrawnNumbers drawnCurve; // what its curve and meter show
     int shownSongVersion = -1;
-    bool knobsChosen = false; // Compress's knobs shown first, where its column shows its parts under tabs
 
     CurvePart* curvePart = nullptr;
     ChoiceButtons* characters = nullptr;
     KeyPart* keyPart = nullptr;
-    SidechainButton* keyPicker = nullptr;
+    HeaderKey* headerKey = nullptr; // Duck's picker, given the project
     LevelHistoryView* history = nullptr;
 
     void modeShown (int) override;

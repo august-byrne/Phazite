@@ -15,7 +15,7 @@ curve drawn as a step it is a gate. **Duck** turns the sound down while its key 
 | --- | --- | --- | --- |
 | Mode | Compress, Duck, Transient | Compress | Which of the three the device does. The editor's three tabs set it. |
 | Attack | 0.1 to 200 ms | 10 ms | Compress: the time constant of the gain going down. Duck: the time the sound takes to go down by the whole Depth. |
-| Release | 0.1 to 2000 ms | 120 ms | Compress: the time constant of the gain coming back. Duck: the time the sound takes to come back, a millisecond at least (a shorter one, a gate's, comes back over 1 ms in Duck, so that its whole depth doesn't click back; its tooltip on Duck's page says so). Its knob's middle is at 100 ms, as before its range reached under 5 ms. |
+| Release | 0.1 to 2000 ms | 120 ms | Compress: the time constant of the gain coming back. Duck: the time the sound takes to come back, a millisecond at least (a shorter one, a gate's, comes back over 1 ms in Duck, so that its whole depth doesn't click back; its tooltip in Duck says so). Its knob's middle is at 100 ms, as before its range reached under 5 ms. |
 | Sidechain Low Cut | 20 to 500 Hz | 20 Hz | A 12 dB per octave low cut on what the detector hears, so that bass doesn't pump it (Transient's too). Labelled Low Cut. |
 | Sidechain High Cut | 100 Hz to 20 kHz | 20 kHz (off) | A 24 dB per octave high cut on what the detector hears in Compress and Duck, so that only a kick's body is heard from a whole kit. Labelled High Cut. |
 | Mix | 0 to 100 % | 100 % | How much of what goes out is the compressor's sound, for parallel compression; applied by the device's runner, not by the DSP (see [Devices](../devices.md)). |
@@ -212,7 +212,7 @@ track, and shaping transients, it keeps the track for when it compresses or duck
 
 ### Listen
 
-While Listen is on and shows, on Compress's page or Duck's, the compressor plays what its detector hears, through the cuts,
+While Listen is on and shows, in Compress's More or Duck's, the compressor plays what its detector hears, through the cuts,
 in place of the sound, whatever the mix, faded over 5 ms. The editor asks for it again at each refresh, and the
 compressor stops half a second after the last time it was asked, so nothing plays a key while its editor is hidden.
 Listen is not a parameter and is not saved.
@@ -241,18 +241,24 @@ and writes none.
 
 ## Its editor
 
-A choice along its top, Compress, Duck and Transient, is the mode: a click sets it, as one undo step, and shows its
-page. Each page fits the default dock without scrolling or pages.
+Its header holds its modes, Compress, Duck and Transient: a click sets the mode, as one undo step, and shows its views.
+Each mode's Main view shows whole in the default dock, with no pages or tabs: the history first, taking the width there
+is, and what is reached for in the first minute. Compress and Duck have a More view too, one click away (More, at the
+header's right), which shows beside the Main where the editor is wide enough (at 1192 by 398, a 1920 by 1080 window's
+dock, and in its own window). Every mode has the output corner at its right: Output, over Auto Makeup's switch (Auto);
+each shows faint and still where it does nothing (Output while it ducks, Auto but in Compress), its menu still opening.
 
-- **Compress:** the five characters as a row of buttons; the curve, lit up to the level the detector hears, with a
-  slim meter beside it of how far the sound is turned down (from its middle down) or up (from its middle up), and Auto
-  Makeup's switch (Auto) by its tools; and beside them the history, the knobs Attack, Release, Hold, Look-Ahead, Input,
-  Drive and Output, and the Sidechain part, Duck's, which in the default dock show one at a time under their tabs, the
-  knobs first.
-- **Duck:** the Sidechain part, with the picker of the track it listens to, the Low Cut and High Cut and Listen; the
-  history, which is this page's graph; and the knobs Threshold, Depth, Attack, Hold, Release and Release Curve.
-- **Transient:** the history, its gain a line above and below the middle; and the knobs Punch and Sustain, large, over
-  Speed, Low Cut and Output.
+- **Compress:** the five characters as a row of buttons in the header; the curve, lit up to the level the detector
+  hears, with a slim meter beside it of how far the sound is turned down (from its middle down) or up (from its middle
+  up), and that as a number by its tools (where the curve is narrow, its tools are its menu alone, with Freeze and Snap
+  in it); beside them the history, over the knobs in the order the sound meets them: Input, Attack, Release, Hold and
+  Look-Ahead. Its More: Drive, and the Sidechain part, with the picker of the track it listens to, the Low Cut and High
+  Cut and Listen.
+- **Duck:** the picker of the track it listens to in the header, named Sidechain; the history, which is this mode's
+  graph, over the knobs Threshold, Depth, Attack, Hold, Release and Release Curve. Its More: the Sidechain part, with
+  the Low Cut and High Cut and Listen.
+- **Transient:** the history, its gain a line above and below the middle; and beside it the knobs Punch and Sustain,
+  large, over Speed and Low Cut (the detector's).
 
 The curve shows level in across and level out up, on its own axes, each in decibels from -60 dB (at the left and the
 bottom; out at the bottom is silence) to +12 dB, evenly, over a grid line every 6 dB, numbered every 12, the 0 dB lines
@@ -288,15 +294,15 @@ a turn of the EQ's wheel is. Screen readers read the chosen point's numbers as t
 
 The history shows the last two bars at the song's tempo, scrolling from right to left over lines at the beats and
 bars: a pale trace, what goes out over it in the device's colour, and how far the sound is turned down in red,
-hanging from the top, the deepest dips numbered (on Transient's page, how far it is turned up or down, as a line about
-the middle). On Duck's page, and on Compress's while a key is heard, the key shows as a line in its track's colour,
-named, in place of the red; and on Duck's the Threshold is a line across the history to drag up or down against the key's level, as one undo step.
+hanging from the top, the deepest dips numbered (shaping transients, how far it is turned up or down, as a line about
+the middle). Ducking, and compressing while a key is heard, the key shows as a line in its track's colour,
+named, in place of the red; and ducking, the Threshold is a line across the history to drag up or down against the key's level, as one undo step.
 The compressor keeps a reading for every half millisecond it plays while its editor shows (the loudest in, and out
 after the Mix as its runner mixes it, the most it turned down and up, and what its detector heard), and the history
 takes those since its last refresh, spread over the time since it, a reading for each half pixel column at most (the
 loudest and deepest of those that fall in it), with a line through them: at any tempo and width there is a reading for
-every column, and each duck's dip shows its attack, hold and release. Shown again after it was hidden (another tab,
-page or device, or a closed window), the history starts empty and the meters from the sound now.
+every column, and each duck's dip shows its attack, hold and release. Shown again after it was hidden (another mode,
+view or device, or a closed window), the history starts empty and the meters from the sound now.
 
 Mix is the knob on the device's row in the Devices view.
 

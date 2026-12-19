@@ -64,9 +64,9 @@ faint.
 | Decay | 0 ms to 10 s | 300 ms | The time it then takes to fall to its sustain. |
 | Sustain | 0 to 100 % | 100 % | Where it stays while the key is held. |
 | Release | 0.5 ms to 10 s | 50 ms | The time it takes to fall silent after the key is let go. |
-| Attack Curve | -100 to +100 % | -15 % | How the attack bends: 0 % is a straight line, below it fast at first and slowing into its target, above it slow at first. The editor's label is A Curve. |
-| Decay Curve | -100 to +100 % | -46 % | The same for the decay (D Curve). |
-| Release Curve | -100 to +100 % | -46 % | The same for the release (R Curve). |
+| Attack Curve | -100 to +100 % | -15 % | How the attack bends: 0 % is a straight line, below it fast at first and slowing into its target, above it slow at first. |
+| Decay Curve | -100 to +100 % | -46 % | The same for the decay. |
+| Release Curve | -100 to +100 % | -46 % | The same for the release. |
 | Key Time | 0 to 100 % | 0 % | How much shorter the envelope's times are up the keys: at 100 %, half for each octave above the root and double for each below. |
 
 ### Filter
@@ -298,7 +298,10 @@ the frame every editor shares).
   Loop End, Crossfade), One-Shot's (Start, Random, End, Playback, Fade In, Fade Out) or Slice's (Slice By, the knob of
   the way it slices, Playback, Fade In, Fade Out, Choke, Through).
 - Then **Pitch** over **Voice**; the **Amp** envelope, drawn, with its points to drag; the **Filter** with its response
-  drawn; its **Filter Envelope**; and the **LFO** with its wave drawn.
+  drawn; its **Filter Envelope**; and the **LFO** with its wave drawn. The Filter, the envelopes and the LFO are the
+  blocks the Synth and the FM synth share, their controls in one order: the Filter's Type (a list), Slope (faint for a
+  type it doesn't shape), Cutoff, Resonance and Key; an envelope's Attack, Decay, Sustain and Release, then its curves
+  named in full (Attack Curve, Decay Curve, Release Curve); the LFO's Shape, Rate and Depth, then its Target.
 - **In Instrument mode** (`src/ui/devices/SamplerInstrumentView.h`), the instrument takes the drawing's and the mode
   row's place, and the button beside the modes names it (Instrument Choice). Its menu: **Choose an SFZ File...** (a file
   chooser of `.sfz` files), **Reload**, **Show in Explorer** (Finder, the file manager) and **Remove** (one undo step).

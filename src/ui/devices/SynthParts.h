@@ -191,16 +191,18 @@ private:
 };
 
 //==============================================================================
-// What the editors of the synths (the Synth's, the FM synth's and the Sampler's) build alike: the filter's response over its
-// controls, an envelope's picture over its controls and an LFO's wave over its controls, each from which of the device's
-// parameters they are, by its enum, and what differs from synth to synth.
+// What the editors of the synths (the Synth's, the FM synth's and the Sampler's) build alike, so that each shows the same block
+// with the same controls in the same order, the device's own after them: the Filter (its response over its type, slope,
+// cutoff, resonance and key tracking), an Envelope (its picture over its times, sustain and curves), an LFO (its wave over its
+// shape, its rate or note value in one cell, its sync and its depth) and the Voice (how its notes play: poly or mono, the glide
+// and its mode, the bend), each from which of the device's parameters they are, by its enum.
 class SynthEditorBase : public DeviceEditorBase
 {
 protected:
     explicit SynthEditorBase (const DeviceHandle&);
 
-    // A filter's parameters: its switch, its type, cutoff, resonance, key tracking and slope; and the controls after the slope
-    // (the FM synth's and the Sampler's envelope and velocity, the Synth's drive).
+    // A filter's parameters: its switch, its type, cutoff, resonance, key tracking and slope; and the device's own controls
+    // after them (the FM synth's and the Sampler's envelope amount and velocity, the Synth's drive and character).
     struct FilterParameters
     {
         devices::DeviceParameter on, type, cutoff, resonance, keyTracking, slope;
@@ -212,15 +214,20 @@ protected:
     using Magnitude = double (*) (std::span<const float> values, double cutoff, double frequency, double sampleRate);
     FilterView& makeFilterView (const FilterParameters&, const devices::DeviceInfo&, Magnitude, std::function<float()> playing);
 
-    // Its controls: the type, cutoff, resonance, key tracking and slope, then the others.
+    // Its controls: the type as a list, the slope (faint for a type it doesn't shape), the cutoff, the resonance and the key
+    // tracking, then the others.
     static std::vector<ParameterEntry> getFilterControls (const FilterParameters&);
 
-    // The Filter part: its response over its controls, four to a row, switched at its title.
-    DeviceLayout::Part makeFilterPart (const FilterParameters&, FilterView&);
+    // While a filter's type, by its parameter, is one a slope shapes: low-pass, high-pass, band-pass or notch, 12 or 24 dB per
+    // octave (dsp::FilterSettings::steep); not a comb, the vowel, the phaser or the sample and hold.
+    static ParameterEntry::Test isClassicType (devices::DeviceParameter type);
 
-    // An envelope's part: its picture, whose points drag and whose stages bend (EnvelopeView), over its times, sustain and
-    // bends and the controls given after them, four to a row; switched at its title where it has a switch. level: the newest
-    // note's envelope now, from 0 to 1.
+    // The Filter part: its response over its controls, so many to a row, switched at its title.
+    DeviceLayout::Part makeFilterPart (const FilterParameters&, FilterView&, int columns = 4);
+
+    // An envelope's part: its picture, whose points drag and whose stages bend (EnvelopeView), over its attack, decay, sustain
+    // and release, its curves, each named in full, and the controls given after them, four to a row; switched at its title
+    // where it has a switch. level: the newest note's envelope now, from 0 to 1.
     struct EnvelopePart
     {
         juce::String title, pictureTitle;
@@ -237,22 +244,42 @@ protected:
         EnvelopeView& view;
     };
 
+    // Its controls, in the block's order.
+    static std::vector<ParameterEntry> getEnvelopeControls (const EnvelopePart&);
     MadeEnvelope makeEnvelopePart (const EnvelopePart&);
 
-    // An LFO's part: its wave (LfoView) from its shape, with where it is now (phase: from 0 to 1, below 0 for nowhere), over
-    // its controls; a drag on the wave sets its depth, where it has one, and the wheel its rate, or the note value while it
-    // keeps time with the song, where it can; switched at its title where it has a switch.
+    // An LFO's part: its wave (LfoView) from its shape, with where it is now (phase: from 0 to 1, below 0 for nowhere), over its
+    // shape, its rate, which shares its cell with its note value where it can keep time with the song (its sync, a switch,
+    // picks which shows), its sync, its depth where it has one, then the controls given after them; a drag on the wave sets its
+    // depth, where it has one, and the wheel its rate, or the note value while it keeps time; switched at its title where it
+    // has a switch.
     struct LfoPart
     {
-        juce::String title, pictureTitle;
+        juce::String title {}, pictureTitle {};
         devices::DeviceParameter shape, rate;
-        std::vector<ParameterEntry> controls;
-        int columns;
-        std::function<float()> phase;
-        std::optional<devices::DeviceParameter> depth {}, sync {}, division {}, partSwitch {};
+        std::function<float()> phase {};
+        std::optional<devices::DeviceParameter> sync {}, division {}, depth {};
+        std::vector<ParameterEntry> more {};
+        int columns = 3;
+        std::optional<devices::DeviceParameter> partSwitch {};
         int pictureHeight = 56, pictureMinimumHeight = 32;
     };
 
+    static std::vector<ParameterEntry> getLfoControls (const LfoPart&);
     DeviceLayout::Part makeLfoPart (const LfoPart&);
+
+    // The Voice part: poly or mono, the glide and how it glides (where it has a choice of that), the bend's range, then the
+    // device's own controls (the Synth's velocity, phase and quality), so many to a row.
+    struct VoiceParameters
+    {
+        devices::DeviceParameter mode, glide;
+        std::optional<devices::DeviceParameter> glideMode {};
+        devices::DeviceParameter bend;
+        std::vector<ParameterEntry> more {};
+        int columns = 3;
+    };
+
+    static std::vector<ParameterEntry> getVoiceControls (const VoiceParameters&);
+    DeviceLayout::Part makeVoicePart (const VoiceParameters&);
 };
 } // namespace phazite::ui

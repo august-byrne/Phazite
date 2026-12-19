@@ -20,9 +20,11 @@
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/ModulatorEditor.h"
 #include "ui/devices/StereoEditor.h"
+#include "ui/devices/SynthEditor.h"
 #include "ui/devices/SynthParts.h"
 #include "ui/theme/DesignTokens.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace
@@ -53,6 +55,7 @@ TEST_CASE ("An envelope's points drag in its picture, each drag one undo step, a
     auto editor = phazite::ui::createDeviceEditor (phazite::getDeviceHandle (song.context, synth));
     REQUIRE (editor != nullptr);
     phazite::test::TestWindow window (*editor, editor->getWidth(), editor->getHeight());
+    dynamic_cast<phazite::ui::SynthEditor&> (*editor).showView (phazite::ui::SynthEditor::envelopesView);
     auto* envelope = dynamic_cast<phazite::ui::EnvelopeView*> (phazite::test::findComponentWithTitle (*editor, "Envelope 1"));
     REQUIRE (envelope != nullptr);
     REQUIRE (envelope->isShowing());
@@ -90,6 +93,7 @@ TEST_CASE ("An envelope's stages bend by the handle in their middle, the wheel l
     auto editor = phazite::ui::createDeviceEditor (phazite::getDeviceHandle (song.context, synth));
     REQUIRE (editor != nullptr);
     phazite::test::TestWindow window (*editor, editor->getWidth(), editor->getHeight());
+    dynamic_cast<phazite::ui::SynthEditor&> (*editor).showView (phazite::ui::SynthEditor::envelopesView);
     auto* envelope = dynamic_cast<phazite::ui::EnvelopeView*> (phazite::test::findComponentWithTitle (*editor, "Envelope 1"));
     REQUIRE (envelope != nullptr);
     REQUIRE (envelope->isShowing());
@@ -99,12 +103,14 @@ TEST_CASE ("An envelope's stages bend by the handle in their middle, the wheel l
     CHECK (attackCurve == doctest::Approx (phazite::devices::dsp::Adsr::analogAttackCurve));
     CHECK (decayCurve == doctest::Approx (phazite::devices::dsp::Adsr::analogSettleCurve));
 
-    // The attack's handle dragged up bends it up, rising faster at first: its curve lower, as one undo step.
+    // The attack's handle dragged up, an eighth of the picture's height, bends it up, rising faster at first: its curve lower,
+    // as one undo step.
     REQUIRE (envelope->getBendPosition (Point::attack).has_value());
     phazite::test::Mouse mouse (*envelope);
+    const auto up = juce::Point<int> (0, std::max (10, envelope->getHeight() / 8));
     const auto handle = envelope->getBendPosition (Point::attack)->roundToInt();
     mouse.press (handle);
-    mouse.dragTo (handle - juce::Point<int> (0, 10));
+    mouse.dragTo (handle - up);
     mouse.release();
     CHECK (valueOf (song, synth, "env1AttackCurve") < attackCurve - 0.05f);
     CHECK (describeUndo (song).startsWith ("Undo Change"));
@@ -115,7 +121,7 @@ TEST_CASE ("An envelope's stages bend by the handle in their middle, the wheel l
     REQUIRE (envelope->getBendPosition (Point::decay).has_value());
     const auto decayHandle = envelope->getBendPosition (Point::decay)->roundToInt();
     mouse.press (decayHandle);
-    mouse.dragTo (decayHandle - juce::Point<int> (0, 10));
+    mouse.dragTo (decayHandle - up);
     mouse.release();
     CHECK (valueOf (song, synth, "env1DecayCurve") > decayCurve + 0.05f);
 

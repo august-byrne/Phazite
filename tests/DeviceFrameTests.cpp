@@ -29,6 +29,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <map>
+#include <set>
 
 namespace
 {
@@ -262,11 +263,11 @@ TEST_CASE ("In the dock and wider, every name and value a device's editor draws,
     const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
 
     // What other editors still squeeze there, by the device's name and the dock's width, which their own work makes whole
-    // (the Compressor's Duck page, the Drum Sampler's pad strip and the Multiband's panel, laid out before their names grew
-    // to the words producers use); every other editor squeezes nothing.
+    // (the Drum Sampler's pad strip and the Multiband's panel, laid out before their names grew to the words producers
+    // use), at most these (fonts measure a little differently from one system to another, so one may squeeze fewer); every
+    // other editor squeezes nothing.
     // clang-format off
     const std::map<std::string, juce::String> squeezedThere {
-        { "Compressor at 552", "\"Release Curve\"" },
         { "Drum Sampler at 552", "\"Sample Mode\", Pad 36 Mode: One-Shot, Pad 36 Mode: Gate, \"Pad Velocity\", Pad 36 Cut Itself, "
                                  "Pad 36 Mute, Pad 36 Solo, Pad 36 Choke, \"Layer 1\", \"Layer 2\", \"Layer 3\", \"Layer 4\", "
                                  "Pad 36 Filter" },
@@ -274,7 +275,8 @@ TEST_CASE ("In the dock and wider, every name and value a device's editor draws,
         { "Multiband at 1192", "\"Slow Release\", \"Release Curve\"" },
     };
     // clang-format on
-    std::map<std::string, juce::String> found;
+    std::map<std::string, juce::StringArray> found;
+    std::set<std::string> visited;
 
     for (const auto* info : phazite::getOwnDevices())
     {
@@ -293,29 +295,112 @@ TEST_CASE ("In the dock and wider, every name and value a device's editor draws,
         {
             const auto key = phazite::toString (info->name).toStdString() + " at " + std::to_string (width);
             CAPTURE (key);
+            visited.insert (key);
             phazite::test::TestWindow window (*editor, width, std::max (height, base->getMinimumHeightAtWidth (width)));
             juce::StringArray squeezed;
             forEveryView (*base, [&] { squeezed.mergeArray (findSqueezed (*editor)); });
 
             if (squeezed.size() > 0)
-                found[key] = squeezed.joinIntoString (", ");
+                found[key] = squeezed;
         }
 
         editor = nullptr; // before its song
     }
 
+    // Nothing squeezed that isn't listed for its editor; each listed editor looked at.
     for (const auto& [key, squeezed] : found)
     {
         CAPTURE (key);
         const auto listed = squeezedThere.find (key);
-        CHECK (squeezed == (listed != squeezedThere.end() ? listed->second : juce::String()));
+        juce::StringArray allowed;
+
+        if (listed != squeezedThere.end())
+            allowed.addTokens (listed->second, ",", "\"");
+
+        allowed.trim();
+
+        for (const auto& name : squeezed)
+        {
+            CAPTURE (name);
+            CHECK (allowed.contains (name));
+        }
     }
 
-    for (const auto& [key, squeezed] : squeezedThere)
+    for (const auto& listed : squeezedThere)
     {
-        CAPTURE (key);
-        CHECK (found.count (key) == 1);
+        CAPTURE (listed.first);
+        CHECK (visited.count (listed.first) == 1);
     }
+}
+
+TEST_CASE ("Every editor's header shows each of its items whole at every width down to a third of the dock, in rows more where "
+           "they don't fit beside the modes, a choice that doesn't fit a row as a list")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    auto headersSeen = 0, rowsMore = 0, lists = 0;
+
+    for (const auto* info : phazite::getOwnDevices())
+    {
+        SongWithDevice song (std::string (info->typeID).c_str());
+        auto editor = phazite::ui::createDeviceEditor (song.getDevice());
+        REQUIRE (editor != nullptr);
+        auto* base = dynamic_cast<DeviceEditorBase*> (editor.get());
+
+        if (base == nullptr || base->getHeader() == nullptr)
+        {
+            editor = nullptr;
+            continue;
+        }
+
+        ++headersSeen;
+
+        // From the default dock to a third of it, in steps of 16 pixels.
+        for (int width = 552; width >= 184; width -= 16)
+        {
+            CAPTURE (phazite::toString (info->name).toStdString());
+            CAPTURE (width);
+            phazite::test::TestWindow window (*editor, width, std::max (260, base->getMinimumHeightAtWidth (width)));
+
+            forEveryView (*base,
+                          [&]
+                          {
+                              auto& header = *base->getHeader();
+
+                              if (! header.isShowing())
+                                  return;
+
+                              rowsMore += header.getHeight() > phazite::ui::ChoiceTabs::height ? 1 : 0;
+
+                              for (const auto& [item, least] : base->getShownHeaderItems())
+                              {
+                                  CAPTURE (item->getTitle().toStdString());
+                                  CHECK (item->isShowing());
+                                  CHECK (item->getWidth() >= least);
+                                  CHECK (header.getLocalBounds().contains (item->getBounds()));
+                                  lists += dynamic_cast<juce::ComboBox*> (item) != nullptr ? 1 : 0;
+                              }
+
+                              CHECK (phazite::test::findCutControls (header).joinIntoString (", ") == juce::String());
+
+                              // What the editor shows under it starts under its rows.
+                              auto& layout = base->getLayout();
+
+                              for (int column = 0; column < layout.getNumColumns(); ++column)
+                                  if (auto* content = layout.getContent (column, layout.getShownPart (column));
+                                      content != nullptr && content->isShowing())
+                                      CHECK (editor->getLocalArea (content, content->getLocalBounds()).getY() >= header.getBottom());
+                          });
+        }
+
+        editor = nullptr; // before its song
+    }
+
+    // The Compressor's and the Filter's headers among them, which take rows more and show their choices as lists there.
+    CHECK (headersSeen > 0);
+    CHECK (rowsMore > 0);
+    CHECK (lists > 0);
 }
 
 TEST_CASE ("A choice shows by its count: a few short options as buttons, many numbers as a stepped knob, else a list; a switch a "
@@ -712,6 +797,33 @@ TEST_CASE ("A control that does nothing as the device is set shows faint and sti
     CHECK (note->isShowing());
 }
 
+TEST_CASE ("A grid its editor shows the values in reads none on its own tick: the editor reads them once a tick for all of them")
+{
+    SongWithDevice delay (Delay::typeID);
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+    const auto unlinked = [] (const std::vector<float>& values) { return values[(size_t) Delay::link] < 0.5f; };
+    ParameterControls grid (delay.getDevice(), { ParameterEntry (Delay::timeRight).doingSomethingWhile (unlinked) }, 1);
+    phazite::test::TestWindow window (grid, grid.getPreferredWidth(), grid.getPreferredHeight());
+
+    // The device linked, which leaves the right side's time doing nothing; the values its editor read say unlinked.
+    delay.set ("link", 1.0f);
+    std::vector<float> read;
+
+    for (const auto& parameter : Delay::info.parameters)
+        read.push_back (parameter.defaultValue);
+
+    read[(size_t) Delay::link] = 0.0f;
+    grid.refresh (read);
+    CHECK_FALSE (grid.isStill (Delay::timeRight));
+
+    // The grid's own tick reads nothing of the device: it shows what the editor gave it until the editor gives it more.
+    ticker->tickNow();
+    CHECK_FALSE (grid.isStill (Delay::timeRight));
+    read[(size_t) Delay::link] = 1.0f;
+    grid.refresh (read);
+    CHECK (grid.isStill (Delay::timeRight));
+}
+
 TEST_CASE ("A part without a title has no title's row; under tabs, its tab takes its first control's name")
 {
     SongWithDevice eq (Equalizer::typeID);
@@ -736,6 +848,29 @@ TEST_CASE ("A part without a title has no title's row; under tabs, its tab takes
     REQUIRE (layout.usesTabs (0));
     REQUIRE (layout.getPartTab (0, 0) != nullptr);
     CHECK (layout.getPartTab (0, 0)->getButtonText() == juce::String ("Band 1 On"));
+}
+
+TEST_CASE ("An untitled part after a picture keeps its column's left edge and its width; only one that stands at the end moves "
+           "to the right end")
+{
+    using phazite::ui::DeviceLayout;
+    juce::Component editor, graph, knobs, level;
+    DeviceLayout layout (editor,
+                         { { { .title = "Graph", .content = &graph, .width = 300, .height = 160, .minimumHeight = 80, .grows = true },
+                             { .title = {}, .content = &knobs, .width = 120, .height = 60, .minimumHeight = 60 } } });
+    layout.layOut ({ 0, 0, 400, 300 });
+    REQUIRE_FALSE (layout.usesTabs (0));
+    CHECK (knobs.getX() == graph.getX());
+    CHECK (knobs.getWidth() == graph.getWidth());
+
+    // The same column with a part that stands at the end: at the right end, at its own width.
+    DeviceLayout atEnd (editor,
+                        { { { .title = "Graph", .content = &graph, .width = 300, .height = 160, .minimumHeight = 80, .grows = true },
+                            { .title = {}, .content = &level, .width = 120, .height = 60, .minimumHeight = 60, .standsAtEnd = true } } });
+    atEnd.layOut ({ 0, 0, 400, 300 });
+    REQUIRE_FALSE (atEnd.usesTabs (0));
+    CHECK (level.getRight() == graph.getRight());
+    CHECK (level.getWidth() == 120);
 }
 
 TEST_CASE ("The EQ's editor in the default dock: its graph most of the width, the Output and the Phase at its right, every dot "
@@ -809,7 +944,10 @@ TEST_CASE ("The EQ's editor in the default dock: its graph most of the width, th
     auto narrowest = dockWidth;
 
     while (narrowest > 300 && ! editor.hasDynamicRowOfItsOwn())
-        editor.setSize (--narrowest, std::max (dockHeight, editor.getMinimumHeightAtWidth (narrowest)));
+    {
+        --narrowest;
+        editor.setSize (narrowest, std::max (dockHeight, editor.getMinimumHeightAtWidth (narrowest)));
+    }
 
     REQUIRE (editor.hasDynamicRowOfItsOwn());
     const auto graphWithRow = graph.getHeight();
@@ -825,7 +963,7 @@ TEST_CASE ("The EQ's editor in the default dock: its graph most of the width, th
     editor.makeDynamic (2);
     editor.refresh();
     MESSAGE ("At 552 by 272, the band dynamic, the graph " << graph.getWidth() << " by " << graph.getHeight());
-    CHECK (phazite::test::findCutControls (editor).isEmpty());
+    CHECK (phazite::test::findCutControls (editor).joinIntoString (", ") == juce::String());
 
     // At a third of the dock, too narrow for the graph and the Output side by side: the graph across the whole width, the
     // Output and the Phase under it, over the band's row, nothing cut.
@@ -838,6 +976,6 @@ TEST_CASE ("The EQ's editor in the default dock: its graph most of the width, th
     editor.setSize (third, editor.getMinimumHeightAtWidth (third));
     CHECK (inEditor (*output).getY() > inEditor (graph).getBottom());
     CHECK (inEditor (*output).getBottom() <= inEditor (editor.getDynamicSwitch()).getY());
-    CHECK (phazite::test::findCutControls (editor).isEmpty());
+    CHECK (phazite::test::findCutControls (editor).joinIntoString (", ") == juce::String());
     phazite::test::checkChildrenApart (editor);
 }

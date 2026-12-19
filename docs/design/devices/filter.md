@@ -147,9 +147,13 @@ types fall silent within a few milliseconds.
 
 ## Its editor
 
-Two columns, built on the frame every device editor shares ([devices.md](../devices.md)).
+Built on the frame every device editor shares ([devices.md](../devices.md)), one view, whole in the default dock with no
+pages or tabs. Its header holds the nine types as a row of small pictures (a list of their names where the dock is too narrow for
+the row), each its type's response as a small curve
+(the low-pass, high-pass and notch the EQ's band tabs' shapes, the band-pass a peak of its own), named in its tooltip and to screen readers,
+the one chosen lit: a click picks one, as one undo step.
 
-- **Response**: the filter's response drawn over the spectrum of what it plays, with what comes in fainter behind it,
+- **Response**, first, taking the width there is: the filter's response drawn over the spectrum of what it plays, with what comes in fainter behind it,
   so each type looks like itself: a slope, a peak, a notch, a comb's teeth, a vowel's formants or a phaser's notches.
   The curve is what is heard, the Mix among it: with H the filter's response and m the Mix, |(1 - m) + m H|, as the dry
   copy meets the filtered sound in phase (above), so that under 100 % what came in fills the cut in (at 50 %, a notch is
@@ -158,10 +162,16 @@ Two columns, built on the frame every device editor shares ([devices.md](../devi
   drive (in decibels) louder as it plays one, whose peak goes off the top where it sings. A dot sits at the cutoff, as
   high as the resonance: a drag from anywhere on the graph moves both, as one undo step, as far as the pointer goes (a
   press beside the dot doesn't move it there), a fifth as far with Shift; a double-click puts back both, a right-click
-  shows both menus, and the wheel over the graph turns the drive, a decibel a notch (a fifth of one with Shift). The graph names the type, "Driven" while it is, the cutoff and
-  the resonance, and the drive while there is any.
-- **Sweep** (Cutoff, large, and Resonance) over **Character** (Clean and Driven as two buttons, over Type, Slope and
-  Drive) and **Quality**, a list.
+  shows both menus, and the wheel over the graph turns the drive, a decibel a notch (a fifth of one with Shift). The
+  graph names the type, "Driven" while it is, the cutoff and the resonance, and the drive while there is any or the
+  wheel turns it.
+- Cutoff and Resonance, large, over the Slope, 12 or 24 as two buttons.
+- The drive: Clean or Driven as two buttons, the Drive, and the Quality, 2x, 4x or 8x as three buttons.
+
+What does nothing as the filter is set shows faint and still, its menu still opening: the Slope, and Clean or Driven, on
+a type with no Driven filter, which no Slope changes either (Comb +, Comb -, Vowel, Phaser and Sample & Hold); the
+Quality while Clean passes the sound at its own rate, its Drive at 0 dB. The Drive is never faint: Clean saturates what
+goes into every type.
 
 Mix is not in the editor: it is with the device in the Devices view ([devices.md](../devices.md)).
 

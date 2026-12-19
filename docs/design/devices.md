@@ -179,8 +179,15 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   side with a line between: Main and More both, the More button then hidden, or as many named views as fit from the one
   chosen, a click on a tab showing the group that holds it. A device with modes has each mode's Main and More;
 - the header row, along the top, is a tab's height and a gap: the modes' choice or the views' tabs, then what the whole
-  device is set by (`addHeaderChoice()`, `addHeaderSwitch()`), the More button at its right. An editor with none of
-  these has no header, and one with the More button alone has none while its Main and More show side by side. The arrow keys move along its tabs, as along the pages' bar;
+  device is set by (`addHeaderChoice()`, `addHeaderSwitch()`: a switch as wide as its name, or as a width given, the
+  Delay's Freeze a large knob's, to be hit while the song plays; a choice as pictures, `addHeaderPictures()`: the
+  Filter's types, each its response's small curve, named in its tooltip; or a component of the editor's own,
+  `addToHeader()`), in every mode's header or in one mode's alone (the Compressor's characters in Compress's, its picker
+  in Duck's), the More button at its right. Where those items don't fit beside the modes, each at its least width, the
+  header takes a row more under the first (and a third if need be), and a choice whose buttons don't fit a row by
+  themselves shows as a list of its options' names (the Filter's types, the Compressor's characters at a third of the
+  dock). An editor with none of these has no header, and one with the More button alone has none while its Main and More
+  show side by side. The arrow keys move along its tabs, as along the pages' bar;
 - what the device puts out (its output's level, its latency) may be its corner: a column at the right, under the
   header, beside every view and mode, on every page, untitled, a line between, its width set aside first (the EQ keeps
   its Output and Phase at the right of its graph instead, as tall as it, so that the band's row has the whole width);
@@ -224,7 +231,9 @@ At the default window size (1280 by 800), every built-in device shows whole in t
 - **A control that does nothing as the device is set shows faint and still** (`ParameterEntry::doingSomethingWhile()`:
   a test of the device's values): its name and value faint too, it takes no drag, click, wheel or key (nor a click on
   its value, which would type one), its right-click menu (Automate, Modulate) still opens and its tooltip still shows; it
-  changes only as the answer does. Two parameters may share one cell, the one that applies showing
+  changes only as the answer does. An editor that reads the device's values once a tick for its pictures (the
+  Compressor, the Filter) shows the same values in every grid of its controls that shows
+  (`DeviceEditorBase::refreshControls()`), which then read none for themselves; the EQ refreshes its own grids so. Two parameters may share one cell, the one that applies showing
   (`ParameterEntry::swapsWith()`: a delay's note value or its milliseconds, by its Sync). A control the mouse holds keeps
   how it shows until it is let go, so that what a drag turns stays in view when an undo or automation changes the answer.
 - **A picture of what the device does,** drawn as the sound plays, in the device's colour, which its knobs' arcs take
@@ -319,6 +328,21 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   level meters (`src/ui/components/DisplayTicker.h`), and a picture repaints only when what it draws moved. What goes
   in and out of a device reaches its editor through a lock-free scope that costs nothing while no editor listens
   (`src/devices/core/DeviceScope.h`).
+- **The instruments share their blocks** (`src/ui/devices/SynthParts.h`), each made once, its controls in one order in
+  the Synth, the FM synth and the Sampler, the device's own after them: **Filter**, its switch in its title, its picture,
+  then Type (a list), Slope (two buttons, faint for a type it doesn't shape: only low-pass, high-pass, band-pass and notch
+  have one), Cutoff, Resonance and Key; **Envelope**, its picture, then Attack, Decay, Sustain and Release, then its
+  curves named in full (Attack Curve, Decay Curve, Release Curve); **LFO**, its wave, then Shape, Rate and its note
+  sharing one cell where it has Sync (Sync choosing which shows), Sync, and Depth where it has one; **Voice**: Mode
+  (Poly or Mono), Glide, Glide Mode as buttons, Bend. A block's list that picks what it shows (the Synth's oscillator's
+  table) is in its title row, and under tabs in the tabs' row after them where they fit whole beside it
+  (`DeviceLayout::Part::titleControl`); such tabs keep their names' widths whichever part shows, so that they don't move as
+  they are clicked. A column of such blocks may spread (`DeviceLayout::setSpreads()`): side by side where they fit, else
+  the first beside the others under tabs, else one over another where they fit so, else all under tabs; a block that stands
+  at the end (`Part::standsAtEnd`, the Synth's Level) sits at the others' foot, beside a picture's controls, or at the
+  right end under them. A block in a column that takes notes (`DeviceLayout::setTakesNotes()`) may say a word after its
+  title, faint, such as the Synth's "not used" (`DeviceLayout::setPartNote()`); under tabs, its tab's name faint and the
+  word in the tabs' row after them while it shows, where there is room, the tabs at their names' widths from the start.
 - **The Devices view makes nothing while it can't be seen** (its tab not chosen, the editor dock hidden): the selected
   track's devices and the editor beside them are made as it shows again (`src/ui/components/SightWatcher.h`), so that Up
   or Down held in the playlist makes no editor at each track it passes.

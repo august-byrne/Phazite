@@ -265,17 +265,23 @@ public:
         twoAcross // in rows of two, the first two over the next two
     };
 
+    // What each option draws in place of its name, where it is a picture (a filter type's response: graph::makeResponseIcon()):
+    // a path in the box given, a small icon's, stroked in the colour its name would take; its name then its title's alone,
+    // and its tooltip's where given.
+    using Picture = std::function<juce::Path (int option, juce::Rectangle<float> box)>;
+
     // Each option's tooltip, in the choice's order, when given; and the text each button shows, where shorter than its
-    // choice's name (a slope's "24" for "24 dB"), which the buttons' titles keep.
+    // choice's name (a slope's "24" for "24 dB"), which the buttons' titles keep; or a picture.
     ChoiceButtons (const DeviceHandle&, devices::DeviceParameter, Direction = Direction::across,
-                   const std::vector<juce::String>& tooltips = {}, const std::vector<juce::String>& shownTexts = {});
+                   const std::vector<juce::String>& tooltips = {}, const std::vector<juce::String>& shownTexts = {}, Picture = nullptr);
     ~ChoiceButtons() override;
 
     juce::Button& getButton (int index) { return *buttons[index]; }
     int getNumButtons() const noexcept { return buttons.size(); }
 
-    // The size it takes: each button as wide as its text needs, controlHeight tall. And across, the least that keeps every
-    // text whole: each as wide as the widest text and the margins a button's text keeps.
+    // The size it takes: each button as wide as its text needs (a picture as an icon's room and the margins), controlHeight
+    // tall. And across, the least that keeps every text whole: each as wide as the widest text and the margins a button's
+    // text keeps.
     int getPreferredWidth() const;
     int getPreferredHeight() const;
     int getCompactWidth() const;
@@ -294,6 +300,7 @@ private:
     ParameterMenuClicks menuClicks { *this, parameter }; // a right-click on any button shows the choice's menu
     const Direction direction;
     juce::OwnedArray<juce::TextButton> buttons;
+    const bool pictures;
 
     void tick() override { refresh(); }
 };

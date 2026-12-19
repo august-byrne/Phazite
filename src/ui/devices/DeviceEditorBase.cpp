@@ -2,13 +2,18 @@
 #include "DeviceEditorBase.h"
 #include "DeviceTint.h"
 #include "model/base/Utf8.h"
+#include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
 
 #include <algorithm>
+#include <cmath>
+#include <functional>
 #include <numeric>
+#include <utility>
 
 namespace phazite::ui
 {
@@ -199,49 +204,222 @@ DeviceLayout::Part DeviceEditorBase::makePicturePart (const juce::String& title,
 }
 
 //==============================================================================
-// The row along the editor's top: the modes' tabs or the views' tabs at its left, what the whole device is set by after them,
-// and the More button at its right.
+// A choice of the header's as a list, where its buttons don't fit a row of the header by themselves: the same parameter, its
+// options by their names, the one chosen brought in by the ticker as the buttons' is. The modes' too, where their tabs don't
+// fit: then the tabs, hidden, are told of a change (follow), as the editor follows them.
+namespace
+{
+    class HeaderList : public juce::ComboBox,
+                       private DisplayTicker::Display
+    {
+    public:
+        HeaderList (const DeviceHandle& device, devices::DeviceParameter parameter, const devices::ParameterInfo& info)
+            : DisplayTicker::Display (static_cast<juce::Component&> (*this))
+        {
+            auto handle = getParameterOf (device, parameter);
+            setTitle (phazite::toString (info.name));
+            setTooltip (describeParameter (info, handle));
+            attachment.setParameter (std::move (handle));
+            attachment.update();
+            auto longest = 0;
+
+            for (const auto& choice : info.choices)
+                longest = std::max (longest, juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (
+                                                 juce::Font (juce::FontOptions (TextSize::body)), phazite::toString (choice)))));
+
+            // The longest option where the list's label puts it (LookAndFeel::positionComboBoxText(): all but the chevron's width,
+            // inside JUCE's label's own border), and a pixel for rounding, as a grid's list.
+            width = longest + Space::xl + juce::Label().getBorderSize().getLeftAndRight() + 1;
+
+            // A choice made here, then what follows it told at once.
+            auto choose = std::move (onChange);
+            onChange = [this, choose]
+            {
+                if (choose != nullptr)
+                    choose();
+
+                if (follow != nullptr)
+                    follow();
+            };
+        }
+
+        int width = 0;
+        std::function<void()> follow;
+
+    private:
+        ChoiceAttachment attachment { *this };
+
+        void tick() override
+        {
+            attachment.update();
+
+            if (follow != nullptr)
+                follow();
+        }
+    };
+} // namespace
+
+//==============================================================================
+// The rows along the editor's top: in the first, the modes' tabs or the views' tabs at its left, what the whole device is set
+// by after them, and the More button at its right. What doesn't fit there, each at its least width, goes into a row more under
+// it, and a third if need be; a choice whose buttons don't fit a row by themselves shows as a list.
 class DeviceEditorBase::Header : public juce::Component
 {
 public:
+    struct Item
+    {
+        juce::Component* component = nullptr;
+        int width = 0, least = 0, mode = allModes; // its width, the least it narrows to; in every mode's header, or one's alone
+        HeaderList* list = nullptr;                // a choice's list, where its buttons don't fit a row by themselves
+    };
+
     ChoiceTabs* modes = nullptr;
+    HeaderList* modesList = nullptr; // the modes where their tabs don't fit beside the More button
     std::vector<PageTab*> viewTabs;
-    std::vector<std::pair<juce::Component*, int>> items; // by their widths
+    std::vector<Item> items;
     std::vector<std::unique_ptr<juce::Component>> owned;
     std::unique_ptr<PageTab> more;
+    int shownMode = 0;
+
+    static constexpr int rowStep = ChoiceTabs::height + Space::xs;
+
+    // The rows it takes at a width, in the mode that takes most, so that the editor keeps its size from mode to mode.
+    int getRowsAt (int width) const
+    {
+        auto rows = 1;
+
+        for (int mode = 0; mode < (modes != nullptr ? modes->getNumTabs() : 1); ++mode)
+            rows = std::max (rows, arrange (width, mode, nullptr));
+
+        return rows;
+    }
+
+    // The rows it takes at a width in one mode: the views of the mode shown lie under its own.
+    int getRowsIn (int width, int mode) const { return arrange (width, mode, nullptr); }
 
     void resized() override
     {
-        auto area = getLocalBounds();
+        std::vector<Placed> placed;
+        arrange (getWidth(), shownMode, &placed);
 
-        if (more != nullptr && more->isVisible())
+        for (const auto& item : placed)
+            item.component->setBounds (item.bounds);
+
+        // An item of a mode shows in its mode alone, one of every mode as its editor leaves it; of a choice with a list, its
+        // buttons or its list, as placed.
+        const auto isPlaced = [&placed] (const juce::Component* component)
+        { return std::any_of (placed.begin(), placed.end(), [component] (const Placed& item) { return item.component == component; }); };
+
+        if (modesList != nullptr)
         {
-            more->setBounds (area.removeFromRight (std::min (more->getIdealWidth(), area.getWidth())));
+            modes->setVisible (isPlaced (modes));
+            modesList->setVisible (isPlaced (modesList));
+        }
+
+        for (const auto& item : items)
+        {
+            if (item.mode != allModes || item.list != nullptr)
+                item.component->setVisible (isPlaced (item.component));
+
+            if (item.list != nullptr)
+                item.list->setVisible (isPlaced (item.list));
+        }
+    }
+
+    // What shows of its items now, each with the least width it keeps whole at (for tests).
+    std::vector<std::pair<juce::Component*, int>> getShownItems() const
+    {
+        std::vector<Placed> placed;
+        arrange (getWidth(), shownMode, &placed);
+        std::vector<std::pair<juce::Component*, int>> shown;
+
+        for (const auto& item : placed)
+            if (item.component != modes && item.component != more.get()
+                && std::find (viewTabs.begin(), viewTabs.end(), item.component) == viewTabs.end())
+                shown.emplace_back (item.component, item.least);
+
+        return shown;
+    }
+
+private:
+    struct Placed
+    {
+        juce::Component* component = nullptr;
+        juce::Rectangle<int> bounds {};
+        int least = 0;
+    };
+
+    // Places what shows in a mode at a width, into placed where given; returns the rows it takes.
+    int arrange (int width, int mode, std::vector<Placed>* placed) const
+    {
+        const auto place = [placed] (juce::Component* component, juce::Rectangle<int> bounds, int least)
+        {
+            if (placed != nullptr)
+                placed->push_back ({ component, bounds, least });
+        };
+
+        auto row = 0;
+        auto area = juce::Rectangle<int> (0, 0, width, ChoiceTabs::height);
+        auto rowEmpty = true;
+
+        // The More button's room is kept in the first row whether it shows or not, so that the rows don't change as it does.
+        if (more != nullptr)
+        {
+            const auto bounds = area.removeFromRight (std::min (more->getIdealWidth(), area.getWidth()));
             area.removeFromRight (Space::m);
+
+            if (more->isVisible())
+                place (more.get(), bounds, 0);
         }
 
         if (modes != nullptr)
         {
-            modes->setBounds (area.removeFromLeft (std::min (modes->getIdealWidth(), area.getWidth())));
+            if (modesList != nullptr && modes->getIdealWidth() > area.getWidth())
+                place (modesList, area.removeFromLeft (std::min (modesList->width, area.getWidth())), std::min (modesList->width, width));
+            else
+                place (modes, area.removeFromLeft (std::min (modes->getIdealWidth(), area.getWidth())), 0);
+
             area.removeFromLeft (Space::m);
+            rowEmpty = false;
         }
 
         for (auto* tab : viewTabs)
         {
-            tab->setBounds (area.removeFromLeft (std::min (tab->getIdealWidth(), area.getWidth())));
+            place (tab, area.removeFromLeft (std::min (tab->getIdealWidth(), area.getWidth())), 0);
             area.removeFromLeft (Space::xs);
+            rowEmpty = false;
         }
 
         if (! viewTabs.empty())
             area.removeFromLeft (Space::s);
 
-        for (auto& [item, width] : items)
+        for (const auto& item : items)
         {
-            item->setBounds (area.removeFromLeft (std::min (width, area.getWidth())));
+            const auto shows = item.mode == allModes ? (item.list != nullptr || item.component->isVisible()) : item.mode == mode;
+
+            if (! shows)
+                continue;
+
+            const auto asList = item.list != nullptr && item.least > width;
+            auto* component = asList ? static_cast<juce::Component*> (item.list) : item.component;
+            const auto wanted = asList ? item.list->width : item.width;
+            const auto least = std::min (asList ? item.list->width : item.least, width);
+
+            if (area.getWidth() < least && ! rowEmpty)
+            {
+                area = juce::Rectangle<int> (0, ++row * rowStep, width, ChoiceTabs::height);
+                rowEmpty = true;
+            }
+
+            place (component, area.removeFromLeft (std::min (wanted, area.getWidth())), least);
             area.removeFromLeft (Space::s);
+            rowEmpty = false;
         }
+
+        return row + 1;
     }
 
+public:
     // The arrows move the keyboard's focus along the views' tabs and the More button, as along a layout's pages' bar.
     void moveFocus (const juce::Component& from, int step)
     {
@@ -273,7 +451,7 @@ DeviceEditorBase::Header& DeviceEditorBase::getOrMakeHeader()
     return *header;
 }
 
-void DeviceEditorBase::addHeaderChoice (devices::DeviceParameter parameter, const std::vector<juce::String>& tooltips)
+void DeviceEditorBase::addHeaderChoice (devices::DeviceParameter parameter, const std::vector<juce::String>& tooltips, int onlyInMode)
 {
     const auto* info = findParameterInfo (device, parameter);
 
@@ -287,12 +465,39 @@ void DeviceEditorBase::addHeaderChoice (devices::DeviceParameter parameter, cons
     auto buttons = std::make_unique<ChoiceButtons> (device, parameter, ChoiceButtons::Direction::across, tooltips, getOptionTexts (*info));
     auto& made = *buttons;
     addControl (parameter, made);
-    head.items.emplace_back (&made, made.getCompactWidth());
+    auto list = std::make_unique<HeaderList> (device, parameter, *info);
+    head.items.push_back ({ &made, made.getCompactWidth(), made.getCompactWidth(), onlyInMode, list.get() });
     head.addAndMakeVisible (made);
+    head.addChildComponent (*list);
     head.owned.push_back (std::move (buttons));
+    head.owned.push_back (std::move (list));
 }
 
-void DeviceEditorBase::addHeaderSwitch (devices::DeviceParameter parameter, const juce::String& shownName)
+void DeviceEditorBase::addHeaderPictures (devices::DeviceParameter parameter, ChoiceButtons::Picture picture,
+                                          const std::vector<juce::String>& tooltips)
+{
+    const auto* info = findParameterInfo (device, parameter);
+
+    if (info == nullptr)
+    {
+        jassertfalse; // the device has no such parameter
+        return;
+    }
+
+    auto& head = getOrMakeHeader();
+    auto buttons = std::make_unique<ChoiceButtons> (device, parameter, ChoiceButtons::Direction::across, tooltips,
+                                                    std::vector<juce::String>(), std::move (picture));
+    auto& made = *buttons;
+    addControl (parameter, made);
+    auto list = std::make_unique<HeaderList> (device, parameter, *info);
+    head.items.push_back ({ &made, made.getCompactWidth(), made.getCompactWidth(), allModes, list.get() });
+    head.addAndMakeVisible (made);
+    head.addChildComponent (*list);
+    head.owned.push_back (std::move (buttons));
+    head.owned.push_back (std::move (list));
+}
+
+void DeviceEditorBase::addHeaderSwitch (devices::DeviceParameter parameter, const juce::String& shownName, int atLeastWidth)
 {
     const auto* info = findParameterInfo (device, parameter);
 
@@ -308,16 +513,25 @@ void DeviceEditorBase::addHeaderSwitch (devices::DeviceParameter parameter, cons
                                                      describeParameter (*info, handle));
     auto& made = *toggle;
     addControl (parameter, made);
-    head.items.emplace_back (&made, made.getPreferredWidth());
+    const auto width = std::max (made.getPreferredWidth(), atLeastWidth);
+    head.items.push_back ({ &made, width, width, allModes });
     head.addAndMakeVisible (made);
     head.owned.push_back (std::move (toggle));
 }
 
-void DeviceEditorBase::addToHeader (juce::Component& component, int width)
+void DeviceEditorBase::addToHeader (juce::Component& component, int width, int leastWidth, int onlyInMode)
 {
     auto& head = getOrMakeHeader();
-    head.items.emplace_back (&component, width);
+    head.items.push_back ({ &component, width, std::min (leastWidth, width), onlyInMode });
     head.addAndMakeVisible (component);
+}
+
+void DeviceEditorBase::refreshControls (const std::vector<float>& deviceValues)
+{
+    // Those showing: another mode's, or the More while it is hidden, are brought up to date at the tick after they show.
+    for (auto* grid : controls)
+        if (grid->isShowing())
+            grid->refresh (deviceValues);
 }
 
 void DeviceEditorBase::setCorner (DeviceLayout::Column column)
@@ -326,7 +540,8 @@ void DeviceEditorBase::setCorner (DeviceLayout::Column column)
 }
 
 void DeviceEditorBase::addView (juce::String name, std::vector<DeviceLayout::Column> columns, int mode, bool more,
-                                const std::vector<int>& sideTabColumns)
+                                const std::vector<int>& sideTabColumns, const std::vector<int>& spreadColumns,
+                                const std::vector<int>& noteColumns)
 {
     View view;
     view.name = std::move (name);
@@ -336,6 +551,12 @@ void DeviceEditorBase::addView (juce::String name, std::vector<DeviceLayout::Col
 
     for (const auto column : sideTabColumns)
         view.layout->setSideTabs (column);
+
+    for (const auto column : spreadColumns)
+        view.layout->setSpreads (column);
+
+    for (const auto column : noteColumns)
+        view.layout->setTakesNotes (column);
 
     views.push_back (std::move (view));
 }
@@ -358,7 +579,7 @@ void DeviceEditorBase::setViews (std::vector<ViewParts> parts)
     hasNamedViews = true;
 
     for (auto& view : parts)
-        addView (view.name, std::move (view.columns), 0, false, view.sideTabColumns);
+        addView (view.name, std::move (view.columns), 0, false, view.sideTabColumns, view.spreadColumns, view.noteColumns);
 
     finishLayout();
 }
@@ -383,6 +604,15 @@ void DeviceEditorBase::setModes (devices::DeviceParameter modeParameter, std::ve
     head.modes = &tabs;
     addControl (modeParameter, tabs);
     head.addAndMakeVisible (tabs);
+
+    if (const auto* info = findParameterInfo (device, modeParameter))
+    {
+        auto list = std::make_unique<HeaderList> (device, modeParameter, *info);
+        list->follow = [&tabs] { tabs.refresh(); };
+        head.modesList = list.get();
+        head.addChildComponent (*list);
+        head.owned.push_back (std::move (list));
+    }
 
     for (size_t mode = 0; mode < modes.size(); ++mode)
     {
@@ -594,7 +824,17 @@ bool DeviceEditorBase::showsHeaderAt (int width) const
 
 int DeviceEditorBase::getHeaderHeightAt (int width) const
 {
-    return showsHeaderAt (width) ? ChoiceTabs::height + Space::xs : 0;
+    return showsHeaderAt (width) ? header->getRowsAt (width - 2 * margin) * Header::rowStep : 0;
+}
+
+int DeviceEditorBase::getShownHeaderHeight() const
+{
+    return showsHeaderAt (getWidth()) ? header->getRowsIn (getWidth() - 2 * margin, shownMode) * Header::rowStep : 0;
+}
+
+std::vector<std::pair<juce::Component*, int>> DeviceEditorBase::getShownHeaderItems() const
+{
+    return header != nullptr && header->isVisible() ? header->getShownItems() : std::vector<std::pair<juce::Component*, int>>();
 }
 
 int DeviceEditorBase::getCornerWidth() const
@@ -623,7 +863,7 @@ int DeviceEditorBase::getAllSideBySideWidth() const
 
 juce::Rectangle<int> DeviceEditorBase::getViewsArea() const
 {
-    auto area = getLocalBounds().reduced (margin, marginY).withTrimmedTop (getHeaderHeightAt (getWidth()));
+    auto area = getLocalBounds().reduced (margin, marginY).withTrimmedTop (getShownHeaderHeight());
 
     if (cornerLayout != nullptr)
         area.removeFromRight (getCornerWidth());
@@ -632,7 +872,8 @@ juce::Rectangle<int> DeviceEditorBase::getViewsArea() const
 }
 
 // With modes or views, as wide and as tall as the widest and tallest of them, so that it keeps its size from one to another;
-// its header's row counted where it has one, at whatever width.
+// its header's rows counted as they are at its own width (getWidthForHeight()), in the mode that takes most. Narrower, where
+// the header may take more rows, getHeightForWidth() and getMinimumHeightAtWidth() count them at the width given.
 int DeviceEditorBase::getMinimumHeight() const
 {
     auto height = cornerLayout != nullptr ? cornerLayout->getMinimumHeight() : 0;
@@ -640,7 +881,7 @@ int DeviceEditorBase::getMinimumHeight() const
     for (const auto& view : views)
         height = std::max (height, view.layout->getMinimumHeight());
 
-    return 2 * marginY + (header != nullptr ? ChoiceTabs::height + Space::xs : 0) + height;
+    return 2 * marginY + getHeaderHeightAt (getWidthForHeight (height)) + height;
 }
 
 int DeviceEditorBase::getWidthForHeight (int) const
@@ -712,11 +953,9 @@ void DeviceEditorBase::resized()
     auto area = getViewsArea();
 
     if (cornerLayout != nullptr)
-        cornerLayout->layOut (getLocalBounds()
-                                  .reduced (margin, marginY)
-                                  .withTrimmedTop (getHeaderHeightAt (getWidth()))
-                                  .removeFromRight (cornerLayout->getWidth()),
-                              true);
+        cornerLayout->layOut (
+            getLocalBounds().reduced (margin, marginY).withTrimmedTop (getShownHeaderHeight()).removeFromRight (cornerLayout->getWidth()),
+            true);
 
     // The views that show: the others hidden first, as a part they share shows in the view shown.
     shownGroup = getGroupAt (area.getWidth());
@@ -742,7 +981,15 @@ void DeviceEditorBase::resized()
             taking += views[(size_t) view].layout->takesWidth() ? 1 : 0;
         }
 
-        const auto spare = std::max (0, area.getWidth() - used);
+        auto spare = std::max (0, area.getWidth() - used);
+
+        // A view whose parts spread (DeviceLayout::setSpreads()) takes what shows more of them under their titles first.
+        for (size_t n = 0; n < shownGroup.size(); ++n)
+        {
+            const auto wider = views[(size_t) shownGroup[n]].layout->getSpreadWidthWithin (widths[n] + spare) - widths[n];
+            widths[n] += wider;
+            spare -= wider;
+        }
 
         for (size_t n = 0; n < shownGroup.size() && taking > 0; ++n)
             if (views[(size_t) shownGroup[n]].layout->takesWidth())
@@ -774,8 +1021,9 @@ void DeviceEditorBase::resized()
             header->more->setToggleState (views[(size_t) shownView].more, juce::dontSendNotification);
         }
 
+        header->shownMode = shownMode;
         header->setVisible (showsHeaderAt (getWidth()));
-        header->setBounds (getLocalBounds().reduced (margin, marginY).removeFromTop (ChoiceTabs::height));
+        header->setBounds (getLocalBounds().reduced (margin, marginY).removeFromTop (getShownHeaderHeight() - Space::xs));
         header->resized();
     }
 }

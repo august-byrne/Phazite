@@ -3,6 +3,7 @@
 #include "DeviceTint.h"
 #include "devices/core/Values.h"
 #include "devices/dsp/Envelopes.h"
+#include "devices/dsp/MultimodeFilter.h"
 #include "devices/dsp/Oscillators.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
@@ -649,22 +650,57 @@ FilterView& SynthEditorBase::makeFilterView (const FilterParameters& filter, con
         std::move (playing)));
 }
 
-std::vector<ParameterEntry> SynthEditorBase::getFilterControls (const FilterParameters& filter)
+namespace
 {
-    std::vector<ParameterEntry> shown { { filter.type, words::synthParts::texts::type },
-                                        { filter.cutoff, words::synthParts::texts::cutoff },
-                                        { filter.resonance, words::synthParts::texts::resonance },
-                                        { filter.keyTracking, words::synthParts::texts::key },
-                                        { filter.slope, words::synthParts::texts::slope } };
-    shown.insert (shown.end(), filter.more.begin(), filter.more.end());
-    return shown;
+    // Whether a switch is on, by the device's values.
+    ParameterEntry::Test isOnIn (devices::DeviceParameter parameter)
+    {
+        return [index = (size_t) parameter.getIndex()] (const std::vector<float>& values)
+        { return index < values.size() && devices::isOn (values[index]); };
+    }
+
+    // A block's controls, then the device's own after them.
+    std::vector<ParameterEntry> withMore (std::vector<ParameterEntry> shown, const std::vector<ParameterEntry>& more)
+    {
+        shown.insert (shown.end(), more.begin(), more.end());
+        return shown;
+    }
+} // namespace
+
+ParameterEntry::Test SynthEditorBase::isClassicType (devices::DeviceParameter type)
+{
+    return [index = (size_t) type.getIndex()] (const std::vector<float>& values)
+    { return index < values.size() && devices::dsp::toFilterMode (values[index]) <= devices::dsp::FilterMode::notch; };
 }
 
-DeviceLayout::Part SynthEditorBase::makeFilterPart (const FilterParameters& filter, FilterView& view)
+std::vector<ParameterEntry> SynthEditorBase::getFilterControls (const FilterParameters& filter)
 {
-    auto part = makePicturePart (words::synthParts::texts::filter, view, 70, 40, getFilterControls (filter), 4);
+    // Nine types are too many for buttons: a list, whatever its width.
+    return withMore ({ ParameterEntry (filter.type, words::synthParts::texts::type).showAs (ParameterEntry::Shown::list),
+                       ParameterEntry (filter.slope, words::synthParts::texts::slope).doingSomethingWhile (isClassicType (filter.type)),
+                       { filter.cutoff, words::synthParts::texts::cutoff },
+                       { filter.resonance, words::synthParts::texts::resonance },
+                       { filter.keyTracking, words::synthParts::texts::key } },
+                     filter.more);
+}
+
+DeviceLayout::Part SynthEditorBase::makeFilterPart (const FilterParameters& filter, FilterView& view, int columns)
+{
+    auto part = makePicturePart (words::synthParts::texts::filter, view, 70, 40, getFilterControls (filter), columns);
     part.titleSwitch = &makePartSwitch (filter.on, *part.content);
     return part;
+}
+
+std::vector<ParameterEntry> SynthEditorBase::getEnvelopeControls (const EnvelopePart& envelope)
+{
+    return withMore ({ { envelope.attack, words::synthParts::texts::attack },
+                       { envelope.decay, words::synthParts::texts::decay },
+                       { envelope.sustain, words::synthParts::texts::sustain },
+                       { envelope.release, words::synthParts::texts::release },
+                       { envelope.attackCurve, words::synthParts::texts::attackCurve },
+                       { envelope.decayCurve, words::synthParts::texts::decayCurve },
+                       { envelope.releaseCurve, words::synthParts::texts::releaseCurve } },
+                     envelope.more);
 }
 
 SynthEditorBase::MadeEnvelope SynthEditorBase::makeEnvelopePart (const EnvelopePart& envelope)
@@ -675,20 +711,32 @@ SynthEditorBase::MadeEnvelope SynthEditorBase::makeEnvelopePart (const EnvelopeP
     view.setCurves (getParameterOf (device, envelope.attackCurve), getParameterOf (device, envelope.decayCurve),
                     getParameterOf (device, envelope.releaseCurve));
 
-    std::vector<ParameterEntry> shown {
-        { envelope.attack, words::synthParts::texts::attack },      { envelope.decay, words::synthParts::texts::decay },
-        { envelope.sustain, words::synthParts::texts::sustain },    { envelope.release, words::synthParts::texts::release },
-        { envelope.attackCurve, words::synthParts::texts::aCurve }, { envelope.decayCurve, words::synthParts::texts::dCurve },
-        { envelope.releaseCurve, words::synthParts::texts::rCurve }
-    };
-    shown.insert (shown.end(), envelope.more.begin(), envelope.more.end());
-
-    auto part = makePicturePart (envelope.title, view, envelope.pictureHeight, envelope.pictureMinimumHeight, shown, 4);
+    auto part =
+        makePicturePart (envelope.title, view, envelope.pictureHeight, envelope.pictureMinimumHeight, getEnvelopeControls (envelope), 4);
 
     if (envelope.partSwitch.has_value())
         part.titleSwitch = &makePartSwitch (*envelope.partSwitch, *part.content);
 
     return { part, view };
+}
+
+std::vector<ParameterEntry> SynthEditorBase::getLfoControls (const LfoPart& lfo)
+{
+    // Its rate, or while it keeps time with the song, its note value in the same cell: Sync picks which.
+    ParameterEntry rate (lfo.rate, words::synthParts::texts::rate);
+
+    if (lfo.sync.has_value() && lfo.division.has_value())
+        rate.swapsWith ({ *lfo.division, words::synthParts::texts::note }, isOnIn (*lfo.sync));
+
+    std::vector<ParameterEntry> shown { { lfo.shape, words::synthParts::texts::shape }, rate };
+
+    if (lfo.sync.has_value())
+        shown.push_back ({ *lfo.sync, words::synthParts::texts::sync });
+
+    if (lfo.depth.has_value())
+        shown.push_back ({ *lfo.depth, words::synthParts::texts::depth });
+
+    return withMore (std::move (shown), lfo.more);
 }
 
 DeviceLayout::Part SynthEditorBase::makeLfoPart (const LfoPart& lfo)
@@ -702,11 +750,27 @@ DeviceLayout::Part SynthEditorBase::makeLfoPart (const LfoPart& lfo)
     { return parameter.has_value() ? getParameterOf (device, *parameter) : ParameterHandle(); };
     view.setControls (handleOf (lfo.depth), handleOf (lfo.rate), handleOf (lfo.sync), handleOf (lfo.division));
 
-    auto part = makePicturePart (lfo.title, view, lfo.pictureHeight, lfo.pictureMinimumHeight, lfo.controls, lfo.columns);
+    auto part = makePicturePart (lfo.title, view, lfo.pictureHeight, lfo.pictureMinimumHeight, getLfoControls (lfo), lfo.columns);
 
     if (lfo.partSwitch.has_value())
         part.titleSwitch = &makePartSwitch (*lfo.partSwitch, *part.content);
 
     return part;
+}
+
+std::vector<ParameterEntry> SynthEditorBase::getVoiceControls (const VoiceParameters& voice)
+{
+    std::vector<ParameterEntry> shown { { voice.mode, words::synthParts::texts::mode }, { voice.glide, words::synthParts::texts::glide } };
+
+    if (voice.glideMode.has_value())
+        shown.push_back (ParameterEntry (*voice.glideMode, words::synthParts::texts::glideMode).showAs (ParameterEntry::Shown::buttons));
+
+    shown.push_back ({ voice.bend, words::synthParts::texts::bend });
+    return withMore (std::move (shown), voice.more);
+}
+
+DeviceLayout::Part SynthEditorBase::makeVoicePart (const VoiceParameters& voice)
+{
+    return makeControlsPart (words::synthParts::texts::voice, getVoiceControls (voice), voice.columns);
 }
 } // namespace phazite::ui

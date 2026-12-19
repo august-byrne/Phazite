@@ -36,10 +36,9 @@
       "duckTurnsTheSound": "Duck: turns the sound down while another track plays, the one its sidechain listens to (a kick, for sidechain pumping), by its threshold, depth, attack, hold and release",
       "transientTurnsEachHits": "Transient: turns each hit's attack and what follows it up or down, whatever the level of the sound",
       "autoText": "Auto",
-      "autoMakeupTurnsThe": "Auto Makeup: turns the sound up after the curve by half what the curve takes off a 0 dB level, so that a curve compresses without getting quieter; Output adds to it",
+      "turnsTheSoundUp": "Turns the sound up after the curve by half what the curve takes off a 0 dB level, so that a curve compresses without getting quieter; Output adds to it",
       "listen": "Listen",
       "compressorHistory": "Compressor history",
-      "history": "History",
       "attack": "Attack",
       "release": "Release",
       "hold": "Hold",
@@ -47,18 +46,12 @@
       "input": "Input",
       "drive": "Drive",
       "output": "Output",
-      "compress": "Compress",
       "lowCut": "Low Cut",
       "highCut": "High Cut",
-      "duck": "Duck",
       "threshold": "Threshold",
       "depth": "Depth",
-      "theTimeTheSound": "the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate on Compress's page may have, comes back over 1 ms here, so that the whole depth doesn't click back)",
-      "curve": "Curve",
-      "transient": "Transient",
-      "detectorAndOutput": "Detector and Output",
+      "theTimeTheSound": "the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate in Compress may have, comes back over 1 ms here, so that the whole depth doesn't click back)",
       "speed": "Speed",
-      "character": "Character",
       "sidechain": "Sidechain"
     },
     "titles": {
@@ -75,33 +68,18 @@
       "dragRightEcho": "Drag to move the right side's first echo, from where it is: sideways for its time, up or down for the feedback.",
       "dragLowCut": "Drag sideways to move the band's low end, the low cut: the echoes keep nothing below it.",
       "dragHighCut": "Drag sideways to move the band's high end, the high cut: the echoes keep nothing above it.",
-      "pingPongLeftAbove": "Ping-pong: left above, right below",
-      "leftAboveRightBelow": "Left above, right below",
-      "time": "Time",
-      "sync": "Sync",
-      "note": "Note",
-      "transition": "Transition",
-      "link": "Link",
-      "noteRight": "Note Right",
-      "timeRight": "Time Right",
-      "feedback": "Feedback",
-      "pingPong": "Ping-Pong",
-      "freeze": "Freeze",
-      "character": "Character",
-      "modRate": "Mod Rate",
-      "modDepth": "Mod Depth",
-      "duck": "Duck",
-      "echoes": "Echoes"
+      "leftAboveRightBelow": "Left above, right below"
     },
     "titles": {
       "echoes": "Echoes"
     },
-    "readouts_note": "The echoes' corner: {{time}} a delay in milliseconds (\"250 ms\"), {{note}} its note value while synced (\"1/8\"), {{left}} and {{right}} each side's, {{echoes}} the times so written, {{feedback}} a percentage (\"40%\").",
+    "tooltips": {
+      "tape": "Tape: every echo bent by a soft saturation",
+      "clean": "Clean: every echo as it came, bent only above full scale"
+    },
+    "readouts_note": "The echoes' corner, while synced: {{left}} and {{right}} each side's time in milliseconds (\"250 ms\").",
     "readouts": {
-      "noteAndTime": "{{note}}  {{time}}",
-      "sides": "L {{left}}  R {{right}}",
-      "times": "{{echoes}}  Feedback {{feedback}}",
-      "timesFrozen": "{{echoes}}  Feedback {{feedback}}  Frozen"
+      "sides": "L {{left}}  R {{right}}"
     }
   },
   "deviceEditorBase": {
@@ -372,12 +350,8 @@
       "howTheFilterShapes": "How the filter shapes the sound, over the spectrum of what it plays. Drag anywhere to move the dot: sideways for the cutoff, up or down for the resonance. The wheel turns the drive."
     },
     "texts": {
-      "sweep": "Sweep",
       "cleanTheFilterIs": "Clean: the filter is linear, and the drive saturates what goes into it, giving back the gain it adds",
-      "drivenTheDrivePushes": "Driven: the drive pushes the sound into the filter's loop, where its resonance saturates: louder and thicker as it is driven, and singing on its own at the top of the Resonance (low-pass, high-pass, band-pass and notch)",
-      "character": "Character",
-      "quality": "Quality",
-      "response": "Response"
+      "drivenTheDrivePushes": "Driven: the drive pushes the sound into the filter's loop, where its resonance saturates: louder and thicker as it is driven, and singing on its own at the top of the Resonance (low-pass, high-pass, band-pass and notch)"
     },
     "readouts_note": "The response's corners: {{type}} is the filter's type (\"Low-pass\"), {{cutoff}} a frequency (\"1.2 kHz\"), {{resonance}} and {{mix}} percentages (\"40%\"), {{level}} the drive in decibels (\"+6.0 dB\"); Driven while the drive saturates the filter's loop.",
     "readouts": {
@@ -430,10 +404,7 @@
       "filterEnvelopePicture": "Filter envelope",
       "lfo": "LFO",
       "lfoWave": "LFO wave",
-      "shape": "Shape",
-      "rate": "Rate",
-      "target": "Target",
-      "depth": "Depth"
+      "target": "Target"
     },
     "tooltips": {
       "playsTheNextAlgorithm": "Plays the next algorithm",
@@ -743,16 +714,7 @@
       "dragLowCut": "Drag up or down for the low cut: the tail keeps nothing below it.",
       "dragHighCut": "Drag up or down for the high cut: the tail keeps nothing above it.",
       "dropASoundHere": "Drop a sound here",
-      "space": "Space",
-      "shape": "Shape",
-      "tone": "Tone",
-      "lowCut": "Low Cut",
-      "highCut": "High Cut",
-      "damping": "Damping",
-      "diffusion": "Diffusion",
-      "width": "Width",
-      "slope": "Slope",
-      "decay": "Decay"
+      "slope": "Slope"
     },
     "titles": {
       "reverbDecay": "Reverb decay",
@@ -762,13 +724,16 @@
       "chooseSound": "Choose Sound..."
     },
     "tooltips": {
-      "choosesASoundFile": "Chooses a sound file for the Impulse space to play through: a recording of a room, or any sound"
+      "choosesASoundFile": "Chooses a sound file for the Impulse space to play through: a recording of a room, or any sound",
+      "room": "Room: small and medium spaces, as large as its Size",
+      "plate": "Plate: the studios' sheet of steel, dense and bright, blooming at once",
+      "hall": "Hall: long tails that stay smooth at the longest Decay",
+      "impulse": "Impulse: the sound played through a recording of a space, or through a shape of its own, Reverse or Gate"
     },
-    "readouts_note": "The response's corners: {{length}} is a length in seconds (\"2.4 s\"), {{predelay}} the pre-delay in milliseconds (\"20 ms\"), {{amount}} a percentage (\"60%\"); the mode's corner joins its words with two spaces.",
+    "readouts_note": "The strip over the map: {{length}} is a length in seconds (\"2.4 s\"), {{amount}} a percentage (\"60%\"); it joins its words with two spaces.",
     "readouts": {
       "soundEnd": "The sound is {{length}} long at this Size: a Decay past that plays it whole.",
-      "wholeSound": "{{length}}, the whole sound  Pre-delay {{predelay}}",
-      "decay": "{{length}}  Pre-delay {{predelay}}",
+      "wholeSound": "Sound {{length}}, played whole",
       "diffusion": "Diffusion {{amount}}",
       "size": "Size {{amount}}"
     },
@@ -821,10 +786,7 @@
       "filterEnvelopePicture": "Filter envelope",
       "lfo": "LFO",
       "lfoWave": "LFO wave",
-      "shape": "Shape",
-      "rate": "Rate",
-      "target": "Target",
-      "depth": "Depth"
+      "target": "Target"
     },
     "titles": {
       "sound": "Sound",
@@ -1060,7 +1022,8 @@
   "synthEditor": {
     "tooltips": {
       "dragRightOrUp": "Drag right or up to move through the table, left or down to go back; drop a sound on it to make that the table",
-      "choosesTheTableThis": "Chooses the table this oscillator plays: one that comes with Phazite, or a sound file of yours"
+      "choosesTheTableThis": "Chooses the table this oscillator plays: one that comes with Phazite, or a sound file of yours",
+      "notUsed": "No slot of the matrix uses it: it changes nothing until one does"
     },
     "titles": {
       "modulationMatrix": "Modulation matrix"
@@ -1085,22 +1048,24 @@
       "drift": "Drift",
       "drive": "Drive",
       "driven": "Driven",
-      "filter": "Filter",
-      "rate": "Rate",
-      "sync": "Sync",
-      "division": "Division",
       "retrigger": "Retrigger",
       "fadeIn": "Fade In",
       "matrix": "Matrix",
-      "voice": "Voice",
-      "mode": "Mode",
-      "glide": "Glide",
-      "glideMode": "Glide Mode",
       "phase": "Phase",
-      "bend": "Bend",
       "velocity": "Velocity",
       "quality": "Quality",
-      "modulation": "Modulation"
+      "oneOctaveDown_note": "The sub oscillator's octave as its button shows it: one octave under the note.",
+      "oneOctaveDown": "-1",
+      "twoOctavesDown_note": "Two octaves under the note.",
+      "twoOctavesDown": "-2",
+      "notUsed_note": "After the name of an envelope or an LFO of the synth, faint, while no slot of the modulation matrix uses it.",
+      "notUsed": "not used"
+    },
+    "views_note": "The synth's views, as their tabs name them: what makes its sound, what moves it, and the matrix and how it plays.",
+    "views": {
+      "sound": "Sound",
+      "envelopesAndLfos": "Envelopes & LFOs",
+      "matrixAndVoice": "Matrix & Voice"
     },
     "menu": {
       "loadWavetableFile": "Load Wavetable File..."
@@ -1109,7 +1074,6 @@
     "oscillators": {
       "name": "Osc {{number}}",
       "wavetable": "{{oscillator}} Wavetable",
-      "table": "{{oscillator}} table",
       "wavetableChoice": "{{oscillator}} Wavetable Choice",
       "chooseFile": "Choose a wavetable for {{oscillator}}"
     },
@@ -1147,9 +1111,20 @@
       "decay": "Decay",
       "sustain": "Sustain",
       "release": "Release",
-      "aCurve": "A Curve",
-      "dCurve": "D Curve",
-      "rCurve": "R Curve"
+      "attackCurve": "Attack Curve",
+      "decayCurve": "Decay Curve",
+      "releaseCurve": "Release Curve",
+      "shape": "Shape",
+      "rate": "Rate",
+      "note_note": "Where an LFO keeps time with the song, its note value, in the cell its rate has otherwise.",
+      "note": "Note",
+      "sync": "Sync",
+      "depth": "Depth",
+      "voice": "Voice",
+      "mode": "Mode",
+      "glide": "Glide",
+      "glideMode": "Glide Mode",
+      "bend": "Bend"
     },
     "lfoPicture_note": "What a screen reader hears of an LFO's picture: with a depth of its own to drag, or its rate alone.",
     "lfoPicture": {

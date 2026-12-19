@@ -135,14 +135,6 @@ public:
 
         parameters = getAllParameters (device, Reverb::info);
         values = getDefaultValues (Reverb::info);
-
-        setButtonIntent (choose, ButtonIntent::open);
-        choose.setButtonText (words::reverbEditor::buttons::chooseSound);
-        choose.setTitle (words::reverbEditor::titles::chooseSound);
-        choose.setTooltip (words::reverbEditor::tooltips::choosesASoundFile);
-        choose.onClick = [this] { chooseFile(); };
-        addChildComponent (choose);
-
         readValues();
 
         drag.onCancelled = [this]
@@ -181,7 +173,6 @@ public:
         if (const auto impulse = isImpulse() ? 1 : 0; impulse != describedAs)
         {
             describedAs = impulse;
-            choose.setVisible (impulse != 0);
             setDescription (impulse != 0 ? aboutImpulse : about);
             drag.describeElsewhere (impulse != 0 ? aboutImpulse : about);
         }
@@ -200,7 +191,6 @@ public:
     devices::impulse::Source getSource() const { return Reverb::getSource (values); }
     bool isWaitingForSound() const { return isImpulse() && getSource() == devices::impulse::Source::sound && sound == nullptr; }
     bool isDropping() const noexcept { return dropping; }
-    juce::Button& getChooseButton() noexcept { return choose; }
 
     // The Impulse space's sound, read only while its Sound source shows: the one the reverb plays, asked for again only when
     // the reverb is given another (its sound's number, read without a lock); or else the one the song names (nothing plays
@@ -361,9 +351,19 @@ public:
 
     double getShownSeconds() const { return (getPredelaySeconds() + getDecays().slowest) * 1.15; }
 
+    // The map, under the line of its readouts, which no edge of it crosses, and over its time scale.
     juce::Rectangle<float> getMapArea() const
     {
-        return getLocalBounds().toFloat().reduced (1.0f).withTrimmedBottom ((float) TextSize::small + 2.0f);
+        return getLocalBounds()
+            .toFloat()
+            .reduced (1.0f)
+            .withTrimmedTop (getReadoutArea().getHeight())
+            .withTrimmedBottom ((float) TextSize::small + 2.0f);
+    }
+
+    juce::Rectangle<float> getReadoutArea() const
+    {
+        return getLocalBounds().toFloat().removeFromTop ((float) TextSize::small + 2.0f * (float) Space::xs);
     }
 
     float xFor (double seconds) const
@@ -519,7 +519,7 @@ public:
                         juce::Rectangle<float> (xFor (t) - 20.0f, area.getBottom(), 40.0f, TextSize::small + 2.0f),
                         juce::Justification::centred, false);
 
-        graph::paintReadouts (g, p, area, getModeText(), getReadout());
+        graph::paintReadouts (g, p, getReadoutArea(), getModeText(), getReadout());
 
         // A sound dragged over it, from the browser or Explorer.
         if (dropping)
@@ -579,55 +579,45 @@ public:
         g.strokePath (fade, juce::PathStrokeType (1.0f));
     }
 
-    // The decay and the pre-delay; in the Impulse space, where a sound ends before the Decay, the sound's length instead.
+    // What no knob says: in the Impulse space, where a sound ends before the Decay, the sound's length, played whole; empty
+    // otherwise, as the Decay and the Pre-Delay knobs say theirs.
     juce::String getReadout() const
     {
-        const juce::String predelay (units::milliseconds (juce::roundToInt (values[Reverb::predelay])));
         const auto end = getSoundEnd();
 
         if (end.has_value() && *end < std::min ((double) values[Reverb::decay], devices::impulse::longestSeconds))
-            return words::reverbEditor::readouts::wholeSound (units::seconds (juce::String (*end, 1)), predelay);
+            return words::reverbEditor::readouts::wholeSound (units::seconds (juce::String (*end, 1)));
 
-        return words::reverbEditor::readouts::decay (units::seconds (juce::String (values[Reverb::decay], 1)), predelay);
+        return {};
     }
 
-    // The mode, and what a plate holds back: its diffusion where the decay is shorter than its filters would ring, and its
-    // size where the decay is shorter than a plate so large fades in (Reverb::getPlateSetting()).
+    // What the mode's own space says, its name being its tab's: in the Impulse space, the sound file it plays (its shape is
+    // its Source's buttons'); for a plate, what it holds back: its diffusion where the decay is shorter than its filters would
+    // ring, and its size where the decay is shorter than a plate so large fades in (Reverb::getPlateSetting()). Its parts
+    // joined by two spaces; empty for a room or a hall.
     juce::String getModeText() const
     {
-        const auto& modes = Reverb::info.parameters[Reverb::mode].choices;
+        juce::StringArray parts;
         const auto kind = Reverb::getMode (values);
-        const auto isPlate = kind == Reverb::plate;
-        const auto name = modes[(size_t) kind];
-        auto text = phazite::toString (name);
 
-        // The Impulse space's: the sound file it plays, or the shape.
-        if (kind == Reverb::impulse)
-        {
-            const auto& sources = Reverb::info.parameters[Reverb::source].choices;
-            const auto shape = sources[(size_t) getSource()];
+        if (kind == Reverb::impulse && getSource() == devices::impulse::Source::sound)
+            parts.add (soundName);
 
-            if (getSource() != devices::impulse::Source::sound)
-                text << "  " << phazite::toString (shape);
-            else if (soundName.isNotEmpty())
-                text << "  " << soundName;
-        }
-
-        if (isPlate)
+        if (kind == Reverb::plate)
         {
             const auto setting = Reverb::getPlateSetting (values);
             const auto size = Reverb::getPlateSize (setting.scale);
 
             if (setting.diffusion < (double) values[Reverb::diffusion] - 0.005)
-                text << "  "
-                     << juce::String (
-                            words::reverbEditor::readouts::diffusion (units::percent (juce::roundToInt (setting.diffusion * 100.0))));
+                parts.add (juce::String (
+                    words::reverbEditor::readouts::diffusion (units::percent (juce::roundToInt (setting.diffusion * 100.0)))));
 
             if (size < (double) values[Reverb::size] - 0.005)
-                text << "  " << juce::String (words::reverbEditor::readouts::size (units::percent (juce::roundToInt (size * 100.0))));
+                parts.add (juce::String (words::reverbEditor::readouts::size (units::percent (juce::roundToInt (size * 100.0)))));
         }
 
-        return text;
+        parts.removeEmptyStrings();
+        return parts.joinIntoString ("  ");
     }
 
     // The handles a press takes, by their parameters: within reach of the decay's end, the damping's corner (the graphs' grab
@@ -710,14 +700,6 @@ public:
 
     void mouseUp (const juce::MouseEvent&) override { drag.end(); }
 
-    void resized() override
-    {
-        const auto area = getMapArea().toNearestInt().reduced (Space::xs);
-        const auto height = controlHeight - Space::xs;
-        const auto width = choose.getBestWidthForHeight (height);
-        choose.setBounds (area.getRight() - width, area.getBottom() - height, width, height);
-    }
-
     // A sound file put on it: the reverb plays it in its Impulse space (DeviceHandle::setImpulseFile()).
     bool dropFile (const juce::File& file)
     {
@@ -725,19 +707,6 @@ public:
         readValues();
         repaint();
         return put;
-    }
-
-    void chooseFile()
-    {
-        // not user text: the chooser's pattern of file names, which no one reads as words
-        const juce::String pattern ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
-        chooser = std::make_unique<juce::FileChooser> (words::reverbEditor::chooseSound, juce::File(), pattern);
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                              [safe = juce::Component::SafePointer<Graph> (this)] (const juce::FileChooser& chosen)
-                              {
-                                  if (safe != nullptr && chosen.getResult() != juce::File())
-                                      safe->dropFile (getRealPath (chosen.getResult()));
-                              });
     }
 
     // From the browser: a sound file; nothing else lights it up (DeviceHandle::canTakeImpulseFile(), by the file's name).
@@ -791,8 +760,6 @@ private:
     bool nameRead = false;
     bool handlesForImpulse = false, dropping = false;
     int describedAs = -1; // whether it was last described for the Impulse space (1) or not (0)
-    juce::TextButton choose;
-    std::unique_ptr<juce::FileChooser> chooser;
 
     void setDropping (bool now)
     {
@@ -847,56 +814,222 @@ public:
 };
 
 //==============================================================================
+// The Impulse space's row under its map: its Source as buttons, and the button that chooses a sound file for it to play.
+class ReverbEditor::SoundRow : public juce::Component
+{
+public:
+    SoundRow (Graph& g, ParameterControls& sourceControls)
+        : graph (g),
+          source (sourceControls)
+    {
+        addAndMakeVisible (source);
+        setButtonIntent (choose, ButtonIntent::open);
+        choose.setButtonText (words::reverbEditor::buttons::chooseSound);
+        choose.setTitle (words::reverbEditor::titles::chooseSound);
+        choose.setTooltip (words::reverbEditor::tooltips::choosesASoundFile);
+        choose.onClick = [this] { chooseFile(); };
+        addAndMakeVisible (choose);
+    }
+
+    juce::Button& getChooseButton() noexcept { return choose; }
+
+    // The Source's buttons and their name's line, the button beside them as tall as the Source's buttons; or, narrower than
+    // both side by side, the button under them.
+    int getPreferredWidth() { return source.getPreferredWidth() + Space::m + getChooseWidth(); }
+    int getNarrowestWidth() { return std::max (source.getPreferredWidth(), getChooseWidth()); }
+    int getHeightAt (int width) { return width >= getPreferredWidth() ? source.getPreferredHeight() : getStackedHeight(); }
+    int getStackedHeight() const { return source.getPreferredHeight() + Space::xs + controlHeight; }
+
+    void resized() override
+    {
+        auto area = getLocalBounds();
+
+        if (area.getWidth() >= getPreferredWidth())
+        {
+            source.setBounds (area.removeFromLeft (source.getPreferredWidth()));
+            area.removeFromLeft (Space::m);
+        }
+        else
+        {
+            source.setBounds (
+                area.removeFromTop (source.getPreferredHeight()).withWidth (std::min (area.getWidth(), source.getPreferredWidth())));
+            area.removeFromTop (Space::xs);
+        }
+
+        choose.setBounds (area.withWidth (std::min (area.getWidth(), getChooseWidth())).withHeight (controlHeight));
+    }
+
+private:
+    Graph& graph;
+    ParameterControls& source; // the editor's
+    juce::TextButton choose;
+    std::unique_ptr<juce::FileChooser> chooser;
+
+    int getChooseWidth() { return choose.getBestWidthForHeight (controlHeight); }
+
+    void chooseFile()
+    {
+        // not user text: the chooser's pattern of file names, which no one reads as words
+        const juce::String pattern ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+        chooser = std::make_unique<juce::FileChooser> (words::reverbEditor::chooseSound, juce::File(), pattern);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [safe = juce::Component::SafePointer<SoundRow> (this)] (const juce::FileChooser& chosen)
+                              {
+                                  if (safe != nullptr && chosen.getResult() != juce::File())
+                                      safe->graph.dropFile (getRealPath (chosen.getResult()));
+                              });
+    }
+};
+
+//==============================================================================
+namespace
+{
+    // The row of what sets the space, over the map's other controls: the Decay and the Size, large, and at its right end the
+    // Width, what the reverb puts out, compact, their names' lines level. Narrower than that (a third of the dock), the Width
+    // goes under them, at the right, and the Decay and the Size wrap where they don't fit side by side.
+    class HeroRow : public juce::Component
+    {
+    public:
+        HeroRow (ParameterControls& spaceControls, ParameterControls& outputControls)
+            : space (spaceControls),
+              output (outputControls)
+        {
+            space.wrapWhereNarrow();
+            addAndMakeVisible (space);
+            addAndMakeVisible (output);
+        }
+
+        int getPreferredWidth() const { return space.getPreferredWidth() + Space::m + output.getPreferredWidth(); }
+        int getPreferredHeight() const { return std::max (space.getPreferredHeight(), output.getPreferredHeight()); }
+
+        // Its heights at a width: in one row where that fits it, else the Width under the Decay and the Size.
+        DeviceLayout::Part::Heights getHeightsAt (int width) const
+        {
+            if (width >= getPreferredWidth())
+                return { .height = getPreferredHeight(), .minimum = getPreferredHeight(), .whole = getPreferredHeight() };
+
+            const auto under = Space::xs + output.getPreferredHeight();
+            const auto whole = space.getPreferredHeightForWidth (width) + under;
+            return { .height = whole, .minimum = space.getHeightForWidth (width) + under, .whole = whole };
+        }
+
+        void resized() override
+        {
+            auto area = getLocalBounds();
+
+            if (area.getWidth() < getPreferredWidth())
+            {
+                auto under = area.removeFromBottom (output.getPreferredHeight());
+                output.setBounds (under.removeFromRight (std::min (under.getWidth(), output.getPreferredWidth())));
+                space.setBounds (area.withTrimmedBottom (Space::xs));
+                return;
+            }
+
+            space.setBounds (area.removeFromLeft (space.getPreferredWidth()).withHeight (space.getPreferredHeight()));
+            const auto right = area.removeFromRight (std::min (area.getWidth(), output.getPreferredWidth()));
+            output.setBounds (right.withTrimmedTop (std::max (0, space.getPreferredHeight() - output.getPreferredHeight()))
+                                  .withHeight (output.getPreferredHeight()));
+        }
+
+    private:
+        ParameterControls& space;  // the editor's
+        ParameterControls& output; // the editor's
+    };
+} // namespace
+
 ReverbEditor::ReverbEditor (const DeviceHandle& handle)
     : DeviceEditorBase (handle)
 {
+    using Size = ParameterControls::Size;
+    using Shown = ParameterEntry::Shown;
     auto& shown = keep (std::make_unique<Graph> (device));
     graph = &shown;
 
-    const auto space =
-        makeControlsPart (words::reverbEditor::texts::space, { Reverb::decay, Reverb::size }, 2, ParameterControls::Size::large);
-    const auto shape = makeControlsPart (words::reverbEditor::texts::shape, { Reverb::mode, Reverb::source, Reverb::predelay }, 3);
-    const auto tone = makeControlsPart (words::reverbEditor::texts::tone,
-                                        { { Reverb::lowCut, words::reverbEditor::texts::lowCut },
-                                          { Reverb::highCut, words::reverbEditor::texts::highCut },
-                                          { Reverb::damping, words::reverbEditor::texts::damping },
-                                          { Reverb::diffusion, words::reverbEditor::texts::diffusion },
-                                          { Reverb::width, words::reverbEditor::texts::width },
-                                          { Reverb::highCutSlope, words::reverbEditor::texts::slope } },
-                                        3);
-    const DeviceLayout::Part decayPart { .title = words::reverbEditor::texts::decay,
-                                         .content = &shown,
-                                         .width = 300,
-                                         .height = 196,
-                                         .minimumHeight = 110,
-                                         .grows = true,
-                                         .minimumWidth = GraphTint::minimumWidth };
-    setParts ({ { decayPart }, { space, shape }, { tone } });
+    // What a mode doesn't use shows faint and still: the Diffusion and the Damping in the Impulse space, whose response holds
+    // its own, and there its Size for a shape, which reads no sound.
+    const auto notImpulse = [] (const std::vector<float>& values) { return Reverb::getMode (values) != Reverb::impulse; };
+    const auto readsSize = [] (const std::vector<float>& values)
+    { return Reverb::getMode (values) != Reverb::impulse || Reverb::getSource (values) == devices::impulse::Source::sound; };
 
-    // What the mode doesn't use, faint: the Diffusion and the Damping in the Impulse space, whose response holds its own; its
-    // Size for a shape, which only reads a sound; and the Source outside it.
-    shown.onValuesRead = [this] (const std::vector<float>& values) { fadeUnused (values); };
-    fadeUnused (graph->getValues());
+    // Beside the map, every value its handles move: the Decay and the Size, large, with the Width, what it puts out, at their
+    // row's right end, in every mode; then the Pre-Delay, the Damping and the Diffusion, and the cuts, the High Cut's slope
+    // beside it. Untitled, as each control names itself.
+    auto& spaceControls =
+        makeControls ({ ParameterEntry (Reverb::decay), ParameterEntry (Reverb::size).doingSomethingWhile (readsSize) }, 2, Size::large);
+    auto& widthControls = makeControls ({ Reverb::width }, 1);
+    auto& hero = keep (std::make_unique<HeroRow> (spaceControls, widthControls));
+    hero.setTitle (phazite::toString (Reverb::info.parameters[Reverb::decay].name)); // named, under a tab or on a page, by its first
+    const DeviceLayout::Part space { .title = {},
+                                     .content = &hero,
+                                     .width = hero.getPreferredWidth(),
+                                     .height = hero.getPreferredHeight(),
+                                     .minimumHeight = hero.getPreferredHeight(),
+                                     .grows = false,
+                                     .minimumWidth = 0,
+                                     .titleSwitch = nullptr,
+                                     .heightsAt = [kept = &hero] (int rowWidth) { return kept->getHeightsAt (rowWidth); },
+                                     .takesWidth = false };
+    const auto tone =
+        makeControlsPart ({},
+                          { ParameterEntry (Reverb::predelay), ParameterEntry (Reverb::damping).doingSomethingWhile (notImpulse),
+                            ParameterEntry (Reverb::diffusion).doingSomethingWhile (notImpulse), ParameterEntry (Reverb::lowCut),
+                            ParameterEntry (Reverb::highCut),
+                            ParameterEntry (Reverb::highCutSlope, words::reverbEditor::texts::slope).showAs (Shown::buttons) },
+                          3);
+
+    // The map first, taking the width, untitled, as its readouts name what it shows; in the Impulse space, its Source and the
+    // button that chooses a sound under it.
+    const DeviceLayout::Part mapPart { .title = {},
+                                       .content = &shown,
+                                       .width = 300,
+                                       .height = space.height + Space::s + tone.height,
+                                       .minimumHeight = 110,
+                                       .grows = true,
+                                       .minimumWidth = GraphTint::minimumWidth,
+                                       .titleSwitch = nullptr,
+                                       .heightsAt = nullptr,
+                                       .takesWidth = true };
+    auto& sourceControls = makeControls ({ ParameterEntry (Reverb::source).showAs (Shown::buttons) }, 1);
+    auto& row = keep (std::make_unique<SoundRow> (shown, sourceControls));
+    soundRow = &row;
+    const DeviceLayout::Part rowPart { .title = {},
+                                       .content = &row,
+                                       .width = row.getPreferredWidth(),
+                                       .height = row.getHeightAt (row.getPreferredWidth()),
+                                       .minimumHeight = row.getHeightAt (row.getPreferredWidth()),
+                                       .grows = false,
+                                       .minimumWidth = row.getNarrowestWidth(),
+                                       .titleSwitch = nullptr,
+                                       .heightsAt =
+                                           [kept = &row] (int rowWidth)
+                                       {
+                                           const auto height = kept->getHeightAt (rowWidth);
+                                           return DeviceLayout::Part::Heights { .height = height, .minimum = height, .whole = 0 };
+                                       },
+                                       .takesWidth = false };
+
+    // Its modes along its top, each its map and those controls; the Impulse space with its row.
+    std::vector<ModeParts> modes;
+
+    for (int mode = 0; mode <= Reverb::impulse; ++mode)
+    {
+        const auto mapColumn = mode == Reverb::impulse ? DeviceLayout::Column { mapPart, rowPart } : DeviceLayout::Column { mapPart };
+        modes.push_back (ModeParts { .main = { mapColumn, { space, tone } }, .more = {} });
+    }
+
+    setModes (Reverb::mode, std::move (modes),
+              { words::reverbEditor::tooltips::room, words::reverbEditor::tooltips::plate, words::reverbEditor::tooltips::hall,
+                words::reverbEditor::tooltips::impulse });
+
+    // Its grids show their values, and what is faint, at their own ticks; the map tells the Decay knob the sound's length.
+    shown.onValuesRead = [this] (const std::vector<float>&) { showSoundEnd(); };
+    showSoundEnd();
 }
 
-void ReverbEditor::fadeUnused (const std::vector<float>& values)
+void ReverbEditor::showSoundEnd()
 {
-    const auto impulse = Reverb::getMode (values) == Reverb::impulse;
-    const auto fromSound = Reverb::getSource (values) == devices::impulse::Source::sound;
-    const auto faintUnless = [this] (devices::DeviceParameter parameter, bool used)
-    {
-        if (auto* control = findControl (parameter))
-            control->setAlpha (used ? 1.0f : SwitchTint::partOff);
-    };
-
-    faintUnless (Reverb::diffusion, ! impulse);
-    faintUnless (Reverb::damping, ! impulse);
-    faintUnless (Reverb::size, ! impulse || fromSound);
-    faintUnless (Reverb::source, impulse);
-
     // The Decay knob says how long a sound is: its value stays the Decay's seconds, which a longer one past the sound's end
-    // doesn't lengthen.
-    // Told again only when the sound's length changes, not at each tick.
+    // doesn't lengthen. Told again only when the sound's length changes, not at each tick.
     const auto end = graph != nullptr ? graph->getSoundEnd().value_or (-1.0) : -1.0;
     auto* knob = dynamic_cast<juce::SettableTooltipClient*> (findControl (Reverb::decay));
 
@@ -934,7 +1067,7 @@ bool ReverbEditor::isFaint (devices::DeviceParameter parameter) const
 
 juce::Button& ReverbEditor::getChooseButton() const
 {
-    return graph->getChooseButton();
+    return soundRow->getChooseButton();
 }
 
 bool ReverbEditor::isWaitingForSound() const

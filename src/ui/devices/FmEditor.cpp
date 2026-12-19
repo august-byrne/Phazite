@@ -1593,13 +1593,10 @@ FmEditor::FmEditor (const DeviceHandle& handle)
                                     .pictureTitle = words::fmEditor::texts::lfoWave,
                                     .shape = FmSynth::lfoShape,
                                     .rate = FmSynth::lfoRate,
-                                    .controls = { { FmSynth::lfoShape, words::fmEditor::texts::shape },
-                                                  { FmSynth::lfoRate, words::fmEditor::texts::rate },
-                                                  { FmSynth::lfoTarget, words::fmEditor::texts::target },
-                                                  { FmSynth::lfoDepth, words::fmEditor::texts::depth } },
-                                    .columns = 2,
                                     .phase = [shown] { return shown() != nullptr ? shown()->lfoPhase.get() : -1.0f; },
                                     .depth = FmSynth::lfoDepth,
+                                    .more = { { FmSynth::lfoTarget, words::fmEditor::texts::target } },
+                                    .columns = 2,
                                     .partSwitch = FmSynth::lfoOn });
 
     // The operators alone on the first page of the default dock, as wide as the dock; then how it plays, the filter, its

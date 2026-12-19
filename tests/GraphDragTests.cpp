@@ -532,6 +532,8 @@ TEST_CASE ("Escape in the middle of a drag in a device's graph puts back what wa
         const auto synth = song.setInstrument (song.firstTrack, phazite::devices::Synth::typeID);
         {
             EditorScreen screen (song, synth);
+            auto& synthEditor = dynamic_cast<phazite::ui::SynthEditor&> (*screen.editor);
+            synthEditor.showView (phazite::ui::SynthEditor::envelopesView);
             auto* envelope = dynamic_cast<phazite::ui::EnvelopeView*> (&screen.find ("Envelope 1"));
             REQUIRE (envelope != nullptr);
             const auto corner = envelope->getPointPosition (Point::decay).roundToInt();
@@ -540,6 +542,7 @@ TEST_CASE ("Escape in the middle of a drag in a device's graph puts back what wa
             const auto bend = envelope->getBendPosition (Point::attack)->roundToInt();
             dragThenEscape (song, *screen.window, *envelope, bend, bend - juce::Point<int> (0, 10));
 
+            synthEditor.showView (phazite::ui::SynthEditor::soundView);
             const auto filters = phazite::test::findAll<phazite::ui::FilterView> (*screen.editor);
             REQUIRE (! filters.isEmpty());
             REQUIRE (filters[0]->isShowing());
@@ -2007,6 +2010,7 @@ TEST_CASE ("The envelopes and the LFOs keep every graph's grammar (S6.9)")
         const auto synth = song.setInstrument (song.firstTrack, Synth::typeID);
         phazite::ui::SynthEditor editor (phazite::getDeviceHandle (song.context, synth));
         TestWindow window (editor, editor.getWidth(), editor.getHeight());
+        editor.showView (phazite::ui::SynthEditor::envelopesView);
         auto& envelope = editor.getEnvelope (0);
         const auto& info = Synth::info.parameters[(size_t) Synth::getEnvelopeParameter (0, Synth::envAttack)];
         const auto id = juce::String (info.id.data(), info.id.size());
@@ -2073,6 +2077,7 @@ TEST_CASE ("A graph's drag outlives its device taken away by Undo while the mous
         const auto synth = song.setInstrument (song.firstTrack, phazite::devices::Synth::typeID);
         phazite::ui::SynthEditor editor (phazite::getDeviceHandle (song.context, synth));
         TestWindow window (editor, editor.getWidth(), editor.getHeight());
+        editor.showView (phazite::ui::SynthEditor::envelopesView);
         auto& envelope = editor.getEnvelope (0);
         checkSongChangesUnder (song, envelope, envelope.getPointPosition (phazite::ui::EnvelopeView::Point::decay).roundToInt());
     }

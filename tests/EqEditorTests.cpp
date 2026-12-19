@@ -441,11 +441,60 @@ TEST_CASE ("The EQ's editor has the selected band's Placement, and its Dynamic s
     CHECK (valueOf (s, eq, "band3Dynamic") == doctest::Approx (0.0f));
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Band 3 Not Dynamic"));
 
-    // A cut has no gain to move: the switch still, the placement not.
+    // A cut has no gain to move: the switch faint and still, the placement not.
     editor.selectBand (0);
     editor.refresh();
-    CHECK_FALSE (dynamicSwitch.isEnabled());
+    CHECK (editor.isDynamicSwitchStill());
+    CHECK (dynamicSwitch.getAlpha() < 1.0f);
     CHECK (placement->isEnabled());
+    CHECK (juce::exactlyEqual (placement->getAlpha(), 1.0f));
+}
+
+TEST_CASE ("A cut band's Dynamic switch is faint and still: a click or a key changes nothing, and a right-click still shows its "
+           "menu")
+{
+    const phazite::test::ScopedDisplay display;
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto eq = addEq (song);
+    phazite::ui::EqEditor editor ((phazite::makeDeviceHandle (s, eq)));
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto& dynamic = editor.getDynamicSwitch();
+
+    // The first band, a low cut.
+    editor.selectBand (0);
+    editor.refresh();
+    REQUIRE (editor.isDynamicSwitchStill());
+    CHECK (dynamic.isShowing());
+    CHECK (dynamic.getAlpha() < 1.0f);
+    CHECK_FALSE (dynamic.getWantsKeyboardFocus());
+    CHECK (dynamic.isEnabled()); // still, not disabled: a disabled switch would take no right-click, and show no menu
+    s.getHistory().clear();
+
+    // A click: nothing changes.
+    const auto centre = editor.getLocalArea (&dynamic, dynamic.getLocalBounds()).getCentre();
+    phazite::test::Mouse mouse (editor);
+    mouse.click (centre);
+    phazite::test::dispatchPendingMessages();
+    CHECK (valueOf (s, eq, "band1Dynamic") == doctest::Approx (0.0f));
+    CHECK_FALSE (s.getHistory().canUndo());
+
+    // A right-click: its band's Dynamic's menu opens, as over any control that does nothing as the band is set.
+    mouse.pause();
+    mouse.click (centre, juce::ModifierKeys::rightButtonModifier);
+    CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+    juce::PopupMenu::dismissAllActiveMenus();
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (s.getHistory().canUndo());
+
+    // A bell again: as strong as the rest, and a click makes it dynamic.
+    editor.selectBand (2);
+    editor.refresh();
+    CHECK_FALSE (editor.isDynamicSwitchStill());
+    CHECK (juce::exactlyEqual (dynamic.getAlpha(), 1.0f));
+    mouse.pause();
+    mouse.click (editor.getLocalArea (&dynamic, dynamic.getLocalBounds()).getCentre());
+    CHECK (std::abs (valueOf (s, eq, "band3Dynamic")) > 0.0f);
 }
 
 TEST_CASE ("The EQ's band row shows a cut's Slope in its Gain's cell, a stepped knob, and a notch's Gain faint and still")
@@ -530,6 +579,7 @@ TEST_CASE ("The EQ's band row shows a cut's Slope in its Gain's cell, a stepped 
 
 TEST_CASE ("The EQ's Dynamic switch is titled with its band's Dynamic, and a right-click shows its menu, changing nothing")
 {
+    const phazite::test::ScopedDisplay display; // JUCE places a menu on its display
     phazite::test::TestSong song;
     auto& s = *phazite::findSong (song.context);
     const auto eq = addEq (song);

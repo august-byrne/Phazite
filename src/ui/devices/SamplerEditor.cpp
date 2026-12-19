@@ -1036,13 +1036,10 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                     .pictureTitle = words::samplerEditor::texts::lfoWave,
                                     .shape = Sampler::lfoShape,
                                     .rate = Sampler::lfoRate,
-                                    .controls = { { Sampler::lfoShape, words::samplerEditor::texts::shape },
-                                                  { Sampler::lfoRate, words::samplerEditor::texts::rate },
-                                                  { Sampler::lfoTarget, words::samplerEditor::texts::target },
-                                                  { Sampler::lfoDepth, words::samplerEditor::texts::depth } },
-                                    .columns = 2,
                                     .phase = [shown] { return shown() != nullptr ? shown()->lfoPhase.get() : -1.0f; },
                                     .depth = Sampler::lfoDepth,
+                                    .more = { { Sampler::lfoTarget, words::samplerEditor::texts::target } },
+                                    .columns = 2,
                                     .partSwitch = Sampler::lfoOn });
 
     // The sound alone on the first page of the default dock, as wide as the dock; then how it plays and the amp; then the filter

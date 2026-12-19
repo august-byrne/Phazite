@@ -98,9 +98,11 @@ public:
 
     // The selected band's Dynamic switch, titled with its Dynamic's name, lit while its Dynamic isn't 0: a click makes it
     // dynamic (makeDynamic()) or puts its Dynamic back to 0, as one undo step, and a right-click shows its Dynamic's menu
-    // (Automate, Modulate), changing nothing; still for a shape without a gain. And how its row lies now: in one row, and
+    // (Automate, Modulate), changing nothing; faint and still for a shape without a gain, as a grid's control that does nothing
+    // is (ParameterEntry::doingSomethingWhile()), its menu still opening; and whether it is still now. And how its row lies now: in one row, and
     // whether the Dynamic's knobs show, in a row of their own.
     juce::Button& getDynamicSwitch() const;
+    bool isDynamicSwitchStill() const;
     bool isBandRowOne() const;
     bool showsDynamicKnobs() const;
     bool hasDynamicRowOfItsOwn() const;
@@ -110,6 +112,7 @@ private:
     class BandTab;
     class Panel;
     class Corner;
+    class DynamicSwitch;
 
     std::vector<ParameterHandle> parameters; // every parameter, in the EQ's order, for the curve
     std::vector<float> values;
@@ -121,7 +124,7 @@ private:
     ParameterControls* choices = nullptr;  // the band's switch, shape, slope and placement
     ParameterControls* knobs = nullptr;    // its frequency, gain and Q
     ParameterControls* dynamics = nullptr; // its Dynamic's amount and threshold
-    std::unique_ptr<juce::TextButton> dynamicSwitch;
+    std::unique_ptr<DynamicSwitch> dynamicSwitch;
     ParameterHandle dynamicParameter;                 // the selected band's Dynamic, whose menu the switch shows
     std::unique_ptr<ParameterMenuClicks> dynamicMenu; // over the switch
     Panel* panel = nullptr;

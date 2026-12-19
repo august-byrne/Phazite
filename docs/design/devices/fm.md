@@ -188,7 +188,10 @@ parts shows them in pages (see [Devices](../devices.md) for the frame every edit
   sustain and bends), Tone (wave, feedback and Start Phase, the Start Phase faint while the phases run free), Pitch
   (Fixed and Detune) and Scaling (Velocity and Key Scale).
 - Then **Pitch Envelope** over **Voice**, the **Filter** with its response drawn and its **Filter Envelope** beside it
-  (faint while the filter is off), and the **LFO** with its wave drawn.
+  (faint while the filter is off), and the **LFO** with its wave drawn. The Filter, the Filter Envelope and the LFO are
+  the blocks the Synth and the Sampler share, their controls in one order: the Filter's Type (a list), Slope (faint for
+  a type it doesn't shape), Cutoff, Resonance and Key; the envelope's Attack, Decay, Sustain and Release, then its
+  curves named in full; the LFO's Shape, Rate and Depth, then its Target.
 
 Each operator control's tooltip says what it does in the operator's present role: a carrier's Level is how loud it
 plays, a modulator's how bright it makes what it bends.

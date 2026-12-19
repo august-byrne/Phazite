@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Filter's, the saturator's, Age's, the delay's, Stereo's and the vocoder's editors
 // (src/ui/devices/): a control for each parameter but the mix (the header's), what their pictures show, and the drags on
-// them, each one undo step. Motion's editor is in MotionTests.cpp.
+// them, each one undo step; the Filter's types along its header, and what does nothing as it is set shown faint. Motion's
+// editor is in MotionTests.cpp.
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/age/Age.h"
 #include "devices/delay/Delay.h"
+#include "devices/dsp/MultimodeFilter.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/filter/FilterEffect.h"
 #include "devices/saturation/Saturator.h"
@@ -15,6 +17,7 @@
 #include "devices/synth/Synth.h"
 #include "devices/vocoder/Vocoder.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
@@ -26,6 +29,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "ui/components/WheelBurst.h"
 #include "ui/devices/AgeEditor.h"
 #include "ui/devices/DelayEditor.h"
 #include "ui/devices/DeviceEditors.h"
@@ -226,6 +230,214 @@ TEST_CASE ("The Filter's curve is what is heard at its Mix: the cut filled in un
     set ("mix", 1.0f);
     ticker.tickNow();
     CHECK_FALSE (editor.getReadout().contains ("Mix"));
+}
+
+TEST_CASE ("The Filter's types are pictures along its header: a click picks one as one undo step, and a type set elsewhere is lit")
+{
+    Song song (FilterEffect::typeID);
+    phazite::ui::FilterEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    const auto numTypes = (int) std::size (phazite::devices::dsp::filterModeIDs);
+    const auto checkLit = [&] (int type)
+    {
+        for (int each = 0; each < numTypes; ++each)
+        {
+            CAPTURE (each);
+            CHECK (editor.getTypeButton (each).getToggleState() == (each == type));
+        }
+    };
+
+    // Each in the header, named in its tooltip and its title, drawn rather than written; Low Pass lit at first.
+    for (int type = 0; type < numTypes; ++type)
+    {
+        CAPTURE (type);
+        auto& button = editor.getTypeButton (type);
+        CHECK (button.isShowing());
+        CHECK (editor.getHeader()->isParentOf (&button));
+        const auto name = phazite::toString (FilterEffect::info.parameters[FilterEffect::filterType].choices[(size_t) type]);
+        CHECK (button.getTooltip() == name);
+        CHECK (button.getTitle().contains (name));
+    }
+
+    checkLit (0);
+
+    // Comb +: a click, one undo step, and its button lit alone.
+    auto& comb = editor.getTypeButton ((int) phazite::devices::dsp::FilterMode::combPlus);
+    phazite::test::Mouse mouse (comb);
+    mouse.click (comb.getLocalBounds().getCentre());
+    CHECK (song.valueOf ("filterType") == doctest::Approx ((float) phazite::devices::dsp::FilterMode::combPlus));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Type"));
+    ticker.tickNow();
+    checkLit ((int) phazite::devices::dsp::FilterMode::combPlus);
+
+    // Undone, Low Pass lit again; the Phaser set elsewhere (automation, a preset), the Phaser lit.
+    phazite::undo (*song.song);
+    ticker.tickNow();
+    checkLit (0);
+    auto type = song.getDevice().getParameter ("filterType");
+    type.setValue ((float) phazite::devices::dsp::FilterMode::phaser);
+    ticker.tickNow();
+    checkLit ((int) phazite::devices::dsp::FilterMode::phaser);
+}
+
+TEST_CASE ("The Filter's editor shows whole at 552 by 260, its response first, taking the width; wider, the response wider")
+{
+    Song song (FilterEffect::typeID);
+    phazite::ui::FilterEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+    REQUIRE (editor.getMinimumHeightAtWidth (552) <= 260);
+    auto& layout = editor.getLayout();
+    auto& graph = editor.getGraph();
+    const auto check = [&]
+    {
+        CHECK_FALSE (layout.usesPages());
+
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+        {
+            CAPTURE (column);
+            CHECK_FALSE (layout.usesTabs (column));
+        }
+
+        CHECK (editor.getMoreButton() == nullptr);
+        CHECK (phazite::test::findCutControls (editor).isEmpty());
+        phazite::test::checkChildrenApart (editor);
+        CHECK (graph.isShowing());
+
+        for (const auto* id : { "cutoff", "resonance", "filterSlope", "character", "drive", "quality" })
+        {
+            CAPTURE (id);
+            const auto* control = editor.findControlForTests (id);
+            REQUIRE (control != nullptr);
+            CHECK (control->isShowing());
+            CHECK (editor.getLocalArea (&graph, graph.getLocalBounds()).getRight()
+                   < editor.getLocalArea (control, control->getLocalBounds()).getX());
+        }
+
+        // Slope two buttons, Quality three; Cutoff and Resonance the large knobs.
+        CHECK (dynamic_cast<const phazite::ui::ChoiceButtons*> (editor.findControlForTests ("filterSlope")) != nullptr);
+        CHECK (dynamic_cast<const phazite::ui::ChoiceButtons*> (editor.findControlForTests ("quality")) != nullptr);
+        CHECK (editor.findControlForTests ("cutoff")->getWidth() >= phazite::ui::knobSize);
+    };
+
+    check();
+    CHECK (graph.getWidth() >= phazite::ui::GraphTint::minimumWidth);
+    const auto narrow = graph.getWidth();
+
+    editor.setSize (1192, 398);
+    check();
+    CHECK (graph.getWidth() > narrow);
+    CHECK (graph.getWidth() > editor.getWidth() / 2);
+}
+
+TEST_CASE ("What does nothing as the Filter is set shows faint and still, its menu opening: the Slope and Clean or Driven on a comb, "
+           "the Quality while it plays Clean undriven; an Undo brings them back")
+{
+    const phazite::test::ScopedDisplay display;
+    Song song (FilterEffect::typeID);
+    phazite::ui::FilterEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    auto* slope = editor.findControlForTests ("filterSlope");
+    auto* character = editor.findControlForTests ("character");
+    auto* drive = editor.findControlForTests ("drive");
+    auto* quality = editor.findControlForTests ("quality");
+    REQUIRE (slope != nullptr);
+    REQUIRE (character != nullptr);
+    REQUIRE (drive != nullptr);
+    REQUIRE (quality != nullptr);
+    const auto set = [&song] (const char* id, float value)
+    {
+        auto parameter = song.getDevice().getParameter (id);
+        parameter.setValue (value);
+    };
+    const auto check = [&] (bool slopeActs, bool characterActs, bool qualityActs)
+    {
+        ticker.tickNow();
+        CHECK ((slope->getAlpha() < 1.0f) != slopeActs);
+        CHECK ((character->getAlpha() < 1.0f) != characterActs);
+        CHECK ((quality->getAlpha() < 1.0f) != qualityActs);
+        CHECK (juce::exactlyEqual (drive->getAlpha(), 1.0f)); // Clean saturates what goes into every type
+
+        // Still, not disabled: a disabled control would take no right-click, and so show no menu.
+        for (auto* control : { slope, character, quality })
+        {
+            CHECK (control->isEnabled());
+
+            if (auto* choice = dynamic_cast<phazite::ui::ChoiceButtons*> (control))
+                for (int i = 0; i < choice->getNumButtons(); ++i)
+                    CHECK (choice->getButton (i).isEnabled());
+        }
+    };
+
+    // A low-pass, Clean, its Drive at 0 dB: the sound passes at its own rate, whatever the Quality.
+    check (true, true, false);
+
+    // A click on the Quality's 8x changes nothing; a right-click there still opens its menu.
+    auto* buttons = dynamic_cast<phazite::ui::ChoiceButtons*> (quality);
+    REQUIRE (buttons != nullptr);
+    auto& eight = buttons->getButton (2);
+    const auto centre = editor.getLocalArea (&eight, eight.getLocalBounds()).getCentre();
+    phazite::test::Mouse mouse (editor);
+    mouse.click (centre);
+    CHECK (song.valueOf ("quality") == doctest::Approx (0.0f));
+    CHECK_FALSE (song.song->getHistory().canUndo());
+    mouse.pause();
+    mouse.click (centre, juce::ModifierKeys::rightButtonModifier);
+    CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+    juce::PopupMenu::dismissAllActiveMenus();
+    phazite::test::dispatchPendingMessages();
+
+    // Driven, or Clean with the Drive up: the Quality acts.
+    set ("drive", 6.0f);
+    check (true, true, true);
+    set ("drive", 0.0f);
+    set ("character", 1.0f);
+    check (true, true, true);
+
+    // A comb (a click on its picture, one undo step): no Slope, no Driven filter, so it plays Clean undriven.
+    song.song->getHistory().clear();
+    auto& comb = editor.getTypeButton ((int) phazite::devices::dsp::FilterMode::combPlus);
+    mouse.pause();
+    mouse.click (editor.getLocalArea (&comb, comb.getLocalBounds()).getCentre());
+    REQUIRE (song.valueOf ("filterType") == doctest::Approx ((float) phazite::devices::dsp::FilterMode::combPlus));
+    check (false, false, false);
+
+    // Undone, a low-pass Driven again.
+    phazite::undo (*song.song);
+    check (true, true, true);
+}
+
+TEST_CASE ("The wheel over the Filter's response turns its Drive, which its readout names while it turns, at 0 dB too")
+{
+    Song song (FilterEffect::typeID);
+    phazite::ui::FilterEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    auto& graph = editor.getGraph();
+    ticker.tickNow();
+    CHECK (editor.getRightReadout().isEmpty()); // no drive
+
+    // A notch down at 0 dB turns nothing, and the readout names the Drive while the wheel turns it.
+    phazite::test::Mouse mouse (graph);
+    const auto middle = graph.getLocalBounds().getCentre();
+    mouse.wheel (middle, -0.5f);
+    CHECK (song.valueOf ("drive") == doctest::Approx (0.0f));
+    CHECK (editor.getRightReadout().contains ("Drive"));
+    CHECK (editor.getRightReadout().contains ("0.0 dB"));
+
+    // Up a notch: the Drive turned, its readout saying so; once the wheel rests, the readout goes, and the graph repaints.
+    mouse.wheel (middle, 0.5f);
+    CHECK (song.valueOf ("drive") > 0.5f);
+    CHECK (editor.getRightReadout().contains ("Drive"));
+    mouse.wheel (middle, -0.5f);
+    CHECK (song.valueOf ("drive") == doctest::Approx (0.0f));
+    ticker.tickNow();
+    window.takeRepaintedArea();
+    phazite::ui::WheelBurst::endAll();
+    CHECK (editor.getRightReadout().isEmpty());
+    ticker.tickNow();
+    CHECK_FALSE (window.takeRepaintedArea().isEmpty());
 }
 
 TEST_CASE ("The saturator's editor picks its shape with buttons drawn as their curves, and shows how far the sound reaches")
@@ -715,10 +927,14 @@ TEST_CASE ("The delay's editor draws each side's echoes at its own time and drag
     auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
     const auto set = [&device] (const char* id, float value) { device.getParameter (id).setValue (value); };
 
-    // Linked, the right's time is the left's, and faint.
+    // Linked, the right's time is the left's, and faint. Synced, the readout says what no knob does: the time the note value
+    // is, in milliseconds, and nothing the controls say (the note, the feedback).
     ticker.tickNow();
     REQUIRE (editor.findControlForTests ("timeRight") != nullptr);
     CHECK (editor.findControlForTests ("timeRight")->getAlpha() < 1.0f);
+    CHECK (editor.getReadout().endsWith (" ms"));
+    CHECK_FALSE (editor.getReadout().contains ("/"));
+    CHECK_FALSE (editor.getReadout().contains ("%"));
 
     // Link off, 100 ms on the left and 200 on the right: the right's first echo twice as far along as the left's, below the
     // middle line where the left's stands on it; its time no longer faint.
@@ -731,7 +947,7 @@ TEST_CASE ("The delay's editor draws each side's echoes at its own time and drag
     const auto origin = editor.getEchoPosition (0);
     const auto leftFirst = editor.getEchoPosition (1, 0), rightFirst = editor.getEchoPosition (1, 1);
     CHECK (rightFirst.x - origin.x == doctest::Approx (2.0f * (leftFirst.x - origin.x)).epsilon (0.001));
-    CHECK (editor.getReadout().startsWith ("L 100 ms  R 200 ms"));
+    CHECK (editor.getReadout().isEmpty()); // unsynced, the Time knobs say the times
 
     // A drag under the middle line on the right's first echo moves its time, as one step named after it, and not the left's.
     auto& echoes = editor.getEchoes();
@@ -776,7 +992,7 @@ TEST_CASE ("The delay's editor draws each side's echoes at its own time and drag
     for (int n = 1; n <= 4; ++n)
         CHECK (editor.getEchoLevel (n) == doctest::Approx (1.0f));
 
-    CHECK (editor.getReadout().endsWith ("Frozen"));
+    CHECK (editor.getReadout().isEmpty()); // the lit Freeze switch says it
     set ("freeze", 0.0f);
     CHECK (editor.getEchoLevel (2) == doctest::Approx (0.35f));
 
@@ -808,6 +1024,181 @@ TEST_CASE ("The delay's editor draws each side's echoes at its own time and drag
 
     ticker.tickNow();
     CHECK (editor.getEchoLevel (2) == doctest::Approx (0.35f * juce::Decibels::decibelsToGain (-24.0f)).epsilon (0.05));
+}
+
+TEST_CASE ("The delay's editor shows its Main whole in the default dock, Character, Ping-Pong and Freeze in its header, and its "
+           "Transition under More, beside the Main where the dock is wide")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+    Song song (Delay::typeID);
+    phazite::ui::DelayEditor editor (song.getDevice());
+    constexpr int dockWidth = 552, dockHeight = 260; // the default dock's, as the frame's tests give it
+    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    const auto areaOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+    const auto shows = [&editor] (const char* id)
+    {
+        const auto* control = editor.findControlForTests (id);
+        return control != nullptr && control->isShowing();
+    };
+
+    // Its Main whole: no pages, no part under tabs; the echoes and every control of it in the dock.
+    REQUIRE (editor.getNumViews() == 2);
+    CHECK_FALSE (editor.isMoreView (0));
+    CHECK (editor.isMoreView (1));
+    CHECK (editor.isViewShown (0));
+    CHECK_FALSE (editor.areViewsSideBySide());
+    CHECK_FALSE (editor.getLayout().usesPages());
+
+    for (int column = 0; column < editor.getLayout().getNumColumns(); ++column)
+        CHECK_FALSE (editor.getLayout().usesTabs (column));
+
+    CHECK (editor.getEchoes().isShowing());
+    CHECK (editor.getLocalBounds().contains (areaOf (editor.getEchoes())));
+
+    for (const auto* id : { "note", "feedback", "sync", "link", "noteRight", "modRate", "modDepth", "duck", "lowCut", "highCut" })
+    {
+        CAPTURE (id);
+        CHECK (shows (id));
+
+        if (const auto* control = editor.findControlForTests (id))
+            CHECK (editor.getLocalBounds().contains (areaOf (*control)));
+    }
+
+    CHECK_FALSE (shows ("transition"));
+    phazite::test::checkChildrenApart (editor);
+
+    // The band's knobs under the echoes, named, the Low Cut at the band's left end and the High Cut at its right.
+    const auto echoes = areaOf (editor.getEchoes());
+    const auto band = editor.getLocalArea (&editor.getEchoes(), editor.getBandArea());
+    const auto* lowCutKnob = editor.findControlForTests ("lowCut");
+    const auto* highCutKnob = editor.findControlForTests ("highCut");
+    REQUIRE (lowCutKnob != nullptr);
+    REQUIRE (highCutKnob != nullptr);
+    CHECK (lowCutKnob->getTitle() == juce::String ("Low Cut"));
+    CHECK (highCutKnob->getTitle() == juce::String ("High Cut"));
+    const auto lowCut = areaOf (*lowCutKnob);
+    const auto highCut = areaOf (*highCutKnob);
+    const auto* lowCutCell = lowCutKnob->findParentComponentOfClass<phazite::ui::ParameterControls>();
+    const auto* highCutCell = highCutKnob->findParentComponentOfClass<phazite::ui::ParameterControls>();
+    REQUIRE (lowCutCell != nullptr);
+    REQUIRE (highCutCell != nullptr);
+    CHECK (lowCut.getX() >= echoes.getX());
+    CHECK (lowCut.getRight() <= band.getX());
+    CHECK (areaOf (*lowCutCell).getRight() + phazite::ui::Space::xs == band.getX()); // its cell beside the band's left end
+    CHECK (highCut.getX() >= band.getRight());
+    CHECK (areaOf (*highCutCell).getX() - phazite::ui::Space::xs == band.getRight()); // and its right end
+    CHECK (highCut.getRight() <= echoes.getRight());
+    CHECK (lowCut.getY() < band.getBottom());
+    CHECK (highCut.getY() < band.getBottom());
+
+    // The header: the Character as its two buttons, then Ping-Pong and Freeze as switches that say their names, Freeze as
+    // wide as a large knob at least, to be hit while the song plays.
+    auto* header = editor.getHeader();
+    REQUIRE (header != nullptr);
+    auto* character = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("character"));
+    auto* pingPong = dynamic_cast<phazite::ui::ParameterSwitch*> (editor.findControlForTests ("pingPong"));
+    auto* freeze = dynamic_cast<phazite::ui::ParameterSwitch*> (editor.findControlForTests ("freeze"));
+    REQUIRE (character != nullptr);
+    REQUIRE (pingPong != nullptr);
+    REQUIRE (freeze != nullptr);
+
+    for (const auto* control :
+         { static_cast<juce::Component*> (character), static_cast<juce::Component*> (pingPong), static_cast<juce::Component*> (freeze) })
+    {
+        CHECK (header->isParentOf (control));
+        CHECK (control->isShowing());
+    }
+
+    REQUIRE (character->getNumButtons() == 2);
+    CHECK (character->getButton (0).getButtonText() == juce::String ("Tape"));
+    CHECK (character->getButton (1).getButtonText() == juce::String ("Clean"));
+    CHECK (character->getButton (0).getTooltip().startsWith ("Tape: "));
+    CHECK (character->getButton (1).getTooltip().startsWith ("Clean: "));
+    CHECK (pingPong->getButtonText() == juce::String ("Ping-Pong"));
+    CHECK (freeze->getButtonText() == juce::String ("Freeze"));
+    CHECK (freeze->getWidth() >= phazite::ui::ParameterControls::getCellWidth (phazite::ui::ParameterControls::Size::large));
+    CHECK (areaOf (*character).getRight() <= areaOf (*pingPong).getX());
+    CHECK (areaOf (*pingPong).getRight() <= areaOf (*freeze).getX());
+
+    // Freeze clicked: one undo step.
+    freeze->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (song.valueOf ("freeze") == 1.0f);
+    CHECK (song.describeUndo() == juce::String ("Undo Change Freeze"));
+
+    // More shows the Transition in its place.
+    auto* more = editor.getMoreButton();
+    REQUIRE (more != nullptr);
+    CHECK (more->isShowing());
+    phazite::test::Mouse mouse (*more);
+    mouse.click (more->getLocalBounds().getCentre());
+    CHECK (editor.isViewShown (1));
+    CHECK (shows ("transition"));
+    CHECK_FALSE (shows ("feedback"));
+    mouse.pause();
+    mouse.click (more->getLocalBounds().getCentre());
+    CHECK (editor.isViewShown (0));
+
+    // In a 1920 by 1080 window's dock, Main and More side by side, with no More button.
+    editor.setSize (1192, 398);
+    CHECK (editor.areViewsSideBySide());
+    CHECK (shows ("transition"));
+    CHECK (shows ("feedback"));
+    CHECK (editor.getEchoes().isShowing());
+    CHECK_FALSE (more->isShowing());
+    phazite::test::checkChildrenApart (editor);
+}
+
+TEST_CASE ("The delay's right time is faint and still while Link is on, and not once it is off, in the same place, and after an "
+           "Undo faint again")
+{
+    Song song (Delay::typeID);
+    phazite::ui::DelayEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    const auto areaOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+
+    // Synced, as it starts: the right's note value shows in its cell, faint and still while linked; the right's time in its
+    // place, faint too.
+    ticker.tickNow();
+    auto* noteRight = editor.findControlForTests ("noteRight");
+    auto* timeRight = editor.findControlForTests ("timeRight");
+    REQUIRE (noteRight != nullptr);
+    REQUIRE (timeRight != nullptr);
+    auto* grid = noteRight->findParentComponentOfClass<phazite::ui::ParameterControls>();
+    REQUIRE (grid != nullptr);
+    CHECK (song.valueOf ("link") == 1.0f);
+    CHECK (noteRight->isShowing());
+    CHECK_FALSE (timeRight->isShowing());
+    CHECK (grid->isStill (Delay::noteRight));
+    CHECK (grid->isStill (Delay::timeRight));
+    CHECK (noteRight->getAlpha() < 1.0f);
+    const auto place = areaOf (*noteRight);
+
+    // Link clicked off: one undo step, and the right's note value no longer faint or still, where it was.
+    auto* link = dynamic_cast<juce::Button*> (editor.findControlForTests ("link"));
+    REQUIRE (link != nullptr);
+    const auto linkPlace = areaOf (*link);
+    link->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    ticker.tickNow();
+    CHECK (song.valueOf ("link") == 0.0f);
+    CHECK (song.describeUndo() == juce::String ("Undo Change Link"));
+    CHECK_FALSE (grid->isStill (Delay::noteRight));
+    CHECK (noteRight->getAlpha() == doctest::Approx (1.0f));
+    CHECK (areaOf (*noteRight) == place);
+    CHECK (areaOf (*link) == linkPlace);
+
+    // Undone: linked, faint and still again, in the same place.
+    phazite::undo (*song.song);
+    ticker.tickNow();
+    CHECK (song.valueOf ("link") == 1.0f);
+    CHECK (grid->isStill (Delay::noteRight));
+    CHECK (noteRight->getAlpha() < 1.0f);
+    CHECK (areaOf (*noteRight) == place);
 }
 
 TEST_CASE ("Stereo's editor shows its image and how alike its sides are as it plays")

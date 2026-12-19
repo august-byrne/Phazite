@@ -65,6 +65,14 @@ inline bool isSteep (float slope) noexcept
     return slope > 0.5f;
 }
 
+// Whether a mode's Slope changes it: low-pass, high-pass, band-pass and notch, one section at 12 dB an octave and two at 24
+// (makeMultimode()); the comb, the vowel, the phaser and Sample & Hold are as steep at either. The same modes have a Driven
+// filter (makeDriven()).
+inline bool hasSlope (FilterMode mode) noexcept
+{
+    return mode == FilterMode::lowPass || mode == FilterMode::highPass || mode == FilterMode::bandPass || mode == FilterMode::notch;
+}
+
 // A 12 dB section's Q for a resonance from 0 to 1: from a Butterworth's (0.71, flat) to 16, ringing.
 inline double getResonanceQ (float resonance) noexcept
 {

@@ -26,6 +26,7 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace phazite::ui
@@ -74,6 +75,10 @@ public:
     // The header's row along its top (nullptr where it has none; hidden where nothing in it shows); its More button (nullptr for a device without a More view);
     // its corner (nullptr for one without).
     juce::Component* getHeader() const noexcept;
+
+    // What shows of the header's items now (a choice's buttons or its list, a switch, an editor's own), each with the least
+    // width it keeps whole at: for tests.
+    std::vector<std::pair<juce::Component*, int>> getShownHeaderItems() const;
     juce::Button* getMoreButton() const noexcept;
     const DeviceLayout* getCorner() const noexcept { return cornerLayout.get(); }
 
@@ -94,12 +99,16 @@ public:
     static constexpr int margin = Space::s, marginY = Space::xs;
     static constexpr int maximumWindowWidth = 1096, maximumSideBySideWidth = 1376;
 
-    // A view of a device's own (setViews()): its name, its columns and those that list their parts as side tabs.
+    // A view of a device's own (setViews()): its name, its columns, those that list their parts as side tabs, those that
+    // spread their parts side by side as the width takes them (DeviceLayout::setSpreads()) and those whose parts may have
+    // notes (DeviceLayout::setTakesNotes()).
     struct ViewParts
     {
         juce::String name;
         std::vector<DeviceLayout::Column> columns;
         std::vector<int> sideTabColumns = {};
+        std::vector<int> spreadColumns = {};
+        std::vector<int> noteColumns = {};
     };
 
     // A mode's views (setModes()): its Main's columns, and its More's, if it has one.
@@ -136,15 +145,28 @@ protected:
                                         ParameterControls::Size = ParameterControls::Size::compact);
 
     // What the whole device is set by, in the header's row after the modes or the views' tabs, in the order added: a choice as
-    // buttons across (ChoiceButtons), a switch as a button with its name (ParameterSwitch), or a component of the editor's own
-    // (a picker) so wide. findControl() finds the first two by their parameters. Call before laying out the parts.
-    void addHeaderChoice (devices::DeviceParameter, const std::vector<juce::String>& tooltips = {});
-    void addHeaderSwitch (devices::DeviceParameter, const juce::String& shownName = {});
-    void addToHeader (juce::Component&, int width);
+    // buttons across (ChoiceButtons), or as pictures (ChoiceButtons::Picture: a filter's types), a switch as a button with its
+    // name (ParameterSwitch), or a component of the editor's own (a picker) so wide, narrowing to its least. findControl()
+    // finds the choices and the switch by their parameters. For a device with modes, an item may show in one mode's header
+    // alone (what that mode alone is set by: the compressor's characters, Duck's key), the next in its place in another's.
+    // Where the items don't fit beside the modes, each at its least width, the header takes a row more (and a third if need
+    // be); a choice whose buttons don't fit a row by themselves shows as a list. A switch is as wide as its name, and never
+    // narrower than atLeastWidth (one to hit while the song plays: the Delay's Freeze). Call before laying out the parts.
+    static constexpr int allModes = -1;
+    void addHeaderChoice (devices::DeviceParameter, const std::vector<juce::String>& tooltips = {}, int onlyInMode = allModes);
+    void addHeaderPictures (devices::DeviceParameter, ChoiceButtons::Picture, const std::vector<juce::String>& tooltips = {});
+    void addHeaderSwitch (devices::DeviceParameter, const juce::String& shownName = {}, int atLeastWidth = 0);
+    void addToHeader (juce::Component&, int width, int leastWidth, int onlyInMode = allModes);
 
     // Its corner: a column of what the device puts out, at its right, beside every view and mode, on every page. Call before
     // laying out the parts.
     void setCorner (DeviceLayout::Column);
+
+    // Shows the device's values, as the editor read them once for this tick (readValues()), in every grid of controls it made
+    // (makeControls(), makeControlsPart(), makePicturePart()) that is showing: their controls' values, and each still or not as
+    // its test says (ParameterControls::refresh()), so that none reads the device's values again for itself. A grid that shows
+    // later (another mode's, the More) is brought up to date at the next tick.
+    void refreshControls (const std::vector<float>& deviceValues);
 
     // Takes a component the editor shows in a part (a graph), keeping it for the editor's life.
     template <typename ComponentType>
@@ -179,6 +201,9 @@ protected:
     // Called as a mode's parts show, after they are laid out (and once as setModes() shows the first).
     virtual void modeShown (int) {}
 
+    // A view's layout, to change what it shows of its parts (DeviceLayout::setPartNote()).
+    DeviceLayout& getLayoutOfView (int view) { return *views[(size_t) view].layout; }
+
 private:
     struct View
     {
@@ -202,7 +227,8 @@ private:
     std::vector<int> shownGroup; // the views that show now, side by side
     bool hasNamedViews = false;  // views of its own, under tabs
 
-    void addView (juce::String name, std::vector<DeviceLayout::Column>, int mode, bool more, const std::vector<int>& sideTabColumns = {});
+    void addView (juce::String name, std::vector<DeviceLayout::Column>, int mode, bool more, const std::vector<int>& sideTabColumns = {},
+                  const std::vector<int>& spreadColumns = {}, const std::vector<int>& noteColumns = {});
     void finishLayout();
     void showMode (int);
     void chooseView (int);
@@ -211,8 +237,9 @@ private:
     Header& getOrMakeHeader();
     bool showsHeaderAt (int width) const;      // its header's row, at a width of the whole editor: not where nothing in it shows
     juce::Rectangle<int> getViewsArea() const; // inside its margins, under the header, beside the corner
-    int getHeaderHeightAt (int width) const;
-    int getCornerWidth() const; // with the gap before it
+    int getHeaderHeightAt (int width) const;   // its rows in the mode that takes most, for the editor's sizes
+    int getShownHeaderHeight() const;          // its rows in the mode shown, at its width: the views lie under them
+    int getCornerWidth() const;                // with the gap before it
     int getAllSideBySideWidth() const;
 };
 } // namespace phazite::ui

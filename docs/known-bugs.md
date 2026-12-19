@@ -273,14 +273,16 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   made; otherwise let the engine read the copy.
 - **282. Five devices' editors cut controls at a third of the dock** (2026-12-09, found by the test of every editor's
   pages and tabs as known bug 273 was fixed; older than it). At 184 px, a third of the default dock: the Compressor's
-  Auto Makeup; the Drum Sampler's whole Pad column (it gets no width beside the pinned Pads column) and Output; every
-  control of the FM's operators (their part is the FM's own); the Multiband's Master controls; and the Synth's
-  Envelope 2 and 3 Sustain, Release and Release Curve and LFO 1 and 2 Sync and Fade In. Their grids only narrow there:
-  a grid wraps into more rows only where its part makes room for them (`ParameterControls::wrapWhereNarrow()`,
-  `src/ui/devices/ParameterControls.h`), and a picture over controls only where the picture keeps its least height.
-  `tests/DevicesViewTests.cpp` lists exactly these (`cutAtAThird`). To fix, editor by editor: let the part make room
-  for the wrapped rows (the Drum Sampler's pad part, the FM's operators, the Multiband's Master), or a page more at
-  that width, as the Sampler's columns do (`DeviceLayout::Part::heightsAt`); then take the editor out of the table.
+  Look-Ahead in Compress and two of Duck's values (its header's second row takes their room); the Drum Sampler's whole
+  Pad column (it gets no width beside the pinned Pads column) and Output; every control of the FM's operators (their
+  part is the FM's own); the Multiband's Master controls; and the EQ's Dynamic switch, which gets no width beside the
+  band's knobs (a row of its own there would fix it). Their grids only narrow there: a grid wraps into more rows only
+  where its part makes room for them (`ParameterControls::wrapWhereNarrow()`, `src/ui/devices/ParameterControls.h`), and
+  a picture over controls only where the picture keeps its least height. `tests/DevicesViewTests.cpp` lists these as the
+  most each editor may cut (`cutAtAThird`); a control given no width at all, as the EQ's Dynamic switch is, isn't
+  counted there yet (about 60 controls of these editors at that width). To fix, editor by editor: let the part make room
+  for the wrapped rows (the Drum Sampler's pad part, the FM's operators, the Multiband's Master), or a page more at that
+  width, as the Sampler's columns do (`DeviceLayout::Part::heightsAt`); then take the editor out of the table.
 
 ## Notes and clips
 
