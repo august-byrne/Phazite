@@ -92,8 +92,9 @@ public:
         filterSlope,
         filterEnvelope, // how far its envelope opens the cutoff (or closes it, below 0), in semitones
         keyTracking,
-        filterVelocity, // how far a softer note's cutoff falls: at full, four octaves at velocity 0, as the sampler's
-        filterAttack,   // the filter's envelope, its times shorter up the keys with the operators' (keyTime)
+        filterVelocity,   // how far a softer note's cutoff falls: at full, four octaves at velocity 0, as the sampler's
+        filterEnvelopeOn, // whether its envelope moves the cutoff: while off, filterEnvelope counts for nothing
+        filterAttack,     // the filter's envelope, its times shorter up the keys with the operators' (keyTime)
         filterDecay,
         filterSustain,
         filterRelease,

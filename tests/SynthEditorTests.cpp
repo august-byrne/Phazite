@@ -685,12 +685,15 @@ TEST_CASE ("The synth, the FM synth and the Sampler show their filter, envelope 
     auto* fmBase = dynamic_cast<phazite::ui::DeviceEditorBase*> (fmEditor.get());
     REQUIRE (fmBase != nullptr);
     phazite::test::TestWindow fmWindow (*fmBase, 3000, 460);
-    checkOrder (*fmBase, { { idOf<FmSynth> (FmSynth::filterType), idOf<FmSynth> (FmSynth::filterSlope), idOf<FmSynth> (FmSynth::cutoff),
-                             idOf<FmSynth> (FmSynth::resonance), idOf<FmSynth> (FmSynth::keyTracking) },
-                           { idOf<FmSynth> (FmSynth::filterAttack), idOf<FmSynth> (FmSynth::filterDecay),
-                             idOf<FmSynth> (FmSynth::filterSustain), idOf<FmSynth> (FmSynth::filterRelease) },
-                           { idOf<FmSynth> (FmSynth::lfoShape), idOf<FmSynth> (FmSynth::lfoRate), idOf<FmSynth> (FmSynth::lfoDepth),
-                             idOf<FmSynth> (FmSynth::lfoTarget) } });
+    checkOrder (
+        *fmBase,
+        { { idOf<FmSynth> (FmSynth::filterType), idOf<FmSynth> (FmSynth::filterSlope), idOf<FmSynth> (FmSynth::cutoff),
+            idOf<FmSynth> (FmSynth::resonance), idOf<FmSynth> (FmSynth::keyTracking), idOf<FmSynth> (FmSynth::filterVelocity) },
+          { idOf<FmSynth> (FmSynth::filterAttack), idOf<FmSynth> (FmSynth::filterDecay), idOf<FmSynth> (FmSynth::filterSustain),
+            idOf<FmSynth> (FmSynth::filterRelease), idOf<FmSynth> (FmSynth::filterAttackCurve), idOf<FmSynth> (FmSynth::filterDecayCurve),
+            idOf<FmSynth> (FmSynth::filterReleaseCurve), idOf<FmSynth> (FmSynth::filterEnvelope) },
+          { idOf<FmSynth> (FmSynth::lfoShape), idOf<FmSynth> (FmSynth::lfoRate), idOf<FmSynth> (FmSynth::lfoDepth),
+            idOf<FmSynth> (FmSynth::lfoTarget) } });
 
     const auto other = song.addTrack ("Sampler");
     const auto sampler = song.setInstrument (other, Sampler::typeID);

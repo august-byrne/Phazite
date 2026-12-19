@@ -881,66 +881,9 @@ private:
     }
 };
 
-//==============================================================================
-namespace
-{
-    // The row of what sets the space, over the map's other controls: the Decay and the Size, large, and at its right end the
-    // Width, what the reverb puts out, compact, their names' lines level. Narrower than that (a third of the dock), the Width
-    // goes under them, at the right, and the Decay and the Size wrap where they don't fit side by side.
-    class HeroRow : public juce::Component
-    {
-    public:
-        HeroRow (ParameterControls& spaceControls, ParameterControls& outputControls)
-            : space (spaceControls),
-              output (outputControls)
-        {
-            space.wrapWhereNarrow();
-            addAndMakeVisible (space);
-            addAndMakeVisible (output);
-        }
-
-        int getPreferredWidth() const { return space.getPreferredWidth() + Space::m + output.getPreferredWidth(); }
-        int getPreferredHeight() const { return std::max (space.getPreferredHeight(), output.getPreferredHeight()); }
-
-        // Its heights at a width: in one row where that fits it, else the Width under the Decay and the Size.
-        DeviceLayout::Part::Heights getHeightsAt (int width) const
-        {
-            if (width >= getPreferredWidth())
-                return { .height = getPreferredHeight(), .minimum = getPreferredHeight(), .whole = getPreferredHeight() };
-
-            const auto under = Space::xs + output.getPreferredHeight();
-            const auto whole = space.getPreferredHeightForWidth (width) + under;
-            return { .height = whole, .minimum = space.getHeightForWidth (width) + under, .whole = whole };
-        }
-
-        void resized() override
-        {
-            auto area = getLocalBounds();
-
-            if (area.getWidth() < getPreferredWidth())
-            {
-                auto under = area.removeFromBottom (output.getPreferredHeight());
-                output.setBounds (under.removeFromRight (std::min (under.getWidth(), output.getPreferredWidth())));
-                space.setBounds (area.withTrimmedBottom (Space::xs));
-                return;
-            }
-
-            space.setBounds (area.removeFromLeft (space.getPreferredWidth()).withHeight (space.getPreferredHeight()));
-            const auto right = area.removeFromRight (std::min (area.getWidth(), output.getPreferredWidth()));
-            output.setBounds (right.withTrimmedTop (std::max (0, space.getPreferredHeight() - output.getPreferredHeight()))
-                                  .withHeight (output.getPreferredHeight()));
-        }
-
-    private:
-        ParameterControls& space;  // the editor's
-        ParameterControls& output; // the editor's
-    };
-} // namespace
-
 ReverbEditor::ReverbEditor (const DeviceHandle& handle)
     : DeviceEditorBase (handle)
 {
-    using Size = ParameterControls::Size;
     using Shown = ParameterEntry::Shown;
     auto& shown = keep (std::make_unique<Graph> (device));
     graph = &shown;
@@ -954,21 +897,8 @@ ReverbEditor::ReverbEditor (const DeviceHandle& handle)
     // Beside the map, every value its handles move: the Decay and the Size, large, with the Width, what it puts out, at their
     // row's right end, in every mode; then the Pre-Delay, the Damping and the Diffusion, and the cuts, the High Cut's slope
     // beside it. Untitled, as each control names itself.
-    auto& spaceControls =
-        makeControls ({ ParameterEntry (Reverb::decay), ParameterEntry (Reverb::size).doingSomethingWhile (readsSize) }, 2, Size::large);
-    auto& widthControls = makeControls ({ Reverb::width }, 1);
-    auto& hero = keep (std::make_unique<HeroRow> (spaceControls, widthControls));
-    hero.setTitle (phazite::toString (Reverb::info.parameters[Reverb::decay].name)); // named, under a tab or on a page, by its first
-    const DeviceLayout::Part space { .title = {},
-                                     .content = &hero,
-                                     .width = hero.getPreferredWidth(),
-                                     .height = hero.getPreferredHeight(),
-                                     .minimumHeight = hero.getPreferredHeight(),
-                                     .grows = false,
-                                     .minimumWidth = 0,
-                                     .titleSwitch = nullptr,
-                                     .heightsAt = [kept = &hero] (int rowWidth) { return kept->getHeightsAt (rowWidth); },
-                                     .takesWidth = false };
+    const auto space =
+        makeHeroPart ({ ParameterEntry (Reverb::decay), ParameterEntry (Reverb::size).doingSomethingWhile (readsSize) }, { Reverb::width });
     const auto tone =
         makeControlsPart ({},
                           { ParameterEntry (Reverb::predelay), ParameterEntry (Reverb::damping).doingSomethingWhile (notImpulse),

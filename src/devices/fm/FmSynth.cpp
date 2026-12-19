@@ -213,6 +213,14 @@ namespace
                                              .unit = Unit::semitones });
         made.set (FmSynth::keyTracking, makePercent ("keyTracking", words::parameters::keyTracking, 0.5f));
         made.set (FmSynth::filterVelocity, makePercent ("filterVelocity", words::parameters::filterVelocity, 0.0f));
+
+        // The envelope's switch, as the sampler's: on at first, so that its amount moves the cutoff as it is set.
+        made.set (FmSynth::filterEnvelopeOn, { .id = "filterEnvelopeOn",
+                                               .name = words::parameters::filterEnvelopeOn,
+                                               .maximum = 1.0f,
+                                               .defaultValue = 1.0f,
+                                               .unit = Unit::toggle,
+                                               .help = words::help::filterEnvelopeOn });
         made.set (FmSynth::filterAttack, makeTime ("filterAttack", words::parameters::filterAttack, 0.0f, 1.0f));
         made.set (FmSynth::filterDecay, makeTime ("filterDecay", words::parameters::filterDecay, 0.0f, 400.0f));
         made.set (FmSynth::filterSustain, makePercent ("filterSustain", words::parameters::filterSustain, 0.2f));
@@ -797,7 +805,7 @@ void FmSynth::render (float* left, float* right, int numSamples, std::span<const
     const auto lfoAim = choice<LfoTarget> (values, lfoTarget);
     const auto depth = isOn (values, lfoOn) ? std::clamp (values[lfoDepth] + modWheel, 0.0f, 1.0f) : 0.0f;
     const auto filtered = isOn (values, filterOn);
-    const auto envelopeAmount = values[filterEnvelope];
+    const auto envelopeAmount = isOn (values, filterEnvelopeOn) ? values[filterEnvelope] : 0.0f;
     const auto velocityRange = values[filterVelocity] * dsp::filterVelocityRange;
     const auto lfoWave = choice<dsp::LfoShape> (values, lfoShape);
     const auto glideSamples = (double) values[glide] * 0.001 * sampleRate;

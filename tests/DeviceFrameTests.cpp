@@ -287,8 +287,8 @@ TEST_CASE ("In the dock and wider, every name and value a device's editor draws,
     }
 }
 
-TEST_CASE ("Every editor's header shows each of its items whole at every width down to a third of the dock, in rows more where "
-           "they don't fit beside the modes, a choice that doesn't fit a row as a list")
+TEST_CASE ("Every editor's header shows each of its items whole at every width down to a third of the dock, its views' tabs or "
+           "their list among them, in rows more where they don't fit beside the modes, a choice that doesn't fit a row as a list")
 {
     phazite::ui::LookAndFeel lookAndFeel;
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
@@ -334,6 +334,11 @@ TEST_CASE ("Every editor's header shows each of its items whole at every width d
                                   CHECK (item->getWidth() >= least);
                                   CHECK (header.getLocalBounds().contains (item->getBounds()));
                                   lists += dynamic_cast<juce::ComboBox*> (item) != nullptr ? 1 : 0;
+
+                                  // A list there leaves the keys where they were at a click, as the tabs and buttons
+                                  // it stands for do.
+                                  if (dynamic_cast<juce::ComboBox*> (item) != nullptr)
+                                      CHECK_FALSE (item->getMouseClickGrabsKeyboardFocus());
                               }
 
                               CHECK (phazite::test::findCutControls (header).joinIntoString (", ") == juce::String());
@@ -355,6 +360,105 @@ TEST_CASE ("Every editor's header shows each of its items whole at every width d
     CHECK (headersSeen > 0);
     CHECK (rowsMore > 0);
     CHECK (lists > 0);
+}
+
+TEST_CASE ("Where an editor's views' tabs don't fit its header, they show as one list there, from which each view is chosen by "
+           "the mouse or the keys as its tab's click chooses it, without an undo step")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    juce::StringArray listed;
+
+    for (const auto* info : phazite::getOwnDevices())
+    {
+        SongWithDevice song (std::string (info->typeID).c_str());
+        auto editor = phazite::ui::createDeviceEditor (song.getDevice());
+        REQUIRE (editor != nullptr);
+        auto* base = dynamic_cast<DeviceEditorBase*> (editor.get());
+        const auto name = phazite::toString (info->name);
+        CAPTURE (name.toStdString());
+
+        // At a third of the dock: every view's tab whole, or their list.
+        if (base != nullptr && base->getNumViews() > 1 && base->getViewTab (0) != nullptr)
+        {
+            const auto numViews = base->getNumViews();
+            phazite::test::TestWindow window (*editor, 184, std::max (260, base->getMinimumHeightAtWidth (184)));
+            juce::ComboBox* list = nullptr;
+
+            for (const auto& [item, least] : base->getShownHeaderItems())
+                if (auto* box = dynamic_cast<juce::ComboBox*> (item); box != nullptr && box->getTitle() == "View")
+                    list = box;
+
+            if (list == nullptr)
+            {
+                for (int view = 0; view < numViews; ++view)
+                {
+                    auto* tab = dynamic_cast<phazite::ui::PageTab*> (base->getViewTab (view));
+                    REQUIRE (tab != nullptr);
+                    CHECK (tab->isShowing());
+                    CHECK (tab->getWidth() >= tab->getIdealWidth());
+                }
+            }
+            else
+            {
+                listed.add (name);
+                const auto undoBefore = phazite::describeUndo (song.song.get());
+                CHECK (list->isShowing());
+                CHECK (list->getTooltip().isNotEmpty());
+                CHECK (list->getWantsKeyboardFocus());
+                REQUIRE (list->getNumItems() == numViews);
+
+                for (int view = 0; view < numViews; ++view)
+                {
+                    CHECK (list->getItemText (view) == base->getViewName (view));
+                    CHECK_FALSE (base->getViewTab (view)->isShowing());
+                }
+
+                // Each chosen there shows as its tab's click shows it, the same pages.
+                for (int view = numViews - 1; view >= 0; --view)
+                {
+                    CAPTURE (view);
+                    list->setSelectedId (view + 1, juce::sendNotificationSync);
+                    CHECK (base->getShownView() == view);
+                    CHECK (base->isViewShown (view));
+                    const auto pages = base->getLayout().getNumPages();
+
+                    base->showView ((view + 1) % numViews);
+                    CHECK (list->getSelectedId() == (view + 1) % numViews + 1);
+                    base->getViewTab (view)->triggerClick();
+                    phazite::test::dispatchPendingMessages();
+                    CHECK (base->getShownView() == view);
+                    CHECK (list->getSelectedId() == view + 1);
+                    CHECK (base->getLayout().getNumPages() == pages);
+                }
+
+                // The keys step through them.
+                CHECK (list->keyPressed (juce::KeyPress (juce::KeyPress::downKey)));
+                phazite::test::dispatchPendingMessages();
+                CHECK (base->getShownView() == 1);
+
+                // A click opens it and leaves the keys where they were, as a tab's click does.
+                {
+                    phazite::test::ScopedDisplay display; // for its menu
+                    phazite::test::Mouse (*list).click (list->getLocalBounds().getCentre());
+                    CHECK (list->isPopupActive());
+                    phazite::test::dispatchPendingMessages(); // the list shows its menu on the next message
+                    CHECK_FALSE (list->hasKeyboardFocus (true));
+                    juce::PopupMenu::dismissAllActiveMenus();
+                    phazite::test::dispatchPendingMessages();
+                    CHECK_FALSE (list->hasKeyboardFocus (true));
+                }
+
+                CHECK (phazite::describeUndo (song.song.get()) == undoBefore);
+            }
+        }
+
+        editor = nullptr; // before its song
+    }
+
+    CHECK (listed.contains ("Synth"));
+    CHECK (listed.contains ("FM"));
 }
 
 TEST_CASE ("A choice shows by its count: a few short options as buttons, many numbers as a stepped knob, else a list; a switch a "

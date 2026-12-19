@@ -495,7 +495,7 @@
         "disabledAlpha": { "$type": "number", "$value": 0.5, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "TunerTint": {
-        "$description": "The Tuner's dial (ui/devices/TunerEditor.h): the note's name, a display read from across the room while a hand is on the instrument, at one size of its own, three times the heading's, the largest it grew to with its area before (2026-12-12: a size that grew with the area fell between the scale's steps), in Inter's bold, its octave after it at the title size. The dial at its least height (150 px) still leaves the name 80 px.",
+        "$description": "The Tuner's dial (ui/devices/TunerEditor.h): the note's name, a display read from across the room while a hand is on the instrument, in Inter's bold, at least this size, three times the heading's, its octave after it at the title size; where the dial has the room, as large as its height allows in whole steps of the heading's size (a size between the steps would fall between the text's sizes), its octave a third as large in whole steps of the heading's too. The dial at its least height (150 px) still leaves the name 80 px.",
         "noteSize": { "$type": "dimension", "$value": { "value": 72.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "GraphTint": {
@@ -523,7 +523,7 @@
         "minimumWidth": { "$type": "dimension", "$value": { "value": 200, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
             "$description": "The least a graph narrows to, in a Devices view narrower than its editor, before its editor shows its parts in pages." },
         "stereoMinimumWidth": { "$type": "dimension", "$value": { "value": 160, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
-            "$description": "Stereo's image narrows further: in the default dock (552 pixels wide) its three columns fit side by side only with the image 184 pixels wide, and at the others' least they would go into pages there." },
+            "$description": "The least width of Stereo's image, narrower than the other graphs' (GraphTint.minimumWidth): its editor shows whole, without pages, 40 pixels narrower than it would at theirs (481 pixels: the dock's width below which it goes into pages, and its own window's least)." },
         "levelDotRadius": { "$type": "dimension", "$value": { "value": 5.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
             "$description": "A dot that rides a curve at a level, such as a synth's filter at its cutoff" },
         "curveWash": { "$type": "number", "$value": 0.15, "$extensions": { "phazite": { "cpp": "float" } },

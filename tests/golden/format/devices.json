@@ -2047,6 +2047,14 @@
         "default": 0.0
       },
       {
+        "id": "filterEnvelopeOn",
+        "name": "Filter Envelope On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 1.0
+      },
+      {
         "id": "filterAttack",
         "name": "Filter Attack",
         "unit": "milliseconds",
@@ -37142,7 +37150,7 @@
       },
       {
         "id": "band",
-        "name": "Band",
+        "name": "Tone",
         "unit": "toggle",
         "minimum": 0.0,
         "maximum": 1.0,

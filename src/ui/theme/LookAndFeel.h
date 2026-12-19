@@ -15,7 +15,7 @@ class TintedIcon; // Icons.h
 enum class TabSide
 {
     below, // a row of tabs above their content
-    right  // the activity bar, whose panel is to its right, and a list of tabs down the side of what they show
+    right  // the activity bar, whose panel is to its right
 };
 
 // How a tab paintTab() paints looks, where tabs differ, in three sizes of the one drawing: an icon tab (the activity bar's), its

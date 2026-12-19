@@ -5,6 +5,8 @@
 #include "devices/core/DeviceScope.h"
 #include "devices/tuner/PitchDetector.h"
 #include "devices/tuner/Tuner.h"
+#include "model/base/Utf8.h"
+#include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
@@ -12,6 +14,7 @@
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -24,14 +27,15 @@ namespace
 {
     using devices::Tuner;
 
-    constexpr int pulled = 4096;        // pairs taken from the scope at a time
-    constexpr int forgetAfterTicks = 3; // refreshes without a sample (the device off, or asleep) before the dial shows nothing
-    constexpr double glide = 0.45;      // of the way to the cents measured that the marker goes at each refresh
-    constexpr double landing = 0.25;    // in cents: so near what is measured that the marker stays, and nothing repaints
-    constexpr double scaleCents = 50.0; // the scale's each way
-    constexpr double tickCents = 10.0;  // between its ticks
-    constexpr float arrowShare = 0.35f; // of the note's area's height: an arrow's
-    constexpr float tickShare = 0.35f;  // of the scale's height: a tick's, the middle's twice as long
+    constexpr int pulled = 4096;               // pairs taken from the scope at a time
+    constexpr int forgetAfterTicks = 3;        // refreshes without a sample (the device off, or asleep) before the dial shows nothing
+    constexpr double glide = 0.45;             // of the way to the cents measured that the marker goes at each refresh
+    constexpr double landing = 0.25;           // in cents: so near what is measured that the marker stays, and nothing repaints
+    constexpr double scaleCents = 50.0;        // the scale's each way
+    constexpr double tickCents = 10.0;         // between its ticks
+    constexpr float arrowShare = 0.35f;        // of the note's area's height: an arrow's
+    constexpr float octaveShare = 1.0f / 3.0f; // of the note's size: its octave's, at most, in whole steps of the heading's
+    constexpr float tickShare = 0.35f;         // of the scale's height: a tick's, the middle's twice as long
 
     juce::String getNoteName (int note)
     {
@@ -93,19 +97,57 @@ public:
                          : words::tunerEditor::pitch::sharp (std::abs (cents), name);
     }
 
+    // The sizes of the note's name and of its octave after it, as drawn now.
+    float getNoteSize() const noexcept { return noteSize; }
+    float getOctaveSize() const noexcept { return octaveSize; }
+
+    // The note's name as large as its area allows, so that it reads from across the room: in whole steps of the heading's
+    // size, as the text's sizes are steps, and never smaller than its own least (TunerTint::noteSize), its widest name and
+    // octave between the arrows; its octave a third as large, in whole steps of the heading's too (the title's size at the
+    // least).
+    void resized() override
+    {
+        const auto area = getAreas().note;
+        const auto arrowRoom = 2.0f * (area.getHeight() * arrowShare + (float) Space::s);
+        const auto octaveFor = [] (float size)
+        {
+            const auto steps = std::floor (size * octaveShare / TextSize::heading);
+            return size <= TunerTint::noteSize || steps < 1.0f ? TextSize::title : steps * TextSize::heading;
+        };
+        const auto widestAt = [&octaveFor] (float size)
+        {
+            const juce::Font noteFont { juce::FontOptions (size, juce::Font::bold) };
+            const juce::Font octaveFont { juce::FontOptions (octaveFor (size)) };
+            auto widest = 0.0f;
+
+            for (int note = 60; note < 72; ++note)
+                widest = std::max (widest, juce::GlyphArrangement::getStringWidth (noteFont, getNoteName (note))
+                                               + juce::GlyphArrangement::getStringWidth (octaveFont, getOctave (note)));
+
+            return widest;
+        };
+
+        noteSize = TunerTint::noteSize;
+
+        for (auto size = std::floor (area.getHeight() / TextSize::heading) * TextSize::heading; size > TunerTint::noteSize;
+             size -= TextSize::heading)
+        {
+            if (widestAt (size) + arrowRoom <= area.getWidth())
+            {
+                noteSize = size;
+                break;
+            }
+        }
+
+        octaveSize = octaveFor (noteSize);
+    }
+
     void paint (juce::Graphics& g) override
     {
         const auto& p = getPalette (*this);
         const auto tint = getDeviceTint (*this);
-        auto area = getLocalBounds().toFloat();
-        graph::paintBackground (g, p, getLook (*this), area);
-        area = area.reduced ((float) Space::s);
-
-        // From the bottom: the numbers, then the scale; the note takes what is left.
-        const auto numbers = area.removeFromBottom (TextSize::body + (float) Space::xs);
-        area.removeFromBottom ((float) Space::xs);
-        const auto scaleArea = area.removeFromBottom ((float) controlHeight);
-        area.removeFromBottom ((float) Space::xs);
+        graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
+        const auto [area, scaleArea, numbers] = getAreas();
         paintNote (g, p, area);
         paintScale (g, p, tint, scaleArea);
 
@@ -142,6 +184,22 @@ public:
     }
 
 private:
+    // Inside its edge, from the bottom: the numbers, then the scale; the note takes what is left.
+    struct Areas
+    {
+        juce::Rectangle<float> note, scale, numbers;
+    };
+
+    Areas getAreas() const
+    {
+        auto area = getLocalBounds().toFloat().reduced ((float) Space::s);
+        const auto numbers = area.removeFromBottom (TextSize::body + (float) Space::xs);
+        area.removeFromBottom ((float) Space::xs);
+        const auto scale = area.removeFromBottom ((float) controlHeight);
+        area.removeFromBottom ((float) Space::xs);
+        return { area, scale, numbers };
+    }
+
     DeviceHandle device;
     ParameterHandle reference;
     devices::PitchDetector detector;
@@ -151,6 +209,7 @@ private:
     int ticksWithout = 0;
     DrawnNumbers drawn;
     juce::String spoken;
+    float noteSize = TunerTint::noteSize, octaveSize = TextSize::title; // as resized() fits them
 
     // Shown again: the pitch of what comes now, not of what played while nobody looked.
     void shownAgain() override
@@ -263,9 +322,9 @@ private:
         }
 
         // The note's name, large, with its octave after it, smaller; a dash with no pitch.
-        const auto height = TunerTint::noteSize; // a display's size of its own, whatever the area
+        const auto height = noteSize;
         const juce::Font noteFont { juce::FontOptions (height, juce::Font::bold) };
-        const juce::Font octaveFont { juce::FontOptions (TextSize::title) };
+        const juce::Font octaveFont { juce::FontOptions (octaveSize) };
         g.setColour (shown.inTune ? p.playing : p.text);
 
         if (! shown.hasPitch)
@@ -324,23 +383,95 @@ private:
 };
 
 //==============================================================================
+// The Reference, in the header: its name, where the header has room for it beside the field, then its value as a field
+// ("440.0 Hz"), which a value typed sets exactly (a frequency, or a note: "A4"), a drag up or down moves, the wheel and the
+// arrow keys step and a right-click shows its menu (Type a Value..., Automate, Modulate); each change one undo step
+// (ParameterAttachment). The DisplayTicker shows changes made elsewhere (an undo, automation).
+class TunerEditor::ReferenceField : public juce::Component,
+                                    private DisplayTicker::Display
+{
+    const devices::ParameterInfo* const info; // first, as the field and its name are made from it
+    const juce::String shownName;             // drawn beside the field where there is room
+
+public:
+    explicit ReferenceField (const DeviceHandle& device)
+        : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
+          info (findParameterInfo (device, Tuner::reference)),
+          shownName (getName (info)),
+          field (shownName, info != nullptr ? info->minimum : 0.0, info != nullptr ? info->maximum : 1.0, step,
+                 info != nullptr ? info->defaultValue : 0.0)
+    {
+        auto handle = getParameterOf (device, Tuner::reference);
+
+        if (info != nullptr)
+            field.setTooltip (describeParameter (*info, handle));
+
+        attachment.setParameter (std::move (handle));
+        attachment.showDeviceText();
+        attachment.update();
+        addAndMakeVisible (field);
+        fieldWidth = getWidestValueWidth (field, juce::Font (juce::FontOptions (TextSize::body))) + 2 * Space::s;
+        nameWidth = juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (juce::FontOptions (TextSize::small), shownName)))
+                    + Space::s;
+    }
+
+    NumberField field;
+
+    // Its name beside the field; the field alone at its least.
+    int getPreferredWidth() const { return nameWidth + fieldWidth; }
+    int getLeastWidth() const { return fieldWidth; }
+
+    void resized() override { field.setBounds (getLocalBounds().withTrimmedLeft (showsName() ? nameWidth : 0)); }
+
+    void paint (juce::Graphics& g) override
+    {
+        if (! showsName())
+            return;
+
+        g.setColour (getPalette (*this).textMuted);
+        g.setFont (juce::FontOptions (TextSize::small));
+        g.drawText (shownName, getLocalBounds().withWidth (nameWidth), juce::Justification::centredLeft);
+    }
+
+private:
+    static constexpr double step = 0.1; // in hertz, which a drag, the wheel and the keys move it by
+    ParameterAttachment attachment { field };
+    int fieldWidth = 0, nameWidth = 0;
+
+    static juce::String getName (const devices::ParameterInfo* parameter)
+    {
+        return parameter != nullptr ? phazite::toString (parameter->name) : juce::String();
+    }
+
+    bool showsName() const { return getWidth() >= nameWidth + fieldWidth; }
+    void tick() override { attachment.update(); }
+};
+
+//==============================================================================
 TunerEditor::TunerEditor (const DeviceHandle& handle)
     : DeviceEditorBase (handle)
 {
+    // The header: the Reference, as a field to type in, and Mute.
+    auto& field = keep (std::make_unique<ReferenceField> (device));
+    referenceField = &field;
+    addControl (Tuner::reference, field.field);
+    addToHeader (field, field.getPreferredWidth(), field.getLeastWidth());
+    addHeaderSwitch (Tuner::mute);
+
+    // Under it, the dial, the whole of the editor, untitled, as the note names what it shows.
     auto& shownDial = keep (std::make_unique<Dial> (device));
     dial = &shownDial;
-
-    const DeviceLayout::Part dialPart { .title = words::tunerEditor::texts::pitch,
+    const DeviceLayout::Part dialPart { .title = {},
                                         .content = &shownDial,
                                         .width = 300,
                                         .height = 196,
                                         .minimumHeight = 150,
                                         .grows = true,
-                                        .minimumWidth = GraphTint::minimumWidth };
-    const auto tuning = makeControlsPart (
-        words::tunerEditor::texts::tuning,
-        { { Tuner::reference, words::tunerEditor::texts::reference }, { Tuner::mute, words::tunerEditor::texts::mute } }, 1);
-    setParts ({ { dialPart }, { tuning } });
+                                        .minimumWidth = GraphTint::minimumWidth,
+                                        .titleSwitch = nullptr,
+                                        .heightsAt = nullptr,
+                                        .takesWidth = true };
+    setParts ({ { dialPart } });
 }
 
 TunerEditor::~TunerEditor() = default;
@@ -353,6 +484,21 @@ juce::Component& TunerEditor::getDial() const noexcept
 TunerEditor::Shown TunerEditor::getShown() const
 {
     return dial->getShown();
+}
+
+float TunerEditor::getNoteSize() const
+{
+    return dial->getNoteSize();
+}
+
+float TunerEditor::getOctaveSize() const
+{
+    return dial->getOctaveSize();
+}
+
+juce::Slider& TunerEditor::getReferenceField() const noexcept
+{
+    return referenceField->field;
 }
 
 juce::String TunerEditor::getValueText() const

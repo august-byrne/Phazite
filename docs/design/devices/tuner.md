@@ -60,8 +60,11 @@ a flat arrow at the left and a sharp one at the right, lit while the note is und
 cents as numbers. A dash where there is no pitch. The marker glides a little under half of the way at each refresh and
 stays where it is within a quarter of a cent of what is measured, so that a steady tone draws nothing new: the dial
 repaints only when what it draws moved. A screen reader reads the note and the cents as the dial's value ("A4, 3 cents
-sharp", "A4, in tune", "No pitch"), told again as it changes. Beside it, Tuning: the Reference, which takes a typed
-frequency or a note ("A4"), and Mute.
+sharp", "A4, in tune", "No pitch"), told again as it changes. The dial is the whole editor under its header, and its
+note as large as the dial's height allows, in whole steps of the heading's size, never smaller than its own size
+(`TunerTint.noteSize`), the octave a third as large. The header holds the Reference, a field of its own ("440.0 Hz",
+named where there is room) which takes a typed frequency or a note ("A4"), dragged, stepped or typed as one undo step
+with the parameter's menu, and Mute, a switch.
 
 ## Limits
 

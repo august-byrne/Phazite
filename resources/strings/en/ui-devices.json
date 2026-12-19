@@ -1,24 +1,20 @@
 {
   "ageEditor": {
     "texts": {
-      "theRecordTurningAt": "The record turning at its speed, as far off its center as its wow swings it, with a speck where each crackle comes; beside it, the pitch it played over the last three seconds; under them, the band the player keeps. Drag up or down for the wow and turn the wheel for its rate; drag the band's ends for its low and high cut.",
-      "theTapesTwoReels": "The tape's two reels turning at the wow's rate, the tape running between them over the head, its line breaking where a dropout comes; beside them, the pitch it played over the last three seconds; under them, the band the machine keeps. Drag up or down for the wow and turn the wheel for its rate; drag the band's ends for its low and high cut.",
+      "theRecordTurningAt": "The record turning at its speed, as far off its center as its wow swings it, with a speck where each crackle comes; with it, the pitch it played over the last three seconds. Drag up or down for the wow and turn the wheel for its rate.",
+      "theTapesTwoReels": "The tape's two reels turning at the wow's rate, the tape running between them over the head, its line breaking where a dropout comes; with them, the pitch it played over the last three seconds. Drag up or down for the wow and turn the wheel for its rate.",
       "recordATurntablesWarp": "Record: a turntable's warp and wow, the groove's distortion of the loud highs, and its surface's hiss and crackle",
       "tapeATapeMachines": "Tape: a tape machine's drift and flutter, its saturation and head bump, and its hiss and dropouts",
       "dragTapeWow": "Drag up or down for the wow: how far the tape's pitch drifts. The wheel turns how fast it drifts.",
       "dragRecordWow": "Drag up or down for the wow: how far the record's pitch swings. The wheel turns how fast it swings.",
-      "dragLowCut": "Drag sideways to move the band's low end, the low cut: nothing below it is kept.",
-      "dragHighCut": "Drag sideways to move the band's high end, the high cut: nothing above it is kept.",
       "wobble": "Wobble",
       "stereo": "Stereo",
-      "record": "Record",
       "noise": "Noise",
       "drive": "Drive",
-      "tape": "Tape"
+      "tone": "Tone"
     },
     "titles": {
-      "tape": "Tape",
-      "record": "Record"
+      "age": "Age"
     },
     "readouts_note": "The pictures' corners: {{cents}} is a pitch in cents (\"+3.2 ct\").",
     "readouts": {
@@ -85,13 +81,16 @@
   "deviceEditorBase": {
     "tooltips": {
       "switchesItOnOr": "Switches it on or off: off, it does nothing to the sound, and shows faint",
-      "moreShowsTheRest": "Shows the device's other controls in place of its main ones"
+      "moreShowsTheRest": "Shows the device's other controls in place of its main ones",
+      "viewShowsAnother": "Shows another of the device's views"
     },
     "texts": {
       "on": "On"
     },
     "more_note": "The button at the right of a device editor's top row that shows the device's other controls.",
-    "more": "More"
+    "more": "More",
+    "view_note": "The list of a device editor's views, in its top row where their tabs don't fit side by side.",
+    "view": "View"
   },
   "deviceEditors": {
     "parameter_note": "A part of a plug-in's editor that shows some of its parameters, by their numbers from 1: one, or {{first}} to {{last}}.",
@@ -376,7 +375,7 @@
       "previousAlgorithm": "Previous algorithm",
       "level": "Level",
       "ratio": "Ratio",
-      "hz": "Hz",
+      "fine": "Fine",
       "phase": "Phase",
       "startPhase": "Start Phase",
       "detune": "Detune",
@@ -385,23 +384,14 @@
       "fixed": "Fixed",
       "playsTheOperatorAt": "Plays the operator at a fixed frequency, whatever the note, rather than at a ratio of its pitch: for drums, noise and metallic sounds",
       "feedback": "Feedback",
-      "envelope": "Envelope",
-      "showsTheOperatorsEnvelopes": "Shows the operators' envelopes: the times, the sustain and how each stage bends",
-      "tone": "Tone",
-      "showsTheOperatorsWaves": "Shows the operators' waves, their feedback and where each wave starts a note",
       "pitch": "Pitch",
       "pitchEnvelope": "Pitch Envelope",
-      "showsWhetherTheOperators": "Shows whether the operators play at a fixed frequency, and their detune",
       "scaling": "Scaling",
-      "showsHowMuchVelocity": "Shows how much velocity and the key change the operators' levels",
+      "curves": "Curves",
       "operators": "Operators",
       "amount": "Amount",
       "decay": "Decay",
       "keyTime": "Key Time",
-      "voice": "Voice",
-      "mode": "Mode",
-      "glide": "Glide",
-      "bend": "Bend",
       "spread": "Spread",
       "filterEnvelope": "Filter Envelope",
       "filterEnvelopePicture": "Filter envelope",
@@ -415,6 +405,16 @@
     },
     "titles": {
       "algorithms": "Algorithms"
+    },
+    "views": {
+      "operators": "Operators",
+      "voiceAndPitchEnvelope": "Voice & Pitch Envelope",
+      "filterAndLfo": "Filter & LFO"
+    },
+    "operatorParts_note": "The titles of the parts that show the selected operator's controls. {{number}} is the operator's number from 1.",
+    "operatorParts": {
+      "envelope": "Op {{number}} Envelope",
+      "tone": "Op {{number}} Tone"
     },
     "descriptions": {
       "theEightAlgorithmsWhich": "The eight algorithms: which operators modulate which, and which are heard. Click one to play it."
@@ -444,12 +444,6 @@
     "operatorName_note": "An operator by its number from 1, and its envelope.",
     "operatorName": "Operator {{number}}",
     "operatorEnvelope": "Operator {{number}} envelope",
-    "feedback_note": "An operator's feedback as its control shows it. {{amount}} is a percentage (\"40%\").",
-    "feedback": {
-      "saw": "Saw {{amount}}",
-      "square": "Square {{amount}}",
-      "none": "No feedback"
-    },
     "operatorTips_note": "An operator's controls' tooltips, in its role in the algorithm: a carrier is heard, a modulator bends the operators it names. {{number}} is the operator's number from 1, {{bent}} the operators it bends (one of targets). Each tooltip but the header's ends with withDrag, {{what}} the tooltip before it.",
     "operatorTips": {
       "withDrag": "{{what}}. Drag up or down, or click it and type a value; double-click for where it started, or right-click to automate or modulate it",
@@ -494,21 +488,23 @@
   "limiterEditor": {
     "texts": {
       "limiterHistory": "Limiter history",
-      "ceiling": "Ceiling",
-      "in": "In",
-      "gr": "GR",
-      "out": "Out",
-      "gain": "Gain",
-      "limit": "Limit",
-      "history": "History"
+      "ceiling": "Ceiling"
     },
     "titles": {
-      "limiter": "Limiter"
+      "limiter": "Limiter",
+      "resetPeaks": "Reset Peaks"
     },
-    "meters_note": "The meters beside the history, as screen readers name them in full; the short names under them are among the texts.",
+    "tooltips": {
+      "peaks": "The loudest that came in and went out, and the deepest reduction, each held for a second; click to reset them"
+    },
+    "descriptions_note": "The meters' peaks, as a screen reader reads them: {{input}}, {{reduction}} and {{output}} are each a level in decibels (\"-3.2 dB\").",
+    "descriptions": {
+      "peaks": "Input {{input}}, reduction {{reduction}}, output {{output}}"
+    },
+    "meters_note": "The meters beside the history, each named under it.",
     "meters": {
       "input": "Input",
-      "gainReduction": "Gain Reduction",
+      "reduction": "Reduction",
       "output": "Output"
     }
   },
@@ -977,13 +973,11 @@
       "stereoImage": "Stereo image"
     },
     "descriptions": {
-      "whatItPlaysEach": "What it plays, each moment a dot: mono stands straight up, the sides out of step lie flat, and a fan as wide as its width: drag across the disc to open or close it, or turn the wheel. Under it, how alike the two sides are, from -1 to +1; below 0 the mono sum loses sound."
+      "whatItPlaysEach": "What it plays, each moment a dot: mono stands straight up, the sides out of step lie flat, and a fan as wide as its width: drag across the disc to open or close it, or turn the wheel. Under it, Phase: how alike the two sides are, from -1 to +1; below 0 the mono sum loses sound."
     },
     "texts": {
-      "width": "Width",
       "bass": "Bass",
       "frequency": "Frequency",
-      "sides": "Sides",
       "balance": "Balance",
       "mono": "Mono",
       "swap": "Swap",
@@ -991,7 +985,7 @@
       "flipRight": "Flip Right",
       "output": "Output",
       "dcFilter": "DC Filter",
-      "image": "Image"
+      "phase": "Phase"
     },
     "readouts_note": "The picture's corner: {{amount}} is the width as a percentage (\"120%\").",
     "readouts": {
@@ -1115,26 +1109,15 @@
     "texts": {
       "halfSpeedTheSound": "Half Speed: the sound in loops of a note value, each played from its start at a fraction of its speed, lower as much",
       "stutterTheSliceThat": "Stutter: the slice that came in as Engage went on, repeated, gated, climbing or falling in pitch",
-      "tapeStopTheSound": "Tape Stop: the sound slowing to a stop as a tape does, and catching up again as Engage goes off",
-      "engage": "Engage",
-      "time": "Time",
-      "loop": "Loop",
-      "slice": "Slice",
-      "tape": "Tape",
-      "sync": "Sync",
-      "note": "Note"
+      "tapeStopTheSound": "Tape Stop: the sound slowing to a stop as a tape does, and catching up again as Engage goes off"
     },
     "titles": {
-      "time": "Time",
-      "engage": "Engage"
+      "time": "Time"
     },
     "descriptions": {
       "aLoopFromIts": "A loop from its start to its end across, and up, how far into its sound it has read: the sound as it comes faint, and the loop read at its speed. Drag anywhere to move the dot: sideways for Smooth, up or down for the Speed.",
       "oneRepeatAcrossThe": "One repeat across, the share of it the Gate sounds lit, and the repeats of a stretch as steps up or down to the Pitch. Drag anywhere to move the dot: sideways for the Gate, up or down for the Pitch.",
       "theTapesSpeedFalling": "The tape's speed, falling over the stop along its curve to nothing, and after it, as Engage goes off, rising past the sound's speed and back over the start. Drag anywhere to move the dot: sideways for the Stop, up or down for the Curve."
-    },
-    "tooltips": {
-      "engageOnItPlays": "Engage: on, it plays its effect; off, the sound passes as it comes"
     },
     "readouts_note": "The pictures' corners, each a parameter's name and its value as its control shows it (\"1/8\", \"50%\").",
     "readouts": {
@@ -1154,11 +1137,7 @@
       "thePitchOfWhat": "The pitch of what comes in: the note in the middle, under it how far it is off, from 50 cents flat to 50 sharp, lit when it is within 3 cents; and the frequency and the cents as numbers. A dash where there is no pitch: silence, noise or a chord."
     },
     "texts": {
-      "noPitch": "No pitch",
-      "pitch": "Pitch",
-      "tuning": "Tuning",
-      "reference": "Reference",
-      "mute": "Mute"
+      "noPitch": "No pitch"
     },
     "pitch_note": "What the tuner says of the pitch it hears: {{note}} is the note's name with its octave (\"A4\"), {{count}} how many cents it is off.",
     "pitch": {
@@ -1178,15 +1157,16 @@
       "theVoicesLevelIn": "The voice's level in each band, a column of lights where the carrier plays the band, over a mark where it listens to the voice. Drag sideways to move the carrier's bands up or down (Formant)."
     },
     "tooltips": {
-      "dragSidewaysToMove": "Drag sideways to move the carrier's bands up or down (Formant): a smaller or larger voice; with Shift in fine steps; double-click for its default; right-click for its menu"
+      "dragSidewaysToMove": "Drag sideways to move the carrier's bands up or down (Formant): a smaller or larger voice; with Shift in fine steps; double-click for its default; right-click for its menu",
+      "buzz": "Buzz: a bright saw at a pitch of its own, which Pitch sets",
+      "noise": "Noise: a whisper",
+      "voice": "Voice: the voice itself, smeared",
+      "track": "Track: the sound of another track, picked in the header"
     },
     "texts": {
-      "noise": "Noise",
-      "voice": "Voice",
       "consonant": "Consonant",
-      "track": "Track",
-      "carrier": "Carrier",
       "pitch": "Pitch",
+      "formant": "Formant",
       "range": "Range",
       "bands": "Bands",
       "low": "Low",
@@ -1199,18 +1179,15 @@
       "width": "Width",
       "output": "Output"
     },
-    "carriers_note": "The carrier as the picture names it: {{note}} is the buzz's note (\"C3\"), {{name}} the name of the track it plays.",
+    "carriers_note": "What the picture says of the carrier, beside the header that names it: {{note}} is the buzz's note (\"C3\"); noTrack, while Track has no track to play.",
     "carriers": {
       "buzz": "Buzz {{note}}",
-      "track": "Track: {{name}}",
-      "noTrack": "Track: pick one by the carrier"
+      "noTrack": "Track: pick one in the header"
     },
-    "readouts_note": "The bands' corner: {{count}} how many bands, {{low}} and {{high}} the lowest and the highest frequencies (\"120 Hz\"), {{formant}} the formant's shift in semitones (\"+2.0 st\").",
+    "readouts_note": "The bands' corner: {{count}} how many bands, {{low}} and {{high}} the lowest and the highest frequencies (\"120 Hz\").",
     "readouts": {
       "bands_one": "{{count}} band  {{low}} to {{high}}",
-      "bands_other": "{{count}} bands  {{low}} to {{high}}",
-      "bandsAndFormant_one": "{{count}} band  {{low}} to {{high}}  Formant {{formant}}",
-      "bandsAndFormant_other": "{{count}} bands  {{low}} to {{high}}  Formant {{formant}}"
+      "bands_other": "{{count}} bands  {{low}} to {{high}}"
     }
   }
 }

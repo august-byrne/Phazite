@@ -17,6 +17,7 @@
 #include "model/modulation/ModulationModel.h"
 #include "model/project/internal/ProjectContext.h"
 #include "ui/devices/CompressorEditor.h"
+#include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceGraph.h"
 #include "ui/devices/ModulatorEditor.h"
@@ -150,6 +151,11 @@ TEST_CASE ("An LFO's picture sets its depth with a drag up or down, and its rate
     auto editor = phazite::ui::createDeviceEditor (phazite::getDeviceHandle (song.context, synth));
     REQUIRE (editor != nullptr);
     phazite::test::TestWindow window (*editor, editor->getWidth(), editor->getHeight());
+
+    // The FM synth's LFO is on its third view, Filter & LFO.
+    auto* base = dynamic_cast<phazite::ui::DeviceEditorBase*> (editor.get());
+    REQUIRE (base != nullptr);
+    base->showView (2);
     const auto lfos = phazite::test::findAll<phazite::ui::LfoView> (*editor);
     REQUIRE (lfos.size() == 1);
     auto& lfo = *lfos.getFirst();

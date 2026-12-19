@@ -294,7 +294,8 @@ a turn of the EQ's wheel is. Screen readers read the chosen point's numbers as t
 
 The history shows the last two bars at the song's tempo, scrolling from right to left over lines at the beats and
 bars: a pale trace, what goes out over it in the device's colour, and how far the sound is turned down in red,
-hanging from the top, the deepest dips numbered (shaping transients, how far it is turned up or down, as a line about
+hanging from the top, the deepest dips numbered, each under its tip where it clears what went out and otherwise at the
+graph's top, on the graph's ground (shaping transients, how far it is turned up or down, as a line about
 the middle). Ducking, and compressing while a key is heard, the key shows as a line in its track's colour,
 named, in place of the red; and ducking, the Threshold is a line across the history to drag up or down against the key's level, as one undo step.
 The compressor keeps a reading for every half millisecond it plays while its editor shows (the loudest in, and out

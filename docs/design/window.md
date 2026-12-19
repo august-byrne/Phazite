@@ -429,7 +429,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   these, so that a size says what kind of text it is. A text sized by its box takes the largest of the four that fits
   and never goes under small, cut with an ellipsis rather than shrunk; a graph's labels are placed so that none meets
   another or leaves the graph, and one that doesn't fit is left out (the EQ's decades and gains go first). The Tuner's
-  note is a display of its own, 72 px. If the font files are missing, Phazite uses the system font.
+  note is a display of its own: at least 72 px (`TunerTint.noteSize`), as large as its dial allows in whole steps of the
+  heading's size, its octave a third as large. If the font files are missing, Phazite uses the system font.
 - **Phazite's voice: Newsreader,** a serif (SIL Open Font License 1.1, its Medium at 16 pt optical size, shipped beside
   Inter), only where Phazite speaks to you rather than shows a control: the empty song's title in the playlist. One
   face for controls and one for speech keeps the two apart without a box or a colour; where its file is missing, the

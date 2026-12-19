@@ -167,7 +167,7 @@ TEST_CASE ("Over a step sequencer's steps the pointer is the crosshair, where a 
     CHECK (getChangedArea (before, snapshot (*steps)).isEmpty());
 }
 
-TEST_CASE ("Over Age's record the pointer moves up and down, for the wow; over its band, sideways, the nearer end lit")
+TEST_CASE ("Over Age's record and the pitch's strip under it the pointer moves up and down, for the wow, the record ringed")
 {
     phazite::test::TestSong song;
     phazite::ui::AgeEditor editor (addDevice (song, phazite::devices::Age::typeID));
@@ -185,20 +185,10 @@ TEST_CASE ("Over Age's record the pointer moves up and down, for the wow; over i
     CHECK (ringed.contains (centre));
     CHECK (record.getDescription().startsWith ("Drag up or down for the wow"));
 
-    // On the band, nearer its high end: sideways, and only that end lit.
-    const auto band = editor.getBandArea();
-    mouse.moveTo ({ band.getRight() - 4, band.getCentreY() });
-    CHECK (record.getMouseCursor() == Cursor (Cursor::LeftRightResizeCursor));
-    const auto end = getChangedArea (before, snapshot (record));
-    REQUIRE_FALSE (end.isEmpty());
-    CHECK (end.getX() > band.getCentreX());
-    CHECK (band.contains (end.getCentre()));
-    CHECK (record.getDescription().contains ("the high cut"));
-
-    // Nearer its low end, that one.
-    mouse.moveTo ({ band.getX() + 2, band.getCentreY() });
-    CHECK (record.getMouseCursor() == Cursor (Cursor::LeftRightResizeCursor));
-    CHECK (record.getDescription().contains ("the low cut"));
+    // On the pitch's strip: the same, as a drag there is the wow too.
+    mouse.moveTo (editor.getPitchArea().getCentre());
+    CHECK (record.getMouseCursor() == Cursor (Cursor::UpDownResizeCursor));
+    CHECK (getChangedArea (before, snapshot (record)).contains (centre));
 }
 
 TEST_CASE ("Over the pictures of Motion's chorus, flanger and phaser the pointer grabs the dot, which lights up under it")

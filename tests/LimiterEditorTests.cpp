@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The limiter's editor (src/ui/devices/LimiterEditor.h), the meters it shows (ui::ValueMeter), and the history it shares with the
-// compressor (src/ui/devices/LevelHistoryView.h): its ceiling's line to drag, and its beats and bars.
+// The limiter's editor (src/ui/devices/LimiterEditor.h), the meters it shows (ui::ValueMeter) with their peaks, and the history
+// it shares with the compressor (src/ui/devices/LevelHistoryView.h): its ceiling's line to drag, and its beats and bars; its Main
+// whole at the default dock and at 1192 by 398; the peaks reset by a click or from the keyboard, repainted only where their
+// numbers read otherwise, and each whole in its column.
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
@@ -16,9 +18,14 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/ValueText.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/LimiterEditor.h"
+#include "ui/devices/ParameterControls.h"
+#include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace
@@ -135,6 +142,340 @@ TEST_CASE ("The limiter's editor shows its knobs, meters and history, with the c
     mouse.pause();
     mouse.doubleClick ({ 40, y });
     CHECK (ceiling() == doctest::Approx (-1.0f));
+}
+
+TEST_CASE ("The limiter's Main shows whole at 552 by 260 and at 1192 by 398: its history taking the width, its three meters "
+           "named in full, and under them one untitled group of the Gain and the Ceiling, large, and the Release beside them")
+{
+    phazite::ui::LookAndFeel lookAndFeel; // whose fonts set the names' widths
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = phazite::test::addOwnDevice (s, phazite::getMasterID (s), Limiter::typeID);
+    REQUIRE (id.isValid());
+    phazite::ui::LimiterEditor editor (phazite::makeDeviceHandle (s, id));
+    phazite::test::TestWindow window (editor, 552, 260);
+    REQUIRE (editor.getMinimumHeightAtWidth (552) <= 260);
+    auto& display = editor.getDisplay();
+    const auto boundsOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+    auto historyWidth = 0;
+
+    // The peaks are drawn, not labels, so the check for cut controls doesn't see them: each column holds the widest a peak
+    // reads, whole.
+    const auto checkPeaksWhole = [&display]
+    {
+        const juce::Font font { juce::FontOptions (phazite::ui::TextSize::small) };
+        const auto column = display.getPeaksButton().getWidth() / phazite::ui::LimiterDisplay::numMeters;
+        CHECK ((float) column >= juce::GlyphArrangement::getStringWidth (font, phazite::ui::formatDecibels (-88.8)));
+    };
+
+    for (const auto& [width, height] : { std::pair { 552, 260 }, std::pair { 1192, 398 } })
+    {
+        CAPTURE (width);
+        editor.setSize (width, height);
+        auto& layout = editor.getLayout();
+        CHECK_FALSE (layout.usesPages());
+        CHECK (editor.getMoreButton() == nullptr);
+        CHECK (editor.getHeader() == nullptr);
+
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+        {
+            CHECK_FALSE (layout.usesTabs (column));
+
+            for (int part = 0; part < layout.getNumParts (column); ++part)
+                CHECK (layout.getTitle (column, part).isEmpty());
+        }
+
+        CHECK (display.isShowing());
+        CHECK (phazite::test::findCutControls (editor).isEmpty());
+        phazite::test::checkChildrenApart (editor);
+        phazite::test::checkChildrenApart (display);
+
+        // The meters, each named in full under it, the name whole, and its peak under its name.
+        const char* names[] = { "Input", "Reduction", "Output" };
+
+        for (int meter = 0; meter < phazite::ui::LimiterDisplay::numMeters; ++meter)
+        {
+            const auto& name = display.getMeterName (meter);
+            CHECK (name.getText() == juce::String (names[meter]));
+            CHECK ((float) name.getWidth() >= juce::GlyphArrangement::getStringWidth (name.getFont(), name.getText()));
+            CHECK (display.getPeaksButton().getBounds().getY() >= name.getBottom());
+        }
+
+        checkPeaksWhole();
+
+        // Gain and Ceiling large, Release compact at their right, level with their foot; all under the history, at the right.
+        auto* gain = editor.findControlForTests ("gain");
+        auto* ceiling = editor.findControlForTests ("ceiling");
+        auto* release = editor.findControlForTests ("release");
+        REQUIRE (gain != nullptr);
+        REQUIRE (ceiling != nullptr);
+        REQUIRE (release != nullptr);
+
+        for (auto* control : { gain, ceiling, release })
+        {
+            CHECK (control->isShowing());
+            CHECK (boundsOf (display).getBottom() < boundsOf (*control).getY());
+        }
+
+        CHECK (ceiling->getWidth() == gain->getWidth());
+        CHECK (release->getWidth() < gain->getWidth());
+        CHECK (boundsOf (*release).getX() > boundsOf (*ceiling).getRight());
+        CHECK (boundsOf (*release).getBottom() == boundsOf (*ceiling).getBottom());
+        CHECK (boundsOf (*release).getRight()
+               > width - 2 * phazite::ui::ParameterControls::getCellWidth (phazite::ui::ParameterControls::Size::compact));
+
+        // Wider, the history takes what is to spare: at 1192, most of the editor.
+        CHECK (display.getHistory().getWidth() > historyWidth);
+        historyWidth = display.getHistory().getWidth();
+    }
+
+    CHECK (historyWidth > 1192 - 2 * phazite::ui::LimiterDisplay::getMetersWidth());
+
+    // At a third of the dock, the meters under the history: the peaks whole still.
+    editor.setSize (184, 272);
+    CHECK (display.isShowing());
+    CHECK (phazite::ui::LimiterDisplay::stacksAt (display.getWidth()));
+    checkPeaksWhole();
+}
+
+TEST_CASE ("The limiter's meters show their peaks under them, held for a second, then what they reach since; a click resets them")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = phazite::test::addOwnDevice (s, phazite::getMasterID (s), Limiter::typeID);
+    REQUIRE (id.isValid());
+    phazite::getSession (song.context)->update();
+    const auto device = phazite::makeDeviceHandle (s, id);
+    auto* limiter = device.getProcessor<Limiter>();
+    REQUIRE (limiter != nullptr);
+    limiter->prepare (48000.0, 48000);
+    phazite::test::HeldClock clock;
+
+    phazite::ui::LimiterEditor editor (device);
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto& display = editor.getDisplay();
+    const auto peak = [&display] (int meter) { return display.getPeakText (meter).getFloatValue(); };
+
+    // Shown, as the ticker sees it: a tick while the test lets messages run (the click from the keyboard) refreshes it, and
+    // doesn't empty it as one shown again.
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+
+    // Nothing played yet: silence in and out, nothing turned down.
+    CHECK (display.getPeakText (0) == juce::String ("-inf dB"));
+    CHECK (display.getPeakText (1) == juce::String ("0.0 dB"));
+    CHECK (display.getPeakText (2) == juce::String ("-inf dB"));
+
+    // A full-scale sine pushed 12 dB: in at +12 dB, turned down 13 dB, out at the ceiling.
+    playLoud (*limiter, 4800);
+    editor.refresh();
+    CHECK (display.getPeakText (0) == juce::String ("+12.0 dB"));
+    CHECK (peak (1) == doctest::Approx (-13.0f).epsilon (0.03));
+    CHECK (peak (2) == doctest::Approx (-1.0f).epsilon (0.01));
+
+    // Silence after it: the peaks hold for a second, the meters falling meanwhile.
+    for (int tick = 0; tick < 4; ++tick)
+    {
+        clock.advance (200.0);
+        editor.refresh();
+    }
+
+    CHECK (display.getPeakText (0) == juce::String ("+12.0 dB"));
+    CHECK (peak (1) == doctest::Approx (-13.0f).epsilon (0.03));
+    CHECK (display.getInputMeter().getValue() < 0.0f);
+
+    // Past the second: the level now, fallen.
+    clock.advance (300.0);
+    editor.refresh();
+    CHECK (peak (0) < 12.0f);
+    CHECK (peak (0) > 0.0f);
+    CHECK (peak (1) > -13.0f);
+
+    // Loud again, then a few quiet ticks: a click on the peaks takes the levels now, without waiting for the second.
+    playLoud (*limiter, 4800);
+    editor.refresh();
+    CHECK (display.getPeakText (0) == juce::String ("+12.0 dB"));
+
+    for (int tick = 0; tick < 4; ++tick)
+        editor.refresh();
+
+    auto& button = display.getPeaksButton();
+    CHECK (button.getTooltip().contains ("click to reset"));
+    CHECK (button.getDescription().startsWith ("Input +12.0 dB, reduction -1"));
+    phazite::test::Mouse mouse (button);
+    mouse.click (button.getLocalBounds().getCentre());
+    CHECK (peak (0) == doctest::Approx (10.0f));
+    CHECK (peak (1) > -13.0f);
+    CHECK_FALSE (button.hasKeyboardFocus (false)); // a click leaves the keys where they were, and draws no focus
+
+    // A screen reader reads the three as they are now.
+    CHECK (button.getDescription()
+           == "Input " + display.getPeakText (0) + ", reduction " + display.getPeakText (1) + ", output " + display.getPeakText (2));
+
+    // From the keyboard: the peaks take the focus, and Return resets them as a click does.
+    playLoud (*limiter, 4800);
+    editor.refresh();
+
+    for (int tick = 0; tick < 4; ++tick)
+        editor.refresh();
+
+    CHECK (display.getPeakText (0) == juce::String ("+12.0 dB"));
+    CHECK (button.getWantsKeyboardFocus());
+    button.grabKeyboardFocus();
+    REQUIRE (button.hasKeyboardFocus (false));
+    window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    CHECK (phazite::test::dispatchMessagesUntil ([&peak] { return peak (0) < 12.0f; })); // a button's click comes as a message
+    CHECK (peak (0) == doctest::Approx (10.0f));
+    CHECK (button.getDescription().startsWith ("Input +10.0 dB"));
+}
+
+TEST_CASE ("The limiter's peaks repaint only where a number they show reads otherwise: in silence, or while they hold, never")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = phazite::test::addOwnDevice (s, phazite::getMasterID (s), Limiter::typeID);
+    REQUIRE (id.isValid());
+    phazite::getSession (song.context)->update();
+    const auto device = phazite::makeDeviceHandle (s, id);
+    auto* limiter = device.getProcessor<Limiter>();
+    REQUIRE (limiter != nullptr);
+    limiter->prepare (48000.0, 48000);
+    phazite::test::HeldClock clock;
+
+    phazite::ui::LimiterEditor editor (device);
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    const auto& button = editor.getDisplay().getPeaksButton();
+    const auto peaksArea = window.getLocalArea (&button, button.getLocalBounds());
+    const auto peaksRepainted = [&window, peaksArea] { return window.takeRepaintedArea().intersectsRectangle (peaksArea); };
+
+    // In silence, at rest: refresh after refresh, the peaks read the same and nothing of them repaints.
+    editor.refresh();
+    window.takeRepaintedArea();
+
+    for (int tick = 0; tick < 3; ++tick)
+    {
+        clock.advance (200.0);
+        editor.refresh();
+    }
+
+    CHECK_FALSE (peaksRepainted());
+
+    // A loud sound: the numbers read otherwise, and repaint.
+    playLoud (*limiter, 4800);
+    editor.refresh();
+    CHECK (peaksRepainted());
+
+    // Silence after it, within the second they hold: the meters fall, but the peaks read the same, and don't repaint.
+    clock.advance (200.0);
+    editor.refresh();
+    window.takeRepaintedArea();
+    clock.advance (200.0);
+    editor.refresh();
+    CHECK_FALSE (peaksRepainted());
+
+    // Past the second, they take the level now, fallen: they repaint.
+    clock.advance (700.0);
+    editor.refresh();
+    CHECK (peaksRepainted());
+}
+
+TEST_CASE ("A dynamics history's numbers lie inside it and apart: the ceiling's reading under its line near 0 dB, a dip's number "
+           "under its tip where that clears what went out, else at the top, and one that meets the reading under it where that "
+           "clears what went out")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = phazite::test::addOwnDevice (s, phazite::getMasterID (s), Limiter::typeID);
+    REQUIRE (id.isValid());
+    phazite::ui::LimiterEditor editor (phazite::makeDeviceHandle (s, id));
+    phazite::test::TestWindow window (editor, 1192, 398);
+    auto& history = editor.getDisplay().getHistory();
+    const auto innerOf = [&history] { return history.getLocalBounds().toFloat().reduced (1.0f); };
+    const auto inner = innerOf();
+
+    // Four seconds (two bars at 120), a dip in each third, 2, 6 and 3 dB deep, in its middle (the last third's, or near its
+    // end); what went out at a level.
+    const auto play = [&history] (float output, bool lastNearEnd = false)
+    {
+        history.clear();
+        constexpr float depths[] = { 2.0f, 6.0f, 3.0f };
+
+        for (int reading = 0; reading <= 400; ++reading)
+        {
+            const auto third = std::min (2, reading * 3 / 400), within = reading - third * 400 / 3;
+            const auto dipAt = third == 2 && lastNearEnd ? 120 : 60;
+            const auto reduction = within >= dipAt && within < dipAt + 10 ? depths[third] : 0.0f;
+            pushReading (history, 1000.0 + 10.0 * reading, {}, -6.0f, output, reduction);
+        }
+    };
+
+    // Each label whole inside the graph, and none on another.
+    const auto checkApart = [&history, &innerOf]
+    {
+        const auto labels = history.getLabels();
+
+        for (size_t i = 0; i < labels.size(); ++i)
+        {
+            CAPTURE (labels[i].text);
+            CHECK (innerOf().contains (labels[i].box));
+
+            for (auto j = i + 1; j < labels.size(); ++j)
+                CHECK_FALSE (labels[i].box.intersects (labels[j].box));
+        }
+
+        return labels;
+    };
+
+    // A limiter's: what went out at its ceiling, -1 dB, near the top. The ceiling's reading goes under its line, which leaves
+    // no room above it; the dips' numbers, which would sit on what went out under their tips, at the top.
+    play (-1.0f);
+    auto labels = checkApart();
+    REQUIRE (labels.size() == 4);
+    CHECK (labels[0].text == juce::String ("Ceiling -1.0 dB"));
+    CHECK (labels[0].box.getY() > history.getYForLevel (-1.0f));
+
+    for (size_t dip = 1; dip < labels.size(); ++dip)
+        CHECK (labels[dip].box.getY() == doctest::Approx (inner.getY()));
+
+    CHECK (labels[1].text == juce::String ("-2.0"));
+    CHECK (labels[2].text == juce::String ("-6.0"));
+    CHECK (labels[3].text == juce::String ("-3.0"));
+
+    // The ceiling lower, and what went out far under the dips' tips, as a compressor's often is: the reading above its line,
+    // each dip's number under its tip, above what went out.
+    auto* ceiling = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("ceiling"));
+    REQUIRE (ceiling != nullptr);
+    ceiling->setValue (-12.0, juce::sendNotificationSync);
+    play (-30.0f);
+    labels = checkApart();
+    REQUIRE (labels.size() == 4);
+    CHECK (labels[0].box.getBottom() < history.getYForLevel (-12.0f));
+
+    for (size_t dip = 1; dip < labels.size(); ++dip)
+    {
+        CHECK (labels[dip].box.getY() > inner.getY() + 1.0f);
+        CHECK (labels[dip].box.getBottom() < history.getYForLevel (-30.0f));
+    }
+
+    // At the default dock, the newest dip near the right end, where the ceiling's reading is, under its line near 0 dB. Where
+    // what went out is far under them, the dip's number goes just under the reading; where it is at the ceiling, just under
+    // the reading would sit on it, and the number gives way.
+    ceiling->setValue (-1.0, juce::sendNotificationSync);
+    window.setSize (552, 260);
+    REQUIRE (history.getWidth() < 600);
+    play (-30.0f, true);
+    labels = checkApart();
+    REQUIRE (labels.size() == 4);
+    CHECK (labels[3].text == juce::String ("-3.0"));
+    CHECK (labels[3].box.getY() > labels[0].box.getBottom());
+    CHECK (labels[3].box.getBottom() < history.getYForLevel (-30.0f));
+
+    play (-1.0f, true);
+    labels = checkApart();
+    REQUIRE (labels.size() == 3);
+    CHECK (labels[2].text == juce::String ("-6.0"));
 }
 
 TEST_CASE ("A dynamics history draws each reading across the time since the one before: a late tick as wide as it lasted")

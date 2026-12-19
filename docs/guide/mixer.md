@@ -126,7 +126,8 @@ strip says what plays into it ("Track, from Lead, Pad").
 A device with a sidechain input (Phazite's Compressor, Multiband and Vocoder, or a plug-in that has one) can listen to
 another track instead of the sound passing through it. You choose what it listens to inside the device: under
 **Sidechain** in the editor of one of Phazite's devices (in the Compressor's header while it ducks, and in its **More**
-while it compresses, and in the Multiband's **More**), or at the right end of a plug-in window's header.
+while it compresses, in the Multiband's **More**, and in the Vocoder's header, after its carrier's buttons, where
+picking a track makes **Track** its carrier), or at the right end of a plug-in window's header.
 
 - Its menu lists **None** and the other tracks, returns and buses, each with its colour. One whose sound comes from the
   device's own track would make a loop, so it is greyed out, with why.

@@ -39,9 +39,11 @@
 #include "ui/devices/DeviceMenus.h"
 #include "ui/devices/DynamicsCurve.h"
 #include "ui/devices/EqEditor.h"
+#include "ui/devices/LevelHistoryView.h"
 #include "ui/devices/ModulatorEditor.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/devices/SynthEditor.h"
+#include "ui/devices/TunerEditor.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/mixer/ChannelStrip.h"
@@ -66,16 +68,24 @@ namespace
 using phazite::DeviceID;
 using phazite::TrackID;
 
-// Whether a font's height is one of the scale's four sizes (TextSize), or the Tuner's note's own (TunerTint::noteSize).
+// Whether a font's height is one of the scale's four sizes (TextSize).
 bool isTextStep (float height)
 {
     namespace ui = phazite::ui;
 
-    for (const auto step : { ui::TextSize::small, ui::TextSize::body, ui::TextSize::title, ui::TextSize::heading, ui::TunerTint::noteSize })
+    for (const auto step : { ui::TextSize::small, ui::TextSize::body, ui::TextSize::title, ui::TextSize::heading })
         if (juce::exactlyEqual (height, step))
             return true;
 
     return false;
+}
+
+// Whether a font's height is one the Tuner's dial draws its note or its octave at now, which grow with the dial in whole
+// steps of the heading's size (TunerTint::noteSize at the least): those exactly, and only in the Tuner's editor.
+bool isTunerNoteSize (const phazite::ui::DeviceEditorBase& editor, float height)
+{
+    const auto* tuner = dynamic_cast<const phazite::ui::TunerEditor*> (&editor);
+    return tuner != nullptr && (juce::exactlyEqual (height, tuner->getNoteSize()) || juce::exactlyEqual (height, tuner->getOctaveSize()));
 }
 
 // The editors of a kind in a panel.
@@ -1283,12 +1293,6 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     const std::map<std::string, juce::String> cutAtAThird {
         { "phaziteCompressor Compress", "\"0.00 ms\", \"Look-Ahead\", Look-Ahead" },
         { "phaziteCompressor Duck", "\"120 ms\", \"0%\"" },
-        { "phaziteFM", "Op 1 Level, Op 1 Ratio, Op 1 Fine, Op 1 Attack, Op 1 Attack Curve, Op 1 Decay, Op 1 Decay Curve, "
-                       "Op 1 Sustain, Op 1 Release, Op 1 Release Curve, Op 2 On, Op 2 Level, Op 2 Ratio, Op 2 Fine, Op 2 Attack, "
-                       "Op 2 Attack Curve, Op 2 Decay, Op 2 Decay Curve, Op 2 Sustain, Op 2 Release, Op 2 Release Curve, Op 3 On, "
-                       "Op 3 Level, Op 3 Ratio, Op 3 Fine, Op 3 Attack, Op 3 Attack Curve, Op 3 Decay, Op 3 Decay Curve, "
-                       "Op 3 Sustain, Op 3 Release, Op 3 Release Curve, Op 4 On, Op 4 Level, Op 4 Ratio, Op 4 Fine, Op 4 Attack, "
-                       "Op 4 Attack Curve, Op 4 Decay, Op 4 Decay Curve, Op 4 Sustain, Op 4 Release, Op 4 Release Curve" },
     };
     // clang-format on
     std::map<std::string, juce::StringArray> cutThere;
@@ -1299,8 +1303,9 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     std::map<std::string, juce::StringArray> cutWords;
 
     // The labels of the graphs showing in an editor that meet one another or reach past their graph's edge, by their words:
-    // the dynamics curves' (the Compressor's, the Multiband's), which always show their axes' names and a number, and the
-    // EQ's (graph::placeLabel() lets a number give way). Each must show something; at the default dock the EQ shows its
+    // the dynamics curves' (the Compressor's, the Multiband's), which always show their axes' names and a number, the
+    // dynamics histories' (the Compressor's, the Limiter's: a line's reading and the dips' numbers), and the EQ's
+    // (graph::placeLabel() lets a number give way). Each must show something; at the default dock the EQ shows its
     // decades' numbers, 100, 1k and 10k (a high shelf is set by the top one), and its gains' every 12 dB.
     const auto findMeetingLabels = [] (juce::Component& editor, bool atDefault)
     {
@@ -1327,6 +1332,10 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
             CHECK (labels.size() >= 3);
             check (labels, curve->getLocalBounds().toFloat());
         }
+
+        for (auto* history : phazite::test::findAll<phazite::ui::LevelHistoryView> (editor))
+            if (history->isShowing())
+                check (history->getLabels(), history->getLocalBounds().toFloat());
 
         for (auto* eq : phazite::test::findAll<phazite::ui::EqEditor> (editor))
         {
@@ -1422,7 +1431,7 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
                                                      for (const auto height : heights)
                                                      {
                                                          CAPTURE (height);
-                                                         CHECK (isTextStep (height));
+                                                         CHECK ((isTextStep (height) || isTunerNoteSize (*editor, height)));
                                                      }
                                                  });
 

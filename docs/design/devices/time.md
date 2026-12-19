@@ -88,7 +88,9 @@ from three lock-free values (`devices::LiveValue`).
 
 ## Its editor
 
-The three modes as a choice along its top, each page a picture, a large Engage button and the mode's own controls only:
+The three modes as a choice along its top, with Engage beside them in the header, a switch as wide as a large knob's
+cell, to hit while the song plays. Each page is an untitled picture, which takes the width there is, and the mode's own
+controls only, untitled, whole at the default dock (552 by 260) and at 1192 by 398, with no pages or tabs:
 
 - **Half Speed:** a loop across, how far into its sound it has read up: the sound as it comes a faint diagonal, the
   loop read at its Speed a line under it, Smooth's fade shaded at its start. A dot at the fade's end, as high as the
@@ -98,12 +100,12 @@ The three modes as a choice along its top, each page a picture, a large Engage b
   Smooth.
 - **Tape Stop:** the speed falling along the Curve over the Stop, and the start rising past the sound's speed and back.
   A dot half way through the stop: sideways for the Stop (the note value while Sync is on), up or down for the Curve.
-  Then Sync, Note, Stop, Start and Curve.
+  Then the Stop, whose cell shows the Note in its place while Sync is on (as the Delay's Time and Note), and Sync
+  beside it; under them Start and Curve.
 
 The picture's corners read the mode's values by their names, each as its control shows it ("Smooth 20%", "Stop
 400 ms", "Gate 100%  Pitch 0 st"). While it plays a line marks where it is; the picture repaints only when what it
-draws moved. A drag of the dot is one
-undo step.
+draws moved. A drag of the dot is one undo step.
 
 ## Limits
 

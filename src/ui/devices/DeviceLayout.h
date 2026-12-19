@@ -135,11 +135,7 @@ public:
     int getNumPagesInBar() const noexcept { return pagesInBar; }
     juce::PopupMenu getMorePagesMenu();
 
-    // Makes a column show one part at a time at any height, with its tabs down its left side, as a list: for many short
-    // parts, such as a synth's envelopes, LFOs and modulation.
-    void setSideTabs (int column);
-
-    // A column's name, which names its page where it is in pages (a list of side tabs, which has no title of its own).
+    // A column's name, which names its page where it is in pages.
     void setColumnName (int column, const juce::String&);
 
     // Makes a column lead every page, where it shows its columns in pages, beside the page's own: what picks which part of the
@@ -178,6 +174,15 @@ public:
     void setPartNote (int column, int part, const juce::String& note, const juce::String& explanation = {});
     juce::String getPartNote (int column, int part) const;
 
+    // Another title for a titled part, as what it shows changes (the FM's selected operator's parts: "Op 2 Tone"): over it,
+    // on its tab, on its page's tab and as its content's title where that was its title. Placed again where it is laid out.
+    void setPartTitle (int column, int part, const juce::String& title);
+
+    // A part's title and tab faint while what it shows does nothing, as a part switched off shows them (the FM's selected
+    // operator's parts while it is off), or not; and whether a part's title shows faint now, off or so (for tests).
+    void setPartFaint (int column, int part, bool faint);
+    bool isPartFaint (int column, int part) const;
+
     // Where the shown part's note is drawn in its column's tabs' row; empty where none is (for tests).
     juce::Rectangle<int> getTabNoteArea (int column) const;
 
@@ -194,7 +199,7 @@ public:
     // What switches a part at its title (Part::titleSwitch), or nullptr.
     juce::Component* getTitleSwitch (int column, int part) const;
 
-    static constexpr int titleHeight = 18, sideTabWidth = 76, pageBarHeight = 22;
+    static constexpr int titleHeight = 18, pageBarHeight = 22;
     static juce::FontOptions getTitleFont();   // a part's title as drawn, for what draws a title of its own (the drum pads' kit)
     static constexpr int columnGap = Space::m; // between columns, and between views side by side
 
@@ -226,7 +231,6 @@ private:
     int getStackWholeHeight (size_t column, int width) const;     // stacked, each part whole (Part::Heights::whole)
     bool showsWholeUnderTabs (size_t column, int width, int height) const;
     int getColumnMinimumHeight (size_t column, int width) const; // stacked, or under its tabs
-    int getPartsWidth (size_t column, int width) const;          // what its parts are given of it, beside its side tabs
     int getWidthOf (size_t column) const;
     int getMinimumWidthOf (size_t column) const;
     std::pair<int, int> getSpreadWidths (size_t column) const; // a column that spreads: the first apart, and all apart
@@ -234,7 +238,6 @@ private:
     std::vector<int> getWidthsOf (const std::vector<size_t>& row, int width) const;
     // The columns in rows as wide, each as many as fit; as pages, each led by the pinned columns.
     std::vector<std::vector<size_t>> split (int width, bool asPages) const;
-    bool hasSideTabs (size_t column) const;
     bool spreads (size_t column) const;
     bool takesWidth (size_t column) const;
     bool holdsInTabRow (size_t column, const Part&, int width) const; // its title's control beside its tabs (Part::titleControlWidth)
@@ -250,7 +253,6 @@ private:
     void place (size_t column, juce::Rectangle<int>, bool leads);
     void placeStack (int column, juce::Rectangle<int>);
     void placeTabs (int column, juce::Rectangle<int>);
-    void placeSideTabs (int column, juce::Rectangle<int>);
     void placeSpread (int column, juce::Rectangle<int>);
     void placeTitled (size_t column, size_t part, juce::Rectangle<int> title, juce::Rectangle<int> content);
     void placeTitleControl (const Part&, juce::Rectangle<int>& title) const;

@@ -8,7 +8,8 @@ another track picked as its sidechain.
 
 ## Parameters
 
-The editor groups them as Carrier, Voice, Range and Response.
+The editor's header holds the Carrier; its Main the Pitch, the Voice and the Output beside the bands; its More the
+Range and the Response.
 
 ### Carrier
 
@@ -77,14 +78,23 @@ Picking a track for the vocoder makes Track the carrier in the same undo step.
 
 A hardware vocoder's bank of lights: a column for each band, as high as the voice is in it, standing where the carrier
 plays that band, over a mark where the band listens to the voice, so the Formant shows as the columns leaning away
-from their marks. The picture names the carrier (the buzz's note, as "Buzz C3"; the track that feeds it; or, in the
-warning colour, "Track: pick one by the carrier" while Track has none), shows how loud the carrier plays, and has a
-light for the consonants it hears.
+from their marks. It shows how loud the carrier plays and has a light for the consonants it hears. Of the carrier,
+which the header names, it says only what the header doesn't: the buzz's note ("Buzz C3"), or, in the warning colour,
+"Track: pick one in the header" while Track has no track.
 
 A drag sideways over the picture moves the Formant, as one undo step: the pointer is a left-and-right arrow there, the
-lines from the marks to the columns light up, and the hint bar says what a drag does. Beside the picture are the
-Carrier and its Pitch, with the picker of the carrier's track next to them; Formant and Unvoiced as large knobs; then
-the Range and Response controls.
+lines from the marks to the columns light up, and the hint bar says what a drag does. The picture says how many bands
+there are and their range ("40 bands  80 Hz to 12 kHz") while More's controls, which set them, don't show beside it,
+and only where that fits beside what it says of the carrier.
+
+The Carrier is the header's, its four buttons (a list where the header is narrow), each with a tooltip of what it
+plays, and with them the picker of the carrier's track (after them, or under them where the header is narrow), faint while the carrier isn't Track: its tooltip and its menu
+still work, and picking a track makes Track the carrier in the same undo step. Main is the picture first, taking the
+width, then the Pitch, faint and still but for the Buzz, which it tunes, Formant and Unvoiced as large knobs, and the
+Output under them at the right end, all one part: at a third of the dock, a page of its own named Formant, the Pitch
+and the Output in a row over Formant and Unvoiced. More is the Range (Bands, Low, High, Band Width) and the Response (Attack,
+Release, Brightness, Width). In the default dock Main shows whole, with no pages or tabs; from 1192 pixels wide, Main and
+More show side by side.
 
 ## Limits
 

@@ -425,11 +425,11 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
 
 //==============================================================================
 // Every view of Phazite's own devices, for reviews of their design rather than for the site: each device's editor in each of
-// its modes, its Main and More, pages and tabs, and in the states its own choices and groups show (the sampler's modes, an
-// FM operator's groups, the multiband's bands), as an example song plays through it, in the Devices view with the window at
-// three sizes and at a third of the default dock's width, and in a window of its own; and each kind of modulator's editor,
-// as its chip pops it out. In the dark theme
-// alone. Run them from a build in the repository with
+// its modes, its Main and More, pages and tabs, and in the states its own choices and groups show (the sampler's modes, the
+// FM synth's views and another operator selected, the multiband's bands), as an example song plays through it, in the
+// Devices view with the window at three sizes and at a third of the default dock's width, and in a window of its own; and
+// each kind of modulator's editor, as its chip pops it out. In the dark theme alone. Run them from a build in the repository
+// with
 //   phazite_tests.exe --test-suite=device-pictures --no-skip
 // with PHAZITE_DEVICE_PICTURES naming the folder for them (a folder for each device, its pictures numbered, and views.txt
 // saying what each shows), and PHAZITE_DEVICE_PICTURES_ONLY, where set, the devices to paint by name, separated by commas
@@ -480,14 +480,25 @@ std::vector<Shown> getStatesOf (const juce::String& typeName)
         for (int mode = 0; mode < 4; ++mode)
             states.push_back (showChoice (phazite::devices::Sampler::mode, mode));
     else if (typeName == "FM")
-        for (int group = 0; group < phazite::ui::FmEditor::numGroups; ++group)
+    {
+        for (int view = 0; view < 3; ++view)
             states.push_back (
-                [group] (phazite::ui::DeviceEditorBase& editor)
+                [view] (phazite::ui::DeviceEditorBase& editor)
                 {
-                    auto& fm = dynamic_cast<phazite::ui::FmEditor&> (editor);
-                    fm.showGroup ((phazite::ui::FmEditor::Group) group);
-                    return "group " + fm.getGroupTab ((phazite::ui::FmEditor::Group) group).getButtonText();
+                    editor.showView (view);
+                    return "view " + editor.getViewName (view);
                 });
+
+        // The Operators view with another operator selected, which a modulator.
+        states.push_back (
+            [] (phazite::ui::DeviceEditorBase& editor)
+            {
+                auto& fm = dynamic_cast<phazite::ui::FmEditor&> (editor);
+                editor.showView (0);
+                fm.selectOperator (1);
+                return juce::String ("operator 2 selected");
+            });
+    }
     else if (typeName == "Synth")
         for (int view = 0; view < 3; ++view)
             states.push_back (

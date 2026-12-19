@@ -42,14 +42,23 @@ down, and the loudest sample going out.
 
 - **History:** the last two bars at the song's tempo, scrolling from right to left over lines at the beats and bars:
   what comes in (after the gain), pale; what goes out, in the device's colour; and how far the sound is turned down,
-  in red, hanging from the top, the deepest dips numbered. The ceiling is a line across it: near it the pointer
-  becomes an up-and-down arrow, the line lights up and the hint bar says what a drag does; a drag moves the Ceiling,
-  as one undo step. Each reading is the most the meters reached since the one before, drawn at the middle of the time
+  in red, hanging from the top, the deepest dips numbered. The ceiling is a line across it, its name and level at its
+  right end, under it where above it would leave the graph: near it the pointer becomes an up-and-down arrow, the line
+  lights up and the hint bar says what a drag does; a drag moves the Ceiling, as one undo step. A dip's number stands
+  under its tip where it clears what went out, and otherwise at the graph's top; each number sits on the graph's
+  ground, inside it, and one that would meet the ceiling's reading goes just under it where that clears what went out,
+  and otherwise gives way. Each reading is the most the meters reached since the one before, drawn at the middle of the time
   it covers with a line through them, so each hit's reduction shows however short and a release draws as a line, not
   as steps; shown again after it was hidden, the history starts empty.
-- Beside it, three meters: **In**, **GR** (gain reduction, from the top) and **Out**, with the ceiling marked on In
-  and Out.
-- **Gain**, as a large knob, then **Ceiling** and **Release**.
+- Beside it, three meters, each named in full under it: **Input**, **Reduction** (from the top) and **Output**, with the
+  ceiling marked on Input and Output. Under each name is its peak: the loudest that came in and went out, and the
+  deepest reduction, each held for a second, as the mixer's meters hold theirs, then what the meter reached since; a
+  click on them, which leaves the keyboard focus where it was, or Return once Tab reaches them, resets all three, and a
+  screen reader reads the three. They repaint only when a tenth of a decibel changes. Where the editor is narrow (a
+  third of the dock) the meters stand under the history instead of beside it.
+- Under them, at the right, one untitled group: **Gain** and **Ceiling** as large knobs and **Release** beside them,
+  compact, level with their foot. The history takes the width there is to spare, and everything shows at the default
+  dock (552 by 260) and at 1192 by 398, with no pages or tabs.
 
 ## Limits
 

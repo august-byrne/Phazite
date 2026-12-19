@@ -147,12 +147,12 @@ juce::StringArray findCutControls (juce::Component&);
 // that they are cut short with an ellipsis: each by its words in quotes.
 juce::StringArray findCutWords (juce::Component&);
 
-// The same in a device's editor, its layout's pages each shown in turn and, on each, each part of a column under tabs (a
-// side tab's too): each title once. The page and the parts shown before show again after.
+// The same in a device's editor, its layout's pages each shown in turn and, on each, each part of a column under tabs:
+// each title once. The page and the parts shown before show again after.
 juce::StringArray findCutOnEveryPage (juce::Component& editor, ui::DeviceLayout&);
 
-// Calls look with each of a device's layout's pages shown in turn and, on each, each part of a column under tabs (a side
-// tab's too); the page and the parts shown before show again after.
+// Calls look with each of a device's layout's pages shown in turn and, on each, each part of a column under tabs; the page
+// and the parts shown before show again after.
 void forEveryPage (ui::DeviceLayout&, const std::function<void()>& look);
 
 // The heights of the fonts a component draws its letters in, painted whole (with its children) into an image, as

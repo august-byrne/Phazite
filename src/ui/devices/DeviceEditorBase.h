@@ -6,12 +6,13 @@
 // fit there, a More view (a button at the header's right lit while it shows); or a mode's own Main (and More) for a device
 // with modes (the compressor's Compress and Duck); or views of its own, named, under tabs (a synth's). Where the width takes
 // them, views show side by side, a line between them: Main and More both (the More button then hidden), or as many named
-// views as fit from the one chosen, their tabs all lit. The header row along the top holds the modes or the views' tabs, then
-// what the whole device is set by (a choice as buttons, a switch as a button, a picker), and the More button; a device with
-// none of them has none, and one with the More button alone has none while its Main and More show side by side. What it puts out (an output's level, its latency) may be its corner at the right, under the header,
-// beside every view and mode, on every page, a line between. A device's mix and its switch are its row's in the Devices view's
-// column, not its editor's: a window of its own shows the editor, and the row keeps them. What its sidechain listens to is its
-// editor's to choose (SidechainMenus.h).
+// views as fit from the one chosen, their tabs all lit. The header row along the top holds the modes or the views' tabs (one
+// list of them where they don't fit), then what the whole device is set by (a choice as buttons, a switch as a button, a
+// picker), and the More button; a device with none of them has none, and one with the More button alone has none while its
+// Main and More show side by side. What it puts out (an output's level, its latency) may be its corner at the right, under the
+// header, beside every view and mode, on every page, a line between. A device's mix and its switch are its row's in the Devices
+// view's column, not its editor's: a window of its own shows the editor, and the row keeps them. What its sidechain listens to
+// is its editor's to choose (SidechainMenus.h).
 #pragma once
 
 #include "DeviceEditors.h"
@@ -90,8 +91,8 @@ public:
     // its corner (nullptr for one without).
     juce::Component* getHeader() const noexcept;
 
-    // What shows of the header's items now (a choice's buttons or its list, a switch, an editor's own), each with the least
-    // width it keeps whole at: for tests.
+    // What shows of the header's items now (the views' tabs or their list, a choice's buttons or its list, a switch, an editor's
+    // own), each with the least width it keeps whole at: for tests.
     std::vector<std::pair<juce::Component*, int>> getShownHeaderItems() const;
     juce::Button* getMoreButton() const noexcept;
     const DeviceLayout* getCorner() const noexcept { return cornerLayout.get(); }
@@ -113,14 +114,12 @@ public:
     static constexpr int margin = Space::s, marginY = Space::xs;
     static constexpr int maximumWindowWidth = 1096, maximumSideBySideWidth = 1376;
 
-    // A view of a device's own (setViews()): its name, its columns, those that list their parts as side tabs, those that
-    // spread their parts side by side as the width takes them (DeviceLayout::setSpreads()) and those whose parts may have
-    // notes (DeviceLayout::setTakesNotes()).
+    // A view of a device's own (setViews()): its name, its columns, those that spread their parts side by side as the width
+    // takes them (DeviceLayout::setSpreads()) and those whose parts may have notes (DeviceLayout::setTakesNotes()).
     struct ViewParts
     {
         juce::String name;
         std::vector<DeviceLayout::Column> columns;
-        std::vector<int> sideTabColumns = {};
         std::vector<int> spreadColumns = {};
         std::vector<int> noteColumns = {};
     };
@@ -160,6 +159,12 @@ protected:
                                         const std::vector<ParameterEntry>& parameters, int columns,
                                         ParameterControls::Size = ParameterControls::Size::compact);
 
+    // A part of a device's main controls, untitled: some as large knobs in a row, and others, compact, at that row's right end,
+    // level with its foot (the reverb's Decay and Size with its Width, the limiter's Gain and Ceiling with its Release); where
+    // it is narrower than that, the compact ones under the large ones, at the right. Under tabs and on a page it is named by its
+    // first control.
+    DeviceLayout::Part makeHeroPart (const std::vector<ParameterEntry>& large, const std::vector<ParameterEntry>& compact);
+
     // What the whole device is set by, in the header's row after the modes or the views' tabs, in the order added: a choice as
     // buttons across (ChoiceButtons), or as pictures (ChoiceButtons::Picture: a filter's types), a switch as a button with its
     // name (ParameterSwitch), or a component of the editor's own (a picker) so wide, narrowing to its least. findControl()
@@ -193,11 +198,10 @@ protected:
         return kept;
     }
 
-    // Lays the parts out: call once, at the end of the editor's constructor, with the columns that list their parts as side
-    // tabs (DeviceLayout::setSideTabs()): its Main view, and its More view's where given. The editor's size is then as wide as
-    // its views side by side, where that is at most maximumSideBySideWidth, else its widest at the height it wants, at most
-    // maximumWindowWidth.
-    void setParts (std::vector<DeviceLayout::Column>, std::vector<int> sideTabColumns = {});
+    // Lays the parts out: call once, at the end of the editor's constructor, with its Main view's columns, and its More
+    // view's where given. The editor's size is then as wide as its views side by side, where that is at most
+    // maximumSideBySideWidth, else its widest at the height it wants, at most maximumWindowWidth.
+    void setParts (std::vector<DeviceLayout::Column>);
     void setParts (std::vector<DeviceLayout::Column> main, std::vector<DeviceLayout::Column> more);
 
     // For a device whose parts are views of its own, named, under tabs in the header (a synth's Sound and Envelopes & LFOs), in
@@ -245,8 +249,8 @@ private:
     std::vector<int> shownGroup; // the views that show now, side by side
     bool hasNamedViews = false;  // views of its own, under tabs
 
-    void addView (juce::String name, std::vector<DeviceLayout::Column>, int mode, bool more, const std::vector<int>& sideTabColumns = {},
-                  const std::vector<int>& spreadColumns = {}, const std::vector<int>& noteColumns = {});
+    void addView (juce::String name, std::vector<DeviceLayout::Column>, int mode, bool more, const std::vector<int>& spreadColumns = {},
+                  const std::vector<int>& noteColumns = {});
     void finishLayout();
     void showMode (int);
     void chooseView (int);

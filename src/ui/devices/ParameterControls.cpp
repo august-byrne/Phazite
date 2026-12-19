@@ -350,6 +350,7 @@ struct ParameterControls::Control
     std::unique_ptr<Control> other; // the parameter that shares its cell
     ParameterEntry::Test showsOther;
     bool otherShown = false;
+    bool keepsName = false; // its name over a table's column, shown while the other shows in its place
 
     juce::Component* getComponent() const
     {
@@ -647,10 +648,13 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
         addChildComponent (*control->stillCover);
     }
 
-    // The parameter that shares its cell, hidden until its test shows it.
+    // The parameter that shares its cell, hidden until its test shows it. Over a table, the column keeps its first row's
+    // name whichever of the two shows there, as the other rows show either.
     if (entry.other != nullptr)
     {
-        control->other = makeControl (device, *entry.other, dropFromNames, namedAbove);
+        const auto keepsName = size == Size::strip && control->name != nullptr;
+        control->keepsName = keepsName;
+        control->other = makeControl (device, *entry.other, dropFromNames, namedAbove && ! keepsName);
         control->showsOther = entry.showsOther;
 
         if (control->other != nullptr)
@@ -953,6 +957,9 @@ void ParameterControls::showValues (const std::vector<float>& deviceValues)
             {
                 control->setVisible (! otherNow);
                 control->other->setVisible (otherNow);
+
+                if (control->keepsName && ! rowAlone.has_value())
+                    control->name->setVisible (true);
             }
         }
 

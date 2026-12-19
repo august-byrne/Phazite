@@ -118,6 +118,14 @@ public:
 
     float getYForLevel (float decibels) const; // in its own coordinates
 
+    // The numbers it draws over its traces, each on the graph's ground so that it reads over them, in its own coordinates: the
+    // line's name and level at its right end, above the line, or under it where above would leave the graph (a ceiling near
+    // 0 dB); then, while how far it turned down shows from the top, its deepest dips' decibels, each under its tip where it
+    // clears the loudest of what went out there, or else at the graph's top, over how far it turned down. Each lies inside
+    // the graph; a dip's number that would meet one placed before it goes just under that one where it clears what went
+    // out there, and otherwise gives way.
+    std::vector<graph::PlacedText> getLabels() const;
+
     // Near the line, what a drag does; nothing elsewhere.
     juce::String getTooltip() override;
 
@@ -151,6 +159,8 @@ private:
 
     void describe(); // for screen readers: what it shows, and how its line moves
     graph::LevelAxis getLevels() const;
+    float getReductionY (float reduction) const;                // the reduction's tip, hanging from the top
+    float getHighestOutputY (juce::Range<float> columns) const; // what went out at its loudest between two columns
     void addLines (double fromMilliseconds, double toMilliseconds, const SongTime&);
     bool isFlat() const; // nothing in view but silence, without lines: a picture that doesn't move
     juce::Path makeTrace (float Reading::* value, const std::function<float (float)>& yFor) const; // through its readings

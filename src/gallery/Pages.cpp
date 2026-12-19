@@ -863,6 +863,40 @@ namespace
                 }
             }
 
+            // A value strip, a dense table's cell: one going one way, plain, filled from its start; one going both ways, named,
+            // filled from its middle.
+            for (const auto bothWays : { false, true })
+            {
+                const auto row = addRow (bothWays ? "Value strip, both ways, named" : "Value strip, one way", controlRowHeight);
+
+                for (const auto column : { restColumn, focusedColumn, onColumn, modulatedColumn, disabledColumn })
+                {
+                    auto strip = std::make_unique<ui::ValueStrip> (bothWays ? "Gain" : "Amount", bothWays ? 0.0 : 0.5);
+
+                    if (bothWays)
+                    {
+                        strip->setRange (-12.0, 12.0);
+                        strip->textFromValueFunction = [] (double value)
+                        { return (value > 0.0 ? "+" : "") + juce::String (value, 1) + " dB"; };
+                        strip->setValue (column == restColumn ? 0.0 : 4.5, juce::dontSendNotification);
+                        strip->setCaption ("Gain");
+                    }
+                    else
+                    {
+                        strip->setRange (0.0, 1.0);
+                        strip->textFromValueFunction = [] (double value) { return juce::String (juce::roundToInt (value * 100.0)) + "%"; };
+                        strip->setValue (column == restColumn ? 0.5 : 0.8, juce::dontSendNotification);
+                    }
+
+                    if (column == modulatedColumn)
+                        strip->setModulation (ModulationRange { 0.55f, 0.95f, 0.7f, true });
+
+                    strip->setEnabled (column != disabledColumn);
+                    strip->refreshValue();
+                    place (std::move (strip), row, column);
+                }
+            }
+
             {
                 const auto row = addRow ("Fader", controlRowHeight);
 
@@ -980,7 +1014,9 @@ namespace
 
                 // A control on a ground fills its cell, as a strip's buttons and the Add track row fill theirs; an icon
                 // button with words is as wide as the playlist's Add track, one without as tall as it is wide.
-                if (dynamic_cast<ui::Knob*> (cell.component) != nullptr)
+                if (dynamic_cast<ui::ValueStrip*> (cell.component) != nullptr)
+                    area = area.withSizeKeepingCentre (area.getWidth(), ui::valueStripHeight);
+                else if (dynamic_cast<ui::Knob*> (cell.component) != nullptr)
                     area = area.withSizeKeepingCentre (ui::knobSize, ui::knobSize).withX (area.getX());
                 else if (dynamic_cast<ui::ValueMeter*> (cell.component) != nullptr)
                     area = area.withWidth (ui::Space::m);

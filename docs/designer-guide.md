@@ -221,7 +221,7 @@ It refuses:
 - **Four text sizes.** Text is small, body, title or heading (`TextSize` in `base.tokens.json`), and nothing between: a text
   sized by its box takes the largest of them that fits and is cut with an ellipsis rather than shrunk
   (`LookAndFeel::getTextSizeFor()`), and a graph leaves out a label that doesn't fit rather than shrink it. The Tuner's
-  note, a display, has its own size (`TunerTint.noteSize`).
+  note, a display, is at least its own size (`TunerTint.noteSize`) and grows with its dial in whole steps of the heading's.
 - **One edge for every mark.** A tick box and a radio share their edge (`checkboxBorder`, `ButtonTint.markEdge`) and
   fill (`checkbox`); a lamp's mark while off (a muted track's ring, the record sign) is drawn in the ink of what it sits
   on at `TrackTint.markInk`, so that it reads at least 3:1 on a header's surface and its washes, which a test checks.

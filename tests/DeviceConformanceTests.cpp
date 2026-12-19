@@ -179,7 +179,8 @@ constexpr Exception exceptions[] = {
       "Frequency modulation puts sidebands at the carrier's frequency less whole multiples of the modulator's, which ratios a "
       "little apart from a whole multiple (Fine, Detune) put a few hertz from 0 Hz: heard as nothing, and no blocker takes them "
       "away without the lowest notes too. Its DC blocker (12 dB at 5 Hz) takes away what lies at 0 Hz and below a "
-      "few hertz, a new synth's electric piano's included (0.0085 now, 0.08 with the 6 dB blocker before)." },
+      "few hertz, a new synth's electric piano's included (0.0083); a modulator a fifth of a semitone off its carrier, bending "
+      "it hard, leaves 0.039 (drawn on purpose, below)." },
 
 };
 
@@ -197,7 +198,8 @@ constexpr std::array<LeftAtDefault, 0> leftAtDefault {};
 
 // Settings drawn on purpose for the offset rule, over drawn ones, where twelve draws seldom land: what is known to put an
 // offset under the notes, which an instrument takes away (an oscillator ring-modulated or FM-ed by another at its pitch or
-// an octave up, a synced wave driven hard).
+// an octave up, a synced wave driven hard), or which an instrument is known to leave (an FM operator bent by one a few cents
+// off its pitch).
 struct OnPurpose
 {
     std::string_view typeID;
@@ -236,6 +238,26 @@ const OnPurpose onPurpose[] = {
         { "osc1Fine", 0.0f },
         { "drive", 18.0f },
         { "filterOn", 1.0f } } },
+    // A modulator a fifth of a semitone off its carrier's pitch, bending it hard: sidebands a few hertz from 0 Hz.
+    { "phaziteFM",
+      { { "algorithm", 0.0f },
+        { "op1On", 1.0f },
+        { "op2On", 1.0f },
+        { "op3On", 0.0f },
+        { "op4On", 0.0f },
+        { "op1Fixed", 0.0f },
+        { "op2Fixed", 0.0f },
+        { "filterOn", 0.0f },
+        { "phase", 0.0f },
+        { "spread", 0.0f },
+        { "lfoOn", 0.0f },
+        { "op1Ratio", 1.0f },
+        { "op1Fine", 0.0f },
+        { "op1Detune", 0.0f },
+        { "op2Ratio", 1.0f },
+        { "op2Fine", 0.0f },
+        { "op2Detune", 20.0f },
+        { "op2Level", 0.8f } } },
 };
 
 // Devices measured once in each of their modes, each under a name of its own, with its mode's choice as if it were the

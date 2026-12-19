@@ -121,109 +121,82 @@ column 2
     Phase | phase | buttons | help
     Quality | quality | buttons
 == FM (phaziteFM)
+-- view: Operators
 column 1
-  part: Operators
+  part: (untitled)
     Algorithm | algorithm | picture | own tooltip
     Timbre | timbre | knob
-    Op 1 On | op1On | part switch | own tooltip
-    Op 1 Level | op1Level | slider | own tooltip
-    Op 1 Ratio | op1Ratio | slider | own tooltip
-    Op 1 Fine | op1Fine | slider | own tooltip
-    Op 1 Frequency | op1Frequency | slider | own tooltip
-    Op 1 Attack | op1Attack | slider | own tooltip
-    Op 1 Attack Curve | op1AttackCurve | slider | own tooltip
-    Op 1 Decay | op1Decay | slider | own tooltip
-    Op 1 Decay Curve | op1DecayCurve | slider | own tooltip
-    Op 1 Sustain | op1Sustain | slider | own tooltip
-    Op 1 Release | op1Release | slider | own tooltip
-    Op 1 Release Curve | op1ReleaseCurve | slider | own tooltip
-    Op 1 Wave | op1Wave | picture
-    Op 1 Feedback | op1Feedback | slider | own tooltip
-    Op 1 Start Phase | op1Phase | slider | own tooltip
-    Fixed | op1Fixed | button | own tooltip
-    Op 1 Detune | op1Detune | slider | own tooltip
-    Op 1 Velocity | op1Velocity | slider | own tooltip
-    Op 1 Key Scale | op1KeyScale | slider | own tooltip
-    Op 2 On | op2On | part switch | own tooltip
-    Op 2 Level | op2Level | slider | own tooltip
-    Op 2 Ratio | op2Ratio | slider | own tooltip
-    Op 2 Fine | op2Fine | slider | own tooltip
-    Op 2 Frequency | op2Frequency | slider | own tooltip
-    Op 2 Attack | op2Attack | slider | own tooltip
-    Op 2 Attack Curve | op2AttackCurve | slider | own tooltip
-    Op 2 Decay | op2Decay | slider | own tooltip
-    Op 2 Decay Curve | op2DecayCurve | slider | own tooltip
-    Op 2 Sustain | op2Sustain | slider | own tooltip
-    Op 2 Release | op2Release | slider | own tooltip
-    Op 2 Release Curve | op2ReleaseCurve | slider | own tooltip
-    Op 2 Wave | op2Wave | picture
-    Op 2 Feedback | op2Feedback | slider | own tooltip
-    Op 2 Start Phase | op2Phase | slider | own tooltip
-    Fixed | op2Fixed | button | own tooltip
-    Op 2 Detune | op2Detune | slider | own tooltip
-    Op 2 Velocity | op2Velocity | slider | own tooltip
-    Op 2 Key Scale | op2KeyScale | slider | own tooltip
-    Op 3 On | op3On | part switch | own tooltip
-    Op 3 Level | op3Level | slider | own tooltip
-    Op 3 Ratio | op3Ratio | slider | own tooltip
-    Op 3 Fine | op3Fine | slider | own tooltip
-    Op 3 Frequency | op3Frequency | slider | own tooltip
-    Op 3 Attack | op3Attack | slider | own tooltip
-    Op 3 Attack Curve | op3AttackCurve | slider | own tooltip
-    Op 3 Decay | op3Decay | slider | own tooltip
-    Op 3 Decay Curve | op3DecayCurve | slider | own tooltip
-    Op 3 Sustain | op3Sustain | slider | own tooltip
-    Op 3 Release | op3Release | slider | own tooltip
-    Op 3 Release Curve | op3ReleaseCurve | slider | own tooltip
-    Op 3 Wave | op3Wave | picture
-    Op 3 Feedback | op3Feedback | slider | own tooltip
-    Op 3 Start Phase | op3Phase | slider | own tooltip
-    Fixed | op3Fixed | button | own tooltip
-    Op 3 Detune | op3Detune | slider | own tooltip
-    Op 3 Velocity | op3Velocity | slider | own tooltip
-    Op 3 Key Scale | op3KeyScale | slider | own tooltip
-    Op 4 On | op4On | part switch | own tooltip
-    Op 4 Level | op4Level | slider | own tooltip
-    Op 4 Ratio | op4Ratio | slider | own tooltip
-    Op 4 Fine | op4Fine | slider | own tooltip
-    Op 4 Frequency | op4Frequency | slider | own tooltip
-    Op 4 Attack | op4Attack | slider | own tooltip
-    Op 4 Attack Curve | op4AttackCurve | slider | own tooltip
-    Op 4 Decay | op4Decay | slider | own tooltip
-    Op 4 Decay Curve | op4DecayCurve | slider | own tooltip
-    Op 4 Sustain | op4Sustain | slider | own tooltip
-    Op 4 Release | op4Release | slider | own tooltip
-    Op 4 Release Curve | op4ReleaseCurve | slider | own tooltip
-    Op 4 Wave | op4Wave | picture
-    Op 4 Feedback | op4Feedback | slider | own tooltip
-    Op 4 Start Phase | op4Phase | slider | own tooltip
-    Fixed | op4Fixed | button | own tooltip
-    Op 4 Detune | op4Detune | slider | own tooltip
-    Op 4 Velocity | op4Velocity | slider | own tooltip
-    Op 4 Key Scale | op4KeyScale | slider | own tooltip
 column 2
+  part: (untitled)
+    Level | op1Level | strip | own tooltip
+    Ratio | op1Ratio | strip | own tooltip
+    Op 1 Frequency | op1Frequency | strip | own tooltip
+    Fine | op1Fine | strip | own tooltip
+    Op 2 Level | op2Level | strip | own tooltip
+    Op 2 Ratio | op2Ratio | strip | own tooltip
+    Op 2 Frequency | op2Frequency | strip | own tooltip
+    Op 2 Fine | op2Fine | strip | own tooltip
+    Op 3 Level | op3Level | strip | own tooltip
+    Op 3 Ratio | op3Ratio | strip | own tooltip
+    Op 3 Frequency | op3Frequency | strip | own tooltip
+    Op 3 Fine | op3Fine | strip | own tooltip
+    Op 4 Level | op4Level | strip | own tooltip
+    Op 4 Ratio | op4Ratio | strip | own tooltip
+    Op 4 Frequency | op4Frequency | strip | own tooltip
+    Op 4 Fine | op4Fine | strip | own tooltip
+    Op 1 On | op1On | part switch | own tooltip
+    Op 2 On | op2On | part switch | own tooltip
+    Op 3 On | op3On | part switch | own tooltip
+    Op 4 On | op4On | part switch | own tooltip
+column 3
+  part: Op 1 Envelope
+    Attack | op1Attack | strip | own tooltip
+    Decay | op1Decay | strip | own tooltip
+    Sustain | op1Sustain | strip | own tooltip
+    Release | op1Release | strip | own tooltip
+column 4
+  part: Op 1 Tone
+    Op 1 Wave | op1Wave | buttons | own tooltip
+    Feedback | op1Feedback | knob | own tooltip
+    Start Phase | op1Phase | knob | own tooltip
+column 5
+  part: Pitch
+    Fixed | op1Fixed | button | own tooltip
+    Detune | op1Detune | knob | own tooltip
+  part: Scaling
+    Velocity | op1Velocity | knob | own tooltip
+    Key Scale | op1KeyScale | knob | own tooltip
+column 6
+  part: Curves
+    Attack Curve | op1AttackCurve | knob | own tooltip
+    Decay Curve | op1DecayCurve | knob | own tooltip
+    Release Curve | op1ReleaseCurve | knob | own tooltip
+-- view: Voice & Pitch Envelope
+column 1
   part: Pitch Envelope
     Amount | pitchAmount | knob
     Decay | pitchDecay | knob
-    Key Time | keyTime | knob
+column 2
   part: Voice
     Mode | voiceMode | buttons
     Glide | glide | knob
     Bend | bendRange | knob
+    Key Time | keyTime | knob
     Phase | phase | buttons
     Spread | spread | knob
+  part: (untitled)
     Level | level | knob
-column 3
+-- view: Filter & LFO
+column 1
   part: Filter [Filter On | filterOn | part switch | own tooltip]
     Type | filterType | list
     Slope | filterSlope | buttons
     Cutoff | cutoff | knob
     Resonance | resonance | knob
     Key | keyTracking | knob
-    Envelope | filterEnvelope | knob
     Velocity | filterVelocity | knob
-column 4
-  part: Filter Envelope
+column 2
+  part: Filter Envelope [Filter Envelope On | filterEnvelopeOn | part switch | help]
     Attack | filterAttack | knob
     Decay | filterDecay | knob
     Sustain | filterSustain | knob
@@ -231,7 +204,8 @@ column 4
     Attack Curve | filterAttackCurve | knob
     Decay Curve | filterDecayCurve | knob
     Release Curve | filterReleaseCurve | knob
-column 5
+    Amount | filterEnvelope | knob
+column 3
   part: LFO [LFO On | lfoOn | part switch | own tooltip]
     Shape | lfoShape | list
     Rate | lfoRate | knob
@@ -666,13 +640,11 @@ column 2
   part: Monitor
 == Limiter (phaziteLimiter)
 column 1
-  part: History
-column 2
-  part: Gain
+  part: (untitled)
+  part: (untitled)
     Gain | gain | knob
-  part: Limit
-    Release | release | knob
     Ceiling | ceiling | knob
+    Release | release | knob
 == Saturator (phaziteSaturator)
 header: Shape | shape | buttons | own tooltip
 column 1
@@ -698,46 +670,48 @@ column 1
 modes: Medium | medium | tabs
 -- mode 1: Record
 column 1
-  part: Record
-    Low Cut | lowCut | knob
-    High Cut | highCut | knob
-    Band | band | part switch | own tooltip
+  part: (untitled)
 column 2
   part: Wobble [Wobble | wobble | part switch | own tooltip]
     Wow | wow | knob
     Wow Rate | wowRate | knob
     Flutter | flutter | knob
+  part: Drive [Drive | drive | part switch | own tooltip]
+    Drive | distortion | knob
+column 3
   part: Noise [Noise | noise | part switch | own tooltip]
     Hiss | hiss | knob
     Crackle | crackle | knob
     Density | density | knob
-column 3
-  part: Drive [Drive | drive | part switch | own tooltip]
-    Drive | distortion | knob
   part: Stereo [Stereo | stereo | part switch | own tooltip]
     Width | width | knob
     Bass Mono | bassMono | knob
--- mode 2: Tape
-column 1
-  part: Tape
+column 4
+  part: Tone [Tone | band | part switch | own tooltip]
     Low Cut | lowCut | knob
     High Cut | highCut | knob
-    Band | band | part switch | own tooltip
+-- mode 2: Tape
+column 1
+  part: (untitled)
 column 2
   part: Wobble [Wobble | wobble | part switch | own tooltip]
     Wow | wow | knob
     Wow Rate | wowRate | knob
     Flutter | flutter | knob
-  part: Noise [Noise | noise | part switch | own tooltip]
-    Hiss | hiss | knob
-    Dropouts | dropouts | knob
-column 3
   part: Drive [Drive | drive | part switch | own tooltip]
     Drive | distortion | knob
     Head Bump | headBump | knob
+column 3
+  part: Noise [Noise | noise | part switch | own tooltip]
+    Hiss | hiss | knob
+    Dropouts | dropouts | knob
   part: Stereo [Stereo | stereo | part switch | own tooltip]
     Width | width | knob
     Bass Mono | bassMono | knob
+column 4
+  part: Tone [Tone | band | part switch | own tooltip]
+    Low Cut | lowCut | knob
+    High Cut | highCut | knob
 == Delay (phaziteDelay)
 header: Character | character | buttons | own tooltip
 header: Ping-Pong | pingPong | button
@@ -892,23 +866,20 @@ column 1
     Safe Bass | safeBass | knob
 == Time (phaziteTime)
 modes: Mode | mode | tabs
+header: Engage | engage | button | help
 -- mode 1: Half Speed
 column 1
-  part: Time
+  part: (untitled)
 column 2
-  part: Engage
-    Engage | engage | picture | own tooltip
-  part: Loop
+  part: (untitled)
     Loop | loop | list | help
     Speed | speed | buttons | help
     Smooth | smooth | knob | help
 -- mode 2: Stutter
 column 1
-  part: Time
+  part: (untitled)
 column 2
-  part: Engage
-    Engage | engage | picture | own tooltip
-  part: Slice
+  part: (untitled)
     Slice | slice | list | help
     Every | every | list | help
     Gate | gate | knob | help
@@ -916,27 +887,26 @@ column 2
     Smooth | smooth | knob | help
 -- mode 3: Tape Stop
 column 1
-  part: Time
+  part: (untitled)
 column 2
-  part: Engage
-    Engage | engage | picture | own tooltip
-  part: Tape
-    Sync | stopSync | button | help
-    Note | stopNote | list | help
+  part: (untitled)
     Stop | stop | knob | help
+    Note | stopNote | knob | help
+    Sync | stopSync | button | help
     Start | start | knob | help
     Curve | curve | knob | help
 == Vocoder (phaziteVocoder)
+header: Carrier | carrier | buttons | own tooltip
 column 1
-  part: Bands
+  part: (untitled)
 column 2
-  part: Carrier
-    Carrier | carrier | list
+  part: (untitled)
     Pitch | pitch | knob
-  part: Voice
     Formant | formant | knob
     Unvoiced | unvoiced | knob
-column 3
+    Output | output | knob
+-- More
+column 1
   part: Range
     Bands | bands | list
     Low | lowFrequency | knob
@@ -947,30 +917,27 @@ column 3
     Release | release | knob
     Brightness | brightness | knob
     Width | stereo | knob
-    Output | output | knob
 == Stereo (phaziteStereo)
+header: Flip Left | invertLeft | button
+header: Flip Right | invertRight | button
+header: Swap | swap | button
+header: Mono | mono | button
+header: DC Filter | dcFilter | button
 column 1
-  part: Image
+  part: (untitled)
 column 2
-  part: Width
+  part: (untitled)
     Width | width | knob
     Spread | spread | knob
   part: Bass [Bass Mono | bassMono | part switch | own tooltip]
     Frequency | bassMonoFrequency | knob
 column 3
-  part: Sides
+  part: (untitled)
     Balance | balance | knob
-    Mono | mono | button
-    Swap | swap | button
-    Flip Left | invertLeft | button
-    Flip Right | invertRight | button
-  part: Output
-    DC Filter | dcFilter | button
+  part: (untitled)
     Output | gain | knob
 == Tuner (phaziteTuner)
+header: Reference | reference | slider | help
+header: Mute | mute | button | help
 column 1
-  part: Pitch
-column 2
-  part: Tuning
-    Reference | reference | knob | help
-    Mute | mute | button | help
+  part: (untitled)

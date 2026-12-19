@@ -172,7 +172,10 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   ("Sub and Noise", "LFO 1") and drawn as given, semibold in the text colour, as the look's section titles are
   ([vscode-look.md](../vscode-look.md)). A part may have no title, and then no title's row (a picture whose part says
   what it is, the EQ's graph with its band's row, the corner); under tabs it is named by its content's title, a grid's
-  first control's name;
+  first control's name. A part whose content follows a choice of the editor's takes another title as that changes
+  (`DeviceLayout::setPartTitle()`: the FM's selected operator's "Op 2 Envelope"), over it, on its tab and on its page's,
+  and shows its title and tab faint while what it shows does nothing, as a part switched off does
+  (`DeviceLayout::setPartFaint()`: the FM's selected operator's parts while it is off);
 - its parts are its Main view, and where it has more than fits the dock, a More view: the More button at the right of
   the header row shows More in Main's place, lit while it shows, and Main again. A device with views of its own (named,
   a synth's) has their tabs in the header instead. Where the width holds them at their own widths, views show side by
@@ -188,7 +191,11 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   themselves shows as a list of its options' names (the Filter's types, the Compressor's characters at a third of the
   dock). The first item beside the More button's room, with nothing before it, shows as a list there where its buttons
   don't fit there and the list does (the Saturator's shapes below the dock's width), and takes a row of its own only
-  where the list doesn't fit either. An editor with none of these has no header, and one with the More button alone has
+  where the list doesn't fit either. The modes' tabs and the views' tabs that don't all fit beside the More button's
+  room, each whole, show as one list of their names in their place (the Synth's and the FM's views at a third of the
+  dock), titled View for the views; a choice there shows the view as its tab's click does. A click on any of the
+  header's lists leaves the keys where they were, as a tab's click does (Space still plays). An editor with none of these
+  has no header, and one with the More button alone has
   none while its Main and More show side by side. The arrow keys move along its tabs, as along the pages' bar;
 - what the device puts out (its output's level, its latency) may be its corner: a column at the right, under the
   header, beside every view and mode, on every page, untitled, a line between, its width set aside first (the EQ keeps
@@ -256,7 +263,8 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   the height doesn't take those lines, more controls to a line, a list's name left out first, and a strip's name, which
   is never cut short, left out where it would be squeezed below 80 % (`ValueStrip::leastTextScale`). An
   entry may leave its control unnamed (`ParameterEntry::withoutName()`) where its words say what it is (the Multiband's
-  Mode buttons).
+  Mode buttons). Where two parameters share a cell of a table (the FM's overview: an operator's ratio, or its frequency
+  while it is fixed), the column keeps its first row's name whichever shows there.
 - **A control that does nothing as the device is set shows faint and still** (`ParameterEntry::doingSomethingWhile()`:
   a test of the device's values): its name and value faint too, it takes no drag, click, wheel or key (nor a click on
   its value, which would type one), its right-click menu (Automate, Modulate) still opens and its tooltip still shows; it
@@ -394,6 +402,8 @@ the editor's, or a redesign waiting in the backlog.
    added and a page's pointers are all one length; every other device's knobs have none, and their pointers reach
    nearer the rim.
 5. **A part that can be off has its switch in its title, or its tab, and nowhere else** (`DeviceLayout::Part::titleSwitch`).
+   Its tooltip is its parameter's help where that says what the switch does (the FM's Filter Envelope On), else that it
+   switches the part.
 6. **A choice shows by its count:** two to six options whose buttons fit three cells are buttons (`ChoiceButtons`),
    more options that are all numbers a stepped knob, any other a list as wide as its longest option; a switch is a
    button with its name. A mode that changes the whole page is a choice in the header (`DeviceEditorBase::setModes()`),
@@ -427,7 +437,7 @@ the gain), Release Curve (Rel Curve, as the Compressor's) and Hears Mid (Mid Dri
 mid band). The FM's Pitch part is Pitch Envelope, an operator's Phase its Start Phase and its Key its Key Scale; the
 Drum Sampler's Modes are Sample Mode and Layer Mode; the Vocoder's band width is Band Width and its Bright Brightness.
 A shortened word is written in full where its cell has room at the dock's size (the Multiband's crossovers are Low/Mid
-and Mid/High, after the bands they part); the filters' Key (the Synth's, the Sampler's and the FM's) and the Limiter's meters (In, GR, Out) wait for the
+and Mid/High, after the bands they part); the Limiter's meters are named Input, Reduction and Output in full; the filters' Key (the Synth's, the Sampler's and the FM's) waits for the
 cells that fit their names, as do the envelopes' A, D and R Curves.
 
 ## Mix

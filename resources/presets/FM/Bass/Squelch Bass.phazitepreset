@@ -95,6 +95,7 @@
       "filterEnvelope": 40.0,
       "keyTracking": 0.5,
       "filterVelocity": 0.2,
+      "filterEnvelopeOn": 1,
       "filterAttack": 0.0,
       "filterDecay": 320.0,
       "filterSustain": 0.15,

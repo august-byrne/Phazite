@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX37.
+hand checks DUX1 to DUX52.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -26,7 +26,8 @@ hand checks DUX1 to DUX37.
 - **The Filter:** its types as picture buttons in the header, drawn as the EQ draws its shapes; its response as wide
   as the editor; Slope, Character and Quality faint where they do nothing; the readout names Drive while the wheel
   turns over it.
-- **A header too narrow for its items** takes another row, and a choice whose buttons don't fit shows as a list.
+- **A header too narrow for its items** takes another row, and a choice whose buttons don't fit, or views whose tabs
+  don't, show as a list.
 - **The Synth** in three views, Sound, Envelopes & LFOs, and Matrix & Voice, side by side where the editor is wide
   enough: an oscillator's table chosen beside its tabs, Octave as two buttons, the Level beside the Filter; an envelope
   or LFO no slot uses says "not used"; an LFO's Rate turns into its Note while Sync is on.
@@ -56,6 +57,25 @@ hand checks DUX1 to DUX37.
   control; a Rate reads as a count of Rate Type's length ("×1.00") unless Rate Type is Hertz; a breakpoint envelope's
   points edited in its picture alone, by mouse, typed value or keyboard; a random source's Type, which did nothing, is
   gone.
+- **The FM synth** in three views, Operators, Voice & Pitch Envelope, and Filter & LFO: the algorithm beside a table of
+  the four operators' Level, Ratio and Fine, and the selected operator's envelope, tone, pitch, scaling and curves,
+  faint and still while it is off; a switch for the filter's envelope; nothing cut at a third of the dock.
+- **The Limiter:** Gain and Ceiling large with Release beside them under the meters; the meters named in full (Input,
+  Reduction, Output), each with its peak held a second, reset by a click or Return and read by screen readers; the
+  history as wide as the editor, its numbers inside it and apart, as in the Compressor's history.
+- **Age:** its parts in the order the sound goes through them, Wobble, Drive, Noise, Stereo and Tone (the band's switch,
+  with Low Cut and High Cut); the pitch a strip under the record where room is short and beside it where wide; the
+  band's own picture gone.
+- **Time:** Engage in the header, as wide as a large knob; with the Tape Stop's Sync on, the Stop's cell shows its Note.
+- **The Vocoder:** its carrier as four buttons in the header with the track picker beside them, faint unless Track; the
+  bands' picture first, then Pitch (faint but for the Buzz), Formant, Unvoiced and Output, one part that stays whole on
+  a page of its own in a narrow dock; Range and Response under More, beside Main from 1192 pixels wide; the picture
+  says of the carrier only what the header doesn't.
+- **Stereo:** its five switches as one row of named buttons in the header, the image taking the width, and the bar
+  under it named Phase, from -1 to +1.
+- **The Tuner:** the dial is the whole editor, its note as large as its height allows; the Reference is a field in the
+  header that takes a frequency or a note, beside Mute.
+- **The gallery** shows the value strips, one way and both ways, plain and named, in the knob's states.
 - **The EQ's Dynamic switch** is faint and still on a cut or a notch, its menu still there.
 - **One word for each idea** across the editors (Input, Output, Drive, Width, Low Cut and High Cut, Hold, Look-Ahead),
   the Multiband's labels made plain (Band Mix, Slow Release, Release Curve, Hears Mid), the FM's Pitch Envelope, Start

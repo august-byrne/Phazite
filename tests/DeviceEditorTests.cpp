@@ -495,16 +495,14 @@ TEST_CASE ("An editor's page and part tabs are bare names: the one in front with
         return image;
     };
 
-    // Below: its line along its foot, under its name; right (a list down a column's left): along its right edge.
-    const auto checkTab = [&] (juce::Button& tab, bool lineOnRight)
+    // Its line along its foot, under its name, facing what it shows under it.
+    const auto checkTab = [&] (juce::Button& tab)
     {
         CAPTURE (tab.getButtonText());
         const auto middle = tab.getHeight() / 2;
         const auto x = 2; // inside its end, away from the name
-        const auto onLine =
-            lineOnRight ? juce::Point<int> (tab.getWidth() - 1, middle) : juce::Point<int> (tab.getWidth() / 2, tab.getHeight() - 1);
-        const auto otherSide =
-            lineOnRight ? juce::Point<int> (tab.getWidth() / 2, tab.getHeight() - 1) : juce::Point<int> (tab.getWidth() - 1, middle);
+        const auto onLine = juce::Point<int> (tab.getWidth() / 2, tab.getHeight() - 1);
+        const auto otherSide = juce::Point<int> (tab.getWidth() - 1, middle);
 
         const auto at = [&] (bool front, juce::Button::ButtonState state)
         {
@@ -558,35 +556,20 @@ TEST_CASE ("An editor's page and part tabs are bare names: the one in front with
         layout.layOut ({ 0, 0, 220, 240 });
         REQUIRE (layout.usesPages());
         REQUIRE (layout.getNumPagesInBar() > 0);
-        checkTab (*layout.getPageTab (0), false);
+        checkTab (*layout.getPageTab (0));
         REQUIRE (layout.getMoreTab() != nullptr);
         REQUIRE (layout.getMoreTab()->isVisible());
-        checkTab (*layout.getMoreTab(), false);
+        checkTab (*layout.getMoreTab());
     }
 
-    SUBCASE ("The saturator's parts under tabs, and a column's parts in a list down its left")
+    SUBCASE ("The saturator's parts under tabs")
     {
         SongWithDevice saturator (phazite::devices::Saturator::typeID);
         const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*saturator.song, saturator.id));
         auto& base = dynamic_cast<phazite::ui::DeviceEditorBase&> (*editor);
         phazite::test::TestWindow window (*editor, base.getWidthForHeight (0), base.getMinimumHeight());
         REQUIRE (base.getLayout().usesTabs (2));
-        checkTab (*base.getLayout().getPartTab (2, 1), false);
-
-        using phazite::ui::DeviceLayout;
-        juce::Component listed;
-        juce::Component first, second, third;
-        DeviceLayout layout (listed, { { { .title = "Alpha", .content = &first, .width = 200, .height = 120, .minimumHeight = 120 },
-                                         { .title = "Bravo", .content = &second, .width = 200, .height = 120, .minimumHeight = 120 },
-                                         { .title = "Charlie", .content = &third, .width = 200, .height = 120, .minimumHeight = 120 } } });
-        layout.setSideTabs (0);
-        phazite::test::TestWindow listWindow (listed, 300, 140);
-        layout.layOut ({ 0, 0, 300, 140 });
-        REQUIRE (layout.usesTabs (0));
-        auto* tab = layout.getPartTab (0, 1);
-        REQUIRE (tab != nullptr);
-        CHECK (tab->getHeight() < tab->getWidth()); // one of a list down a column, not a row
-        checkTab (*tab, true);
+        checkTab (*base.getLayout().getPartTab (2, 1));
     }
 }
 

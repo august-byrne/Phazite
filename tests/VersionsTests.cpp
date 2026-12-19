@@ -14,6 +14,7 @@
 #include "devices/eq/Equalizer.h"
 #include "devices/modulation/Modulators.h"
 #include "devices/synth/Synth.h"
+#include "devices/tuner/Tuner.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Grid.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -284,10 +285,18 @@ TEST_CASE ("An effect's knob turned in the Devices view, then double-clicked bac
     TestSong s;
     const auto track = s.addTrack ("Effects");
     std::vector<std::pair<phazite::DeviceID, juce::String>> effects;
+    phazite::DeviceID tuner {};
 
     for (const auto& type : phazite::getDeviceTypes (s.context))
         if (! type.isInstrument && (type.isBuiltIn || type.description.fileOrIdentifier == TestPlugin::getDescription().fileOrIdentifier))
+        {
             effects.emplace_back (s.addEffect (track, type.description.fileOrIdentifier.toRawUTF8()), type.name);
+
+            if (type.description.fileOrIdentifier == phazite::devices::Tuner::typeID)
+                tuner = effects.back().first;
+        }
+
+    REQUIRE (tuner != phazite::DeviceID {});
 
     REQUIRE (effects.size() > 10);
 
@@ -387,7 +396,12 @@ TEST_CASE ("An effect's knob turned in the Devices view, then double-clicked bac
         view.showDevice (device);
         dispatchPendingMessages();
         REQUIRE (view.getShownBody() != nullptr);
-        CHECK (turnAndSetBack (name, true) > 0);
+        INFO (name.toStdString());
+
+        // The Tuner shows no knob: its one setting, the Reference, is a field in its header (TunerTests types it and undoes
+        // it). Every other effect shows some.
+        const auto knobs = turnAndSetBack (name, true);
+        CHECK ((device == tuner ? knobs == 0 : knobs > 0));
     }
 
     CHECK (turnAndSetBack ("Mix", false) > 0);

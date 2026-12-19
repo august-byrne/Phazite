@@ -43,6 +43,11 @@
 #include "ui/devices/VocoderEditor.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <functional>
+#include <optional>
+#include <set>
+#include <utility>
+
 namespace
 {
 using phazite::devices::Delay;
@@ -629,7 +634,7 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
     CHECK_FALSE (saturator->isPlayingBand());
 }
 
-TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches each part, and drags for the wow and the band")
+TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches each part, and drags for the wow")
 {
     using phazite::devices::Age;
     Song song (Age::typeID);
@@ -671,7 +676,7 @@ TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches e
 
     // The record: a drag up it, more wow, one step named after it.
     auto& record = editor.getRecord();
-    CHECK (record.getTitle() == juce::String ("Record"));
+    CHECK (record.getTitle() == juce::String ("Age"));
     phazite::test::checkChildrenApart (record);
     phazite::test::Mouse mouse (record);
     const auto centre = editor.getRecordCentre().roundToInt();
@@ -690,17 +695,18 @@ TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches e
     mouse.wheel (centre, 0.5f);
     CHECK (song.valueOf ("wowRate") > 0.56f);
 
-    // The band's high end dragged left: a lower high cut, the low cut as it was.
+    // A drag up the pitch's strip, under the record, is the wow too.
     mouse.pause();
-    const auto band = editor.getBandArea();
-    const auto highEnd = juce::Point<int> (band.getRight() - 4, band.getCentreY());
-    mouse.press (highEnd);
-    mouse.dragTo (highEnd - juce::Point<int> (20, 0));
-    mouse.dragTo (highEnd - juce::Point<int> (band.getWidth() / 3, 0));
+    const auto strip = editor.getPitchArea();
+    CHECK (strip.getY() > centre.y);
+    const auto wowBefore = song.valueOf ("wow");
+    mouse.press (strip.getCentre());
+    mouse.dragTo (strip.getCentre() - juce::Point<int> (0, 10));
+    mouse.dragTo (strip.getCentre() - juce::Point<int> (0, 30));
     mouse.release();
-    CHECK (song.valueOf ("highCut") < 8000.0f);
-    CHECK (song.valueOf ("lowCut") == doctest::Approx (30.0f));
-    CHECK (song.describeUndo() == juce::String ("Undo Change High Cut"));
+    CHECK (song.valueOf ("wow") > wowBefore);
+    CHECK (song.describeUndo() == juce::String ("Undo Change Wow"));
+    phazite::undo (*song.song);
 
     // Each part's switch: a click turns it off, as one undo step.
     for (const auto* id : { "wobble", "noise", "drive", "stereo", "band" })
@@ -716,7 +722,7 @@ TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches e
         CHECK (song.describeUndo().startsWith ("Undo Change"));
     }
 
-    // Each part shows faint while it is off: the band's knobs with it.
+    // Each part shows faint while it is off: the Tone's knobs with it.
     ticker.tickNow();
     CHECK (editor.findControlForTests ("lowCut")->getParentComponent()->getAlpha() < 1.0f);
     CHECK (editor.findControlForTests ("wow")->getParentComponent()->getAlpha() < 1.0f);
@@ -743,7 +749,7 @@ TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches e
     CHECK (editor.showsTape());
     CHECK (editor.getBounds() == size);
     CHECK (record.isShowing());
-    CHECK (record.getTitle() == juce::String ("Tape"));
+    CHECK (record.getTitle() == juce::String ("Age"));
 
     for (const auto* id : { "dropouts", "headBump", "hiss", "wow", "noise", "drive" })
     {
@@ -815,7 +821,7 @@ TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches e
     phazite::undo (*song.song); // the medium's
     ticker.tickNow();
     CHECK (editor.getShownMode() == 0);
-    CHECK (record.getTitle() == juce::String ("Record"));
+    CHECK_FALSE (editor.showsTape());
 }
 
 TEST_CASE ("Age's editor turns its record as it plays and draws its pitch and its crackles")
@@ -863,35 +869,133 @@ TEST_CASE ("Age's editor turns its record as it plays and draws its pitch and it
     CHECK (editor.getNumSpecks() > 0);
 }
 
-TEST_CASE ("Age's editor shows each medium's page whole in the default dock")
+TEST_CASE ("Age's Main shows each medium whole at 552 by 260 and at 1192 by 398: its parts in the order the sound goes through "
+           "them, the Tone last with its switch in its title and its knobs named Low Cut and High Cut, the pitch a strip under the "
+           "record where the picture is narrow, the picture taking the width where it is wide")
 {
+    phazite::ui::LookAndFeel lookAndFeel; // whose fonts set the names' widths
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
     Song song (phazite::devices::Age::typeID);
     phazite::ui::AgeEditor editor (song.getDevice());
-    constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
-    REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    REQUIRE (editor.getMinimumHeightAtWidth (552) <= 260);
+    phazite::test::TestWindow window (editor, 552, 260);
+    const auto boundsOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+
+    // A label showing in a component, by its words.
+    const auto findLabel = [] (juce::Component& in, const juce::String& words)
+    {
+        std::function<juce::Label*(juce::Component&)> find = [&find, &words] (juce::Component& c) -> juce::Label*
+        {
+            if (auto* label = dynamic_cast<juce::Label*> (&c); label != nullptr && label->isShowing() && label->getText() == words)
+                return label;
+
+            for (auto* child : c.getChildren())
+                if (auto* found = find (*child))
+                    return found;
+
+            return nullptr;
+        };
+
+        return find (in);
+    };
 
     for (const auto medium : { 0, 1 })
+    {
+        CAPTURE (medium);
+        auto pictureWidth = 0;
+
+        for (const auto& [width, height] : { std::pair { 552, 260 }, std::pair { 1192, 398 } })
+        {
+            CAPTURE (width);
+            editor.setSize (width, height);
+            auto& tab = editor.getModeTabs()->getTab (medium);
+            phazite::test::Mouse click (tab);
+            click.click (tab.getLocalBounds().getCentre());
+            REQUIRE (editor.getShownMode() == medium);
+            auto& layout = editor.getLayout();
+            CHECK_FALSE (layout.usesPages());
+            CHECK (editor.getMoreButton() == nullptr);
+
+            // The picture first, untitled, then the parts down the columns as the sound goes through them.
+            juce::StringArray titles;
+
+            for (int column = 0; column < layout.getNumColumns(); ++column)
+            {
+                CHECK_FALSE (layout.usesTabs (column));
+
+                for (int part = 0; part < layout.getNumParts (column); ++part)
+                    titles.add (layout.getTitle (column, part));
+            }
+
+            CHECK (titles.joinIntoString (", ") == juce::String (", Wobble, Drive, Noise, Stereo, Tone"));
+
+            // The record or the reels, the pitch's strip under them as wide; at 1192, the picture taking the width, beside them.
+            auto& record = editor.getRecord();
+            CHECK (record.isShowing());
+            CHECK (editor.getLocalBounds().contains (boundsOf (record)));
+            const auto strip = editor.getPitchArea();
+
+            if (width == 552)
+            {
+                CHECK (strip.getY() > editor.getRecordCentre().y);
+                CHECK (strip.getWidth() == record.getWidth());
+                CHECK (strip.getBottom() == record.getHeight());
+                pictureWidth = record.getWidth();
+            }
+            else
+            {
+                CHECK (strip.getX() > editor.getRecordCentre().x);
+                CHECK (strip.getRight() == record.getWidth());
+                CHECK (record.getWidth() > pictureWidth + 300);
+            }
+
+            for (const auto* id : { "wow", "wowRate", "flutter", "hiss", "distortion", "width", "bassMono", "lowCut", "highCut", "wobble",
+                                    "noise", "drive", "stereo", "band", medium == 0 ? "crackle" : "dropouts" })
+            {
+                CAPTURE (id);
+                auto* control = editor.findControlForTests (id);
+                REQUIRE (control != nullptr);
+                CHECK (control->isShowing());
+                CHECK (editor.getLocalBounds().contains (boundsOf (*control)));
+            }
+
+            // The Tone: its switch in its title's row, over its knobs, each named in its cell, the High Cut under the Low Cut.
+            auto* lowCut = editor.findControlForTests ("lowCut");
+            auto* highCut = editor.findControlForTests ("highCut");
+            auto* toneSwitch = editor.findControlForTests ("band");
+            CHECK (boundsOf (*toneSwitch).getBottom() <= boundsOf (*lowCut).getY());
+            CHECK (boundsOf (*highCut).getY() >= boundsOf (*lowCut).getBottom());
+            CHECK (lowCut->getTitle() == juce::String ("Low Cut"));
+            CHECK (highCut->getTitle() == juce::String ("High Cut"));
+
+            for (auto* knob : { lowCut, highCut })
+            {
+                auto* cell = knob->findParentComponentOfClass<phazite::ui::ParameterControls>();
+                REQUIRE (cell != nullptr);
+                CHECK (findLabel (*cell, knob->getTitle()) != nullptr);
+            }
+
+            CHECK (phazite::test::findCutControls (editor).isEmpty());
+            phazite::test::checkChildrenApart (editor);
+        }
+    }
+
+    // At a third of the dock, in pages: the picture's page named the same in both media, from one tab to the other and back
+    // (the tabs over it name the medium).
+    editor.setSize (184, 272);
+
+    for (const auto medium : { 0, 1, 0 })
     {
         CAPTURE (medium);
         auto& tab = editor.getModeTabs()->getTab (medium);
         phazite::test::Mouse click (tab);
         click.click (tab.getLocalBounds().getCentre());
-        CHECK (editor.getShownMode() == medium);
-        CHECK (editor.getRecord().isShowing());
-        CHECK (editor.getLocalBounds().contains (editor.getLocalArea (&editor.getRecord(), editor.getRecord().getLocalBounds())));
-
-        for (const auto* id : { "wow", "hiss", "distortion", "width", "lowCut", "highCut", "wobble", "noise", "drive", "stereo", "band",
-                                medium == 0 ? "crackle" : "dropouts" })
-        {
-            CAPTURE (id);
-            auto* control = editor.findControlForTests (id);
-            REQUIRE (control != nullptr);
-
-            // On its page, or under a tab of its column where the dock is short.
-            if (control->isShowing())
-                CHECK (editor.getLocalBounds().contains (editor.getLocalArea (control, control->getLocalBounds())));
-        }
+        REQUIRE (editor.getShownMode() == medium);
+        REQUIRE (editor.getLayout().usesPages());
+        REQUIRE (editor.getLayout().getPageTab (0) != nullptr);
+        CHECK (editor.getLayout().getPageTab (0)->getButtonText() == juce::String ("Age"));
     }
 }
 
@@ -1583,10 +1687,10 @@ TEST_CASE ("The vocoder's editor says what its carrier is, and a drag across its
 
     // The buzz at first, at C3; a track as the carrier, while none feeds its sidechain, says so.
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
-    CHECK (editor.getCarrierText() == juce::String ("Buzz C3"));
+    CHECK (editor.getCornerText() == juce::String ("Buzz C3"));
     phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "carrier" }, 3.0f);
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
-    CHECK (editor.getCarrierText() == juce::String ("Track: pick one by the carrier"));
+    CHECK (editor.getCornerText() == juce::String ("Track: pick one in the header"));
 
     // Over the bands, a drag shows itself (the owner, 2026-11-10: "it should be obvious that you are able to do this
     // gesture"): a left-and-right arrow, the lines from the marks to the columns lit, and the hint bar saying what it does.
@@ -1644,13 +1748,290 @@ TEST_CASE ("The vocoder's carrier track is picked beside its carrier: the track 
     CHECK (song.describeUndo() == juce::String ("Undo Sidechain from Synth"));
     CHECK (picker->getButtonText() == juce::String ("Synth"));
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
-    CHECK (editor->getCarrierText() == juce::String ("Track: Synth"));
+    CHECK (editor->getCornerText().isEmpty()); // the picker names the track, the header Track
 
     // Undone: the buzz again, and the picker says None once the editor looks.
     phazite::undo (*song.song);
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
     CHECK (picker->getButtonText() == juce::String ("None"));
-    CHECK (editor->getCarrierText() == juce::String ("Buzz C3"));
+    CHECK (editor->getCornerText() == juce::String ("Buzz C3"));
+}
+
+TEST_CASE ("The vocoder's Main shows whole at 552 by 260, its bands first, taking the width, the carrier's buttons and track in its "
+           "header, then Pitch, Formant and Unvoiced, Output at the right end; Main and More side by side at 1192 by 398")
+{
+    Song song (phazite::devices::Vocoder::typeID);
+    auto shown = phazite::ui::createDeviceEditor (song.context, song.device);
+    auto* editor = dynamic_cast<phazite::ui::VocoderEditor*> (shown.get());
+    REQUIRE (editor != nullptr);
+    phazite::test::TestWindow window (*editor, 552, 260);
+    REQUIRE (editor->getMinimumHeightAtWidth (552) <= 260);
+    auto& bands = editor->getBands();
+    const auto shows = [editor] (const char* id)
+    {
+        const auto* control = editor->findControlForTests (id);
+        return control != nullptr && control->isShowing();
+    };
+    const auto boundsOf = [editor] (const juce::Component& c) { return editor->getLocalArea (&c, c.getLocalBounds()); };
+    const auto check = [&]
+    {
+        auto& layout = editor->getLayout();
+        CHECK_FALSE (layout.usesPages());
+
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+        {
+            CAPTURE (column);
+            CHECK_FALSE (layout.usesTabs (column));
+        }
+
+        CHECK (phazite::test::findCutControls (*editor).isEmpty());
+        phazite::test::checkChildrenApart (*editor);
+        CHECK (bands.isShowing());
+        CHECK (bands.getWidth() >= phazite::ui::GraphTint::minimumWidth);
+
+        // The carrier as its four buttons in the header, and the track picker after them, level with them.
+        auto* carrier = dynamic_cast<phazite::ui::ChoiceButtons*> (editor->findControlForTests ("carrier"));
+        REQUIRE (carrier != nullptr);
+        CHECK (carrier->isShowing());
+        CHECK (carrier->getNumButtons() == 4);
+        REQUIRE (editor->getHeader() != nullptr);
+        CHECK (editor->getHeader()->isParentOf (carrier));
+        auto* picker = editor->getTrackPicker();
+        REQUIRE (picker != nullptr);
+        CHECK (picker->isShowing());
+        CHECK (editor->getHeader()->isParentOf (picker));
+        CHECK (picker->getScreenX() >= carrier->getScreenBounds().getRight());
+        CHECK (std::abs (picker->getScreenBounds().getCentreY() - carrier->getScreenBounds().getCentreY()) <= 1);
+
+        // The rest of Main to the right of the bands: Pitch, then Formant and Unvoiced large, Output under them at the right.
+        for (const auto* id : { "pitch", "formant", "unvoiced", "output" })
+        {
+            CAPTURE (id);
+            REQUIRE (shows (id));
+            CHECK (boundsOf (bands).getRight() < boundsOf (*editor->findControlForTests (id)).getX());
+        }
+
+        auto* pitch = editor->findControlForTests ("pitch");
+        auto* formant = editor->findControlForTests ("formant");
+        auto* unvoiced = editor->findControlForTests ("unvoiced");
+        auto* output = editor->findControlForTests ("output");
+        CHECK (formant->getWidth() >= phazite::ui::knobSize);
+        CHECK (boundsOf (*formant).getX() > boundsOf (*pitch).getRight());
+        CHECK (boundsOf (*unvoiced).getY() == boundsOf (*formant).getY());
+        CHECK (boundsOf (*output).getY() > boundsOf (*formant).getBottom());
+        CHECK (boundsOf (*output).getRight() >= boundsOf (*unvoiced).getRight() - phazite::ui::Space::s);
+    };
+
+    // At the dock's size, the range and the response are More's, and the bands say their range in their corner, beside the
+    // buzz's note.
+    check();
+    CHECK_FALSE (shows ("bands"));
+    CHECK_FALSE (shows ("attack"));
+    REQUIRE (editor->getMoreButton() != nullptr);
+    CHECK (editor->getMoreButton()->isShowing());
+    CHECK (editor->doBandsSayTheirRange());
+    const auto narrow = bands.getWidth();
+
+    // Wider: More beside Main, its range said by its own controls alone.
+    editor->setSize (1192, 398);
+    check();
+    CHECK (editor->areViewsSideBySide());
+    CHECK_FALSE (editor->getMoreButton()->isShowing());
+
+    for (const auto* id : { "bands", "lowFrequency", "highFrequency", "bandWidth", "attack", "release", "brightness", "stereo" })
+    {
+        CAPTURE (id);
+        CHECK (shows (id));
+    }
+
+    CHECK_FALSE (editor->doBandsSayTheirRange());
+    CHECK (bands.getWidth() > narrow);
+
+    // At a third of the dock, the bands on a page of their own, and Pitch, Formant, Unvoiced and Output together on the next,
+    // one part under no tabs, named by its large knob's word rather than a carrier's: the Pitch and the Output in a row over
+    // Formant and Unvoiced.
+    editor->setSize (184, 272);
+    auto& layout = editor->getLayout();
+    REQUIRE (layout.usesPages());
+    CHECK (layout.getNumPages() == 2);
+    CHECK (layout.getPageName (1) == juce::String ("Formant"));
+    layout.showPage (1);
+    CHECK (phazite::test::findCutControls (*editor).isEmpty());
+    phazite::test::checkChildrenApart (*editor);
+
+    for (int column = 0; column < layout.getNumColumns(); ++column)
+        CHECK_FALSE (layout.usesTabs (column));
+
+    for (const auto* id : { "pitch", "formant", "unvoiced", "output" })
+    {
+        CAPTURE (id);
+        CHECK (shows (id));
+    }
+
+    const auto& pitch = *editor->findControlForTests ("pitch");
+    const auto& output = *editor->findControlForTests ("output");
+    CHECK (boundsOf (output).getY() == boundsOf (pitch).getY());
+    CHECK (boundsOf (output).getX() > boundsOf (pitch).getRight());
+    CHECK (boundsOf (*editor->findControlForTests ("formant")).getY() > boundsOf (pitch).getBottom());
+}
+
+TEST_CASE ("The vocoder's Pitch is faint but for the Buzz, and its track picker faint but for Track, after an Undo too; a track "
+           "picked while faint makes Track the carrier in the same step")
+{
+    Song song (phazite::devices::Vocoder::typeID);
+    const auto tracks = phazite::ensureTracks (*song.song, 2);
+    phazite::setTrackName (*song.song, tracks[1], "Synth");
+    song.song->getHistory().clear();
+    auto shown = phazite::ui::createDeviceEditor (song.context, song.device);
+    auto* editor = dynamic_cast<phazite::ui::VocoderEditor*> (shown.get());
+    REQUIRE (editor != nullptr);
+    phazite::test::TestWindow window (*editor, 552, 260);
+    const juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+    ticker->tickNow();
+
+    auto* grid = dynamic_cast<phazite::ui::ParameterControls*> (editor->findControlForTests ("pitch")->getParentComponent());
+    REQUIRE (grid != nullptr);
+    auto* carrier = dynamic_cast<phazite::ui::ChoiceButtons*> (editor->findControlForTests ("carrier"));
+    REQUIRE (carrier != nullptr);
+    auto* picker = editor->getTrackPicker();
+    REQUIRE (picker != nullptr);
+    using Carrier = phazite::devices::Vocoder::Carrier;
+
+    // The Buzz: its Pitch plain, the picker faint; still a button, with its tooltip and its menu.
+    CHECK (juce::roundToInt (song.valueOf ("carrier")) == (int) Carrier::buzz);
+    CHECK_FALSE (grid->isStill (phazite::devices::Vocoder::pitch));
+    CHECK (editor->isTrackPickerFaint());
+    CHECK (picker->isEnabled());
+    CHECK (picker->getTooltip().isNotEmpty());
+
+    // Noise, by its button: the Pitch faint and still, the picker faint.
+    phazite::test::Mouse (carrier->getButton ((int) Carrier::noise))
+        .click (carrier->getButton ((int) Carrier::noise).getLocalBounds().getCentre());
+    phazite::test::dispatchPendingMessages();
+    ticker->tickNow();
+    CHECK (juce::roundToInt (song.valueOf ("carrier")) == (int) Carrier::noise);
+    CHECK (song.describeUndo() == juce::String ("Undo Change Carrier"));
+    CHECK (grid->isStill (phazite::devices::Vocoder::pitch));
+    CHECK (editor->isTrackPickerFaint());
+
+    // Undone, the Buzz again: the Pitch plain.
+    phazite::undo (*song.song);
+    ticker->tickNow();
+    CHECK_FALSE (grid->isStill (phazite::devices::Vocoder::pitch));
+    CHECK (editor->isTrackPickerFaint());
+
+    // A track picked while the picker is faint: Track, the picker plain and the Pitch faint, one step; undone, all back.
+    REQUIRE (phazite::test::runMenuItem (picker->getMenu(), { "Synth" }));
+    phazite::test::dispatchPendingMessages();
+    ticker->tickNow();
+    CHECK (juce::roundToInt (song.valueOf ("carrier")) == (int) Carrier::track);
+    CHECK (song.describeUndo() == juce::String ("Undo Sidechain from Synth"));
+    CHECK_FALSE (editor->isTrackPickerFaint());
+    CHECK (grid->isStill (phazite::devices::Vocoder::pitch));
+
+    phazite::undo (*song.song);
+    ticker->tickNow();
+    CHECK (juce::roundToInt (song.valueOf ("carrier")) == (int) Carrier::buzz);
+    CHECK (editor->isTrackPickerFaint());
+    CHECK_FALSE (grid->isStill (phazite::devices::Vocoder::pitch));
+
+    // Redone: Track again, the picker plain.
+    phazite::redo (*song.song);
+    ticker->tickNow();
+    CHECK_FALSE (editor->isTrackPickerFaint());
+}
+
+TEST_CASE ("Stereo's switches are one row of named buttons in its header, its bar is named Phase, and its image takes the width "
+           "at 552 by 260 and at 1192 by 398, saying the width only where its knob doesn't")
+{
+    Song song (phazite::devices::Stereo::typeID);
+    phazite::ui::StereoEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+    REQUIRE (editor.getMinimumHeightAtWidth (552) <= 260);
+    auto& image = editor.getImage();
+    const auto boundsOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+    const auto check = [&]
+    {
+        auto& layout = editor.getLayout();
+        CHECK_FALSE (layout.usesPages());
+
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+            CHECK_FALSE (layout.usesTabs (column));
+
+        CHECK (phazite::test::findCutControls (editor).isEmpty());
+        phazite::test::checkChildrenApart (editor);
+
+        // The switches, in the order the sound goes through them, each a button named on its face, in one row of the header.
+        REQUIRE (editor.getHeader() != nullptr);
+        std::optional<int> row;
+        int lastRight = 0;
+
+        for (const auto& [id, text] : { std::pair { "invertLeft", "Flip Left" }, std::pair { "invertRight", "Flip Right" },
+                                        std::pair { "swap", "Swap" }, std::pair { "mono", "Mono" }, std::pair { "dcFilter", "DC Filter" } })
+        {
+            CAPTURE (id);
+            auto* button = dynamic_cast<phazite::ui::ParameterSwitch*> (editor.findControlForTests (id));
+            REQUIRE (button != nullptr);
+            CHECK (button->isShowing());
+            CHECK (editor.getHeader()->isParentOf (button));
+            CHECK (button->getButtonText() == juce::String (text));
+            CHECK (button->getTitle().isNotEmpty());
+            const auto bounds = boundsOf (*button);
+            CHECK (bounds.getY() == row.value_or (bounds.getY()));
+            CHECK (bounds.getX() >= lastRight);
+            row = bounds.getY();
+            lastRight = bounds.getRight();
+        }
+
+        // The image first, taking the width; the controls to its right.
+        CHECK (image.isShowing());
+        CHECK (image.getWidth() >= phazite::ui::GraphTint::stereoMinimumWidth);
+
+        for (const auto* id : { "width", "spread", "bassMonoFrequency", "balance", "gain" })
+        {
+            CAPTURE (id);
+            auto* control = editor.findControlForTests (id);
+            REQUIRE (control != nullptr);
+            CHECK (control->isShowing());
+            CHECK (boundsOf (image).getRight() < boundsOf (*control).getX());
+        }
+
+        // The bar beside its name, inside the image, as wide as the image leaves it; at its left, room for the word Phase,
+        // and letters drawn there (more colours than the ground's, the letters' edges smoothed).
+        const auto bar = editor.getBarArea();
+        CHECK (bar.getRight() == image.getWidth());
+        CHECK (bar.getBottom() == image.getHeight());
+        const auto room = bar.withX (0).withWidth (bar.getX());
+        CHECK ((float) room.getWidth()
+               >= juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (phazite::ui::TextSize::small)), "Phase"));
+        const auto drawn = image.createComponentSnapshot (room, true, 1.0f);
+        std::set<juce::uint32> colours;
+
+        for (int y = 0; y < drawn.getHeight(); ++y)
+            for (int x = 0; x < drawn.getWidth(); ++x)
+                colours.insert (drawn.getPixelAt (x, y).getARGB());
+
+        CHECK (colours.size() > 4);
+
+        // The Width's knob shows beside it, which says the width: the image's corner doesn't.
+        CHECK_FALSE (editor.doesImageSayItsWidth());
+    };
+
+    check();
+    const auto narrow = image.getWidth();
+    editor.setSize (1192, 398);
+    check();
+    CHECK (image.getWidth() > narrow);
+    CHECK (image.getWidth() > 1192 / 2);
+
+    // At a third of the dock, the image on a page of its own says the width.
+    editor.setSize (184, 272);
+    phazite::test::forEveryPage (editor.getLayout(),
+                                 [&]
+                                 {
+                                     if (image.isShowing())
+                                         CHECK (editor.doesImageSayItsWidth());
+                                 });
 }
 
 TEST_CASE ("A built-in device's editor in a window of its own wraps its parts to the window's width, and scrolls")

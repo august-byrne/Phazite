@@ -19,6 +19,7 @@
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/ParameterControls.h"
 
+#include <functional>
 #include <map>
 
 namespace
@@ -247,17 +248,27 @@ juce::StringArray describeEditor (const phazite::devices::DeviceInfo& info)
     if (auto* tabs = base->getModeTabs())
         lines.add ("modes: " + describer.describe (*tabs));
 
-    // What the header holds besides the modes' tabs: what the whole device is set by, itself or in a grid of controls there.
+    // What the header holds besides the modes' tabs: what the whole device is set by, itself, in a grid of controls there or
+    // in a component of the editor's own (the Tuner's Reference, a field with its name beside it).
     if (auto* header = base->getHeader())
     {
+        const std::function<void (juce::Component&)> addHeld = [&] (juce::Component& held)
+        {
+            for (auto* control : held.getChildren())
+            {
+                if (describer.parameters.count (control) > 0)
+                    lines.add ("header: " + describer.describe (*control));
+                else
+                    addHeld (*control);
+            }
+        };
+
         for (auto* item : header->getChildren())
         {
             if (item != base->getModeTabs() && describer.parameters.count (item) > 0)
                 lines.add ("header: " + describer.describe (*item));
-            else if (auto* grid = dynamic_cast<phazite::ui::ParameterControls*> (item))
-                for (auto* control : grid->getChildren())
-                    if (describer.parameters.count (control) > 0)
-                        lines.add ("header: " + describer.describe (*control));
+            else if (item != base->getModeTabs())
+                addHeld (*item);
         }
     }
 

@@ -23,7 +23,7 @@ namespace words = ::phazite::text::ui::devices;
 namespace
 {
     constexpr int partGap = Space::s, columnGap = DeviceLayout::columnGap;
-    constexpr int tabBarHeight = 22, sideTabHeight = 24;
+    constexpr int tabBarHeight = 22;
 
     // How the pages' and the views' tabs look but for the icon, which only a More tab has.
     constexpr TabLook pageTabLook { .pillHeight = TabTint::pagePillHeight,
@@ -83,10 +83,9 @@ namespace
                + 2 * Space::s;
     }
 
-    // A part's tab, where its column shows its parts one at a time: a page tab (paintTab()) of a row above the part, or of a
-    // list down its left, whose line is then on the right, the part's side. A part that can be switched off has its switch
-    // here, at the tab's left, as small as in its title, and its name faint while it is off; a click on the switch switches it,
-    // and one beside it shows the part.
+    // A part's tab, where its column shows its parts one at a time: a page tab (paintTab()) of a row above the part, its line
+    // along its foot, on the part's side. A part that can be switched off has its switch here, at the tab's left, as small as
+    // in its title, and its name faint while it is off; a click on the switch switches it, and one beside it shows the part.
     class PartTab : public juce::TextButton
     {
     public:
@@ -101,19 +100,29 @@ namespace
 
         bool isPartOff() const { return partSwitch != nullptr && ! partSwitch->getToggleState(); }
 
+        // Its part faint as what it shows does nothing (DeviceLayout::setPartFaint()), as while it is off.
+        void setFaint (bool isFaint)
+        {
+            if (std::exchange (faint, isFaint) != isFaint)
+                repaint();
+        }
+
+        // Its part's title changed: its name, and its tooltip where no note explains it.
+        void rename (const juce::String& name)
+        {
+            setButtonText (name);
+            setTitle (name);
+
+            if (! noted)
+                setTooltip (words::deviceLayout::shows (name));
+        }
+
         // A part noted (DeviceLayout::setPartNote()): its name faint, its tooltip the note's explanation; or not.
         void setNoted (bool isNoted, const juce::String& explanation)
         {
             setTooltip (isNoted && explanation.isNotEmpty() ? explanation : juce::String (words::deviceLayout::shows (getButtonText())));
 
             if (std::exchange (noted, isNoted) != isNoted)
-                repaint();
-        }
-
-        // Where the part it shows is: under a row of tabs, or right of a list of them.
-        void setSide (TabSide newSide)
-        {
-            if (std::exchange (side, newSide) != newSide)
                 repaint();
         }
 
@@ -139,16 +148,14 @@ namespace
             const TabLook look { .pillHeight = (float) getHeight(),
                                  .textSize = TextSize::small,
                                  .ellipsis = true,
-                                 .side = side,
                                  .leading = partSwitch != nullptr ? (float) (getSwitchArea().getRight() + Space::xs) : 0.0f,
-                                 .nameAlpha = isPartOff() || noted ? SwitchTint::partOff : 1.0f };
+                                 .nameAlpha = isPartOff() || noted || faint ? SwitchTint::partOff : 1.0f };
             paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), isMouseOver, isMouseDown, look);
         }
 
     private:
         juce::Component::SafePointer<juce::Button> partSwitch;
-        TabSide side = TabSide::below;
-        bool noted = false;
+        bool noted = false, faint = false;
 
         juce::Rectangle<int> getSwitchArea() const
         {
@@ -186,6 +193,7 @@ struct DeviceLayout::ColumnState
     juce::Rectangle<int> area;                   // none while its page doesn't show
     juce::String name;                           // its page's, where it leads one
     std::vector<juce::String> notes;             // after the parts' titles (setPartNote())
+    std::vector<bool> faint;                     // the parts whose titles show faint as what they show does nothing
     std::vector<juce::Rectangle<int>> noteAreas; // where a note follows its part's title's words, while titled and it takes notes
     juce::Rectangle<int> tabNote;                // the shown part's note in the tabs' row, where it has room there
     int tabNotePart = -1;                        // and which part's it is
@@ -193,7 +201,7 @@ struct DeviceLayout::ColumnState
     std::vector<juce::Rectangle<int>> spread;    // a column that spreads: the areas side by side, while it shows more than one
     size_t tabsFrom = 0;                         // the first part under its tabs: those before it show under their titles
     int shown = 0;
-    bool tabbed = false, sideTabs = false, spreads = false;
+    bool tabbed = false, spreads = false;
     bool leads = false;         // first in its row or on its page: no line before it
     bool pinned = false;        // leads every page
     bool onlyWhereRoom = false; // pinned only where the others fit beside it (setPinnedWhereRoom())
@@ -259,6 +267,7 @@ DeviceLayout::DeviceLayout (juce::Component& e, std::vector<Column> c)
         }
 
         state->notes.resize (columns[i].size());
+        state->faint.resize (columns[i].size());
         state->noteAreas.resize (columns[i].size());
         states.push_back (std::move (state));
     }
@@ -272,11 +281,6 @@ DeviceLayout::DeviceLayout (juce::Component& e, std::vector<Column> c)
 }
 
 DeviceLayout::~DeviceLayout() = default;
-
-bool DeviceLayout::hasSideTabs (size_t column) const
-{
-    return states[column]->sideTabs;
-}
 
 bool DeviceLayout::spreads (size_t column) const
 {
@@ -295,14 +299,6 @@ bool DeviceLayout::takesWidth() const
             return true;
 
     return false;
-}
-
-void DeviceLayout::setSideTabs (int column)
-{
-    if (! juce::isPositiveAndBelow (column, (int) columns.size()) || columns[(size_t) column].size() < 2)
-        return;
-
-    states[(size_t) column]->sideTabs = true;
 }
 
 void DeviceLayout::setSpreads (int column)
@@ -339,6 +335,71 @@ void DeviceLayout::setPartNote (int column, int part, const juce::String& note, 
     {
         editor.repaint (state.titles[(size_t) part]);
     }
+}
+
+void DeviceLayout::setPartTitle (int column, int part, const juce::String& title)
+{
+    if (! juce::isPositiveAndBelow (part, getNumParts (column)))
+        return;
+
+    auto& changed = columns[(size_t) column][(size_t) part];
+
+    if (changed.title.isEmpty() || title.isEmpty())
+    {
+        jassertfalse; // a titled part keeps its title's row, and an untitled one has none to show a title in
+        return;
+    }
+
+    if (changed.title == title)
+        return;
+
+    if (changed.content != nullptr && changed.content->getTitle() == changed.title)
+        changed.content->setTitle (title);
+
+    changed.title = title;
+
+    if (auto* tab = states[(size_t) column]->tabs[part])
+        tab->rename (title);
+
+    for (int page = 0; page < pageTabs.size(); ++page)
+    {
+        const auto name = getPageName (page);
+        pageTabs[page]->setButtonText (name);
+        pageTabs[page]->setTitle (name);
+        pageTabs[page]->setTooltip (words::deviceLayout::shows (name));
+    }
+
+    // Placed again only while it shows: hidden (hide()), its columns have no area.
+    if (std::any_of (states.begin(), states.end(), [] (const auto& state) { return ! state->area.isEmpty(); }))
+    {
+        layOut (laidOut, laidOutAfterAnother);
+        editor.repaint (laidOut);
+    }
+}
+
+void DeviceLayout::setPartFaint (int column, int part, bool faint)
+{
+    if (! juce::isPositiveAndBelow (part, getNumParts (column)))
+        return;
+
+    auto& state = *states[(size_t) column];
+
+    if (state.faint[(size_t) part] == faint)
+        return;
+
+    state.faint[(size_t) part] = faint;
+
+    if (auto* tab = state.tabs[part])
+        tab->setFaint (faint);
+
+    if ((size_t) part < state.titles.size())
+        editor.repaint (state.titles[(size_t) part]);
+}
+
+bool DeviceLayout::isPartFaint (int column, int part) const
+{
+    return isPartOff (column, part)
+           || (juce::isPositiveAndBelow (part, getNumParts (column)) && states[(size_t) column]->faint[(size_t) part]);
 }
 
 void DeviceLayout::setTakesNotes (int column)
@@ -476,7 +537,7 @@ int DeviceLayout::getWidthOf (size_t column) const
     for (const auto& part : columns[column])
         width = std::max (width, part.width);
 
-    return width + (hasSideTabs (column) ? sideTabWidth + Space::xs : 0);
+    return width;
 }
 
 std::pair<int, int> DeviceLayout::getSpreadWidths (size_t column) const
@@ -524,65 +585,41 @@ int DeviceLayout::getMinimumWidthOf (size_t column) const
     for (const auto& part : columns[column])
         width = std::max (width, part.minimumWidth > 0 ? std::min (part.minimumWidth, part.width) : part.width);
 
-    return width + (hasSideTabs (column) ? sideTabWidth + Space::xs : 0);
-}
-
-int DeviceLayout::getPartsWidth (size_t column, int width) const
-{
-    return hasSideTabs (column) ? width - sideTabWidth - Space::xs : width;
+    return width;
 }
 
 int DeviceLayout::getStackHeight (size_t column, int width) const
 {
-    const auto partsWidth = getPartsWidth (column, width);
     auto height = 0;
 
     // One that spreads: as tall as under its tabs.
     if (spreads (column))
     {
         for (const auto& part : columns[column])
-            height = std::max (height, getControlRowHeight (column, part, partsWidth) + getHeightsAt (part, partsWidth).height);
+            height = std::max (height, getControlRowHeight (column, part, width) + getHeightsAt (part, width).height);
 
         return tabBarHeight + Space::xs + height;
     }
 
-    // A list of tabs: as tall as its tallest part, or its tabs.
-    if (hasSideTabs (column))
-    {
-        for (const auto& part : columns[column])
-            height = std::max (height, getHeightsAt (part, partsWidth).height);
-
-        return std::max (height, (int) columns[column].size() * sideTabHeight);
-    }
-
     for (size_t n = 0; n < columns[column].size(); ++n)
-        height += (n > 0 ? partGap : 0) + getTitleHeight (columns[column][n]) + getHeightsAt (columns[column][n], partsWidth).height;
+        height += (n > 0 ? partGap : 0) + getTitleHeight (columns[column][n]) + getHeightsAt (columns[column][n], width).height;
 
     return height;
 }
 
 int DeviceLayout::getStackMinimumHeight (size_t column, int width) const
 {
-    const auto partsWidth = getPartsWidth (column, width);
     auto height = 0;
 
     if (spreads (column))
     {
         for (const auto& part : columns[column])
-            height = std::max (height, getControlRowHeight (column, part, partsWidth) + getHeightsAt (part, partsWidth).minimum);
+            height = std::max (height, getControlRowHeight (column, part, width) + getHeightsAt (part, width).minimum);
 
         return tabBarHeight + Space::xs + height;
     }
 
-    if (hasSideTabs (column))
-    {
-        for (const auto& part : columns[column])
-            height = std::max (height, getHeightsAt (part, partsWidth).minimum);
-
-        return std::max (height, (int) columns[column].size() * sideTabHeight);
-    }
-
-    return getStackedMinimumHeight (column, partsWidth);
+    return getStackedMinimumHeight (column, width);
 }
 
 int DeviceLayout::getStackedMinimumHeight (size_t column, int width) const
@@ -597,12 +634,11 @@ int DeviceLayout::getStackedMinimumHeight (size_t column, int width) const
 
 int DeviceLayout::getStackWholeHeight (size_t column, int width) const
 {
-    const auto partsWidth = getPartsWidth (column, width);
     auto height = 0;
 
     for (size_t n = 0; n < columns[column].size(); ++n)
     {
-        const auto heights = getHeightsAt (columns[column][n], partsWidth);
+        const auto heights = getHeightsAt (columns[column][n], width);
         height += (n > 0 ? partGap : 0) + getTitleHeight (columns[column][n]) + std::max (heights.minimum, heights.whole);
     }
 
@@ -664,7 +700,7 @@ int DeviceLayout::getControlRowHeight (size_t column, const Part& part, int widt
 
 int DeviceLayout::getColumnMinimumHeight (size_t column, int width) const
 {
-    if (hasSideTabs (column) || columns[column].size() < 2)
+    if (columns[column].size() < 2)
         return getStackMinimumHeight (column, width);
 
     auto tallest = 0;
@@ -937,8 +973,6 @@ void DeviceLayout::place (size_t i, juce::Rectangle<int> columnArea, bool leads)
 
     if (spreads (i))
         placeSpread ((int) i, columnArea);
-    else if (hasSideTabs (i))
-        placeSideTabs ((int) i, columnArea);
     else if (columns[i].size() > 1
              && (columnArea.getHeight() < getStackMinimumHeight (i, columnArea.getWidth())
                  || (columnArea.getHeight() < getStackWholeHeight (i, columnArea.getWidth())
@@ -1432,7 +1466,6 @@ void DeviceLayout::placeTabs (int index, juce::Rectangle<int> area)
 
         tab->setConnectedEdges ((i > from ? juce::Button::ConnectedOnLeft : 0)
                                 | (i + 1 < state.tabs.size() ? juce::Button::ConnectedOnRight : 0));
-        tab->setSide (TabSide::below);
         tab->setToggleState (i == shownPart, juce::dontSendNotification);
         tab->setBounds (atNames                     ? bar.removeFromLeft (getTabWidth (column[(size_t) i]))
                         : i + 1 < state.tabs.size() ? bar.removeFromLeft (tabWidth)
@@ -1475,57 +1508,6 @@ void DeviceLayout::placeTabs (int index, juce::Rectangle<int> area)
 
             if (part.titleControl != nullptr && ! inRow)
                 part.titleControl->setBounds (room.removeFromTop (titleHeight));
-
-            part.content->setBounds (
-                room.withHeight (part.grows ? room.getHeight() : std::min (room.getHeight(), getHeightsAt (part, room.getWidth()).height)));
-        }
-    }
-}
-
-void DeviceLayout::placeSideTabs (int index, juce::Rectangle<int> area)
-{
-    putSwitchesInTabs ((size_t) index);
-    auto& column = columns[(size_t) index];
-    auto& state = *states[(size_t) index];
-    state.tabbed = true;
-    state.area = area;
-    state.titles.clear();
-    state.tabNote = {};
-
-    // The tabs down the left, as a list; the part shown beside them.
-    auto list = area.removeFromLeft (sideTabWidth);
-    area.removeFromLeft (Space::xs);
-
-    for (int i = 0; i < state.tabs.size(); ++i)
-    {
-        auto* tab = state.tabs[i];
-        tab->setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnTop : 0)
-                                | (i + 1 < state.tabs.size() ? juce::Button::ConnectedOnBottom : 0));
-        tab->setSide (TabSide::right);
-        tab->setVisible (true);
-        tab->setToggleState (i == state.shown, juce::dontSendNotification);
-        tab->setBounds (list.removeFromTop (sideTabHeight));
-    }
-
-    for (size_t p = 0; p < column.size(); ++p)
-    {
-        auto& part = column[p];
-        const auto shown = (int) p == state.shown;
-
-        if (part.titleControl != nullptr)
-            part.titleControl->setVisible (shown);
-
-        if (part.content == nullptr)
-            continue;
-
-        part.content->setVisible (shown);
-
-        if (shown)
-        {
-            auto room = area;
-
-            if (part.titleControl != nullptr)
-                part.titleControl->setBounds (room.removeFromTop (titleHeight)); // right of a list of tabs: a row of its own
 
             part.content->setBounds (
                 room.withHeight (part.grows ? room.getHeight() : std::min (room.getHeight(), getHeightsAt (part, room.getWidth()).height)));
@@ -1702,7 +1684,7 @@ void DeviceLayout::paint (juce::Graphics& g) const
                 continue;
 
             const auto title = getTitle ((int) i, (int) t);
-            g.setColour (p.text.withMultipliedAlpha (isPartOff ((int) i, (int) t) ? SwitchTint::partOff : 1.0f));
+            g.setColour (p.text.withMultipliedAlpha (isPartFaint ((int) i, (int) t) ? SwitchTint::partOff : 1.0f));
             g.drawText (title, state.titles[t], juce::Justification::centredLeft, true);
 
             if (const auto& note = state.notes[t]; note.isNotEmpty())
@@ -1784,8 +1766,6 @@ void DeviceLayout::placeAgain (int column)
 
     if (state.spreads)
         placeSpread (column, state.area);
-    else if (state.sideTabs)
-        placeSideTabs (column, state.area);
     else
         placeTabs (column, state.area);
 }

@@ -8,7 +8,6 @@
 #include "devices/time/Time.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
-#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
@@ -454,46 +453,36 @@ private:
 TimeEditor::TimeEditor (const DeviceHandle& handle)
     : DeviceEditorBase (handle)
 {
+    using Shown = ParameterEntry::Shown;
     picture = &keep (std::make_unique<Picture> (device));
 
-    // Engage, large, in every mode.
-    auto& engageButton = keep (std::make_unique<juce::TextButton> (words::timeEditor::texts::engage));
-    setButtonIntent (engageButton, ButtonIntent::toggle);
-    engageButton.setClickingTogglesState (true);
-    engageButton.setTitle (words::timeEditor::titles::engage);
-    engageButton.setTooltip (words::timeEditor::tooltips::engageOnItPlays);
-    engageAttachment = std::make_unique<ToggleAttachment> (engageButton);
-    engageAttachment->setParameter (getParameterOf (device, Time::engage));
-    addControl (Time::engage, engageButton);
-    engage = &engageButton;
+    // Engage, in the header in every mode, as wide as a large knob's cell, to hit while the song plays.
+    addHeaderSwitch (Time::engage, {}, ParameterControls::getCellWidth (ParameterControls::Size::large));
 
-    const DeviceLayout::Part picturePart { .title = words::timeEditor::texts::time,
+    // The picture, untitled, as the tabs over it name the mode, taking what width there is; beside it the mode's own controls,
+    // untitled, as their names say what they are. On the tape's stop, Sync, beside the Stop, swaps its time for its note value
+    // in one cell (as the Delay's Time and Note).
+    const DeviceLayout::Part picturePart { .title = {},
                                            .content = picture,
                                            .width = 300,
                                            .height = 200,
                                            .minimumHeight = 120,
                                            .grows = true,
-                                           .minimumWidth = GraphTint::minimumWidth };
-    const DeviceLayout::Part engagePart { .title = words::timeEditor::texts::engage,
-                                          .content = &engageButton,
-                                          .width = 156,
-                                          .height = 2 * controlHeight };
+                                           .minimumWidth = GraphTint::minimumWidth,
+                                           .titleSwitch = nullptr,
+                                           .heightsAt = nullptr,
+                                           .takesWidth = true };
 
-    const auto halfSpeed = makeControlsPart (words::timeEditor::texts::loop, { Time::loop, Time::speed, Time::smooth }, 3);
-    const auto stutter =
-        makeControlsPart (words::timeEditor::texts::slice, { Time::slice, Time::every, Time::gate, Time::pitch, Time::smooth }, 3);
-    const auto tapeStop = makeControlsPart (words::timeEditor::texts::tape,
-                                            { { Time::stopSync, words::timeEditor::texts::sync },
-                                              { Time::stopNote, words::timeEditor::texts::note },
-                                              Time::stop,
-                                              Time::start,
-                                              Time::curve },
-                                            3);
+    const auto synced = [] (const std::vector<float>& values) { return devices::isOn (values[(size_t) Time::stopSync]); };
+    const auto halfSpeed = makeControlsPart ({}, { Time::loop, Time::speed, Time::smooth }, 3);
+    const auto stutter = makeControlsPart ({}, { Time::slice, Time::every, Time::gate, Time::pitch, Time::smooth }, 3);
+    const auto tapeStop =
+        makeControlsPart ({},
+                          { ParameterEntry (Time::stop).swapsWith (ParameterEntry (Time::stopNote).showAs (Shown::steppedKnob), synced),
+                            Time::stopSync, Time::start, Time::curve },
+                          2);
 
-    setModes (Time::mode,
-              { { { picturePart }, { engagePart, halfSpeed } },
-                { { picturePart }, { engagePart, stutter } },
-                { { picturePart }, { engagePart, tapeStop } } },
+    setModes (Time::mode, { { { picturePart }, { halfSpeed } }, { { picturePart }, { stutter } }, { { picturePart }, { tapeStop } } },
               modeTips);
 }
 
@@ -511,7 +500,9 @@ juce::Point<float> TimeEditor::getDotPosition() const
 
 juce::Button& TimeEditor::getEngageButton() const noexcept
 {
-    return *engage;
+    auto* button = dynamic_cast<juce::Button*> (findControl (Time::engage));
+    jassert (button != nullptr); // the header's switch
+    return *button;
 }
 
 float TimeEditor::getShownProgress() const

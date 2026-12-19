@@ -43,6 +43,7 @@
 #include "ui/devices/AgeEditor.h"
 #include "ui/devices/CompressorEditor.h"
 #include "ui/devices/DelayEditor.h"
+#include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceGraph.h"
 #include "ui/devices/DrumSamplerEditor.h"
@@ -111,6 +112,14 @@ struct EditorScreen
         REQUIRE (found != nullptr);
         REQUIRE (found->isShowing());
         return *found;
+    }
+
+    // The FM synth's Filter & LFO view, its third.
+    void showFmFilterAndLfo() const
+    {
+        auto* base = dynamic_cast<phazite::ui::DeviceEditorBase*> (editor.get());
+        REQUIRE (base != nullptr);
+        base->showView (2);
     }
 
     std::unique_ptr<juce::Component> editor;
@@ -286,31 +295,23 @@ TEST_CASE ("A press at a graph's handle's edge changes nothing, and a drag moves
                == doctest::Approx (predelay + 20.0 / (graph.getWidth() - 2.0) * shown * 1000.0).epsilon (0.002));
     }
 
-    SUBCASE ("The delay's and Age's bands' ends")
+    SUBCASE ("The delay's band's ends")
     {
-        for (const auto* typeID : { phazite::devices::Delay::typeID, phazite::devices::Age::typeID })
-        {
-            CAPTURE (typeID);
-            const auto device = song.addEffect (song.firstTrack, typeID);
-            const auto isDelay = juce::String (typeID) == phazite::devices::Delay::typeID;
-            const auto editor = phazite::ui::createDeviceEditor (phazite::getDeviceHandle (song.context, device));
-            TestWindow window (*editor, editor->getWidth(), editor->getHeight());
-            auto* delay = dynamic_cast<phazite::ui::DelayEditor*> (editor.get());
-            auto* age = dynamic_cast<phazite::ui::AgeEditor*> (editor.get());
-            REQUIRE ((isDelay ? delay != nullptr : age != nullptr));
-            auto& graph = isDelay ? delay->getEchoes() : age->getRecord();
-            const auto band = (isDelay ? delay->getBandArea() : age->getBandArea()).toFloat();
-            const phazite::ui::graph::FrequencyAxis frequencies { band };
-            const auto highCut = valueOf (song, device, "highCut");
-            const auto edge = juce::Point<float> (frequencies.xFor (highCut) - 3.0f, band.getCentreY()).roundToInt();
+        const auto device = song.addEffect (song.firstTrack, phazite::devices::Delay::typeID);
+        phazite::ui::DelayEditor editor (phazite::getDeviceHandle (song.context, device));
+        TestWindow window (editor, editor.getWidth(), editor.getHeight());
+        auto& graph = editor.getEchoes();
+        const auto band = editor.getBandArea().toFloat();
+        const phazite::ui::graph::FrequencyAxis frequencies { band };
+        const auto highCut = valueOf (song, device, "highCut");
+        const auto edge = juce::Point<float> (frequencies.xFor (highCut) - 3.0f, band.getCentreY()).roundToInt();
 
-            pressAndLetGo (song, graph, edge);
-            CHECK (valueOf (song, device, "highCut") == doctest::Approx (highCut));
+        pressAndLetGo (song, graph, edge);
+        CHECK (valueOf (song, device, "highCut") == doctest::Approx (highCut));
 
-            dragBy (graph, edge, { -30, 0 });
-            CHECK (frequencies.xFor (valueOf (song, device, "highCut"))
-                   == doctest::Approx (frequencies.xFor (highCut) - 30.0f).epsilon (0.002));
-        }
+        dragBy (graph, edge, { -30, 0 });
+        CHECK (frequencies.xFor (valueOf (song, device, "highCut"))
+               == doctest::Approx (frequencies.xFor (highCut) - 30.0f).epsilon (0.002));
     }
 }
 
@@ -558,6 +559,7 @@ TEST_CASE ("Escape in the middle of a drag in a device's graph puts back what wa
         const auto fm = song.setInstrument (song.firstTrack, phazite::devices::FmSynth::typeID);
         {
             EditorScreen screen (song, fm);
+            screen.showFmFilterAndLfo();
             const auto lfos = phazite::test::findAll<phazite::ui::LfoView> (*screen.editor);
             REQUIRE (lfos.size() == 1);
             REQUIRE (lfos[0]->isShowing());
@@ -2027,6 +2029,7 @@ TEST_CASE ("The envelopes and the LFOs keep every graph's grammar (S6.9)")
         using phazite::devices::FmSynth;
         const auto fm = song.setInstrument (song.firstTrack, FmSynth::typeID);
         EditorScreen screen (song, fm);
+        screen.showFmFilterAndLfo();
         auto& lfo = screen.find ("LFO wave");
         checkGrammar (
             song,
@@ -2448,31 +2451,23 @@ TEST_CASE ("A graph's handles are taken alike: a point within the grab distance,
         CHECK (drag->getHandleAt (withinReach)->at.y == doctest::Approx (withinReach.y));
     }
 
-    SUBCASE ("The delay's and Age's bands' ends, taken anywhere in the band: a value typed opens on the end, not the pointer")
+    SUBCASE ("The delay's band's ends, taken anywhere in the band: a value typed opens on the end, not the pointer")
     {
-        for (const auto* typeID : { phazite::devices::Delay::typeID, phazite::devices::Age::typeID })
-        {
-            CAPTURE (typeID);
-            const auto device = song.addEffect (song.firstTrack, typeID);
-            const auto isDelay = juce::String (typeID) == phazite::devices::Delay::typeID;
-            const auto editor = phazite::ui::createDeviceEditor (phazite::getDeviceHandle (song.context, device));
-            TestWindow window (*editor, editor->getWidth(), editor->getHeight());
-            auto* delay = dynamic_cast<phazite::ui::DelayEditor*> (editor.get());
-            auto* age = dynamic_cast<phazite::ui::AgeEditor*> (editor.get());
-            REQUIRE ((isDelay ? delay != nullptr : age != nullptr));
-            auto& graph = isDelay ? delay->getEchoes() : age->getRecord();
-            const auto band = (isDelay ? delay->getBandArea() : age->getBandArea()).toFloat();
-            const phazite::ui::graph::FrequencyAxis frequencies { band };
-            const auto highX = frequencies.xFor (valueOf (song, device, "highCut"));
-            auto* drag = phazite::ui::graph::HandleDrag::findOf (graph);
-            REQUIRE (drag != nullptr);
+        const auto device = song.addEffect (song.firstTrack, phazite::devices::Delay::typeID);
+        phazite::ui::DelayEditor editor (phazite::getDeviceHandle (song.context, device));
+        TestWindow window (editor, editor.getWidth(), editor.getHeight());
+        auto& graph = editor.getEchoes();
+        const auto band = editor.getBandArea().toFloat();
+        const phazite::ui::graph::FrequencyAxis frequencies { band };
+        const auto highX = frequencies.xFor (valueOf (song, device, "highCut"));
+        auto* drag = phazite::ui::graph::HandleDrag::findOf (graph);
+        REQUIRE (drag != nullptr);
 
-            const auto inBand = juce::Point<float> (highX - 20.0f, band.getCentreY());
-            const auto handle = drag->getHandleAt (inBand);
-            REQUIRE (handle.has_value());
-            CHECK (handle->id == (isDelay ? (int) phazite::devices::Delay::highCut : (int) phazite::devices::Age::highCut));
-            CHECK (handle->at.x == doctest::Approx (highX));
-            CHECK (handle->at.y == doctest::Approx (inBand.y));
-        }
+        const auto inBand = juce::Point<float> (highX - 20.0f, band.getCentreY());
+        const auto handle = drag->getHandleAt (inBand);
+        REQUIRE (handle.has_value());
+        CHECK (handle->id == (int) phazite::devices::Delay::highCut);
+        CHECK (handle->at.x == doctest::Approx (highX));
+        CHECK (handle->at.y == doctest::Approx (inBand.y));
     }
 }
