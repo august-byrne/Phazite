@@ -2151,8 +2151,8 @@ TEST_SUITE ("realtime-audit")
         {
             auto& model = getSong (song);
             phazite::setDeviceSound (model, sampler, phazite::schema::getPadSound (38, 1), "909 Clap");
-            phazite::setValueSetByHand (model, phazite::ParameterRef { sampler, "pad38LayerMode" },
-                                        (float) DrumSampler::LayerMode::roundRobin);
+            phazite::test::setValueAsControl (model, phazite::ParameterRef { sampler, "pad38LayerMode" },
+                                              (float) DrumSampler::LayerMode::roundRobin);
             REQUIRE (phazite::givePadItsOwnTrack (model, sampler, 36).isValid());
         }
 
@@ -3304,7 +3304,7 @@ TEST_SUITE ("realtime-audit")
                       [&]
                       {
                           latency = phazite::test::addTestDevice (played, keys, phazite::test::TestLatency::typeID);
-                          phazite::setValueSetByHand (played, phazite::ParameterRef { latency, "samples" }, 1000.0f);
+                          phazite::test::setValueAsControl (played, phazite::ParameterRef { latency, "samples" }, 1000.0f);
                       } },
                     { 260, "made 30,000: the bass's path past its ring, on a longer one that reads the past from it",
                       [&] { song.setParameter (latency, "samples", 30000.0f); } },
@@ -3467,7 +3467,7 @@ TEST_SUITE ("realtime-audit")
 
         const auto drums = song.addTrack ("Drums");
         const auto sampler = song.setInstrument (drums, DrumSampler::typeID);
-        phazite::setValueSetByHand (played, phazite::ParameterRef { sampler, "pad36CutItself" }, 1.0f);
+        phazite::test::setValueAsControl (played, phazite::ParameterRef { sampler, "pad36CutItself" }, 1.0f);
         const auto beat = song.addMidiClip (drums, 0.0, 8.0);
 
         for (int i = 0; i < 128; ++i)

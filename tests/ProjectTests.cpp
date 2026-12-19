@@ -2489,8 +2489,8 @@ TEST_CASE ("Each of Phazite's devices keeps its parameters' values through a sav
             for (const auto& parameter : info.parameters)
             {
                 const auto value = parameter.defaultValue < parameter.maximum ? parameter.maximum : parameter.minimum;
-                phazite::setValueSetByHand (song, phazite::ParameterRef { id, juce::String (parameter.id.data(), parameter.id.size()) },
-                                            value);
+                phazite::test::setValueAsControl (
+                    song, phazite::ParameterRef { id, juce::String (parameter.id.data(), parameter.id.size()) }, value);
                 values.push_back (value);
             }
         }

@@ -739,7 +739,7 @@ TEST_CASE ("A Latch pass that already runs writes the value a preset sets, as th
     EnginePlayback playback;
     s.run ("transport.playStop");
     playback.play (0.25);
-    phazite::setValueSetByHand (song, { synth, "cutoff" }, 2000.0f); // the pass begins
+    phazite::test::setValueAsControl (song, { synth, "cutoff" }, 2000.0f); // the pass begins
     playback.play (0.25);
     REQUIRE (phazite::loadPresetInto (s.context, synth, file));
     playback.play (0.25);

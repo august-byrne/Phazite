@@ -194,6 +194,12 @@ public:
     // Its height at a width where it wraps (as wrapWhereNarrow() makes it), whether or not it does now.
     int getHeightWhereWrapped (int width) const;
 
+    // For a grid under another of as many columns in a part's column, given the same width (Motion's own knobs under its
+    // sweep's): where each shows all its columns in one row and each of its columns fits the other's spread there, its columns
+    // spread as the other's do, each cell under one of the other's, a column without a control left empty; else spread as its
+    // own. The other is its editor's, as it is.
+    void alignColumnsWith (const ParameterControls& above);
+
     // A parameter's control, by the device's enum: a Knob (for a stepped one too), a ChoiceButtons, a juce::ComboBox or a
     // ParameterSwitch; nullptr if it has none. Both of a cell two parameters share are found, the one hidden too.
     juce::Component* findControl (devices::DeviceParameter) const;
@@ -256,6 +262,7 @@ private:
     std::vector<juce::Component::SafePointer<juce::Component>> rowHeads;
     int rowHeadWidth = 0;
     std::optional<int> rowAlone;
+    const ParameterControls* alignedWith = nullptr; // alignColumnsWith()
     int preferredWidth = 0, preferredHeight = 0;
     bool wraps = false, hasKnobs = false, refreshedByOwner = false;
     std::vector<ParameterHandle> allParameters; // every one of the device's, where a control has a test to read them for

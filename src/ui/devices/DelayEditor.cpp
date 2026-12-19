@@ -608,18 +608,24 @@ DelayEditor::DelayEditor (const DeviceHandle& handle)
 
     // Beside them, the two that set the echoes, large: the Time, or its note value in its place while Sync is on, and the
     // Feedback. Then Sync and Link, and the right side's time, still while Link is on, so that nothing moves as Link flips;
-    // and the modulation and the Duck, untitled, as they need no name over them.
-    const auto times = makeControlsPart (
-        {}, { ParameterEntry (Delay::time).swapsWith (ParameterEntry (Delay::note).showAs (Shown::steppedKnob), synced), Delay::feedback },
-        2, Size::large);
-    const auto rest = makeControlsPart (
-        {},
-        { Delay::sync, Delay::link,
-          ParameterEntry (Delay::timeRight)
-              .doingSomethingWhile (unlinked)
-              .swapsWith (ParameterEntry (Delay::noteRight).showAs (Shown::steppedKnob).doingSomethingWhile (unlinked), synced),
-          Delay::modRate, Delay::modDepth, Delay::duck },
-        3);
+    // and the modulation and the Duck, untitled, as they need no name over them. Where each shows alone (a third of the
+    // dock), the Repeats and the Options name them, under tabs on a page the Controls names.
+    const auto times =
+        makeControlsPart (
+            {},
+            { ParameterEntry (Delay::time).swapsWith (ParameterEntry (Delay::note).showAs (Shown::steppedKnob), synced), Delay::feedback },
+            2, Size::large)
+            .withName (words::delayEditor::parts::repeats);
+    const auto rest =
+        makeControlsPart (
+            {},
+            { Delay::sync, Delay::link,
+              ParameterEntry (Delay::timeRight)
+                  .doingSomethingWhile (unlinked)
+                  .swapsWith (ParameterEntry (Delay::noteRight).showAs (Shown::steppedKnob).doingSomethingWhile (unlinked), synced),
+              Delay::modRate, Delay::modDepth, Delay::duck },
+            3)
+            .withName (words::delayEditor::parts::options);
 
     // The echoes as tall as the controls beside them (a part's gap between those), untitled, as their readout names them.
     const DeviceLayout::Part echoesPart { .title = {},
@@ -638,6 +644,7 @@ DelayEditor::DelayEditor (const DeviceHandle& handle)
     const std::vector<DeviceLayout::Column> main { { echoesPart }, { times, rest } };
     const std::vector<DeviceLayout::Column> more { { transition } };
     setParts (main, more);
+    nameColumnOf (*times.content, words::delayEditor::parts::controls);
 }
 
 DelayEditor::~DelayEditor() = default;

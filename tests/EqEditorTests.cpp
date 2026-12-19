@@ -88,7 +88,7 @@ int countDifferentPixels (const juce::Image& a, const juce::Image& b)
 
 void setValue (phazite::test::TestSong& song, phazite::DeviceID eq, const char* id, float value)
 {
-    phazite::setValueSetByHand (*phazite::findSong (song.context), phazite::ParameterRef { eq, id }, value);
+    phazite::test::setValueAsControl (*phazite::findSong (song.context), phazite::ParameterRef { eq, id }, value);
 }
 } // namespace
 

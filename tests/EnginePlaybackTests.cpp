@@ -5,6 +5,7 @@
 #include "PerformanceCounts.h"
 #include "PlaybackConditions.h"
 #include "RenderHarness.h"
+#include "TestDeviceValues.h"
 #include "TestDevices.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
@@ -1200,6 +1201,43 @@ TEST_CASE ("A plug-in's parameter let go during a control's drag writes its pass
     CHECK (phazite::getAutomationPoints (song.context, volumeLane).size() == 2); // the drag's own pass gone
 }
 
+TEST_CASE ("A plug-in's parameter grabbed in its own window while playing, no control dragged, sets its lane's value as a step of its own")
+{
+    // A reviewer, of the punch-in's own step: grabbed with no step in progress, the pass punched in at the lane's value and set
+    // it by hand outside any step, which joined the step made last (here the rename; with setValueSetByHand()'s assertion,
+    // it asserted). Touch writes the pan, whose lane is at -0.5 while it is set by hand at 0; the pan plays the plug-in's part.
+    TestSong song;
+    song.setTempo (120.0);
+    const auto track = song.firstTrack;
+    song.addMidiClip (track, 0.0, 16.0);
+    const auto panLane = song.getPanParameter (track);
+    song.addAutomation (panLane, { { phazite::BeatPosition(), -0.5f }, { phazite::BeatPosition::fromBeats (16.0), -0.5f } });
+    phazite::setAutomationMode (song.context, track, phazite::AutomationMode::touch);
+    song.rename (track, "Renamed");
+    EnginePlayback playback;
+    auto& songState = *phazite::findSong (song.context);
+    auto& history = songState.getHistory();
+    const auto renamed = history.getUndoName();
+    REQUIRE (phazite::getValueSetByHand (songState, panLane) == doctest::Approx (0.0f));
+    auto& writer = phazite::getSession (song.context)->getWriter();
+
+    song.run ("transport.playStop");
+    playback.play (0.5);
+    REQUIRE (history.getUndoName() == renamed); // touch: nothing punched in as playback started
+    writer.pluginGestureChanged (panLane, true);
+    CHECK (phazite::getValueSetByHand (songState, panLane) == doctest::Approx (-0.5f));
+    CHECK (history.getUndoName() == "Record Automation");
+
+    // One Undo: the pan as it was set by hand, the rename kept.
+    phazite::undo (songState);
+    CHECK (phazite::getValueSetByHand (songState, panLane) == doctest::Approx (0.0f));
+    CHECK (phazite::getTrackName (songState, track) == juce::String ("Renamed"));
+    CHECK (history.getUndoName() == renamed);
+
+    writer.pluginGestureChanged (panLane, false);
+    song.run ("transport.playStop");
+}
+
 TEST_CASE ("A jump after the loop went round without a move writes the pass to the loop's end and from its start first")
 {
     // A reviewer, of known bug 103's fix: the jump ended the pass where it was heard, missing that the loop had gone round
@@ -1474,7 +1512,7 @@ struct LateTargets
             song.setParameter (gains.back(), "gain", -60.0f);
         }
 
-        phazite::setValueSetByHand (model, song.getPanParameter (track), -1.0f);
+        phazite::test::setValueAsControl (model, song.getPanParameter (track), -1.0f);
     }
 
     phazite::Song& getModel() { return *phazite::findSong (song.context); }
@@ -3999,7 +4037,7 @@ TEST_CASE ("A path that grows by more than a block as another leaves holds the m
                     const auto latency =
                         phazite::test::addTestDevice (song.state, moveIntoBus ? song.edited : late, phazite::test::TestLatency::typeID);
                     const auto setLatency = [&] (float samples)
-                    { phazite::setValueSetByHand (song.state, phazite::ParameterRef { latency, "samples" }, samples); };
+                    { phazite::test::setValueAsControl (song.state, phazite::ParameterRef { latency, "samples" }, samples); };
 
                     if (moveIntoBus)
                         setLatency (2048.0f);

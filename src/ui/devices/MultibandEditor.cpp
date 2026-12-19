@@ -1475,6 +1475,10 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
                                        .grows = true,
                                        .minimumWidth = narrowestCurveColumn };
     setParts ({ { picture, tablePart } }, { { bandPart, sidechainPart }, { curve, monitor } });
+    // Where More's columns show their parts under tabs on pages (a third of the dock), the Dynamics and the Graphs name the
+    // pages, words none of their tabs says.
+    nameColumnOf (*bandPart.content, words::multibandEditor::parts::dynamics);
+    nameColumnOf (*curve.content, words::multibandEditor::parts::graphs);
     selectBand (selectedBand);
 
     // The meters' first readings would show what played before the editor opened.

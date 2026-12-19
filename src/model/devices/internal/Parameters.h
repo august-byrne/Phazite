@@ -69,7 +69,9 @@ std::optional<devices::Travel> getControlTravel (const Song&, const ParameterRef
 // The value it is set to by hand, which automation and modulation move from; and setting it, in the caller's undo step,
 // clipped to its range, which tells the song's listeners (Song::tellValueSetByHand()). A parameter whose curve has one
 // point (model/automation/) plays that point's value everywhere, so its point moves to the value too, as the control's
-// change.
+// change. Never a step of its own: its caller has begun one for the song (a control's, named by getChangeName() below, a
+// command's, a preset's...), or writes the song outside its history, which it asserts (model/commands/internal/Undo.h:
+// isChangeInStep()).
 float getValueSetByHand (const Song&, const ParameterRef&);
 void setValueSetByHand (Song&, const ParameterRef&, float value);
 

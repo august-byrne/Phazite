@@ -9,6 +9,7 @@
 #include "EnginePlayback.h"
 #include "InstrumentFiles.h"
 #include "TestClips.h"
+#include "TestDeviceValues.h"
 #include "TestPlugin.h"
 #include "UiTestHelpers.h"
 #include "devices/dynamics/Compressor.h"
@@ -1490,7 +1491,8 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
             for (auto choice = choices.minimum; choice <= choices.maximum; choice += 1.0f)
             {
                 CAPTURE (choice);
-                phazite::setValueSetByHand (*phazite::findSong (context), phazite::ParameterRef { effects.back().id, "mode" }, choice);
+                phazite::test::setValueAsControl (*phazite::findSong (context), phazite::ParameterRef { effects.back().id, "mode" },
+                                                  choice);
                 juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
                 checkWhole (type.c_str());
             }

@@ -1167,7 +1167,7 @@ TEST_CASE ("Time's editor shows each mode's own controls under its tab, Engage i
     for (int mode = 0; mode < 3; ++mode)
     {
         CAPTURE (mode);
-        phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "mode" }, (float) mode);
+        phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "mode" }, (float) mode);
         tick();
         REQUIRE (editor.getShownMode() == mode);
         CHECK (editor.getPicture().isShowing());
@@ -1235,14 +1235,14 @@ TEST_CASE ("Time's picture moves two values with its dot as one undo step, in ea
     CHECK (song.valueOf ("smooth") == doctest::Approx (0.2f));
 
     // Stutter: left for a shorter Gate, up for the Pitch.
-    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "mode" }, 1.0f);
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "mode" }, 1.0f);
     tick();
     drag ({ -picture.getWidth() / 3, -picture.getHeight() / 4 });
     CHECK (song.valueOf ("gate") < 0.8f);
     CHECK (song.valueOf ("pitch") > 3.0f);
 
     // Tape Stop: right for a longer Stop, up for a Curve above 0.
-    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "mode" }, 2.0f);
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "mode" }, 2.0f);
     tick();
     drag ({ picture.getWidth() / 6, -picture.getHeight() / 5 });
     CHECK (song.valueOf ("stop") > 400.0f);
@@ -1279,7 +1279,7 @@ TEST_CASE ("Time's picture says each value as its control shows it, with its uni
     };
     const auto set = [&song] (const char* id, float value)
     {
-        phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, id }, value);
+        phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, id }, value);
         tick();
     };
 
@@ -1336,7 +1336,7 @@ TEST_CASE ("Time's picture marks where it is as it plays, and repaints only when
     tick();
     CHECK (window.takeRepaintedArea().isEmpty());
 
-    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "speed" }, 3.0f);
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "speed" }, 3.0f);
     tick();
     CHECK (! window.takeRepaintedArea().isEmpty());
 }
@@ -1346,7 +1346,7 @@ TEST_CASE ("Time's Sync swaps the Stop's time for its note value in one cell, an
     TimeSong song;
     phazite::ui::TimeEditor editor (song.getDevice());
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
-    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "mode" }, 2.0f);
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "mode" }, 2.0f);
     tick();
     REQUIRE (editor.getShownMode() == 2);
     auto* stop = editor.findControlForTests ("stop");
@@ -1397,7 +1397,7 @@ TEST_CASE ("Time's Main shows whole in each mode at 552 by 260 and at 1192 by 39
     for (int mode = 0; mode < 3; ++mode)
     {
         CAPTURE (mode);
-        phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "mode" }, (float) mode);
+        phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "mode" }, (float) mode);
         tick();
         auto pictureWidth = 0;
 

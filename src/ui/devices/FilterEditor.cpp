@@ -259,29 +259,35 @@ FilterEditor::FilterEditor (const DeviceHandle& handle)
     graph = &shown;
 
     // The response first, taking the width there is; then the Cutoff and the Resonance, large, over the Slope; then the drive:
-    // Clean or Driven, the Drive and its Quality. Each faint and still where it does nothing as the filter is set.
+    // Clean or Driven, the Drive and its Quality. Each faint and still where it does nothing as the filter is set. Where a
+    // part shows alone (a third of the dock), the Response and the Saturation name theirs, and the Shape the page of the
+    // Cutoff, the Resonance and the Slope, which the Sweep and the Roll-Off name where they show under tabs (a shorter dock).
     const auto hasSlope = [] (const std::vector<float>& shownValues)
     { return devices::dsp::hasSlope (devices::dsp::toFilterMode (shownValues[FilterEffect::filterType])); };
     const auto hasDriven = [] (const std::vector<float>& shownValues) { return FilterEffect::hasDrivenType (shownValues); };
     const auto usesQuality = [] (const std::vector<float>& shownValues) { return FilterEffect::usesQuality (shownValues); };
     using Shown = ParameterEntry::Shown;
 
-    const DeviceLayout::Part responsePart { .content = &shown,
+    const DeviceLayout::Part responsePart { .name = words::filterEditor::parts::response,
+                                            .content = &shown,
                                             .width = 260,
                                             .height = 196,
                                             .minimumHeight = 100,
                                             .grows = true,
                                             .minimumWidth = GraphTint::minimumWidth,
                                             .takesWidth = true };
-    const auto sweep = makeControlsPart ({}, { FilterEffect::cutoff, FilterEffect::resonance }, 2, ParameterControls::Size::large);
+    const auto sweep = makeControlsPart ({}, { FilterEffect::cutoff, FilterEffect::resonance }, 2, ParameterControls::Size::large)
+                           .withName (words::filterEditor::parts::sweep);
     const auto slope =
-        makeControlsPart ({}, { ParameterEntry (FilterEffect::filterSlope).showAs (Shown::buttons).doingSomethingWhile (hasSlope) }, 1);
+        makeControlsPart ({}, { ParameterEntry (FilterEffect::filterSlope).showAs (Shown::buttons).doingSomethingWhile (hasSlope) }, 1)
+            .withName (words::filterEditor::parts::rollOff);
     const auto drive =
         makeControlsPart ({},
                           { ParameterEntry (FilterEffect::character).showAs (Shown::buttons).doingSomethingWhile (hasDriven),
                             ParameterEntry (FilterEffect::drive),
                             ParameterEntry (FilterEffect::quality).showAs (Shown::buttons).doingSomethingWhile (usesQuality) },
-                          1);
+                          1)
+            .withName (words::filterEditor::parts::saturation);
 
     // What Clean and Driven each do, in their buttons' tooltips.
     if (auto* characters = dynamic_cast<ChoiceButtons*> (findControl (FilterEffect::character)))
@@ -291,6 +297,7 @@ FilterEditor::FilterEditor (const DeviceHandle& handle)
     }
 
     setParts ({ { responsePart }, { sweep, slope }, { drive } });
+    nameColumnOf (*sweep.content, words::filterEditor::parts::shape);
     refresh();
 }
 

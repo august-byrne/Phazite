@@ -101,6 +101,12 @@ bool placeLabel (std::vector<PlacedText>&, const juce::Font&, const juce::String
 // The labels, each in its box, in the colour and font set.
 void paintLabels (juce::Graphics&, const std::vector<PlacedText>&);
 
+// The numbers a frequency grid shows (paintFrequencyGrid()): each decade's from 100 Hz, beside its line, where all of it fits
+// in the area; and the row along the area's bottom they are drawn in, which what a graph draws along its bottom keeps clear
+// of (the phaser's sweep's reach).
+std::vector<PlacedText> getFrequencyNumbers (const FrequencyAxis&);
+juce::Rectangle<float> getFrequencyNumbersRow (const FrequencyAxis&);
+
 // "1.2 kHz", "350 Hz"; "+3.0 dB", "-12 dB".
 juce::String formatFrequency (double hertz);
 juce::String formatDecibels (float decibels);

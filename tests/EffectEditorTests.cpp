@@ -552,7 +552,7 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
     // what plays.
     const auto setByHand = [&] (const char* id, float value)
     {
-        phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, id }, value);
+        phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, id }, value);
         ticker.tickNow();
     };
 
@@ -982,8 +982,8 @@ TEST_CASE ("Age's Main shows each medium whole at 552 by 260 and at 1192 by 398:
         }
     }
 
-    // At a third of the dock, in pages: the picture's page named the same in both media, from one tab to the other and back
-    // (the tabs over it name the medium).
+    // At a third of the dock, in pages: the picture's page named the same in both media, the Deck, from one tab to the other
+    // and back (the tabs over it name the medium).
     editor.setSize (184, 272);
 
     for (const auto medium : { 0, 1, 0 })
@@ -995,7 +995,7 @@ TEST_CASE ("Age's Main shows each medium whole at 552 by 260 and at 1192 by 398:
         REQUIRE (editor.getShownMode() == medium);
         REQUIRE (editor.getLayout().usesPages());
         REQUIRE (editor.getLayout().getPageTab (0) != nullptr);
-        CHECK (editor.getLayout().getPageTab (0)->getButtonText() == juce::String ("Age"));
+        CHECK (editor.getLayout().getPageTab (0)->getButtonText() == juce::String ("Deck"));
     }
 }
 
@@ -1688,7 +1688,7 @@ TEST_CASE ("The vocoder's editor says what its carrier is, and a drag across its
     // The buzz at first, at C3; a track as the carrier, while none feeds its sidechain, says so.
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
     CHECK (editor.getCornerText() == juce::String ("Buzz C3"));
-    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "carrier" }, 3.0f);
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "carrier" }, 3.0f);
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
     CHECK (editor.getCornerText() == juce::String ("Track: pick one in the header"));
 
@@ -1848,13 +1848,14 @@ TEST_CASE ("The vocoder's Main shows whole at 552 by 260, its bands first, takin
     CHECK (bands.getWidth() > narrow);
 
     // At a third of the dock, the bands on a page of their own, and Pitch, Formant, Unvoiced and Output together on the next,
-    // one part under no tabs, named by its large knob's word rather than a carrier's: the Pitch and the Output in a row over
-    // Formant and Unvoiced.
+    // one part under no tabs, each page named by a word none of its knobs nor a carrier says: the Pitch and the Output in a
+    // row over Formant and Unvoiced.
     editor->setSize (184, 272);
     auto& layout = editor->getLayout();
     REQUIRE (layout.usesPages());
     CHECK (layout.getNumPages() == 2);
-    CHECK (layout.getPageName (1) == juce::String ("Formant"));
+    CHECK (layout.getPageName (0) == juce::String ("Bands"));
+    CHECK (layout.getPageName (1) == juce::String ("Controls"));
     layout.showPage (1);
     CHECK (phazite::test::findCutControls (*editor).isEmpty());
     phazite::test::checkChildrenApart (*editor);

@@ -1,11 +1,12 @@
 # What each editor of Phazite's own devices shows of its device's parameters (tests/GoldenEditorTests.cpp): its modes'
-# tabs, then each mode's columns, each part's title ((untitled) for one without) and switch, and each control in order:
-# the name shown for it, its parameter's ID, its kind, and what its tooltip says besides the parameter's range: help
-# (the parameter's own), help here (its editor's, in the parameter's place) or own tooltip (its editor's whole). A change
-# here is a change to what an editor shows: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.
+# tabs, then each mode's columns (with a column's own name, which names its page before its first part does), each
+# part's title (for one without, (untitled: the name its tab shows)) and switch, and each control in order: the name
+# shown for it, its parameter's ID, its kind, and what its tooltip says besides the parameter's range: help (the
+# parameter's own), help here (its editor's, in the parameter's place) or own tooltip (its editor's whole). A change here
+# is a change to what an editor shows: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.
 == Synth (phaziteSynth)
 -- view: Sound
-column 1
+column 1 (named: Source 1)
   part: Osc 1 [Osc 1 On | osc1On | part switch | own tooltip]
     Position | osc1Position | knob
     Pitch | osc1Pitch | knob
@@ -18,7 +19,7 @@ column 1
     Octave | subOctave | buttons
     Shape | subShape | list
     Noise | noiseLevel | knob
-column 2
+column 2 (named: Source 2)
   part: Osc 2 [Osc 2 On | osc2On | part switch | own tooltip]
     Position | osc2Position | knob
     Pitch | osc2Pitch | knob
@@ -33,7 +34,7 @@ column 2
     Stack | unisonStack | list
     Drift | unisonDrift | knob
     Position | unisonPosition | knob
-column 3
+column 3 (named: Tone)
   part: Filter [Filter On | filterOn | part switch | own tooltip]
     Type | filterType | list
     Slope | filterSlope | buttons
@@ -42,7 +43,7 @@ column 3
     Key | keyTracking | knob
     Drive | drive | knob
     Character | filterCharacter | buttons | help
-  part: (untitled)
+  part: (untitled: Output)
     Level | level | knob
 -- view: Envelopes & LFOs
 column 1
@@ -123,11 +124,11 @@ column 2
 == FM (phaziteFM)
 -- view: Operators
 column 1
-  part: (untitled)
+  part: (untitled: Algorithm)
     Algorithm | algorithm | picture | own tooltip
     Timbre | timbre | knob
 column 2
-  part: (untitled)
+  part: (untitled: Overview)
     Level | op1Level | strip | own tooltip
     Ratio | op1Ratio | strip | own tooltip
     Op 1 Frequency | op1Frequency | strip | own tooltip
@@ -159,7 +160,7 @@ column 4
     Op 1 Wave | op1Wave | buttons | own tooltip
     Feedback | op1Feedback | knob | own tooltip
     Start Phase | op1Phase | knob | own tooltip
-column 5
+column 5 (named: Tracking)
   part: Pitch
     Fixed | op1Fixed | button | own tooltip
     Detune | op1Detune | knob | own tooltip
@@ -176,7 +177,7 @@ column 1
   part: Pitch Envelope
     Amount | pitchAmount | knob
     Decay | pitchDecay | knob
-column 2
+column 2 (named: Global)
   part: Voice
     Mode | voiceMode | buttons
     Glide | glide | knob
@@ -184,7 +185,7 @@ column 2
     Key Time | keyTime | knob
     Phase | phase | buttons
     Spread | spread | knob
-  part: (untitled)
+  part: (untitled: Output)
     Level | level | knob
 -- view: Filter & LFO
 column 1
@@ -216,21 +217,21 @@ modes: Mode | mode | tabs
 header: Reverse | reverse | button | own tooltip
 -- mode 1: Classic
 column 1
-  part: (untitled)
+  part: (untitled: Sound)
     Root | root | slider | help here
 column 2
-  part: (untitled)
+  part: (untitled: Markers)
     Start | start | knob
     Random | startRandom | knob
     End | end | knob
 column 3
-  part: (untitled)
+  part: (untitled: Looping)
     Loop | loopOn | button
     Loop Start | loopStart | knob
     Loop End | loopEnd | knob
     Crossfade | loopCrossfade | knob
 column 4
-  part: (untitled)
+  part: (untitled: Output)
     Level | level | knob
 column 5
   part: Amp
@@ -244,7 +245,7 @@ column 6
     Cutoff | cutoff | knob
     Resonance | resonance | knob
 -- mode 1: Classic, More
-column 1
+column 1 (named: Global)
   part: Pitch
     Transpose | transpose | knob
     Fine | fine | knob
@@ -262,7 +263,7 @@ column 1
     Slope | filterSlope | buttons
     Key | keyTracking | knob
     Velocity | filterVelocity | knob
-column 2
+column 2 (named: Modulation)
   part: Filter Envelope [Filter Envelope On | filterEnvelopeOn | part switch | own tooltip]
     Attack | filterAttack | knob
     Decay | filterDecay | knob
@@ -279,20 +280,20 @@ column 2
     Target | lfoTarget | list
 -- mode 2: One-Shot
 column 1
-  part: (untitled)
+  part: (untitled: Sound)
     Root | root | slider | help here
 column 2
-  part: (untitled)
+  part: (untitled: Markers)
     Start | start | knob
     Random | startRandom | knob
     End | end | knob
 column 3
-  part: (untitled)
+  part: (untitled: Envelope)
     Playback | playback | buttons
     Fade In | fadeIn | knob
     Fade Out | fadeOut | knob
 column 4
-  part: (untitled)
+  part: (untitled: Output)
     Level | level | knob
 column 5
   part: Filter [Filter On | filterOn | part switch | own tooltip]
@@ -300,7 +301,7 @@ column 5
     Cutoff | cutoff | knob
     Resonance | resonance | knob
 -- mode 2: One-Shot, More
-column 1
+column 1 (named: Global)
   part: Pitch
     Transpose | transpose | knob
     Fine | fine | knob
@@ -313,7 +314,7 @@ column 1
     Slope | filterSlope | buttons
     Key | keyTracking | knob
     Velocity | filterVelocity | knob
-column 2
+column 2 (named: Modulation)
   part: Filter Envelope [Filter Envelope On | filterEnvelopeOn | part switch | own tooltip]
     Attack | filterAttack | knob
     Decay | filterDecay | knob
@@ -330,10 +331,10 @@ column 2
     Target | lfoTarget | list
 -- mode 3: Slice
 column 1
-  part: (untitled)
+  part: (untitled: Sound)
     Root | root | slider | help here
 column 2
-  part: (untitled)
+  part: (untitled: Slicing)
     Slice By | sliceBy | list
     Sensitivity | sensitivity | knob
     Slice By | sliceBy | list
@@ -342,15 +343,15 @@ column 2
     Slices | sliceCount | knob
     Slice By | sliceBy | list
 column 3
-  part: (untitled)
+  part: (untitled: Envelope)
     Playback | playback | buttons
     Fade In | fadeIn | knob
     Fade Out | fadeOut | knob
 column 4
-  part: (untitled)
+  part: (untitled: Output)
     Level | level | knob
 column 5
-  part: (untitled)
+  part: (untitled: Overlap)
     Choke | choke | button
     Through | playThrough | button
 column 6
@@ -359,7 +360,7 @@ column 6
     Cutoff | cutoff | knob
     Resonance | resonance | knob
 -- mode 3: Slice, More
-column 1
+column 1 (named: Global)
   part: Pitch
     Transpose | transpose | knob
     Fine | fine | knob
@@ -370,7 +371,7 @@ column 1
     Slope | filterSlope | buttons
     Key | keyTracking | knob
     Velocity | filterVelocity | knob
-column 2
+column 2 (named: Modulation)
   part: Filter Envelope [Filter Envelope On | filterEnvelopeOn | part switch | own tooltip]
     Attack | filterAttack | knob
     Decay | filterDecay | knob
@@ -387,17 +388,17 @@ column 2
     Target | lfoTarget | list
 -- mode 4: Instrument
 column 1
-  part: (untitled)
+  part: (untitled: Sound)
 column 2
   part: Filter [Filter On | filterOn | part switch | own tooltip]
     Type | filterType | list
     Cutoff | cutoff | knob
     Resonance | resonance | knob
 column 3
-  part: (untitled)
+  part: (untitled: Output)
     Level | level | knob
 -- mode 4: Instrument, More
-column 1
+column 1 (named: Global)
   part: Pitch
     Transpose | transpose | knob
     Fine | fine | knob
@@ -410,7 +411,7 @@ column 1
     Slope | filterSlope | buttons
     Key | keyTracking | knob
     Velocity | filterVelocity | knob
-column 2
+column 2 (named: Modulation)
   part: Filter Envelope [Filter Envelope On | filterEnvelopeOn | part switch | own tooltip]
     Attack | filterAttack | knob
     Decay | filterDecay | knob
@@ -426,24 +427,24 @@ column 2
     Depth | lfoDepth | knob
     Target | lfoTarget | list
 == Drum Sampler (phaziteDrums)
-column 1
-  part: (untitled)
-column 2
-  part: (untitled)
-  part: (untitled)
+column 1 (named: Pads)
+  part: (untitled: Pads)
+column 2 (named: Pad)
+  part: (untitled: Sound)
+  part: (untitled: Envelope)
     Start | pad36Start | knob
     Attack | pad36Attack | knob
     Hold | pad36Hold | knob
     Decay | pad36Decay | knob
     Choke | pad36Choke | list
-  part: (untitled)
+  part: (untitled: Playback)
     Tune | pad36Tune | knob
     Fine | pad36Fine | knob
     Level | pad36Level | knob
     Pan | pad36Pan | knob
     Sample Mode | pad36Mode | list
 -- More
-column 1
+column 1 (named: Tone)
   part: Filter
     Type | pad36Filter | list
     Cutoff | pad36Cutoff | knob
@@ -452,9 +453,9 @@ column 1
   part: Sweep
     Sweep | pad36Sweep | knob
     Sweep Time | pad36SweepTime | knob
-  part: (untitled)
+  part: (untitled: Output)
     Kit Level | output | knob
-column 2
+column 2 (named: Options)
   part: Layers
     Layer Mode | pad36LayerMode | list
     Layer 1 | pad36Layer1Level | knob
@@ -468,7 +469,7 @@ column 2
     Solo | pad36Solo | button
 == EQ (phaziteEq)
 column 1
-  part: (untitled)
+  part: (untitled: Bands)
     Band 3 | band3On | button
     Type | band3Type | list
     Placement | band3Placement | list
@@ -483,15 +484,15 @@ column 1
 == Filter (phaziteFilter)
 header: Type | filterType | buttons | own tooltip
 column 1
-  part: (untitled)
-column 2
-  part: (untitled)
+  part: (untitled: Response)
+column 2 (named: Shape)
+  part: (untitled: Sweep)
     Cutoff | cutoff | knob
     Resonance | resonance | knob
-  part: (untitled)
+  part: (untitled: Roll-Off)
     Slope | filterSlope | buttons
 column 3
-  part: (untitled)
+  part: (untitled: Saturation)
     Character | character | buttons | own tooltip
     Drive | drive | knob
     Quality | quality | buttons
@@ -500,10 +501,10 @@ modes: Mode | mode | tabs
 header: Character | character | buttons | own tooltip
 -- mode 1: Compress
 column 1
-  part: (untitled)
-column 2
-  part: (untitled)
-  part: (untitled)
+  part: (untitled: Curve)
+column 2 (named: Timing)
+  part: (untitled: History)
+  part: (untitled: Controls)
     Input | inputGain | knob
     Attack | attack | knob | help
     Release | release | knob | help
@@ -511,7 +512,7 @@ column 2
     Look-Ahead | lookahead | knob
 -- mode 1: Compress, More
 column 1
-  part: (untitled)
+  part: (untitled: Saturation)
     Drive | drive | knob
 column 2
   part: Sidechain
@@ -519,8 +520,8 @@ column 2
     High Cut | keyHighCut | knob
 -- mode 2: Duck
 column 1
-  part: (untitled)
-  part: (untitled)
+  part: (untitled: History)
+  part: (untitled: Controls)
     Threshold | threshold | knob
     Depth | depth | knob
     Attack | attack | knob
@@ -534,17 +535,17 @@ column 1
     High Cut | keyHighCut | knob
 -- mode 3: Transient
 column 1
-  part: (untitled)
-column 2
-  part: (untitled)
+  part: (untitled: History)
+column 2 (named: Dynamics)
+  part: (untitled: Shape)
     Punch | punch | knob
     Sustain | sustain | knob
-  part: (untitled)
+  part: (untitled: Detector)
     Speed | speed | knob
     Low Cut | keyLowCut | knob
 -- corner
 column 1
-  part: (untitled)
+  part: (untitled: Output)
     Output | makeup | knob
     Auto | autoMakeup | button | help here
 == Multiband (phaziteMultiband)
@@ -552,10 +553,10 @@ header: Low Cut | lowCut | strip
 header: Low/Mid | lowFrequency | strip
 header: Mid/High | highFrequency | strip
 column 1
-  part: (untitled)
+  part: (untitled: Bands)
     Low Slope | lowSlope | buttons | own tooltip
     High Slope | highSlope | buttons | own tooltip
-  part: (untitled)
+  part: (untitled: Controls)
     Solo | lowSolo | button | help here
     Mode | lowMode | list
     Input | lowPre | strip
@@ -579,7 +580,7 @@ column 1
     Output | masterPost | strip
     Band Mix | lmhMix | strip
 -- More
-column 1
+column 1 (named: Dynamics)
   part: Band
     Low Mode | lowMode | buttons | own tooltip
     Sidechain | lowKey | button | help here
@@ -635,50 +636,50 @@ column 1
     Low Cut | keyLowCut | knob
     High Cut | keyHighCut | knob
     Hears Mid | midDrivesMaster | button | help here
-column 2
-  part: (untitled)
+column 2 (named: Graphs)
+  part: (untitled: Compression)
   part: Monitor
 == Limiter (phaziteLimiter)
 column 1
-  part: (untitled)
-  part: (untitled)
+  part: (untitled: History)
+  part: (untitled: Controls)
     Gain | gain | knob
     Ceiling | ceiling | knob
     Release | release | knob
 == Saturator (phaziteSaturator)
 header: Shape | shape | buttons | own tooltip
 column 1
-  part: (untitled)
-column 2
-  part: (untitled)
+  part: (untitled: Curve)
+column 2 (named: Saturation)
+  part: (untitled: Amount)
     Drive | drive | knob
-  part: (untitled)
+  part: (untitled: Timbre)
     Color | colour | knob
     Tone | tone | knob
-column 3
+column 3 (named: Options)
   part: Band [Band | band | part switch | own tooltip]
     Low Cut | bandLow | knob
     High Cut | bandHigh | knob | help
-  part: (untitled)
+  part: (untitled: Gain)
     Output | output | knob
     Auto Gain | autoGain | button
 -- More
 column 1
-  part: (untitled)
+  part: (untitled: Quality)
     Quality | quality | buttons
 == Age (phaziteAge)
 modes: Medium | medium | tabs
 -- mode 1: Record
 column 1
-  part: (untitled)
-column 2
+  part: (untitled: Deck)
+column 2 (named: Machine)
   part: Wobble [Wobble | wobble | part switch | own tooltip]
     Wow | wow | knob
     Wow Rate | wowRate | knob
     Flutter | flutter | knob
   part: Drive [Drive | drive | part switch | own tooltip]
     Drive | distortion | knob
-column 3
+column 3 (named: Artifacts)
   part: Noise [Noise | noise | part switch | own tooltip]
     Hiss | hiss | knob
     Crackle | crackle | knob
@@ -692,8 +693,8 @@ column 4
     High Cut | highCut | knob
 -- mode 2: Tape
 column 1
-  part: (untitled)
-column 2
+  part: (untitled: Deck)
+column 2 (named: Machine)
   part: Wobble [Wobble | wobble | part switch | own tooltip]
     Wow | wow | knob
     Wow Rate | wowRate | knob
@@ -701,7 +702,7 @@ column 2
   part: Drive [Drive | drive | part switch | own tooltip]
     Drive | distortion | knob
     Head Bump | headBump | knob
-column 3
+column 3 (named: Artifacts)
   part: Noise [Noise | noise | part switch | own tooltip]
     Hiss | hiss | knob
     Dropouts | dropouts | knob
@@ -717,15 +718,15 @@ header: Character | character | buttons | own tooltip
 header: Ping-Pong | pingPong | button
 header: Freeze | freeze | button
 column 1
-  part: (untitled)
+  part: (untitled: Echoes)
     Low Cut | lowCut | knob
     High Cut | highCut | knob
-column 2
-  part: (untitled)
+column 2 (named: Controls)
+  part: (untitled: Repeats)
     Time | time | knob
     Note | note | knob
     Feedback | feedback | knob
-  part: (untitled)
+  part: (untitled: Options)
     Sync | sync | button
     Link | link | button
     Time Right | timeRight | knob
@@ -735,19 +736,19 @@ column 2
     Duck | duck | knob
 -- More
 column 1
-  part: (untitled)
+  part: (untitled: Transition)
     Transition | transition | buttons
 == Reverb (phaziteReverb)
 modes: Mode | mode | tabs
 -- mode 1: Room
-column 1
-  part: (untitled)
-column 2
-  part: (untitled)
+column 1 (named: Tail)
+  part: (untitled: Graph)
+column 2 (named: Controls)
+  part: (untitled: Space)
     Decay | decay | knob
     Size | size | knob
     Width | width | knob
-  part: (untitled)
+  part: (untitled: Tone)
     Pre-Delay | predelay | knob
     Damping | damping | knob
     Diffusion | diffusion | knob
@@ -755,14 +756,14 @@ column 2
     High Cut | highCut | knob
     Slope | highCutSlope | buttons
 -- mode 2: Plate
-column 1
-  part: (untitled)
-column 2
-  part: (untitled)
+column 1 (named: Tail)
+  part: (untitled: Graph)
+column 2 (named: Controls)
+  part: (untitled: Space)
     Decay | decay | knob
     Size | size | knob
     Width | width | knob
-  part: (untitled)
+  part: (untitled: Tone)
     Pre-Delay | predelay | knob
     Damping | damping | knob
     Diffusion | diffusion | knob
@@ -770,14 +771,14 @@ column 2
     High Cut | highCut | knob
     Slope | highCutSlope | buttons
 -- mode 3: Hall
-column 1
-  part: (untitled)
-column 2
-  part: (untitled)
+column 1 (named: Tail)
+  part: (untitled: Graph)
+column 2 (named: Controls)
+  part: (untitled: Space)
     Decay | decay | knob
     Size | size | knob
     Width | width | knob
-  part: (untitled)
+  part: (untitled: Tone)
     Pre-Delay | predelay | knob
     Damping | damping | knob
     Diffusion | diffusion | knob
@@ -785,16 +786,16 @@ column 2
     High Cut | highCut | knob
     Slope | highCutSlope | buttons
 -- mode 4: Impulse
-column 1
-  part: (untitled)
-  part: (untitled)
+column 1 (named: Tail)
+  part: (untitled: Graph)
+  part: (untitled: Response)
     Source | source | buttons
-column 2
-  part: (untitled)
+column 2 (named: Controls)
+  part: (untitled: Space)
     Decay | decay | knob
     Size | size | knob
     Width | width | knob
-  part: (untitled)
+  part: (untitled: Tone)
     Pre-Delay | predelay | knob
     Damping | damping | knob
     Diffusion | diffusion | knob
@@ -806,62 +807,62 @@ modes: Mode | mode | tabs
 header: Shape | shape | buttons | own tooltip
 -- mode 1: Chorus
 column 1
-  part: (untitled)
-column 2
-  part: (untitled)
+  part: (untitled: Graph)
+column 2 (named: Controls)
+  part: (untitled: Sweep)
     Rate | rate | knob
     Note | division | knob
     Depth | depth | knob
     Delay | delay | knob
     Sync | sync | button
-  part: (untitled)
+  part: (untitled: Tone)
     Feedback | feedback | knob
     Voices | voices | knob
     Shimmer | shimmer | knob
     High Cut | highCut | knob
 -- mode 1: Chorus, More
 column 1
-  part: (untitled)
+  part: (untitled: Voices)
     Voice Phase | voicePhase | knob
     Spread | spread | knob
 column 2
-  part: (untitled)
+  part: (untitled: Stereo)
     Width | stereo | knob
     Safe Bass | safeBass | knob
 -- mode 2: Flanger
 column 1
-  part: (untitled)
-column 2
-  part: (untitled)
+  part: (untitled: Graph)
+column 2 (named: Controls)
+  part: (untitled: Sweep)
     Rate | rate | knob
     Note | division | knob
     Depth | depth | knob
     Delay | delay | knob
     Sync | sync | button
-  part: (untitled)
+  part: (untitled: Tone)
     Feedback | feedback | knob
 -- mode 2: Flanger, More
 column 1
-  part: (untitled)
+  part: (untitled: Stereo)
     Width | stereo | knob
     Safe Bass | safeBass | knob
 -- mode 3: Phaser
 column 1
-  part: (untitled)
-column 2
-  part: (untitled)
+  part: (untitled: Graph)
+column 2 (named: Controls)
+  part: (untitled: Sweep)
     Rate | rate | knob
     Note | division | knob
     Depth | depth | knob
     Frequency | frequency | knob
     Sync | sync | button
-  part: (untitled)
+  part: (untitled: Tone)
     Feedback | feedback | knob
     Notches | notches | knob
     Spacing | spacing | knob
 -- mode 3: Phaser, More
 column 1
-  part: (untitled)
+  part: (untitled: Stereo)
     Width | stereo | knob
     Safe Bass | safeBass | knob
 == Time (phaziteTime)
@@ -869,17 +870,17 @@ modes: Mode | mode | tabs
 header: Engage | engage | button | help
 -- mode 1: Half Speed
 column 1
-  part: (untitled)
+  part: (untitled: Graph)
 column 2
-  part: (untitled)
+  part: (untitled: Controls)
     Loop | loop | list | help
     Speed | speed | buttons | help
     Smooth | smooth | knob | help
 -- mode 2: Stutter
 column 1
-  part: (untitled)
+  part: (untitled: Graph)
 column 2
-  part: (untitled)
+  part: (untitled: Controls)
     Slice | slice | list | help
     Every | every | list | help
     Gate | gate | knob | help
@@ -887,9 +888,9 @@ column 2
     Smooth | smooth | knob | help
 -- mode 3: Tape Stop
 column 1
-  part: (untitled)
+  part: (untitled: Graph)
 column 2
-  part: (untitled)
+  part: (untitled: Controls)
     Stop | stop | knob | help
     Note | stopNote | knob | help
     Sync | stopSync | button | help
@@ -898,9 +899,9 @@ column 2
 == Vocoder (phaziteVocoder)
 header: Carrier | carrier | buttons | own tooltip
 column 1
-  part: (untitled)
+  part: (untitled: Bands)
 column 2
-  part: (untitled)
+  part: (untitled: Controls)
     Pitch | pitch | knob
     Formant | formant | knob
     Unvoiced | unvoiced | knob
@@ -924,20 +925,20 @@ header: Swap | swap | button
 header: Mono | mono | button
 header: DC Filter | dcFilter | button
 column 1
-  part: (untitled)
-column 2
-  part: (untitled)
+  part: (untitled: Image)
+column 2 (named: Widening)
+  part: (untitled: Sides)
     Width | width | knob
     Spread | spread | knob
   part: Bass [Bass Mono | bassMono | part switch | own tooltip]
     Frequency | bassMonoFrequency | knob
-column 3
-  part: (untitled)
+column 3 (named: Gain)
+  part: (untitled: Pan)
     Balance | balance | knob
-  part: (untitled)
+  part: (untitled: Trim)
     Output | gain | knob
 == Tuner (phaziteTuner)
 header: Reference | reference | slider | help
 header: Mute | mute | button | help
 column 1
-  part: (untitled)
+  part: (untitled: Tuner)

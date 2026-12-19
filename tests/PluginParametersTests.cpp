@@ -44,7 +44,7 @@ struct Saved
         gain = { plugin, TestPlugin::gainID };
         tone = { plugin, TestPlugin::toneID };
 
-        phazite::setValueSetByHand (song, gain, 0.3f);
+        phazite::test::setValueAsControl (song, gain, 0.3f);
         phazite::addPoint (song, gain, { phazite::BeatPosition::fromBeats (0.0), 0.2f });
         phazite::addPoint (song, gain, { phazite::BeatPosition::fromBeats (4.0), 0.8f });
         phazite::showLane (song, track, gain);

@@ -267,7 +267,7 @@ TEST_CASE ("Over the reverb's edges the pointer says which way each moves, the o
     CHECK (graph.getDescription().startsWith ("Drag up or down for the damping"));
 
     // A longer pre-delay: its edge sideways, and before it, away from the cuts' lines, nothing that drags.
-    phazite::setValueSetByHand (s, phazite::ParameterRef { id, "predelay" }, 250.0f);
+    phazite::test::setValueAsControl (s, phazite::ParameterRef { id, "predelay" }, 250.0f);
     editor.refresh();
     const auto predelay = editor.getPredelayHandle().roundToInt();
     mouse.moveTo (predelay);

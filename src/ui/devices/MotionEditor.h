@@ -3,7 +3,7 @@
 // Main and a More of its own (DeviceEditorBase::setModes()), and after them in the header the LFO's shape, Sine or Triangle.
 // Each mode's Main starts with its picture (SweepPicture), which reads Motion's values through the mapping to its engine's
 // own, and has beside it, large, the Rate (the Note in its place while in time with the song), the Depth, the Delay or the
-// Frequency, and Sync, then the mode's own:
+// Frequency, and Sync, then under them the mode's own, each under one of theirs (the Feedback under the Rate in every mode):
 // - Chorus: the comb its copies make with the sound now, over the spectrum of what it plays, the left side's lit and the
 //   right side's fainter, sliding as the copies sweep; under it, a strip of the delay in milliseconds, as a tape's heads:
 //   how far the sweep reaches, and where each copy lags now (one a side, or as many as it has voices, each on a line of its
@@ -18,8 +18,9 @@
 //   first peak, or with the feedback below 0 its first notch), as high as the feedback (0 in the middle): a drag moves both,
 //   and the wheel turns the depth. Its own: Feedback; its More, Width and Safe Bass.
 // - Phaser: its notches, moving as the LFO sweeps them, the left side's response glowing down to the bottom; along the
-//   bottom, how far the sweep reaches. A dot sits at the frequency, as high as the feedback (0 in the middle): a drag moves
-//   both, and the wheel turns the depth. Its own: Feedback, Notches and Spacing; its More, Width and Safe Bass.
+//   bottom, over the frequencies' numbers, how far the sweep reaches. A dot sits at the frequency, as high as the feedback
+//   (0 in the middle): a drag moves both, and the wheel turns the depth. Its own: Feedback, Notches and Spacing; its More,
+//   Width and Safe Bass.
 // Each drag of a dot is one undo step; while the pointer is over a picture or drags its dot, its corner names what the dot
 // moves.
 #pragma once
@@ -45,8 +46,10 @@ public:
     double getShownDelay (int channel, int voice = 0) const;
     juce::Point<float> getHeadPosition (int channel, int voice) const;
 
-    // The phaser's picture: where it shows a side's notches swept to now, their centre, in hertz.
+    // The phaser's picture: where it shows a side's notches swept to now, their centre, in hertz; and where it draws the bar
+    // of how far the sweep reaches, in its own coordinates.
     double getShownCentre (int channel) const;
+    juce::Rectangle<float> getShownReach() const;
 
     // The flanger's picture: how strong it draws its comb's teeth, from 0 to 1, as deep as the notches are heard at the Mix.
     float getShownTeeth() const;

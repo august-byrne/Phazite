@@ -258,12 +258,12 @@ TEST_CASE ("Values set back to their defaults, one on each side, leave a device 
         return 0.0f;
     };
 
-    phazite::setValueSetByHand (*sides.base, { device, "cutoff" }, 800.0f);
-    phazite::setValueSetByHand (*sides.base, { device, "resonance" }, 0.5f);
+    phazite::test::setValueAsControl (*sides.base, { device, "cutoff" }, 800.0f);
+    phazite::test::setValueAsControl (*sides.base, { device, "resonance" }, 0.5f);
     sides.ours = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
     sides.theirs = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
-    phazite::setValueSetByHand (*sides.ours, { device, "cutoff" }, defaultOf ("cutoff"));
-    phazite::setValueSetByHand (*sides.theirs, { device, "resonance" }, defaultOf ("resonance"));
+    phazite::test::setValueAsControl (*sides.ours, { device, "cutoff" }, defaultOf ("cutoff"));
+    phazite::test::setValueAsControl (*sides.theirs, { device, "resonance" }, defaultOf ("resonance"));
     REQUIRE (phazite::test::copyDevice (*sides.ours, device).getChildWithName (schema::VALUES).getNumProperties() == 1);
 
     auto merged = sides.merge();
@@ -1438,7 +1438,7 @@ TEST_CASE ("A device grouped into a container on one side and changed on the oth
         Sides sides;
         const auto eq = makeSides (sides);
         REQUIRE (phazite::groupIntoContainer (*sides.ours, { eq }).isValid());
-        phazite::setValueSetByHand (*sides.theirs, { eq, "band4Gain" }, 6.0f);
+        phazite::test::setValueAsControl (*sides.theirs, { eq, "band4Gain" }, 6.0f);
         check (sides.merge(), eq);
     }
 
@@ -1447,7 +1447,7 @@ TEST_CASE ("A device grouped into a container on one side and changed on the oth
         Sides sides;
         const auto eq = makeSides (sides);
         REQUIRE (phazite::groupIntoContainer (*sides.theirs, { eq }).isValid());
-        phazite::setValueSetByHand (*sides.ours, { eq, "band4Gain" }, 6.0f);
+        phazite::test::setValueAsControl (*sides.ours, { eq, "band4Gain" }, 6.0f);
         check (sides.merge(), eq);
     }
 }

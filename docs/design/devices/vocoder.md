@@ -91,10 +91,10 @@ The Carrier is the header's, its four buttons (a list where the header is narrow
 plays, and with them the picker of the carrier's track (after them, or under them where the header is narrow), faint while the carrier isn't Track: its tooltip and its menu
 still work, and picking a track makes Track the carrier in the same undo step. Main is the picture first, taking the
 width, then the Pitch, faint and still but for the Buzz, which it tunes, Formant and Unvoiced as large knobs, and the
-Output under them at the right end, all one part: at a third of the dock, a page of its own named Formant, the Pitch
-and the Output in a row over Formant and Unvoiced. More is the Range (Bands, Low, High, Band Width) and the Response (Attack,
-Release, Brightness, Width). In the default dock Main shows whole, with no pages or tabs; from 1192 pixels wide, Main and
-More show side by side.
+Output under them at the right end, all one part: at a third of the dock, a page of its own named Controls, after the
+bands' page named Bands, the Pitch and the Output in a row over Formant and Unvoiced. More is the Range (Bands, Low,
+High, Band Width) and the Response (Attack, Release, Brightness, Width). In the default dock Main shows whole, with no
+pages or tabs; from 1192 pixels wide, Main and More show side by side.
 
 ## Limits
 

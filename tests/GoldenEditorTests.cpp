@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the editors of Phazite's own devices show of their devices' parameters (src/ui/devices/), compared with
-// golden/editors/controls.txt: each mode's columns, each part's title and switch, and each control in order with the name
-// shown for it, its parameter's ID and its kind, and whether its tooltip says more than the parameter's range. Editors
-// name parameters by their devices' enums, and a number from another enum compiles: titles, tooltips and the tests'
-// lookups all follow from the same number, so that a control showing another parameter shows here, and nowhere else.
+// golden/editors/controls.txt: each mode's columns with their own names, each part's title (an untitled part's name) and
+// switch, and each control in order with the name shown for it, its parameter's ID and its kind, and whether its tooltip
+// says more than the parameter's range. Editors name parameters by their devices' enums, and a number from another enum
+// compiles: titles, tooltips and the tests' lookups all follow from the same number, so that a control showing another
+// parameter shows here, and nowhere else.
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
@@ -26,10 +27,11 @@ namespace
 {
 constexpr const char* aboutTheControls =
     "# What each editor of Phazite's own devices shows of its device's parameters (tests/GoldenEditorTests.cpp): its modes'\n"
-    "# tabs, then each mode's columns, each part's title ((untitled) for one without) and switch, and each control in order:\n"
-    "# the name shown for it, its parameter's ID, its kind, and what its tooltip says besides the parameter's range: help\n"
-    "# (the parameter's own), help here (its editor's, in the parameter's place) or own tooltip (its editor's whole). A change\n"
-    "# here is a change to what an editor shows: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.\n";
+    "# tabs, then each mode's columns (with a column's own name, which names its page before its first part does), each\n"
+    "# part's title (for one without, (untitled: the name its tab shows)) and switch, and each control in order: the name\n"
+    "# shown for it, its parameter's ID, its kind, and what its tooltip says besides the parameter's range: help (the\n"
+    "# parameter's own), help here (its editor's, in the parameter's place) or own tooltip (its editor's whole). A change here\n"
+    "# is a change to what an editor shows: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.\n";
 
 juce::String toString (std::string_view text)
 {
@@ -276,12 +278,15 @@ juce::StringArray describeEditor (const phazite::devices::DeviceInfo& info)
     {
         for (int column = 0; column < layout.getNumColumns(); ++column)
         {
-            lines.add ("column " + juce::String (column + 1));
+            const auto columnName = layout.getColumnName (column);
+            lines.add ("column " + juce::String (column + 1) + (columnName.isNotEmpty() ? " (named: " + columnName + ")" : juce::String()));
 
             for (int part = 0; part < layout.getNumParts (column); ++part)
             {
+                // An untitled part with the name that shows on its tab where it shows alone, and on its page where its
+                // column has no name of its own.
                 const auto partTitle = layout.getTitle (column, part);
-                auto title = "  part: " + (partTitle.isNotEmpty() ? partTitle : juce::String ("(untitled)"));
+                auto title = "  part: " + (partTitle.isNotEmpty() ? partTitle : "(untitled: " + layout.getPartName (column, part) + ")");
 
                 if (auto* partSwitch = layout.getTitleSwitch (column, part))
                     title << " [" << describer.describe (*partSwitch) << "]";

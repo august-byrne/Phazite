@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX52.
+hand checks DUX1 to DUX60.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -82,6 +82,17 @@ hand checks DUX1 to DUX52.
   Phase and Key Scale, the Drum Sampler's Sample Mode, Layer Mode, Pad Velocity and Filter Velocity, and the Vocoder's
   Band Width and Brightness; Time's picture writes each value as its control does, and a count's tooltip says it whole
   ("From 2 to 64").
+- **Names for what shows alone:** a part on a tab or a page is named by a word for what it holds, never its first
+  knob's name, and a page that holds tabs by a word for all of them, never one of its tabs' names, down to the dock's
+  least height (Motion's Controls page over its Sweep and Tone tabs); no two parts of one mode share a name for a screen
+  reader. Motion's own knobs stand each under one of its sweep's, and the Phaser's picture draws its reach above its
+  frequencies' numbers.
+- **The Drum Sampler's empty layers** say "Empty", whole at every width and to a screen reader, with how to fill one in
+  their tooltip.
+- **Every value set by hand is a named undo step:** one set outside a step asserts instead of falling into the step made
+  last; a plug-in's own grab while the song plays is a "Record Automation" step of its own, playback starting's
+  punch-ins share one, and a control that joined another's gesture goes on in a step of its own once that one ends (the
+  wheel on a knob past a curve's run of arrow presses).
 - **Phazite opens maximized** the first time it starts, and a window closed maximized on another screen opens there.
 
 ## The UI round of 2026-12-16 and 17

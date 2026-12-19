@@ -185,7 +185,7 @@ the tape running between them over the head, its line breaking at the head for a
 wide as the dip is deep; in the same plain shapes and the device's colour as the record. It shows the Wow Rate.
 
 Under either where the picture is narrow, and beside it where it is wide, is the pitch it played over the last three
-seconds, with the pitch now. The picture has no title's row; at a third of the dock its page is named Age.
+seconds, with the pitch now. The picture has no title's row; at a third of the dock its page is named Deck.
 
 A drag up or down anywhere on the picture, the record, the reels or the pitch's strip, turns the Wow, as one undo step,
 and the wheel turns the Wow Rate. Beside the picture are the parts in the order the sound goes through them (How it
@@ -195,7 +195,9 @@ Dropouts on the tape) over Stereo (Width and Bass Mono), and Tone, the band the 
 each named in its cell, with its switch in its title). Bass Mono acts first in the sound, before the wobble, but
 stays with the Width in the Stereo part, as one switch turns both. The band has no picture of its own: its Low Cut and
 High Cut knobs say where it sits. Each page is whole at the default dock (552 by 260) and at 1192 by 398, with no pages
-or tabs.
+or tabs. At a third of the dock, Machine names the page of the Wobble and the Drive (the deck's speed and its circuit),
+and Artifacts that of the Noise and the Stereo (what the medium leaves on the sound), where a shorter dock shows them
+under tabs.
 
 ## Limits
 

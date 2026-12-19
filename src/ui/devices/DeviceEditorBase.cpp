@@ -81,18 +81,26 @@ ParameterControls& DeviceEditorBase::makeControls (const std::vector<ParameterEn
     return made;
 }
 
+juce::String DeviceEditorBase::getFirstName (const std::vector<ParameterEntry>& parameters) const
+{
+    if (parameters.empty())
+        return {};
+
+    if (parameters.front().shownName.isNotEmpty())
+        return parameters.front().shownName;
+
+    const auto* info = findParameterInfo (device, parameters.front().parameter);
+    return info != nullptr ? phazite::toString (info->name) : juce::String();
+}
+
 DeviceLayout::Part DeviceEditorBase::makeControlsPart (const juce::String& title, const std::vector<ParameterEntry>& parameters,
                                                        int columns, ParameterControls::Size size)
 {
     auto& made = makeControls (parameters, columns, size, title);
     made.wrapWhereNarrow();
 
-    // Untitled, it is named by its first control's name, under tabs and on a page.
-    if (title.isEmpty() && ! parameters.empty())
-        if (const auto* info = findParameterInfo (device, parameters.front().parameter))
-            made.setTitle (parameters.front().shownName.isNotEmpty() ? parameters.front().shownName : phazite::toString (info->name));
-
     return { .title = title,
+             .name = title.isEmpty() ? getFirstName (parameters) : juce::String(),
              .content = &made,
              .width = made.getPreferredWidth(),
              .height = made.getPreferredHeight(),
@@ -270,12 +278,8 @@ DeviceLayout::Part DeviceEditorBase::makeHeroPart (const std::vector<ParameterEn
     auto& compactControls = makeControls (compact, (int) compact.size());
     auto& row = keep (std::make_unique<HeroRow> (largeControls, compactControls));
 
-    // Named, under a tab or on a page, by its first control.
-    if (! large.empty())
-        if (const auto* info = findParameterInfo (device, large.front().parameter))
-            row.setTitle (large.front().shownName.isNotEmpty() ? large.front().shownName : phazite::toString (info->name));
-
     return { .title = {},
+             .name = getFirstName (large),
              .content = &row,
              .width = row.getPreferredWidth(),
              .height = row.getPreferredHeight(),
@@ -679,6 +683,28 @@ void DeviceEditorBase::refreshControls (const std::vector<float>& deviceValues)
     for (auto* grid : controls)
         if (grid->isShowing())
             grid->refresh (deviceValues);
+}
+
+void DeviceEditorBase::nameColumnOf (const juce::Component& content, const juce::String& name)
+{
+    [[maybe_unused]] auto named = false;
+
+    for (auto& view : views)
+    {
+        for (int column = 0; column < view.layout->getNumColumns(); ++column)
+        {
+            for (int part = 0; part < view.layout->getNumParts (column); ++part)
+            {
+                if (view.layout->getContent (column, part) == &content)
+                {
+                    view.layout->setColumnName (column, name);
+                    named = true;
+                }
+            }
+        }
+    }
+
+    jassert (named); // no part holds that content: set the parts, views or modes first
 }
 
 void DeviceEditorBase::setCorner (DeviceLayout::Column column)

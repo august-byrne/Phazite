@@ -456,8 +456,10 @@ VocoderEditor::VocoderEditor (const DeviceHandle& handle, ProjectContext* contex
     auto& voiceControls = makeControls ({ Vocoder::formant, Vocoder::unvoiced }, 2, ParameterControls::Size::large);
     auto& outputControls = makeControls ({ { Vocoder::output, texts::output } }, 1);
     auto& row = keep (std::make_unique<VoiceRow> (pitchControls, voiceControls, outputControls));
-    row.setTitle (texts::formant); // named on a page of its own (a third of the dock) by its large knob's word, not a carrier's
+    // On a page of its own (a third of the dock), the Controls names it, beside the Bands' page: a word none of its knobs,
+    // nor a carrier, says.
     const DeviceLayout::Part voice { .title = {},
+                                     .name = words::vocoderEditor::parts::controls,
                                      .content = &row,
                                      .width = row.getPreferredWidth(),
                                      .height = row.getPreferredHeight(),
@@ -468,6 +470,7 @@ VocoderEditor::VocoderEditor (const DeviceHandle& handle, ProjectContext* contex
                                      .heightsAt = [kept = &row] (int rowWidth) { return kept->getHeightsAt (rowWidth); },
                                      .takesWidth = false };
     const DeviceLayout::Part bandsPart { .title = {},
+                                         .name = words::vocoderEditor::parts::bands,
                                          .content = &shown,
                                          .width = 340,
                                          .height = voice.height,

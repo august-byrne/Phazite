@@ -8,6 +8,8 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/WholeState.h"
+#include "model/commands/internal/Undo.h"
+#include "model/devices/internal/Parameters.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Containers.h"
@@ -197,6 +199,12 @@ void writeDeviceSoundByHand (Song& song, DeviceID id, const juce::Identifier& pr
     REQUIRE (phazite::findDevice (song, id) != nullptr);
     const Song::OutsideHistory outside (song);
     setDeviceSound (song, id, property, value);
+}
+
+void setValueAsControl (Song& song, const ParameterRef& parameter, float value)
+{
+    const UndoStep step (song, getChangeName (song, parameter));
+    setValueSetByHand (song, parameter, value);
 }
 
 juce::String getHugeNumbersPreset()

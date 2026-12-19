@@ -896,20 +896,25 @@ ReverbEditor::ReverbEditor (const DeviceHandle& handle)
 
     // Beside the map, every value its handles move: the Decay and the Size, large, with the Width, what it puts out, at their
     // row's right end, in every mode; then the Pre-Delay, the Damping and the Diffusion, and the cuts, the High Cut's slope
-    // beside it. Untitled, as each control names itself.
+    // beside it. Untitled, as each control names itself; where each shows alone (a third of the dock), the Space and the
+    // Tone name them under tabs on a page the Controls names, and the Tail the map's page in every mode; in the Impulse space,
+    // the Graph and the Response name the map and its row, under tabs on a shorter dock.
     const auto space =
-        makeHeroPart ({ ParameterEntry (Reverb::decay), ParameterEntry (Reverb::size).doingSomethingWhile (readsSize) }, { Reverb::width });
+        makeHeroPart ({ ParameterEntry (Reverb::decay), ParameterEntry (Reverb::size).doingSomethingWhile (readsSize) }, { Reverb::width })
+            .withName (words::reverbEditor::parts::space);
     const auto tone =
         makeControlsPart ({},
                           { ParameterEntry (Reverb::predelay), ParameterEntry (Reverb::damping).doingSomethingWhile (notImpulse),
                             ParameterEntry (Reverb::diffusion).doingSomethingWhile (notImpulse), ParameterEntry (Reverb::lowCut),
                             ParameterEntry (Reverb::highCut),
                             ParameterEntry (Reverb::highCutSlope, words::reverbEditor::texts::slope).showAs (Shown::buttons) },
-                          3);
+                          3)
+            .withName (words::reverbEditor::parts::tone);
 
     // The map first, taking the width, untitled, as its readouts name what it shows; in the Impulse space, its Source and the
     // button that chooses a sound under it.
     const DeviceLayout::Part mapPart { .title = {},
+                                       .name = words::reverbEditor::parts::graph,
                                        .content = &shown,
                                        .width = 300,
                                        .height = space.height + Space::s + tone.height,
@@ -923,6 +928,7 @@ ReverbEditor::ReverbEditor (const DeviceHandle& handle)
     auto& row = keep (std::make_unique<SoundRow> (shown, sourceControls));
     soundRow = &row;
     const DeviceLayout::Part rowPart { .title = {},
+                                       .name = words::reverbEditor::parts::response, // under a tab beside the Graph's
                                        .content = &row,
                                        .width = row.getPreferredWidth(),
                                        .height = row.getHeightAt (row.getPreferredWidth()),
@@ -950,6 +956,8 @@ ReverbEditor::ReverbEditor (const DeviceHandle& handle)
     setModes (Reverb::mode, std::move (modes),
               { words::reverbEditor::tooltips::room, words::reverbEditor::tooltips::plate, words::reverbEditor::tooltips::hall,
                 words::reverbEditor::tooltips::impulse });
+    nameColumnOf (*space.content, words::reverbEditor::parts::controls);
+    nameColumnOf (shown, words::reverbEditor::parts::tail);
 
     // Its grids show their values, and what is faint, at their own ticks; the map tells the Decay knob the sound's length.
     shown.onValuesRead = [this] (const std::vector<float>&) { showSoundEnd(); };

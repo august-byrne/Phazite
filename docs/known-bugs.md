@@ -27,6 +27,8 @@ that 280 was not a bug. What stays, each entry saying why:
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
   where a take goes when its track was removed is a choice of design).
+- **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
+  neighbours, which moves them at every width).
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -284,6 +286,18 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   `DeviceLayout::Part::heightsAt`), a page more at that width, as the Sampler's rows do (`DeviceLayout::setRows()`), or
   a table of value strips shown a row at a time, as the Multiband's Main is (`ParameterControls::showRowAlone()`); then
   take the editor out of the table, and count what lies past a part's foot.
+- **286. Three parts that show alone only on the shortest dock are named by a second word for the control they hold**
+  (2026-12-19, found by the third read of the change that named every part that shows alone). Dragged as short as it
+  goes, at a third of its width, the dock puts these parts under tabs: the Saturator's "Amount" (its Drive) beside
+  "Timbre" (its Colour and Tone), the Filter's "Roll-Off" (its Slope) beside "Sweep" (its Cutoff and Resonance, where
+  Motion and the Drum Sampler say Sweep for a frequency that moves), and Stereo's "Trim" (its Output) beside "Pan" (its
+  Balance). Each part holds one control or a pair split off its neighbour, so its tab either repeats that control's name,
+  which the frame's names check refuses, or is a second word for it, which "one word for each idea" refuses. No word
+  fixes it. To fix: join each pair into one part, so that the column never goes under tabs and its page keeps its name
+  (the device UX plan's S6, a lone knob joins its neighbours' group): the Saturator's `makeHeroPart ({ Drive },
+  { Colour, Tone })` named Saturation, the Filter's `makeHeroPart ({ Cutoff, Resonance }, { Slope as buttons })` named
+  Shape, Stereo's Balance and Output one part named Gain; then check the least height at 184 and the 552 and 1192
+  pictures, where the hero parts may move the small controls beside the large ones.
 
 ## Notes and clips
 

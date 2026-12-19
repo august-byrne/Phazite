@@ -12,7 +12,8 @@
 // whose controls wrap into more rows where its column is narrower than the part (Part::heightsAt: a third of the dock) is
 // as tall as that there, and its column goes under tabs where its stack no longer fits. A part that can be switched off
 // keeps its switch under tabs, in its tab. Titles are drawn as given, in Title Case; a part without one has no title's row,
-// and under tabs or on a page is named by its content's title (a grid of controls': its first control's name). Given a width
+// and under tabs or on a page, where it shows alone, is named by the name it gives for that (Part::name), so that its tab
+// doesn't repeat what one of its controls says beside it; without one, by its content's title. Given a width
 // wider than its columns side by side, the columns that hold a part that takes width (a picture: Part::takesWidth) share
 // what is to spare; with none, it keeps its own width, at the left.
 #pragma once
@@ -35,6 +36,7 @@ public:
     struct Part
     {
         juce::String title {};                  // shown over it, or on its tab, as given: in Title Case ("Sub and Noise")
+        juce::String name {};                   // untitled, what names it where it shows alone, on its tab and its page
         juce::Component* content = nullptr;     // the editor's
         int width = 0;                          // its width,
         int height = 0;                         // the height it wants,
@@ -69,6 +71,17 @@ public:
         // Stands at its column's right end at its own width; at the others' foot where the column spreads (a synth's level,
         // last as the sound goes).
         bool standsAtEnd = false;
+
+        // The same part, untitled, named where it shows alone (name) in a word a producer knows for what it holds (a picture's
+        // "Graph", a part of the main knobs' "Sweep"), never a word one of its controls shows there, as its first control's
+        // name, which names it without one, would. Its content takes it as its title, for screen readers.
+        Part withName (const juce::String& shownAlone) const
+        {
+            jassert (title.isEmpty()); // a titled part is named by its title
+            auto named = *this;
+            named.name = shownAlone;
+            return named;
+        }
     };
 
     using Column = std::vector<Part>;
@@ -117,10 +130,14 @@ public:
     int getNumParts (int column) const;
     juce::String getTitle (int column, int part) const;
     juce::Button* getPartTab (int column, int part) const;
+
+    // What names a part where it shows alone, on its tab and its page: its title, or untitled, its name (Part::name), or
+    // without one its content's title.
+    juce::String getPartName (int column, int part) const;
     bool isPartOff (int column, int part) const;
 
     // Whether it shows its columns in pages now, how many, and the one it shows; and another one shown (its bar's click). A
-    // page is named by its columns: each by its name, or by its first part's title.
+    // page is named by its columns: each by its name, or by what names its first part (getPartName()).
     bool usesPages() const noexcept { return pages.size() > 1; }
     int getNumPages() const noexcept { return (int) pages.size(); }
     int getShownPage() const noexcept { return shownPage; }
@@ -135,8 +152,13 @@ public:
     int getNumPagesInBar() const noexcept { return pagesInBar; }
     juce::PopupMenu getMorePagesMenu();
 
-    // A column's name, which names its page where it is in pages.
+    // A column's name, which names its page where it is in pages: a word for all it holds, which none of its parts' tabs or
+    // controls says (the Drum Sampler's Pad over its Sound, Envelope and Playback; Motion's Controls over its Sweep and Tone).
+    // Every column whose parts a page can show under tabs, at a third of the dock or in the dock down to its least height,
+    // has one, so that no page is named as a tab shown under it (tests/DeviceFrameTests.cpp tries each editor at both widths'
+    // least heights). Named again, its page's tab says the new name at once.
     void setColumnName (int column, const juce::String&);
+    juce::String getColumnName (int column) const; // empty where it has none
 
     // Makes a column lead every page, where it shows its columns in pages, beside the page's own: what picks which part of the
     // device the others show, such as a multiband's band. A page isn't named by it.
@@ -260,6 +282,7 @@ private:
     void hideSwitches (size_t column);
     void putSwitchesInTabs (size_t column);
     void setPages (std::vector<std::vector<size_t>>);
+    void renamePages(); // its pages' tabs named again, as their columns' names and parts' titles are now
     void placePageBar (juce::Rectangle<int>);
     void showMorePagesMenu();
     void moveFocusAlongBar (const juce::Component& from, int step);

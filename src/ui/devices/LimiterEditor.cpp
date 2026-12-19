@@ -273,11 +273,13 @@ LimiterEditor::LimiterEditor (const DeviceHandle& handle)
     refresh();
 
     // The history first, untitled, as its readouts name what it shows, taking the width there is to spare; under it at the
-    // right, under the meters, one group with no title: the Gain and the Ceiling, large, and the Release beside them.
-    auto knobs = makeHeroPart ({ Limiter::gain, Limiter::ceiling }, { Limiter::release });
+    // right, under the meters, one group with no title: the Gain and the Ceiling, large, and the Release beside them. Under
+    // tabs (a third of the dock), the History and the Controls name them.
+    auto knobs = makeHeroPart ({ Limiter::gain, Limiter::ceiling }, { Limiter::release }).withName (words::limiterEditor::parts::controls);
     knobs.standsAtEnd = true;
     const DeviceLayout::Part historyPart {
         .title = {},
+        .name = words::limiterEditor::parts::history,
         .content = &shown,
         .width = 280 + LimiterDisplay::getMetersWidth(),
         .height = historyHeight,

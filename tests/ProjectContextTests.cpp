@@ -300,7 +300,7 @@ TEST_CASE ("Views hear what changed in the song, in groups, once for the changes
 
     // Nor is a parameter's value, which a knob's drag sets at each move: controls read it as they show it. A device
     // switched off is a change.
-    phazite::setValueSetByHand (*song, { delay, "feedback" }, 0.7f);
+    phazite::test::setValueAsControl (*song, { delay, "feedback" }, 0.7f);
     phazite::setChannelVolume (*song, track, -6.0f);
     CHECK (hear().empty());
     phazite::setDeviceOn (*song, delay, false);
@@ -752,7 +752,7 @@ TEST_CASE ("Views hear which tracks, curves, modulators and sections changed, an
         checkEdit ("Delete Points", [&] { phazite::deletePoints (*song, second, { 0 }); }, names ({ second }));
 
         // A parameter's value set by hand is no change of a curve.
-        phazite::setValueSetByHand (*song, first, 0.3f);
+        phazite::test::setValueAsControl (*song, first, 0.3f);
         CHECK_FALSE (take().has_value());
     }
 
@@ -790,8 +790,8 @@ TEST_CASE ("Views hear which tracks, curves, modulators and sections changed, an
         checkEdit ("Modulate", [&] { phazite::setModulation (*song, lfo, first, 0.5f); }, names ({ lfo }, { tracks[0] }));
 
         // A value set by hand, the first one too, and a macro turned: none named.
-        phazite::setValueSetByHand (*song, { phazite::DeviceID::fromRaw (lfo.getRaw()), "rate" }, 2.0f);
-        phazite::setValueSetByHand (*song, { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) }, 0.5f);
+        phazite::test::setValueAsControl (*song, { phazite::DeviceID::fromRaw (lfo.getRaw()), "rate" }, 2.0f);
+        phazite::test::setValueAsControl (*song, { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) }, 0.5f);
         CHECK_FALSE (take().has_value());
 
         // On the master: its channel by its ID.

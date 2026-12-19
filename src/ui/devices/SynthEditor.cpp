@@ -529,8 +529,10 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
         });
     const auto filterPart = makeFilterPart (filterParameters, filterView);
 
-    // Its level, last: a knob alone, untitled, as its name says what it is, at the right end of its column.
-    auto level = makeControlsPart ({}, { { Synth::level, words::synthEditor::texts::level } }, 1);
+    // Its level, last: a knob alone, untitled, as its name says what it is, at the right end of its column; under a tab (a
+    // third of the dock), the Output names it.
+    auto level =
+        makeControlsPart ({}, { { Synth::level, words::synthEditor::texts::level } }, 1).withName (words::synthEditor::parts::output);
     level.standsAtEnd = true;
 
     // Envelopes & LFOs: the amp's envelope, then the others, which the matrix's slots use.
@@ -599,13 +601,18 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
 
     // Sound as its sound goes, the oscillators over the sub and noise and the unison, and the filter with the level beside its
     // controls where the width takes them, else under tabs; the envelopes and LFOs spread side by side as far as the width
-    // takes them, the amp's first, the others under tabs beside it or all under tabs; the matrix beside how it plays.
+    // takes them, the amp's first, the others under tabs beside it or all under tabs; the matrix beside how it plays. Where
+    // Sound's columns show their parts under tabs (a third of the dock, the dock), the Source 1, the Source 2 and the Tone
+    // name their pages, words none of their tabs says.
     setViews (
         { { .name = words::synthEditor::views::sound,
             .columns = { { oscillatorParts[0], subAndNoise }, { oscillatorParts[1], unison }, { filterPart, level } },
             .spreadColumns = { 2 } },
           { .name = words::synthEditor::views::envelopesAndLfos, .columns = { modulation }, .spreadColumns = { 0 }, .noteColumns = { 0 } },
           { .name = words::synthEditor::views::matrixAndVoice, .columns = { { matrixPart }, { voice } } } });
+    nameColumnOf (*oscillatorParts[0].content, words::synthEditor::parts::source1);
+    nameColumnOf (*oscillatorParts[1].content, words::synthEditor::parts::source2);
+    nameColumnOf (*filterPart.content, words::synthEditor::parts::tone);
     findRingKnobs();
     refresh();
 }

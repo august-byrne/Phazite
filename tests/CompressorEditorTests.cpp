@@ -854,6 +854,43 @@ TEST_CASE ("At a third of the dock the compressor's modes and characters are lis
     CHECK (characters->getSelectedItemIndex() == before);
 }
 
+TEST_CASE ("At a third of the dock Compress's pages' bar shows the Curve and the Timing, both in it, and the Timing's page the "
+           "History and the Controls under tabs")
+{
+    // The app's look in its font, Inter, by which the bar measures its tabs as the window draws them; JUCE's cache of typefaces
+    // emptied as it is set and unset, as a case before may have filled it with the system's font for the same family.
+    phazite::ui::LookAndFeel lookAndFeel { phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile (
+        "resources/fonts/Inter") };
+    REQUIRE (lookAndFeel.hasInter());
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    juce::Typeface::clearTypefaceCache();
+    const juce::ScopeGuard noLook { []
+                                    {
+                                        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+                                        juce::Typeface::clearTypefaceCache();
+                                    } };
+    Song song;
+    phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
+    phazite::test::TestWindow window (editor, 552 / 3, 272);
+    REQUIRE (editor.getShownMode() == (int) Compressor::Mode::compress);
+    auto& layout = editor.getLayout();
+    REQUIRE (layout.usesPages());
+    REQUIRE (layout.getNumPages() == 2);
+    CHECK (layout.getPageName (0) == juce::String ("Curve"));
+    CHECK (layout.getPageName (1) == juce::String ("Timing"));
+
+    // Both in the bar, neither in its More tab's menu: the mode's curve one click away, beside a name short enough for it.
+    CHECK (layout.getNumPagesInBar() == 2);
+    CHECK ((layout.getMoreTab() == nullptr || ! layout.getMoreTab()->isShowing()));
+
+    layout.showPage (1);
+    REQUIRE (layout.usesTabs (1));
+    REQUIRE (layout.getPartTab (1, 0) != nullptr);
+    REQUIRE (layout.getPartTab (1, 1) != nullptr);
+    CHECK (layout.getPartTab (1, 0)->getButtonText() == juce::String ("History"));
+    CHECK (layout.getPartTab (1, 1)->getButtonText() == juce::String ("Controls"));
+}
+
 TEST_CASE ("In the default dock the compressor's curve keeps its menu button alone, Freeze and Snap in its menu; wider, their "
            "buttons beside it")
 {
@@ -1441,4 +1478,56 @@ TEST_CASE ("Five notches of the wheel on the Look-Ahead are one undo step and on
     CHECK (song.describeUndo() == juce::String ("Undo Change Look-Ahead"));
     phazite::undo (*song.song);
     CHECK (song.valueOf ("lookahead") == doctest::Approx (before));
+}
+
+TEST_CASE ("The wheel on a knob that joined the curve's run of arrow presses, turned on past the run's end, is a step of its own")
+{
+    // A reviewer, of setValueSetByHand()'s assertion: a burst of the wheel begun during a run of arrow presses on the curve
+    // joins the run's step; the run ended (half a second after its last press, or as another point is chosen), the knob still
+    // counted as joined, and what its next notches set went into no step (the assertion; before it, the step made last).
+    Song song;
+    phazite::ui::CompressorEditor editor ((song.getDevice()));
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto& curve = editor.getCurve();
+    auto* knob = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("lookahead"));
+    REQUIRE (knob != nullptr);
+    REQUIRE (knob->isShowing());
+    const auto before = song.describeUndo();
+    const auto pointBefore = song.valueOf ("point2X");
+    const auto lookaheadBefore = song.valueOf ("lookahead");
+    phazite::test::Mouse mouse (*knob);
+    const auto notch = [&] { mouse.wheel (knob->getLocalBounds().getCentre(), (float) phazite::ui::wheelNotch); };
+
+    // The middle point moved by a key, the run open; a notch of the wheel, which joins it.
+    CHECK (curve.keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+    CHECK (curve.keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+    CHECK (curve.keyPressed (juce::KeyPress (juce::KeyPress::rightKey)));
+    REQUIRE (curve.getChosenPoint() == 1);
+    curve.keyPressed (juce::KeyPress (juce::KeyPress::rightKey, juce::ModifierKeys::commandModifier, 0));
+    const auto pointMoved = song.valueOf ("point2X");
+    CHECK (pointMoved > pointBefore);
+    notch();
+    const auto lookaheadJoined = song.valueOf ("lookahead");
+    CHECK (lookaheadJoined > lookaheadBefore);
+
+    // The run ends (another point chosen ends it as its rest does); the wheel turns on, then rests.
+    CHECK (curve.keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+    CHECK_FALSE (phazite::Gesture::isInProgress (*song.song));
+    notch();
+    notch();
+    const auto lookaheadAfter = song.valueOf ("lookahead");
+    CHECK (lookaheadAfter > lookaheadJoined);
+    phazite::ui::WheelBurst::endAll();
+    CHECK_FALSE (phazite::Gesture::isInProgress (*song.song));
+
+    // One Undo for each step, each named: the notches after the run's end, then the run with the notch that joined it.
+    CHECK (song.describeUndo() == juce::String ("Undo Change Look-Ahead"));
+    phazite::undo (*song.song);
+    CHECK (song.valueOf ("lookahead") == doctest::Approx (lookaheadJoined));
+    CHECK (song.valueOf ("point2X") == doctest::Approx (pointMoved));
+    CHECK (song.describeUndo() == juce::String ("Undo Move Point"));
+    phazite::undo (*song.song);
+    CHECK (song.valueOf ("lookahead") == doctest::Approx (lookaheadBefore));
+    CHECK (song.valueOf ("point2X") == doctest::Approx (pointBefore));
+    CHECK (song.describeUndo() == before);
 }

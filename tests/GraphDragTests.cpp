@@ -7,6 +7,7 @@
 // curves worked out only when what they show changes (130).
 #include "AppScreen.h"
 #include "EnginePlayback.h"
+#include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
@@ -366,7 +367,7 @@ TEST_CASE ("A drag in a graph moves the value set by hand by the drag alone, wha
         const auto before = handle.getBaseValue();
 
         EditorScreen screen (song, device);
-        auto& display = screen.find ("Saturation");
+        auto& display = screen.find ("Saturation curve");
         dragBy (display, display.getLocalBounds().getCentre(), { 0, -2 });
         const auto after = valueOf (song, device, "drive");
         CHECK (after > before);
@@ -461,7 +462,7 @@ TEST_CASE ("Escape in the middle of a drag in a device's graph puts back what wa
                             (centre + juce::Point<float> (-40.0f, -5.0f)).roundToInt());
         }
 
-        for (const auto& [typeID, title] : { std::pair { phazite::devices::Saturator::typeID, "Saturation" },
+        for (const auto& [typeID, title] : { std::pair { phazite::devices::Saturator::typeID, "Saturation curve" },
                                              std::pair { phazite::devices::Vocoder::typeID, "Vocoder bands" } })
         {
             CAPTURE (typeID);
@@ -484,7 +485,7 @@ TEST_CASE ("Escape in the middle of a drag in a device's graph puts back what wa
             dragThenEscape (song, window, view, to, to - juce::Point<int> (40, 0));
 
             // From dragged up far enough to push To ahead of it, then Escape: both as they were.
-            phazite::setValueSetByHand (songOf (song), { saturator, "bandHigh" }, 8000.0f);
+            phazite::test::setValueAsControl (songOf (song), { saturator, "bandHigh" }, 8000.0f);
             juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
             songOf (song).getHistory().clear();
             const auto beforePush = songText (song);
@@ -1234,9 +1235,10 @@ TEST_CASE (
     Invoked invoked;
     screen.registry.addListener (&invoked);
     const auto devices = screen.addEveryOwnDevice();
-    const juce::StringArray graphTitles { "EQ curve",       "Reverb decay",  "Filter response", "Echoes",          "Record", "Bands",
-                                          "Saturation",     "Vocoder bands", "Stereo image",    "Osc 1 Wavetable", "Sound",  "Excited band",
-                                          "Phaser notches", "Flanger comb",  "Chorus copies",   "Breakpoints" };
+    const juce::StringArray graphTitles { "EQ curve",   "Reverb decay",     "Filter response", "Echoes",       "Record",
+                                          "Bands",      "Saturation curve", "Vocoder bands",   "Stereo image", "Osc 1 Wavetable",
+                                          "Sound",      "Excited band",     "Phaser notches",  "Flanger comb", "Chorus copies",
+                                          "Breakpoints" };
 
     // Every device's graphs, in the dock: none wants the keyboard's focus, but the dynamics curve, whose points the keys
     // choose and move (step S6.3), which Tab reaches and a click on it doesn't take the keys to.
@@ -1422,7 +1424,7 @@ TEST_CASE ("The compressor's ducking threshold, the sampler's loop band and each
             const auto device = song.addEffect (song.firstTrack, c.typeID);
 
             if (c.mode >= 0)
-                phazite::setValueSetByHand (songOf (song), phazite::ParameterRef { device, "mode" }, (float) c.mode);
+                phazite::test::setValueAsControl (songOf (song), phazite::ParameterRef { device, "mode" }, (float) c.mode);
 
             EditorScreen screen (song, device);
             auto& graph = c.graphOf (*screen.editor);
@@ -1906,7 +1908,7 @@ TEST_CASE ("The one-big-handle graphs and the histories keep every graph's gramm
     {
         const auto device = song.addEffect (song.firstTrack, phazite::devices::Saturator::typeID);
         EditorScreen screen (song, device);
-        auto& curve = screen.find ("Saturation");
+        auto& curve = screen.find ("Saturation curve");
         checkGrammar (song,
                       { curve, [&curve] { return centreOf (curve); }, { { device, "drive" } }, { 0, -4 }, std::nullopt, std::nullopt });
     }
@@ -2061,7 +2063,7 @@ TEST_CASE ("A graph's drag outlives its device taken away by Undo while the mous
     {
         const auto device = song.addEffect (song.firstTrack, phazite::devices::Saturator::typeID);
         EditorScreen screen (song, device);
-        auto& curve = screen.find ("Saturation");
+        auto& curve = screen.find ("Saturation curve");
         checkSongChangesUnder (song, curve, centreOf (curve));
     }
 

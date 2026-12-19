@@ -171,10 +171,17 @@ At the default window size (1280 by 800), every built-in device shows whole in t
 - an editor is columns of titled parts, in the order the sound goes through them; a title is written in Title Case
   ("Sub and Noise", "LFO 1") and drawn as given, semibold in the text colour, as the look's section titles are
   ([vscode-look.md](../vscode-look.md)). A part may have no title, and then no title's row (a picture whose part says
-  what it is, the EQ's graph with its band's row, the corner); under tabs it is named by its content's title, a grid's
-  first control's name. A part whose content follows a choice of the editor's takes another title as that changes
-  (`DeviceLayout::setPartTitle()`: the FM's selected operator's "Op 2 Envelope"), over it, on its tab and on its page's,
-  and shows its title and tab faint while what it shows does nothing, as a part switched off does
+  what it is, the EQ's graph with its band's row, the corner). Where it shows alone, on its tab and on its page's (a
+  third of the dock), it is named by a word a producer knows for what it holds, which the editor gives it for that
+  (`DeviceLayout::Part::withName()`: Motion's Graph, Sweep and Tone, the Drum Sampler's Envelope and Playback), never a
+  word one of its controls shows beside it; without one, by its content's title, a grid's first control's name. A page
+  is named by its column's own name where it has one (`DeviceLayout::setColumnName()`: the Drum Sampler's Pad, Motion's
+  Controls), else by the part it opens on. Every column of parts that can show under tabs on a page, at a third of the
+  dock or in the dock, down to the least height either allows, has a name of its own, a word for all it holds that none
+  of its tabs or controls says (the Saturator's Options over its Band and its Gain on a shorter dock), so that no page
+  is named as a tab shown under it. A part whose content follows a choice of the editor's takes another title as that
+  changes (`DeviceLayout::setPartTitle()`: the FM's selected operator's "Op 2 Envelope"), over it, on its tab and on its
+  page's, and shows its title and tab faint while what it shows does nothing, as a part switched off does
   (`DeviceLayout::setPartFaint()`: the FM's selected operator's parts while it is off);
 - its parts are its Main view, and where it has more than fits the dock, a More view: the More button at the right of
   the header row shows More in Main's place, lit while it shows, and Main again. A device with views of its own (named,
@@ -244,7 +251,9 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   (`ParameterEntry::showAs()`), such as a choice's buttons each as wide as its words (`Shown::buttonsByText`, the
   Multiband's four modes), where buttons of one width would take twice the room. The grid reads a device's
   parameters through its handle, or a modulator's (its editor's) through their descriptions and handles
-  (`ParameterSource`).
+  (`ParameterSource`). A grid under another of as many columns may stand each of its controls under one of that one's
+  (`ParameterControls::alignColumnsWith()`: Motion's mode's own knobs under its sweep's, the Feedback under the Rate in
+  every mode), where both show all their columns in a row.
 - **Value strips for a dense table** (`ParameterControls::Size::strip` and `namedStrip`, the control
   `ui::ValueStrip` in `src/ui/components/Controls.h`). Where rows of like things compare at a glance (the Multiband's
   bands), a number is a strip 24 px tall (`valueStripHeight`) with its value written on it and filled from its start

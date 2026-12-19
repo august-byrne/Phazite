@@ -1721,7 +1721,7 @@ TEST_CASE ("A sound put on a sampler playing an instrument plays in the mode ask
     // Without a mode asked for, or in another mode than Instrument, the mode stays.
     REQUIRE (phazite::setSampleFile (song, screen.sampler, vox, *settings));
     CHECK (modeIs (Sampler::Mode::instrument));
-    phazite::setValueSetByHand (song, mode, (float) static_cast<int> (Sampler::Mode::slice));
+    phazite::test::setValueAsControl (song, mode, (float) static_cast<int> (Sampler::Mode::slice));
     REQUIRE (phazite::setSampleFile (song, screen.sampler, vox, *settings, Sampler::Mode::classic));
     CHECK (modeIs (Sampler::Mode::slice));
 }

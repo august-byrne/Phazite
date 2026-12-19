@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <span>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -516,6 +517,18 @@ public:
         return { getFrequencies().xFor (values[Motion::frequency]), feedbackAxis.yFor (values[Motion::feedback]) };
     }
 
+    // The bar of how far the sweep reaches, from its lowest centre to its highest: along the bottom, over the frequencies'
+    // numbers, clear of them.
+    juce::Rectangle<float> getReachArea() const
+    {
+        const auto frequencies = getFrequencies();
+        const auto engine = Motion::getPhaserValues (values);
+        const auto lowX = frequencies.xFor (Phaser::getSweptCentre (engine, -1.0f, getSampleRate()));
+        const auto highX = frequencies.xFor (Phaser::getSweptCentre (engine, 1.0f, getSampleRate()));
+        const auto bottom = graph::getFrequencyNumbersRow (frequencies).getY() - (float) Space::xs;
+        return { lowX, bottom - reachHeight, std::max (2.0f, highX - lowX), reachHeight };
+    }
+
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
         if (! wheelGesture.takes (e, wheel))
@@ -535,16 +548,12 @@ protected:
         const auto frequencies = getFrequencies();
         const graph::LevelAxis levels { area, lowestGain, highestGain };
         const auto rate = getSampleRate();
-        const auto engine = Motion::getPhaserValues (values);
         g.setColour (p.text.withAlpha (GraphTint::zeroLine));
         g.drawHorizontalLine (juce::roundToInt (levels.yFor (0.0f)), area.getX(), area.getRight());
 
-        // How far the sweep reaches, from its lowest centre to its highest.
-        const auto lowX = frequencies.xFor (Phaser::getSweptCentre (engine, -1.0f, rate));
-        const auto highX = frequencies.xFor (Phaser::getSweptCentre (engine, 1.0f, rate));
+        // How far the sweep reaches.
         g.setColour (tint.withAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle ({ lowX, area.getBottom() - reachHeight - 2.0f, std::max (2.0f, highX - lowX), reachHeight },
-                                getShapeCorner (*this, GraphTint::rangeCorner));
+        g.fillRoundedRectangle (getReachArea(), getShapeCorner (*this, GraphTint::rangeCorner));
 
         // Each side's response where the LFO has it now, what Motion plays at its Mix: the right's faint, then the left's,
         // glowing down to the bottom.
@@ -610,7 +619,9 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
     // Each mode's Main: its picture first, taking the width there is; beside it, large, the Rate (the Note while in time
     // with the song, in the same place), the Depth, the Delay or the Frequency, and Sync, the knobs for what the dot drags
     // among them; under those, the mode's own. Its More: what the first minute doesn't need, the same in every mode but the
-    // chorus's voices.
+    // chorus's voices. Where they show alone (a third of the dock), the Graph and the Controls name the pages, and the Sweep
+    // and the Tone the knobs' tabs, the same in every mode, so that the pages stay where they were as the mode changes; the
+    // Voices and the Stereo name More's parts to a screen reader.
     const auto synced = [] (const std::vector<float>& shown) { return devices::isOn (shown, Motion::sync); };
     const auto severalVoices = [] (const std::vector<float>& shown) { return devices::choice<int> (shown, Motion::voices) > 0; };
     using Shown = ParameterEntry::Shown;
@@ -621,7 +632,8 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
     };
     const auto picturePart = [] (juce::Component* picture)
     {
-        return DeviceLayout::Part { .content = picture,
+        return DeviceLayout::Part { .name = words::motionEditor::parts::graph,
+                                    .content = picture,
                                     .width = 260,
                                     .height = 196,
                                     .minimumHeight = 140,
@@ -629,25 +641,40 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
                                     .minimumWidth = GraphTint::minimumWidth,
                                     .takesWidth = true };
     };
-    const auto sweep = [&] (devices::DeviceParameter where)
-    { return makeControlsPart ({}, { rate(), Motion::depth, where, Motion::sync }, 4, ParameterControls::Size::large); };
-    const auto space = makeControlsPart ({}, { Motion::stereo, Motion::safeBass }, 2);
-
-    const auto chorusOwn = makeControlsPart (
-        {}, { Motion::feedback, ParameterEntry (Motion::voices).showAs (Shown::steppedKnob), Motion::shimmer, Motion::highCut }, 4);
+    // The sweep's knobs over the mode's own, in as many columns, each of the mode's under one of the sweep's (a column of
+    // the four left empty where the mode has fewer).
+    std::vector<const juce::Component*> sweeps;
+    const auto sweepAndOwn = [&] (devices::DeviceParameter where, const std::vector<ParameterEntry>& own) -> DeviceLayout::Column
+    {
+        const auto sweep = makeControlsPart ({}, { rate(), Motion::depth, where, Motion::sync }, 4, ParameterControls::Size::large)
+                               .withName (words::motionEditor::parts::sweep);
+        const auto under = makeControlsPart ({}, own, 4).withName (words::motionEditor::parts::tone);
+        dynamic_cast<ParameterControls&> (*under.content).alignColumnsWith (dynamic_cast<ParameterControls&> (*sweep.content));
+        sweeps.push_back (sweep.content);
+        return { sweep, under };
+    };
+    const auto space = makeControlsPart ({}, { Motion::stereo, Motion::safeBass }, 2).withName (words::motionEditor::parts::stereo);
     const auto voicesMore = makeControlsPart ({},
                                               { ParameterEntry (Motion::voicePhase).doingSomethingWhile (severalVoices),
                                                 ParameterEntry (Motion::spread).doingSomethingWhile (severalVoices) },
-                                              2);
-    const auto flangerOwn = makeControlsPart ({}, { Motion::feedback }, 1);
-    const auto phaserOwn =
-        makeControlsPart ({}, { Motion::feedback, ParameterEntry (Motion::notches).showAs (Shown::steppedKnob), Motion::spacing }, 3);
+                                              2)
+                                .withName (words::motionEditor::parts::voices);
 
-    setModes (Motion::mode,
-              { { .main = { { picturePart (chorus) }, { sweep (Motion::delay), chorusOwn } }, .more = { { voicesMore }, { space } } },
-                { .main = { { picturePart (flanger) }, { sweep (Motion::delay), flangerOwn } }, .more = { { space } } },
-                { .main = { { picturePart (phaser) }, { sweep (Motion::frequency), phaserOwn } }, .more = { { space } } } },
-              modeTips);
+    setModes (
+        Motion::mode,
+        { { .main = { { picturePart (chorus) },
+                      sweepAndOwn (Motion::delay, { Motion::feedback, ParameterEntry (Motion::voices).showAs (Shown::steppedKnob),
+                                                    Motion::shimmer, Motion::highCut }) },
+            .more = { { voicesMore }, { space } } },
+          { .main = { { picturePart (flanger) }, sweepAndOwn (Motion::delay, { Motion::feedback }) }, .more = { { space } } },
+          { .main = { { picturePart (phaser) },
+                      sweepAndOwn (Motion::frequency,
+                                   { Motion::feedback, ParameterEntry (Motion::notches).showAs (Shown::steppedKnob), Motion::spacing }) },
+            .more = { { space } } } },
+        modeTips);
+
+    for (const auto* sweep : sweeps)
+        nameColumnOf (*sweep, words::motionEditor::parts::controls);
 }
 
 MotionEditor::~MotionEditor() = default;
@@ -690,6 +717,11 @@ juce::Point<float> MotionEditor::getHeadPosition (int channel, int voice) const
 double MotionEditor::getShownCentre (int channel) const
 {
     return phaser->getCentre (channel);
+}
+
+juce::Rectangle<float> MotionEditor::getShownReach() const
+{
+    return phaser->getReachArea();
 }
 
 float MotionEditor::getShownTeeth() const

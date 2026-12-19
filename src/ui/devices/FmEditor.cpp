@@ -1291,7 +1291,9 @@ FmEditor::FmEditor (const DeviceHandle& handle)
     }
 
     auto& overviewPart = keep (std::make_unique<OverviewPart> (table, rowHeads));
-    const DeviceLayout::Part operators { .content = &overviewPart,
+    // Shown alone (a third of the dock), the Overview names it, as the view it is in is the Operators.
+    const DeviceLayout::Part operators { .name = words::fmEditor::parts::overview,
+                                         .content = &overviewPart,
                                          .width = overviewPart.getPreferredWidth(),
                                          .height = overviewPart.getPreferredHeight(),
                                          .minimumHeight = overviewPart.getPreferredHeight(),
@@ -1368,7 +1370,7 @@ FmEditor::FmEditor (const DeviceHandle& handle)
           .glide = FmSynth::glide,
           .bend = FmSynth::bendRange,
           .more = { { FmSynth::keyTime, said::keyTime }, { FmSynth::phase, said::phase }, { FmSynth::spread, said::spread } } });
-    auto level = makeControlsPart ({}, { { FmSynth::outputLevel, said::level } }, 1);
+    auto level = makeControlsPart ({}, { { FmSynth::outputLevel, said::level } }, 1).withName (words::fmEditor::parts::output);
     level.standsAtEnd = true;
 
     // Filter & LFO: the filter, switched on at its title; its envelope beside it, switched on at its own (faint while either
@@ -1417,6 +1419,10 @@ FmEditor::FmEditor (const DeviceHandle& handle)
                   .columns = { { pitchEnvelope }, { voice, level } },
                   .spreadColumns = { 1 } },
                 { .name = words::fmEditor::views::filterAndLfo, .columns = { { filter }, { filterEnvelope }, { lfo } } } });
+    // Where the Voice and the Output show under tabs (a third of the dock), the Global names their page; and the Tracking
+    // names that of an operator's Pitch and Scaling, how it follows the keys and how hard they are played.
+    nameColumnOf (*voice.content, words::fmEditor::parts::global);
+    nameColumnOf (*pitch.content, words::fmEditor::parts::tracking);
     showSelected();
 }
 

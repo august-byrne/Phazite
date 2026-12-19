@@ -460,9 +460,11 @@ TimeEditor::TimeEditor (const DeviceHandle& handle)
     addHeaderSwitch (Time::engage, {}, ParameterControls::getCellWidth (ParameterControls::Size::large));
 
     // The picture, untitled, as the tabs over it name the mode, taking what width there is; beside it the mode's own controls,
-    // untitled, as their names say what they are. On the tape's stop, Sync, beside the Stop, swaps its time for its note value
-    // in one cell (as the Delay's Time and Note).
+    // untitled, as their names say what they are. Where each shows alone (a third of the dock), the Graph and the Controls
+    // name it, in every mode. On the tape's stop, Sync, beside the Stop, swaps its time for its note value in one cell (as
+    // the Delay's Time and Note).
     const DeviceLayout::Part picturePart { .title = {},
+                                           .name = words::timeEditor::parts::graph,
                                            .content = picture,
                                            .width = 300,
                                            .height = 200,
@@ -474,13 +476,16 @@ TimeEditor::TimeEditor (const DeviceHandle& handle)
                                            .takesWidth = true };
 
     const auto synced = [] (const std::vector<float>& values) { return devices::isOn (values[(size_t) Time::stopSync]); };
-    const auto halfSpeed = makeControlsPart ({}, { Time::loop, Time::speed, Time::smooth }, 3);
-    const auto stutter = makeControlsPart ({}, { Time::slice, Time::every, Time::gate, Time::pitch, Time::smooth }, 3);
+    const auto halfSpeed =
+        makeControlsPart ({}, { Time::loop, Time::speed, Time::smooth }, 3).withName (words::timeEditor::parts::controls);
+    const auto stutter = makeControlsPart ({}, { Time::slice, Time::every, Time::gate, Time::pitch, Time::smooth }, 3)
+                             .withName (words::timeEditor::parts::controls);
     const auto tapeStop =
         makeControlsPart ({},
                           { ParameterEntry (Time::stop).swapsWith (ParameterEntry (Time::stopNote).showAs (Shown::steppedKnob), synced),
                             Time::stopSync, Time::start, Time::curve },
-                          2);
+                          2)
+            .withName (words::timeEditor::parts::controls);
 
     setModes (Time::mode, { { { picturePart }, { halfSpeed } }, { { picturePart }, { stutter } }, { { picturePart }, { tapeStop } } },
               modeTips);

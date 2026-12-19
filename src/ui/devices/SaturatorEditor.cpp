@@ -130,7 +130,7 @@ public:
           lefts ((size_t) scopeLength),
           rights ((size_t) scopeLength)
     {
-        setTitle (words::saturatorEditor::titles::saturation);
+        setTitle (words::saturatorEditor::titles::saturationCurve);
         setDescription (words::saturatorEditor::descriptions::theCurveTheSound);
         setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
         drag.onCancelled = [this] { repaint(); };
@@ -661,18 +661,22 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
     addHeaderPictures (Saturator::shape, drawShape, describeShapes());
 
     // The curve and the wave first, taking the width there is; then the Drive, large, over Colour and Tone; then the Band, and
-    // under it, at the right edge, what goes out: Output and Auto Gain. More: the Quality.
+    // under it, at the right edge, what goes out: Output and Auto Gain. More: the Quality. Where each shows alone (a third
+    // of the dock), the Curve, the Saturation and the Options name the pages; under tabs (a shorter dock), the Amount names
+    // the Drive and the Timbre the Colour and the Tone, as they do to a screen reader, and the Gain what goes out.
     auto& shown = keep (std::make_unique<CurveView> (device));
     display = &shown;
-    const DeviceLayout::Part curvePart { .content = &shown,
+    const DeviceLayout::Part curvePart { .name = words::saturatorEditor::parts::curve,
+                                         .content = &shown,
                                          .width = 260,
                                          .height = 196,
                                          .minimumHeight = 80,
                                          .grows = true,
                                          .minimumWidth = GraphTint::minimumWidth,
                                          .takesWidth = true };
-    const auto driveControl = makeControlsPart ({}, { Saturator::drive }, 1, ParameterControls::Size::large);
-    const auto colour = makeControlsPart ({}, { Saturator::colour, Saturator::tone }, 2);
+    const auto driveControl =
+        makeControlsPart ({}, { Saturator::drive }, 1, ParameterControls::Size::large).withName (words::saturatorEditor::parts::amount);
+    const auto colour = makeControlsPart ({}, { Saturator::colour, Saturator::tone }, 2).withName (words::saturatorEditor::parts::timbre);
 
     // The Band, switched at its title's right end, faint while it is off.
     auto& view = keep (std::make_unique<BandView> (device));
@@ -692,11 +696,13 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
                               .grows = true };
     band.titleSwitch = &makePartSwitch (Saturator::band, part);
 
-    auto output = makeControlsPart ({}, { Saturator::output, Saturator::autoGain }, 2);
+    auto output = makeControlsPart ({}, { Saturator::output, Saturator::autoGain }, 2).withName (words::saturatorEditor::parts::gain);
     output.standsAtEnd = true;
 
     const auto quality = makeControlsPart ({}, { ParameterEntry (Saturator::quality).showAs (ParameterEntry::Shown::buttons) }, 1);
     setParts ({ { curvePart }, { driveControl, colour }, { band, output } }, { { quality } });
+    nameColumnOf (*colour.content, words::saturatorEditor::parts::saturation);
+    nameColumnOf (*output.content, words::saturatorEditor::parts::options);
 }
 
 SaturatorEditor::~SaturatorEditor() = default;

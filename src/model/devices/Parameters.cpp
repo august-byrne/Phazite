@@ -10,6 +10,7 @@
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SendsValue.h"
+#include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
@@ -554,6 +555,10 @@ float getValueSetByHand (const Song& song, const FoundParameter& parameter)
 
 void setValueSetByHand (Song& song, const FoundParameter& parameter, float value)
 {
+    // In its caller's step, never one it falls into: outside a step it would join the step made last, or after an undo make
+    // one without a name.
+    jassert (isChangeInStep (song));
+
     // A value typed, or a plug-in's, that is no finite number changes nothing: juce::jlimit() would pass a NaN on (known
     // bug 148).
     if (! std::isfinite (value))

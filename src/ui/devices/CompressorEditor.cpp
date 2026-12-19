@@ -268,7 +268,8 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
     auto& shownHistory =
         keep (std::make_unique<LevelHistoryView> (words::compressorEditor::texts::compressorHistory, historyLowest, meterRange));
     history = &shownHistory;
-    const DeviceLayout::Part historyPart { .content = &shownHistory,
+    const DeviceLayout::Part historyPart { .name = words::compressorEditor::parts::history,
+                                           .content = &shownHistory,
                                            .width = historyWidth,
                                            .height = historyHeight,
                                            .minimumHeight = lowestHistory,
@@ -288,10 +289,14 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
     setCorner ({ corner });
 
     // Compress: the curve, beside the history over its knobs in the order the sound meets them. Its More: the Drive, and the
-    // key it hears with its cuts and Listen.
+    // key it hears with its cuts and Listen. Where a part shows alone (a third of the dock), the Curve, the History, the
+    // Controls, the Saturation, and Transient's Shape and Detector name the untitled ones; the Timing names the page that
+    // shows Compress's History and Controls under tabs (a word short enough to share the pages' bar with the Curve there),
+    // and the Dynamics the one that shows Transient's Shape and Detector.
     auto& shownCurve = keep (std::make_unique<CurvePart> (*this));
     curvePart = &shownCurve;
-    const DeviceLayout::Part curveGraph { .content = &shownCurve,
+    const DeviceLayout::Part curveGraph { .name = words::compressorEditor::parts::curve,
+                                          .content = &shownCurve,
                                           .width = std::max (curveWidth, shownCurve.getNarrowestWidth()),
                                           .height = curveHeight,
                                           .minimumHeight = lowestCurve,
@@ -303,8 +308,10 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
                                                    { Compressor::release, words::compressorEditor::texts::release },
                                                    { Compressor::levelHold, words::compressorEditor::texts::hold },
                                                    { Compressor::lookahead, words::compressorEditor::texts::lookAhead } },
-                                                 0);
-    const auto drive = makeControlsPart ({}, { { Compressor::drive, words::compressorEditor::texts::drive } }, 1);
+                                                 0)
+                                   .withName (words::compressorEditor::parts::controls);
+    const auto drive = makeControlsPart ({}, { { Compressor::drive, words::compressorEditor::texts::drive } }, 1)
+                           .withName (words::compressorEditor::parts::saturation);
 
     auto& cuts = makeControls ({ { Compressor::keyLowCut, words::compressorEditor::texts::lowCut },
                                  { Compressor::keyHighCut, words::compressorEditor::texts::highCut } },
@@ -325,22 +332,25 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
     // Duck: the history over its knobs; its picker in the header. What the Attack and the Release say of a gate (their help)
     // is Compress's curve's; Duck takes a millisecond at least to come back, under the Release's floor, which is the gates':
     // its Release says that instead. Its More: the key's cuts and Listen.
-    const auto duckKnobs = makeControlsPart (
-        {},
-        { { Compressor::threshold, words::compressorEditor::texts::threshold },
-          { Compressor::depth, words::compressorEditor::texts::depth },
-          { Compressor::attack, words::compressorEditor::texts::attack, juce::String() },
-          { Compressor::hold, words::compressorEditor::texts::hold },
-          { Compressor::release, words::compressorEditor::texts::release, words::compressorEditor::texts::theTimeTheSound },
-          { Compressor::releaseCurve } },
-        0);
+    const auto duckKnobs = makeControlsPart ({},
+                                             { { Compressor::threshold, words::compressorEditor::texts::threshold },
+                                               { Compressor::depth, words::compressorEditor::texts::depth },
+                                               { Compressor::attack, words::compressorEditor::texts::attack, juce::String() },
+                                               { Compressor::hold, words::compressorEditor::texts::hold },
+                                               { Compressor::release, words::compressorEditor::texts::release,
+                                                 words::compressorEditor::texts::theTimeTheSound },
+                                               { Compressor::releaseCurve } },
+                                             0)
+                               .withName (words::compressorEditor::parts::controls);
 
     // Transient: the history, beside its punch and sustain, large, over its speed and its detector's low cut.
-    const auto punchAndSustain = makeControlsPart ({}, { Compressor::punch, Compressor::sustain }, 0, ParameterControls::Size::large);
-    const auto detector = makeControlsPart (
-        {},
-        { { Compressor::speed, words::compressorEditor::texts::speed }, { Compressor::keyLowCut, words::compressorEditor::texts::lowCut } },
-        0);
+    const auto punchAndSustain = makeControlsPart ({}, { Compressor::punch, Compressor::sustain }, 0, ParameterControls::Size::large)
+                                     .withName (words::compressorEditor::parts::shape);
+    const auto detector = makeControlsPart ({},
+                                            { { Compressor::speed, words::compressorEditor::texts::speed },
+                                              { Compressor::keyLowCut, words::compressorEditor::texts::lowCut } },
+                                            0)
+                              .withName (words::compressorEditor::parts::detector);
 
     setModes (Compressor::mode,
               std::vector<ModeParts> {
@@ -348,6 +358,8 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
                   { .main = { { historyPart, duckKnobs } }, .more = { { keyPartOf (false) } } },
                   { .main = { { historyPart }, { punchAndSustain, detector } } } },
               modeTips);
+    nameColumnOf (*compressKnobs.content, words::compressorEditor::parts::timing);
+    nameColumnOf (*punchAndSustain.content, words::compressorEditor::parts::dynamics);
 
     // The meters' first readings would show what played before the editor opened.
     shownAgain();

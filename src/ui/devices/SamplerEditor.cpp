@@ -982,8 +982,7 @@ public:
     explicit SliceWays (std::array<ParameterControls*, numSliceWays> g)
         : grids (g)
     {
-        setTitle (getGridTitle (*grids[0]));
-
+        // Untitled: its part's name, the Slicing, names it to a screen reader, not the list in it (DeviceLayout).
         for (auto* grid : grids)
             addChildComponent (grid);
 
@@ -1037,8 +1036,6 @@ public:
 
 private:
     std::array<ParameterControls*, numSliceWays> grids;
-
-    static juce::String getGridTitle (const ParameterControls& grid) { return grid.getTitle(); }
 };
 
 //==============================================================================
@@ -1051,7 +1048,7 @@ public:
         : editor (e),
           view (v)
     {
-        setTitle (instrumentButtonTitle);
+        // Named by its part's name, the Sound, as the other modes' sound is (DeviceLayout): not as its button.
         setButtonIntent (button, ButtonIntent::open);
         button.setTitle (instrumentButtonTitle);
         button.setTooltip (instrumentButtonTip);
@@ -1114,8 +1111,11 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
         { return index < deviceValues.size() && devices::isOn (deviceValues[index]); };
     };
 
-    // A group of controls in a row of Main: untitled, a column of its own, so that a narrower dock shows it on a page of its own.
-    const auto group = [this] (const std::vector<ParameterEntry>& parameters) { return makeControlsPart ({}, parameters, 0); };
+    // A group of controls in a row of Main: untitled, a column of its own, so that a narrower dock shows it on a page of its own,
+    // which its name names.
+    const auto group = [this] (const juce::String& shownAlone, const std::vector<ParameterEntry>& parameters)
+    { return makeControlsPart ({}, parameters, 0).withName (shownAlone); };
+    namespace parts = words::samplerEditor::parts;
 
     // The sound, drawn, taking the width, with its name, its root key and Find Root Key in its corner; and in Instrument mode the
     // instrument in its place.
@@ -1141,6 +1141,7 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
     auto& instrumentHolder = keep (std::make_unique<InstrumentPart> (*this, instrument));
     instrumentPart = &instrumentHolder;
     const DeviceLayout::Part instrumentSound { .title = {},
+                                               .name = words::samplerEditor::titles::sound, // as the other modes' sound's page
                                                .content = &instrumentHolder,
                                                .width = sampleWidth,
                                                .height = controlHeight + Space::xs + instrumentHeight,
@@ -1161,14 +1162,14 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                                  { Sampler::fadeOut, words::samplerEditor::texts::fadeOut } };
     const auto looping = isOnIn (Sampler::loopOn);
 
-    const auto classicMarkers = group (markers);
-    const auto loop =
-        group ({ { Sampler::loopOn, words::samplerEditor::texts::loop },
-                 ParameterEntry (Sampler::loopStart, words::samplerEditor::texts::loopStart).doingSomethingWhile (looping),
-                 ParameterEntry (Sampler::loopEnd, words::samplerEditor::texts::loopEnd).doingSomethingWhile (looping),
-                 ParameterEntry (Sampler::loopCrossfade, words::samplerEditor::texts::crossfade).doingSomethingWhile (looping) });
-    const auto oneShotMarkers = group (markers);
-    const auto oneShotPlayback = group (playback);
+    const auto classicMarkers = group (parts::markers, markers);
+    const auto loop = group (
+        parts::looping, { { Sampler::loopOn, words::samplerEditor::texts::loop },
+                          ParameterEntry (Sampler::loopStart, words::samplerEditor::texts::loopStart).doingSomethingWhile (looping),
+                          ParameterEntry (Sampler::loopEnd, words::samplerEditor::texts::loopEnd).doingSomethingWhile (looping),
+                          ParameterEntry (Sampler::loopCrossfade, words::samplerEditor::texts::crossfade).doingSomethingWhile (looping) });
+    const auto oneShotMarkers = group (parts::markers, markers);
+    const auto oneShotPlayback = group (parts::envelope, playback);
 
     const auto sliceWay = [this] (std::optional<ParameterEntry> knob) -> ParameterControls&
     {
@@ -1179,7 +1180,6 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
 
         auto& made = makeControls (parameters, 0, ParameterControls::Size::compact);
         made.wrapWhereNarrow();
-        made.setTitle (words::samplerEditor::texts::sliceBy);
         return made;
     };
     auto& ways = keep (std::make_unique<SliceWays> (std::array<ParameterControls*, numSliceWays> {
@@ -1189,14 +1189,15 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
     sliceWays = &ways;
     const auto heightsOfWays = ways.getHeightsAt (ways.getPreferredWidth());
     const DeviceLayout::Part slicing { .title = {},
+                                       .name = parts::slicing,
                                        .content = &ways,
                                        .width = ways.getPreferredWidth(),
                                        .height = heightsOfWays.height,
                                        .minimumHeight = heightsOfWays.height,
                                        .heightsAt = [&ways] (int width) { return ways.getHeightsAt (width); } };
-    const auto slicePlayback = group (playback);
-    const auto sliceChoke =
-        group ({ { Sampler::choke, words::samplerEditor::texts::choke }, { Sampler::playThrough, words::samplerEditor::texts::through } });
+    const auto slicePlayback = group (parts::envelope, playback);
+    const auto sliceChoke = group (parts::overlap, { { Sampler::choke, words::samplerEditor::texts::choke },
+                                                     { Sampler::playThrough, words::samplerEditor::texts::through } });
 
     modeRows = { dynamic_cast<ParameterControls*> (classicMarkers.content), dynamic_cast<ParameterControls*> (oneShotMarkers.content) };
 
@@ -1214,7 +1215,7 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
         words::synthParts::texts::filter,
         getFilterControls ({ .type = Sampler::filterType, .cutoff = Sampler::cutoff, .resonance = Sampler::resonance }), 0);
     filter.titleSwitch = &makePartSwitch (Sampler::filterOn, *filter.content);
-    auto level = group ({ { Sampler::level, words::samplerEditor::texts::level } });
+    auto level = group (parts::output, { { Sampler::level, words::samplerEditor::texts::level } });
     level.takesWidth = true;
     level.standsAtEnd = true;
 
@@ -1297,6 +1298,10 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                   .mainRows = { 1 } } },
               { words::samplerEditor::texts::playsTheSoundAcross, words::samplerEditor::texts::playsTheSoundTo,
                 words::samplerEditor::texts::cutsTheSoundInto, words::samplerEditor::texts::playsAnInstrumentOf });
+    // Where More's columns show their parts under tabs on pages (a third of the dock, the dock), the Global and the Modulation
+    // name the pages, words none of their tabs says.
+    nameColumnOf (*pitch.content, parts::global);
+    nameColumnOf (*filterEnvelope.content, parts::modulation);
     refresh();
 }
 

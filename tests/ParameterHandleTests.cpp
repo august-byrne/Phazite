@@ -6,6 +6,7 @@
 #include "TestDevices.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
+#include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/reverb/Reverb.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -243,4 +244,92 @@ TEST_CASE ("A gesture begun during another for the same project joins it: a drag
     phazite::undo (*song);
     CHECK (size.getValue() == doctest::Approx (0.5f));
     CHECK (damping.getValue() == doctest::Approx (6000.0f));
+}
+
+TEST_CASE ("A gesture that joined another goes on in a step of its own once that one ends, which its cancel takes back alone")
+{
+    // A knob turned by the wheel while a curve's run of arrow presses goes on, the run ending first: what the knob sets
+    // after goes into a gesture named after its own parameter (ParameterHandle.cpp: takeOverEndedGesture()), never into the
+    // step made last, and Escape takes back that much and no more.
+    auto song = phazite::createSong();
+    const auto reverb = addReverb (*song);
+    song->getHistory().clear();
+
+    auto size = phazite::makeParameterHandle (*song, { reverb, "size" }); // its steps are called "Change Size"
+    auto damping = phazite::makeParameterHandle (*song, { reverb, "damping" });
+    size.beginGesture();
+    damping.beginGesture(); // joins the size's
+    damping.setValue (2000.0f);
+    size.endGesture();
+    CHECK (damping.isInGesture());
+    CHECK (phazite::describeUndo (song.get()) == juce::String ("Undo Change Size"));
+
+    damping.setValue (3000.0f);
+    CHECK (damping.getValue() == doctest::Approx (3000.0f));
+    CHECK (phazite::describeUndo (song.get()) == juce::String ("Undo Change Damping"));
+
+    damping.cancelGesture();
+    CHECK_FALSE (damping.isInGesture());
+    CHECK (damping.getValue() == doctest::Approx (2000.0f)); // as the size's step left it
+    CHECK (phazite::describeUndo (song.get()) == juce::String ("Undo Change Size"));
+    CHECK_FALSE (phazite::canRedo (*song));
+
+    phazite::undo (*song);
+    CHECK (damping.getValue() == doctest::Approx (6000.0f));
+    CHECK_FALSE (phazite::canUndo (*song));
+}
+
+TEST_CASE ("A send made by a joined gesture after the gesture it joined has ended is one step, which its cancel takes back whole")
+{
+    // The same for a handle whose first value makes its device (MixerModel.h: getSendLevelTo()): a press that joined another
+    // control's gesture makes nothing; a value set after that one ended makes the send and sets its level in one gesture of the
+    // send's making.
+    phazite::test::TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto other = s.addTrack ("Other");
+    const auto returnTrack = s.addReturn (other, phazite::devices::Reverb::typeID); // fed by Other: the first track sends nothing
+    song.getHistory().clear();
+    const auto sendStep = juce::String ("Undo Send to ") + phazite::getTrackName (song, returnTrack);
+
+    auto volume = phazite::getVolume (s.context, s.firstTrack); // its steps are called "Change Volume"
+    auto send = phazite::getSendLevelTo (s.context, s.firstTrack, returnTrack);
+    REQUIRE (send.isValid());
+    REQUIRE_FALSE (send.exists());
+    volume.beginGesture();
+    send.beginGesture(); // joins the volume's
+    volume.setValue (0.6f);
+    volume.endGesture();
+    CHECK (send.isInGesture());
+    CHECK_FALSE (send.exists());
+    CHECK (phazite::describeUndo (&song) == juce::String ("Undo Change Volume"));
+
+    send.setValue (0.3f);
+    REQUIRE (send.exists());
+    CHECK (send.getValue() == doctest::Approx (0.3f));
+    CHECK (phazite::describeUndo (&song) == sendStep);
+
+    SUBCASE ("Kept: the send and its level are one step")
+    {
+        send.endGesture();
+        CHECK (phazite::describeUndo (&song) == sendStep);
+        phazite::undo (song);
+        CHECK_FALSE (send.exists());
+        CHECK (phazite::getSends (s.context, s.firstTrack).empty());
+        CHECK (volume.getValue() == doctest::Approx (0.6f));
+        CHECK (phazite::describeUndo (&song) == juce::String ("Undo Change Volume"));
+        phazite::redo (song);
+        REQUIRE (send.exists());
+        CHECK (send.getValue() == doctest::Approx (0.3f));
+    }
+
+    SUBCASE ("Cancelled: no send, the volume's step as it was, and nothing to redo")
+    {
+        send.cancelGesture();
+        CHECK_FALSE (send.isInGesture());
+        CHECK_FALSE (send.exists());
+        CHECK (phazite::getSends (s.context, s.firstTrack).empty());
+        CHECK (volume.getValue() == doctest::Approx (0.6f));
+        CHECK (phazite::describeUndo (&song) == juce::String ("Undo Change Volume"));
+        CHECK_FALSE (phazite::canRedo (song));
+    }
 }

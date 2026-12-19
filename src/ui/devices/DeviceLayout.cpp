@@ -59,10 +59,16 @@ namespace
         return juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (getTitleFont(), title)));
     }
 
-    // What names a part on its tab or its page: its title, or its content's.
-    juce::String getPartName (const DeviceLayout::Part& part)
+    // What names a part where it shows alone, on its tab or its page: its title, or untitled, its name, or its content's title.
+    juce::String getNameAlone (const DeviceLayout::Part& part)
     {
-        return part.title.isNotEmpty() || part.content == nullptr ? part.title : part.content->getTitle();
+        if (part.title.isNotEmpty())
+            return part.title;
+
+        if (part.name.isNotEmpty() || part.content == nullptr)
+            return part.name;
+
+        return part.content->getTitle();
     }
 
     // The words of a part's tabs (paintTab()), and of a note in their row, and how wide some are.
@@ -79,8 +85,8 @@ namespace
     // A part's tab in a row with its name whole: its switch's room before it, its words, and a margin each side.
     int getTabWidth (const DeviceLayout::Part& part)
     {
-        return (part.titleSwitch != nullptr ? Space::xs + DeviceLayout::titleHeight + Space::xs : 0) + getTabWordsWidth (getPartName (part))
-               + 2 * Space::s;
+        return (part.titleSwitch != nullptr ? Space::xs + DeviceLayout::titleHeight + Space::xs : 0)
+               + getTabWordsWidth (getNameAlone (part)) + 2 * Space::s;
     }
 
     // A part's tab, where its column shows its parts one at a time: a page tab (paintTab()) of a row above the part, its line
@@ -222,11 +228,11 @@ DeviceLayout::DeviceLayout (juce::Component& e, std::vector<Column> c)
         {
             auto& part = columns[i][p];
 
-            // Its title names what it shows, for screen readers.
+            // Its title, or untitled its name, names what it shows, for screen readers, where it has no title of its own.
             if (part.content != nullptr)
             {
                 if (part.content->getTitle().isEmpty())
-                    part.content->setTitle (part.title);
+                    part.content->setTitle (part.title.isNotEmpty() ? part.title : part.name);
 
                 editor.addAndMakeVisible (part.content);
             }
@@ -257,7 +263,7 @@ DeviceLayout::DeviceLayout (juce::Component& e, std::vector<Column> c)
             // Tabs only for a column of several parts.
             if (columns[i].size() > 1)
             {
-                auto* tab = state->tabs.add (new PartTab (getPartName (part), partSwitch));
+                auto* tab = state->tabs.add (new PartTab (getNameAlone (part), partSwitch));
                 tab->setClickingTogglesState (true);
                 tab->setRadioGroupId (group);
                 tab->setToggleState (p == 0, juce::dontSendNotification);
@@ -361,6 +367,11 @@ void DeviceLayout::setPartTitle (int column, int part, const juce::String& title
     if (auto* tab = states[(size_t) column]->tabs[part])
         tab->rename (title);
 
+    renamePages();
+}
+
+void DeviceLayout::renamePages()
+{
     for (int page = 0; page < pageTabs.size(); ++page)
     {
         const auto name = getPageName (page);
@@ -369,7 +380,8 @@ void DeviceLayout::setPartTitle (int column, int part, const juce::String& title
         pageTabs[page]->setTooltip (words::deviceLayout::shows (name));
     }
 
-    // Placed again only while it shows: hidden (hide()), its columns have no area.
+    // Placed again only while it shows (hidden, hide(), its columns have no area): the tabs' widths and the More tab's words
+    // go by the names.
     if (std::any_of (states.begin(), states.end(), [] (const auto& state) { return ! state->area.isEmpty(); }))
     {
         layOut (laidOut, laidOutAfterAnother);
@@ -438,8 +450,19 @@ bool DeviceLayout::showsTitled (int column, int part) const
 
 void DeviceLayout::setColumnName (int column, const juce::String& name)
 {
-    if (juce::isPositiveAndBelow (column, (int) columns.size()))
-        states[(size_t) column]->name = name;
+    if (! juce::isPositiveAndBelow (column, (int) columns.size()))
+        return;
+
+    if (states[(size_t) column]->name == name)
+        return;
+
+    states[(size_t) column]->name = name;
+    renamePages();
+}
+
+juce::String DeviceLayout::getColumnName (int column) const
+{
+    return juce::isPositiveAndBelow (column, (int) columns.size()) ? states[(size_t) column]->name : juce::String();
 }
 
 void DeviceLayout::setPinned (int column)
@@ -1338,7 +1361,7 @@ juce::String DeviceLayout::getPageName (int page) const
         if (! states[column]->pinned || pages[(size_t) page].size() == 1)
             names.add (states[column]->name.isNotEmpty() ? states[column]->name
                        : columns[column].empty()         ? juce::String()
-                                                         : getPartName (columns[column].front()));
+                                                         : getNameAlone (columns[column].front()));
 
     names.removeEmptyStrings();
     return names.joinIntoString (juce::String (words::deviceLayout::pageNamesSeparator));
@@ -1715,6 +1738,14 @@ juce::String DeviceLayout::getTitle (int column, int part) const
         return {};
 
     return columns[(size_t) column][(size_t) part].title;
+}
+
+juce::String DeviceLayout::getPartName (int column, int part) const
+{
+    if (! juce::isPositiveAndBelow (part, getNumParts (column)))
+        return {};
+
+    return getNameAlone (columns[(size_t) column][(size_t) part]);
 }
 
 juce::Button* DeviceLayout::getPartTab (int column, int part) const

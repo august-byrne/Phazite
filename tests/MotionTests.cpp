@@ -26,11 +26,14 @@
 #include "model/project/internal/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/devices/DeviceGraph.h"
 #include "ui/devices/MotionEditor.h"
 #include "ui/devices/ParameterControls.h"
+#include "ui/devices/SweepPicture.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <span>
@@ -149,7 +152,7 @@ struct Song
 
     phazite::DeviceHandle getDevice() const { return phazite::makeDeviceHandle (*song, device); }
     float valueOf (const char* id) const { return phazite::getValueSetByHand (*song, phazite::ParameterRef { device, id }); }
-    void set (const char* id, float value) const { phazite::setValueSetByHand (*song, phazite::ParameterRef { device, id }, value); }
+    void set (const char* id, float value) const { phazite::test::setValueAsControl (*song, phazite::ParameterRef { device, id }, value); }
     juce::String describeUndo() const { return phazite::describeUndo (song.get()); }
 
     phazite::Song::Ptr song = phazite::createSong();
@@ -1134,6 +1137,95 @@ TEST_CASE ("Motion's Main shows whole at 552 by 260 in every mode: its picture f
                 CAPTURE (id);
                 CHECK (shows (editor, id));
             }
+    }
+}
+
+TEST_CASE ("Motion's own knobs stand each under one of the sweep's, in the dock and at a 1920 by 1080 window's, in every mode")
+{
+    Song song;
+    phazite::ui::MotionEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+
+    // Each of the mode's own under the sweep's in its column: the Feedback under the Rate in every mode.
+    struct Under
+    {
+        Motion::Mode mode;
+        std::vector<std::pair<const char*, const char*>> pairs; // the sweep's knob, the one under it
+    };
+
+    const Under modes[] = {
+        { Motion::Mode::chorus, { { "rate", "feedback" }, { "depth", "voices" }, { "delay", "shimmer" }, { "sync", "highCut" } } },
+        { Motion::Mode::flanger, { { "rate", "feedback" } } },
+        { Motion::Mode::phaser, { { "rate", "feedback" }, { "depth", "notches" }, { "frequency", "spacing" } } },
+    };
+
+    const auto centreOf = [&editor] (const char* id)
+    {
+        const auto* control = editor.findControlForTests (id);
+        REQUIRE (control != nullptr);
+        REQUIRE (control->isShowing());
+        return editor.getLocalArea (control, control->getLocalBounds()).getCentre();
+    };
+
+    for (const auto& [width, height] : { std::pair { 552, 260 }, std::pair { 1192, 398 } })
+        for (const auto& under : modes)
+        {
+            CAPTURE (width);
+            CAPTURE ((int) under.mode);
+            editor.setSize (width, height);
+            clickMode (editor, under.mode);
+            REQUIRE_FALSE (editor.getLayout().usesPages());
+
+            for (const auto& [above, below] : under.pairs)
+            {
+                CAPTURE (std::string (above));
+                CAPTURE (std::string (below));
+                const auto top = centreOf (above), bottom = centreOf (below);
+                CHECK (std::abs (top.x - bottom.x) <= 1);
+                CHECK (top.y < bottom.y);
+            }
+        }
+}
+
+TEST_CASE ("Motion's Phaser picture draws how far the sweep reaches over the frequencies' numbers, apart from each of them")
+{
+    Song song;
+    song.set ("mode", (float) Motion::Mode::phaser);
+
+    for (const auto& [width, height] : { std::pair { 552, 260 }, std::pair { 1192, 398 }, std::pair { 184, 272 } })
+    {
+        CAPTURE (width);
+        phazite::ui::MotionEditor editor (song.getDevice());
+        phazite::test::TestWindow window (editor, width, height);
+        REQUIRE (editor.getShownMode() == (int) Motion::Mode::phaser);
+        auto* picture = dynamic_cast<phazite::ui::SweepPicture*> (&editor.getPicture());
+        REQUIRE (picture != nullptr);
+
+        if (! picture->isShowing())
+            continue; // on its page of its own, at a third of the dock, which the frame shows first
+
+        const auto reach = editor.getShownReach();
+        const auto numbers = phazite::ui::graph::getFrequencyNumbers (picture->getFrequencies());
+        REQUIRE_FALSE (reach.isEmpty());
+        REQUIRE_FALSE (numbers.empty());
+        CHECK (picture->getResponseArea().contains (reach));
+
+        for (const auto& number : numbers)
+        {
+            CAPTURE (number.text);
+            CHECK_FALSE (number.box.intersects (reach));
+        }
+
+        // A wider sweep reaches wider, still over the numbers.
+        song.set ("depth", 1.0f);
+        tick();
+        const auto wider = editor.getShownReach();
+        CHECK (wider.getWidth() > reach.getWidth());
+
+        for (const auto& number : numbers)
+            CHECK_FALSE (number.box.intersects (wider));
+
+        song.set ("depth", 0.5f);
     }
 }
 

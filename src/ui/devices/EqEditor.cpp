@@ -1221,8 +1221,10 @@ EqEditor::EqEditor (const DeviceHandle& handle)
     auto& made = keep (std::make_unique<Panel> (*this));
     panel = &made;
 
+    // One part, the curve with the chosen band's row: named for a screen reader by the bands it shows.
     const auto heights = panel->getHeightsAt (panel->getPreferredWidth());
-    setParts ({ { { .content = panel,
+    setParts ({ { { .name = words::eqEditor::parts::bands,
+                    .content = panel,
                     .width = panel->getPreferredWidth(),
                     .height = heights.height,
                     .minimumHeight = heights.minimum,

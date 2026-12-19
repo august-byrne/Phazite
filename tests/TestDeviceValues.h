@@ -8,6 +8,7 @@
 #include "devices/core/DeviceInfo.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/devices/ParameterRef.h"
 #include "model/mixer/DeviceType.h"
 
 #include <functional>
@@ -92,6 +93,12 @@ void setPluginStateInStep (Song&, DeviceID, const juce::MemoryBlock&);
 
 // One of a device's sounds (Schema.h: SOUNDS) written outside the history, as a sound file gone since the song took it.
 void writeDeviceSoundByHand (Song&, DeviceID, const juce::Identifier& property, const juce::String& value);
+
+// A parameter's value set by hand as a control sets it outside a drag (model/devices/ParameterHandle.h): in an undo step of
+// its own named as the control's change ("Change Filter Cutoff": model/devices/internal/Parameters.h, getChangeName()), or
+// in the caller's step where one is in progress, which it joins. The model's setValueSetByHand() begins none and asserts
+// that its caller has.
+void setValueAsControl (Song&, const ParameterRef&, float value);
 
 //==============================================================================
 // A track preset's text with a number past every type's range (1e300, -1e300, 1e19, -1e19) in each field Phazite reads as a

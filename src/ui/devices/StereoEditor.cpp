@@ -386,14 +386,19 @@ StereoEditor::StereoEditor (const DeviceHandle& handle)
 
     // The image first, taking the width, untitled, as its readout names the width and its bar its own name. Then the rest in
     // the order the sound goes through them: Width and Spread, large, over Bass (its switch at its title), and the Balance
-    // over Output, last, at the right edge.
-    const auto widthPart = makeControlsPart ({}, { Stereo::width, Stereo::spread }, 2, ParameterControls::Size::large);
+    // over Output, last, at the right edge. Where each shows alone (a third of the dock), the Image names the picture, the
+    // Sides the Width and the Spread (what they widen), under tabs beside the Bass on a page the Widening names, and the Pan
+    // and the Trim the Balance and the Output, under tabs (a shorter dock) on a page the Gain names: the Balance turns one
+    // side down, the Output both.
+    const auto widthPart = makeControlsPart ({}, { Stereo::width, Stereo::spread }, 2, ParameterControls::Size::large)
+                               .withName (words::stereoEditor::parts::sides);
     auto bass = makeControlsPart (texts::bass, { { Stereo::bassMonoFrequency, texts::frequency } }, 1);
     bass.titleSwitch = &makePartSwitch (Stereo::bassMono, *bass.content); // Bass Mono switches the part, at its title
-    const auto balance = makeControlsPart ({}, { { Stereo::balance, texts::balance } }, 1);
-    auto output = makeControlsPart ({}, { { Stereo::gain, texts::output } }, 1);
+    const auto balance = makeControlsPart ({}, { { Stereo::balance, texts::balance } }, 1).withName (words::stereoEditor::parts::pan);
+    auto output = makeControlsPart ({}, { { Stereo::gain, texts::output } }, 1).withName (words::stereoEditor::parts::trim);
     output.standsAtEnd = true;
     const DeviceLayout::Part imagePart { .title = {},
+                                         .name = words::stereoEditor::parts::image,
                                          .content = &shown,
                                          .width = 240,
                                          .height = widthPart.height + Space::s + DeviceLayout::titleHeight + bass.height,
@@ -404,6 +409,8 @@ StereoEditor::StereoEditor (const DeviceHandle& handle)
                                          .heightsAt = nullptr,
                                          .takesWidth = true };
     setParts ({ { imagePart }, { widthPart, bass }, { balance, output } });
+    nameColumnOf (*widthPart.content, words::stereoEditor::parts::widening);
+    nameColumnOf (*balance.content, words::stereoEditor::parts::gain);
     shown.setWidthControl (findControl (Stereo::width));
 }
 

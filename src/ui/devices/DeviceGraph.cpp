@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include <optional>
 #include <utility>
 
 namespace phazite::ui::graph
@@ -51,6 +52,30 @@ void paintBackground (juce::Graphics& g, const Palette& p, Look look, juce::Rect
     g.fillRoundedRectangle (area, getShapeCorner (look, cornerRadius));
 }
 
+namespace
+{
+    constexpr float numberInset = 2.0f; // a frequency's number from its line, and from the graph's bottom
+
+    juce::Font getNumberFont()
+    {
+        return juce::Font (juce::FontOptions (TextSize::small));
+    }
+
+    // A decade's number beside its line, at the graph's bottom, where all of it fits in the graph: in a narrow one, the last
+    // decade's would run past its edge ("10 k" half drawn).
+    std::optional<PlacedText> placeFrequencyNumber (const FrequencyAxis& axis, double frequency)
+    {
+        const auto x = axis.xFor (frequency);
+        const auto text = formatFrequency (frequency);
+        const auto width = juce::GlyphArrangement::getStringWidth (getNumberFont(), text);
+
+        if (x + numberInset + width > axis.area.getRight())
+            return std::nullopt;
+
+        return PlacedText { text, { x + numberInset, getFrequencyNumbersRow (axis).getY(), width + 1.0f, TextSize::small } };
+    }
+} // namespace
+
 void paintFrequencyGrid (juce::Graphics& g, const Palette& p, const FrequencyAxis& axis, bool withNumbers)
 {
     const auto& area = axis.area;
@@ -68,25 +93,35 @@ void paintFrequencyGrid (juce::Graphics& g, const Palette& p, const FrequencyAxi
             g.setColour (p.text.withAlpha (step == 1 ? GraphTint::grid * 2.0f : GraphTint::grid));
             g.drawVerticalLine (juce::roundToInt (x), area.getY(), area.getBottom());
 
-            // Its number beside it, where all of it fits in the graph: in a narrow one, the last decade's would run past its
-            // edge ("10 k" half drawn).
+            // Its number beside it, where all of it fits in the graph.
             if (withNumbers && step == 1 && frequency >= 100.0)
             {
-                const juce::Font font { juce::FontOptions (TextSize::small) };
-                const auto text = formatFrequency (frequency);
-                const auto width = juce::GlyphArrangement::getStringWidth (font, text);
-
-                if (x + 2.0f + width > area.getRight())
-                    continue;
-
-                g.setColour (p.textMuted);
-                g.setFont (font);
-                g.drawText (text,
-                            juce::Rectangle<float> (x + 2.0f, area.getBottom() - TextSize::small - 2.0f, width + 1.0f, TextSize::small),
-                            juce::Justification::centredLeft, false);
+                if (const auto number = placeFrequencyNumber (axis, frequency))
+                {
+                    g.setColour (p.textMuted);
+                    g.setFont (getNumberFont());
+                    g.drawText (number->text, number->box, juce::Justification::centredLeft, false);
+                }
             }
         }
     }
+}
+
+std::vector<PlacedText> getFrequencyNumbers (const FrequencyAxis& axis)
+{
+    std::vector<PlacedText> numbers;
+
+    for (double decade = 100.0; decade < axis.high; decade *= 10.0)
+        if (decade > axis.low)
+            if (const auto number = placeFrequencyNumber (axis, decade))
+                numbers.push_back (*number);
+
+    return numbers;
+}
+
+juce::Rectangle<float> getFrequencyNumbersRow (const FrequencyAxis& axis)
+{
+    return axis.area.withTop (axis.area.getBottom() - TextSize::small - numberInset).withHeight (TextSize::small);
 }
 
 void paintLevelGrid (juce::Graphics& g, const Palette& p, const LevelAxis& axis, float step, bool withNumbers)

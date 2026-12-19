@@ -1036,7 +1036,7 @@ TEST_CASE ("A drum pad on a track of its own plays there, leaving its sampler's 
 
     // Its own effects: a gain 12 dB down on its track turns the kick alone down.
     const auto gain = phazite::test::addTestDevice (model, padTrack, phazite::test::TestGain::typeID);
-    phazite::setValueSetByHand (model, phazite::ParameterRef { gain, "gain" }, -12.0f);
+    phazite::test::setValueAsControl (model, phazite::ParameterRef { gain, "gain" }, -12.0f);
     auto [kickDown, snareAsIs] = peaks();
     CHECK (kickDown == doctest::Approx (kick * juce::Decibels::decibelsToGain (-12.0f)).epsilon (0.02));
     CHECK (snareAsIs == doctest::Approx (snare).epsilon (0.01));

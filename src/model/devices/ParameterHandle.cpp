@@ -161,7 +161,7 @@ struct ParameterHandle::Impl
     bool automatable = true; // a device's, a fader's, a send's or a macro's, which automation names; not a modulator's
     juce::String undoName;
     std::unique_ptr<Gesture> gesture; // the gesture it began,
-    bool joined = false;              // or whether it joined another change's
+    bool joined = false;              // or whether it joined another change's, until that one ends (takeOverEndedGesture())
 
     // A device that may not be there yet, found each time, which the first change makes (makeCreatingHandle()), in a step
     // of createName; and the range its parameter shows until then.
@@ -208,6 +208,18 @@ struct ParameterHandle::Impl
     juce::String getUndoName (const ParameterRef& found) const
     {
         return undoName.isNotEmpty() ? undoName : getChangeName (*song.get(), found);
+    }
+
+    // Joined to another change's gesture that has ended since (a curve's key run that timed out while the wheel still turns
+    // this control): a gesture of its own from here, named as its change (as its device's making, for one not made yet),
+    // which its endGesture() commits, so that what it sets later goes into a named step rather than the one made last.
+    void takeOverEndedGesture (Song& in, const ParameterRef& found)
+    {
+        if (! joined || Gesture::isInProgress (in))
+            return;
+
+        joined = false;
+        gesture = std::make_unique<Gesture> (in, found.isValid() ? getUndoName (found) : createName);
     }
 
     // A gesture begun: for Phazite's automation writer.
@@ -429,7 +441,7 @@ void ParameterHandle::beginGesture()
     const auto found = impl->findRef();
 
     // A device the first value makes: the gesture's step begins now, and a press without a drag makes nothing. Within
-    // another change's gesture (a drag that moves two parameters), it joins that gesture's step.
+    // another change's gesture (a drag that moves two parameters), it joins that gesture's step while that one lasts.
     if (! found.isValid() && impl->create == nullptr)
         return;
 
@@ -459,6 +471,7 @@ void ParameterHandle::setValue (float value)
     // As found now, which the change can make it find again.
     const auto parameter = *found;
     auto& song = *impl->song.get();
+    impl->takeOverEndedGesture (song, parameter.ref);
 
     if (isInGesture())
     {
@@ -478,6 +491,7 @@ void ParameterHandle::makeAndSet (float value)
         return;
 
     // In the gesture's step, or a step of its own for a value set outside a gesture.
+    impl->takeOverEndedGesture (*song, {});
     std::optional<UndoStep> step;
 
     if (! isInGesture())

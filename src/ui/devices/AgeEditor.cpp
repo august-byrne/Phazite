@@ -551,8 +551,12 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
 
     // The picture, untitled, as the tabs over it name its medium, taking the width a wider editor has to spare; then the parts
     // in the order the sound goes through them (Age.cpp's process): down the columns, Wobble and Drive, Noise and Stereo, and
-    // the Tone last. The picture, the Wobble, the Stereo and the Tone are the same components in both media.
-    const DeviceLayout::Part picturePart { .content = &shown,
+    // the Tone last. The picture, the Wobble, the Stereo and the Tone are the same components in both media. Shown alone (a
+    // third of the dock), the Deck names the picture, the turntable's or the tape machine's, the Machine the page of the
+    // Wobble and the Drive (the deck's speed and its circuit), and the Artifacts that of the Noise and the Stereo (what the
+    // medium leaves on the sound), where they show under tabs on a shorter dock.
+    const DeviceLayout::Part picturePart { .name = words::ageEditor::parts::deck,
+                                           .content = &shown,
                                            .width = pictureWidth,
                                            .height = 196,
                                            .minimumHeight = 136,
@@ -582,6 +586,8 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
               { { { picturePart }, { wobblePart, recordDrive }, { recordNoise, stereoPart }, { tonePart } },
                 { { picturePart }, { wobblePart, tapeDrive }, { tapeNoise, stereoPart }, { tonePart } } },
               mediumTips);
+    nameColumnOf (*wobblePart.content, words::ageEditor::parts::machine);
+    nameColumnOf (*stereoPart.content, words::ageEditor::parts::artifacts);
 }
 
 AgeEditor::~AgeEditor() = default;

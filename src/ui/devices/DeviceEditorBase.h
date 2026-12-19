@@ -141,7 +141,8 @@ protected:
                                      ParameterControls::Size = ParameterControls::Size::compact, const juce::String& dropFromNames = {});
 
     // A part of controls, as wide and tall as they are, named as ParameterControls names them, or as their entries say. An
-    // untitled part has no title's row, and under tabs takes its first control's name.
+    // untitled part has no title's row, and where it shows alone (under tabs, on a page) is named by the name the editor
+    // gives it (DeviceLayout::Part::withName()), or without one by its first control's name.
     DeviceLayout::Part makeControlsPart (const juce::String& title, const std::vector<ParameterEntry>& parameters, int columns,
                                          ParameterControls::Size = ParameterControls::Size::compact);
 
@@ -161,8 +162,8 @@ protected:
 
     // A part of a device's main controls, untitled: some as large knobs in a row, and others, compact, at that row's right end,
     // level with its foot (the reverb's Decay and Size with its Width, the limiter's Gain and Ceiling with its Release); where
-    // it is narrower than that, the compact ones under the large ones, at the right. Under tabs and on a page it is named by its
-    // first control.
+    // it is narrower than that, the compact ones under the large ones, at the right. Under tabs and on a page it is named as an
+    // untitled part of controls is.
     DeviceLayout::Part makeHeroPart (const std::vector<ParameterEntry>& large, const std::vector<ParameterEntry>& compact);
 
     // What the whole device is set by, in the header's row after the modes or the views' tabs, in the order added: a choice as
@@ -224,6 +225,11 @@ protected:
     // A view's layout, to change what it shows of its parts (DeviceLayout::setPartNote()).
     DeviceLayout& getLayoutOfView (int view) { return *views[(size_t) view].layout; }
 
+    // Names the column that holds a part's content, in every view and mode that shows it, for its page
+    // (DeviceLayout::setColumnName()): a word for all the column holds, where its parts show under tabs. Call after laying out
+    // the parts; a content no part holds asserts.
+    void nameColumnOf (const juce::Component& content, const juce::String& name);
+
 private:
     struct View
     {
@@ -249,6 +255,7 @@ private:
     std::vector<int> shownGroup; // the views that show now, side by side
     bool hasNamedViews = false;  // views of its own, under tabs
 
+    juce::String getFirstName (const std::vector<ParameterEntry>&) const; // the name its first control shows
     void addView (juce::String name, std::vector<DeviceLayout::Column>, int mode, bool more, const std::vector<int>& spreadColumns = {},
                   const std::vector<int>& noteColumns = {});
     void finishLayout();

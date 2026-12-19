@@ -19,6 +19,12 @@
     "readouts_note": "The pictures' corners: {{cents}} is a pitch in cents (\"+3.2 ct\").",
     "readouts": {
       "pitch": "Pitch {{cents}}"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "deck": "Deck",
+      "machine": "Machine",
+      "artifacts": "Artifacts"
     }
   },
   "compressorEditor": {
@@ -55,6 +61,17 @@
     },
     "tooltips": {
       "playsWhatTheCompressor": "Plays what the compressor listens to, through its cuts, instead of the sound, to hear what makes it compress or duck"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "curve": "Curve",
+      "history": "History",
+      "controls": "Controls",
+      "shape": "Shape",
+      "detector": "Detector",
+      "saturation": "Saturation",
+      "dynamics": "Dynamics",
+      "timing": "Timing"
     }
   },
   "delayEditor": {
@@ -76,6 +93,12 @@
     "readouts_note": "The echoes' corner, while synced: {{left}} and {{right}} each side's time in milliseconds (\"250 ms\").",
     "readouts": {
       "sides": "L {{left}}  R {{right}}"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "controls": "Controls",
+      "repeats": "Repeats",
+      "options": "Options"
     }
   },
   "deviceEditorBase": {
@@ -153,7 +176,6 @@
       "reverse": "Reverse",
       "swap": "Swap",
       "reset": "Reset",
-      "dropASound": "Drop a sound",
       "ownTrack": "Own Track",
       "start": "Start",
       "attack": "Attack",
@@ -196,6 +218,7 @@
       "swappingThisPadsSound": "Swapping this pad's sound: click to keep the one on it, or press Esc in the browser to put the old one back",
       "triesTheBrowsersSounds": "Tries the browser's sounds on the pad, in the beat: move to each with the arrow keys; Enter keeps one, Esc puts this one back",
       "takesThisSoundOff": "Takes this sound off the pad",
+      "whatThisLayerPlays": "What this layer of the pad plays: drop a sound on it to play that instead",
       "thePadPlaysOn": "The pad plays on a track of its own, after this one, with its own effects, sends and fader: click to bring it back here, deleting that track",
       "givesThePadA": "Gives the pad a track of its own, after this one: a mixer channel with its own effects, sends and fader, which other tracks' sidechains can listen to"
     },
@@ -222,6 +245,14 @@
     "layers": {
       "title": "Layer {{number}}",
       "clear": "Clear Layer {{number}}"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "envelope": "Envelope",
+      "playback": "Playback",
+      "output": "Output",
+      "tone": "Tone",
+      "options": "Options"
     }
   },
   "dynamicsCurve": {
@@ -342,7 +373,11 @@
       "noDynamic": "Band {{number}} Not Dynamic"
     },
     "dynamicSwitch": "Dynamic: the band's gain moves with the sound over its Threshold, by up to its Dynamic (-6 dB as it starts); off, its Dynamic goes back to 0",
-    "bandOn": "Band On"
+    "bandOn": "Band On",
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "bands": "Bands"
+    }
   },
   "filterEditor": {
     "titles": {
@@ -362,6 +397,14 @@
       "cleanWithMix": "{{type}}  {{cutoff}}  Res {{resonance}}  Mix {{mix}}",
       "drivenWithMix": "{{type}}  Driven  {{cutoff}}  Res {{resonance}}  Mix {{mix}}",
       "drive": "Drive {{level}}"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "response": "Response",
+      "shape": "Shape",
+      "sweep": "Sweep",
+      "rollOff": "Roll-Off",
+      "saturation": "Saturation"
     }
   },
   "fmEditor": {
@@ -466,6 +509,13 @@
       "sustain": "Where it stays while the key is held",
       "release": "How long it takes to fall silent after the key is let go",
       "bend": "How the stage beside it bends: to the left fast at first, to the right slow at first. The envelope's handles bend it too"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "overview": "Overview",
+      "tracking": "Tracking",
+      "output": "Output",
+      "global": "Global"
     }
   },
   "levelHistoryView": {
@@ -506,6 +556,11 @@
       "input": "Input",
       "reduction": "Reduction",
       "output": "Output"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "history": "History",
+      "controls": "Controls"
     }
   },
   "modulatorEditor": {
@@ -549,6 +604,15 @@
     "shapes": {
       "sine": "{{name}}: sweeps smoothly, slowing as it turns at each end",
       "triangle": "{{name}}: sweeps at one speed, turning at once at each end"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "graph": "Graph",
+      "controls": "Controls",
+      "sweep": "Sweep",
+      "tone": "Tone",
+      "voices": "Voices",
+      "stereo": "Stereo"
     }
   },
   "multibandEditor": {
@@ -666,6 +730,11 @@
     "heardBy": {
       "one": "Heard by the {{band}} band, in place of its own sound",
       "several": "Heard by the {{names}} bands, in place of their own sound"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "dynamics": "Dynamics",
+      "graphs": "Graphs"
     }
   },
   "parameterControls": {
@@ -722,7 +791,16 @@
       "diffusion": "Diffusion {{amount}}",
       "size": "Size {{amount}}"
     },
-    "chooseSound": "Choose a sound for the reverb to play through"
+    "chooseSound": "Choose a sound for the reverb to play through",
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "tail": "Tail",
+      "graph": "Graph",
+      "response": "Response",
+      "controls": "Controls",
+      "space": "Space",
+      "tone": "Tone"
+    }
   },
   "samplerEditor": {
     "texts": {
@@ -791,7 +869,18 @@
     },
     "reversed_note": "The sound's corner: {{length}} is its length in seconds (\"1.25 s\").",
     "reversed": "Reversed  {{length}}",
-    "chooseSound": "Choose a sound for the sampler"
+    "chooseSound": "Choose a sound for the sampler",
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "markers": "Markers",
+      "looping": "Looping",
+      "envelope": "Envelope",
+      "slicing": "Slicing",
+      "overlap": "Overlap",
+      "output": "Output",
+      "global": "Global",
+      "modulation": "Modulation"
+    }
   },
   "samplerInstrumentView": {
     "texts": {
@@ -924,7 +1013,7 @@
   },
   "saturatorEditor": {
     "titles": {
-      "saturation": "Saturation",
+      "saturationCurve": "Saturation curve",
       "band": "Band",
       "listen": "Listen"
     },
@@ -952,6 +1041,15 @@
       "fold": "{{name}}: folds the tops back: a synthetic edge",
       "crush": "{{name}}: rounds the sound to steps, fewer bits the harder it is driven: lo-fi grit",
       "soft": "{{name}}: rounds the tops off smoothly"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "curve": "Curve",
+      "saturation": "Saturation",
+      "amount": "Amount",
+      "timbre": "Timbre",
+      "options": "Options",
+      "gain": "Gain"
     }
   },
   "sidechainMenus": {
@@ -990,6 +1088,15 @@
     "readouts_note": "The picture's corner: {{amount}} is the width as a percentage (\"120%\").",
     "readouts": {
       "width": "Width {{amount}}"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "image": "Image",
+      "widening": "Widening",
+      "sides": "Sides",
+      "gain": "Gain",
+      "pan": "Pan",
+      "trim": "Trim"
     }
   },
   "synthEditor": {
@@ -1063,6 +1170,13 @@
     "lfos_note": "The synth's LFOs, by their numbers from 1.",
     "lfos": {
       "name": "LFO {{number}}"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "source1": "Source 1",
+      "source2": "Source 2",
+      "tone": "Tone",
+      "output": "Output"
     }
   },
   "synthParts": {
@@ -1127,6 +1241,11 @@
       "gateAndPitch": "Gate {{gate}}  Pitch {{pitch}}",
       "stopAndCurve": "Stop {{stop}}  Curve {{curve}}",
       "start": "Start {{value}}"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "graph": "Graph",
+      "controls": "Controls"
     }
   },
   "tunerEditor": {
@@ -1166,7 +1285,6 @@
     "texts": {
       "consonant": "Consonant",
       "pitch": "Pitch",
-      "formant": "Formant",
       "range": "Range",
       "bands": "Bands",
       "low": "Low",
@@ -1188,6 +1306,11 @@
     "readouts": {
       "bands_one": "{{count}} band  {{low}} to {{high}}",
       "bands_other": "{{count}} bands  {{low}} to {{high}}"
+    },
+    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page.",
+    "parts": {
+      "bands": "Bands",
+      "controls": "Controls"
     }
   }
 }

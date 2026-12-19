@@ -1121,9 +1121,11 @@ private:
 };
 
 //==============================================================================
-// One of the selected pad's layers: its number and what it plays, or where a sound can go; a sound dropped on it, from the
-// browser or Explorer, plays there, and Clear takes it off (the first layer's is the pad's own, which Reset puts back).
+// One of the selected pad's layers: its number and what it plays, or "Empty", as the pad's panel names a pad with no sound; a
+// sound dropped on it, from the browser or Explorer, plays there, and Clear takes it off (the first layer's is the pad's own,
+// which Reset puts back).
 class DrumSamplerEditor::LayerSlot : public juce::Component,
+                                     public juce::SettableTooltipClient,
                                      public juce::DragAndDropTarget,
                                      public juce::FileDragAndDropTarget
 {
@@ -1133,6 +1135,19 @@ public:
           layer (index)
     {
         setTitle (words::drumSamplerEditor::layers::title (layer + 1));
+        setTooltip (words::drumSamplerEditor::tooltips::whatThisLayerPlays);
+
+        // What it plays, in a line under its number, never squeezed: a sound's name longer than the slot is cut short with an
+        // ellipsis. The slot takes the mouse and the drops, and its description says the same words to a screen reader.
+        name.setFont (juce::FontOptions (TextSize::small));
+        name.setJustificationType (juce::Justification::centred);
+        name.setBorderSize ({});
+        name.setMinimumHorizontalScale (1.0f);
+        name.setInterceptsMouseClicks (false, false);
+        name.setAccessible (false);
+        showName();
+        addAndMakeVisible (name);
+
         setButtonIntent (clearButton, ButtonIntent::act);
         clearButton.setQuiet (true);
         clearButton.setTooltip (words::drumSamplerEditor::tooltips::takesThisSoundOff);
@@ -1150,7 +1165,7 @@ public:
             return;
 
         shownName = sound;
-        setDescription (sound);
+        showName();
         clearButton.setVisible (layer > 0 && sound.isNotEmpty());
         repaint();
     }
@@ -1164,20 +1179,22 @@ public:
         g.setColour (dropping ? p.accent : p.border);
         g.drawRoundedRectangle (area, getShapeCorner (*this, cornerRadius), dropping ? 2.0f : 1.0f);
 
-        const auto inside = area.reduced ((float) Space::xs);
         g.setFont (juce::FontOptions (TextSize::small));
         g.setColour (p.textMuted);
-        g.drawText (juce::String (layer + 1), inside, juce::Justification::topLeft);
-        g.setColour (shownName.isEmpty() ? p.textMuted.withMultipliedAlpha (SwitchTint::partOff) : p.text);
-        drawLines (g, shownName.isEmpty() ? juce::String (words::drumSamplerEditor::texts::dropASound) : shownName,
-                   inside.withTrimmedTop (TextSize::small), 2);
+        g.drawText (juce::String (layer + 1), area.reduced ((float) Space::xs), juce::Justification::topLeft);
     }
 
     void resized() override
     {
         const auto size = juce::roundToInt (TextSize::small) + Space::xs;
         clearButton.setBounds (getLocalBounds().removeFromTop (size).removeFromRight (size));
+
+        // Its name's line at its foot, as wide as the frame leaves it: "Empty" whole in the narrowest slot, at a third of the
+        // dock.
+        name.setBounds (getLocalBounds().reduced (1 + Space::xs / 2).removeFromBottom (juce::roundToInt (TextSize::small)));
     }
+
+    void lookAndFeelChanged() override { showName(); } // another theme: the name's colour in it
 
     // From the browser: a sound file (never an SFZ instrument, which a Sampler plays).
     bool isInterestedInDragSource (const SourceDetails& details) override
@@ -1214,8 +1231,19 @@ private:
     DrumSamplerEditor& editor;
     const int layer;
     juce::String shownName;
+    juce::Label name;
     bool dropping = false;
     IconButton clearButton { words::drumSamplerEditor::layers::clear (layer + 1), Icon::close };
+
+    // The sound's name, or "Empty", faint; and the same words as its description.
+    void showName()
+    {
+        const auto& p = getPalette (*this);
+        const auto shownWords = shownName.isNotEmpty() ? shownName : juce::String (words::drumSamplerEditor::pads::empty);
+        name.setText (shownWords, juce::dontSendNotification);
+        setDescription (shownWords);
+        name.setColour (juce::Label::textColourId, shownName.isEmpty() ? p.textMuted.withMultipliedAlpha (SwitchTint::partOff) : p.text);
+    }
 
     void setDropping (bool now)
     {
@@ -1356,6 +1384,7 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
     // envelope with its mode, then its pitch, level, pan and choke group.
     const auto padsWide = [] (int each) { return columns * each + (columns - 1) * Space::xs + Space::xs + mapWidth; };
     const DeviceLayout::Part pads { .title = {},
+                                    .name = words::drumSamplerEditor::texts::pads,
                                     .content = padsPart,
                                     .width = padsWide (padWidth),
                                     .height = columns * tallestPad + (columns - 1) * Space::xs,
@@ -1363,15 +1392,18 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
                                     .grows = false,
                                     .minimumWidth = padsWide (narrowestPad) };
     // Two rows as wide as the dock leaves beside the pads: the start and the envelope with the choke group, then the pitch,
-    // level and pan with the sample mode (a list each, the choke group and the mode, where buttons would be too wide).
+    // level and pan with the sample mode (a list each, the choke group and the mode, where buttons would be too wide). Under
+    // tabs (a third of the dock), the Sound, the Envelope and the Playback name the three.
     const auto envelope = makePadPart ({}, { Field::start, Field::attack, Field::hold, Field::decay, Field::choke }, 0,
                                        { words::drumSamplerEditor::texts::start, words::drumSamplerEditor::texts::attack,
                                          words::drumSamplerEditor::texts::hold, words::drumSamplerEditor::texts::decay,
-                                         words::drumSamplerEditor::texts::choke });
+                                         words::drumSamplerEditor::texts::choke })
+                              .withName (words::drumSamplerEditor::parts::envelope);
     const auto tuning =
         makePadPart ({}, { Field::tune, Field::fine, Field::level, Field::pan, Field::mode }, 0,
                      { words::drumSamplerEditor::texts::tune, words::drumSamplerEditor::texts::fine, words::drumSamplerEditor::texts::level,
-                       words::drumSamplerEditor::texts::pan, words::drumSamplerEditor::texts::sampleMode });
+                       words::drumSamplerEditor::texts::pan, words::drumSamplerEditor::texts::sampleMode })
+            .withName (words::drumSamplerEditor::parts::playback);
     const auto nameRow = controlHeight + Space::xs;
     const DeviceLayout::Part sound { .title = {},
                                      .content = soundPart,
@@ -1430,14 +1462,20 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
                                        return { .height = whole, .minimum = ownTrack->getLeastHeightAt (width), .whole = whole };
                                    } };
 
-    // The kit's level: a knob alone, untitled, as its name says what it is, at the right end of the filter's column.
-    auto kit = makeControlsPart ({}, { { DrumSampler::outputParameter, words::drumSamplerEditor::texts::kitLevel } }, 1);
+    // The kit's level: a knob alone, untitled, as its name says what it is, at the right end of the filter's column; under a
+    // tab (a third of the dock), the Output names it.
+    auto kit = makeControlsPart ({}, { { DrumSampler::outputParameter, words::drumSamplerEditor::texts::kitLevel } }, 1)
+                   .withName (words::drumSamplerEditor::parts::output);
     kit.standsAtEnd = true;
 
     setParts ({ { pads }, { sound, envelope, tuning } }, { { filter, sweep, kit }, { layers, pad } });
     getLayoutOfView (0).setPinnedWhereRoom (0);
     getLayoutOfView (0).setColumnName (0, words::drumSamplerEditor::texts::pads); // their pages' names where they have them
     getLayoutOfView (0).setColumnName (1, words::drumSamplerEditor::texts::pad);
+    // More's pages (a third of the dock): the filter's column, its Sweep and the kit's Output the Tone, and the layers' with
+    // the pad's own the Options, words none of their tabs says.
+    getLayoutOfView (1).setColumnName (0, words::drumSamplerEditor::parts::tone);
+    getLayoutOfView (1).setColumnName (1, words::drumSamplerEditor::parts::options);
 
     // The pads' first readings would light them for what played before the editor opened.
     if (auto* drums = device.getProcessor<DrumSampler>())
@@ -1476,12 +1514,13 @@ DeviceLayout::Part DrumSamplerEditor::makePadPart (const juce::String& title, st
                                                    const std::vector<juce::String>& names)
 {
     auto& made = makePadControls (std::move (fields), numColumns, names);
+    auto part = makeGridPart (title, made);
 
-    // Untitled, it is named by its first control under a tab or on a page.
+    // Untitled, it is named by its first control under a tab or on a page, unless the editor names it (Part::withName()).
     if (title.isEmpty() && ! names.empty())
-        made.setTitle (names.front());
+        part.name = names.front();
 
-    return makeGridPart (title, made);
+    return part;
 }
 
 DeviceLayout::Part DrumSamplerEditor::makeGridPart (const juce::String& title, ParameterControls& made)

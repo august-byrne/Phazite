@@ -978,6 +978,13 @@ void ParameterControls::wrapWhereNarrow (bool shouldWrap)
         resized();
 }
 
+void ParameterControls::alignColumnsWith (const ParameterControls& above)
+{
+    jassert (&above != this && above.alignedWith != this && ! isStrips()); // a grid of cells under another's
+    alignedWith = &above;
+    resized();
+}
+
 void ParameterControls::setRowHeads (std::vector<juce::Component*> heads, int width)
 {
     jassert (isStrips()); // a table's rows, or a row of strips that carry their names
@@ -1019,10 +1026,28 @@ std::vector<int> ParameterControls::getWidthsAt (int width, int numColumns) cons
     if (width >= wanted && isStrips())
         return widths;
 
+    // Under another grid (alignColumnsWith()), as its columns spread, where both show all their columns in one row there and
+    // each of its own fits.
+    if (alignedWith != nullptr && numColumns == columns && alignedWith->columns == columns && width >= wanted
+        && width >= alignedWith->getPreferredWidth())
+    {
+        const auto others = alignedWith->getWidthsAt (width, columns);
+        auto fits = true;
+
+        for (size_t c = 0; c < widths.size(); ++c)
+            fits = fits && widths[c] <= others[c];
+
+        if (fits)
+            return others;
+    }
+
+    // Else across the columns that hold a control; one more than its controls (an aligned grid's) stays empty.
     if (width >= wanted)
     {
-        for (auto& each : widths)
-            each += (width - wanted) / std::max (1, numColumns);
+        const auto holding = std::max (1, std::min (numColumns, (int) controls.size()));
+
+        for (int c = 0; c < holding; ++c)
+            widths[(size_t) c] += (width - wanted) / holding;
 
         return widths;
     }
@@ -1067,7 +1092,7 @@ int ParameterControls::getWholeColumnsAt (int width, bool wrapping) const
             return n == shown ? columns : n;
     }
 
-    return 1;
+    return shown == 1 ? columns : 1; // one control: its row, as one at any width (its other columns empty)
 }
 
 int ParameterControls::getRowsHeight (int numColumns) const

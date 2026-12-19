@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The drum sampler's editor (src/ui/devices/DrumSamplerEditor.h): its pads, sixteen of 128 at a time, which play and select,
 // the map of them all, which shows others, the selected pad's controls, its sound drawn with its envelope's handles, and
-// sounds dropped on pads; its Main whole at the default dock with More beside it wider, the kit's name in the header on every
-// page, the Kit Level a knob alone, the pads' names without their kit's words (another kit's sound whole), and the filter's
-// controls faint while it is off, the selected pad's read as it is selected.
+// sounds dropped on pads; its Main whole at the default dock with More beside it wider, its layers' words whole at every
+// width, the kit's name in the header on every page, the Kit Level a knob alone, the pads' names without their kit's words
+// (another kit's sound whole), and the filter's controls faint while it is off, the selected pad's read as it is selected.
 #include "GoldenFiles.h"
 #include "HostedDevice.h"
 #include "TestDeviceValues.h"
@@ -27,6 +27,7 @@
 #include "ui/devices/DrumSamplerEditor.h"
 #include "ui/input/LibraryDrag.h"
 
+#include <utility>
 #include <vector>
 
 namespace
@@ -188,7 +189,7 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     phazite::test::Mouse clearMouse (*clear);
     clearMouse.click (clear->getLocalBounds().getCentre());
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Clear Pad 38's Layer 2"));
-    CHECK (editor.getLayerSlot (1).getDescription().isEmpty());
+    CHECK (editor.getLayerSlot (1).getDescription() == juce::String ("Empty")); // as the slot says it
     CHECK (getShownPad (editor, 38).getDescription() == juce::String ("Snare"));
 
     // Others shown from the map: its top shows the highest sixteen, its bottom the lowest; the wheel over the pads, a row.
@@ -515,6 +516,73 @@ TEST_CASE ("The drum sampler's Main shows the pads and the selected pad's whole 
     phazite::test::checkChildrenApart (editor);
 }
 
+TEST_CASE ("A drum pad's layers show what each plays, or Empty, whole at the default dock, wider and at a third of it")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = addSampler (song);
+    const auto device = phazite::makeDeviceHandle (s, id);
+    phazite::ui::DrumSamplerEditor editor (device);
+    editor.onSwap = [] (int) {};
+    phazite::test::TestWindow window (editor, 1192, 398);
+
+    // More shown, beside Main or by its button.
+    const auto showMore = [&editor]
+    {
+        if (editor.areViewsSideBySide() || editor.isMoreView (editor.getShownView()))
+            return;
+
+        auto* more = editor.getMoreButton();
+        REQUIRE (more != nullptr);
+        phazite::test::Mouse (*more).click (more->getLocalBounds().getCentre());
+        REQUIRE (editor.isMoreView (editor.getShownView()));
+    };
+
+    // The kick's first layer names it and the three others say they are empty, each in words whole in its slot (an empty one
+    // said "Drop..." at every width) and as its description, on every page and under every tab where the slots show; the
+    // slots seen.
+    const auto checkSlots = [&editor]
+    {
+        auto seen = 0;
+        phazite::test::forEveryPage (editor.getLayout(),
+                                     [&editor, &seen]
+                                     {
+                                         for (int layer = 0; layer < DrumSampler::numLayers; ++layer)
+                                         {
+                                             auto& slot = editor.getLayerSlot (layer);
+
+                                             if (! slot.isShowing())
+                                                 continue;
+
+                                             CAPTURE (layer);
+                                             ++seen;
+                                             const auto labels = phazite::test::findAll<juce::Label> (slot);
+                                             REQUIRE (labels.size() == 1);
+                                             const juce::String words (layer == 0 ? "Kick" : "Empty");
+                                             CHECK (labels.getFirst()->getText() == words);
+                                             CHECK (slot.getDescription() == words); // the same to a screen reader
+                                             CHECK (phazite::test::findCutWords (slot).joinIntoString (", ") == juce::String());
+
+                                             // How to fill it, where the slot no longer says it.
+                                             auto* tooltip = dynamic_cast<juce::TooltipClient*> (&slot);
+                                             REQUIRE (tooltip != nullptr);
+                                             CHECK (tooltip->getTooltip().contains ("drop a sound"));
+                                         }
+                                     });
+        return seen;
+    };
+
+    for (const auto& [width, height] : { std::pair { 1192, 398 }, std::pair { 552, 260 }, std::pair { 184, 260 } })
+    {
+        CAPTURE (width);
+        window.setSize (width, height);
+        editor.setSize (width, height);
+        editor.refresh();
+        showMore();
+        CHECK (checkSlots() >= DrumSampler::numLayers);
+    }
+}
+
 TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, and whole where they would leave nothing")
 {
     using phazite::ui::DrumSamplerEditor;
@@ -615,7 +683,7 @@ TEST_CASE ("A drum pad's Cutoff and Resonance are faint while its filter is Off,
     CHECK (grid->isStill (resonance));
     CHECK_FALSE (grid->isStill (type));
 
-    phazite::setValueSetByHand (s, phazite::ParameterRef { id, "pad36Filter" }, 1.0f); // Low Pass
+    phazite::test::setValueAsControl (s, phazite::ParameterRef { id, "pad36Filter" }, 1.0f); // Low Pass
     editor.refresh();
     CHECK_FALSE (grid->isStill (cutoff));
     CHECK_FALSE (grid->isStill (resonance));
@@ -626,7 +694,7 @@ TEST_CASE ("A drum pad's Cutoff and Resonance are faint while its filter is Off,
     CHECK (grid->isStill (resonance));
 
     // Another pad's: its own type, read as it is selected, before the next tick, so that no frame shows the pad before's.
-    phazite::setValueSetByHand (s, phazite::ParameterRef { id, "pad38Filter" }, 2.0f); // High Pass
+    phazite::test::setValueAsControl (s, phazite::ParameterRef { id, "pad38Filter" }, 2.0f); // High Pass
     editor.refresh();
     CHECK (grid->isStill (cutoff)); // pad 36's, still Off
     editor.selectPad (38);

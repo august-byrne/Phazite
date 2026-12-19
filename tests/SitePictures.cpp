@@ -647,7 +647,7 @@ struct ViewPictures
 
                     const auto part = std::min (tab, layout.getNumParts (column) - 1);
                     layout.showPart (column, part);
-                    tabSaid.add ("tab " + layout.getTitle (column, part));
+                    tabSaid.add ("tab " + layout.getPartName (column, part));
                 }
 
                 tabSaid.removeEmptyStrings();

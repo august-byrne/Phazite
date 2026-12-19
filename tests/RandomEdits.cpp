@@ -18,6 +18,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/chords/internal/Chords.h"
+#include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
@@ -33,6 +34,8 @@
 #include "model/plugins/internal/DeviceStore.h"
 #include "model/presets/internal/Presets.h"
 #include "model/transport/internal/Tempo.h"
+
+#include <PhaziteText/model-devices.h>
 
 #include <algorithm>
 #include <cmath>
@@ -969,7 +972,12 @@ void RandomEdits::edit()
                         "*.phazitepreset");
 
                     if (! presets.isEmpty())
+                    {
+                        // In a step of its own, as Swap's trial makes one of what it tried (model/devices/Swap.cpp), never one it
+                        // falls into: tryPresetIn() begins none.
+                        const UndoStep step (song, juce::String (::phazite::text::model::devices::steps::swapPreset));
                         tryPresetIn (song, device, presets[draw (presets.size())]);
+                    }
                 }
             }
             break;
@@ -1183,7 +1191,7 @@ void RandomEdits::setAValueByHand()
     const auto& parameter = info->parameters[(size_t) draw ((int) info->parameters.size())];
     const auto along = random.nextFloat();
     const auto value = devices::constrain (parameter, parameter.minimum + along * (parameter.maximum - parameter.minimum));
-    setValueSetByHand (song, { device, juce::String (parameter.id.data(), parameter.id.size()) }, value);
+    setValueAsControl (song, { device, juce::String (parameter.id.data(), parameter.id.size()) }, value);
 }
 
 void RandomEdits::editOneArea (int kind)

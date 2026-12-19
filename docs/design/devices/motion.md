@@ -167,8 +167,8 @@ from mode to mode.
 Each mode's Main shows whole in the default dock (552 by 260 points), with no pages or tabs: its picture first, untitled
 (it says what it is), taking the width the dock has to spare; beside it the sweep's large knobs, the same in every mode:
 **Rate** (while Sync is on, **Note**, the Division, in the same cell, as a knob that steps through the note values),
-**Depth**, **Delay** (Chorus and Flanger) or **Frequency** (Phaser), and **Sync**; under them the mode's own, which the
-picture's dot moves too:
+**Depth**, **Delay** (Chorus and Flanger) or **Frequency** (Phaser), and **Sync**; under them the mode's own, each under
+one of the sweep's, the Feedback under the Rate in every mode, which the picture's dot moves too:
 
 | Mode | Its own, under the sweep | More |
 | --- | --- | --- |
@@ -177,7 +177,10 @@ picture's dot moves too:
 | Phaser | Feedback, Notches, Spacing | Width and Safe Bass |
 
 Voice Phase and Spread show faint and still while there is one voice a side, which has nothing to keep apart. Where the
-dock is wide enough (1192 by 398 points, say), Main and More show side by side.
+dock is wide enough (1192 by 398 points, say), Main and More show side by side. At a third of the dock, where the picture
+and the knobs take a page each and the knobs show under tabs, the pages read Graph and Controls, and the Controls' tabs
+Sweep and Tone, the same in every mode. More shows there as one page with its parts stacked, which a screen reader names
+Voices (the Chorus's alone) and Stereo.
 
 Each picture shows the response of what Motion plays, the mode's effect mixed with the sound at the Mix set (so that it
 moves when the Mix does), the left side's lit and the right side's fainter, over the spectrum of what Motion plays,
@@ -197,8 +200,8 @@ is the Rate knob's). Each reads Motion's values through the same mapping to its 
   comb's first peak, or its first notch while the Feedback is below 0), as high as the Feedback, with 0 in the middle;
   the wheel turns the Depth.
 - **Phaser:** the notches, moving as the LFO sweeps them, the left side's response glowing down to the bottom, so that
-  each notch reads as a valley carved in the sound, and along the bottom how far the sweep reaches. A dot sits at the
-  Frequency, as high as the Feedback, with 0 in the middle; the wheel turns the Depth.
+  each notch reads as a valley carved in the sound, and along the bottom, over the frequencies' numbers, how far the
+  sweep reaches. A dot sits at the Frequency, as high as the Feedback, with 0 in the middle; the wheel turns the Depth.
 
 A drag from anywhere on the picture moves the dot's two values as one undo step, as far as the pointer goes (a press
 beside the dot doesn't move it there), a fifth as far with Shift; a double-click puts back both, and a right-click shows

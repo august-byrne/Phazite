@@ -278,7 +278,7 @@ TEST_CASE ("Editors reach a device's parameters by its enum: a parameter's descr
     REQUIRE (handles.size() == Compressor::info.parameters.size());
     REQUIRE (values.size() == handles.size());
     CHECK (values[Compressor::attack] == doctest::Approx (Compressor::info.parameters[Compressor::attack].defaultValue));
-    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.id, "attack" }, 20.0f);
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.id, "attack" }, 20.0f);
     phazite::ui::readValues (handles, values);
     CHECK (values[Compressor::attack] == doctest::Approx (20.0f));
 
@@ -714,8 +714,8 @@ TEST_CASE ("Every device's editor rests while nothing it shows moves, and shows 
             REQUIRE (shown != info->parameters.end());
             const phazite::ParameterRef parameter { song.id, juce::String (shown->id.data(), shown->id.size()) };
             REQUIRE (phazite::describeParameter (*song.song, parameter).has_value());
-            phazite::setValueSetByHand (*song.song, parameter,
-                                        juce::approximatelyEqual (shown->defaultValue, shown->maximum) ? shown->minimum : shown->maximum);
+            phazite::test::setValueAsControl (
+                *song.song, parameter, juce::approximatelyEqual (shown->defaultValue, shown->maximum) ? shown->minimum : shown->maximum);
             tick (1);
             CHECK_FALSE (window.takeRepaintedArea().isEmpty());
         }
@@ -1028,7 +1028,7 @@ TEST_CASE ("A part's switch shows in its tab where its column shows its parts un
     editor = nullptr; // before its song
 }
 
-TEST_CASE ("Every editor's parts are titled in Title Case, as the look's section titles are, and drawn as given")
+TEST_CASE ("Every editor's parts are titled in Title Case, as the look's section titles are, and named so where they show alone")
 {
     // The frame drew them in capitals (docs/vscode-look.md: section titles in Title Case, as the Modern UI writes them).
     const juce::StringArray smallWords { "a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with" };
@@ -1068,10 +1068,8 @@ TEST_CASE ("Every editor's parts are titled in Title Case, as the look's section
 
         if (const auto* base = dynamic_cast<const phazite::ui::DeviceEditorBase*> (editor.get()))
         {
-            for (int view = 0; view < base->getNumViews(); ++view)
+            const auto checkLayout = [&isTitleCase] (const phazite::ui::DeviceLayout& layout)
             {
-                const auto& layout = base->getViewLayout (view);
-
                 for (int column = 0; column < layout.getNumColumns(); ++column)
                 {
                     for (int part = 0; part < layout.getNumParts (column); ++part)
@@ -1080,14 +1078,19 @@ TEST_CASE ("Every editor's parts are titled in Title Case, as the look's section
                         CAPTURE (layout.getTitle (column, part));
                         CHECK ((layout.getTitle (column, part).isEmpty() || isTitleCase (layout.getTitle (column, part))));
 
-                        // A tab's text as given too; an untitled part's tab named by its content's title.
-                        if (auto* tab = layout.getPartTab (column, part))
-                            CHECK (tab->getButtonText()
-                                   == (layout.getTitle (column, part).isNotEmpty() ? layout.getTitle (column, part)
-                                                                                   : layout.getContent (column, part)->getTitle()));
+                        // What names it where it shows alone, on a tab or a page, titled or not (Part::withName()), which
+                        // its content's title for a screen reader may say at more length.
+                        CAPTURE (layout.getPartName (column, part));
+                        CHECK (isTitleCase (layout.getPartName (column, part)));
                     }
                 }
-            }
+            };
+
+            for (int view = 0; view < base->getNumViews(); ++view)
+                checkLayout (base->getViewLayout (view));
+
+            if (const auto* corner = base->getCorner())
+                checkLayout (*corner);
         }
 
         editor = nullptr; // before its song

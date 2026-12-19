@@ -288,7 +288,8 @@ TEST_CASE ("The synth's Sound view in the dock, 552 x 260: the oscillators' page
 
     // Sound can't show whole there: its controls take some 1,900 pixels of rows 64 high, and the dock has 3 such rows of
     // 536. Its nearest: the two oscillators side by side, each table's name in its tabs' row, the sub and the noise and the
-    // unison under their tabs; then the filter, with the level beside its controls.
+    // unison under their tabs; then the filter, with the level beside its controls. Each page is named by its columns' own
+    // names, which no tab under them says: Source 1 and Source 2, then Tone.
     constexpr int dockWidth = 552, dockHeight = 260;
     REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
     editor.setSize (dockWidth, dockHeight);
@@ -296,9 +297,9 @@ TEST_CASE ("The synth's Sound view in the dock, 552 x 260: the oscillators' page
     CHECK_FALSE (editor.areViewsSideBySide());
     auto& layout = editor.getLayout();
     REQUIRE (layout.getNumPages() == 2);
-    CHECK (layout.getPageName (0).startsWith ("Osc 1"));
-    CHECK (layout.getPageName (0).endsWith ("Osc 2"));
-    CHECK (layout.getPageName (1) == juce::String ("Filter"));
+    CHECK (layout.getPageName (0).startsWith ("Source 1"));
+    CHECK (layout.getPageName (0).endsWith ("Source 2"));
+    CHECK (layout.getPageName (1) == juce::String ("Tone"));
 
     layout.showPage (0);
     phazite::test::checkChildrenApart (editor);
@@ -535,10 +536,10 @@ TEST_CASE ("Envelope 2, Envelope 3 and the LFOs say they are not used while no s
     ticker->tickNow();
     CHECK (notes() == juce::String (" |  |  | not used | not used"));
 
-    // Set outside a control (as automation sets it): LFO 2 on slot 8, at its own amount, does nothing, so it is still not
-    // used; on the pitch, used. Envelope 2 taken off the first slot: not used.
+    // Set outside its control (as a MIDI controller or a preset sets it): LFO 2 on slot 8, at its own amount, does nothing, so
+    // it is still not used; on the pitch, used. Envelope 2 taken off the first slot: not used.
     const auto set = [&screen] (const char* id, float value)
-    { phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
+    { phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
     set ("mod8Source", (float) Synth::ModSource::lfo2);
     set ("mod8Target", (float) Synth::getAmountTarget (7));
     ticker->tickNow();
@@ -580,10 +581,10 @@ TEST_CASE ("Under tabs, an envelope or LFO no slot uses says \"not used\" in the
     CHECK ((float) area.getWidth() >= juce::GlyphArrangement::getStringWidth (font, layout.getPartNote (0, 2)) - 1.0f);
 
     // Once a slot uses it, no word.
-    phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, "mod2Source" },
-                                (float) Synth::ModSource::envelope3);
-    phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, "mod2Target" },
-                                (float) Synth::ModTarget::resonance);
+    phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, "mod2Source" },
+                                      (float) Synth::ModSource::envelope3);
+    phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, "mod2Target" },
+                                      (float) Synth::ModTarget::resonance);
     ticker->tickNow();
     CHECK (layout.getTabNoteArea (0).isEmpty());
     CHECK (lastTab() == tabs);
@@ -725,13 +726,13 @@ TEST_CASE ("The synth's slope shows faint for a filter type it doesn't shape")
     ticker->tickNow();
     CHECK (juce::exactlyEqual (slope->getAlpha(), 1.0f));
 
-    phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, "filterType" },
-                                (float) phazite::devices::dsp::FilterMode::vowel);
+    phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, "filterType" },
+                                      (float) phazite::devices::dsp::FilterMode::vowel);
     ticker->tickNow();
     CHECK (slope->getAlpha() < 1.0f);
 
-    phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, "filterType" },
-                                (float) phazite::devices::dsp::FilterMode::notch);
+    phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, "filterType" },
+                                      (float) phazite::devices::dsp::FilterMode::notch);
     ticker->tickNow();
     CHECK (juce::exactlyEqual (slope->getAlpha(), 1.0f));
 }
@@ -790,9 +791,9 @@ TEST_CASE ("The synth's Sound view in a dock a third as wide shows a page for ea
     editor.showView (SynthEditor::soundView);
     auto& layout = editor.getLayout();
     REQUIRE (layout.getNumPages() == 3);
-    CHECK (layout.getPageName (0) == juce::String ("Osc 1"));
-    CHECK (layout.getPageName (1) == juce::String ("Osc 2"));
-    CHECK (layout.getPageName (2) == juce::String ("Filter"));
+    CHECK (layout.getPageName (0) == juce::String ("Source 1"));
+    CHECK (layout.getPageName (1) == juce::String ("Source 2"));
+    CHECK (layout.getPageName (2) == juce::String ("Tone"));
     CHECK (layout.getNumPagesInBar() == 3);
 
     for (int page = 0; page < layout.getNumPages(); ++page)
@@ -999,8 +1000,8 @@ TEST_CASE ("The synth's filter has its Character as two buttons after its Drive,
     CHECK (editor.getFilter().getReadout().startsWith ("Driven  "));
 
     // A type the Driven character doesn't play (a comb) plays Clean, and the readout says nothing of it.
-    phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, "filterType" },
-                                (float) phazite::devices::dsp::FilterMode::combPlus);
+    phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, "filterType" },
+                                      (float) phazite::devices::dsp::FilterMode::combPlus);
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
     CHECK_FALSE (editor.getFilter().getReadout().contains ("Driven"));
 }
@@ -1010,7 +1011,7 @@ TEST_CASE ("The synth's wavetable picture draws the frame it plays through its w
     Screen screen;
     auto& editor = *screen.editor;
     const auto set = [&screen] (const char* id, float value)
-    { phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
+    { phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
 
     // The frame drawn as the device reads its place in the cycle (the synth's own mapping, written out here as it plays
     // it): the saw of Basic Shapes, where the first oscillator plays at first.
@@ -1120,7 +1121,7 @@ TEST_CASE ("A knob the synth's matrix moves shows a dashed ring over the range i
     Screen screen;
     auto& editor = *screen.editor;
     const auto set = [&screen] (const char* id, float value)
-    { phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
+    { phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
     auto* cutoff = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("cutoff"));
     auto* resonance = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("resonance"));
     REQUIRE (cutoff != nullptr);
@@ -1174,7 +1175,7 @@ TEST_CASE ("The synth's matrix ring adds what a slot on another's amount moves, 
     Screen screen;
     auto& editor = *screen.editor;
     const auto set = [&screen] (const char* id, float value)
-    { phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
+    { phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
     auto* cutoff = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("cutoff"));
     REQUIRE (cutoff != nullptr);
     const auto at = [cutoff] (double hertz) { return (float) cutoff->valueToProportionOfLength (hertz); };
