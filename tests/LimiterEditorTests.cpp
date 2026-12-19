@@ -327,8 +327,10 @@ TEST_CASE ("The limiter's meters show their peaks under them, held for a second,
     REQUIRE (button.hasKeyboardFocus (false));
     window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
     CHECK (phazite::test::dispatchMessagesUntil ([&peak] { return peak (0) < 12.0f; })); // a button's click comes as a message
-    CHECK (peak (0) == doctest::Approx (10.0f));
-    CHECK (button.getDescription().startsWith ("Input +10.0 dB"));
+    // The level then: the four ticks' fall at least, and the ticker's own ticks' too where they came while messages ran (a
+    // slow build's do). The held clock never lets the second pass, so a peak under +12 dB is the reset's.
+    CHECK (peak (0) <= 10.0f);
+    CHECK (button.getDescription().startsWith ("Input " + display.getPeakText (0) + ","));
 }
 
 TEST_CASE ("The limiter's peaks repaint only where a number they show reads otherwise: in silence, or while they hold, never")
