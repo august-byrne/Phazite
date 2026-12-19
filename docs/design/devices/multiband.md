@@ -16,28 +16,28 @@ Output").
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Low Cut | 10 to 500 Hz | 20 Hz | A 12 dB per octave low cut before the split. |
-| Low Frequency | 20 Hz to 2 kHz | 120 Hz | The crossover between the low and mid bands. Labelled Low Freq. |
-| High Frequency | 500 Hz to 20 kHz | 5 kHz | The crossover between the mid and high bands; never below the low one. Labelled High Freq. |
+| Low Frequency | 20 Hz to 2 kHz | 120 Hz | The crossover between the low and mid bands. Labelled Low/Mid. |
+| High Frequency | 500 Hz to 20 kHz | 5 kHz | The crossover between the mid and high bands; never below the low one. Labelled Mid/High. |
 | Low Slope, High Slope | 12 dB, 24 dB | 24 dB | Each crossover's steepness, per octave. |
-| Look-Ahead | 0 to 5 ms | 2 ms | How far the low, mid and high bands' compressors look ahead. |
+| Look-Ahead | 0 to 5 ms | 2 ms | How far the low, mid and high bands' compressors look ahead, one time for all three. |
 | Band Mix | 0 to 100 % | 100 % | How much of what goes to the master band is the three bands, against the sound as it came in. |
 | Low, Mid, High Solo | Off, On | Off | Only the soloed bands play, and the master band after them. The master has no solo. |
-| Master Hears Mid | Off, On | Off | The master's compressor hears the mid band in place of what it plays, to duck, gate or de-ess the whole sound by its mids; the low and high bands' compressors are off meanwhile. While the master's Sidechain is on, it hears the key instead. Labelled Hears Mid. |
+| Master Hears Mid | Off, On | Off | The master's compressor hears the mid band in place of what it plays, to duck, gate or de-ess the whole sound by its mids; the low and high bands' compressors are off meanwhile. It does this only while the master's mode is On and its Sidechain is off (then it hears the key); otherwise it does nothing, shown faint and still, and the low and high bands compress. Labelled Hears Mid. |
 
 ### Each band (Low, Mid, High and Master)
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Mode | On, Comp Off, Muted, Off | On | Comp Off leaves out the compressor alone. Muted silences the band. Off passes the band as it came: a low or high band that is off goes into the mid band, which then covers its room. |
+| Mode | On, No Compression, Mute, Bypass | On | No Compression leaves out the compressor alone. Mute silences the band. Bypass on the mid band passes it as it came, untouched by its width, gains and compressor, and with it a low or high band set to Bypass; a low or high band set to Bypass joins the mid band, which covers its room and works on it with its own settings. Saved as `On`, `Comp Off`, `Muted` and `Off`. |
 | Width | -100 to +100 % | 0 % | The band's stereo width: mono at -100 %, as it is at 0 %, twice as wide at +100 %. |
 | Input | -24 to +24 dB | 0 dB | A gain into the band's compressor. |
-| Output | -24 to +24 dB | 0 dB | A gain after it: the band's level. The master's is the level of what comes out. The low, mid and high bands' are the Low, Mid and High knobs under the bands' graph. |
+| Output | -24 to +24 dB | 0 dB | A gain after it: the band's level, which the bands' picture draws and drags. The master's is the level of what comes out. |
 | Attack | 0 to 500 ms | 10 ms; the master 2 ms | How fast the compressor grips. The master also looks ahead by its attack, up to 5 ms. |
 | Release | 0 to 2000 ms | 0 ms | The first release, which speeds up and is done in its time. |
 | Slow Release | 0 to 2000 ms | 100 ms | The second release, which slows into the gain. The two together make an S. |
 | Hold | 0 to 1000 ms | 20 ms | How long the detector holds a peak, or the time it averages over. |
-| Curve | 1 to 8 | 2 | How many smoothing stages the attack and the second release go through: 1 starts sharply, 8 roundly. |
-| Release Curve | 1 to 8 | 3 | How far the first release speeds up. |
+| Curve | 1 to 8 | 2 | How round the attack and the slow release are: the gain moves through this many smoothing stages, 1 the sharpest, 8 the roundest. |
+| Release Curve | 1 to 8 | 3 | How the first release runs over its time: 1 evenly, higher numbers waiting longer and then finishing faster, 8 the most. |
 | Detection | Peak, RMS | Peak | Whether the compressor hears each peak, held for the Hold time, or the average over it. |
 | Drive | -100 to +100 % | 0 % | Drives the band into its saturation, which rounds it off into its Ceiling: softly below 0 %, more firmly above it; the further from 0 % either way, the lower the level it starts at, down to 24 dB under the ceiling. |
 | Ceiling | -24 to +6 dB | 0 dB | The most the saturation lets out. It does nothing while Drive is 0 %. |
@@ -113,37 +113,62 @@ a parameter and is not saved.
 
 ## Its editor
 
-Two parts side by side, on one page in the default dock.
+On the shared frame, as a Main and a More (see [Devices](../devices.md), "Device editors"): Main compares the bands at
+a glance, as Ableton's Multiband Dynamics shows them in rows; More opens one band whole, as FL Studio's Maximus does.
+Main shows whole in the default dock; at 1192 by 398 (the dock of a 1920 by 1080 window) and wider, More shows beside
+it.
 
-**Bands.** The three bands across the spectrum, each in its colour and as high as its level (its Output), with the
-spectrum of what the Multiband plays over them and each crossover's slope (12 or 24 dB) to pick in a top corner. Drag a
-crossover or the low cut's edge left or right; drag a band up or down for its level, from where it was; click a band
-to show it in the Band part; double-click any of them to put it back to its default. What a drag would take lights up
-under the pointer, the pointer shows which way it moves, and the hint bar says what it does. Under the graph, always
-with it, are the knobs Low Cut, Low Freq, High Freq and Look-Ahead, and Low, Mid, High and Band Mix. A level dragged in
-the graph and its knob are the same parameter.
+**The header**, on every view: the low cut and the two crossovers as value strips named Low Cut, Low/Mid and
+Mid/High, the values the picture's edges drag.
 
-**Band.** Tabs for Low, Mid, High and Master show one band at a time: its curve, lit up to the level its compressor
-hears, with its menu; its mode; its switches (Solo and Sidechain; for the master, Sidechain and Hears Mid); and its
-knobs Input, Width, Drive and Ceiling, Attack, Release, Hold and Slow Release, the Curve and Release Curve boxes, Peak
-or RMS, and for the master its Output. The curve is edited as the [Compressor](compressor.md)'s is (the same component):
-points drag, with Shift to keep them level and Ctrl to keep them where they are across; handles bend lines; a
-right-click adds a point, types a point's levels, picks a line's type or deletes; Alt and a click deletes. Its corner
-reads the point under the pointer as numbers with its line's ratio, and the keyboard chooses and moves points (Left and
-Right, and with Ctrl or Shift the arrows), each run of presses one undo step. Its menu has the shapes to start from,
-copy and paste (also to and from a Compressor), flip, smooth and reset, with Freeze and Snap.
+**Main.** The bands' picture over their table. The picture draws the three bands across the spectrum, each in its colour
+and as high as its level (its Output), how far its compressor turns it down now hanging from its level (and up from it,
+in its colour, where it turns it up), the spectrum of what the Multiband plays over them, and each crossover's slope (12
+or 24 dB) to pick in a top corner. Drag a crossover or the low cut's edge left or right; drag a band up or down for its
+level, from where it was; click a band to select it (its row lights in the table, and More shows it); double-click any
+of them to put it back to its default. What a drag would take lights up under the pointer, the pointer shows which way
+it moves, and the hint bar says what it does.
 
-Two things share the Band part's space where the dock is narrow, and show beside it where there is room:
+The table has a row for each of the low, mid and high bands, in the order the sound goes: the band's name (a click
+opens it in More; the second click of a double-click lands on nothing in the More it shows), its Solo, its Mode as a
+list, and its Input, Attack, Release and Output as value strips, each column named once above the rows. Under them the
+Master's row: its Input, Ceiling and Output, and Band Mix, each strip with its name on it. A level dragged in the
+picture and its Output strip are the same parameter. The table is as wide as its columns, at the left, and the picture
+takes the width it leaves. A band's Drive is in More, beside the Ceiling it drives into: with it, the table is wider
+than the default dock. Where the dock is narrower than the table (a third of it, say), the table shows one band at a
+time, picked by tabs over it (Low, Mid, High, Master), its controls each named and wrapping into as many lines as they
+need, under a picture lower than it is elsewhere. Where the dock is too low even for those lines, they take more
+controls each, and a strip whose name no longer fits shows its value alone (its tooltip names it).
 
-- **Monitor**, by its switch, in place of the band's knobs: the selected band's last seconds, scrolling at a speed to
-  set, paused by a click, on the curve's scale (-60 to +12 dB). Its Traces menu picks what shows: In, Band In, Out,
-  Heard (the key, in its track's colour and named, while the band's Sidechain is on), Gain, All Gains and Input/Output
-  Gains. Each column is drawn across the time it covers, so a late refresh draws as wide as it lasted.
-- **Sidechain**, by a tab after the bands', in place of the band: the picker of the track the key comes from, the
-  key's Low Cut and High Cut, Listen, and a line saying which bands hear the key.
+**More.** The band opened, picked by the tabs Low, Mid, High and Master in its title's row (More shows alone in the
+default dock, so it has its own picker; a band's name in Main opens it too, and a click in the picture selects it): its
+Mode as four buttons (On, No Compression, Mute, Bypass, unnamed, their words saying what they are; where they don't fit,
+as at a third of the dock, a list named Mode) and its Sidechain, over the rest of its controls in the order the sound
+goes: Width, Detection (Peak or RMS), for the master Look-Ahead (the low, mid and high bands', one time for all three,
+which its help says), Hold, the master's Attack and Release, Slow Release, the Curve and Release Curve as stepped knobs,
+Drive, and the low, mid and high bands' Ceiling. What Main's table shows of a band is there alone, one place for each
+parameter (the Mode, a list there and buttons here, is the one exception), so that More fits the default dock in two
+rows beside the band's curve, on one page, and beside Main at 1192 by 398. Beside the band:
 
-Which band shows, Monitor's switch, traces and speed, the Sidechain tab, Freeze, Snap and Listen belong to the editor
-for the session, not to the project. Each edit of a parameter is one undo step.
+- **Compression**: the band's curve, lit up to the level the band's compressor hears, over its tools. It is edited as the
+  [Compressor](compressor.md)'s is (the same component): points drag, with Shift to keep them level and Ctrl to keep
+  them where they are across; handles bend lines; a right-click adds a point, types a point's levels, picks a line's
+  type or deletes; Alt and a click deletes. Its corner reads the point under the pointer as numbers with its line's
+  ratio, and the keyboard chooses and moves points (Left and Right, and with Ctrl or Shift the arrows), each run of
+  presses one undo step. Its menu has the shapes to start from, copy and paste (also to and from a Compressor), flip,
+  smooth and reset, with Freeze and Snap, which have buttons of their own where the toolbar has room.
+- **Monitor**: the band's last seconds, scrolling at a speed to set, paused by a click, on the curve's scale (-60 to
+  +12 dB). Its Traces menu picks what shows: In, Band In, Out, Heard (the key, in its track's colour and named, while
+  the band's Sidechain is on), Gain, All Gains and Input/Output Gains. Each column is drawn across the time it covers,
+  so a late refresh draws as wide as it lasted.
+- **Sidechain**: the picker of the track the key comes from, the key's Low Cut and High Cut, Listen with the master's
+  Hears Mid on its row (the master's compressor's other key, the mid band: in the master's tab it would make the band too
+  wide to stand beside its curve in the default dock), and a line saying which bands hear the key, with one under it while
+  the master hears the mid band.
+
+Where the dock is too low for them all, the parts of a column show under tabs, and where it is too narrow, in pages.
+Which band is open, Monitor's traces and speed, Freeze, Snap and Listen belong to the editor for the session, not to
+the project. Each edit of a parameter is one undo step.
 
 ## Limits
 
@@ -152,9 +177,10 @@ for the session, not to the project. Each edit of a parameter is one undo step.
 - The whole chain is not oversampled; only the saturations run at twice the rate, with no higher setting.
 - A new Multiband's limit at 0 dB is a compressor's curve with an attack, not a brick wall: fast peaks pass over it.
   The [Limiter](limiter.md) keeps a ceiling.
-- The curve is small in the dock, and shows nothing under -60 dB, where it puts silence: no level out
+- The curve shows nothing under -60 dB, where it puts silence: no level out
   between -60 dB and silence can be drawn. No threshold or ratio is set as a number.
-- The bands' graph draws the bands as blocks, not the crossovers' slopes, and shows no gain reduction on the spectrum.
+- The bands' picture draws the bands as blocks, not the crossovers' slopes; each band's gain reduction is drawn in its
+  block, not along the spectrum.
 - Monitor takes the meters once at each refresh of the display: each column is the most they reached since the one
   before, drawn across that time, so a short peak shows, but how it rose and fell within a refresh doesn't.
 - A drag of a band's level in the graph starts from the level as modulation plays it, and sets that as the value by
@@ -168,7 +194,7 @@ go further.
 | What to play | The setting | Listen for |
 | --- | --- | --- |
 | A whole song | A new Multiband | Nothing changes (every band's curve is a limiter at 0 dB, which a song under 0 dB never reaches) |
-| Pink noise: the test of its split | A new Multiband; drag Low Freq from 60 Hz to 1 kHz and High Freq from 2 kHz to 12 kHz while it plays | No hole, bump or whoosh at either crossover as it moves (Linkwitz-Riley bands that add up flat) |
+| Pink noise: the test of its split | A new Multiband; drag Low/Mid from 60 Hz to 1 kHz and Mid/High from 2 kHz to 12 kHz while it plays | No hole, bump or whoosh at either crossover as it moves (Linkwitz-Riley bands that add up flat) |
 | A whole song | `Multiband/Mastering/Gentle Master` | Denser and more even, the lows not pumping the highs, no dulling |
 | A vocal | `Multiband/Mixing/De-esser Split Band` | The "s" sounds come down, the voice's body untouched |
 | A bass, with a kick on another track as the sidechain | A new Multiband; choose the kick's track as its sidechain (it sets the low band to duck) | Only the bass's lows duck under each kick; its mids and top stay |
@@ -185,8 +211,8 @@ go further.
 - Against a flagship multiband dynamics plug-in: three fixed bands, none added, removed or placed freely; minimum-phase
   crossovers (a linear-phase Multiband is after 1.0: [roadmap](../../roadmap.md#after-10)); the chain not oversampled
   past its saturations (no backlog row for bands or oversampling).
-- Its curve is small in the dock and shows nothing under -60 dB; no gain reduction drawn on the spectrum (no backlog
-  row).
+- Its curve shows nothing under -60 dB, and each band's gain reduction is drawn in its block, not along the spectrum
+  (no backlog row).
 - **Near it: bands of free number and place, and linear-phase crossovers** (by measurement; to be confirmed by ear).
 
 ## In the code

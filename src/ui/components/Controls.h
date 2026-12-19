@@ -132,8 +132,9 @@ private:
     bool showedMenu = false;                             // the press was a right-click that showed the menu
     bool pressed = false;                                // the left button is down on it, dragging the value
     bool cancelled = false;                              // and Escape took the drag back
-    double valueAtPress = 0.0;                           // which Escape puts back,
-    juce::Range<double> rangeAtPress;                    // or a slider's of two values
+    juce::Point<float> dragFrom;      // where its drag began: the press, or later where a control begins it later (the root chip)
+    double valueAtPress = 0.0;        // which Escape puts back,
+    juce::Range<double> rangeAtPress; // or a slider's of two values
     double dragStep = 0.0;
     std::unique_ptr<TypedField> valueField; // while it is open, and until a message after it closed
     juce::Component::SafePointer<juce::Component> readout;
@@ -207,13 +208,77 @@ public:
     void itemDragExit (const SourceDetails&) override;
     void itemDropped (const SourceDetails&) override;
 
+protected:
+    // Where a press drags the ring rather than the value: in the ring's lane, outside the arcs; a control drawn otherwise
+    // (ValueStrip) says where its own is.
+    virtual bool isOnRing (juce::Point<float>) const;
+
+    // Whether a modulator is held over it now, which it could modulate.
+    bool isDropTarget() const noexcept { return dropping; }
+
 private:
     std::optional<ModulationRange> modulation, ownModulation;
     bool draggingRing = false, ringCancelled = false, dropping = false;
     bool target = false; // a modulator dragged now could modulate it
-
-    bool isOnRing (juce::Point<float>) const; // in the ring's lane, outside the arcs: where a press drags the ring
 };
+
+// A value as a strip, a dense table's cell (a multiband's band rows; docs/design/devices.md, "Value strips"): a knob drawn as
+// a box valueStripHeight tall, with its value in the middle, or where it carries its name (setCaption()), its name at its
+// left and its value at its right. It is worked as a knob is: dragged up and down or left and right (a fifth as far with
+// Shift), back to where it started with a double-click, stepped by the arrow keys, a value typed over it, and its menu on a
+// right-click (ParameterAttachment). Its modulation's range is a line along its foot, where a press drags the modulation's
+// amount, as a knob's ring does, and a modulator held over it lights its border. The device's own modulation
+// (setOwnModulation()) isn't drawn: no device that shows strips has its own.
+//
+// What it draws of its value (its text and its fill's shape) is made as the value, its caption, its size or the theme
+// changes, never as it paints; where its text function is set after its value (ParameterAttachment), refreshValue() makes
+// it again.
+class ValueStrip : public Knob,
+                   private juce::Value::Listener
+{
+public:
+    ValueStrip (const juce::String& title, double defaultValue);
+    ~ValueStrip() override;
+
+    // The name it shows at its left, or none (the default: the name stands over its column); and whether it shows it, which
+    // it doesn't where its value leaves no room for it whole, or squeezed no further than its text may be (leastTextScale).
+    void setCaption (const juce::String&);
+    const juce::String& getCaption() const noexcept { return caption; }
+    bool isCaptionShown() const noexcept { return captionShown; }
+    static constexpr float leastTextScale = 0.8f;
+
+    // Its least width that shows its caption and the widest of its values whole.
+    int getPreferredWidth();
+
+    // Its value's text and fill made again from its value as it is now.
+    void refreshValue();
+    const juce::String& getShownText() const noexcept { return shownText; }
+
+    // The line of its border, inside its bounds, which its text keeps clear of.
+    static constexpr int edge = 1;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+    void valueChanged() override;
+    void mouseEnter (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+
+protected:
+    bool isOnRing (juce::Point<float>) const override; // the lane along its foot
+
+private:
+    juce::String caption, shownText;
+    juce::Path fill;          // from its origin to its value: none where they are the same
+    float captionRoom = 0.0f; // what its value leaves its caption, at its left
+    bool captionShown = false;
+
+    void valueChanged (juce::Value&) override; // set without a change message (its parameter's undo, automation)
+};
+
+// The widest of the values a slider shows over its travel in a font, each digit as wide as the widest: what a line of its
+// value needs.
+int getWidestValueWidth (juce::Slider&, const juce::Font&);
 
 // A fader. Dragging moves the value from where it is, wherever the fader was clicked.
 class Fader : public ValueSlider

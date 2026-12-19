@@ -622,6 +622,9 @@ TrackTint::selectedWashLight float 0.38
 TrackTint::shownStrip float 0.07
 TrackTint::shownWash float 0.5
 TunerTint::noteSize float 72
+ValueStripTint::fill float 0.3
+ValueStripTint::lane float 6
+ValueStripTint::lineInset float 3
 VelocityTint::ball float 6
 VelocityTint::stem float 2
 ViewDropTint::line float 2
@@ -1069,3 +1072,4 @@ theme slateLight track.skyBlue ff66b3cb
 theme slateLight track.vermilion ffc96b4a
 theme slateLight track.yellow ffd0ca5b
 unknownTrackColour uint32 ff808080
+valueStripHeight int 24

@@ -3,19 +3,13 @@
 #include "DeviceTint.h"
 #include "ParameterControls.h"
 #include "devices/core/Values.h"
-#include "devices/dsp/NoteValues.h"
 #include "devices/dsp/SyncedLfo.h"
 #include "devices/motion/Motion.h"
-#include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
-#include <PhaziteText/units.h>
-
 namespace phazite::ui
 {
-namespace units = ::phazite::text::units;
-
 namespace
 {
     using devices::Motion;
@@ -141,20 +135,6 @@ void SweepPicture::paintLfo (juce::Graphics& g, const Palette& p, juce::Colour t
                 g.drawEllipse (copy, 1.5f);
         }
     }
-
-    graph::paintReadout (g, p, area, getRateText(), juce::Justification::centredRight);
-}
-
-juce::String SweepPicture::getRateText() const
-{
-    if (devices::isOn (values, Motion::sync))
-    {
-        const auto index = devices::choice<int> (values, Motion::division, (int) std::size (devices::dsp::noteValueNames));
-        const auto name = devices::dsp::noteValueNames[(size_t) index];
-        return phazite::toString (name);
-    }
-
-    return units::hertz (juce::String (values[Motion::rate], 2));
 }
 
 void SweepPicture::shownAgain()

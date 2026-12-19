@@ -13,6 +13,7 @@
 #include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
+#include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -123,6 +124,24 @@ juce::String DeviceHandle::getPadName (int pad, int layer) const
 {
     auto* song = songOf (impl);
     return song != nullptr ? phazite::getPadName (*song, impl->id, pad, layer) : juce::String();
+}
+
+int DeviceHandle::getPadFactorySound (int pad, int layer) const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getPadFactorySound (*song, impl->id, pad, layer) : -1;
+}
+
+int DeviceHandle::getPadKit() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getPadKit (*song, impl->id) : -1;
+}
+
+std::uint64_t DeviceHandle::countSongMoves() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? countHistoryMoves (*song) : 0;
 }
 
 bool DeviceHandle::hasPadSound (int pad, int layer) const

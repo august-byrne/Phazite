@@ -12,14 +12,12 @@
 #include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
-#include <PhaziteText/units.h>
 
 #include <cmath>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::devices;
-namespace units = ::phazite::text::units;
 
 namespace
 {
@@ -44,6 +42,74 @@ namespace
                                      const auto out = juce::jlimit (-1.2f, 1.2f, Saturator::playCurve (shape, in, driveDecibels, colour));
                                      return area.getCentreY() - out / 1.2f * area.getHeight() * 0.5f;
                                  });
+    }
+
+    Saturator::Shape toShape (int option)
+    {
+        return (Saturator::Shape) juce::jlimit (0, (int) Saturator::Shape::crush, option);
+    }
+
+    // Each shape's picture in the header: its curve, driven as far as shows what sets it apart at an icon's size (Tape's long
+    // rounding, Hard's corners, Fold's fold back, Crush's steps).
+    juce::Path drawShape (int option, juce::Rectangle<float> box)
+    {
+        const auto shape = toShape (option);
+        const auto driveDecibels = [shape]
+        {
+            switch (shape)
+            {
+                case Saturator::Shape::tape:
+                case Saturator::Shape::fold:
+                    return 10.0f;
+                case Saturator::Shape::tube:
+                    return 8.0f;
+                case Saturator::Shape::crush:
+                    return 36.0f; // two steps each side, large enough to see
+                case Saturator::Shape::soft:
+                case Saturator::Shape::hard:
+                    break;
+            }
+
+            return 6.0f;
+        }();
+
+        return makeShape (shape, driveDecibels, 0.0f, box, 1.0f);
+    }
+
+    // Each shape's tooltip: its name and how it sounds.
+    std::vector<juce::String> describeShapes()
+    {
+        namespace shapes = words::saturatorEditor::shapes;
+        std::vector<juce::String> tips;
+
+        for (const auto& choice : getInfo (Saturator::shape).choices)
+        {
+            const auto name = phazite::toString (choice);
+
+            switch (toShape ((int) tips.size()))
+            {
+                case Saturator::Shape::soft:
+                    tips.push_back (shapes::soft (name));
+                    break;
+                case Saturator::Shape::tape:
+                    tips.push_back (shapes::tape (name));
+                    break;
+                case Saturator::Shape::tube:
+                    tips.push_back (shapes::tube (name));
+                    break;
+                case Saturator::Shape::hard:
+                    tips.push_back (shapes::hard (name));
+                    break;
+                case Saturator::Shape::fold:
+                    tips.push_back (shapes::fold (name));
+                    break;
+                case Saturator::Shape::crush:
+                    tips.push_back (shapes::crush (name));
+                    break;
+            }
+        }
+
+        return tips;
     }
 } // namespace
 
@@ -77,6 +143,8 @@ public:
                                                   .fieldAtPointer = true,
                                                   .cursor = juce::MouseCursor::UpDownResizeCursor } };
         };
+
+        makeLegend();
     }
 
     ~CurveView() override
@@ -87,13 +155,27 @@ public:
 
     float getReach() const noexcept { return reach; }
 
+    // The curve, then the wave: side by side, the curve no wider than it is tall; one over the other where the picture is
+    // narrower than it is tall (a page of a third of the dock).
+    bool isStacked() const { return getWidth() < getHeight(); }
+
     juce::Rectangle<float> getCurveArea() const
     {
         const auto area = getLocalBounds().toFloat();
+
+        if (isStacked())
+            return area.withHeight ((area.getHeight() - (float) Space::s) * 0.5f);
+
         return area.withWidth (std::min (area.getHeight(), area.getWidth() * 0.5f));
     }
 
-    juce::Rectangle<float> getWaveArea() const { return getLocalBounds().toFloat().withTrimmedLeft (getCurveArea().getWidth() + Space::s); }
+    juce::Rectangle<float> getWaveArea() const
+    {
+        const auto curve = getCurveArea();
+        const auto area = getLocalBounds().toFloat();
+        return isStacked() ? area.withTrimmedTop (curve.getHeight() + (float) Space::s)
+                           : area.withTrimmedLeft (curve.getWidth() + (float) Space::s);
+    }
 
     void paint (juce::Graphics& g) override
     {
@@ -122,6 +204,7 @@ public:
 
     void mouseUp (const juce::MouseEvent&) override { drag.end(); }
     juce::String getTooltip() override { return drag.getTooltip(); }
+    void lookAndFeelChanged() override { makeLegend(); }
 
 private:
     DeviceHandle device;
@@ -130,7 +213,19 @@ private:
     float reach = 0.0f;
     std::vector<float> inputs, outputs; // the newest samples, oldest first
     std::vector<float> lefts, rights;   // pulled from the taps
-    DrawnNumbers drawn;
+    DrawnNumbers curveDrawn, waveDrawn; // each repainted alone when what it draws moved
+    juce::String legendIn, legendOut;   // the wave's legend, made once, as its font, again with the look
+    juce::Font legendFont { juce::FontOptions (TextSize::small) };
+    float legendInWidth = 0.0f;
+
+    void makeLegend()
+    {
+        legendIn = words::saturatorEditor::texts::waveIn;
+        legendOut = words::saturatorEditor::texts::waveOut;
+        legendFont = juce::Font (juce::FontOptions (TextSize::small));
+        legendInWidth = juce::GlyphArrangement::getStringWidth (legendFont, legendIn);
+        repaint();
+    }
 
     Saturator::Shape getShape() const { return devices::choice<Saturator::Shape> (shape.getValue()); }
     float getDriveGain() const { return juce::Decibels::decibelsToGain (drive.getValue()); }
@@ -176,18 +271,17 @@ private:
             reach = reach < 1.0e-3f ? 0.0f : reach;
         }
 
-        auto* saturator = device.getProcessor<Saturator>();
-        std::vector<float> numbers { drive.getValue(),
-                                     shape.getValue(),
-                                     colour.getValue(),
-                                     reach,
-                                     (float) (saturator != nullptr ? saturator->getLatencySamples() : 0),
-                                     (float) (device.getScope() != nullptr ? device.getScope()->getSampleRate() : 48000.0) };
-        numbers.insert (numbers.end(), inputs.begin(), inputs.end());
-        numbers.insert (numbers.end(), outputs.begin(), outputs.end());
+        if (curveDrawn.changed ({ drive.getValue(), shape.getValue(), colour.getValue(), reach }))
+            repaint (getCurveArea().getSmallestIntegerContainer());
 
-        if (drawn.changed (std::move (numbers)))
-            repaint();
+        auto* saturator = device.getProcessor<Saturator>();
+        std::vector<float> waveNumbers { (float) (saturator != nullptr ? saturator->getLatencySamples() : 0),
+                                         (float) (device.getScope() != nullptr ? device.getScope()->getSampleRate() : 48000.0) };
+        waveNumbers.insert (waveNumbers.end(), inputs.begin(), inputs.end());
+        waveNumbers.insert (waveNumbers.end(), outputs.begin(), outputs.end());
+
+        if (waveDrawn.changed (std::move (waveNumbers)))
+            repaint (getWaveArea().getSmallestIntegerContainer());
     }
 
     void paintCurve (juce::Graphics& g, const Palette& p, juce::Colour tint)
@@ -218,8 +312,8 @@ private:
             g.restoreState();
         }
 
-        graph::paintReadout (g, p, area, words::saturatorEditor::readouts::drive (graph::formatDecibels (drive.getValue())),
-                             juce::Justification::topLeft);
+        // The drive, while the pointer is over the curve or drags it: the Drive knob says it otherwise.
+        graph::paintReadout (g, p, area, drag.getReadout(), juce::Justification::topLeft);
     }
 
     void paintWave (juce::Graphics& g, const Palette& p, juce::Colour tint)
@@ -273,147 +367,16 @@ private:
         g.strokePath (trace (inputs, start), juce::PathStrokeType (1.0f));
         g.setColour (tint);
         g.strokePath (trace (outputs, std::min (start + latency, scopeLength - shown)), juce::PathStrokeType (GraphTint::curveWidth));
+
+        // Its legend, at its top left: what comes in, in the pale of its trace, and what goes out, in its colour.
+        auto legend = inner.reduced ((float) Space::xs).removeFromTop (TextSize::small);
+        g.setFont (legendFont);
+        g.setColour (p.textMuted);
+        g.drawText (legendIn, legend.removeFromLeft (legendInWidth), juce::Justification::centredLeft, false);
+        legend.removeFromLeft ((float) Space::s);
+        g.setColour (tint);
+        g.drawText (legendOut, legend, juce::Justification::centredLeft, false);
     }
-};
-
-//==============================================================================
-// The shape, a choice: an option for each, drawn with its curve, side by side in one frame, the shape chosen on its chip in the
-// device's colour (paintChoiceFrame(), paintChoiceOption()).
-class SaturatorEditor::ShapeButtons : public juce::Component,
-                                      private DisplayTicker::Display
-{
-public:
-    explicit ShapeButtons (const DeviceHandle& device)
-        : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
-          shape (getParameterOf (device, Saturator::shape))
-    {
-        setTitle (words::saturatorEditor::titles::shape);
-        const auto& choices = getInfo (Saturator::shape).choices;
-
-        for (size_t i = 0; i < choices.size(); ++i)
-        {
-            auto* button = buttons.add (new ShapeButton (phazite::toString (choices[i]), (Saturator::Shape) i));
-            button->setRadioGroupId (1);
-            button->setClickingTogglesState (false);
-            button->onClick = [this, i]
-            {
-                shape.setValue ((float) i);
-                tick();
-            };
-            addAndMakeVisible (button);
-        }
-
-        tick();
-    }
-
-    juce::Button& getButton (int index) const { return *buttons[index]; }
-
-    // The least it narrows to: as wide as its buttons need for their names to show whole, the widest of them in each.
-    int getLeastWidth() const
-    {
-        auto widest = 0.0f;
-
-        for (auto* button : buttons)
-            widest = std::max (widest, juce::GlyphArrangement::getStringWidth (ShapeButton::getNameFont(), button->getName()));
-
-        return buttons.size() * (int) std::ceil (widest + 2.0f * (ShapeButton::labelInset + ChoiceTint::chipInset));
-    }
-
-    // Where a button draws its name, in its own coordinates.
-    juce::Rectangle<float> getNameArea (int index) const { return buttons[index]->getNameArea(); }
-
-    void paint (juce::Graphics& g) override { paintChoiceFrame (g, *this, getChoiceFrame (*this).toFloat()); }
-
-    void resized() override
-    {
-        // Side by side, with no gaps, the last taking what is left.
-        auto area = getLocalBounds();
-        const auto width = area.getWidth() / std::max (1, buttons.size());
-
-        for (auto* button : buttons)
-            button->setBounds (button == buttons.getLast() ? area : area.removeFromLeft (width));
-    }
-
-    void tick() override
-    {
-        const auto chosen = devices::choice<int> (shape.getValue());
-
-        for (int i = 0; i < buttons.size(); ++i)
-            buttons[i]->setToggleState (i == chosen, juce::dontSendNotification);
-    }
-
-private:
-    struct ShapeButton : public juce::Button
-    {
-        ShapeButton (const juce::String& name, Saturator::Shape s)
-            : juce::Button (name),
-              curve (s)
-        {
-            setButtonIntent (*this, ButtonIntent::pick);
-            setTitle (name);
-            setTooltip (describe (s, name));
-        }
-
-        static constexpr float labelInset = 4.0f; // between its edges and its curve and name
-
-        static juce::Font getNameFont() { return juce::Font (juce::FontOptions (TextSize::small)); }
-
-        juce::Rectangle<float> getNameArea() const
-        {
-            return getLocalBounds().toFloat().reduced (labelInset + ChoiceTint::chipInset).removeFromBottom (TextSize::small);
-        }
-
-        // The shape's name and how it sounds.
-        static juce::String describe (Saturator::Shape s, const juce::String& name)
-        {
-            namespace shapes = words::saturatorEditor::shapes;
-
-            switch (s)
-            {
-                case Saturator::Shape::tape:
-                    return shapes::tape (name);
-                case Saturator::Shape::tube:
-                    return shapes::tube (name);
-                case Saturator::Shape::hard:
-                    return shapes::hard (name);
-                case Saturator::Shape::fold:
-                    return shapes::fold (name);
-                case Saturator::Shape::crush:
-                    return shapes::crush (name);
-                case Saturator::Shape::soft:
-                    break;
-            }
-
-            return shapes::soft (name);
-        }
-
-        void paintButton (juce::Graphics& g, bool highlighted, bool down) override
-        {
-            // Its chip as today's chosen shape: washed and edged in the device's colour, its curve in it.
-            const auto& p = getPalette (*this);
-            const auto tint = getDeviceTint (*this);
-            const auto area = getLocalBounds().toFloat();
-            paintChoiceOption (g, *this, area, ChoiceChip { tint.withAlpha (GraphTint::partCurve), tint, tint }, getToggleState(),
-                               highlighted, down, isDrawnFocused (*this));
-
-            auto inner = area.reduced (labelInset + ChoiceTint::chipInset);
-            const auto label = inner.removeFromBottom (TextSize::small); // getNameArea()
-            g.setColour (getToggleState()
-                             ? getLitInk (getLook (*this), p, { .kind = LitKind::chosen, .intent = getButtonIntent (*this), .ink = tint })
-                             : p.textMuted);
-            // Driven as far as shows its bend, Crush as far as shows its steps.
-            g.strokePath (makeShape (curve, curve == Saturator::Shape::crush ? 24.0f : 8.0f, 0.0f, inner, 1.0f),
-                          juce::PathStrokeType (1.5f));
-            g.setColour (p.text);
-            g.setFont (getNameFont());
-            g.drawText (getName(), label, juce::Justification::centred, false);
-        }
-
-        const Saturator::Shape curve;
-    };
-
-    ParameterHandle shape;
-    juce::OwnedArray<ShapeButton> buttons;
 };
 
 //==============================================================================
@@ -506,9 +469,8 @@ public:
                 paintLitRing (g, p, end, getShapeCorner (*this, cornerRadius));
         }
 
-        const auto band = Saturator::getBand (values);
-        graph::paintReadout (g, p, area, units::range (graph::formatFrequency (band.from), graph::formatFrequency (band.to)),
-                             juce::Justification::centredTop);
+        // The edge under the pointer or dragged: Low Cut's and High Cut's knobs say them otherwise.
+        graph::paintReadout (g, p, area, drag.getReadout(), juce::Justification::centredTop);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -649,7 +611,8 @@ private:
 };
 
 //==============================================================================
-// The Band's part: its picture, growing with what the column has to spare, over Low Cut, High Cut and Listen. While Listen is on and
+// The Band's part: its picture, as wide as what is under it and growing with what the column has to spare, over Low Cut, High
+// Cut and Listen. While Listen is on and
 // the editor shows, the saturator plays the band alone (Saturator::listenToBand(), which the editor asks for again at each
 // refresh); hidden, or with the editor gone, the sound comes back within half a second.
 class SaturatorEditor::BandPart : public juce::Component
@@ -668,7 +631,7 @@ public:
         addAndMakeVisible (listen);
     }
 
-    int getPreferredWidth() const { return std::max (pictureWidth, controls.getPreferredWidth() + Space::xs + listenWidth); }
+    int getPreferredWidth() const { return controls.getPreferredWidth() + Space::xs + listenWidth; }
     int getControlsHeight() const { return controls.getPreferredHeight(); }
 
     void resized() override
@@ -686,7 +649,7 @@ public:
     ParameterControls& controls;
     juce::TextButton listen { words::saturatorEditor::texts::listen };
 
-    static constexpr int pictureWidth = 260, listenWidth = 64;
+    static constexpr int listenWidth = 64;
 };
 
 //==============================================================================
@@ -694,17 +657,22 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
     : DeviceEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
+    // The header: the shapes, as pictures of their curves.
+    addHeaderPictures (Saturator::shape, drawShape, describeShapes());
+
+    // The curve and the wave first, taking the width there is; then the Drive, large, over Colour and Tone; then the Band, and
+    // under it, at the right edge, what goes out: Output and Auto Gain. More: the Quality.
     auto& shown = keep (std::make_unique<CurveView> (device));
     display = &shown;
-    auto& buttons = keep (std::make_unique<ShapeButtons> (device));
-    shapes = &buttons;
-    addControl (Saturator::shape, buttons);
-
-    const auto driveControl =
-        makeControlsPart (words::saturatorEditor::texts::drive, { Saturator::drive }, 1, ParameterControls::Size::large);
-    const auto colour = makeControlsPart (words::saturatorEditor::texts::colour,
-                                          { Saturator::colour, Saturator::tone, Saturator::autoGain, Saturator::output }, 4);
-    constexpr int displayWidth = 300;
+    const DeviceLayout::Part curvePart { .content = &shown,
+                                         .width = 260,
+                                         .height = 196,
+                                         .minimumHeight = 80,
+                                         .grows = true,
+                                         .minimumWidth = GraphTint::minimumWidth,
+                                         .takesWidth = true };
+    const auto driveControl = makeControlsPart ({}, { Saturator::drive }, 1, ParameterControls::Size::large);
+    const auto colour = makeControlsPart ({}, { Saturator::colour, Saturator::tone }, 2);
 
     // The Band, switched at its title's right end, faint while it is off.
     auto& view = keep (std::make_unique<BandView> (device));
@@ -715,7 +683,7 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
 
     auto& part = keep (std::make_unique<BandPart> (view, edges));
     bandPart = &part;
-    constexpr int pictureHeight = 90, pictureLeast = 48;
+    constexpr int pictureHeight = 90, pictureLeast = 40;
     DeviceLayout::Part band { .title = words::saturatorEditor::texts::band,
                               .content = &part,
                               .width = part.getPreferredWidth(),
@@ -724,23 +692,11 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
                               .grows = true };
     band.titleSwitch = &makePartSwitch (Saturator::band, part);
 
-    const auto quality = makeControlsPart (words::saturatorEditor::texts::quality, { Saturator::quality }, 1);
+    auto output = makeControlsPart ({}, { Saturator::output, Saturator::autoGain }, 2);
+    output.standsAtEnd = true;
 
-    const DeviceLayout::Part saturationPart { .title = words::saturatorEditor::texts::saturation,
-                                              .content = &shown,
-                                              .width = displayWidth,
-                                              .height = 140,
-                                              .minimumHeight = 80,
-                                              .grows = true,
-                                              .minimumWidth = GraphTint::minimumWidth };
-    // Its buttons share its width: it narrows with the curve, but never so far that a shape's name is cut off.
-    const DeviceLayout::Part shapePart { .title = words::saturatorEditor::texts::shape,
-                                         .content = &buttons,
-                                         .width = displayWidth,
-                                         .height = 48,
-                                         .minimumHeight = 48,
-                                         .minimumWidth = std::max (GraphTint::minimumWidth, buttons.getLeastWidth()) };
-    setParts ({ { saturationPart, shapePart }, { driveControl, colour }, { band, quality } });
+    const auto quality = makeControlsPart ({}, { ParameterEntry (Saturator::quality).showAs (ParameterEntry::Shown::buttons) }, 1);
+    setParts ({ { curvePart }, { driveControl, colour }, { band, output } }, { { quality } });
 }
 
 SaturatorEditor::~SaturatorEditor() = default;
@@ -752,12 +708,9 @@ juce::Component& SaturatorEditor::getCurve() const noexcept
 
 juce::Button& SaturatorEditor::getShapeButton (int shape) const
 {
-    return shapes->getButton (shape);
-}
-
-juce::Rectangle<float> SaturatorEditor::getShapeNameArea (int shape) const
-{
-    return shapes->getNameArea (shape);
+    auto* buttons = dynamic_cast<ChoiceButtons*> (findControl (Saturator::shape));
+    jassert (buttons != nullptr); // the header's (addHeaderPictures())
+    return buttons->getButton (shape);
 }
 
 float SaturatorEditor::getShownReach() const

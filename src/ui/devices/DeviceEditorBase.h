@@ -72,6 +72,20 @@ public:
     bool areViewsSideBySide() const noexcept { return shownGroup.size() > 1; }
     void showView (int view);
 
+    // A view an editor shows on a click in a view (a band's name, which opens the band in More), and where the click's press
+    // was, on the screen, if a mouse or a touch made it (none for a key): for a double-click's time after, a press near it
+    // lands on nothing, as the second press of a double-click would, rather than on what shows in the place of what was
+    // clicked; any other press, the wheel and the keys go where they would. It goes as another view shows or the editor's
+    // size changes. And whether its views hold such a press off now (for tests).
+    struct ClickPress
+    {
+        juce::Point<int> onScreen;
+        bool byTouch = false;
+    };
+
+    void showViewOnClick (int view, std::optional<ClickPress> press);
+    bool areViewsHoldingPresses() const;
+
     // The header's row along its top (nullptr where it has none; hidden where nothing in it shows); its More button (nullptr for a device without a More view);
     // its corner (nullptr for one without).
     juce::Component* getHeader() const noexcept;
@@ -111,11 +125,13 @@ public:
         std::vector<int> noteColumns = {};
     };
 
-    // A mode's views (setModes()): its Main's columns, and its More's, if it has one.
+    // A mode's views (setModes()): its Main's columns, and its More's, if it has one; and where its Main's columns are in
+    // rows (DeviceLayout::setRows()), the columns that start them.
     struct ModeParts
     {
         std::vector<DeviceLayout::Column> main;
         std::vector<DeviceLayout::Column> more = {};
+        std::vector<int> mainRows = {};
     };
 
 protected:
@@ -215,12 +231,14 @@ private:
     };
 
     class Header;
+    class PressGuard;
 
     std::vector<View> views; // every mode's Main and More, or the named views, in order
     std::vector<std::unique_ptr<juce::Component>> keptComponents;
     std::vector<ParameterControls*> controls;
     std::vector<std::pair<int, juce::Component*>> ownControls; // by their parameters' places
     std::unique_ptr<Header> header;
+    std::unique_ptr<PressGuard> pressGuard; // over the views while they hold presses off
     std::unique_ptr<DeviceLayout> cornerLayout;
     ChoiceTabs* modeTabs = nullptr;
     int shownMode = 0, shownView = 0;

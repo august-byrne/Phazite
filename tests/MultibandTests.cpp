@@ -296,6 +296,48 @@ TEST_CASE ("The multiband's Band Mix, its master band driven by the mid band, it
     CHECK (getLevel (mono.left) == doctest::Approx (-26.0f).epsilon (0.05)); // half of it each side
 }
 
+TEST_CASE ("The low and high bands stop compressing for Hears Mid only while the master's compressor hears the mid band")
+{
+    // The low band limiting at -30 dB turns a bass note down, the high band a high one; the master straight, so that what it
+    // hears changes nothing it plays.
+    auto values = getDefaults();
+    limitAt (values, "low", -30.0f);
+    limitAt (values, "high", -30.0f);
+    limitAt (values, "master", 12.0f);
+    CHECK (levelOut (values, 50.0, -10.0f) < -25.0f);
+    CHECK (levelOut (values, 12000.0, -10.0f) < -25.0f);
+
+    // With Hears Mid and the master On, the master's compressor hears the mid band, and the low and high bands don't compress.
+    set (values, "midDrivesMaster", 1.0f);
+    CHECK (levelOut (values, 50.0, -10.0f) == doctest::Approx (-10.0f).epsilon (0.05));
+    CHECK (levelOut (values, 12000.0, -10.0f) == doctest::Approx (-10.0f).epsilon (0.05));
+
+    // While the master's mode isn't On, its compressor hears nothing, and the low and high bands compress as without it.
+    for (const auto mode : { Multiband::Mode::compressionOff, Multiband::Mode::muted, Multiband::Mode::off })
+    {
+        CAPTURE ((int) mode);
+        set (values, "masterMode", (float) mode);
+        const auto bass = levelOut (values, 50.0, -10.0f), high = levelOut (values, 12000.0, -10.0f);
+
+        if (mode == Multiband::Mode::muted)
+        {
+            CHECK (bass < -60.0f); // the master silent
+            CHECK (high < -60.0f);
+        }
+        else
+        {
+            CHECK (bass < -25.0f);
+            CHECK (high < -25.0f);
+        }
+    }
+
+    // While the master's Sidechain is on, its compressor hears the key, not the mid band: the low and high bands compress.
+    set (values, "masterMode", (float) Multiband::Mode::on);
+    set (values, "masterKey", 1.0f);
+    CHECK (levelOut (values, 50.0, -10.0f) < -25.0f);
+    CHECK (levelOut (values, 12000.0, -10.0f) < -25.0f);
+}
+
 TEST_CASE ("A multiband band's saturation turned on or off neither skips nor repeats samples: the two ways fade over 64 samples")
 {
     // The bands changed in one sample from a plain delay to their saturations, which started from silence, and back: a few
@@ -599,6 +641,11 @@ TEST_CASE ("Every parameter of the multiband but its curves' changes what it pla
 
     const auto before = playWith (base);
 
+    // Hears Mid acts only while the master's compressor doesn't hear the key: compared with its Sidechain off.
+    auto masterUnkeyed = base;
+    set (masterUnkeyed, "masterKey", 0.0f);
+    const auto beforeUnkeyed = playWith (masterUnkeyed);
+
     for (int index = 0; index < (int) Multiband::info.parameters.size(); ++index)
     {
         const auto& parameter = Multiband::info.parameters[(size_t) index];
@@ -608,7 +655,9 @@ TEST_CASE ("Every parameter of the multiband but its curves' changes what it pla
             continue;
 
         CAPTURE (id);
-        auto values = base;
+        const auto hearsMid = id == "midDrivesMaster";
+        auto values = hearsMid ? masterUnkeyed : base;
+        const auto& reference = hearsMid ? beforeUnkeyed : before;
         auto& value = values[(size_t) index];
         value = parameter.unit == devices::Unit::choice || parameter.unit == devices::Unit::toggle
                     ? (value + 1.0f > parameter.maximum ? parameter.minimum : parameter.maximum)
@@ -618,7 +667,8 @@ TEST_CASE ("Every parameter of the multiband but its curves' changes what it pla
         auto difference = 0.0f;
 
         for (size_t i = 0; i < after.left.size(); ++i)
-            difference = std::max ({ difference, std::abs (after.left[i] - before.left[i]), std::abs (after.right[i] - before.right[i]) });
+            difference =
+                std::max ({ difference, std::abs (after.left[i] - reference.left[i]), std::abs (after.right[i] - reference.right[i]) });
 
         CHECK (difference > 1.0e-4f);
     }

@@ -15,15 +15,20 @@
     "keyLowCut": "Sidechain Low Cut",
     "keyHighCut": "Sidechain High Cut"
   },
+  "help": {
+    "lmhDelay": "how far ahead the low, mid and high bands' compressors hear the sound, one time for all three, so that they catch a hit as it starts",
+    "curve": "how round the attack and the slow release are: the gain moves through this many smoothing stages, 1 the sharpest, 8 the roundest",
+    "releaseCurve": "how the release runs over its time: 1 evenly, higher numbers waiting longer and then finishing faster, 8 the most"
+  },
   "slopes": {
     "db12": "12 dB",
     "db24": "24 dB"
   },
   "modes": {
     "on": "On",
-    "compOff": "Comp Off",
-    "muted": "Muted",
-    "off": "Off"
+    "noCompression": "No Compression",
+    "mute": "Mute",
+    "bypass": "Bypass"
   },
   "detections": {
     "peak": "Peak",

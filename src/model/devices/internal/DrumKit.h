@@ -29,6 +29,13 @@ bool hasPadSound (const Song&, DeviceID, int pad, int layer = 0);
 bool isPadEmpty (const Song&, const DeviceValue&, int pad);
 bool isPadEmpty (const Song&, DeviceID, int pad);
 
+// The factory sound a pad's layer plays (devices/drums/FactoryDrums.h: its index), where it plays one and no file; else -1.
+// And the factory kit the drum sampler's pads play most: of the pads whose first layer plays a factory sound, the kit (the
+// factory sounds sixteen at a time: getFactoryKitNames()) most of those sounds come from, the first of those as many; -1
+// where none plays one, or the device is no drum sampler. For its editor, which names the kit over its pads.
+int getPadFactorySound (const Song&, DeviceID, int pad, int layer = 0);
+int getPadKit (const Song&, DeviceID);
+
 // A drum sampler's pads that play a sound (those not empty: isPadEmpty()), in their order, each with its name (its first
 // layer's: getPadName()): one look for the device, for the piano roll's drum rows (model/notes/internal/Notes.h:
 // getSamplerSounds()). None for a device that is no drum sampler.

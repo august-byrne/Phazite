@@ -120,28 +120,43 @@ any other note its clips play (see [the piano roll](../piano-roll.md)).
 
 ## Its editor
 
-`src/ui/devices/DrumSamplerEditor.h`. A dock too narrow for all of it shows the parts in pages, with the pads on each
-(see [Devices](../devices.md) for the frame every editor shares).
+`src/ui/devices/DrumSamplerEditor.h`, on the frame every editor shares (see [Devices](../devices.md)): a **Main** view
+with everything a pad needs to be set on one screen, and a **More** view, side by side where the dock has room for both
+(1192 by 398 pixels does). Main shows whole, with no pages or tabs, at the default dock (552 by 260); a narrower dock
+shows the pads on a page of their own and the pad's panel on another.
 
-- **Pads:** sixteen at a time, in four rows of four, the lowest at the bottom left; at first the default kit's sixteen
-  from note 36. Beside them is a map of all 128, four across with the lowest at the bottom: pads that play a sound are
-  filled and light as they play, the selected pad is outlined and the sixteen shown are framed. A click or a drag on
-  the map, its up and down arrow keys, or the mouse wheel over the pads, show others a row at a time; Page Up and Page
-  Down on the map move by sixteen.
+- **The kit's name** in the header, at its right against More: the factory kit most pads play ("808 Kit"), or "Kit"
+  where the pads play no factory kit. It names the pads on every page and while More shows, and takes no row from them.
+- **Pads**, pinned at the left of Main. Sixteen at a time, in four rows of four, the lowest at the bottom left; at first
+  the default kit's sixteen from note 36. Beside them is a map of all 128, four across with the lowest at the bottom:
+  pads that play a sound are filled and light as they play, the selected pad is outlined and the sixteen shown are
+  framed. A click or a drag on the map, its up and down arrow keys, or the mouse wheel over the pads, show others a row
+  at a time; Page Up and Page Down on the map move by sixteen.
 - Each pad shows its note, what it plays (an empty pad shows, faintly, the drum General MIDI puts on its note), its
   choke group in its corner ("C1"), M while it is muted and S while it is soloed. A pad with more than one layer says
   how many more ("Snare +1"). Pads light as they play.
-- Pressing a pad plays it at once, as a drum machine's pad sounds as it is hit: softly at its bottom edge (25 %), fully at
-  its top; Enter on a pad that has the keys plays it at 80 %, and a right-click as the button goes up. Either selects it; the rest of the editor shows the selected pad's
-  controls. A sound dropped on a pad from the browser or the system's file manager plays there.
-- **Sound:** the selected pad's name with Reverse, Swap and Reset; its sound drawn as it plays (reversed, from its end)
-  with its envelope over it and a line where it is as it plays. Its start, and the ends of its attack, hold and decay,
-  are handles dragged sideways, each drag one undo step. Under the drawing: Start, Attack, Hold, Decay and Sample Mode.
-- **Pad** (Level, Pan, Pad Velocity, Choke, Cut Itself, Mute, Solo) and **Pitch** (Tune, Fine, Sweep, Sweep Time).
-- **Layers:** Layer Mode, and for each layer its number and what it plays, or "Drop a sound", with its level and a
-  Clear button. A sound dropped on a layer replaces what it plays.
-- **Filter** (Type, Cutoff, Resonance, Filter Velocity).
-- **Output**, with **Own Track** under it, lit while the selected pad plays on a track of its own.
+- **A pad's name is shown without the kit's shared word**: "Kick", "Snare 2", "Closed Hat" rather than "808 Kick". The
+  shared word is the words every one of the kit's sixteen factory sounds begins with ("808" for the 808 kit's; the
+  default kit's sounds share none), and only a factory sound of the kit the header names loses it. A name that is only
+  the shared word, a kit with none, a sound file and another kit's sound show their whole name. This is how the name is
+  shown, never what is saved: projects, presets and the piano roll's drum rows keep the whole name.
+- Pressing a pad plays it at once, as a drum machine's pad sounds as it is hit: softly at its bottom edge (25 %), fully
+  at its top; Enter on a pad that has the keys plays it at 80 %, and a right-click as the button goes up. Either selects
+  it; the panel beside the pads and More show the selected pad. A sound dropped on a pad from the browser or the
+  system's file manager plays there.
+- **The pad's panel**: its note and name with Reverse, Swap and Reset; its sound drawn as it plays (reversed, from its
+  end) with its envelope over it and a line where it is as it plays. Its start, and the ends of its attack, hold and
+  decay, are handles dragged sideways, each drag one undo step. Under the drawing two rows: Start, Attack, Hold, Decay
+  and Choke; then Tune, Fine, Level, Pan and Sample Mode (One-Shot or Gate, a list). Where the dock is a third as wide,
+  the pads are a page and the panel another, its sound and its two rows under tabs, the name its sound's alone where
+  the pad's note doesn't fit beside the buttons.
+- **More**: the pad's **Filter**, the block the instruments share, its Type a list, with Cutoff and Resonance faint
+  while it is Off, and Filter Velocity; its **Sweep** (Sweep, Sweep Time); the **Kit Level**, the sampler's output that
+  every pad goes through but one on a track of its own, a knob alone at the right end of the filter's column, untitled
+  as its name says what it is (a title over a single knob would say it twice); its **Layers**: Layer Mode, and for each
+  layer its number and what it plays, or "Drop a sound", with its level and a Clear button (a sound dropped on a layer
+  replaces what it plays); and the **Pad**: Pad Velocity, Cut Itself, Mute and Solo, with **Own Track** under them, lit
+  while the selected pad plays on a track of its own.
 
 Swap tries sounds from the [browser](../browser.md) on the selected pad in place.
 

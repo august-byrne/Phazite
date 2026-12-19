@@ -698,9 +698,12 @@ TEST_CASE ("The synth, the FM synth and the Sampler show their filter, envelope 
     auto* samplerBase = dynamic_cast<phazite::ui::DeviceEditorBase*> (samplerEditor.get());
     REQUIRE (samplerBase != nullptr);
     phazite::test::TestWindow samplerWindow (*samplerBase, 3000, 460);
+
+    // The Sampler's filter in two halves, in the block's order: Main's Filter part holds the type, cutoff and resonance a
+    // sound needs first, and More's Filter Shape the slope and key tracking (with the Sampler's own Velocity after them).
     checkOrder (*samplerBase,
-                { { idOf<Sampler> (Sampler::filterType), idOf<Sampler> (Sampler::filterSlope), idOf<Sampler> (Sampler::cutoff),
-                    idOf<Sampler> (Sampler::resonance), idOf<Sampler> (Sampler::keyTracking) },
+                { { idOf<Sampler> (Sampler::filterType), idOf<Sampler> (Sampler::cutoff), idOf<Sampler> (Sampler::resonance) },
+                  { idOf<Sampler> (Sampler::filterSlope), idOf<Sampler> (Sampler::keyTracking), idOf<Sampler> (Sampler::filterVelocity) },
                   { idOf<Sampler> (Sampler::attack), idOf<Sampler> (Sampler::decay), idOf<Sampler> (Sampler::sustain),
                     idOf<Sampler> (Sampler::release) },
                   { idOf<Sampler> (Sampler::filterAttack), idOf<Sampler> (Sampler::filterDecay), idOf<Sampler> (Sampler::filterSustain),

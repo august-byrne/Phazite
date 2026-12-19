@@ -265,13 +265,30 @@ rest of the knob turns it as before.
 ### Editors
 
 A click on a modulator's chip pops its editor out over the window, beside it, as it opens when the modulator is
-added; a click elsewhere, Escape or a click on the chip closes it. It holds:
+added; a click elsewhere, Escape or a click on the chip closes it. It is built on the device editors' frame (their
+layout and grid of controls, `src/ui/devices/DeviceLayout.h`, `ParameterControls.h`), not on a device's editor: a
+modulator has no header, modes or views, and its call-out keeps one size. It holds:
 
-- the modulator's name and its On switch;
-- its output over the last two seconds;
-- a knob for each of its parameters (rate, wave, depth, polarity, sync and so on);
-- a step sequencer's steps, drawn with the mouse, one undo step per drag;
-- a breakpoint envelope's points, dragged and bent with the mouse.
+- the modulator's name and its On switch (a macro's name under its one knob instead, as a device's knob has its name);
+- its pictures, first, taking the width: its output over the last two seconds; a step sequencer's steps, drawn with the
+  mouse, one undo step per drag; a breakpoint envelope's points (below);
+- its parameters as a device's are, in its kind's order (how it moves, then how fast, then how far), each by what it is:
+  a choice whose buttons fit three cells as buttons (Polarity, a note follower's Follows and Mode), a wider one as a
+  list (Sync, an LFO's Wave, Rate Type), an amount as a knob, a switch as a button; each with its name whole and its
+  value under it. A follower's filter's frequency is named Frequency beside its switch, which names the filter, and
+  shows faint while that filter is off; a note follower's Root and Range show faint while it follows absolutely, and a
+  random source's Smooth while its Shape is 0, where it holds each value unsmoothed. The Rate is a frequency while Rate
+  Type is Hertz, and otherwise how many cycles go in Rate Type's length, in every Sync setting: it reads in hertz then
+  and as a count ("×1.00") otherwise. So it always plays, and stays beside Rate Type rather than swapping with a note
+  value as a device's does.
+
+A breakpoint envelope's points are its picture's alone, with no knobs for them: a point drags (the start up and down,
+the others along too, between their neighbours), the hollow handle in a line's middle drags up or down to bend it, a
+double-click on a line straightens it, Shift drags finely, and a right-click on a point or a handle types each of its
+values (Type a Value...). Under the pointer or dragged, the picture's corner names what it moves with its values. From
+the keyboard (Tab reaches the picture), Left and Right choose a point, ringed; with Shift the arrows move it by 5 % of
+the picture (with Ctrl by 1 %), and with Alt Up and Down bend the line that ends at it; a screen reader reads the chosen
+point's values. Each drag, and each run of presses on one point, is one undo step.
 
 A macro's chip is its knob, which is automated as a device's knob is: its right-click's **Automate** shows its lane
 under the track (a container's macro under the container's track), named "Container: Macro 1" ("Modulators: Macro 1"

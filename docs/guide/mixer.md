@@ -126,7 +126,7 @@ strip says what plays into it ("Track, from Lead, Pad").
 A device with a sidechain input (Phazite's Compressor, Multiband and Vocoder, or a plug-in that has one) can listen to
 another track instead of the sound passing through it. You choose what it listens to inside the device: under
 **Sidechain** in the editor of one of Phazite's devices (in the Compressor's header while it ducks, and in its **More**
-while it compresses), or at the right end of a plug-in window's header.
+while it compresses, and in the Multiband's **More**), or at the right end of a plug-in window's header.
 
 - Its menu lists **None** and the other tracks, returns and buses, each with its colour. One whose sound comes from the
   device's own track would make a loop, so it is greyed out, with why.
@@ -168,16 +168,17 @@ instead.
 presets drag in from the browser. An instrument chosen for a track that has one replaces it.
 
 **SFZ instruments.** The Sampler's **Instrument** mode plays an SFZ file: an instrument of many recordings, mapped to
-keys and velocities. Drag one from the browser onto a track, onto the Sampler's slot, or into its editor, or choose
-one with **Choose an SFZ File...** on the button beside the Sampler's modes, whose menu also has **Reload**, **Show in
-Explorer** and **Remove** ([The browser](browser.md#putting-things-into-the-song)). While it loads, the editor shows how
-many of its files are read; then its regions drawn over a keyboard, each from its lowest key to its highest and from
-its softest velocity to its loudest, with the sounds a key's release or the sustain pedal starts along the top, its size
-(for a large instrument, what it keeps in memory and what it reads from the disk as it plays), and a line of what it
-left out (settings Phazite doesn't read, regions it can't play, recordings not found, and notes the disk was too slow
-for or recordings that couldn't be read as it played), which opens the whole list to read or copy. An instrument that can't be read says why, with the file and line, and offers
-**Reload**. Transpose, Fine, the Voice, Filter and LFO parts play on it as on any sound; Root, Reverse and the Amp
-envelope, which the instrument's regions set themselves, show faint.
+keys and velocities. Drag one from the browser onto a track, onto the Sampler's slot, or into its editor, or choose one
+with **Choose an SFZ File...** in its Main view; then the button over the instrument names it, and its menu has **Choose
+an SFZ File...**, **Reload**, **Show in Explorer** and **Remove** ([The
+browser](browser.md#putting-things-into-the-song)). While it loads, the editor shows how many of its files are read;
+then its regions drawn over a keyboard, each from its lowest key to its highest and from its softest velocity to its
+loudest, with the sounds a key's release or the sustain pedal starts along the top, its size (for a large instrument,
+what it keeps in memory and what it reads from the disk as it plays), and a line of what it left out (settings Phazite
+doesn't read, regions it can't play, recordings not found, and notes the disk was too slow for or recordings that
+couldn't be read as it played), which opens the whole list to read or copy. An instrument that can't be read says why,
+with the file and line, and offers **Reload**. Transpose, Fine, the Voice, Filter and LFO parts play on it as on any
+sound; Root, Reverse and the Amp envelope, which the instrument's regions set themselves, don't show in Instrument mode.
 
 **Mix.** Every effect has a **Mix**, from 0 % (only the sound coming in) to 100 % (only the effect's), for Phazite's
 effects, plug-ins and containers alike.

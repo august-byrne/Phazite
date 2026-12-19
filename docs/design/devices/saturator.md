@@ -161,22 +161,32 @@ the curve left straight, the sound at 50 % is the sound at 100 %, to 60 dB under
 
 ## Its editor
 
-- **Saturation:** the curve the sound is driven into, as it plays (lopsided with Color, in steps with Crush), lit as far
-  as the sound reaches into it, so that turning the Drive up shows the sound pushing into the bend; beside it the wave
-  coming in, pale, and going out, in the device's colour, held still on the wave's start, so that the rounded or folded
-  tops show. A drag up or down on the curve turns the Drive, as one undo step; under the pointer the whole curve lights
-  up.
-- **Shape:** six buttons, each drawn with its curve.
-- **Drive**, as a large knob; then **Color**, **Tone**, **Output** and **Auto Gain**.
-- **Band:** its switch at the right end of the part's title, as a synth's parts have theirs; while it is off the part
-  shows faint. A picture of the spectrum of what comes in, pale, and of what goes out, in the device's colour, with the
-  band lit between the Low Cut and the High Cut as it plays; its two edges drag sideways from where they are drawn, the
-  nearer one lit under the pointer, each drag one undo step that Escape takes back. The High Cut stays an octave above
-  the Low Cut: a drag of the High Cut stops there, and a drag of the Low Cut pushes the High Cut up ahead of it (and
-  lets it back as the Low Cut comes down in the same drag), so that after a drag the knobs show what plays. A drag grabs
-  the edge dragged alone: on a track in Touch the other edge's lane plays on, and a push of the High Cut is a change of
-  its value in the drag's step, which records nothing in Touch. **Low Cut**, **High Cut** and **Listen** under it.
-- **Quality**, a choice, last.
+- **Its header:** the six shapes, each a button drawn with its curve, whose tooltip names the shape and says how it
+  sounds ("Fold: folds the tops back: a synthetic edge"); then More. Where they don't fit beside More, they show as a
+  list there, so that the header keeps one row.
+- **Main**, whole in the default dock, with no pages or tabs:
+  - **Saturation:** the curve the sound is driven into, as it plays (lopsided with Color, in steps with Crush), lit as
+    far as the sound reaches into it, so that turning the Drive up shows the sound pushing into the bend; beside it the
+    wave coming in, pale, and going out, in the device's colour, held still on the wave's start, so that the rounded or
+    folded tops show, marked "In" and "Out" in its corner. Where the picture is taller than it is wide, the wave shows
+    under the curve. A drag up or down on the curve turns the Drive, as one undo step; under the pointer the whole curve
+    lights up and its corner names the Drive, which nothing else on the picture repeats. It takes the width the dock has
+    to spare.
+  - **Drive**, as a large knob, and under it **Color** and **Tone**, untitled: their knobs say what they are.
+  - **Band:** its switch at the right end of the part's title, as a synth's parts have theirs; while it is off the part
+    shows faint. A picture of the spectrum of what comes in, pale, and of what goes out, in the device's colour, with
+    the band lit between the Low Cut and the High Cut as it plays; its two edges drag sideways from where they are
+    drawn, the nearer one lit under the pointer and named in the picture's corner, each drag one undo step that Escape
+    takes back. The High Cut stays an octave above the Low Cut: a drag of the High Cut stops there, and a drag of the
+    Low Cut pushes the High Cut up ahead of it (and lets it back as the Low Cut comes down in the same drag), so that
+    after a drag the knobs show what plays. A drag grabs the edge dragged alone: on a track in Touch the other edge's
+    lane plays on, and a push of the High Cut is a change of its value in the drag's step, which records nothing in
+    Touch.
+    **Low Cut**, **High Cut** and **Listen** under it.
+  - **Output** and **Auto Gain** under the Band's controls, at the column's right end, last as the sound goes, where
+    a corner of their own would stand mostly empty.
+- **More:** **Quality**, as three buttons (2x, 4x, 8x).
+- Where the dock is wide enough (1192 by 398 points, say), Main and More show side by side.
 
 Mix is the knob on the device's row in the Devices view.
 

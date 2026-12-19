@@ -3,8 +3,8 @@
 // devices/motion/, MotionEditor.h): their
 // response over the spectrum of what they play (lit) and of what comes in (faint), drawn where their LFO has swept each side
 // now, and under it a strip of the LFO, one cycle of its sweep with a dot for each side's copy (the right a part of a cycle
-// ahead) and its rate, as Ableton's Phaser-Flanger shows its LFO, so that the sweep moves with the sound and a knob's turn
-// shows at once.
+// ahead), as Ableton's Phaser-Flanger shows its LFO, so that the sweep moves with the sound and a knob's turn shows at once
+// (the Rate's or the Note's knob, beside the picture, says how fast).
 // The device's own picture draws its response and its dot, which a drag from anywhere moves both ways, as far as the pointer
 // goes (GraphDot, which keeps every graph's grammar); a strip between the two may show more of it.
 #pragma once
@@ -77,7 +77,6 @@ private:
     DrawnNumbers drawn;
 
     void paintLfo (juce::Graphics&, const Palette&, juce::Colour tint) const;
-    juce::String getRateText() const;
     void tick() override;
     void shownAgain() override;
 };

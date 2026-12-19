@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX22.
+hand checks DUX1 to DUX37.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -38,6 +38,24 @@ hand checks DUX1 to DUX22.
 - **The Reverb:** Room, Plate, Hall and Impulse as tabs, each showing its map and every value its handles move; Width
   beside Decay and Size; Source and Choose Sound under the map in Impulse alone; the strip over the map says only the
   sound's name, the plate's held-back values or a sound shorter than the Decay.
+- **The Sampler:** its modes and Reverse in the header; its sound drawn across Main with its name, its root key as a
+  note chip that plays it and Find Root Key in its corner, then only the mode's own controls, the Amp, the Filter and
+  the Level; Pitch, the Voice, the shapes, the Filter Envelope and the LFO under More.
+- **The Drum Sampler:** its kit named in the header; the pads beside one pad's panel, its sound with the envelope's
+  handles and every control a hit needs; the Filter, Sweep, Kit Level, Layers and the pad's own settings under More; a
+  pad shows its sound's name without the kit's shared word ("Kick", not "808 Kick").
+- **The Multiband:** its crossovers' picture over a table of its bands, a row each of Solo, Mode, Input, Attack,
+  Release and Output as value strips, a new size of the frame's controls for dense tables, and the Master's row under
+  it; a band's name opens the rest of that band in More; narrower than the table, a band at a time under tabs. Hears
+  Mid turns the low and high bands' compressors off only while the master's compressor hears the mid band.
+- **The Saturator:** its shapes drawn in the header; the curve and the wave in and out first, Drive large, Color and
+  Tone under it, and the Band whole on the first screen with Output and Auto Gain; Quality under More.
+- **Motion:** its modes and the LFO's Shape in the header; each mode's picture beside Rate (its Note while synced),
+  Depth, Delay or Frequency and Sync, the mode's own controls under them, every value its dot moves on that screen.
+- **The modulators' pop-out on the frame:** its pictures first, its choices by their count and each value under its
+  control; a Rate reads as a count of Rate Type's length ("×1.00") unless Rate Type is Hertz; a breakpoint envelope's
+  points edited in its picture alone, by mouse, typed value or keyboard; a random source's Type, which did nothing, is
+  gone.
 - **The EQ's Dynamic switch** is faint and still on a cut or a notch, its menu still there.
 - **One word for each idea** across the editors (Input, Output, Drive, Width, Low Cut and High Cut, Hold, Look-Ahead),
   the Multiband's labels made plain (Band Mix, Slow Release, Release Curve, Hears Mid), the FM's Pitch Envelope, Start

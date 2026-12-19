@@ -120,6 +120,9 @@ bool isRenamedOnPurpose (const OwnedParameter& owned, std::string_view saved, st
         { "phaziteSynth", "mod*Target", "Volume", "Level" },
         // The drum sampler's pads' mode, spelled as the sampler's.
         { "phaziteDrums", "pad*Mode", "One Shot", "One-Shot" },
+        // The multiband's bands' modes, named by what each does to the band.
+        { "phaziteMultiband", "*Mode", "Comp Off", "No Compression" }, { "phaziteMultiband", "*Mode", "Muted", "Mute" },
+        { "phaziteMultiband", "*Mode", "Off", "Bypass" },
     };
     // clang-format on
 

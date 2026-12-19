@@ -25,7 +25,7 @@ that 280 was not a bug. What stays, each entry saying why:
   271, 284 and 285.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
-  for each of five editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
+  for each of four editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
   where a take goes when its track was removed is a choice of design).
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
@@ -271,18 +271,20 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   the copy leaves the earlier sound playing under the later copy until the project is opened again. To fix: take the
   source's size and time as the decode begins and keep the decoded sound only if they are the same when the copy is
   made; otherwise let the engine read the copy.
-- **282. Five devices' editors cut controls at a third of the dock** (2026-12-09, found by the test of every editor's
+- **282. Four devices' editors cut controls at a third of the dock** (2026-12-09, found by the test of every editor's
   pages and tabs as known bug 273 was fixed; older than it). At 184 px, a third of the default dock: the Compressor's
-  Look-Ahead in Compress and two of Duck's values (its header's second row takes their room); the Drum Sampler's whole
-  Pad column (it gets no width beside the pinned Pads column) and Output; every control of the FM's operators (their
-  part is the FM's own); the Multiband's Master controls; and the EQ's Dynamic switch, which gets no width beside the
-  band's knobs (a row of its own there would fix it). Their grids only narrow there: a grid wraps into more rows only
-  where its part makes room for them (`ParameterControls::wrapWhereNarrow()`, `src/ui/devices/ParameterControls.h`), and
-  a picture over controls only where the picture keeps its least height. `tests/DevicesViewTests.cpp` lists these as the
-  most each editor may cut (`cutAtAThird`); a control given no width at all, as the EQ's Dynamic switch is, isn't
-  counted there yet (about 60 controls of these editors at that width). To fix, editor by editor: let the part make room
-  for the wrapped rows (the Drum Sampler's pad part, the FM's operators, the Multiband's Master), or a page more at that
-  width, as the Sampler's columns do (`DeviceLayout::Part::heightsAt`); then take the editor out of the table.
+  Look-Ahead in Compress and two of Duck's values (its header's second row takes their room); every control of the FM's
+  operators (their part is the FM's own); the EQ's Dynamic switch, which gets no width beside the band's knobs (a row of
+  its own there would fix it); and the Multiband's More, whose band grid squeezes its names and puts its second row
+  (Release Curve, Drive, Ceiling) past the foot of the band's tab at 184 by 272. Their grids only narrow there: a grid
+  wraps into more rows only where its part makes room for them (`ParameterControls::wrapWhereNarrow()`,
+  `src/ui/devices/ParameterControls.h`), and the frame doesn't page a part by its height. `tests/DevicesViewTests.cpp`
+  lists the Compressor's and the FM's as the most each may cut (`cutAtAThird`); a control given no width at all, as the
+  EQ's Dynamic switch is, or placed past its part's foot, as the Multiband's are, isn't counted there yet. To fix,
+  editor by editor: let the part make room for the wrapped rows (the FM's operators, the Multiband's band through
+  `DeviceLayout::Part::heightsAt`), a page more at that width, as the Sampler's rows do (`DeviceLayout::setRows()`), or
+  a table of value strips shown a row at a time, as the Multiband's Main is (`ParameterControls::showRowAlone()`); then
+  take the editor out of the table, and count what lies past a part's foot.
 
 ## Notes and clips
 

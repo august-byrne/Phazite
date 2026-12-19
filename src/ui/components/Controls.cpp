@@ -18,7 +18,9 @@
 
 #include <PhaziteText/ui-components.h>
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace phazite::ui
@@ -318,6 +320,7 @@ void ValueSlider::mouseDown (const juce::MouseEvent& e)
     }
 
     fineDrag.start (e.position);
+    dragFrom = e.position;
     fineNow = e.mods.isShiftDown();
     giveBackPointer(); // a press before one went up (a pen's, a finger's)
     pressed = isEnabled();
@@ -352,7 +355,7 @@ void ValueSlider::mouseDrag (const juce::MouseEvent& e)
     juce::Slider::mouseDrag (e.withNewPosition (way));
 
     if (pressed && turnsByDistance())
-        keepWayAtEnds (e.mouseDownPosition, way);
+        keepWayAtEnds (dragFrom, way);
 }
 
 bool ValueSlider::turnsByDistance() const
@@ -760,6 +763,184 @@ void Knob::itemDropped (const SourceDetails& details)
 
     if (const auto modulator = readModulatorDrag (details.description); modulator.has_value() && onModulatorDropped != nullptr)
         onModulatorDropped (*modulator);
+}
+
+//==============================================================================
+int getWidestValueWidth (juce::Slider& slider, const juce::Font& font)
+{
+    auto widest = 0;
+    constexpr int steps = 16;
+
+    for (int i = 0; i <= steps; ++i)
+    {
+        auto text = slider.getTextFromValue (slider.proportionOfLengthToValue ((double) i / steps));
+
+        for (const auto digit : juce::String ("123456789")) // not user text: digits, each written as the widest
+            text = text.replaceCharacter (digit, '0');
+
+        widest = std::max (widest, juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, text))));
+    }
+
+    return widest;
+}
+
+namespace
+{
+    juce::Font getStripFont()
+    {
+        return juce::Font (juce::FontOptions (TextSize::small));
+    }
+} // namespace
+
+ValueStrip::ValueStrip (const juce::String& title, double defaultValue)
+    : Knob (title, defaultValue)
+{
+    // Its value is on it: nothing pops up as it is dragged or hovered.
+    setPopupDisplayEnabled (false, false, nullptr);
+    getValueObject().addListener (this);
+    refreshValue();
+}
+
+ValueStrip::~ValueStrip()
+{
+    getValueObject().removeListener (this);
+}
+
+void ValueStrip::setCaption (const juce::String& newCaption)
+{
+    if (std::exchange (caption, newCaption) != newCaption)
+        refreshValue();
+}
+
+int ValueStrip::getPreferredWidth()
+{
+    const auto font = getStripFont();
+    const auto named =
+        caption.isNotEmpty() ? juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, caption))) + Space::xs : 0;
+    return named + getWidestValueWidth (*this, font) + 2 * (Space::xs + edge);
+}
+
+void ValueStrip::refreshValue()
+{
+    shownText = getTextFromValue (getValue());
+    captionRoom = caption.isEmpty() ? 0.0f
+                                    : std::max (0.0f, (float) (getWidth() - 2 * (Space::xs + edge) - Space::xs)
+                                                          - juce::GlyphArrangement::getStringWidth (getStripFont(), shownText));
+    captionShown =
+        caption.isNotEmpty()
+        && juce::GlyphArrangement::getStringWidth (getStripFont(), caption) * leastTextScale <= (float) juce::roundToInt (captionRoom);
+
+    // Filled from its start, or from its middle where it goes both ways, to its value; its ends rounded where they are the
+    // strip's. Nothing where the value is at its origin (0 dB in a range across it), whose line would strike its text.
+    fill.clear();
+    const auto box = getLocalBounds().toFloat().reduced (0.5f);
+    const auto span = getRange();
+    const auto bipolar = span.getStart() < 0.0 && span.getEnd() > 0.0;
+    const auto at = (float) valueToProportionOfLength (getValue());
+    const auto from = bipolar ? (float) valueToProportionOfLength (0.0) : 0.0f;
+    const auto left = std::min (at, from), right = std::max (at, from);
+
+    if (right - left > 0.0f && ! box.isEmpty())
+    {
+        const auto corner = getShapeCorner (*this, cornerRadius);
+        const auto x = box.getX() + left * box.getWidth(), width = (right - left) * box.getWidth();
+        const auto roundsLeft = left <= 0.0f, roundsRight = right >= 1.0f;
+        fill.addRoundedRectangle (x, box.getY(), width, box.getHeight(), corner, corner, roundsLeft, roundsRight, roundsLeft, roundsRight);
+    }
+
+    repaint();
+}
+
+bool ValueStrip::isOnRing (juce::Point<float> position) const
+{
+    return position.y >= (float) getHeight() - ValueStripTint::lane;
+}
+
+void ValueStrip::paint (juce::Graphics& g)
+{
+    const auto& p = getPalette (*this);
+    const auto box = getLocalBounds().toFloat().reduced (0.5f);
+    const auto corner = getShapeCorner (*this, cornerRadius);
+    const auto shown = isEnabled() ? 1.0f : SwitchTint::partOff;
+
+    g.setColour (p.surface);
+    g.fillRoundedRectangle (box, corner);
+    g.setColour (findColour (juce::Slider::rotarySliderFillColourId, true).withMultipliedAlpha (ValueStripTint::fill * shown));
+    g.fillPath (fill);
+
+    // Its modulation's range along its foot, and while on a dot where the value is now; switched off, faint.
+    const auto& range = getModulation();
+
+    if (range.has_value())
+    {
+        const auto line = box.reduced (ValueStripTint::lineInset, 0.0f);
+        const auto y = box.getBottom() - ValueStripTint::lineInset;
+        const auto xOf = [&line] (float proportion) { return line.getX() + juce::jlimit (0.0f, 1.0f, proportion) * line.getWidth(); };
+        g.setColour (p.modulation.withMultipliedAlpha (range->isOn ? 1.0f : ModulationRing::offAlpha));
+        g.drawLine (xOf (range->low), y, xOf (range->high), y, ModulationRing::width);
+
+        if (range->isOn)
+            g.fillEllipse (juce::Rectangle<float> (ModulationRing::dotSize, ModulationRing::dotSize).withCentre ({ xOf (range->now), y }));
+    }
+
+    // Its border: lit while it has the keyboard's focus or a modulator it could take is held over it, a modulator dragged
+    // anywhere it could take showing faint, brighter under the pointer.
+    const auto held = isDropTarget();
+    const auto border = held                     ? p.modulation
+                        : isModulatorTarget()    ? p.modulation.withMultipliedAlpha (ModulationRing::targetAlpha)
+                        : isDrawnFocused (*this) ? p.focus
+                                                 : (isMouseOverOrDragging() && isEnabled() ? p.textMuted : p.controlBorder);
+    g.setColour (border);
+    g.drawRoundedRectangle (box, corner, held ? ModulationRing::dropWidth : (float) edge);
+
+    // Its value in the middle, or its name at its left and its value at its right, the name squeezed a little where the two
+    // are long, and left out where it would be squeezed further.
+    const auto text = getLocalBounds().reduced (Space::xs + edge, 0);
+    g.setFont (getStripFont());
+
+    if (captionShown)
+    {
+        g.setColour (p.textMuted.withMultipliedAlpha (shown));
+        g.drawFittedText (caption, text.withWidth (juce::roundToInt (captionRoom)), juce::Justification::centredLeft, 1, leastTextScale);
+    }
+
+    g.setColour (p.text.withMultipliedAlpha (shown));
+    g.drawFittedText (shownText, text, captionShown ? juce::Justification::centredRight : juce::Justification::centred, 1, leastTextScale);
+}
+
+void ValueStrip::resized()
+{
+    Knob::resized();
+    refreshValue();
+}
+
+void ValueStrip::lookAndFeelChanged()
+{
+    Knob::lookAndFeelChanged();
+    refreshValue();
+}
+
+void ValueStrip::valueChanged()
+{
+    Knob::valueChanged();
+    refreshValue();
+}
+
+void ValueStrip::valueChanged (juce::Value&)
+{
+    refreshValue();
+}
+
+void ValueStrip::mouseEnter (const juce::MouseEvent& e)
+{
+    Knob::mouseEnter (e);
+    repaint();
+}
+
+void ValueStrip::mouseExit (const juce::MouseEvent& e)
+{
+    Knob::mouseExit (e);
+    repaint();
 }
 
 Fader::Fader (Direction direction, const juce::String& title, double defaultValue)

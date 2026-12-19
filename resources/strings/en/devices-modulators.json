@@ -30,10 +30,6 @@
     "unipolar": "Unipolar",
     "bipolar": "Bipolar"
   },
-  "randomTypeChoices": {
-    "random": "Random",
-    "noise": "Noise"
-  },
   "followsChoices": {
     "pitch": "Pitch",
     "velocity": "Velocity"
@@ -65,7 +61,6 @@
     "depth": "Depth"
   },
   "random": {
-    "type": "Type",
     "shape": "Shape",
     "depth": "Depth",
     "stepDepth": "Step Depth",

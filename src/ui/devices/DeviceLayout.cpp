@@ -51,7 +51,7 @@ namespace
     // A part's title as drawn, and how wide its words are.
     juce::FontOptions getTitleFont()
     {
-        return juce::FontOptions (TextSize::small, juce::Font::bold);
+        return DeviceLayout::getTitleFont();
     }
 
     int getTitleWordsWidth (const juce::String& title)
@@ -194,8 +194,9 @@ struct DeviceLayout::ColumnState
     size_t tabsFrom = 0;                         // the first part under its tabs: those before it show under their titles
     int shown = 0;
     bool tabbed = false, sideTabs = false, spreads = false;
-    bool leads = false;  // first in its row or on its page: no line before it
-    bool pinned = false; // leads every page
+    bool leads = false;         // first in its row or on its page: no line before it
+    bool pinned = false;        // leads every page
+    bool onlyWhereRoom = false; // pinned only where the others fit beside it (setPinnedWhereRoom())
 };
 
 DeviceLayout::DeviceLayout (juce::Component& e, std::vector<Column> c)
@@ -384,6 +385,70 @@ void DeviceLayout::setPinned (int column)
 {
     if (juce::isPositiveAndBelow (column, (int) columns.size()))
         states[(size_t) column]->pinned = true;
+}
+
+void DeviceLayout::setPinnedWhereRoom (int column)
+{
+    if (! juce::isPositiveAndBelow (column, (int) columns.size()))
+        return;
+
+    states[(size_t) column]->pinned = true;
+    states[(size_t) column]->onlyWhereRoom = true;
+}
+
+void DeviceLayout::setRows (std::vector<int> firstColumns)
+{
+    jassert (std::none_of (states.begin(), states.end(), [] (const auto& state) { return state->pinned; })); // not with pinned ones
+    rowStarts = { 0 };
+
+    for (const auto column : firstColumns)
+        if (juce::isPositiveAndBelow (column, (int) columns.size()) && column > 0)
+            rowStarts.push_back ((size_t) column);
+
+    std::sort (rowStarts.begin(), rowStarts.end());
+    rowStarts.erase (std::unique (rowStarts.begin(), rowStarts.end()), rowStarts.end());
+}
+
+juce::FontOptions DeviceLayout::getTitleFont()
+{
+    return juce::FontOptions (TextSize::small, juce::Font::bold);
+}
+
+bool DeviceLayout::startsRow (size_t column) const
+{
+    return std::find (rowStarts.begin(), rowStarts.end(), column) != rowStarts.end();
+}
+
+bool DeviceLayout::fitsSideBySide (int width) const
+{
+    return rowStarts.empty() && (columns.size() < 2 || width >= getNarrowestWidth());
+}
+
+bool DeviceLayout::rowGrows (const std::vector<size_t>& row) const
+{
+    return std::any_of (row.begin(), row.end(), [this] (size_t i)
+                        { return std::any_of (columns[i].begin(), columns[i].end(), [] (const Part& part) { return part.grows; }); });
+}
+
+std::vector<std::pair<int, int>> DeviceLayout::getRowHeights (const std::vector<std::vector<size_t>>& rows, int width) const
+{
+    std::vector<std::pair<int, int>> heights;
+
+    for (const auto& row : rows)
+    {
+        const auto widths = getWidthsOf (row, width);
+        auto wanted = 0, least = 0;
+
+        for (size_t n = 0; n < row.size(); ++n)
+        {
+            wanted = std::max (wanted, getStackHeight (row[n], widths[n]));
+            least = std::max (least, getColumnMinimumHeight (row[n], widths[n]));
+        }
+
+        heights.emplace_back (wanted, std::min (least, wanted));
+    }
+
+    return heights;
 }
 
 juce::Component* DeviceLayout::getContent (int column, int part) const
@@ -612,26 +677,36 @@ int DeviceLayout::getColumnMinimumHeight (size_t column, int width) const
 
 int DeviceLayout::getWidth() const
 {
-    auto width = 0;
+    // In rows, its widest row's.
+    auto width = 0, widest = 0;
 
     for (size_t i = 0; i < columns.size(); ++i)
-        width += (i > 0 ? columnGap : 0) + getWidthOf (i);
+    {
+        width = (i > 0 && ! startsRow (i) ? width + columnGap : 0) + getWidthOf (i);
+        widest = std::max (widest, width);
+    }
 
-    return width;
+    return widest;
 }
 
 int DeviceLayout::getNarrowestWidth() const
 {
-    auto width = 0;
+    auto width = 0, widest = 0;
 
     for (size_t i = 0; i < columns.size(); ++i)
-        width += (i > 0 ? columnGap : 0) + getMinimumWidthOf (i);
+    {
+        width = (i > 0 && ! startsRow (i) ? width + columnGap : 0) + getMinimumWidthOf (i);
+        widest = std::max (widest, width);
+    }
 
-    return width;
+    return widest;
 }
 
 int DeviceLayout::getMinimumHeight() const
 {
+    if (! rowStarts.empty())
+        return getMinimumHeightForWidth (getWidth());
+
     auto height = 0;
 
     for (size_t i = 0; i < columns.size(); ++i)
@@ -644,7 +719,7 @@ int DeviceLayout::getMinimumHeightForWidth (int width) const
 {
     auto height = 0;
 
-    if (columns.size() < 2 || width >= getNarrowestWidth())
+    if (fitsSideBySide (width))
     {
         std::vector<size_t> all (columns.size());
         std::iota (all.begin(), all.end(), size_t (0));
@@ -656,6 +731,13 @@ int DeviceLayout::getMinimumHeightForWidth (int width) const
         return height;
     }
 
+    // In rows, each at its least, where they take less than pages would.
+    auto rowsHeight = 0;
+
+    if (! rowStarts.empty())
+        for (const auto& [wanted, least] : getRowHeights (split (width, false), width))
+            rowsHeight += (rowsHeight > 0 ? partGap : 0) + least;
+
     // In pages, under their bar: each column at the width its page gives it.
     for (const auto& page : split (width, true))
     {
@@ -665,7 +747,8 @@ int DeviceLayout::getMinimumHeightForWidth (int width) const
             height = std::max (height, getColumnMinimumHeight (page[n], widths[n]));
     }
 
-    return pageBarHeight + Space::xs + height;
+    const auto pagesHeight = pageBarHeight + Space::xs + height;
+    return rowStarts.empty() ? pagesHeight : std::min (rowsHeight, pagesHeight);
 }
 
 int DeviceLayout::getMinimumWidth() const
@@ -699,17 +782,31 @@ std::vector<std::vector<size_t>> DeviceLayout::split (int width, bool asPages) c
         }
     }
 
+    // One pinned only where there is room beside it: none of them, where the others' widest doesn't fit beside them.
+    const auto isPinned = [this, &pinned] (size_t i) { return std::find (pinned.begin(), pinned.end(), i) != pinned.end(); };
+    auto othersLeast = 0;
+
+    for (size_t i = 0; i < columns.size() && ! pinned.empty(); ++i)
+        if (! isPinned (i))
+            othersLeast = std::max (othersLeast, getMinimumWidthOf (i));
+
+    if (othersLeast > room && std::any_of (pinned.begin(), pinned.end(), [this] (size_t i) { return states[i]->onlyWhereRoom; }))
+    {
+        pinned.clear();
+        room = width;
+    }
+
     std::vector<std::vector<size_t>> rows;
     auto used = 0;
 
     for (size_t i = 0; i < columns.size(); ++i)
     {
-        if (asPages && states[i]->pinned)
+        if (isPinned (i))
             continue;
 
         const auto least = getMinimumWidthOf (i);
 
-        if (! rows.empty() && used + columnGap + least <= room)
+        if (! rows.empty() && ! startsRow (i) && used + columnGap + least <= room)
         {
             rows.back().push_back (i);
             used += columnGap + least;
@@ -729,7 +826,7 @@ std::vector<std::vector<size_t>> DeviceLayout::split (int width, bool asPages) c
 
 int DeviceLayout::getHeightForWidth (int width) const
 {
-    if (columns.size() < 2 || width >= getNarrowestWidth())
+    if (fitsSideBySide (width))
     {
         std::vector<size_t> all (columns.size());
         std::iota (all.begin(), all.end(), size_t (0));
@@ -812,16 +909,25 @@ std::vector<int> DeviceLayout::getWidthsOf (const std::vector<size_t>& row, int 
     return widths;
 }
 
-void DeviceLayout::placeRow (const std::vector<size_t>& row, juce::Rectangle<int> area)
+void DeviceLayout::placeRow (const std::vector<size_t>& row, juce::Rectangle<int> area, bool underTitles)
 {
     const auto widths = getWidthsOf (row, area.getWidth());
+    const auto titled = [this] (size_t i) { return ! columns[i].empty() && columns[i].front().title.isNotEmpty(); };
+    const auto anyTitled = underTitles && std::any_of (row.begin(), row.end(), titled);
 
     for (size_t n = 0; n < row.size(); ++n)
     {
         if (n > 0)
             area.removeFromLeft (columnGap);
 
-        place (row[n], area.removeFromLeft (widths[n]), n == 0 && ! laidOutAfterAnother);
+        auto columnArea = area.removeFromLeft (widths[n]);
+
+        // In a row of setRows() where a part is titled, an untitled one's controls level with the titled one's.
+        if (anyTitled && ! titled (row[n]) && ! rowGrows ({ row[n] }))
+            columnArea.removeFromTop (
+                std::min (titleHeight, std::max (0, columnArea.getHeight() - getColumnMinimumHeight (row[n], columnArea.getWidth()))));
+
+        place (row[n], columnArea, n == 0 && ! laidOutAfterAnother);
     }
 }
 
@@ -850,11 +956,100 @@ void DeviceLayout::layOut (juce::Rectangle<int> area, bool afterAnother)
     std::iota (all.begin(), all.end(), size_t (0));
 
     // Side by side, the graphs narrowed as far as the width needs, where they fit.
-    if (columns.size() < 2 || area.getWidth() >= getNarrowestWidth())
+    if (fitsSideBySide (area.getWidth()))
     {
         setPages ({});
         placeRow (all, area);
         return;
+    }
+
+    // In rows (setRows()), where they fit at their least: each as tall as it wants, the rows that grow taking what is left
+    // over, or giving way first, down to their least.
+    if (! rowStarts.empty())
+    {
+        const auto rows = split (area.getWidth(), false);
+        const auto heights = getRowHeights (rows, area.getWidth());
+        auto wanted = 0, least = 0, growing = 0;
+
+        for (size_t r = 0; r < rows.size(); ++r)
+        {
+            wanted += (r > 0 ? partGap : 0) + heights[r].first;
+            least += (r > 0 ? partGap : 0) + heights[r].second;
+            growing += rowGrows (rows[r]) ? 1 : 0;
+        }
+
+        if (least <= area.getHeight())
+        {
+            setPages ({});
+            std::vector<int> rowHeights;
+
+            for (const auto& row : heights)
+                rowHeights.push_back (row.first);
+
+            // Shares an amount out among the rows the test picks, by each one's weight, the rounding's rest to the last with
+            // any, so that the rows add up to the room exactly.
+            const auto share = [&rows, &rowHeights] (int amount, auto&& weightOf)
+            {
+                juce::int64 total = 0;
+                auto last = rows.size();
+
+                for (size_t r = 0; r < rows.size(); ++r)
+                    if (const auto weight = weightOf (r); weight > 0)
+                    {
+                        total += weight;
+                        last = r;
+                    }
+
+                if (total == 0 || amount == 0)
+                    return 0;
+
+                auto given = 0;
+
+                for (size_t r = 0; r < rows.size(); ++r)
+                    if (const auto weight = weightOf (r); weight > 0)
+                    {
+                        const auto part = r == last ? amount - given : (int) ((juce::int64) amount * weight / total);
+                        rowHeights[r] += part;
+                        given += part;
+                    }
+
+                return given;
+            };
+
+            const auto room = area.getHeight();
+
+            if (room < wanted)
+            {
+                // Short of room: the rows that grow give way first, down to their least, then the others.
+                const auto slackOf = [&heights, &rows, this] (bool growingRows)
+                {
+                    return [&heights, &rows, this, growingRows] (size_t r) -> juce::int64
+                    { return rowGrows (rows[r]) == growingRows ? heights[r].first - heights[r].second : 0; };
+                };
+                auto shortfall = wanted - room;
+                juce::int64 growingSlack = 0;
+
+                for (size_t r = 0; r < rows.size(); ++r)
+                    growingSlack += slackOf (true) (r);
+
+                const auto fromGrowing = (int) std::min ((juce::int64) shortfall, growingSlack);
+                shortfall += share (-fromGrowing, slackOf (true));
+                share (-shortfall, slackOf (false));
+            }
+            else if (room > wanted && growing > 0)
+            {
+                share (room - wanted, [&rows, this] (size_t r) -> juce::int64 { return rowGrows (rows[r]) ? 1 : 0; });
+            }
+
+            for (size_t r = 0; r < rows.size(); ++r)
+            {
+                const auto height = rowHeights[r];
+                placeRow (rows[r], area.removeFromTop (height), true);
+                area.removeFromTop (partGap);
+            }
+
+            return;
+        }
     }
 
     // Wrapped into rows, every part showing at the height it wants, where the height there is takes them.
@@ -1103,8 +1298,10 @@ juce::String DeviceLayout::getPageName (int page) const
 
     juce::StringArray names;
 
+    // Named by its own columns, not the pinned ones that lead it; a pinned column on a page of its own (setPinnedWhereRoom())
+    // by its own name.
     for (const auto column : pages[(size_t) page])
-        if (! states[column]->pinned)
+        if (! states[column]->pinned || pages[(size_t) page].size() == 1)
             names.add (states[column]->name.isNotEmpty() ? states[column]->name
                        : columns[column].empty()         ? juce::String()
                                                          : getPartName (columns[column].front()));

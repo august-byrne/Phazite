@@ -497,7 +497,6 @@ std::vector<Shown> getStatesOf (const juce::String& typeName)
                     return "view " + editor.getViewName (view);
                 });
     else if (typeName == "Multiband")
-    {
         for (int band = 0; band < 4; ++band)
             states.push_back (
                 [band] (phazite::ui::DeviceEditorBase& editor)
@@ -506,18 +505,6 @@ std::vector<Shown> getStatesOf (const juce::String& typeName)
                     multiband.selectBand (band);
                     return "band " + multiband.getBandButton (band).getButtonText();
                 });
-
-        states.push_back (
-            [] (phazite::ui::DeviceEditorBase& editor)
-            {
-                auto& multiband = dynamic_cast<phazite::ui::MultibandEditor&> (editor);
-
-                if (multiband.getSidechainTab().isShowing())
-                    multiband.getSidechainTab().triggerClick();
-
-                return juce::String ("the Sidechain tab clicked where it shows");
-            });
-    }
 
     if (states.empty())
         states.push_back ([] (phazite::ui::DeviceEditorBase&) { return juce::String(); });
@@ -819,9 +806,22 @@ TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through
             REQUIRE (modulator.isValid());
             dispatchPendingMessages();
             phazite::ui::ModulatorEditor editor (stage.context(), modulator);
-            TestWindow window (editor, editor.getWidth(), editor.getHeight());
+
+            // On the call-out's ground, as the window shows it (its glass set aside: nothing is behind it here).
+            struct OnCallOut : juce::Component
+            {
+                explicit OnCallOut (juce::Component& shown)
+                {
+                    addAndMakeVisible (shown);
+                    setSize (shown.getWidth(), shown.getHeight());
+                }
+
+                void paint (juce::Graphics& g) override { g.fillAll (phazite::ui::getPalette (*this).surfaceRaised); }
+            } onCallOut (editor);
+
+            TestWindow window (onCallOut, onCallOut.getWidth(), onCallOut.getHeight());
             REQUIRE (playback.waitForBlocks (100));
-            pictures.write (editor, phazite::getModulator (stage.context(), modulator)->name);
+            pictures.write (onCallOut, phazite::getModulator (stage.context(), modulator)->name);
         }
 
         stage.run ("transport.playStop");

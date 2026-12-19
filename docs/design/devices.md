@@ -136,8 +136,8 @@ holds more than fits.
 - A container is one line, as an effect is.
 - **Modulators,** under a line with their name: the modulators and macros as chips, each a grip to drag onto a knob,
   a name, and a meter of the modulator's output or a macro's knob. A click on a chip pops its editor out over the
-  window, beside it, so that the knobs it moves stay in view
-  ([automation-and-modulation.md](automation-and-modulation.md)).
+  window, beside it, so that the knobs it moves stay in view; it is built on the editors' frame, its pictures first
+  and its parameters in cells as a device's are ([automation-and-modulation.md](automation-and-modulation.md)).
 
 Which device shows is remembered for each channel while Phazite runs. Until one is chosen there, a track shows its
 instrument, and a channel without one its first effect that isn't a plug-in. An effect just added shows, and so does
@@ -186,13 +186,20 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   in Duck's), the More button at its right. Where those items don't fit beside the modes, each at its least width, the
   header takes a row more under the first (and a third if need be), and a choice whose buttons don't fit a row by
   themselves shows as a list of its options' names (the Filter's types, the Compressor's characters at a third of the
-  dock). An editor with none of these has no header, and one with the More button alone has none while its Main and More
-  show side by side. The arrow keys move along its tabs, as along the pages' bar;
+  dock). The first item beside the More button's room, with nothing before it, shows as a list there where its buttons
+  don't fit there and the list does (the Saturator's shapes below the dock's width), and takes a row of its own only
+  where the list doesn't fit either. An editor with none of these has no header, and one with the More button alone has
+  none while its Main and More show side by side. The arrow keys move along its tabs, as along the pages' bar;
 - what the device puts out (its output's level, its latency) may be its corner: a column at the right, under the
   header, beside every view and mode, on every page, untitled, a line between, its width set aside first (the EQ keeps
   its Output and Phase at the right of its graph instead, as tall as it, so that the band's row has the whole width);
 - a part with a picture takes the width its view has to spare, shared among such columns; with none, the parts keep
   their own widths, at the left, and so do views side by side;
+- a view may lay its columns out in rows instead (the Sampler's Main: its sound drawn over a row of its mode's groups
+  and a row of its amp's and filter's), each row's columns side by side and the rows one under another, an untitled
+  group level with a titled one beside it; where the height doesn't take its rows, it shows them in pages;
+- a column may lead every page (a multiband's band), or do so only where the others fit beside it at their least
+  widths and else take a page of its own (the Drum Sampler's pads at a third of the dock);
 - it is as wide at any height: a column whose parts do not fit the height shows one at a time, under tabs of their
   titles; a part that can be switched off keeps its switch there, at its tab's left, where a click switches it (one
   undo step, with its right-click menu as in its title) and a click beside it shows the part; a part that is off has
@@ -227,7 +234,29 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   unit left off each ("24" for "24 dB/oct"; their titles keep it); a choice of more options, each a number, is a knob
   that steps through them; any other choice is a list as wide as its longest option; a switch is a button with its
   name on it, lit while it is on (`ParameterSwitch`), with no name's line. An editor may ask for another way
-  (`ParameterEntry::showAs()`).
+  (`ParameterEntry::showAs()`), such as a choice's buttons each as wide as its words (`Shown::buttonsByText`, the
+  Multiband's four modes), where buttons of one width would take twice the room. The grid reads a device's
+  parameters through its handle, or a modulator's (its editor's) through their descriptions and handles
+  (`ParameterSource`).
+- **Value strips for a dense table** (`ParameterControls::Size::strip` and `namedStrip`, the control
+  `ui::ValueStrip` in `src/ui/components/Controls.h`). Where rows of like things compare at a glance (the Multiband's
+  bands), a number is a strip 24 px tall (`valueStripHeight`) with its value written on it and filled from its start
+  (or its middle, where it goes both ways) to its value, its modulation's range along its foot. It is a knob in all but
+  its look: it drags up or right for more, takes a number typed and the arrow keys, has the knob's menu, tooltip,
+  automation and modulation, and each gesture is one undo step. In a table (`strip`) each column is named once above
+  its first row and each row's head (its band's name) is at its left (`ParameterControls::setRowHeads()`); a choice
+  there is a list and a switch its button, a row tall. A strip that stands alone or in a row of unlike things
+  (`namedStrip`: the Multiband's Master row and its header's crossovers) has its name on it, at its left, the value at
+  its right. A cell is as wide as its strip's widest value and its name need, so that nothing is squeezed, and a table
+  wider than that keeps its columns at those widths, at its left. A strip shows modulation along its foot, where its
+  range and where it plays now are drawn, and has no ring for a modulator of the device's own, which no device with
+  strips has. A table narrower than its least shows a row at a time (`ParameterControls::showRowAlone()`): its controls
+  each named (a strip's name on it, a list's at its left) and wrapping into as many lines as they need, as tall as its
+  part's height takes (`getRowAloneHeightForWidth()`), the editor picking the row (the Multiband's tabs over it); where
+  the height doesn't take those lines, more controls to a line, a list's name left out first, and a strip's name, which
+  is never cut short, left out where it would be squeezed below 80 % (`ValueStrip::leastTextScale`). An
+  entry may leave its control unnamed (`ParameterEntry::withoutName()`) where its words say what it is (the Multiband's
+  Mode buttons).
 - **A control that does nothing as the device is set shows faint and still** (`ParameterEntry::doingSomethingWhile()`:
   a test of the device's values): its name and value faint too, it takes no drag, click, wheel or key (nor a click on
   its value, which would type one), its right-click menu (Automate, Modulate) still opens and its tooltip still shows; it
@@ -397,8 +426,8 @@ The Multiband's other names say what they do: Band Mix (LMH Mix), Slow Release (
 the gain), Release Curve (Rel Curve, as the Compressor's) and Hears Mid (Mid Drives: the master's compressor hears the
 mid band). The FM's Pitch part is Pitch Envelope, an operator's Phase its Start Phase and its Key its Key Scale; the
 Drum Sampler's Modes are Sample Mode and Layer Mode; the Vocoder's band width is Band Width and its Bright Brightness.
-A shortened word is written in full where its cell has room at the dock's size; the Multiband's Low Freq and High
-Freq, the filters' Key (the Synth's, the Sampler's and the FM's) and the Limiter's meters (In, GR, Out) wait for the
+A shortened word is written in full where its cell has room at the dock's size (the Multiband's crossovers are Low/Mid
+and Mid/High, after the bands they part); the filters' Key (the Synth's, the Sampler's and the FM's) and the Limiter's meters (In, GR, Out) wait for the
 cells that fit their names, as do the envelopes' A, D and R Curves.
 
 ## Mix

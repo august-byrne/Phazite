@@ -1906,12 +1906,17 @@ TEST_CASE ("Performance gate: the loader's rule for the devices allocates nothin
     collect (state);
     REQUIRE (elements.size() >= 83);
     auto changed = false;
-    const auto allocations = phazite::test::countAllocations (
-        [&elements, &changed]
-        {
-            for (const auto& element : elements)
-                changed = phazite::keepDeviceAsHeld (element) || changed;
-        });
+    const auto keepAll = [&elements, &changed]
+    {
+        for (const auto& element : elements)
+            changed = phazite::keepDeviceAsHeld (element) || changed;
+    };
+
+    // Run once first, so that what a process makes once on its first load is no part of the count: CI's GCC ASan build
+    // (2026-12-19) counted one allocation over the 83 elements where the other builds count none, which a cost of each
+    // element would make at least 40 (one for each synth or equalizer). A second run that allocated would still fail.
+    const auto first = phazite::test::countAllocations (keepAll);
+    const auto allocations = phazite::test::countAllocations (keepAll);
 
     if (! allocations.has_value())
         return; // nothing counted on this build, and nothing run
@@ -1930,7 +1935,8 @@ TEST_CASE ("Performance gate: the loader's rule for the devices allocates nothin
         });
 
     MESSAGE ("The loader's rule over " << elements.size() << " devices, containers and chains: " << *allocations
-                                       << " allocations; read whole and written again, as before: " << before.value_or (-1));
+                                       << " allocations (the first run " << first.value_or (-1)
+                                       << "); read whole and written again, as before: " << before.value_or (-1));
 
     // Measured 2026-11-22: none.
     CHECK (*allocations == 0);

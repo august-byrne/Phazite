@@ -55,8 +55,8 @@ in the sound (the markers) are parts of its length, from 0 to 100 %.
 
 ### Amp
 
-The amp envelope shapes Classic's notes. In One-Shot and Slice the fades shape a note instead, and the envelope shows
-faint.
+The amp envelope shapes Classic's notes. In One-Shot and Slice the fades shape a note instead, and the envelope doesn't
+show.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -274,13 +274,31 @@ sound file's samples that aren't numbers (a float file can hold them) are read a
 
 ## Its editor
 
-`src/ui/devices/SamplerEditor.h`. A dock narrower than its parts shows them in pages (see [Devices](../devices.md) for
-the frame every editor shares).
+`src/ui/devices/SamplerEditor.h`, on the frame every editor shares (see [Devices](../devices.md)): a header, a **Main**
+view and a **More** view, side by side where the dock has room for both (1192 by 398 pixels does), pages where it is
+narrower. Main shows whole, with no pages or tabs, at the default dock (552 by 260) in every mode.
 
-- **Sample**, first: the three modes as buttons; a button with the sound's name, which opens a menu of the factory
-  sounds (the drums grouped by kit, the one playing ticked), Load Sound File... and Find Root Key; Reverse; and the
-  sound drawn, with its length in its corner (and its root key, outside Slice mode). A sound dropped on the drawing
-  from the browser or the system's file manager is put on the sampler.
+- **The header**: the four modes (Classic, One-Shot, Slice, Instrument), each with a tooltip of what it does;
+  **Reverse**, a switch, in the three modes that play the sound (an instrument's recordings play as they are); and More,
+  at the right.
+- **Main**, in rows. First the sound drawn across the editor, with its length at its bottom right. At its bottom left: a
+  button with the sound's name, which opens a menu of the factory sounds (the drums grouped by kit, the one playing
+  ticked) and Load Sound File... (a right-click anywhere on the drawing opens the same menu, and plays and moves
+  nothing); outside Slice mode the root key as a note chip ("C3"), which plays the sound as it is while pressed, and
+  moves once it is dragged up or down (a press that moves a pixel or two plays and moves nothing), or is wheeled or
+  stepped with the arrow keys a semitone at a time, each one undo step (a double-click puts back its default, a
+  right-click shows its menu); and **Find Root Key**, which sets the root to the key the sound's pitch is nearest, as
+  one undo step ("Find Root Key"). Where the corner is too narrow for all three in a row, the name narrows first, then
+  the chip and Find Root Key go in a row under it (each in a row of its own at the narrowest); where the drawing is too
+  low for those rows as well, the name doesn't show (the right-click opens its menu) and the chip and Find Root Key keep
+  their row; the drawing is never made lower than they need. A sound dropped on the drawing from the browser or the
+  system's file manager is put on the sampler.
+- Under the drawing, one row of the mode's own controls, in groups, the **Level** last at its right: Classic's Start,
+  Random and End, then Loop, a button, with Loop Start, Loop End and Crossfade beside it, faint while the loop is off;
+  One-Shot's Start, Random and End, then Playback, Fade In and Fade Out; Slice's Slice By with the knob of the way it
+  slices, then Playback, Fade In and Fade Out. Then a row of what shapes a note: Classic's **Amp** (Attack, Decay,
+  Sustain and Release); Slice's Choke and Through; and the **Filter**, its switch on its title and the part faint while
+  it is off, with its Type, Cutoff and Resonance. A mode shows only the controls it uses; the others don't show at all.
 - On the drawing: what plays lies between the Start and End markers; Classic's loop is a band between its own two
   markers; One-Shot's fades are ramps; Slice's slices are lines, those put in by hand in the accent colour. Each voice's
   place in the sound shows as it plays.
@@ -294,17 +312,17 @@ the frame every editor shares).
   clip on the track at the play start (after the track's last clip where one is in the way), as one undo step, so that
   the clip plays the sound in time with the song at any tempo.
 - A press on the sound plays it at its root, or in Slice mode the slice under the pointer, while the button is held.
-- Under the drawing, one row of the controls of the mode it plays in: Classic's (Start, Random, End, Loop, Loop Start,
-  Loop End, Crossfade), One-Shot's (Start, Random, End, Playback, Fade In, Fade Out) or Slice's (Slice By, the knob of
-  the way it slices, Playback, Fade In, Fade Out, Choke, Through).
-- Then **Pitch** over **Voice**; the **Amp** envelope, drawn, with its points to drag; the **Filter** with its response
-  drawn; its **Filter Envelope**; and the **LFO** with its wave drawn. The Filter, the envelopes and the LFO are the
-  blocks the Synth and the FM synth share, their controls in one order: the Filter's Type (a list), Slope (faint for a
-  type it doesn't shape), Cutoff, Resonance and Key; an envelope's Attack, Decay, Sustain and Release, then its curves
-  named in full (Attack Curve, Decay Curve, Release Curve); the LFO's Shape, Rate and Depth, then its Target.
+- **More**: **Pitch** (Transpose, Fine); **Voice**, the block the Synth and the FM synth share (Mode and Glide, Bend,
+  then Velocity; in Slice mode Bend and Velocity alone, as a slice plays at its own pitch, as a voice of its own, so the
+  voices' Mode and Glide do nothing there); Classic's **Amp Shape** (Attack Curve, Decay Curve, Release Curve and Key
+  Time); **Filter Shape** (Slope, faint for a type it doesn't shape, Key and Velocity, faint while the filter is off);
+  the **Filter Envelope**, drawn, with its switch on its title and its Amount with its stages; and the **LFO** with its
+  wave drawn. The envelopes and the LFO are the shared blocks, their controls in one order: an envelope's Attack, Decay,
+  Sustain and Release, then its curves named in full; the LFO's Shape, Rate and Depth, then its Target.
 - **In Instrument mode** (`src/ui/devices/SamplerInstrumentView.h`), the instrument takes the drawing's and the mode
-  row's place, and the button beside the modes names it (Instrument Choice). Its menu: **Choose an SFZ File...** (a file
-  chooser of `.sfz` files), **Reload**, **Show in Explorer** (Finder, the file manager) and **Remove** (one undo step).
+  row's place, with the Filter and the Level in the row under it, and once one is chosen, a button over it that names it
+  (Instrument Choice) and opens its menu: **Choose an SFZ File...** (a file chooser of `.sfz` files), **Reload**, **Show
+  in Explorer** (Finder, the file manager) and **Remove** (one undo step).
   An SFZ file dropped anywhere on the Sampler's part, from the browser or the system's file manager, counts as Choose,
   in any mode: it switches to Instrument mode; any other file dropped is the sound, as before. A sound dropped in
   Instrument mode switches it back to the mode it was in before Instrument (Classic where the editor didn't see one: it
@@ -332,8 +350,9 @@ the frame every editor shares).
     be read as it played join that line once there are any ("2 notes cut short, 1 recording unreadable"), each a group
     of the card with what to do about it. The card's text can be selected and copied (Copy); Escape or Close closes it.
     No setting's name shows outside the card.
-  - Faint in Instrument mode, as "What applies in Instrument mode" below says: Root, Reverse, the Amp envelope and its
-    Key Time. The voices' mode and Glide stay lit (they play in Instrument mode).
+  - Not shown in Instrument mode, as "What applies in Instrument mode" says: Root, Reverse, the Amp envelope and its
+    shape with Key Time, the markers, the loop, the fades and the slices. The voices' Mode and Glide show (they play in
+    Instrument mode).
   - What it shows is asked of the model only when a load moved on somewhere or the Sampler names another file, and the
     two counts that move as it plays (the notes cut short, the recordings unreadable) alone at each tick of the
     displays, shown only once one changed, so at rest nothing is worked out or repainted.

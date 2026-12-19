@@ -675,19 +675,42 @@ ParameterEntry::Test SynthEditorBase::isClassicType (devices::DeviceParameter ty
 
 std::vector<ParameterEntry> SynthEditorBase::getFilterControls (const FilterParameters& filter)
 {
-    // Nine types are too many for buttons: a list, whatever its width.
-    return withMore ({ ParameterEntry (filter.type, words::synthParts::texts::type).showAs (ParameterEntry::Shown::list),
-                       ParameterEntry (filter.slope, words::synthParts::texts::slope).doingSomethingWhile (isClassicType (filter.type)),
-                       { filter.cutoff, words::synthParts::texts::cutoff },
-                       { filter.resonance, words::synthParts::texts::resonance },
-                       { filter.keyTracking, words::synthParts::texts::key } },
-                     filter.more);
+    // Nine types are too many for buttons: a list, whatever its width. Where its type can be off, what follows it faint while
+    // it is (the slope also for a type it doesn't shape).
+    const auto filters = filter.filtersWhile;
+    const auto whileFiltering = [&filters] (ParameterEntry entry)
+    { return filters != nullptr ? std::move (entry.doingSomethingWhile (filters)) : std::move (entry); };
+
+    std::vector<ParameterEntry> shown { ParameterEntry (filter.type, words::synthParts::texts::type).showAs (ParameterEntry::Shown::list) };
+
+    if (filter.slope.has_value())
+    {
+        auto classic = isClassicType (filter.type);
+        ParameterEntry slope (*filter.slope, words::synthParts::texts::slope);
+        shown.push_back (filters != nullptr ? slope.doingSomethingWhile ([classic, filters] (const std::vector<float>& values)
+                                                                         { return classic (values) && filters (values); })
+                                            : slope.doingSomethingWhile (classic));
+    }
+
+    shown.push_back (whileFiltering ({ filter.cutoff, words::synthParts::texts::cutoff }));
+    shown.push_back (whileFiltering ({ filter.resonance, words::synthParts::texts::resonance }));
+
+    if (filter.keyTracking.has_value())
+        shown.push_back (whileFiltering ({ *filter.keyTracking, words::synthParts::texts::key }));
+
+    for (const auto& entry : filter.more)
+        shown.push_back (entry.doesSomething == nullptr ? whileFiltering (entry) : entry);
+
+    return shown;
 }
 
 DeviceLayout::Part SynthEditorBase::makeFilterPart (const FilterParameters& filter, FilterView& view, int columns)
 {
     auto part = makePicturePart (words::synthParts::texts::filter, view, 70, 40, getFilterControls (filter), columns);
-    part.titleSwitch = &makePartSwitch (filter.on, *part.content);
+
+    if (filter.on.has_value())
+        part.titleSwitch = &makePartSwitch (*filter.on, *part.content);
+
     return part;
 }
 

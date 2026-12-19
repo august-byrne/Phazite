@@ -139,10 +139,38 @@ TEST_CASE ("A device handle reaches one of Phazite's devices, and nothing else")
     CHECK (notOurs.getInfo() == nullptr);
     CHECK (notOurs.getProcessor<Equalizer>() == nullptr);
 
+    // Its song's history's moves by hand: a step, an Undo and a Redo each one; a step joining one open and a change outside
+    // the history none.
+    const phazite::ParameterRef gain { eq, "band3Gain" };
+    const auto moves = device.countSongMoves();
+    {
+        const phazite::UndoStep step (*song, "Change Gain");
+        phazite::setValueSetByHand (*song, gain, 3.0f);
+    }
+    CHECK (device.countSongMoves() == moves + 1);
+    phazite::undo (*song);
+    CHECK (device.countSongMoves() == moves + 2);
+    phazite::redo (*song);
+    CHECK (device.countSongMoves() == moves + 3);
+    CHECK (phazite::getValueSetByHand (*song, gain) == 3.0f);
+    {
+        const phazite::UndoStep step (*song, "Change Gain Twice");
+        const phazite::UndoStep joining (*song, "Change Gain");
+        phazite::setValueSetByHand (*song, gain, 4.0f);
+    }
+    CHECK (device.countSongMoves() == moves + 4);
+    {
+        const phazite::Song::OutsideHistory outside (*song);
+        phazite::setValueSetByHand (*song, gain, 5.0f);
+    }
+    CHECK (phazite::getValueSetByHand (*song, gain) == 5.0f);
+    CHECK (device.countSongMoves() == moves + 4);
+
     // When the project closes, the handle has nothing.
     phazite::setSong (context, nullptr);
     song = nullptr;
     CHECK_FALSE (device.isValid());
+    CHECK (device.countSongMoves() == 0);
     CHECK (device.getProcessor<Equalizer>() == nullptr);
     CHECK_FALSE (device.getParameter ("band3Gain").isValid());
 }

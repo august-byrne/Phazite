@@ -14,8 +14,10 @@
 
 #include <PhaziteText/ui-devices.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 namespace phazite::ui
@@ -32,22 +34,24 @@ namespace
                                                    bandWords::masterInSentence };
     constexpr int historySize = 1024; // the monitor's columns, at most
 
-    // Its layout puts all of it on one page in the default dock's 552 by 268 pixels (the owner, 2026-11-10): the bands' part
-    // and the band's side by side, their knobs in cells a little narrower than other editors', their rows of buttons a little
-    // lower.
-    constexpr int rowHeight = controlHeight - 6;                                  // 22: the band's tabs, its tools, mode and switches
-    constexpr int cellLeast = compactKnobSize + 14;                               // 50: a compact knob, its name and value squeezed
-    constexpr int gridLeast = 4 * cellLeast;                                      // 200: four cells across, the bands' and the band's
-    constexpr int gridMost = 4 * (compactKnobSize + Space::xl - Space::xs);       // 224: four cells wide enough for the band's names
-    constexpr int curveLeast = 116, curveMost = 240, curveWide = 160;             // the band's curve, square
-    constexpr int monitorLeast = 220, monitorWidth = 300;                         // Monitor, where it shows beside the band's knobs
-    constexpr int sidechainWidth = 3 * (compactKnobSize + Space::xl - Space::xs); // 168: the Sidechain part, where it shows beside them
-    constexpr int bandsWidth = 300;                                               // the bands' part, where there is room
-    constexpr int bandsGraphLeast = 94, bandsGraphHeight = 152;                   // its graph
-    constexpr int slopeWidth = 44, slopeHeight = 20;                              // a crossover's slope, in the graph's top corner
-    constexpr int columnGap = Space::m;                           // between the band's knobs, Monitor and the Sidechain part
-    constexpr int leftRowsHeight = 4 * rowHeight + 3 * Space::xs; // the band's tools, mode (two rows) and switches
+    constexpr int rowHeight = controlHeight - 6;     // 22: Monitor's tools
+    constexpr int slopeWidth = 44, slopeHeight = 20; // a crossover's slope, in the picture's top corner
     constexpr int listenWidth = 64;
+
+    // The pictures' sizes: the bands' (as wide as the table under it, taking what width there is to spare), the band's curve
+    // over its tools and Monitor (beside the band's controls, in a column as narrow as a side by side Main and More leave it),
+    // and the least each goes.
+    // The bands' picture: as tall as it asks, and its least; where it is narrower than the table (a third of the dock), less,
+    // as a narrow picture keeps its shape lower, so that the band's strips under it have the lines for their names.
+    constexpr int bandsHeight = 160, lowestBands = 80, lowestNarrowBands = 64;
+    constexpr int curveColumnWidth = 200, narrowestCurveColumn = 140;
+    // More's band, in two rows: as low as the default dock, as narrow as fits beside its curve there and beside Main at 1192.
+    constexpr int bandColumns = 5;
+    constexpr int curveHeight = 228, lowestCurve = 150;
+    constexpr int monitorHeight = 140, lowestMonitor = 90;
+
+    // How far a band's reduction falls back at each refresh, as the compressor's meter does: 15 dB a second.
+    constexpr float reductionFall = 0.5f;
 
     juce::Colour getBandColour (int band)
     {
@@ -61,38 +65,40 @@ namespace
 
     int getLabelHeight()
     {
-        return juce::roundToInt (TextSize::small) + Space::xs; // a control's name, as ParameterControls shows it
+        return juce::roundToInt (TextSize::small) + Space::xs; // a line of small text
     }
 
-    // A control with its name under it, as a knob has: Peak or RMS.
-    class NamedControl : public juce::Component
+    // Whether the master's compressor can hear the mid band (Hears Mid): only while the master is On and doesn't hear the
+    // key, as Multiband plays it.
+    bool canMasterHearMid (const std::vector<float>& values)
     {
-    public:
-        NamedControl (juce::Component& c, const juce::String& name)
-            : content (c)
-        {
-            label.setText (name, juce::dontSendNotification);
-            label.setFont (juce::FontOptions (TextSize::small));
-            label.setJustificationType (juce::Justification::centred);
-            label.setMinimumHorizontalScale (0.8f);
-            label.setBorderSize ({ 1, Space::xs / 2, 1, Space::xs / 2 }); // as ParameterControls' names: half the gap at each side
-            label.setInterceptsMouseClicks (false, false);
-            addAndMakeVisible (content);
-            addAndMakeVisible (label);
-        }
+        const auto master = [] (Multiband::BandField field) { return Multiband::getBandParameter (Multiband::master, field); };
+        return devices::choice<Multiband::Mode> (values, master (Multiband::mode)) == Multiband::Mode::on
+               && ! devices::isOn (values, master (Multiband::key));
+    }
 
-        void resized() override
-        {
-            auto area = getLocalBounds();
-            label.setBounds (area.removeFromBottom (getLabelHeight()));
-            area.removeFromBottom (Space::xs);
-            content.setBounds (area.reduced (Space::xs, 0));
-        }
+    // What each of a band's modes does, as its button's tooltip says: the low and high bands' Bypass adds them into the mid
+    // band, which works on them with its own settings; the mid band's passes it and them as they come, the master's it.
+    std::vector<juce::String> getModeTips (int band)
+    {
+        namespace texts = words::multibandEditor::texts;
+        return { texts::theBandIsOn, texts::theBandsCompressorIs,
+                 band == Multiband::mid ? texts::theMidBandIsSilent : texts::theBandIsSilent,
+                 band == Multiband::mid      ? texts::theMidBandPasses
+                 : band == Multiband::master ? texts::theBandPassesAs
+                                             : texts::theBandIsOff };
+    }
 
-    private:
-        juce::Component& content;
-        juce::Label label;
-    };
+    // A band's name as a button, in its colour's line, lit while its band is open in More: at the head of its row in Main's
+    // table, and among More's tabs.
+    void makeBandButton (juce::TextButton& button, int band)
+    {
+        button.setButtonText (bandNames[band]);
+        button.setColour (juce::TextButton::buttonOnColourId, getBandColour (band)); // its line's, in front
+        setButtonRole (button, ButtonRole::tab);                                     // it shows a band's controls
+        button.setTooltip (band == Multiband::master ? juce::String (words::multibandEditor::tabTips::master)
+                                                     : juce::String (words::multibandEditor::tabTips::ofBand (bandNames[band])));
+    }
 } // namespace
 
 //==============================================================================
@@ -470,11 +476,12 @@ private:
 
 //==============================================================================
 // The bands across the spectrum, as Maximus's Bands view and FabFilter Pro-MB's display show them: each as high as its level
-// (its Output), between the crossovers, with the spectrum of what the multiband plays over them and the low cut's edge at the
-// left; the crossovers' slopes in the top corners. A crossover or the low cut's edge drags left or right, a band up or down
-// for its level, each one undo step; a click on a band shows it, a double-click puts what is under the pointer back where it
-// started. Under the pointer, what a drag moves lights up, the pointer shows which way it goes, and the tooltip, which the hint
-// bar shows, says what it does (the owner, 2026-11-10: "it should be obvious that you are able to do this gesture").
+// (its Output), between the crossovers, how far its compressor turns it down hanging from its level in the warning colour (up
+// from it in its own where it turns it up), with the spectrum of what the multiband plays over them and the low cut's edge at
+// the left; the crossovers' slopes in the top corners. A crossover or the low cut's edge drags left or right, a band up or
+// down for its level, each one undo step; a click on a band selects it, a double-click puts what is under the pointer back
+// where it started. Under the pointer, what a drag moves lights up, the pointer shows which way it goes, and the tooltip,
+// which the hint bar shows, says what it does (the owner, 2026-11-10: "it should be obvious that you are able to do this gesture").
 class MultibandEditor::BandsGraph : public juce::Component,
                                     public juce::TooltipClient
 {
@@ -539,10 +546,10 @@ public:
 
     void resized() override
     {
-        // The low crossover's slope at the left, the high one's at the right.
+        // The low crossover's slope at the left, the high one's at the right, each as wide as keeps its numbers whole.
         const auto area = getArea().toNearestInt().reduced (Space::xs);
-        lowSlope.setBounds (area.getX(), area.getY(), slopeWidth, slopeHeight);
-        highSlope.setBounds (area.getRight() - slopeWidth, area.getY(), slopeWidth, slopeHeight);
+        lowSlope.setBounds (area.getX(), area.getY(), getSlopeWidth(), slopeHeight);
+        highSlope.setBounds (area.getRight() - getSlopeWidth(), area.getY(), getSlopeWidth(), slopeHeight);
     }
 
     void paint (juce::Graphics& g) override
@@ -594,6 +601,22 @@ public:
             const auto thickness = lit ? GraphTint::litWidth : GraphTint::handleOutline;
             g.setColour (lit ? p.text : silent ? colour.withAlpha (GraphTint::partOff) : colour);
             g.fillRect (juce::Rectangle<float> (left, top - thickness / 2.0f, right - left, thickness));
+
+            // How far its compressor turns it down, from its level down, or up, from its level up, on the levels' scale.
+            const auto level = valueOf (Multiband::getBandParameter (band, Multiband::post));
+            const auto reduction = editor.shownReduction[(size_t) band], boost = editor.shownBoost[(size_t) band];
+
+            if (reduction > 0.0f)
+            {
+                g.setColour (p.warning.withAlpha (GraphTint::heardWash));
+                g.fillRect (juce::Rectangle<float>::leftTopRightBottom (left, top, right, yForLevel (level - reduction)));
+            }
+
+            if (boost > 0.0f)
+            {
+                g.setColour (colour.withAlpha (GraphTint::heardWash));
+                g.fillRect (juce::Rectangle<float>::leftTopRightBottom (left, yForLevel (level + boost), right, top));
+            }
         }
 
         // What it plays, over them.
@@ -620,7 +643,7 @@ public:
         // What the pointer is over, or is dragged, between the slopes: the graph's own words for it.
         if (const auto lit = drag.getLit())
             graph::paintReadout (
-                g, p, area.withTrimmedLeft ((float) (slopeWidth + Space::xs)).withTrimmedRight ((float) (slopeWidth + Space::xs)),
+                g, p, area.withTrimmedLeft ((float) (getSlopeWidth() + Space::xs)).withTrimmedRight ((float) (getSlopeWidth() + Space::xs)),
                 describe (allTargets[(size_t) *lit]), juce::Justification::centredTop);
     }
 
@@ -665,7 +688,8 @@ public:
         const auto target = getDragged();
         drag.end();
 
-        // A click on a band shows its curve and controls.
+        // A click on a band selects it, in More and the table; the picture stays, so that a double-click's second press
+        // lands on it too and puts the band's level back.
         if (target.has_value() && target->kind == Target::Kind::level && ! moved)
             editor.selectBand (target->index);
 
@@ -699,6 +723,8 @@ private:
 
     MultibandEditor& editor;
     ChoiceButtons &lowSlope, &highSlope;
+
+    int getSlopeWidth() const { return std::max ({ slopeWidth, lowSlope.getCompactWidth(), highSlope.getCompactWidth() }); }
     float lowestLevel = -24.0f, highestLevel = 24.0f;
     std::array<ParameterHandle, allTargets.size()> handles; // what each target moves, by indexOf()
     graph::HandleDrag drag { *this };                       // after them
@@ -868,40 +894,15 @@ private:
 };
 
 //==============================================================================
-// The bands' part: the graph, over its knobs, always together.
-class MultibandEditor::BandsPart : public juce::Component
-{
-public:
-    BandsPart (BandsGraph& g, ParameterControls& k)
-        : picture (g),
-          knobs (k)
-    {
-        addAndMakeVisible (picture);
-        addAndMakeVisible (knobs);
-    }
-
-    void resized() override
-    {
-        auto area = getLocalBounds();
-        knobs.setBounds (area.removeFromBottom (knobs.getPreferredHeight()));
-        area.removeFromBottom (Space::xs);
-        picture.setBounds (area);
-    }
-
-private:
-    BandsGraph& picture;
-    ParameterControls& knobs;
-};
-
-//==============================================================================
 // The Sidechain part: the key's picker at its top (with a project's context), its cuts and Listen, and which bands hear it.
 // Listen plays the key, as the bands hear it through its cuts, instead of the sound, while it is on and shows
 // (Multiband::listenToKey(), which the refresh asks for again and again), as the compressor's does.
 class MultibandEditor::SidechainPart : public juce::Component
 {
 public:
-    SidechainPart (MultibandEditor& editor, ParameterControls& c, ProjectContext* context, DeviceID id)
-        : cuts (c)
+    SidechainPart (MultibandEditor& editor, ParameterControls& c, ParameterControls& hears, ProjectContext* context, DeviceID id)
+        : cuts (c),
+          hearsMid (hears)
     {
         setTitle (words::multibandEditor::titles::sidechain);
 
@@ -918,6 +919,7 @@ public:
         listen.setClickingTogglesState (true);
         addAndMakeVisible (cuts);
         addAndMakeVisible (listen);
+        addAndMakeVisible (hearsMid);
 
         listeners.setFont (juce::FontOptions (TextSize::small));
         listeners.setJustificationType (juce::Justification::topLeft);
@@ -934,6 +936,13 @@ public:
 
     void showListeners (const juce::String& text) { listeners.setText (text, juce::dontSendNotification); }
 
+    // Its picker over its cuts, Listen and the master's Hears Mid beside them, and two lines of which bands hear the key.
+    int getPreferredWidth() const { return cuts.getPreferredWidth() + Space::s + listenWidth + Space::s + hearsMid.getPreferredWidth(); }
+    int getPreferredHeight() const
+    {
+        return (picker != nullptr ? controlHeight + Space::xs : 0) + cuts.getPreferredHeight() + Space::xs + 2 * getLabelHeight();
+    }
+
     void resized() override
     {
         auto area = getLocalBounds();
@@ -944,319 +953,332 @@ public:
             area.removeFromTop (Space::xs);
         }
 
-        // Listen beside the cuts where there is room, else under them.
+        // Listen and Hears Mid in a row beside the cuts where there is room, else under them; Hears Mid's switch is at the top
+        // of its controls, its name's line under it, so its top is Listen's.
         const auto cutsWidth = cuts.getPreferredWidth(), cutsHeight = cuts.getPreferredHeight();
+        const auto hearsWidth = hearsMid.getPreferredWidth(), hearsHeight = hearsMid.getPreferredHeight();
+        juce::Rectangle<int> row;
 
-        if (area.getWidth() >= cutsWidth + Space::s + listenWidth)
+        if (area.getWidth() >= getPreferredWidth())
         {
-            auto row = area.removeFromTop (cutsHeight);
+            row = area.removeFromTop (cutsHeight);
             cuts.setBounds (row.removeFromLeft (cutsWidth));
             row.removeFromLeft (Space::s);
-            listen.setBounds (row.removeFromLeft (listenWidth).withSizeKeepingCentre (listenWidth, controlHeight));
+            row = row.withSizeKeepingCentre (row.getWidth(), controlHeight).withHeight (hearsHeight);
         }
         else
         {
             cuts.setBounds (area.removeFromTop (cutsHeight).withSizeKeepingCentre (std::min (area.getWidth(), cutsWidth), cutsHeight));
             area.removeFromTop (Space::xs);
-            listen.setBounds (area.removeFromTop (controlHeight));
+            row = area.removeFromTop (std::max (controlHeight, hearsHeight));
         }
 
+        listen.setBounds (row.removeFromLeft (std::min (row.getWidth(), listenWidth)).withHeight (controlHeight));
+        row.removeFromLeft (Space::s);
+        hearsMid.setBounds (row.withWidth (std::min (row.getWidth(), hearsWidth)));
+
         area.removeFromTop (Space::xs);
-        listeners.setBounds (area.removeFromTop (std::min (area.getHeight(), 3 * getLabelHeight())));
+        listeners.setBounds (area);
     }
 
     std::unique_ptr<SidechainButton> picker;
     juce::TextButton listen { words::multibandEditor::texts::listen };
 
 private:
-    ParameterControls& cuts;
+    ParameterControls &cuts, &hearsMid;
     juce::Label listeners;
 };
 
 //==============================================================================
-// The band's part: the band tabs (and the Sidechain's, where that part doesn't show beside); down its left, the band's curve,
-// square, under its tools (and Monitor's switch, where Monitor doesn't show beside), then its mode and its switches; its knobs
-// beside them, or Monitor in their place while its switch is on; Monitor beside them where there is room, then the Sidechain
-// part. Only the selected band's controls show.
-class MultibandEditor::BandPanel : public juce::Component
+// The band tabs: Low, Mid, High and Master, each as wide as its name, in its colour's line, the one open lit, a click picking
+// its band: in More's band part's title row, and over Main's table where it shows a band at a time.
+class MultibandEditor::BandTabs : public juce::Component
 {
 public:
-    // A band's controls.
-    struct Band
-    {
-        ChoiceButtons* mode = nullptr;
-        std::array<juce::TextButton*, 2> switches {}; // Solo and Key; the master's Key and Hears Mid
-        ParameterControls* knobs = nullptr;           // Input, Width, Drive and Ceiling; Attack, Release, Hold and Slow Release
-        ParameterControls* boxes = nullptr;           // the curve boxes
-        juce::Component* detection = nullptr;         // Peak or RMS, named
-        ParameterControls* post = nullptr;            // the master's
-
-        std::vector<juce::Component*> getAll() const
-        {
-            std::vector<juce::Component*> all { mode, switches[0], switches[1], knobs, boxes, detection };
-
-            if (post != nullptr)
-                all.push_back (post);
-
-            return all;
-        }
-    };
-
-    // Its widths: the least, the dock's; and where there is room, Monitor and the Sidechain part beside the band.
-    static constexpr int leastWidth = curveLeast + Space::s + gridLeast;
-    static constexpr int preferredWidth = curveWide + Space::s + gridMost + columnGap + monitorWidth + columnGap + sidechainWidth;
-
-    static int getPreferredHeight()
-    {
-        return rowHeight + Space::xs + 3 * ParameterControls::getCellHeight (ParameterControls::Size::compact);
-    }
-
-    BandPanel (MultibandEditor& e, DynamicsCurve& c, MonitorPart& m, SidechainPart& s)
-        : editor (e),
-          curve (c),
-          tools (c),
-          monitor (m),
-          sidechain (s)
+    explicit BandTabs (MultibandEditor& editor)
     {
         setTitle (words::multibandEditor::titles::band);
 
         for (int band = 0; band < Multiband::numBands; ++band)
         {
-            auto& tab = *tabs.add (std::make_unique<juce::TextButton> (bandNames[band]));
+            auto& tab = tabs[(size_t) band];
+            makeBandButton (tab, band);
             tab.setClickingTogglesState (true);
             tab.setRadioGroupId (tabGroup);
-            tab.setColour (juce::TextButton::buttonOnColourId, getBandColour (band)); // its line's, in front
-            setButtonRole (tab, ButtonRole::tab);                                     // it shows a band's controls
-            tab.setTooltip (band == Multiband::master ? juce::String (words::multibandEditor::tabTips::master)
-                                                      : juce::String (words::multibandEditor::tabTips::ofBand (bandNames[band])));
-            tab.onClick = [this, band] { editor.selectBand (band); };
+            tab.onClick = [&editor, band] { editor.selectBand (band); };
             addAndMakeVisible (tab);
         }
-
-        sidechainTab.setClickingTogglesState (true);
-        sidechainTab.setRadioGroupId (tabGroup);
-        setButtonRole (sidechainTab, ButtonRole::tab);
-        sidechainTab.setTooltip (words::multibandEditor::tooltips::showsTheSidechainPart);
-        sidechainTab.onClick = [this] { showSidechain (true); };
-        addChildComponent (sidechainTab);
-
-        setButtonIntent (monitorButton, ButtonIntent::toggle);
-        monitorButton.setClickingTogglesState (true);
-        monitorButton.setTooltip (words::multibandEditor::tooltips::monitorShowsTheBands);
-        monitorButton.onClick = [this] { showMonitor (monitorButton.getToggleState()); };
-        addChildComponent (monitorButton);
-
-        addAndMakeVisible (curve);
-        addAndMakeVisible (tools);
-        addChildComponent (monitor);
-        addChildComponent (sidechain);
     }
 
-    void addBand (int band, const Band& added)
+    int getPreferredWidth()
     {
-        bands[(size_t) band] = added;
+        auto total = 0;
 
-        for (auto* control : added.getAll())
-            addChildComponent (control);
+        for (auto& tab : tabs)
+            total += tab.getBestWidthForHeight (DeviceLayout::titleHeight);
+
+        return total;
+    }
+
+    void showSelected (int band)
+    {
+        for (int b = 0; b < Multiband::numBands; ++b)
+            tabs[(size_t) b].setToggleState (b == band, juce::dontSendNotification);
+    }
+
+    juce::Button& getTab (int band) { return tabs[(size_t) band]; }
+
+    // Each as wide as its name, all narrowed alike where the row is narrower.
+    void resized() override
+    {
+        auto row = getLocalBounds();
+        std::array<int, Multiband::numBands> widths {};
+        auto total = 0;
+
+        for (size_t i = 0; i < tabs.size(); ++i)
+        {
+            widths[i] = tabs[i].getBestWidthForHeight (row.getHeight());
+            total += widths[i];
+        }
+
+        const auto room = std::max (1, row.getWidth());
+
+        for (size_t i = 0; i < tabs.size(); ++i)
+            tabs[i].setBounds (row.removeFromLeft (total > room ? widths[i] * room / total : widths[i]));
+    }
+
+private:
+    static constexpr int tabGroup = 1;
+    std::array<juce::TextButton, Multiband::numBands> tabs;
+};
+
+//==============================================================================
+// Main's table: a row for each of the low, mid and high bands, under its columns' names, each row headed by its band's name,
+// which a click opens in More; then the Master's row, its strips named on them, headed by its name likewise. The low, mid
+// and high bands' grid and the Master's are the frame's (ParameterControls' strips), their heads in one column. Narrower than
+// its columns (a third of the dock), it shows a band at a time, each strip named, under the band tabs, which pick the band
+// as More's do.
+class MultibandEditor::BandsTable : public juce::Component
+{
+public:
+    BandsTable (MultibandEditor& editor, ParameterControls& bandRows, ParameterControls& masterRow)
+        : bands (bandRows),
+          master (masterRow),
+          tabs (editor)
+    {
+        setTitle (words::multibandEditor::titles::controls);
+        auto headWidth = 0;
+
+        for (int band = 0; band < Multiband::numBands; ++band)
+        {
+            auto& head = heads[(size_t) band];
+            makeBandButton (head, band);
+            head.setClickingTogglesState (false);
+            head.onClick = [this, &editor, band] { editor.openBand (band, headPresses.press); };
+            head.addMouseListener (&headPresses, false);
+            headWidth = std::max (headWidth, head.getBestWidthForHeight (valueStripHeight));
+        }
+
+        bands.setRowHeads ({ &heads[Multiband::low], &heads[Multiband::mid], &heads[Multiband::high] }, headWidth);
+        master.setRowHeads ({ &heads[Multiband::master] }, headWidth);
+        addAndMakeVisible (bands);
+        addAndMakeVisible (master);
+        addChildComponent (tabs);
+    }
+
+    int getPreferredWidth() const { return std::max (bands.getPreferredWidth(), master.getPreferredWidth()); }
+    int getPreferredHeight() const { return bands.getPreferredHeight() + Space::xs + master.getPreferredHeight(); }
+
+    // Its heights at a width: a band at a time where it is narrower than its columns, as tall as the tallest band's strips
+    // with every name whole, and the least.
+    DeviceLayout::Part::Heights getHeightsAt (int width) const
+    {
+        if (width >= getPreferredWidth())
+            return { .height = getPreferredHeight(), .minimum = getPreferredHeight() };
+
+        const auto tabsHeight = DeviceLayout::titleHeight + Space::xs;
+        const auto whole = tabsHeight + std::max (bands.getRowAloneHeightForWidth (width), master.getRowAloneHeightForWidth (width));
+        const auto least =
+            tabsHeight + std::max (bands.getRowAloneMinimumHeightForWidth (width), master.getRowAloneMinimumHeightForWidth (width));
+        return { .height = whole, .minimum = least, .whole = whole };
+    }
+
+    // The open band's name lit, and where it shows a band at a time, that band.
+    void showSelected (int band)
+    {
+        shown = band;
+
+        for (int b = 0; b < Multiband::numBands; ++b)
+            heads[(size_t) b].setToggleState (b == band, juce::dontSendNotification);
+
+        tabs.showSelected (band);
+        resized();
+    }
+
+    juce::Button& getHead (int band) { return heads[(size_t) band]; }
+    juce::Button& getTab (int band) { return tabs.getTab (band); }
+
+    void resized() override
+    {
+        auto area = getLocalBounds();
+        const auto alone = area.getWidth() < getPreferredWidth();
+        tabs.setVisible (alone);
+
+        if (alone)
+        {
+            tabs.setBounds (
+                area.removeFromTop (DeviceLayout::titleHeight).withWidth (std::min (area.getWidth(), tabs.getPreferredWidth())));
+            area.removeFromTop (Space::xs);
+            const auto isMaster = shown == Multiband::master;
+            bands.setVisible (! isMaster);
+            master.setVisible (isMaster);
+            bands.showRowAlone (isMaster ? Multiband::low : shown);
+            master.showRowAlone (0);
+            bands.setBounds (area);
+            master.setBounds (area);
+            return;
+        }
+
+        bands.showRowAlone (std::nullopt);
+        master.showRowAlone (std::nullopt);
+        bands.setVisible (true);
+        master.setVisible (true);
+        bands.setBounds (area.removeFromTop (bands.getPreferredHeight()));
+        area.removeFromTop (Space::xs);
+        master.setBounds (area.removeFromTop (master.getPreferredHeight()));
+    }
+
+private:
+    // Where the mouse or a touch pressed a band's name, while it is down: what made a click on it, which a key's doesn't.
+    struct HeadPresses : public juce::MouseListener
+    {
+        std::optional<DeviceEditorBase::ClickPress> press;
+
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            press = DeviceEditorBase::ClickPress { e.getScreenPosition(), e.source.isTouch() };
+        }
+        void mouseUp (const juce::MouseEvent&) override { press.reset(); }
+    };
+
+    ParameterControls &bands, &master;
+    HeadPresses headPresses; // before the heads, which it listens to
+    std::array<juce::TextButton, Multiband::numBands> heads;
+    BandTabs tabs;
+    int shown = Multiband::master;
+};
+
+//==============================================================================
+// More's band, as its tabs pick it: its mode as four buttons (a list where they don't fit), over every one of its controls
+// in the order the sound goes, each band's the frame's own grids (ParameterControls), only the open band's showing.
+class MultibandEditor::BandDetail : public juce::Component
+{
+public:
+    BandDetail() { setTitle (words::multibandEditor::titles::band); }
+
+    // A band's mode row (its mode's buttons), the same as a list where those don't fit, and the rest of its controls.
+    void addBand (int band, ParameterControls& modeRow, ParameterControls& narrowModeRow, ParameterControls& grid)
+    {
+        rows[(size_t) band] = { &modeRow, &narrowModeRow, &grid };
+        addChildComponent (modeRow);
+        addChildComponent (narrowModeRow);
+        addChildComponent (grid);
+    }
+
+    int getPreferredWidth() const
+    {
+        auto widest = 0;
+
+        for (const auto& row : rows)
+            if (row.modes != nullptr)
+                widest = std::max ({ widest, row.modes->getPreferredWidth(), row.grid->getPreferredWidth() });
+
+        return widest;
+    }
+
+    int getPreferredHeight() const
+    {
+        auto tallest = 0;
+
+        for (const auto& row : rows)
+            if (row.modes != nullptr)
+                tallest = std::max (tallest, row.modes->getPreferredHeight() + Space::s + row.grid->getPreferredHeight());
+
+        return tallest;
     }
 
     void show (int band)
     {
-        selected = band;
-        showingSidechain = false;
-        resized();
-    }
-
-    void showSidechain (bool shown)
-    {
-        showingSidechain = shown;
-        resized();
-    }
-
-    void showMonitor (bool shown)
-    {
-        showingMonitor = shown;
-        monitorButton.setToggleState (shown, juce::dontSendNotification);
+        shown = band;
         resized();
     }
 
     void resized() override
     {
-        auto area = getLocalBounds();
-        monitorBeside = area.getWidth() >= leastWidth + columnGap + monitorLeast;
-        sidechainBeside = area.getWidth() >= leastWidth + columnGap + monitorLeast + columnGap + sidechainWidth;
-        const auto sidechainShown = sidechainBeside || showingSidechain;
-        const auto bandShown = sidechainBeside || ! showingSidechain;
-
-        layOutTabs (area.removeFromTop (rowHeight));
-        area.removeFromTop (Space::xs);
-
-        // The Sidechain part, at the right where there is room, else in the band's place by its tab.
-        sidechain.setVisible (sidechainShown);
-
-        if (sidechainBeside)
-        {
-            sidechain.setBounds (area.removeFromRight (sidechainWidth));
-            area.removeFromRight (columnGap);
-        }
-        else if (sidechainShown)
-        {
-            sidechain.setBounds (area);
-        }
-
-        // The curve as large as the height and the width leave it, narrowed first, then the knobs, to their least.
-        const auto besideWidth = monitorBeside ? columnGap + monitorLeast : 0;
-        auto curveSide = juce::jlimit (curveLeast, curveMost, area.getHeight() - leftRowsHeight);
-        auto gridWidth = gridMost;
-        auto over = curveSide + Space::s + gridWidth + besideWidth - area.getWidth();
-
-        if (over > 0)
-        {
-            const auto fromCurve = std::min (over, curveSide - curveLeast);
-            curveSide -= fromCurve;
-            over -= fromCurve;
-        }
-
-        if (over > 0)
-            gridWidth = std::max (gridLeast, gridWidth - over);
-
-        if (! monitorBeside)
-            gridWidth = std::max (0, area.getWidth() - curveSide - Space::s); // the knobs, or Monitor, take the rest
-
-        auto left = area.removeFromLeft (curveSide);
-        area.removeFromLeft (Space::s);
-        auto gridArea = area.removeFromLeft (gridWidth);
-        area.removeFromLeft (columnGap);
-
-        // The curve's tools, and Monitor's switch where Monitor can't show beside the knobs (Freeze and Snap then in the
-        // curve's menu).
-        auto toolbar = left.removeFromTop (rowHeight);
-        left.removeFromTop (Space::xs);
-        tools.setCompact (! monitorBeside);
-        tools.setBounds (toolbar.removeFromLeft (std::min (toolbar.getWidth(), tools.getPreferredWidth())));
-        monitorButton.setVisible (bandShown && ! monitorBeside);
-
-        if (! monitorBeside)
-        {
-            toolbar.removeFromLeft (Space::xs);
-            monitorButton.setBounds (
-                toolbar.removeFromRight (std::min (toolbar.getWidth(), monitorButton.getBestWidthForHeight (rowHeight))));
-        }
-
-        curve.setBounds (left.removeFromTop (curveSide)); // square
-        left.removeFromTop (Space::xs);
-        const auto modeArea = left.removeFromTop (2 * rowHeight);
-        left.removeFromTop (Space::xs);
-        const auto switchesArea = left.removeFromTop (rowHeight);
-        curve.setVisible (bandShown);
-        tools.setVisible (bandShown);
-
-        // Monitor beside the knobs, or in their place while its switch is on.
-        const auto monitorShown = bandShown && (monitorBeside || showingMonitor);
-        const auto gridShown = bandShown && (monitorBeside || ! showingMonitor);
-        monitor.setVisible (monitorShown);
-        monitor.setBounds (monitorBeside ? area : gridArea);
-
         for (int b = 0; b < Multiband::numBands; ++b)
         {
-            const auto& band = bands[(size_t) b];
+            const auto& row = rows[(size_t) b];
 
-            if (band.mode == nullptr) // not added yet
+            if (row.modes == nullptr)
                 continue;
 
-            const auto isSelected = b == selected;
+            const auto isShown = b == shown, asList = getWidth() < row.modes->getPreferredWidth();
+            row.modes->setVisible (isShown && ! asList);
+            row.narrowModes->setVisible (isShown && asList);
+            row.grid->setVisible (isShown);
 
-            for (auto* control : band.getAll())
-                control->setVisible (bandShown && isSelected);
-
-            for (auto* control : std::initializer_list<juce::Component*> { band.knobs, band.boxes, band.detection, band.post })
-                if (control != nullptr)
-                    control->setVisible (gridShown && isSelected);
-
-            if (! isSelected)
+            if (! isShown)
                 continue;
 
-            band.mode->setBounds (modeArea);
-            layOutSwitches (switchesArea, band.switches);
-
-            // The knobs in two rows, then the curve boxes, Peak or RMS and the master's Output.
-            const auto cellHeight = ParameterControls::getCellHeight (ParameterControls::Size::compact);
-            const auto cell = gridArea.getWidth() / 4;
-            auto rows = gridArea;
-            band.knobs->setBounds (rows.removeFromTop (2 * cellHeight));
-            auto last = rows.removeFromTop (cellHeight);
-            band.boxes->setBounds (last.removeFromLeft (2 * cell));
-            band.detection->setBounds (last.removeFromLeft (cell));
-
-            if (band.post != nullptr)
-                band.post->setBounds (last.removeFromLeft (cell));
+            auto area = getLocalBounds();
+            auto& modes = asList ? *row.narrowModes : *row.modes;
+            modes.setBounds (
+                area.removeFromTop (modes.getPreferredHeight()).withWidth (std::min (area.getWidth(), modes.getPreferredWidth())));
+            area.removeFromTop (Space::s); // between the mode and how it works
+            row.grid->setBounds (area.removeFromTop (row.grid->getPreferredHeight()));
         }
     }
-
-    juce::OwnedArray<juce::TextButton> tabs;
-    juce::TextButton sidechainTab { words::multibandEditor::texts::sidechain }, monitorButton { words::multibandEditor::texts::monitor };
 
 private:
-    static constexpr int tabGroup = 1;
+    struct Row
+    {
+        ParameterControls *modes = nullptr, *narrowModes = nullptr, *grid = nullptr;
+    };
 
-    MultibandEditor& editor;
-    DynamicsCurve& curve;
+    std::array<Row, Multiband::numBands> rows {};
+    int shown = Multiband::master;
+};
+
+//==============================================================================
+// The open band's curve, square, over its tools; where it is too narrow for them, the tools are the menu alone, with Freeze
+// and Snap in it.
+class MultibandEditor::CurvePart : public juce::Component
+{
+public:
+    CurvePart (MultibandEditor& editor, const DeviceHandle& device, std::vector<float>& values)
+        : curve (device, values),
+          tools (curve)
+    {
+        setTitle (words::multibandEditor::titles::compression);
+        curve.onEdit = [&editor] { editor.refresh(); };
+        addAndMakeVisible (curve);
+        addAndMakeVisible (tools);
+    }
+
+    void resized() override
+    {
+        tools.setCompact (false);
+        tools.setCompact (getWidth() < tools.getPreferredWidth());
+        auto area = getLocalBounds();
+        const auto side = std::max (0, std::min (area.getWidth(), area.getHeight() - rowHeight - Space::xs));
+        curve.setBounds (area.removeFromTop (side).withSizeKeepingCentre (side, side));
+        area.removeFromTop (Space::xs);
+        auto toolbar = area.removeFromTop (rowHeight).withSizeKeepingCentre (side, rowHeight);
+        tools.setBounds (toolbar.removeFromLeft (std::min (toolbar.getWidth(), tools.getPreferredWidth())));
+    }
+
+    DynamicsCurve curve;
     DynamicsCurveTools tools;
-    MonitorPart& monitor;
-    SidechainPart& sidechain;
-    std::array<Band, Multiband::numBands> bands {};
-    int selected = Multiband::master;
-    bool showingSidechain = false, showingMonitor = false; // by their tab and switch, where they don't show beside
-    bool sidechainBeside = false, monitorBeside = false;
-
-    // The band tabs, page tabs (paintTab()), each as wide as its name, then the Sidechain's after a gap where it has one: all
-    // narrowed alike where the row is narrower.
-    void layOutTabs (juce::Rectangle<int> row)
-    {
-        sidechainTab.setVisible (! sidechainBeside);
-        std::vector<juce::TextButton*> shown (tabs.begin(), tabs.end());
-
-        if (! sidechainBeside)
-            shown.push_back (&sidechainTab);
-
-        std::vector<int> widths;
-        auto total = 0;
-
-        for (auto* tab : shown)
-        {
-            widths.push_back (tab->getBestWidthForHeight (row.getHeight()));
-            total += widths.back();
-        }
-
-        const auto gap = sidechainBeside ? 0 : Space::s;
-        const auto room = std::max (1, row.getWidth() - gap);
-
-        for (size_t i = 0; i < shown.size(); ++i)
-        {
-            if (shown[i] == &sidechainTab)
-                row.removeFromLeft (gap);
-
-            shown[i]->setBounds (row.removeFromLeft (total > room ? widths[i] * room / total : widths[i]));
-        }
-
-        const auto sidechainTabOn = showingSidechain && ! sidechainBeside;
-
-        for (int band = 0; band < tabs.size(); ++band)
-            tabs[band]->setToggleState (! sidechainTabOn && band == selected, juce::dontSendNotification);
-
-        sidechainTab.setToggleState (sidechainTabOn, juce::dontSendNotification);
-    }
-
-    // A band's two switches, sharing the row as their texts' widths do.
-    static void layOutSwitches (juce::Rectangle<int> row, const std::array<juce::TextButton*, 2>& switches)
-    {
-        const auto first = switches[0]->getBestWidthForHeight (row.getHeight());
-        const auto second = switches[1]->getBestWidthForHeight (row.getHeight());
-        const auto room = row.getWidth() - Space::xs;
-        switches[0]->setBounds (row.removeFromLeft (room * first / std::max (1, first + second)));
-        row.removeFromLeft (Space::xs);
-        switches[1]->setBounds (row);
-    }
 };
 
 //==============================================================================
@@ -1268,17 +1290,20 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
     values = getDefaultValues (Multiband::info);
     ui::readValues (parameters, values);
 
-    constexpr auto compact = ParameterControls::Size::compact;
+    namespace texts = words::multibandEditor::texts;
+    using Size = ParameterControls::Size;
+    using Shown = ParameterEntry::Shown;
 
-    auto& shownCurve = keep (std::make_unique<DynamicsCurve> (device, values));
-    curve = &shownCurve;
-    curve->setCurve (Multiband::getBandParameter (selectedBand, Multiband::points), getBandColour (selectedBand));
-    curve->onEdit = [this] { refresh(); };
-    analysis = &keep (std::make_unique<Analysis> (*this));
-    auto& monitorPart = keep (std::make_unique<MonitorPart> (*this));
+    // The header: the low cut and the two crossovers, the values the picture's edges drag, each a strip with its name on it.
+    for (const auto& [parameter, name] : { std::pair { Multiband::lowCut, juce::String (texts::lowCut) },
+                                           std::pair { Multiband::lowFrequency, juce::String (texts::lowMid) },
+                                           std::pair { Multiband::highFrequency, juce::String (texts::midHigh) } })
+    {
+        auto& strip = makeControls ({ { parameter, name } }, 1, Size::namedStrip);
+        addToHeader (strip, strip.getPreferredWidth(), strip.getPreferredWidth());
+    }
 
-    // The bands' part: the graph, the crossovers' slopes in its top corners, over its knobs: the low cut, the crossovers and
-    // the look-ahead; the bands' levels and their mix.
+    // Main: the bands' picture, the crossovers' slopes in its top corners, over the table of the bands.
     const auto makeSlope = [this] (Multiband::Global slopeParameter, const juce::String& gentler,
                                    const juce::String& steeper) -> ChoiceButtons&
     {
@@ -1289,111 +1314,167 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         return slope;
     };
 
-    auto& shownGraph = keep (std::make_unique<BandsGraph> (
+    bandsGraph = &keep (std::make_unique<BandsGraph> (
         *this, makeSlope (Multiband::lowSlope, words::multibandEditor::slopes::low12, words::multibandEditor::slopes::low24),
         makeSlope (Multiband::highSlope, words::multibandEditor::slopes::high12, words::multibandEditor::slopes::high24)));
-    bandsGraph = &shownGraph;
-    auto& bandKnobs =
-        makeControls ({ { Multiband::lowCut, words::multibandEditor::texts::lowCut },
-                        { Multiband::lowFrequency, words::multibandEditor::texts::lowFreq },
-                        { Multiband::highFrequency, words::multibandEditor::texts::highFreq },
-                        { Multiband::lmhDelay, words::multibandEditor::texts::lookAhead },
-                        { Multiband::getBandParameter (Multiband::low, Multiband::post), words::multibandEditor::texts::low },
-                        { Multiband::getBandParameter (Multiband::mid, Multiband::post), words::multibandEditor::texts::mid },
-                        { Multiband::getBandParameter (Multiband::high, Multiband::post), words::multibandEditor::texts::high },
-                        { Multiband::lmhMix, words::multibandEditor::texts::bandMix } },
-                      4);
-    auto& bandsPart = keep (std::make_unique<BandsPart> (shownGraph, bandKnobs));
 
-    // The Sidechain part.
-    auto& cuts = makeControls ({ { Multiband::keyLowCut, words::multibandEditor::texts::lowCut },
-                                 { Multiband::keyHighCut, words::multibandEditor::texts::highCut } },
-                               2, compact, getSidechainLabel());
-    sidechain = &keep (std::make_unique<SidechainPart> (*this, cuts, context, id));
+    // The table: the low, mid and high bands' rows, in the order the sound goes, each column named once above them (a switch
+    // on its button); the Mode a list there, its four names too long for a column. A band's Drive is More's, beside the
+    // Ceiling it drives into: with it, the table is wider than the default dock.
+    std::vector<ParameterEntry> rows;
 
-    // The band's part, and each band's controls in it, by their parameters.
-    auto& panel = keep (std::make_unique<BandPanel> (*this, shownCurve, monitorPart, *sidechain));
-    bandPanel = &panel;
-
-    const auto makeSwitch = [this] (devices::DeviceParameter parameter, const juce::String& text,
-                                    const juce::String& tooltip) -> juce::TextButton&
+    for (int band = Multiband::low; band <= Multiband::high; ++band)
     {
-        auto& made = keep (std::make_unique<ParameterSwitch> (device, parameter, text, tooltip));
-        addControl (parameter, made);
-        return made;
-    };
+        const auto field = [band] (Multiband::BandField f) { return Multiband::getBandParameter (band, f); };
+        rows.push_back ({ Multiband::getSoloParameter (band), texts::solo, juce::String (texts::soloOnlyTheSoloed) });
+        rows.push_back (ParameterEntry (field (Multiband::mode), texts::mode).showAs (Shown::list));
+        rows.push_back ({ field (Multiband::pre), texts::input });
+        rows.push_back ({ field (Multiband::attack), texts::attack });
+        rows.push_back ({ field (Multiband::release), texts::release });
+        rows.push_back ({ field (Multiband::post), texts::output });
+    }
 
-    const juce::String keyTip (words::multibandEditor::texts::sidechainTheBandsCompressor);
+    auto& bandRows = makeControls (rows, 6, Size::strip);
+    const auto masterField = [] (Multiband::BandField f) { return Multiband::getBandParameter (Multiband::master, f); };
+    // The Master's row, with how much of the low, mid and high bands goes on (Band Mix).
+    auto& masterRow = makeControls ({ { masterField (Multiband::pre), texts::input },
+                                      { masterField (Multiband::ceiling), texts::ceiling },
+                                      { masterField (Multiband::post), texts::output },
+                                      { Multiband::lmhMix, texts::bandMix } },
+                                    4, Size::namedStrip);
+    table = &keep (std::make_unique<BandsTable> (*this, bandRows, masterRow));
+
+    // More: the band, picked by its tabs; its mode's four buttons, each with what it does, and its Sidechain, over the rest of
+    // its controls in the order the sound goes: the stereo width, what the compressor hears and how it moves (the master's
+    // attack and release among them, which Main hasn't), and its saturation, Drive beside the Ceiling it drives into. What
+    // Main's table shows of a band is there alone, one place for each parameter, so that Main and More fit side by side.
+    bandTabs = &keep (std::make_unique<BandTabs> (*this));
+    detail = &keep (std::make_unique<BandDetail>());
+    const juce::String keyTip (texts::sidechainTheBandsCompressor);
 
     for (int band = 0; band < Multiband::numBands; ++band)
     {
-        BandPanel::Band shown;
         const auto field = [band] (Multiband::BandField f) { return Multiband::getBandParameter (band, f); };
-        auto& mode = keep (std::make_unique<ChoiceButtons> (device, field (Multiband::mode), ChoiceButtons::Direction::twoAcross,
-                                                            std::vector<juce::String> {
-                                                                words::multibandEditor::texts::theBandIsOn,
-                                                                words::multibandEditor::texts::theBandsCompressorIs,
-                                                                words::multibandEditor::texts::theBandIsSilent,
-                                                                band == Multiband::mid || band == Multiband::master
-                                                                    ? words::multibandEditor::texts::theBandPassesAs
-                                                                    : words::multibandEditor::texts::theBandIsOff,
-                                                            }));
-        addControl (field (Multiband::mode), mode);
-        shown.mode = &mode;
+        const auto isMaster = band == Multiband::master;
 
-        if (band == Multiband::master)
-            shown.switches = { &makeSwitch (field (Multiband::key), getSidechainLabel(), keyTip),
-                               &makeSwitch (Multiband::midDrivesMaster, words::multibandEditor::texts::hearsMid,
-                                            words::multibandEditor::texts::hearsMidTheMasters) };
-        else
-            shown.switches = { &makeSwitch (Multiband::getSoloParameter (band), words::multibandEditor::texts::solo,
-                                            words::multibandEditor::texts::soloOnlyTheSoloed),
-                               &makeSwitch (field (Multiband::key), getSidechainLabel(), keyTip) };
+        // Its mode, its four buttons' words saying what it is (a name would read as the title of the row under it), beside
+        // whether its compressor hears the key (Sidechain). Where the buttons don't fit (a third of the dock), the mode as a
+        // list, named, with Sidechain under it.
+        const std::vector<ParameterEntry> modeRow {
+            ParameterEntry (field (Multiband::mode), texts::mode).showAs (Shown::buttonsByText).withoutName(),
+            { field (Multiband::key), getSidechainLabel(), keyTip }
+        };
+        auto& modes = makeControls (modeRow, 0, Size::namedStrip);
+        auto& narrowModes = makeControls ({ ParameterEntry (field (Multiband::mode), texts::mode).showAs (Shown::list),
+                                            { field (Multiband::key), getSidechainLabel(), keyTip } },
+                                          1, Size::namedStrip);
 
-        shown.knobs = &makeControls ({ { field (Multiband::pre), words::multibandEditor::texts::input },
-                                       { field (Multiband::stereo), words::multibandEditor::texts::width },
-                                       { field (Multiband::saturation), words::multibandEditor::texts::drive },
-                                       { field (Multiband::ceiling), words::multibandEditor::texts::ceiling },
-                                       { field (Multiband::attack), words::multibandEditor::texts::attack },
-                                       { field (Multiband::release), words::multibandEditor::texts::release },
-                                       { field (Multiband::sustain), words::multibandEditor::texts::hold },
-                                       { field (Multiband::release2), words::multibandEditor::texts::slowRelease } },
-                                     4);
-        shown.boxes = &makeControls ({ { field (Multiband::curve), words::multibandEditor::texts::curve },
-                                       { field (Multiband::releaseCurve), words::multibandEditor::texts::releaseCurve } },
-                                     2);
+        if (auto* buttons = dynamic_cast<ChoiceButtons*> (modes.findControl (field (Multiband::mode))))
+        {
+            const auto tips = getModeTips (band);
 
-        auto& detection =
-            keep (std::make_unique<ChoiceButtons> (device, field (Multiband::detection), ChoiceButtons::Direction::down,
-                                                   std::vector<juce::String> { words::multibandEditor::texts::peakTheCompressorHears,
-                                                                               words::multibandEditor::texts::rmsTheCompressorHears }));
-        addControl (field (Multiband::detection), detection);
-        shown.detection = &keep (std::make_unique<NamedControl> (detection, words::multibandEditor::texts::detection));
+            for (int i = 0; i < buttons->getNumButtons() && i < (int) tips.size(); ++i)
+                buttons->getButton (i).setTooltip (tips[(size_t) i]);
+        }
 
-        if (band == Multiband::master)
-            shown.post = &makeControls ({ { field (Multiband::post), words::multibandEditor::texts::output } }, 1);
+        std::vector<ParameterEntry> bandControls { { field (Multiband::stereo), texts::width },
+                                                   { field (Multiband::detection), texts::detection } };
 
-        panel.addBand (band, shown);
+        // The master's: how far ahead the low, mid and high bands' compressors hear, one time for the three, which its help
+        // says (Main's Master row has no room for it in the default dock).
+        if (isMaster)
+            bandControls.push_back ({ Multiband::lmhDelay, texts::lookAhead });
+
+        bandControls.push_back ({ field (Multiband::sustain), texts::hold });
+
+        if (isMaster)
+        {
+            bandControls.push_back ({ field (Multiband::attack), texts::attack });
+            bandControls.push_back ({ field (Multiband::release), texts::release });
+        }
+
+        bandControls.push_back ({ field (Multiband::release2), texts::slowRelease });
+        bandControls.push_back (ParameterEntry (field (Multiband::curve), texts::curve).showAs (Shown::steppedKnob));
+        bandControls.push_back (ParameterEntry (field (Multiband::releaseCurve), texts::releaseCurve).showAs (Shown::steppedKnob));
+        bandControls.push_back ({ field (Multiband::saturation), texts::drive });
+
+        if (! isMaster)
+            bandControls.push_back ({ field (Multiband::ceiling), texts::ceiling });
+
+        auto& grid = makeControls (bandControls, bandColumns);
+
+        if (auto* detection = dynamic_cast<ChoiceButtons*> (grid.findControl (field (Multiband::detection))))
+        {
+            detection->getButton (0).setTooltip (texts::peakTheCompressorHears);
+            detection->getButton (1).setTooltip (texts::rmsTheCompressorHears);
+        }
+
+        detail->addBand (band, modes, narrowModes, grid);
     }
 
-    // The two parts side by side, each whole: in the default dock as narrow as they go, the bands' graph 200 pixels wide and
-    // the band's curve 116; wider, the graph and the curve grow, and Monitor and the Sidechain part come beside the band.
-    const auto knobsHeight = bandKnobs.getPreferredHeight();
-    const DeviceLayout::Part bands { .title = words::multibandEditor::texts::bands,
-                                     .content = &bandsPart,
-                                     .width = bandsWidth,
-                                     .height = bandsGraphHeight + Space::xs + knobsHeight,
-                                     .minimumHeight = bandsGraphLeast + Space::xs + knobsHeight,
+    curvePart = &keep (std::make_unique<CurvePart> (*this, device, values));
+    analysis = &keep (std::make_unique<Analysis> (*this));
+    auto& monitorPart = keep (std::make_unique<MonitorPart> (*this));
+    auto& cuts = makeControls ({ { Multiband::keyLowCut, texts::lowCut }, { Multiband::keyHighCut, texts::highCut } }, 2, Size::compact,
+                               getSidechainLabel());
+    // The master's Hears Mid, its compressor's other key, beside the key's: in More's band, the master's controls would be
+    // wider than fits beside its curve in the default dock.
+    auto& hearsMid = makeControls ({ ParameterEntry (Multiband::midDrivesMaster, texts::hearsMid, juce::String (texts::hearsMidTheMasters))
+                                         .doingSomethingWhile (canMasterHearMid) },
+                                   1, Size::compact);
+    sidechain = &keep (std::make_unique<SidechainPart> (*this, cuts, hearsMid, context, id));
+
+    // Main: the picture over the table, the picture taking the width and the height there is to spare. More: the band beside
+    // its curve, the Sidechain part under the band, Monitor under the curve, in tabs where the height doesn't take both.
+    const auto tableWidth = table->getPreferredWidth(), tableHeight = table->getPreferredHeight();
+    // Where the table shows a band at a time, the picture asks for no more than its least, so that the band's strips keep
+    // their names whole before it grows into what is left.
+    const DeviceLayout::Part picture { .content = bandsGraph,
+                                       .width = tableWidth,
+                                       .height = bandsHeight,
+                                       .minimumHeight = lowestBands,
+                                       .grows = true,
+                                       .minimumWidth = GraphTint::minimumWidth,
+                                       .heightsAt = [tableWidth] (int width) -> DeviceLayout::Part::Heights
+                                       {
+                                           if (width < tableWidth)
+                                               return { .height = lowestNarrowBands, .minimum = lowestNarrowBands };
+
+                                           return { .height = bandsHeight, .minimum = lowestBands };
+                                       },
+                                       .takesWidth = true };
+    const DeviceLayout::Part tablePart { .content = table,
+                                         .width = tableWidth,
+                                         .height = tableHeight,
+                                         .minimumHeight = tableHeight,
+                                         .heightsAt = [kept = table] (int width) { return kept->getHeightsAt (width); } };
+    const DeviceLayout::Part bandPart { .title = texts::band,
+                                        .content = detail,
+                                        .width = detail->getPreferredWidth(),
+                                        .height = detail->getPreferredHeight(),
+                                        .minimumHeight = detail->getPreferredHeight(),
+                                        .titleControl = bandTabs,
+                                        .titleControlWidth = bandTabs->getPreferredWidth() };
+    const auto sidechainHeight = sidechain->getPreferredHeight();
+    const DeviceLayout::Part sidechainPart { .title = texts::sidechain,
+                                             .content = sidechain,
+                                             .width = sidechain->getPreferredWidth(),
+                                             .height = sidechainHeight,
+                                             .minimumHeight = sidechainHeight };
+    const DeviceLayout::Part curve { .content = curvePart,
+                                     .width = curveColumnWidth,
+                                     .height = curveHeight,
+                                     .minimumHeight = lowestCurve,
                                      .grows = true,
-                                     .minimumWidth = gridLeast };
-    const DeviceLayout::Part band { .title = words::multibandEditor::texts::band,
-                                    .content = &panel,
-                                    .width = BandPanel::preferredWidth,
-                                    .height = BandPanel::getPreferredHeight(),
-                                    .minimumHeight = BandPanel::getPreferredHeight(),
-                                    .grows = true,
-                                    .minimumWidth = BandPanel::leastWidth };
-    setParts ({ { bands }, { band } });
+                                     .minimumWidth = narrowestCurveColumn };
+    const DeviceLayout::Part monitor { .title = texts::monitor,
+                                       .content = &monitorPart,
+                                       .width = curveColumnWidth,
+                                       .height = monitorHeight,
+                                       .minimumHeight = lowestMonitor,
+                                       .grows = true,
+                                       .minimumWidth = narrowestCurveColumn };
+    setParts ({ { picture, tablePart } }, { { bandPart, sidechainPart }, { curve, monitor } });
     selectBand (selectedBand);
 
     // The meters' first readings would show what played before the editor opened.
@@ -1420,6 +1501,8 @@ void MultibandEditor::shownAgain()
         scope->drain();
 
     shownHeard.fill (-120.0f);
+    shownReduction.fill (0.0f);
+    shownBoost.fill (0.0f);
     analysis->clear();
     bandsGraph->spectrum.clear();
     bandsGraph->repaint();
@@ -1459,20 +1542,47 @@ juce::PopupMenu MultibandEditor::getTracesMenu()
 void MultibandEditor::selectBand (int band)
 {
     selectedBand = juce::jlimit (0, Multiband::numBands - 1, band);
-    bandPanel->show (selectedBand);
-    curve->setCurve (Multiband::getBandParameter (selectedBand, Multiband::points), getBandColour (selectedBand));
+    detail->show (selectedBand);
+    bandTabs->showSelected (selectedBand);
+    table->showSelected (selectedBand);
+    curvePart->curve.setCurve (Multiband::getBandParameter (selectedBand, Multiband::points), getBandColour (selectedBand));
     analysis->repaint();
     bandsGraph->repaint();
 }
 
+void MultibandEditor::openBand (int band, std::optional<ClickPress> press)
+{
+    // The keyboard's focus, where its name had it, goes to its tab, which stays in view as More shows in Main's place.
+    const auto hadFocus = table->getHead (band).hasKeyboardFocus (false);
+    selectBand (band);
+
+    // More, where it doesn't show beside Main.
+    for (int view = 0; view < getNumViews(); ++view)
+        if (isMoreView (view) && ! isViewShown (view))
+            showViewOnClick (view, press);
+
+    if (hadFocus && ! table->getHead (band).isShowing() && bandTabs->getTab (band).isShowing())
+        bandTabs->getTab (band).grabKeyboardFocus();
+}
+
+juce::Button& MultibandEditor::getTableTab (int band)
+{
+    return table->getTab (band);
+}
+
 juce::Button& MultibandEditor::getBandButton (int band)
 {
-    return *bandPanel->tabs[band];
+    return bandTabs->getTab (band);
+}
+
+juce::Button& MultibandEditor::getBandRowButton (int band)
+{
+    return table->getHead (band);
 }
 
 DynamicsCurve& MultibandEditor::getCurve() const noexcept
 {
-    return *curve;
+    return curvePart->curve;
 }
 
 juce::Component& MultibandEditor::getBandsGraph() const noexcept
@@ -1490,14 +1600,15 @@ float MultibandEditor::getBandsY (float decibels) const
     return bandsGraph->yForLevel (decibels);
 }
 
+float MultibandEditor::getShownReduction (int band) const noexcept
+{
+    const auto b = (size_t) juce::jlimit (0, Multiband::numBands - 1, band);
+    return shownBoost[b] > shownReduction[b] ? -shownBoost[b] : shownReduction[b];
+}
+
 juce::Component& MultibandEditor::getMonitor() const noexcept
 {
     return *analysis;
-}
-
-juce::Button& MultibandEditor::getMonitorButton()
-{
-    return bandPanel->monitorButton;
 }
 
 bool MultibandEditor::isMonitorShowing() const
@@ -1513,11 +1624,6 @@ juce::String MultibandEditor::getMonitorKeyName() const
 juce::Component& MultibandEditor::getSidechainPart() const noexcept
 {
     return *sidechain;
-}
-
-juce::Button& MultibandEditor::getSidechainTab()
-{
-    return bandPanel->sidechainTab;
 }
 
 bool MultibandEditor::isSidechainShowing() const
@@ -1543,22 +1649,26 @@ juce::String MultibandEditor::describeListeners() const
         if (devices::isOn (values, Multiband::getBandParameter (band, Multiband::key)))
             bands.add (bandNamesInSentence[band]);
 
-    if (bands.isEmpty())
-        return words::multibandEditor::texts::noBandHearsIt;
+    const juce::String heard = bands.isEmpty()     ? juce::String (words::multibandEditor::texts::noBandHearsIt)
+                               : bands.size() == 1 ? juce::String (words::multibandEditor::heardBy::one (bands[0]))
+                                                   : juce::String (words::multibandEditor::heardBy::several (text::joinList (bands)));
 
-    if (bands.size() == 1)
-        return words::multibandEditor::heardBy::one (bands[0]);
+    // Under it, while the master's compressor hears the mid band.
+    if (devices::isOn (values, Multiband::midDrivesMaster) && canMasterHearMid (values))
+        return heard + '\n' + juce::String (words::multibandEditor::texts::theMasterHearsTheMid);
 
-    return words::multibandEditor::heardBy::several (text::joinList (bands));
+    return heard;
 }
 
 void MultibandEditor::refresh()
 {
     ui::readValues (parameters, values);
+    refreshControls (values);
     bandsGraph->valuesRead();
-    curve->valuesRead();
+    curvePart->curve.valuesRead();
 
-    // The meters into Monitor's newest column, and what the curve's light reaches; Listen, while it is on and shows.
+    // The meters into Monitor's newest column, the picture's reductions, and what the curve's light reaches; Listen, while
+    // it is on and shows.
     if (auto* multiband = device.getProcessor<Multiband>())
     {
         Analysis::Column column {};
@@ -1572,6 +1682,8 @@ void MultibandEditor::refresh()
             const auto reduction = multiband->getReductionMeter (band).take();
             column[b + 3] = reduction <= -120.0f ? 0.0f : reduction;
             shownHeard[(size_t) band] = column[b + 2];
+            shownReduction[(size_t) band] = std::max (std::max (0.0f, column[b + 3]), shownReduction[(size_t) band] - reductionFall);
+            shownBoost[(size_t) band] = std::max (std::max (0.0f, -column[b + 3]), shownBoost[(size_t) band] - reductionFall);
         }
 
         column.back() = multiband->getMainInputMeter().take();
@@ -1607,14 +1719,17 @@ void MultibandEditor::refresh()
     const auto hearsKey = devices::isOn (values, Multiband::getBandParameter (selectedBand, Multiband::key));
     analysis->setKey (hearsKey && source.track.isValid() ? source.name : juce::String(), source.colour);
 
-    // The curve, lit up to the level heard, the bands and Monitor's level marks, repainted when they move.
-    curve->setHeardLevel (shownHeard[(size_t) selectedBand]);
+    // The curve, lit up to the level heard, the bands with their reductions and Monitor's level marks, repainted when they
+    // move.
+    curvePart->curve.setHeardLevel (shownHeard[(size_t) selectedBand]);
     auto numbers = values;
     numbers.push_back (shownHeard[(size_t) selectedBand]);
+    numbers.insert (numbers.end(), shownReduction.begin(), shownReduction.end());
+    numbers.insert (numbers.end(), shownBoost.begin(), shownBoost.end());
 
     if (drawnValues.changed (std::move (numbers)))
     {
-        curve->repaint();
+        curvePart->curve.repaint();
         bandsGraph->repaint();
         analysis->repaint();
     }

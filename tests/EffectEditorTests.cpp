@@ -33,6 +33,7 @@
 #include "ui/devices/AgeEditor.h"
 #include "ui/devices/DelayEditor.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/devices/DeviceGraph.h"
 #include "ui/devices/DeviceWindowContent.h"
 #include "ui/devices/FilterEditor.h"
 #include "ui/devices/ParameterControls.h"
@@ -440,7 +441,8 @@ TEST_CASE ("The wheel over the Filter's response turns its Drive, which its read
     CHECK_FALSE (window.takeRepaintedArea().isEmpty());
 }
 
-TEST_CASE ("The saturator's editor picks its shape with buttons drawn as their curves, and shows how far the sound reaches")
+TEST_CASE ("The saturator's editor picks its shape with pictures of their curves in its header, and a drag up the curve turns the "
+           "drive")
 {
     Song song (Saturator::typeID);
     const auto device = song.getDevice();
@@ -451,9 +453,23 @@ TEST_CASE ("The saturator's editor picks its shape with buttons drawn as their c
     checkEveryParameterButMixHasAControl (editor, Saturator::info);
     phazite::test::checkChildrenApart (editor);
 
-    // Soft is lit; a click on Fold picks it, as one undo step.
+    // Each shape in the header, drawn rather than written, its tooltip saying how it sounds; Soft lit at first.
+    for (int shape = 0; shape < 6; ++shape)
+    {
+        CAPTURE (shape);
+        auto& button = editor.getShapeButton (shape);
+        const auto name = phazite::toString (Saturator::info.parameters[Saturator::shape].choices[(size_t) shape]);
+        CHECK (button.isShowing());
+        CHECK (editor.getHeader()->isParentOf (&button));
+        CHECK (button.getButtonText().isEmpty());
+        CHECK (button.getTitle().contains (name));
+        CHECK (button.getTooltip().startsWith (name + ": "));
+        CHECK (button.getTooltip().length() > name.length() + 10);
+    }
+
+    // A click on Fold picks it, as one undo step.
     CHECK (editor.getShapeButton (0).getToggleState());
-    CHECK (editor.getShapeButton (4).getTitle() == juce::String ("Fold"));
+    CHECK (editor.getShapeButton (4).getTooltip().startsWith ("Fold: "));
     phazite::test::Mouse mouse (editor.getShapeButton (4));
     mouse.click (editor.getShapeButton (4).getLocalBounds().getCentre());
     CHECK (song.valueOf ("shape") == doctest::Approx (4.0f));
@@ -473,7 +489,7 @@ TEST_CASE ("The saturator's editor picks its shape with buttons drawn as their c
     CHECK (song.describeUndo() == juce::String ("Undo Change Drive"));
 
     // Six shapes, Crush last.
-    CHECK (editor.getShapeButton (5).getTitle() == juce::String ("Crush"));
+    CHECK (editor.getShapeButton (5).getTooltip().startsWith ("Crush: "));
     phazite::test::Mouse crushMouse (editor.getShapeButton (5));
     crushMouse.click (editor.getShapeButton (5).getLocalBounds().getCentre());
     CHECK (song.valueOf ("shape") == doctest::Approx (5.0f));
@@ -1356,94 +1372,161 @@ TEST_CASE ("Stereo's fan opens by its Width, closes to a line with Mono, leans w
     CHECK_FALSE (window.takeRepaintedArea().isEmpty());
 }
 
-TEST_CASE (
-    "The Saturator's editor in the default dock shows its curve and its shapes beside Drive and Colour; narrower, the curve narrows first")
+TEST_CASE ("The Saturator's Main shows whole at 552 by 260, its curve first, taking the width, then Drive over Colour and Tone, "
+           "then the Band with Output and Auto Gain under it; Main and More side by side at 1192 by 398")
 {
     Song song (Saturator::typeID);
     phazite::ui::SaturatorEditor editor (song.getDevice());
-    constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
-    REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
-    auto& layout = editor.getLayout();
-
-    // Two pages, their tabs whole in the bar: the curve and its shapes beside Drive and Colour, then the Band. The curve takes
-    // what the knobs and Auto Gain's switch leave of the width.
-    CHECK (layout.getNumPages() == 2);
-    REQUIRE (layout.getMoreTab() != nullptr);
-    CHECK_FALSE (layout.getMoreTab()->isVisible());
-    CHECK (layout.getShownPage() == 0);
-    CHECK (editor.getCurve().isShowing());
-    const auto curveAtDock = editor.getCurve().getWidth();
-    CHECK (curveAtDock >= 260);
-    CHECK (editor.findControlForTests ("drive")->isShowing());
-    CHECK (editor.findControlForTests ("colour")->isShowing());
-
-    // Narrower, the curve and its shapes narrow, as every graph does, to keep Drive and Colour beside them: as far as the
-    // shapes' names let them (their own test), then the columns go into a page each.
-    auto narrowest = dockWidth;
-
-    while (narrowest > 300)
+    phazite::test::TestWindow window (editor, 552, 260);
+    REQUIRE (editor.getMinimumHeightAtWidth (552) <= 260);
+    auto& curve = editor.getCurve();
+    const auto shows = [&editor] (const char* id)
     {
-        editor.setSize (narrowest - 1, dockHeight);
-
-        if (layout.getNumPages() != 2)
-            break;
-
-        --narrowest;
-    }
-
-    editor.setSize (narrowest, dockHeight);
-    CHECK (narrowest < dockWidth - 20);
-    CHECK (editor.getCurve().getWidth() < curveAtDock);
-    CHECK (editor.getCurve().getWidth() >= phazite::ui::GraphTint::minimumWidth);
-    CHECK (editor.findControlForTests ("drive")->isShowing());
-    MESSAGE ("The curve beside Drive and Colour down to " << narrowest << " pixels, " << editor.getCurve().getWidth() << " wide there");
-
-    editor.setSize (460, dockHeight);
-    MESSAGE ("At 460 pixels: " << layout.getNumPages() << " pages, the curve " << editor.getCurve().getWidth() << " wide");
-}
-
-TEST_CASE ("The Saturator's shapes' names show whole at every width its editor is given, down to its least")
-{
-    // The Shape part narrows with the curve, its six buttons sharing its width: never so far that a name is cut off. In JUCE's
-    // look and in Phazite's, each measuring its own font.
-    for (const auto phazitesLook : { false, true })
+        const auto* control = editor.findControlForTests (id);
+        return control != nullptr && control->isShowing();
+    };
+    const auto boundsOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+    const auto check = [&]
     {
-        CAPTURE (phazitesLook);
-        phazite::ui::LookAndFeel lookAndFeel;
+        auto& layout = editor.getLayout();
+        CHECK_FALSE (layout.usesPages());
 
-        if (phazitesLook)
-            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-
-        const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
-        Song song (Saturator::typeID);
-        phazite::ui::SaturatorEditor editor (song.getDevice());
-        constexpr int dockHeight = 268;
-        phazite::test::TestWindow window (editor, 552, dockHeight);
-        const juce::Font nameFont { juce::FontOptions (phazite::ui::TextSize::small) };
-        const auto least = editor.getMinimumWidth();
-
-        for (auto width = 552; width >= least; width -= 2)
+        for (int column = 0; column < layout.getNumColumns(); ++column)
         {
-            CAPTURE (width);
-            editor.setSize (width, dockHeight);
-
-            for (int shape = 0; shape < 6; ++shape)
-            {
-                auto& button = editor.getShapeButton (shape);
-
-                if (! button.isShowing())
-                    continue;
-
-                CAPTURE (button.getName());
-                CHECK (editor.getShapeNameArea (shape).getWidth() >= juce::GlyphArrangement::getStringWidth (nameFont, button.getName()));
-            }
+            CAPTURE (column);
+            CHECK_FALSE (layout.usesTabs (column));
         }
 
-        editor.setSize (least, dockHeight);
-        MESSAGE ("The Saturator's least width " << least << ", its shapes " << editor.getShapeButton (0).getParentComponent()->getWidth()
-                                                << " wide there");
+        CHECK (phazite::test::findCutControls (editor).isEmpty());
+        phazite::test::checkChildrenApart (editor);
+        CHECK (curve.isShowing());
+        CHECK (curve.getWidth() >= phazite::ui::GraphTint::minimumWidth);
+
+        // The shapes in the header; the rest of Main to the right of the curve, the Band on this first screen with its
+        // picture, its edges and Listen.
+        CHECK (editor.getShapeButton (0).isShowing());
+        CHECK (editor.getBandView().isShowing());
+        CHECK (editor.getListenButton().isShowing());
+
+        for (const auto* id : { "drive", "colour", "tone", "band", "bandLow", "bandHigh", "output", "autoGain" })
+        {
+            CAPTURE (id);
+            REQUIRE (shows (id));
+            CHECK (boundsOf (curve).getRight() < boundsOf (*editor.findControlForTests (id)).getX());
+        }
+
+        // Drive the large knob, Colour and Tone side by side under it; Output and Auto Gain under the Band, at the right edge.
+        auto* drive = editor.findControlForTests ("drive");
+        auto* colour = editor.findControlForTests ("colour");
+        auto* tone = editor.findControlForTests ("tone");
+        auto* output = editor.findControlForTests ("output");
+        CHECK (drive->getWidth() >= phazite::ui::knobSize);
+        CHECK (boundsOf (*colour).getY() > boundsOf (*drive).getBottom());
+        CHECK (boundsOf (*tone).getY() == boundsOf (*colour).getY());
+        CHECK (boundsOf (*output).getY() > boundsOf (editor.getBandView()).getBottom());
+        CHECK (boundsOf (*output).getX() > boundsOf (*tone).getRight());
+    };
+
+    // At the dock's size, the Quality is More's, its three buttons.
+    check();
+    CHECK_FALSE (shows ("quality"));
+    REQUIRE (editor.getMoreButton() != nullptr);
+    CHECK (editor.getMoreButton()->isShowing());
+    const auto narrow = curve.getWidth();
+
+    editor.setSize (1192, 398);
+    check();
+    CHECK (editor.areViewsSideBySide());
+    CHECK_FALSE (editor.getMoreButton()->isShowing());
+    REQUIRE (shows ("quality"));
+    auto* quality = dynamic_cast<const phazite::ui::ChoiceButtons*> (editor.findControlForTests ("quality"));
+    REQUIRE (quality != nullptr);
+    CHECK (quality->getNumButtons() == 3);
+    CHECK (curve.getWidth() > narrow);
+}
+
+TEST_CASE ("The Delay's Character shows as its two buttons beside More at a third of the dock")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+    Song song (Delay::typeID);
+    phazite::ui::DelayEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 184, 272);
+    auto* header = editor.getHeader();
+    REQUIRE (header != nullptr);
+    REQUIRE (editor.getMoreButton() != nullptr);
+    CHECK (editor.getMoreButton()->isShowing());
+
+    // Its buttons, whole, in the first row before More, as the room beside More holds them (no list in their place).
+    auto* character = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("character"));
+    REQUIRE (character != nullptr);
+    CHECK (character->isShowing());
+    REQUIRE (header->isParentOf (character));
+    const auto bounds = header->getLocalArea (character, character->getLocalBounds());
+    CHECK (bounds.getY() == 0);
+    CHECK (bounds.getRight() < editor.getMoreButton()->getX());
+    CHECK (character->getWidth() >= character->getCompactWidth());
+    CHECK (phazite::test::findCutControls (*header).isEmpty());
+
+    for (auto* list : phazite::test::findAll<juce::ComboBox> (*header))
+        CHECK_FALSE (list->isShowing());
+}
+
+TEST_CASE ("The Saturator's shapes are a list beside More where their pictures don't fit there, keeping the header to one row")
+{
+    Song song (Saturator::typeID);
+    phazite::ui::SaturatorEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+
+    // From a third of the dock to where the pictures fit beside More: one row, the shapes' list in it, beside More.
+    for (const auto width : { 184, 264, 280, 296 })
+    {
+        CAPTURE (width);
+        editor.setSize (width, 260);
+        auto* header = editor.getHeader();
+        REQUIRE (header != nullptr);
+        CHECK (header->getHeight() < 2 * phazite::ui::ChoiceTabs::height);
+        CHECK_FALSE (editor.getShapeButton (0).isShowing());
+        REQUIRE (editor.getMoreButton() != nullptr);
+        CHECK (editor.getMoreButton()->isShowing());
+        auto shown = 0;
+
+        for (auto* list : phazite::test::findAll<juce::ComboBox> (*header))
+            if (list->isShowing())
+            {
+                ++shown;
+                CHECK (list->getBottom() <= phazite::ui::ChoiceTabs::height);
+                CHECK (list->getRight() < editor.getMoreButton()->getX());
+            }
+
+        CHECK (shown == 1);
+        CHECK (phazite::test::findCutControls (editor).isEmpty());
     }
+
+    // At the dock's width, the pictures beside More, in one row too.
+    editor.setSize (552, 260);
+    CHECK (editor.getShapeButton (0).isShowing());
+    CHECK (editor.getHeader()->getHeight() < 2 * phazite::ui::ChoiceTabs::height);
+}
+
+TEST_CASE ("The Saturator's curve and band name what they drag only while the pointer is over them, as their knobs say it otherwise")
+{
+    Song song (Saturator::typeID);
+    phazite::ui::SaturatorEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+
+    for (auto* picture : { &editor.getCurve(), &editor.getBandView() })
+    {
+        auto* drag = phazite::ui::graph::HandleDrag::findOf (*picture);
+        REQUIRE (drag != nullptr);
+        CHECK (drag->getReadout().isEmpty());
+    }
+
+    phazite::test::Mouse mouse (editor.getCurve());
+    mouse.moveTo (editor.getCurve().getLocalBounds().getCentre());
+    CHECK (phazite::ui::graph::HandleDrag::findOf (editor.getCurve())->getReadout().startsWith ("Drive "));
 }
 
 TEST_CASE ("Stereo's editor shows its picture and its four parts in the default dock, no part under tabs, each control titled")

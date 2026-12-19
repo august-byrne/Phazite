@@ -20,6 +20,11 @@
 // Narrower than its columns side by side, one whose part makes room for it (wrapWhereNarrow()) wraps into as many columns as
 // fit at their own widths where it is given the height for that (getPreferredHeightForWidth()), else as many as their knobs
 // fit (a third of the dock), in more rows (getHeightForWidth()); any other narrows only.
+// A dense table (a multiband's bands, one to a row) is a grid of value strips (Size::strip; docs/design/devices.md, "Value
+// strips"): each knob a ValueStrip with its value on it, each list, buttons or switch drawn as tall (valueStripHeight), each
+// column named once above it by its first row's names (a switch's on its buttons), and each row named by a component its
+// owner gives at its left (setRowHeads()); such a grid narrows only. Or a row of strips that carry their names (a strip's at its
+// left, a list's or buttons' left of them: Size::namedStrip), with no names' line.
 #pragma once
 
 #include "devices/core/DeviceParameter.h"
@@ -59,6 +64,25 @@ std::vector<float> getDefaultValues (const devices::DeviceInfo&);
 // the value it had.
 void readValues (const std::vector<ParameterHandle>&, std::vector<float>& values);
 
+// Where controls find the parameters they show, by their places (devices::DeviceParameter): a device's, by its handle; or the
+// parameters of what isn't a device (a modulator's), as their descriptions and a handle to each, in the same order.
+class ParameterSource
+{
+public:
+    ParameterSource (const DeviceHandle&); // NOLINT(google-explicit-constructor): every device's editor passes its handle
+    ParameterSource (std::vector<devices::ParameterInfo>, std::function<ParameterHandle (int place)>);
+
+    const devices::ParameterInfo* findInfo (devices::DeviceParameter) const; // nullptr for a place it hasn't
+    ParameterHandle getHandle (devices::DeviceParameter) const;              // none for a place it hasn't
+    std::vector<ParameterHandle> getAllHandles() const;                      // in order; none where the device is gone
+    std::vector<float> getDefaultValues() const;                             // the same
+
+private:
+    std::optional<DeviceHandle> device;
+    std::vector<devices::ParameterInfo> infos;
+    std::function<ParameterHandle (int)> handleAt;
+};
+
 // A parameter in a grid of controls: by the device's enum; the name shown under its control, where not its own (less the
 // part's title, getShownName()); and what it does there, where not what its description says (ParameterInfo::help), as a
 // sentence's worth without its name or a full stop (empty: nothing). And, where asked: how a choice shows, where not as its
@@ -68,10 +92,11 @@ struct ParameterEntry
 {
     enum class Shown
     {
-        byCount,    // as ParameterControls says: buttons, a stepped knob or a list
-        buttons,    // its options as buttons across (ChoiceButtons)
-        list,       // a list
-        steppedKnob // a knob that steps through its options
+        byCount,       // as ParameterControls says: buttons, a stepped knob or a list
+        buttons,       // its options as buttons across (ChoiceButtons)
+        list,          // a list
+        steppedKnob,   // a knob that steps through its options
+        buttonsByText, // its options as buttons across, each as wide as its text (ChoiceButtons::Direction::acrossByText)
     };
 
     // The device's values, in its description's order (readValues()), which the device's enum indexes.
@@ -95,6 +120,14 @@ struct ParameterEntry
         return *this;
     }
 
+    // Shown without a name, where its own words say what it is (a choice's buttons: On, Mute, Bypass) and a name would read
+    // as the title of what is next to it.
+    ParameterEntry& withoutName()
+    {
+        named = false;
+        return *this;
+    }
+
     // Faint and still while the test says it does nothing.
     ParameterEntry& doingSomethingWhile (Test test)
     {
@@ -114,6 +147,7 @@ struct ParameterEntry
     juce::String shownName;
     std::optional<juce::String> help;
     Shown shown = Shown::byCount;
+    bool named = true;
     std::vector<juce::String> buttonTexts;
     Test doesSomething;
     std::shared_ptr<const ParameterEntry> other;
@@ -132,12 +166,14 @@ public:
     enum class Size
     {
         compact,
-        large
+        large,
+        strip,     // value strips in a table, each column named once above it
+        namedStrip // value strips that carry their names, in rows
     };
 
     // The parameters, in a grid of columns (0 for one row of all of them). A name starting with dropFromNames drops it,
     // unless its entry gives the name to show under its control.
-    ParameterControls (const DeviceHandle&, const std::vector<ParameterEntry>& parameters, int columns = 0, Size = Size::compact,
+    ParameterControls (const ParameterSource&, const std::vector<ParameterEntry>& parameters, int columns = 0, Size = Size::compact,
                        const juce::String& dropFromNames = {});
     ~ParameterControls() override;
 
@@ -162,6 +198,11 @@ public:
     // ParameterSwitch; nullptr if it has none. Both of a cell two parameters share are found, the one hidden too.
     juce::Component* findControl (devices::DeviceParameter) const;
 
+    // The name this grid shows for one of its controls: its name's line, or in a table the name at its left while that
+    // shows; empty for one it names nowhere (a strip's own caption, a switch's words or a table's column name over another
+    // row are the control's), or that isn't its.
+    juce::String getNameOf (const juce::Component& control) const;
+
     // Whether a parameter's control is still and faint now, as its entry's test says it does nothing (false for one without).
     bool isStill (devices::DeviceParameter) const;
 
@@ -172,6 +213,23 @@ public:
     void showParameters (const DeviceHandle&, const std::vector<devices::DeviceParameter>&, const std::vector<juce::String>& names = {},
                          const std::vector<std::optional<devices::DeviceParameter>>& others = {});
 
+    // For a table of strips (or a row of strips that carry their names), what names each row, one to a row, at its left in a
+    // column so wide: the owner's components (a band's button), which it places and shows and which the owner keeps for as
+    // long as it.
+    void setRowHeads (std::vector<juce::Component*> heads, int width);
+
+    // For a table of strips (or a row of strips that carry their names) narrower than its columns (a third of the dock): one
+    // row shown alone, or every row (none, the default). Alone, each of the row's controls carries its column's name (a
+    // strip's on it, a list's or buttons' at its left, a switch's on its button), wrapped into as many columns as fit whole
+    // in its width where it has the height for their lines, the cells sharing what is to spare; shorter, into more columns,
+    // each cell narrowed alike, its words squeezed (the last resort), down to a compact knob's width; without the names' line
+    // or the heads, which its owner shows otherwise (as tabs that pick the row). And the height that takes at a width, every
+    // row's alike as their columns are: with every name whole, and the least.
+    void showRowAlone (std::optional<int> row);
+    std::optional<int> getRowAlone() const noexcept { return rowAlone; }
+    int getRowAloneHeightForWidth (int width) const;
+    int getRowAloneMinimumHeightForWidth (int width) const;
+
     // Shows the values as they are now, and each control still or not as its test says now; the ticker does it.
     void refresh();
 
@@ -181,8 +239,9 @@ public:
 
     void resized() override;
 
-    // The least cell of a knob so large: the knob and a gap wide, the knob and two lines tall. And the row of a grid of no
-    // knobs: a control and its name's line.
+    // The least cell of a knob so large: the knob and a gap wide, the knob and two lines tall (a strip's: a gap and the least
+    // width a strip is narrowed to wide, valueStripHeight tall). And the row of a grid of no knobs: a control and its name's
+    // line.
     static int getCellWidth (Size);
     static int getCellHeight (Size);
     static int getShortRowHeight();
@@ -194,12 +253,24 @@ private:
     std::vector<std::unique_ptr<Control>> controls;
     const int columns;
     const Size size;
+    std::vector<juce::Component::SafePointer<juce::Component>> rowHeads;
+    int rowHeadWidth = 0;
+    std::optional<int> rowAlone;
     int preferredWidth = 0, preferredHeight = 0;
     bool wraps = false, hasKnobs = false, refreshedByOwner = false;
     std::vector<ParameterHandle> allParameters; // every one of the device's, where a control has a test to read them for
     std::vector<float> values;
 
-    std::unique_ptr<Control> makeControl (const DeviceHandle&, const ParameterEntry&, const juce::String& dropFromNames);
+    std::unique_ptr<Control> makeControl (const ParameterSource&, const ParameterEntry&, const juce::String& dropFromNames,
+                                          bool namedAbove = true);
+    bool isStrips() const noexcept { return size == Size::strip || size == Size::namedStrip; }
+    int getKnobWidth() const noexcept;           // a knob's, or the least a strip is narrowed to
+    int getGap() const noexcept;                 // between cells
+    int getNamesHeight() const;                  // the names' line over a table of strips, or none
+    int getAloneColumnsAt (int width) const;     // as many as fit whole
+    int getMostAloneColumnsAt (int width) const; // as many as fit a compact knob's width each
+    int getAloneLinesHeight (int numColumns) const;
+    void placeRowAlone();
     int getRowHeight() const;
     int getWidthOf (const Control&) const;
     int getDrawnWidth (const Control&, int columnWidth) const; // what it draws of its cell's width
@@ -235,7 +306,7 @@ class ParameterSwitch : public juce::TextButton,
                         private DisplayTicker::Display
 {
 public:
-    ParameterSwitch (const DeviceHandle&, devices::DeviceParameter, const juce::String& buttonText, const juce::String& tooltip);
+    ParameterSwitch (const ParameterSource&, devices::DeviceParameter, const juce::String& buttonText, const juce::String& tooltip);
     ~ParameterSwitch() override;
 
     int getPreferredWidth();
@@ -262,7 +333,8 @@ public:
     {
         across,
         down,
-        twoAcross // in rows of two, the first two over the next two
+        twoAcross,   // in rows of two, the first two over the next two
+        acrossByText // across, each as wide as its text, where their texts' lengths differ much (a multiband band's modes)
     };
 
     // What each option draws in place of its name, where it is a picture (a filter type's response: graph::makeResponseIcon()):
@@ -272,7 +344,7 @@ public:
 
     // Each option's tooltip, in the choice's order, when given; and the text each button shows, where shorter than its
     // choice's name (a slope's "24" for "24 dB"), which the buttons' titles keep; or a picture.
-    ChoiceButtons (const DeviceHandle&, devices::DeviceParameter, Direction = Direction::across,
+    ChoiceButtons (const ParameterSource&, devices::DeviceParameter, Direction = Direction::across,
                    const std::vector<juce::String>& tooltips = {}, const std::vector<juce::String>& shownTexts = {}, Picture = nullptr);
     ~ChoiceButtons() override;
 
@@ -281,7 +353,7 @@ public:
 
     // The size it takes: each button as wide as its text needs (a picture as an icon's room and the margins), controlHeight
     // tall. And across, the least that keeps every text whole: each as wide as the widest text and the margins a button's
-    // text keeps.
+    // text keeps (across by text, each as wide as its own).
     int getPreferredWidth() const;
     int getPreferredHeight() const;
     int getCompactWidth() const;
@@ -302,6 +374,7 @@ private:
     juce::OwnedArray<juce::TextButton> buttons;
     const bool pictures;
 
+    int getTextWidthOf (int index) const; // a button's text and the margins it keeps
     void tick() override { refresh(); }
 };
 

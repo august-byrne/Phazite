@@ -38,6 +38,9 @@ juce::String toString (std::string_view text)
 // What kind of control shows a parameter.
 juce::String getKind (const juce::Component& control)
 {
+    if (dynamic_cast<const phazite::ui::ValueStrip*> (&control) != nullptr)
+        return "strip";
+
     if (dynamic_cast<const phazite::ui::Knob*> (&control) != nullptr)
         return "knob";
 
@@ -65,18 +68,18 @@ juce::String getKind (const juce::Component& control)
     return "picture";
 }
 
-// The name shown for a control: in a grid of controls, the label over its value; a button's text; else its title.
+// The name shown for a control: a value strip's name on it; in a grid of controls, the name the grid shows for it; a
+// button's text; else its title.
 juce::String getShownName (juce::Component& control)
 {
     auto* button = dynamic_cast<juce::Button*> (&control);
 
-    if (auto* grid = dynamic_cast<phazite::ui::ParameterControls*> (control.getParentComponent()); grid != nullptr && button == nullptr)
-    {
-        const auto index = grid->getIndexOfChildComponent (&control);
+    if (auto* strip = dynamic_cast<phazite::ui::ValueStrip*> (&control); strip != nullptr && strip->getCaption().isNotEmpty())
+        return strip->getCaption();
 
-        if (auto* label = index > 0 ? dynamic_cast<juce::Label*> (grid->getChildComponent (index - 1)) : nullptr)
-            return label->getText();
-    }
+    if (auto* grid = dynamic_cast<phazite::ui::ParameterControls*> (control.getParentComponent()); grid != nullptr && button == nullptr)
+        if (const auto name = grid->getNameOf (control); name.isNotEmpty())
+            return name;
 
     if (button != nullptr && button->getButtonText().isNotEmpty())
         return button->getButtonText();
@@ -244,11 +247,19 @@ juce::StringArray describeEditor (const phazite::devices::DeviceInfo& info)
     if (auto* tabs = base->getModeTabs())
         lines.add ("modes: " + describer.describe (*tabs));
 
-    // What the header holds besides the modes' tabs: what the whole device is set by.
+    // What the header holds besides the modes' tabs: what the whole device is set by, itself or in a grid of controls there.
     if (auto* header = base->getHeader())
+    {
         for (auto* item : header->getChildren())
+        {
             if (item != base->getModeTabs() && describer.parameters.count (item) > 0)
                 lines.add ("header: " + describer.describe (*item));
+            else if (auto* grid = dynamic_cast<phazite::ui::ParameterControls*> (item))
+                for (auto* control : grid->getChildren())
+                    if (describer.parameters.count (control) > 0)
+                        lines.add ("header: " + describer.describe (*control));
+        }
+    }
 
     const auto addLayout = [&lines, &describer] (const phazite::ui::DeviceLayout& layout)
     {

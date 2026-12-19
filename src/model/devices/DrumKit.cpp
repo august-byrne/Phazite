@@ -188,6 +188,31 @@ bool isPadEmpty (const Song& song, DeviceID id, int pad)
            || isPadEmpty (song, *device, pad);
 }
 
+int getPadFactorySound (const Song& song, DeviceID id, int pad, int layer)
+{
+    const auto* sampler = findPadSampler (song, id, pad, layer);
+    return sampler != nullptr && getPadFile (song, *sampler, pad, layer) == juce::File() ? getFactorySound (*sampler, pad, layer) : -1;
+}
+
+int getPadKit (const Song& song, DeviceID id)
+{
+    const auto* device = findDevice (song, id);
+
+    if (device == nullptr || ! isDrumSampler (*device))
+        return -1;
+
+    std::vector<int> counts (devices::getFactoryKitNames().size(), 0);
+
+    for (int pad = 0; pad < DrumSampler::numPads; ++pad)
+        if (getPadFile (song, *device, pad, 0) == juce::File())
+            if (const auto kit = devices::getFactoryKitOf (getFactorySound (*device, pad, 0));
+                juce::isPositiveAndBelow (kit, (int) counts.size()))
+                ++counts[(size_t) kit];
+
+    const auto most = std::max_element (counts.begin(), counts.end());
+    return most != counts.end() && *most > 0 ? (int) std::distance (counts.begin(), most) : -1;
+}
+
 std::vector<std::pair<int, juce::String>> getSoundingPads (const Song& song, DeviceID id)
 {
     std::vector<std::pair<int, juce::String>> pads;

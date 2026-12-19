@@ -1275,6 +1275,18 @@ int findFactoryDrum (std::string_view id)
     return found != ids.end() ? (int) (found - ids.begin()) : -1;
 }
 
+int getFactoryKitOf (int sound)
+{
+    const auto kit = sound / DrumSampler::kitPads;
+    return sound >= 0 && sound < (int) numDrums && kit < (int) std::size (kitNames) ? kit : -1;
+}
+
+int getFirstSoundOfKit (int kit)
+{
+    const auto first = kit * DrumSampler::kitPads;
+    return kit >= 0 && kit < (int) std::size (kitNames) && first < (int) numDrums ? first : -1;
+}
+
 std::shared_ptr<const DrumSampler::Sound> getFactoryDrum (int index)
 {
     const auto at = juce::isPositiveAndBelow (index, (int) numDrums) ? (size_t) index : 0;

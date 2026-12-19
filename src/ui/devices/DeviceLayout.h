@@ -146,6 +146,21 @@ public:
     // device the others show, such as a multiband's band. A page isn't named by it.
     void setPinned (int column);
 
+    // The same, only where the room beside it takes the others at their least widths: narrower, it is a page of its own, as
+    // they are (the drum sampler's pads at a third of the dock, beside which none of a pad's controls would fit).
+    void setPinnedWhereRoom (int column);
+
+    // Lays its columns out in rows at any width, a row from each column given (the first always starts one) up to the next:
+    // a row's columns side by side, a line between them, and where the width is narrower than them, wrapping onward as
+    // columns do; its rows one under another. It is as wide as its widest row and as tall as its rows, those that hold a
+    // part that grows (a picture) taking the height left over, or giving way first, down to their least; shorter than
+    // that, it shows its columns in pages, as many of a row's on each as fit side by side. For a view drawn as rows of
+    // groups of controls (the sampler's Main: its sound drawn over a row of its mode's controls and a row of its amp's and
+    // filter's), each group a column, so that a narrower dock shows them in pages rather than cutting a row. An untitled
+    // group in a row with a titled one sits level with the titled one's controls, under its title's row. Call before it is
+    // laid out.
+    void setRows (std::vector<int> firstColumns);
+
     // Makes a column of several parts show as many of them side by side as the width it is given takes, never stacked: all of
     // them, each under its title, where they fit at their own widths; else its first under its title beside the others under
     // tabs, where those two fit; else all under tabs. It is as wide as its widest part and as tall as one under tabs, so that
@@ -180,6 +195,7 @@ public:
     juce::Component* getTitleSwitch (int column, int part) const;
 
     static constexpr int titleHeight = 18, sideTabWidth = 76, pageBarHeight = 22;
+    static juce::FontOptions getTitleFont();   // a part's title as drawn, for what draws a title of its own (the drum pads' kit)
     static constexpr int columnGap = Space::m; // between columns, and between views side by side
 
 private:
@@ -195,6 +211,13 @@ private:
     int pagesInBar = 0;
     juce::Rectangle<int> laidOut; // the area it was last laid out in
     bool laidOutAfterAnother = false;
+    std::vector<size_t> rowStarts; // the columns that start its rows (setRows()); none while its columns are side by side
+
+    bool fitsSideBySide (int width) const; // its columns all in one row at that width
+    bool startsRow (size_t column) const;
+    // In rows (setRows()): the heights of the rows its columns make at a width, each its tallest column's, and the least.
+    std::vector<std::pair<int, int>> getRowHeights (const std::vector<std::vector<size_t>>& rows, int width) const;
+    bool rowGrows (const std::vector<size_t>& row) const; // a part that grows in one of its columns
 
     // A column's heights at the width it is given (its parts' heights there: Part::heightsAt).
     int getStackHeight (size_t column, int width) const;
@@ -222,7 +245,8 @@ private:
         size_t
             part); // where a note after its title goes, as the title is placed                                          // where it shows: placed again in the same area
     int getControlRowHeight (size_t column, const Part&, int width) const; // under tabs, the row over it for that control
-    void placeRow (const std::vector<size_t>& row, juce::Rectangle<int>);
+    void placeRow (const std::vector<size_t>& row, juce::Rectangle<int>,
+                   bool underTitles = false); // underTitles: in setRows()' rows, untitled parts level with titled ones
     void place (size_t column, juce::Rectangle<int>, bool leads);
     void placeStack (int column, juce::Rectangle<int>);
     void placeTabs (int column, juce::Rectangle<int>);

@@ -17,6 +17,7 @@
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
+#include "ui/theme/Popups.h"
 
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -34,11 +35,17 @@ namespace
 {
     using devices::Sampler;
 
-    constexpr int sliceStripHeight = 14;   // under the drawing, in Slice mode: a click there adds a slice
-    constexpr int smallestWaveHeight = 56; // the drawing's least, and the height it wants
-    constexpr int waveHeight = 120;
-    constexpr int smallestWrappedWaveHeight = 32; // its least where the mode's controls wrap into two rows (a third of the dock)
-    constexpr int sampleWidth = 540, smallestSampleWidth = 400; // the Sample part's, wide enough for Slice mode's controls
+    constexpr int sliceStripHeight = 14; // under the drawing, in Slice mode: a click there adds a slice
+    constexpr int waveInset = 2;         // the drawing's area within its edges
+    // The drawing's height, so that Main's two rows of controls fit under it in the default dock (552 x 260), and its least;
+    // its width, which it takes more of where its row has more.
+    constexpr int waveHeight = 84, smallestWaveHeight = 48, sampleWidth = 400;
+    constexpr int instrumentHeight = 152, smallestInstrumentHeight = 100; // the instrument's part, under its button
+    // The filter envelope's picture at its least, lower than the shared block's, so that More's column of it and the LFO
+    // stacks whole under tabs at a third of the dock.
+    constexpr int smallestFilterEnvelopeHeight = 20;
+    // The least the sound's name narrows to in the drawing's corner before the root's chip and Find Root Key go under it.
+    constexpr int cornerNameLeastWidth = soundNameLeastWidth - 2 * Space::l;
     constexpr double snapSeconds = 0.01; // how far a marker looks for a zero crossing to snap to: half a cycle of a low 808
     constexpr float flagSize = 7.0f;     // a marker's flag at its top
     constexpr float auditionVelocity = 0.8f;
@@ -75,6 +82,112 @@ namespace
 } // namespace
 
 //==============================================================================
+// The root key, as a note chip ("C2") in the drawing's corner: a press plays the sound at it, as it is, while held; dragged up
+// or down, the wheel and the arrow keys set it a semitone a step, each one undo step; a double-click puts it back, and a
+// right-click shows its menu (Type a Value..., Automate, Modulate).
+class SamplerEditor::RootChip : public NumberField
+{
+public:
+    explicit RootChip (SamplerEditor& e)
+        : NumberField (getRootName (e.getDevice()), 0.0, 127.0, 1.0, getRootDefault (e.getDevice())),
+          editor (e)
+    {
+        auto handle = getParameterOf (editor.getDevice(), Sampler::root);
+
+        if (const auto* info = findParameterInfo (editor.getDevice(), Sampler::root))
+            setTooltip (describeParameter (*info, handle, juce::String (words::samplerEditor::tooltips::theNoteTheSound)));
+
+        setTextBoxIsEditable (false); // a click plays it; a value is typed from its menu
+        setDoubleClickReturnValue (true, getRootDefault (editor.getDevice()));
+        attachment.setParameter (std::move (handle));
+        attachment.showDeviceText();
+    }
+
+    ~RootChip() override { stop(); }
+
+    void update() { attachment.update(); }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        dragging = false;
+
+        if (e.mods.isPopupMenu())
+            NumberField::mouseDown (e); // its menu
+        else if (isEnabled())
+            play();
+    }
+
+    // A press plays and changes nothing: the root moves only once the pointer has really moved (JUCE's threshold, so that a
+    // hand's jitter while listening retunes nothing; not mouseWasDraggedSinceMouseDown(), which a press held for 300 ms
+    // turns on as well), from where it was then, and what played at the old root stops.
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+            return;
+
+        if (! dragging)
+        {
+            if (! e.source.hasMovedSignificantlySincePressed())
+                return;
+
+            stop();
+            dragging = true;
+            NumberField::mouseDown (e); // the drag begins here
+        }
+
+        NumberField::mouseDrag (e);
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        stop();
+
+        if (dragging || e.mods.isPopupMenu())
+            NumberField::mouseUp (e);
+
+        dragging = false;
+    }
+
+private:
+    SamplerEditor& editor;
+    ParameterAttachment attachment { *this };
+    int playing = -1;
+    bool dragging = false; // past the drag's threshold, moving the root
+
+    static juce::String getRootName (const DeviceHandle& device)
+    {
+        const auto* info = findParameterInfo (device, Sampler::root);
+        return info != nullptr ? toString (info->name) : juce::String();
+    }
+
+    static double getRootDefault (const DeviceHandle& device)
+    {
+        const auto* info = findParameterInfo (device, Sampler::root);
+        return info != nullptr ? (double) info->defaultValue : 0.0;
+    }
+
+    void play()
+    {
+        stop();
+
+        if (auto* sampler = editor.getDevice().getProcessor<Sampler>())
+        {
+            playing = juce::roundToInt (getValue());
+            sampler->audition (playing, auditionVelocity);
+        }
+    }
+
+    void stop()
+    {
+        if (playing >= 0)
+            if (auto* sampler = editor.getDevice().getProcessor<Sampler>())
+                sampler->stopAudition (playing);
+
+        playing = -1;
+    }
+};
+
+//==============================================================================
 // The sound, drawn, with what plays it marked; its markers drag, and it takes a sound dropped on it.
 class SamplerEditor::SampleView : public juce::Component,
                                   public juce::TooltipClient,
@@ -107,8 +220,27 @@ public:
         };
 
         drag.makeHandles = [this] { return makeHandles(); };
+
+        // In its corner: the sound's name, which opens its menu; its root key, a note chip that plays it; Find Root Key.
+        setButtonIntent (soundButton, ButtonIntent::open);
+        soundButton.setTitle (words::samplerEditor::titles::soundChoice);
+        soundButton.setTooltip (words::samplerEditor::tooltips::choosesTheSoundThe);
+        soundButton.onClick = [this]
+        { editor.getSoundMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&soundButton)); };
+        setButtonIntent (findRootButton, ButtonIntent::act);
+        findRootButton.setButtonText (words::samplerEditor::buttons::findRootKey);
+        findRootButton.setTooltip (words::samplerEditor::tooltips::findsTheRootKey);
+        findRootButton.onClick = [this] { editor.getDevice().findRootKey(); };
+        addAndMakeVisible (soundButton);
+        addAndMakeVisible (rootChip);
+        addAndMakeVisible (findRootButton);
+        editor.addControl (Sampler::root, rootChip);
         refresh();
     }
+
+    juce::TextButton soundButton, findRootButton;
+
+    RootChip& getRootChip() { return rootChip; }
 
     float value (int parameter) const { return values[(size_t) parameter]; }                     // as it plays, for the drawing
     float setByHand (int parameter) const { return handles[(size_t) parameter].getBaseValue(); } // for a drag's limits
@@ -117,7 +249,7 @@ public:
     // The drawing's area, and where a part of the sound is across it.
     juce::Rectangle<float> getWaveArea() const
     {
-        auto area = getLocalBounds().toFloat().reduced (2.0f);
+        auto area = getLocalBounds().toFloat().reduced ((float) waveInset);
 
         if (getMode() == Sampler::Mode::slice)
             area.removeFromBottom ((float) sliceStripHeight);
@@ -172,6 +304,20 @@ public:
         barLength = sampler != nullptr ? (double) sampler->getShown().barLength.get() : 4.0;
 
         ui::readValues (handles, values);
+        rootChip.update();
+
+        if (soundButton.getButtonText() != name)
+        {
+            soundButton.setButtonText (name);
+            resized();
+        }
+
+        // The root key's chip and Find Root Key where the root is used: not in Slice mode, where each slice plays at its own pitch.
+        if (cornerMode != getMode())
+        {
+            cornerMode = getMode();
+            resized();
+        }
 
         slices = sound != nullptr ? Sampler::getSlices (*sound, &manual, values, tempo, barLength) : Sampler::Slices();
 
@@ -211,6 +357,7 @@ public:
         const auto width = slicesToClip.getBestWidthForHeight (controlHeight - Space::xs);
         slicesToClip.setBounds (getWidth() - width - Space::xs, Space::xs, width, controlHeight - Space::xs);
         peaksWidth = 0;
+        placeCorner();
     }
 
     void paint (juce::Graphics& g) override
@@ -291,7 +438,7 @@ public:
                     g.drawVerticalLine (juce::roundToInt (xFor (at)), area.getY(), area.getBottom());
         }
 
-        // Its root key, its length, and whether it plays backward.
+        // Its length, and whether it plays backward.
         g.setFont (juce::FontOptions (TextSize::small));
         g.setColour (p.textMuted);
         const auto corner = area.reduced ((float) Space::xs);
@@ -307,12 +454,10 @@ public:
             cornerText = reversed ? juce::String (words::samplerEditor::reversed (length)) : length;
         }
 
-        g.drawText (cornerText, corner, juce::Justification::bottomRight, false);
-
-        if (playMode != Sampler::Mode::slice)
-            g.drawText (
-                words::samplerEditor::root (juce::MidiMessage::getMidiNoteName (juce::roundToInt (value (Sampler::root)), true, true, 4)),
-                corner, juce::Justification::topLeft, false);
+        // Right of the buttons in its corner, where it has room there.
+        if (const auto room = corner.withLeft ((float) (cornerButtonsRight + Space::s));
+            room.getWidth() >= juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), cornerText))
+            g.drawText (cornerText, room, juce::Justification::bottomRight, false);
 
         // What the marker under the pointer, or dragged, is set to.
         graph::paintReadout (g, p, area, drag.getReadout(), juce::Justification::centredTop);
@@ -328,8 +473,17 @@ public:
     // the sound, or the slice under the pointer, while it is held.
     void mouseDown (const juce::MouseEvent& e) override
     {
-        // A right-click is the drag's (a marker's menu): it moves nothing and plays nothing.
-        if (sound == nullptr || e.mods.isPopupMenu())
+        // A right-click on a marker or the loop is the drag's (its parameter's menu); anywhere else on the drawing, the sound's
+        // menu, as a right-click on any picture opens its menu. Neither moves nor plays anything.
+        if (e.mods.isPopupMenu())
+        {
+            if (const auto* handle = drag.findAt (e.position); handle == nullptr || handle->parameters.empty())
+                editor.getSoundMenu().showMenuAsync (getContextMenuOptions (*this, e));
+
+            return;
+        }
+
+        if (sound == nullptr)
             return;
 
         const auto* handle = drag.findAt (e.position);
@@ -504,6 +658,7 @@ private:
     };
 
     SamplerEditor& editor;
+    RootChip rootChip { editor };
     std::vector<ParameterHandle> handles; // every parameter, in the description's order
     graph::HandleDrag drag { *this };     // after the handles it moves
     std::vector<float> values;
@@ -529,8 +684,94 @@ private:
     float startValue = 0.0f, draggedTo = -1.0f;
     int auditioned = -1;
     bool dropping = false;
+    int cornerButtonsRight = 0; // where the buttons in its corner end
+    std::optional<Sampler::Mode> cornerMode;
 
     void tick() override { refresh(); }
+
+    // Its corner's buttons along the bottom of the drawing, at its left: the sound's name, as wide as it needs between its least
+    // and what leaves the others room, then the root's chip and Find Root Key (not in Slice mode). The name narrows first; where
+    // the three still don't fit in one row (a third of the dock), the name goes in a row of its own over the other two, and
+    // Find Root Key in one more where those two don't fit side by side. Where the drawing is too low for those rows in its
+    // lower half (a narrow editor whose rows give the drawing their shortfall), the name goes (the drawing's right-click
+    // opens its menu too) and the chip and Find Root Key keep their row, so that the corner never covers the drawing's top,
+    // where its markers' flags and the loop's band are taken.
+public:
+    // The least height of the drawing at a width: enough for the corner's root row, or its two where the chip and Find Root
+    // Key don't fit side by side, without the name (placeCorner()), with room over them for the markers' flags, so that the
+    // rows' layout never presses it lower.
+    int getLeastHeightAt (int width)
+    {
+        const auto slice = getMode() == Sampler::Mode::slice;
+        const auto areaWidth = width - 2 * waveInset - 2 * Space::xs;
+        const auto rows = slice || areaWidth >= getCornerChipWidth() + Space::xs + getCornerFindWidth() ? 1 : 2;
+        return std::max (smallestWaveHeight,
+                         2 * waveInset + 2 * Space::xs + Space::s + getCornerRowsHeight (rows) + (slice ? sliceStripHeight : 0));
+    }
+
+    static int getCornerRowsHeight (int rows) { return rows * (controlHeight - Space::xs) + (rows - 1) * Space::xs; }
+    static int getCornerChipWidth() { return ParameterControls::getCellWidth (ParameterControls::Size::compact); }
+    int getCornerFindWidth() { return findRootButton.getBestWidthForHeight (controlHeight - Space::xs); }
+
+private:
+    void placeCorner()
+    {
+        const auto area = getWaveArea().toNearestInt().reduced (Space::xs);
+        const auto rowHeight = controlHeight - Space::xs;
+        const auto heightOf = getCornerRowsHeight;
+        const auto chipWidth = getCornerChipWidth();
+        const auto findWidth = getCornerFindWidth();
+        const auto nameWidth = soundButton.getBestWidthForHeight (rowHeight);
+        const auto nameLeast = std::min (nameWidth, cornerNameLeastWidth);
+        const auto rooted = getMode() != Sampler::Mode::slice;
+        const auto rootWidth = rooted ? 2 * Space::xs + chipWidth + findWidth : 0;
+        const auto oneRow = ! rooted || area.getWidth() >= nameLeast + rootWidth;
+        const auto findBesideChip = oneRow || area.getWidth() >= chipWidth + Space::xs + findWidth;
+        const auto rootRows = findBesideChip ? 1 : 2;
+        const auto named = oneRow || 2 * heightOf (1 + rootRows) <= area.getHeight(); // in the drawing's lower half
+        const auto numRows = oneRow ? 1 : rootRows + (named ? 1 : 0);
+        auto rows = area.withTop (area.getBottom() - heightOf (numRows));
+        const auto nextRow = [&rows, rowHeight]
+        {
+            auto row = rows.removeFromTop (rowHeight);
+            rows.removeFromTop (Space::xs);
+            return row;
+        };
+
+        auto row = nextRow();
+        soundButton.setVisible (named);
+        rootChip.setVisible (rooted);
+        findRootButton.setVisible (rooted);
+
+        if (named)
+        {
+            const auto nameRoom = oneRow ? row.getWidth() - rootWidth : row.getWidth();
+            soundButton.setBounds (
+                row.removeFromLeft (std::clamp (nameWidth, std::min (nameLeast, row.getWidth()), std::max (nameLeast, nameRoom))));
+
+            if (rooted)
+            {
+                if (oneRow)
+                    row.removeFromLeft (Space::xs);
+                else
+                    row = nextRow();
+            }
+        }
+
+        if (rooted)
+        {
+            rootChip.setBounds (row.removeFromLeft (chipWidth));
+
+            if (findBesideChip)
+                row.removeFromLeft (Space::xs);
+            else
+                row = nextRow();
+
+            findRootButton.setBounds (row.removeFromLeft (std::min (findWidth, row.getWidth())));
+        }
+
+        cornerButtonsRight = row.getX();
+    }
 
     void setDropping (bool now)
     {
@@ -733,165 +974,125 @@ private:
 };
 
 //==============================================================================
-// The sound's part: the modes, its name, which opens its menu, and Reverse; the drawing; and under it, in one row, the
-// controls of the mode it plays in (in Slice mode, the knob of the way it slices).
-class SamplerEditor::SamplePart : public juce::Component
+// Slice mode's way to slice, with the knob that way has (none by hand): a grid of controls for each way, the one of the way set
+// showing, all as wide and as tall, so that nothing moves as the way changes.
+class SamplerEditor::SliceWays : public juce::Component
 {
 public:
-    // Which of the controls show: Classic's, One-Shot's, then Slice's for each way to slice, in SliceBy's order; none in
-    // Instrument mode (-1), whose instrument takes their place.
-    static constexpr int numControls = 6;
-
-    static int getShown (Sampler::Mode mode, int sliceBy)
+    explicit SliceWays (std::array<ParameterControls*, numSliceWays> g)
+        : grids (g)
     {
-        switch (mode)
-        {
-            case Sampler::Mode::classic:
-                return 0;
-            case Sampler::Mode::oneShot:
-                return 1;
-            case Sampler::Mode::slice:
-                return 2 + std::clamp (sliceBy, 0, 3);
-            case Sampler::Mode::instrument:
-                break;
-        }
+        setTitle (getGridTitle (*grids[0]));
 
-        return -1;
+        for (auto* grid : grids)
+            addChildComponent (grid);
+
+        grids[0]->setVisible (true);
     }
 
-    SamplePart (SamplerEditor& e, ChoiceButtons& m, SampleView& v, SamplerInstrumentView& i, ParameterSwitch& r,
-                std::array<ParameterControls*, numControls> c)
-        : editor (e),
-          modes (m),
-          view (v),
-          instrument (i),
-          reverse (r),
-          controls (c)
+    void show (int way)
     {
-        setButtonIntent (soundButton, ButtonIntent::open);
-        soundButton.setTitle (words::samplerEditor::titles::soundChoice);
-        soundButton.setTooltip (words::samplerEditor::tooltips::choosesTheSoundThe);
-        soundButton.onClick = [this]
-        { editor.getSoundMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&soundButton)); };
-
-        // Its menu where it names one; else Choose at once.
-        setButtonIntent (instrumentButton, ButtonIntent::open);
-        instrumentButton.setTitle (instrumentButtonTitle);
-        instrumentButton.setTooltip (instrumentButtonTip);
-        instrumentButton.onClick = [this]
-        {
-            if (editor.getDevice().getInstrumentFile() == juce::File())
-                editor.chooseInstrument();
-            else
-                editor.getInstrumentMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&instrumentButton));
-        };
-
-        addAndMakeVisible (soundButton);
-        addChildComponent (instrumentButton);
-        addAndMakeVisible (modes);
-        addAndMakeVisible (view);
-        addChildComponent (instrument);
-        addAndMakeVisible (reverse);
-
-        for (auto* each : controls)
-            addChildComponent (each);
+        for (size_t i = 0; i < grids.size(); ++i)
+            grids[i]->setVisible ((int) i == std::clamp (way, 0, numSliceWays - 1));
     }
 
-    // At its own width, and at a narrower one, where the mode's controls can wrap into more rows, leaving the drawing less.
-    int getPreferredHeight() const { return getPreferredHeight (getPreferredWidth()); }
-    int getMinimumHeight() const { return getMinimumHeight (getPreferredWidth()); }
-    int getPreferredHeight (int width) const { return controlHeight + Space::xs + waveHeight + Space::xs + getControlsHeight (width); }
-
-    int getMinimumHeight (int width) const
+    ParameterControls& getShown() const
     {
-        const auto wraps = getControlsHeight (width) > getControlsHeight (getPreferredWidth());
-        return controlHeight + Space::xs + (wraps ? smallestWrappedWaveHeight : smallestWaveHeight) + Space::xs + getControlsHeight (width);
+        for (auto* grid : grids)
+            if (grid->isVisible())
+                return *grid;
+
+        return *grids[0];
     }
 
     int getPreferredWidth() const
     {
-        auto widest = modes.getPreferredWidth() + Space::s + soundNameLeastWidth + Space::s + reverse.getPreferredWidth();
+        auto widest = 0;
 
-        for (auto* each : controls)
-            widest = std::max (widest, each->getPreferredWidth());
+        for (auto* grid : grids)
+            widest = std::max (widest, grid->getPreferredWidth());
 
         return widest;
     }
 
-    void show (int shown)
+    DeviceLayout::Part::Heights getHeightsAt (int width) const
     {
-        for (size_t i = 0; i < controls.size(); ++i)
-            controls[i]->setVisible ((int) i == shown);
+        DeviceLayout::Part::Heights heights;
+
+        for (auto* grid : grids)
+        {
+            heights.height = std::max (heights.height, grid->getPreferredHeightForWidth (width));
+            heights.minimum = std::max (heights.minimum, grid->getHeightForWidth (width));
+        }
+
+        heights.whole = heights.height;
+        return heights;
     }
 
-    ParameterControls& getControls (int index) const { return *controls[(size_t) std::clamp (index, 0, numControls - 1)]; }
-
-    void showSound (const juce::String& name)
+    void resized() override
     {
-        if (soundButton.getButtonText() != name)
-            soundButton.setButtonText (name);
+        for (auto* grid : grids)
+            grid->setBounds (getLocalBounds().withWidth (std::min (getWidth(), std::max (grid->getPreferredWidth(), getWidth() / 2))));
     }
 
-    // In Instrument mode: its name's button and its part in place of the sound's and the drawing (with the mode's row).
-    void showInstrumentMode (bool on, const juce::String& name)
-    {
-        if (instrumentButton.getButtonText() != name)
-            instrumentButton.setButtonText (name);
+private:
+    std::array<ParameterControls*, numSliceWays> grids;
 
-        if (instrument.isVisible() == on)
+    static juce::String getGridTitle (const ParameterControls& grid) { return grid.getTitle(); }
+};
+
+//==============================================================================
+// Instrument mode's part, in the drawing's place: the button that names the instrument (or asks for one), which opens its menu,
+// over the instrument (SamplerInstrumentView.h).
+class SamplerEditor::InstrumentPart : public juce::Component
+{
+public:
+    InstrumentPart (SamplerEditor& e, SamplerInstrumentView& v)
+        : editor (e),
+          view (v)
+    {
+        setTitle (instrumentButtonTitle);
+        setButtonIntent (button, ButtonIntent::open);
+        button.setTitle (instrumentButtonTitle);
+        button.setTooltip (instrumentButtonTip);
+        button.onClick = [this] { editor.getInstrumentMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&button)); };
+
+        addChildComponent (button); // while it names an instrument
+        addAndMakeVisible (view);
+    }
+
+    // The instrument's name on its button; with none, no button, as the instrument's part itself asks for one (its message
+    // and Choose), so that it is said once.
+    void showName (const juce::String& name)
+    {
+        if (button.getButtonText() == name && button.isVisible() == name.isNotEmpty())
             return;
 
-        soundButton.setVisible (! on);
-        view.setVisible (! on);
-        instrumentButton.setVisible (on);
-        instrument.setVisible (on);
+        button.setButtonText (name);
+        button.setVisible (name.isNotEmpty());
         resized();
     }
 
     void resized() override
     {
         auto area = getLocalBounds();
-        auto top = area.removeFromTop (controlHeight);
-        // The choices up to their own width, leaving the sound's name its least beside Reverse; never under half the row.
-        const auto modesRoom = top.getWidth() - Space::s - soundNameLeastWidth - Space::s - reverse.getPreferredWidth();
-        modes.setBounds (top.removeFromLeft (std::min (modes.getPreferredWidth(), std::max (top.getWidth() / 2, modesRoom))));
-        top.removeFromLeft (Space::s);
-        reverse.setBounds (top.removeFromRight (reverse.getPreferredWidth()));
-        top.removeFromRight (Space::s);
-        soundButton.setBounds (top);
-        instrumentButton.setBounds (top);
-        area.removeFromTop (Space::xs);
-        instrument.setBounds (area);
 
-        const auto below = getControlsHeight (getWidth());
+        if (button.isVisible())
+        {
+            auto top = area.removeFromTop (controlHeight);
+            button.setBounds (top.removeFromLeft (
+                std::min (top.getWidth(), std::max (soundNameLeastWidth, button.getBestWidthForHeight (controlHeight)))));
+            area.removeFromTop (Space::xs);
+        }
 
-        for (auto* each : controls)
-            each->setBounds (area.withTop (area.getBottom() - below));
-
-        area.removeFromBottom (below + Space::xs);
         view.setBounds (area);
     }
 
-    juce::TextButton soundButton, instrumentButton;
+    juce::TextButton button;
 
 private:
     SamplerEditor& editor;
-    ChoiceButtons& modes;
-    SampleView& view;
-    SamplerInstrumentView& instrument;
-    ParameterSwitch& reverse;
-    std::array<ParameterControls*, numControls> controls;
-
-    // The tallest mode's, at a width, so that the drawing doesn't move as the mode changes.
-    int getControlsHeight (int width) const
-    {
-        auto tallest = 0;
-
-        for (auto* each : controls)
-            tallest = std::max (tallest, each->getHeightForWidth (width));
-
-        return tallest;
-    }
+    SamplerInstrumentView& view;
 };
 
 //==============================================================================
@@ -899,125 +1100,151 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
     : SynthEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
+    handles = getAllParameters (device, Sampler::info);
+    values = getDefaultValues (Sampler::info);
+
     const auto shown = [this]() -> const Sampler::Shown*
     {
         auto* sampler = device.getProcessor<Sampler>();
         return sampler != nullptr ? &sampler->getShown() : nullptr;
     };
-
-    // The sound: its drawing, the modes, and each mode's controls under it.
-    auto& view = keep (std::make_unique<SampleView> (*this));
-    sampleView = &view;
-    auto& modes = keep (std::make_unique<ChoiceButtons> (
-        device, Sampler::mode, ChoiceButtons::Direction::across,
-        std::vector<juce::String> { words::samplerEditor::texts::playsTheSoundAcross, words::samplerEditor::texts::playsTheSoundTo,
-                                    words::samplerEditor::texts::cutsTheSoundInto, words::samplerEditor::texts::playsAnInstrumentOf }));
-    addControl (Sampler::mode, modes);
-
-    // Each mode's controls in one row (two at a third of the dock, the drawing smaller): Classic's markers and loop,
-    // One-Shot's markers, playback and fades (each with how far a note's start is random, beside its Start), and Slice's
-    // way to slice, with the knob that way has (none by hand), its playback, fades, choke and play-through.
-    const auto row = [this] (const std::vector<ParameterEntry>& parameters) -> ParameterControls&
+    const auto isOnIn = [] (devices::DeviceParameter parameter) -> ParameterEntry::Test
     {
-        auto& made = makeControls (parameters, (int) parameters.size());
-        made.wrapWhereNarrow();
-        return made;
+        return [index = (size_t) parameter.getIndex()] (const std::vector<float>& deviceValues)
+        { return index < deviceValues.size() && devices::isOn (deviceValues[index]); };
     };
 
-    const std::vector<ParameterEntry> sliceEnd { { Sampler::playback, words::samplerEditor::texts::playback },
+    // A group of controls in a row of Main: untitled, a column of its own, so that a narrower dock shows it on a page of its own.
+    const auto group = [this] (const std::vector<ParameterEntry>& parameters) { return makeControlsPart ({}, parameters, 0); };
+
+    // The sound, drawn, taking the width, with its name, its root key and Find Root Key in its corner; and in Instrument mode the
+    // instrument in its place.
+    auto& view = keep (std::make_unique<SampleView> (*this));
+    sampleView = &view;
+    const DeviceLayout::Part sound { .title = {},
+                                     .content = &view,
+                                     .width = sampleWidth,
+                                     .height = waveHeight,
+                                     .minimumHeight = smallestWaveHeight,
+                                     .grows = true,
+                                     .minimumWidth = GraphTint::minimumWidth,
+                                     .heightsAt = [&view] (int width) -> DeviceLayout::Part::Heights
+                                     {
+                                         const auto least = view.getLeastHeightAt (width);
+                                         return { .height = std::max (waveHeight, least), .minimum = least, .whole = least };
+                                     },
+                                     .takesWidth = true };
+
+    auto& instrument = keep (std::make_unique<SamplerInstrumentView> (
+        device, [this] { chooseInstrument(); }, [this] (const juce::File& file) { return dropFile (file); }));
+    instrumentView = &instrument;
+    auto& instrumentHolder = keep (std::make_unique<InstrumentPart> (*this, instrument));
+    instrumentPart = &instrumentHolder;
+    const DeviceLayout::Part instrumentSound { .title = {},
+                                               .content = &instrumentHolder,
+                                               .width = sampleWidth,
+                                               .height = controlHeight + Space::xs + instrumentHeight,
+                                               .minimumHeight = controlHeight + Space::xs + smallestInstrumentHeight,
+                                               .grows = true,
+                                               .minimumWidth = GraphTint::minimumWidth,
+                                               .takesWidth = true };
+
+    // Each mode's controls in a row under the drawing, in groups: Classic's markers (with how far a note's start is random,
+    // beside its Start), then Loop, a button, with the loop's markers and crossfade, faint while it is off; One-Shot's
+    // markers, then its playback and fades; Slice's way to slice with the knob that way has, its playback and fades, then its
+    // choke and play-through. Each mode shows its own alone.
+    const std::vector<ParameterEntry> markers { { Sampler::start, words::samplerEditor::texts::start },
+                                                { Sampler::startRandom, words::samplerEditor::texts::random },
+                                                { Sampler::end, words::samplerEditor::texts::end } };
+    const std::vector<ParameterEntry> playback { { Sampler::playback, words::samplerEditor::texts::playback },
                                                  { Sampler::fadeIn, words::samplerEditor::texts::fadeIn },
-                                                 { Sampler::fadeOut, words::samplerEditor::texts::fadeOut },
-                                                 { Sampler::choke, words::samplerEditor::texts::choke },
-                                                 { Sampler::playThrough, words::samplerEditor::texts::through } };
-    const auto sliceRow = [&] (std::optional<ParameterEntry> knob) -> ParameterControls&
+                                                 { Sampler::fadeOut, words::samplerEditor::texts::fadeOut } };
+    const auto looping = isOnIn (Sampler::loopOn);
+
+    const auto classicMarkers = group (markers);
+    const auto loop =
+        group ({ { Sampler::loopOn, words::samplerEditor::texts::loop },
+                 ParameterEntry (Sampler::loopStart, words::samplerEditor::texts::loopStart).doingSomethingWhile (looping),
+                 ParameterEntry (Sampler::loopEnd, words::samplerEditor::texts::loopEnd).doingSomethingWhile (looping),
+                 ParameterEntry (Sampler::loopCrossfade, words::samplerEditor::texts::crossfade).doingSomethingWhile (looping) });
+    const auto oneShotMarkers = group (markers);
+    const auto oneShotPlayback = group (playback);
+
+    const auto sliceWay = [this] (std::optional<ParameterEntry> knob) -> ParameterControls&
     {
         std::vector<ParameterEntry> parameters { { Sampler::sliceBy, words::samplerEditor::texts::sliceBy } };
 
         if (knob.has_value())
             parameters.push_back (*knob);
 
-        parameters.insert (parameters.end(), sliceEnd.begin(), sliceEnd.end());
-        return row (parameters);
+        auto& made = makeControls (parameters, 0, ParameterControls::Size::compact);
+        made.wrapWhereNarrow();
+        made.setTitle (words::samplerEditor::texts::sliceBy);
+        return made;
     };
+    auto& ways = keep (std::make_unique<SliceWays> (std::array<ParameterControls*, numSliceWays> {
+        &sliceWay (ParameterEntry { Sampler::sensitivity, words::samplerEditor::texts::sensitivity }),
+        &sliceWay (ParameterEntry { Sampler::sliceDivision, words::samplerEditor::texts::division }),
+        &sliceWay (ParameterEntry { Sampler::sliceCount, words::samplerEditor::texts::slices }), &sliceWay (std::nullopt) }));
+    sliceWays = &ways;
+    const auto heightsOfWays = ways.getHeightsAt (ways.getPreferredWidth());
+    const DeviceLayout::Part slicing { .title = {},
+                                       .content = &ways,
+                                       .width = ways.getPreferredWidth(),
+                                       .height = heightsOfWays.height,
+                                       .minimumHeight = heightsOfWays.height,
+                                       .heightsAt = [&ways] (int width) { return ways.getHeightsAt (width); } };
+    const auto slicePlayback = group (playback);
+    const auto sliceChoke =
+        group ({ { Sampler::choke, words::samplerEditor::texts::choke }, { Sampler::playThrough, words::samplerEditor::texts::through } });
 
-    std::array<ParameterControls*, SamplePart::numControls> rows {
-        &row ({ { Sampler::start, words::samplerEditor::texts::start },
-                { Sampler::startRandom, words::samplerEditor::texts::random },
-                { Sampler::end, words::samplerEditor::texts::end },
-                { Sampler::loopOn, words::samplerEditor::texts::loop },
-                { Sampler::loopStart, words::samplerEditor::texts::loopStart },
-                { Sampler::loopEnd, words::samplerEditor::texts::loopEnd },
-                { Sampler::loopCrossfade, words::samplerEditor::texts::crossfade } }),
-        &row ({ { Sampler::start, words::samplerEditor::texts::start },
-                { Sampler::startRandom, words::samplerEditor::texts::random },
-                { Sampler::end, words::samplerEditor::texts::end },
-                { Sampler::playback, words::samplerEditor::texts::playback },
-                { Sampler::fadeIn, words::samplerEditor::texts::fadeIn },
-                { Sampler::fadeOut, words::samplerEditor::texts::fadeOut } }),
-        &sliceRow (ParameterEntry { Sampler::sensitivity, words::samplerEditor::texts::sensitivity }),
-        &sliceRow (ParameterEntry { Sampler::sliceDivision, words::samplerEditor::texts::division }),
-        &sliceRow (ParameterEntry { Sampler::sliceCount, words::samplerEditor::texts::slices }),
-        &sliceRow (std::nullopt),
-    };
+    modeRows = { dynamic_cast<ParameterControls*> (classicMarkers.content), dynamic_cast<ParameterControls*> (oneShotMarkers.content) };
 
-    auto& reverse = keep (std::make_unique<ParameterSwitch> (device, Sampler::reverse, words::samplerEditor::texts::reverse,
-                                                             words::samplerEditor::texts::playsTheSoundBackward));
-    addControl (Sampler::reverse, reverse);
+    // Then the amp's envelope (Classic's: in the other modes the sound's own length and the fades shape a note) and the filter,
+    // titled, its switch on its title, the part faint while it is off; and the level, last of the row above (setRows() levels
+    // an untitled group in a row with a titled one).
+    const auto amp = makeControlsPart (words::samplerEditor::texts::amp,
+                                       { { Sampler::attack, words::synthParts::texts::attack },
+                                         { Sampler::decay, words::synthParts::texts::decay },
+                                         { Sampler::sustain, words::synthParts::texts::sustain },
+                                         { Sampler::release, words::synthParts::texts::release } },
+                                       0);
+    const auto filtering = isOnIn (Sampler::filterOn);
+    auto filter = makeControlsPart (
+        words::synthParts::texts::filter,
+        getFilterControls ({ .type = Sampler::filterType, .cutoff = Sampler::cutoff, .resonance = Sampler::resonance }), 0);
+    filter.titleSwitch = &makePartSwitch (Sampler::filterOn, *filter.content);
+    auto level = group ({ { Sampler::level, words::samplerEditor::texts::level } });
+    level.takesWidth = true;
+    level.standsAtEnd = true;
 
-    // In Instrument mode, the instrument in the drawing's place.
-    auto& instrument = keep (std::make_unique<SamplerInstrumentView> (
-        device, [this] { chooseInstrument(); }, [this] (const juce::File& file) { return dropFile (file); }));
-    instrumentView = &instrument;
-
-    auto& part = keep (std::make_unique<SamplePart> (*this, modes, view, instrument, reverse, rows));
-    samplePart = &part;
-    DeviceLayout::Part sample { .title = words::samplerEditor::texts::sample,
-                                .content = &part,
-                                .width = std::max (sampleWidth, part.getPreferredWidth()),
-                                .height = part.getPreferredHeight(),
-                                .minimumHeight = part.getMinimumHeight(),
-                                .grows = true,
-                                .minimumWidth = std::max (smallestSampleWidth, part.getPreferredWidth()),
-                                .heightsAt = [&part] (int width) -> DeviceLayout::Part::Heights
-                                { return { part.getPreferredHeight (width), part.getMinimumHeight (width) }; } };
-
-    // How it plays: its pitch, and its voices.
-    const auto pitch = makeControlsPart (words::samplerEditor::texts::pitch, { Sampler::root, Sampler::transpose, Sampler::fine }, 3);
-    const auto voice = makeControlsPart (words::samplerEditor::texts::voice,
-                                         { { Sampler::voiceMode, words::samplerEditor::texts::mode },
-                                           { Sampler::glide, words::samplerEditor::texts::glide },
-                                           { Sampler::bendRange, words::samplerEditor::texts::bend },
-                                           { Sampler::velocity, words::samplerEditor::texts::velocity },
-                                           { Sampler::level, words::samplerEditor::texts::level } },
-                                         5);
-
-    // The amp envelope, Classic's.
-    const auto amp = makeEnvelopePart ({ .title = words::samplerEditor::texts::amp,
-                                         .pictureTitle = words::samplerEditor::texts::ampEnvelope,
-                                         .attack = Sampler::attack,
-                                         .decay = Sampler::decay,
-                                         .sustain = Sampler::sustain,
-                                         .release = Sampler::release,
-                                         .attackCurve = Sampler::attackCurve,
-                                         .decayCurve = Sampler::decayCurve,
-                                         .releaseCurve = Sampler::releaseCurve,
-                                         .level = [shown] { return shown() != nullptr ? shown()->amp.get() : 0.0f; },
-                                         .more = { { Sampler::keyTime, words::samplerEditor::texts::keyTime } } })
-                         .part;
-    ampContent = amp.content;
-
-    // The filter, its envelope and the LFO, each switched on at its title.
-    const FilterParameters filterParameters { .on = Sampler::filterOn,
-                                              .type = Sampler::filterType,
-                                              .cutoff = Sampler::cutoff,
-                                              .resonance = Sampler::resonance,
-                                              .keyTracking = Sampler::keyTracking,
-                                              .slope = Sampler::filterSlope,
-                                              .more = { { Sampler::filterEnvelope, words::samplerEditor::texts::envelope },
-                                                        { Sampler::filterVelocity, words::samplerEditor::texts::velocity } } };
-    auto& filterView = makeFilterView (filterParameters, Sampler::info, Sampler::getFilterMagnitude,
-                                       [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; });
-    const auto filter = makeFilterPart (filterParameters, filterView);
+    // More: its pitch, its voices, the amp's curves and Key Time (Classic's), the filter's slope and how far the keys and
+    // velocity move it; the filter's envelope with its switch and how far it moves the cutoff, and the LFO.
+    const auto pitch = makeControlsPart (words::samplerEditor::texts::pitch, { Sampler::transpose, Sampler::fine }, 2);
+    const auto voice = makeVoicePart ({ .mode = Sampler::voiceMode,
+                                        .glide = Sampler::glide,
+                                        .bend = Sampler::bendRange,
+                                        .more = { { Sampler::velocity, words::samplerEditor::texts::velocity } },
+                                        .columns = 4 });
+    // Slice's: a slice plays at its own pitch, as a voice of its own, so the voices' mode and Glide do nothing there.
+    const auto sliceVoice = makeControlsPart (
+        words::synthParts::texts::voice,
+        { { Sampler::bendRange, words::synthParts::texts::bend }, { Sampler::velocity, words::samplerEditor::texts::velocity } }, 2);
+    const auto ampMore = makeControlsPart (words::samplerEditor::texts::ampShape,
+                                           { { Sampler::attackCurve, words::synthParts::texts::attackCurve },
+                                             { Sampler::decayCurve, words::synthParts::texts::decayCurve },
+                                             { Sampler::releaseCurve, words::synthParts::texts::releaseCurve },
+                                             { Sampler::keyTime, words::samplerEditor::texts::keyTime } },
+                                           4);
+    const auto classicType = isClassicType (Sampler::filterType);
+    const auto filterMore = makeControlsPart (
+        words::samplerEditor::texts::filterShape,
+        { ParameterEntry (Sampler::filterSlope, words::synthParts::texts::slope)
+              .doingSomethingWhile ([classicType, filtering] (const std::vector<float>& deviceValues)
+                                    { return classicType (deviceValues) && filtering (deviceValues); }),
+          ParameterEntry (Sampler::keyTracking, words::synthParts::texts::key).doingSomethingWhile (filtering),
+          ParameterEntry (Sampler::filterVelocity, words::samplerEditor::texts::velocity).doingSomethingWhile (filtering) },
+        3);
 
     const auto filterEnvelope = makeEnvelopePart ({ .title = words::samplerEditor::texts::filterEnvelope,
                                                     .pictureTitle = words::samplerEditor::texts::filterEnvelopePicture,
@@ -1029,7 +1256,9 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                                     .decayCurve = Sampler::filterDecayCurve,
                                                     .releaseCurve = Sampler::filterReleaseCurve,
                                                     .level = [shown] { return shown() != nullptr ? shown()->filterEnvelope.get() : 0.0f; },
-                                                    .partSwitch = Sampler::filterEnvelopeOn })
+                                                    .more = { { Sampler::filterEnvelope, words::samplerEditor::texts::amount } },
+                                                    .partSwitch = Sampler::filterEnvelopeOn,
+                                                    .pictureMinimumHeight = smallestFilterEnvelopeHeight })
                                     .part;
 
     const auto lfo = makeLfoPart ({ .title = words::samplerEditor::texts::lfo,
@@ -1039,12 +1268,35 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                     .phase = [shown] { return shown() != nullptr ? shown()->lfoPhase.get() : -1.0f; },
                                     .depth = Sampler::lfoDepth,
                                     .more = { { Sampler::lfoTarget, words::samplerEditor::texts::target } },
-                                    .columns = 2,
+                                    .columns = 4,
                                     .partSwitch = Sampler::lfoOn });
 
-    // The sound alone on the first page of the default dock, as wide as the dock; then how it plays and the amp; then the filter
-    // and its envelope, and the LFO.
-    setParts ({ { sample }, { pitch, voice }, { amp }, { filter }, { filterEnvelope }, { lfo } });
+    // The header: the four modes, Reverse where the sound plays (not in Instrument mode, whose recordings play as they are),
+    // and More.
+    auto& reverse = keep (std::make_unique<ParameterSwitch> (device, Sampler::reverse, words::samplerEditor::texts::reverse,
+                                                             words::samplerEditor::texts::playsTheSoundBackward));
+    addControl (Sampler::reverse, reverse);
+
+    for (const auto mode : { Sampler::Mode::classic, Sampler::Mode::oneShot, Sampler::Mode::slice })
+        addToHeader (reverse, reverse.getPreferredWidth(), reverse.getPreferredWidth(), (int) mode);
+
+    // Each mode's Main in rows: the sound; its controls with the level last; then the amp's (Classic's), Slice's choke and the
+    // filter. And its More.
+    setModes (Sampler::mode,
+              { { .main = { { sound }, { classicMarkers }, { loop }, { level }, { amp }, { filter } },
+                  .more = { { pitch, voice, ampMore, filterMore }, { filterEnvelope, lfo } },
+                  .mainRows = { 1, 4 } },
+                { .main = { { sound }, { oneShotMarkers }, { oneShotPlayback }, { level }, { filter } },
+                  .more = { { pitch, voice, filterMore }, { filterEnvelope, lfo } },
+                  .mainRows = { 1, 4 } },
+                { .main = { { sound }, { slicing }, { slicePlayback }, { level }, { sliceChoke }, { filter } },
+                  .more = { { pitch, sliceVoice, filterMore }, { filterEnvelope, lfo } },
+                  .mainRows = { 1, 4 } },
+                { .main = { { instrumentSound }, { filter }, { level } },
+                  .more = { { pitch, voice, filterMore }, { filterEnvelope, lfo } },
+                  .mainRows = { 1 } } },
+              { words::samplerEditor::texts::playsTheSoundAcross, words::samplerEditor::texts::playsTheSoundTo,
+                words::samplerEditor::texts::cutsTheSoundInto, words::samplerEditor::texts::playsAnInstrumentOf });
     refresh();
 }
 
@@ -1057,16 +1309,34 @@ juce::Component& SamplerEditor::getSampleView() const
 
 juce::Button& SamplerEditor::getSoundButton() const
 {
-    return samplePart->soundButton;
+    return sampleView->soundButton;
+}
+
+juce::Slider& SamplerEditor::getRootChip() const
+{
+    return sampleView->getRootChip();
+}
+
+juce::Button& SamplerEditor::getFindRootKeyButton() const
+{
+    return sampleView->findRootButton;
 }
 
 juce::Component& SamplerEditor::getModeControls (int mode) const
 {
-    if (static_cast<Sampler::Mode> (mode) == Sampler::Mode::instrument)
-        return *instrumentView;
+    switch (static_cast<Sampler::Mode> (mode))
+    {
+        case Sampler::Mode::classic:
+            return *modeRows[0];
+        case Sampler::Mode::oneShot:
+            return *modeRows[1];
+        case Sampler::Mode::slice:
+            return sliceWays->getShown();
+        case Sampler::Mode::instrument:
+            break;
+    }
 
-    const auto sliceBy = devices::choice<int> (getParameterOf (device, Sampler::sliceBy).getValue());
-    return samplePart->getControls (SamplePart::getShown (static_cast<Sampler::Mode> (mode), sliceBy));
+    return *instrumentView;
 }
 
 float SamplerEditor::getMarkerX (devices::DeviceParameter parameter) const
@@ -1123,18 +1393,12 @@ juce::PopupMenu SamplerEditor::getSoundMenu()
                       if (safe != nullptr)
                           safe->chooseFile();
                   });
-    menu.addItem (words::samplerEditor::menu::findRootKey,
-                  [safe]
-                  {
-                      if (safe != nullptr)
-                          safe->device.findRootKey();
-                  });
     return menu;
 }
 
 juce::Button& SamplerEditor::getInstrumentButton() const
 {
-    return samplePart->instrumentButton;
+    return instrumentPart->button;
 }
 
 SamplerInstrumentView& SamplerEditor::getInstrumentView() const
@@ -1229,38 +1493,32 @@ void SamplerEditor::chooseFile()
 
 void SamplerEditor::refresh()
 {
-    // The sound's name, the mode's controls, and the parts the mode doesn't use faint: the amp envelope outside Classic, the
-    // root key and the voices' mode and glide in Slice mode, where each slice plays at its own pitch and choke cuts them; in
-    // Instrument mode, the instrument in the drawing's place, its regions' own keys taking the root's place and Reverse
-    // unused (docs/design/devices/sampler.md).
-    const auto playMode = devices::choice<Sampler::Mode> (getParameterOf (device, Sampler::mode).getValue());
+    // The mode shown as it is set (an undo, automation), before the ticker's next refresh of its tabs; then the values once for
+    // every grid that shows, and what the mode shows: the sound drawn, or the instrument (whose view asks the model only when
+    // its load moved on, so that its name is read from what it shows); and Slice mode's knob for the way it slices.
+    if (auto* tabs = getModeTabs())
+        tabs->refresh();
+
+    readValues (handles, values);
+    refreshControls (values);
+
+    const auto playMode = devices::choice<Sampler::Mode> (values[(size_t) Sampler::mode]);
     const auto instrumentMode = playMode == Sampler::Mode::instrument;
 
     if (! instrumentMode)
         modeBeforeInstrument = playMode;
 
-    samplePart->showSound (device.getSampleName());
-    samplePart->show (SamplePart::getShown (playMode, devices::choice<int> (getParameterOf (device, Sampler::sliceBy).getValue())));
+    sliceWays->show (devices::choice<int> (values[(size_t) Sampler::sliceBy]));
 
-    // The instrument's view asks the model only when its load moved on, so its name is read from what it shows.
     if (instrumentMode)
-        instrumentView->refresh();
-    else
-        sampleView->refresh();
-
-    const auto& instrumentName = instrumentView->getShown().name;
-    samplePart->showInstrumentMode (instrumentMode, instrumentName.isNotEmpty() ? instrumentName : juce::String (chooseInstrumentText));
-
-    const auto faintUnless = [] (juce::Component* control, bool used)
     {
-        if (control != nullptr)
-            control->setAlpha (used ? 1.0f : SwitchTint::partOff);
-    };
-
-    faintUnless (ampContent, playMode == Sampler::Mode::classic);
-    faintUnless (findControl (Sampler::root), playMode != Sampler::Mode::slice && ! instrumentMode);
-    faintUnless (findControl (Sampler::voiceMode), playMode != Sampler::Mode::slice);
-    faintUnless (findControl (Sampler::glide), playMode != Sampler::Mode::slice);
-    faintUnless (findControl (Sampler::reverse), ! instrumentMode);
+        instrumentView->refresh();
+        const auto& instrumentName = instrumentView->getShown().name;
+        instrumentPart->showName (instrumentName);
+    }
+    else
+    {
+        sampleView->refresh();
+    }
 }
 } // namespace phazite::ui

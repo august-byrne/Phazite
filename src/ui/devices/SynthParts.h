@@ -202,11 +202,16 @@ protected:
     explicit SynthEditorBase (const DeviceHandle&);
 
     // A filter's parameters: its switch, its type, cutoff, resonance, key tracking and slope; and the device's own controls
-    // after them (the FM synth's and the Sampler's envelope amount and velocity, the Synth's drive and character).
+    // after them (the FM synth's envelope amount and velocity, the Synth's drive and character). A filter without a switch,
+    // key tracking or a slope (a drum sampler pad's) leaves them out; one whose type can be off (Off among its types) says
+    // when it filters (filtersWhile), its controls after the type faint and still while it doesn't.
     struct FilterParameters
     {
-        devices::DeviceParameter on, type, cutoff, resonance, keyTracking, slope;
+        std::optional<devices::DeviceParameter> on {};
+        devices::DeviceParameter type, cutoff, resonance;
+        std::optional<devices::DeviceParameter> keyTracking {}, slope {};
         std::vector<ParameterEntry> more {};
+        ParameterEntry::Test filtersWhile {};
     };
 
     // Its response, "Filter response", drawn for the device's values (in its description's order) as they are now by the synth's

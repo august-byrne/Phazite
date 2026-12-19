@@ -1283,32 +1283,19 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     const std::map<std::string, juce::String> cutAtAThird {
         { "phaziteCompressor Compress", "\"0.00 ms\", \"Look-Ahead\", Look-Ahead" },
         { "phaziteCompressor Duck", "\"120 ms\", \"0%\"" },
-        { "phaziteDrums", "Pad 36 Start, Pad 36 Attack, Pad 36 Hold, Pad 36 Decay, Pad 36 Mode: One-Shot, Pad 36 Mode: Gate, Pad 36 Level, Pad 36 Pan, "
-                          "Pad 36 Velocity, Pad 36 Choke, Pad 36 Cut Itself, Pad 36 Mute, Pad 36 Solo, Pad 36 Tune, Pad 36 Fine, "
-                          "Pad 36 Sweep, Pad 36 Sweep Time, Pad 36 Layer Mode, Pad 36 Layer 1 Level, Pad 36 Layer 2 Level, "
-                          "Pad 36 Layer 3 Level, Pad 36 Layer 4 Level, Pad 36 Filter, Pad 36 Cutoff, Pad 36 Resonance, "
-                          "Pad 36 Velocity to Cutoff, Output" },
         { "phaziteFM", "Op 1 Level, Op 1 Ratio, Op 1 Fine, Op 1 Attack, Op 1 Attack Curve, Op 1 Decay, Op 1 Decay Curve, "
                        "Op 1 Sustain, Op 1 Release, Op 1 Release Curve, Op 2 On, Op 2 Level, Op 2 Ratio, Op 2 Fine, Op 2 Attack, "
                        "Op 2 Attack Curve, Op 2 Decay, Op 2 Decay Curve, Op 2 Sustain, Op 2 Release, Op 2 Release Curve, Op 3 On, "
                        "Op 3 Level, Op 3 Ratio, Op 3 Fine, Op 3 Attack, Op 3 Attack Curve, Op 3 Decay, Op 3 Decay Curve, "
                        "Op 3 Sustain, Op 3 Release, Op 3 Release Curve, Op 4 On, Op 4 Level, Op 4 Ratio, Op 4 Fine, Op 4 Attack, "
                        "Op 4 Attack Curve, Op 4 Decay, Op 4 Decay Curve, Op 4 Sustain, Op 4 Release, Op 4 Release Curve" },
-        { "phaziteMultiband", "Master Width, Master Drive, Master Ceiling, Master Release, Master Hold, Master Slow Release, "
-                              "Master Curve, Master Release Curve, Master Output" },
     };
     // clang-format on
     std::map<std::string, juce::StringArray> cutThere;
 
     // The names cut short at the default dock's width, on every page and under every tab (findCutWords()), by the editor's key
-    // as above: only names the editors' words made longer where their editors' own layouts don't make room for them yet
-    // (the Drum Sampler's pad strip, the Multiband's panel), as a column narrows its widest cells
-    // first and draws a name squeezed only as a last resort (tests/DeviceFrameTests.cpp checks that too, by what the
-    // controls draw).
-    const std::map<std::string, juce::String> cutWordsAtDefault {
-        { "phaziteDrums", "\"Pad Velocity\"" },
-        { "phaziteMultiband", "\"Look-Ahead\", \"Slow Release\", \"Release Curve\"" },
-    };
+    // as above: none, as a column narrows its widest cells first and draws a name squeezed only as a last resort
+    // (tests/DeviceFrameTests.cpp checks that too, by what the controls draw).
     std::map<std::string, juce::StringArray> cutWords;
 
     // The labels of the graphs showing in an editor that meet one another or reach past their graph's edge, by their words:
@@ -1553,7 +1540,7 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
         entry.second.removeDuplicates (false);
 
     checkWithin (cutThere, cutAtAThird);
-    checkWithin (cutWords, cutWordsAtDefault);
+    checkWithin (cutWords, {});
 }
 
 TEST_CASE ("Beside a container, its chains side by side, each a card with its switch, its knobs, its devices and its own + Effect")

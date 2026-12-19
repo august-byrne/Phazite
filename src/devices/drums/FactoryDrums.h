@@ -30,6 +30,11 @@ std::span<const std::string_view> getFactoryKitNames();
 // The index of the factory sound kept by that name (an ID), or -1.
 int findFactoryDrum (std::string_view id);
 
+// The kit a factory sound is of (its index among getFactoryKitNames()), or -1 for an index that is no factory sound; and
+// the first of a kit's sounds (its index above), or -1 for no kit. Each kit's sounds are DrumSampler::kitPads in a row.
+int getFactoryKitOf (int sound);
+int getFirstSoundOfKit (int kit);
+
 // A factory sound, its peak at -6 dB so that hits add up: made once, and then shared while anything holds it (the default
 // kit's for good, since every new sampler plays it); for an index that isn't one, the first. Not on the audio thread:
 // making one takes a few milliseconds.

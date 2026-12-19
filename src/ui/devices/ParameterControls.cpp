@@ -73,6 +73,66 @@ std::vector<ParameterHandle> getAllParameters (const DeviceHandle& device, const
     return handles;
 }
 
+ParameterSource::ParameterSource (const DeviceHandle& handle)
+    : device (handle)
+{
+}
+
+ParameterSource::ParameterSource (std::vector<devices::ParameterInfo> parameters, std::function<ParameterHandle (int)> handles)
+    : infos (std::move (parameters)),
+      handleAt (std::move (handles))
+{
+}
+
+const devices::ParameterInfo* ParameterSource::findInfo (devices::DeviceParameter parameter) const
+{
+    if (device.has_value())
+        return findParameterInfo (*device, parameter);
+
+    const auto index = parameter.getIndex();
+    return juce::isPositiveAndBelow (index, (int) infos.size()) ? &infos[(size_t) index] : nullptr;
+}
+
+ParameterHandle ParameterSource::getHandle (devices::DeviceParameter parameter) const
+{
+    if (device.has_value())
+        return getParameterOf (*device, parameter);
+
+    return findInfo (parameter) != nullptr && handleAt != nullptr ? handleAt (parameter.getIndex()) : ParameterHandle();
+}
+
+std::vector<ParameterHandle> ParameterSource::getAllHandles() const
+{
+    if (device.has_value())
+    {
+        const auto* info = device->getInfo();
+        return info != nullptr ? getAllParameters (*device, *info) : std::vector<ParameterHandle>();
+    }
+
+    std::vector<ParameterHandle> handles;
+
+    for (int i = 0; i < (int) infos.size(); ++i)
+        handles.push_back (handleAt != nullptr ? handleAt (i) : ParameterHandle());
+
+    return handles;
+}
+
+std::vector<float> ParameterSource::getDefaultValues() const
+{
+    if (device.has_value())
+    {
+        const auto* info = device->getInfo();
+        return info != nullptr ? ui::getDefaultValues (*info) : std::vector<float>();
+    }
+
+    std::vector<float> values;
+
+    for (const auto& parameter : infos)
+        values.push_back (parameter.defaultValue);
+
+    return values;
+}
+
 std::vector<float> getDefaultValues (const devices::DeviceInfo& info)
 {
     std::vector<float> values;
@@ -201,25 +261,6 @@ namespace
         return getTextWidth (juce::Font (juce::FontOptions (TextSize::body)), text) + 2 * Space::m;
     }
 
-    // The widest of the values a knob shows over its travel, each digit as wide as the widest: what its value's line needs.
-    int getWidestValue (Knob& knob)
-    {
-        auto widest = 0;
-        constexpr int steps = 16;
-
-        for (int i = 0; i <= steps; ++i)
-        {
-            auto text = knob.getTextFromValue (knob.proportionOfLengthToValue ((double) i / steps));
-
-            for (const auto digit : juce::String ("123456789")) // not user text: digits, each written as the widest
-                text = text.replaceCharacter (digit, '0');
-
-            widest = std::max (widest, getTextWidth (getNameFont(), text));
-        }
-
-        return widest;
-    }
-
     // What each of a choice's buttons says in the hint bar: the choice's description, as a list's.
     void setTooltips (ChoiceButtons& buttons, const juce::String& help)
     {
@@ -293,6 +334,13 @@ struct ParameterControls::Control
     std::unique_ptr<ParameterAttachment> knobAttachment;
     std::unique_ptr<ChoiceAttachment> boxAttachment;
     int ownWidth = 0; // its cell's least
+    int nameLeft = 0; // what its name takes at its left, where a row of strips carries names
+
+    // In a table of strips, with its row shown alone (showRowAlone()): its column's name, on it (a strip's caption) or at its
+    // left (sideName, a list's or buttons'), and what its cell then takes.
+    juce::String columnName;
+    std::unique_ptr<juce::Label> sideName;
+    int aloneWidth = 0, aloneNameLeft = 0;
 
     ParameterEntry::Test doesSomething;
     bool still = false;
@@ -328,6 +376,9 @@ struct ParameterControls::Control
             if (each != nullptr)
                 each->setVisible (shown);
 
+        if (sideName != nullptr && ! shown)
+            sideName->setVisible (false);
+
         if (stillCover != nullptr)
             stillCover->setVisible (shown && still);
     }
@@ -335,12 +386,56 @@ struct ParameterControls::Control
 
 int ParameterControls::getCellWidth (Size size)
 {
-    return (size == Size::large ? knobSize : compactKnobSize) + Space::m;
+    switch (size)
+    {
+        case Size::large:
+            return knobSize + Space::m;
+        case Size::strip:
+        case Size::namedStrip:
+            return compactKnobSize + Space::xs;
+        case Size::compact:
+            break;
+    }
+
+    return compactKnobSize + Space::m;
 }
 
 int ParameterControls::getCellHeight (Size size)
 {
-    return (size == Size::large ? knobSize : compactKnobSize) + 2 * labelLineHeight;
+    switch (size)
+    {
+        case Size::large:
+            return knobSize + 2 * labelLineHeight;
+        case Size::strip:
+        case Size::namedStrip:
+            return valueStripHeight;
+        case Size::compact:
+            break;
+    }
+
+    return compactKnobSize + 2 * labelLineHeight;
+}
+
+int ParameterControls::getKnobWidth() const noexcept
+{
+    return size == Size::large ? knobSize : compactKnobSize; // a strip is narrowed no further than a compact knob is wide
+}
+
+int ParameterControls::getGap() const noexcept
+{
+    return isStrips() ? Space::xs : Space::s;
+}
+
+int ParameterControls::getNamesHeight() const
+{
+    if (size != Size::strip)
+        return 0;
+
+    for (const auto& control : controls)
+        if (control->name != nullptr)
+            return labelLineHeight;
+
+    return 0;
 }
 
 int ParameterControls::getShortRowHeight()
@@ -348,10 +443,10 @@ int ParameterControls::getShortRowHeight()
     return controlHeight + labelLineHeight;
 }
 
-std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (const DeviceHandle& device, const ParameterEntry& entry,
-                                                                            const juce::String& dropFromNames)
+std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (const ParameterSource& device, const ParameterEntry& entry,
+                                                                            const juce::String& dropFromNames, bool namedAbove)
 {
-    const auto* found = findParameterInfo (device, entry.parameter);
+    const auto* found = device.findInfo (entry.parameter);
 
     if (found == nullptr)
     {
@@ -361,14 +456,15 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
 
     const auto& parameter = *found;
     const auto fullName = toString (parameter.name);
-    auto handle = device.getParameter (parameter.id);
+    auto handle = device.getHandle (entry.parameter);
     const auto help = describeParameter (parameter, handle, entry.help);
     auto control = std::make_unique<Control>();
     control->parameter = entry.parameter.getIndex();
-    control->handle = device.getParameter (parameter.id);
+    control->handle = device.getHandle (entry.parameter);
     control->doesSomething = entry.doesSomething;
     const auto shownName = entry.shownName.isNotEmpty() ? entry.shownName : getShownName (fullName, dropFromNames);
-    const auto knob = size == Size::large ? knobSize : compactKnobSize;
+    const auto knob = getKnobWidth();
+    const auto gap = getGap();
 
     // A choice by its count: two to six options whose buttons fit in three cells as buttons, more numbers as a stepped knob,
     // the rest as a list.
@@ -382,6 +478,7 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
         switch (entry.shown)
         {
             case ParameterEntry::Shown::buttons:
+            case ParameterEntry::Shown::buttonsByText:
                 kind = Control::Kind::buttons;
                 break;
             case ParameterEntry::Shown::list:
@@ -408,10 +505,25 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
 
     control->kind = kind;
 
-    // Its name over nothing for a switch, whose button carries it; else in the line under the control.
-    if (kind != Control::Kind::toggle)
+    // Its name over nothing for a switch, whose button carries it; else in the line under the control. In a table of strips,
+    // over its column for its first row's alone; a strip that carries its name, on it, and a list or buttons, left of them.
+    const auto namedOnStrip = size == Size::namedStrip && kind == Control::Kind::knob;
+    const auto hasNameLine = entry.named && kind != Control::Kind::toggle && ! namedOnStrip && (size != Size::strip || namedAbove);
+    const auto nameWidth = hasNameLine ? getTextWidth (getNameFont(), shownName) + Space::xs : 0;
+    const auto nameLeft = size == Size::namedStrip ? nameWidth : 0; // what a name left of its control takes of the cell
+
+    if (hasNameLine)
     {
         control->name = makeLabel (shownName);
+
+        if (size == Size::namedStrip)
+        {
+            control->name->setJustificationType (juce::Justification::centredLeft);
+            control->name->setBorderSize ({ 1, 0, 1, Space::xs });
+            setThemeColour (*control->name, juce::Label::textColourId, &Palette::textMuted);
+            control->nameLeft = nameLeft;
+        }
+
         addAndMakeVisible (*control->name);
     }
 
@@ -419,6 +531,32 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
     {
         case Control::Kind::knob:
         {
+            if (isStrips())
+            {
+                auto strip = std::make_unique<ValueStrip> (fullName, parameter.defaultValue);
+
+                if (namedOnStrip)
+                    strip->setCaption (shownName);
+
+                showAsParameter (*strip, parameter);
+                control->knobAttachment = std::make_unique<ParameterAttachment> (*strip);
+                control->knobAttachment->setParameter (std::move (handle));
+                strip->refreshValue();
+                control->ownWidth = std::max (strip->getPreferredWidth(), nameWidth) + gap; // as its parameter writes its values
+
+                if (size == Size::strip)
+                {
+                    strip->setCaption (shownName);
+                    control->aloneWidth = strip->getPreferredWidth() + gap;
+                    strip->setCaption ({});
+                }
+                control->knob = std::move (strip);
+                control->knob->setTooltip (help);
+                addAndMakeVisible (*control->knob);
+                hasKnobs = true;
+                break;
+            }
+
             control->knob = std::make_unique<Knob> (fullName, parameter.defaultValue);
             showAsParameter (*control->knob, parameter);
             control->knobAttachment = std::make_unique<ParameterAttachment> (*control->knob);
@@ -431,18 +569,22 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
             addAndMakeVisible (*control->knob);
             addAndMakeVisible (*control->value);
             hasKnobs = true;
-            control->ownWidth = std::max (
-                { knob + Space::m, getTextWidth (getNameFont(), shownName) + Space::xs, getWidestValue (*control->knob) + Space::xs });
+            control->ownWidth = std::max ({ knob + Space::m, getTextWidth (getNameFont(), shownName) + Space::xs,
+                                            getWidestValueWidth (*control->knob, getNameFont()) + Space::xs });
             break;
         }
         case Control::Kind::buttons:
         {
-            control->buttons = std::make_unique<ChoiceButtons> (device, entry.parameter, ChoiceButtons::Direction::across,
+            control->buttons = std::make_unique<ChoiceButtons> (device, entry.parameter,
+                                                                entry.shown == ParameterEntry::Shown::buttonsByText
+                                                                    ? ChoiceButtons::Direction::acrossByText
+                                                                    : ChoiceButtons::Direction::across,
                                                                 std::vector<juce::String>(), texts);
             setTooltips (*control->buttons, help);
             addAndMakeVisible (*control->buttons);
-            control->ownWidth =
-                std::max (control->buttons->getCompactWidth() + Space::s, getTextWidth (getNameFont(), shownName) + Space::xs);
+            control->ownWidth = size == Size::namedStrip ? nameLeft + control->buttons->getCompactWidth() + gap
+                                                         : std::max (control->buttons->getCompactWidth() + gap, nameWidth);
+            control->aloneWidth = control->buttons->getCompactWidth() + gap;
             break;
         }
         case Control::Kind::list:
@@ -460,17 +602,43 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
 
             // The longest option where the list's label puts it (LookAndFeel::positionComboBoxText(): all but the chevron's
             // width, inside JUCE's label's own border), a pixel for rounding, and the gap between cells.
-            control->ownWidth = std::max (longest + Space::xl + juce::Label().getBorderSize().getLeftAndRight() + 1 + Space::s,
-                                          getTextWidth (getNameFont(), shownName) + Space::xs);
+            const auto listWidth = longest + Space::xl + juce::Label().getBorderSize().getLeftAndRight() + 1;
+            control->ownWidth = size == Size::namedStrip ? nameLeft + listWidth + gap : std::max (listWidth + gap, nameWidth);
+            control->aloneWidth = listWidth + gap;
             break;
         }
         case Control::Kind::toggle:
         {
             control->toggle = std::make_unique<ParameterSwitch> (device, entry.parameter, shownName, help);
             addAndMakeVisible (*control->toggle);
-            control->ownWidth = getSwitchWidth (shownName) + Space::s;
+            control->ownWidth = getSwitchWidth (shownName) + gap;
             break;
         }
+    }
+
+    // In a table of strips, what its cell takes with its row alone: a list or buttons named at its left.
+    if (size == Size::strip)
+    {
+        control->columnName = shownName;
+
+        if (kind == Control::Kind::list || kind == Control::Kind::buttons)
+        {
+            control->sideName = makeLabel (shownName);
+            control->sideName->setJustificationType (juce::Justification::centredLeft);
+            control->sideName->setBorderSize ({ 1, 0, 1, Space::xs });
+            setThemeColour (*control->sideName, juce::Label::textColourId, &Palette::textMuted);
+            addChildComponent (*control->sideName);
+            control->aloneNameLeft = getTextWidth (getNameFont(), shownName) + Space::xs;
+            control->aloneWidth += control->aloneNameLeft;
+        }
+        else if (kind == Control::Kind::toggle)
+        {
+            control->aloneWidth = control->ownWidth;
+        }
+    }
+    else
+    {
+        control->aloneWidth = control->ownWidth;
     }
 
     if (control->doesSomething != nullptr)
@@ -482,7 +650,7 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
     // The parameter that shares its cell, hidden until its test shows it.
     if (entry.other != nullptr)
     {
-        control->other = makeControl (device, *entry.other, dropFromNames);
+        control->other = makeControl (device, *entry.other, dropFromNames, namedAbove);
         control->showsOther = entry.showsOther;
 
         if (control->other != nullptr)
@@ -496,7 +664,7 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
     return control;
 }
 
-ParameterControls::ParameterControls (const DeviceHandle& device, const std::vector<ParameterEntry>& entries, int numColumns, Size s,
+ParameterControls::ParameterControls (const ParameterSource& device, const std::vector<ParameterEntry>& entries, int numColumns, Size s,
                                       const juce::String& dropFromNames)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
       columns (numColumns > 0 ? numColumns : std::max (1, (int) entries.size())),
@@ -506,7 +674,8 @@ ParameterControls::ParameterControls (const DeviceHandle& device, const std::vec
 
     for (const auto& entry : entries)
     {
-        if (auto control = makeControl (device, entry, dropFromNames))
+        // In a table of strips, the first row's names stand over their columns.
+        if (auto control = makeControl (device, entry, dropFromNames, size != Size::strip || (int) controls.size() < columns))
         {
             tested = tested || control->doesSomething != nullptr || control->showsOther != nullptr
                      || (control->other != nullptr && control->other->doesSomething != nullptr);
@@ -516,11 +685,10 @@ ParameterControls::ParameterControls (const DeviceHandle& device, const std::vec
 
     // The device's values, for the tests, where there are any.
     if (tested)
-        if (const auto* info = device.getInfo())
-        {
-            allParameters = getAllParameters (device, *info);
-            values = getDefaultValues (*info);
-        }
+    {
+        allParameters = device.getAllHandles();
+        values = device.getDefaultValues();
+    }
 
     // Each column as wide as its widest control.
     std::vector<int> widths ((size_t) columns, 0);
@@ -531,8 +699,7 @@ ParameterControls::ParameterControls (const DeviceHandle& device, const std::vec
     for (const auto width : widths)
         preferredWidth += width;
 
-    const auto rows = ((int) controls.size() + columns - 1) / columns;
-    preferredHeight = rows * getRowHeight();
+    preferredHeight = getRowsHeight (columns);
     setSize (preferredWidth, preferredHeight);
     refresh();
 }
@@ -541,6 +708,9 @@ ParameterControls::~ParameterControls() = default;
 
 int ParameterControls::getRowHeight() const
 {
+    if (isStrips())
+        return valueStripHeight;
+
     return hasKnobs ? getCellHeight (size) : getShortRowHeight();
 }
 
@@ -551,18 +721,19 @@ int ParameterControls::getWidthOf (const Control& control) const
 
 int ParameterControls::getDrawnWidth (const Control& control, int columnWidth) const
 {
-    const auto knob = size == Size::large ? knobSize : compactKnobSize;
+    const auto knob = getKnobWidth();
+    const auto gap = getGap();
 
     switch (control.kind)
     {
         case Control::Kind::knob:
-            return knob;
+            return isStrips() ? columnWidth - gap : knob;
         case Control::Kind::buttons:
-            return std::min (columnWidth - Space::s, control.buttons->getCompactWidth());
+            return std::min (columnWidth - gap, control.buttons->getCompactWidth());
         case Control::Kind::list:
-            return columnWidth - Space::s;
+            return columnWidth - gap;
         case Control::Kind::toggle:
-            return std::min (columnWidth - Space::s, getSwitchWidth (control.toggle->getButtonText()));
+            return std::min (columnWidth - gap, getSwitchWidth (control.toggle->getButtonText()));
     }
 
     return knob;
@@ -593,6 +764,9 @@ void ParameterControls::showParameters (const DeviceHandle& device, const std::v
         if (named && control.name != nullptr)
             control.name->setText (name, juce::dontSendNotification);
 
+        if (auto* strip = dynamic_cast<ValueStrip*> (control.knob.get()); named && strip != nullptr && strip->getCaption().isNotEmpty())
+            strip->setCaption (name);
+
         switch (control.kind)
         {
             case Control::Kind::list:
@@ -614,10 +788,17 @@ void ParameterControls::showParameters (const DeviceHandle& device, const std::v
             case Control::Kind::knob:
                 control.knob->setTitle (fullName);
                 control.knob->setTooltip (help);
-                control.value->setTooltip (help);
+
+                if (control.value != nullptr)
+                    control.value->setTooltip (help);
+
                 control.knob->setDoubleClickReturnValue (true, parameter.defaultValue);
                 showAsParameter (*control.knob, parameter);
                 control.knobAttachment->setParameter (std::move (handle));
+
+                if (auto* strip = dynamic_cast<ValueStrip*> (control.knob.get()))
+                    strip->refreshValue();
+
                 break;
         }
     };
@@ -646,6 +827,28 @@ juce::Component* ParameterControls::findControl (devices::DeviceParameter parame
     }
 
     return nullptr;
+}
+
+juce::String ParameterControls::getNameOf (const juce::Component& component) const
+{
+    const auto nameOf = [] (const Control& control)
+    {
+        if (control.name != nullptr)
+            return control.name->getText();
+
+        return control.sideName != nullptr && control.sideName->isVisible() ? control.sideName->getText() : juce::String();
+    };
+
+    for (const auto& control : controls)
+    {
+        if (control->getComponent() == &component)
+            return nameOf (*control);
+
+        if (control->other != nullptr && control->other->getComponent() == &component)
+            return nameOf (*control->other);
+    }
+
+    return {};
 }
 
 bool ParameterControls::isStill (devices::DeviceParameter parameter) const
@@ -727,7 +930,9 @@ void ParameterControls::showValues (const std::vector<float>& deviceValues)
         if (control.knobAttachment != nullptr)
         {
             control.knobAttachment->update();
-            control.value->setText (control.knob->getTextFromValue (control.knob->getValue()), juce::dontSendNotification);
+
+            if (control.value != nullptr)
+                control.value->setText (control.knob->getTextFromValue (control.knob->getValue()), juce::dontSendNotification);
         }
 
         if (control.boxAttachment != nullptr)
@@ -760,21 +965,41 @@ void ParameterControls::showValues (const std::vector<float>& deviceValues)
 
 void ParameterControls::wrapWhereNarrow (bool shouldWrap)
 {
+    jassert (! shouldWrap || size != Size::strip); // a table's columns stay as they are named
+
     if (std::exchange (wraps, shouldWrap) != shouldWrap)
         resized();
+}
+
+void ParameterControls::setRowHeads (std::vector<juce::Component*> heads, int width)
+{
+    jassert (isStrips()); // a table's rows, or a row of strips that carry their names
+
+    preferredWidth -= rowHeadWidth;
+    rowHeads.clear();
+
+    for (auto* head : heads)
+    {
+        rowHeads.emplace_back (head);
+        addAndMakeVisible (*head);
+    }
+
+    rowHeadWidth = heads.empty() ? 0 : width + getGap();
+    preferredWidth += rowHeadWidth;
+    resized();
 }
 
 int ParameterControls::getColumnsAt (int width, bool wrapping) const
 {
     // Its own, where their knobs fit side by side or it doesn't wrap; else as many as fit, one at least.
-    const auto knob = size == Size::large ? knobSize : compactKnobSize;
+    const auto knob = getKnobWidth();
     const auto shown = std::max (1, std::min (columns, (int) controls.size()));
     return ! wrapping || shown * knob <= width ? columns : std::clamp (width / knob, 1, shown);
 }
 
 std::vector<int> ParameterControls::getWidthsAt (int width, int numColumns) const
 {
-    const auto knob = size == Size::large ? knobSize : compactKnobSize;
+    const auto knob = getKnobWidth();
     std::vector<int> widths ((size_t) numColumns, 0);
 
     for (size_t i = 0; i < controls.size(); ++i)
@@ -782,7 +1007,11 @@ std::vector<int> ParameterControls::getWidthsAt (int width, int numColumns) cons
 
     const auto wanted = std::accumulate (widths.begin(), widths.end(), 0);
 
-    // Spread across the width given, if wider than the grid.
+    // Spread across the width given, if wider than the grid; a table of strips keeps its columns' own widths, at the left,
+    // the width to spare its owner's (a picture's).
+    if (width >= wanted && isStrips())
+        return widths;
+
     if (width >= wanted)
     {
         for (auto& each : widths)
@@ -836,7 +1065,13 @@ int ParameterControls::getWholeColumnsAt (int width, bool wrapping) const
 
 int ParameterControls::getRowsHeight (int numColumns) const
 {
-    return ((int) controls.size() + numColumns - 1) / numColumns * getRowHeight();
+    const auto rows = ((int) controls.size() + numColumns - 1) / numColumns;
+
+    // A table's rows with a gap between each two, under its names.
+    if (isStrips())
+        return getNamesHeight() + rows * getRowHeight() + std::max (0, rows - 1) * Space::xs;
+
+    return rows * getRowHeight();
 }
 
 int ParameterControls::getHeightForWidth (int width, bool wrapping) const
@@ -861,9 +1096,33 @@ int ParameterControls::getHeightWhereWrapped (int width) const
 
 void ParameterControls::placeControl (Control& control, juce::Rectangle<int> cell)
 {
+    // A strip's row: the control from the cell's left, the gap at its right; a name left of it where it carries one, and
+    // its column's name over the table, on the names' line, where it has one.
+    if (isStrips())
+    {
+        auto row = cell.withTrimmedRight (getGap());
+
+        if (control.name != nullptr && size == Size::namedStrip)
+            control.name->setBounds (row.removeFromLeft (std::min (row.getWidth(), control.nameLeft)));
+        else if (control.name != nullptr)
+            control.name->setBounds (cell.getX(), 0, std::min (cell.getWidth(), getWidth() - cell.getX()), getNamesHeight());
+
+        const auto drawn = control.kind == Control::Kind::knob || control.kind == Control::Kind::list
+                               ? row.getWidth()
+                               : std::min (row.getWidth(), getDrawnWidth (control, cell.getWidth()));
+        control.getComponent()->setBounds (row.withWidth (drawn));
+
+        if (control.stillCover != nullptr)
+            control.stillCover->setBounds (control.name != nullptr && size == Size::namedStrip
+                                               ? control.getComponent()->getBounds().getUnion (control.name->getBounds())
+                                               : control.getComponent()->getBounds());
+
+        return;
+    }
+
     // The control at the top of its cell (where a knob is in a grid of knobs), its name's line under it, and a knob's value
     // under that; a switch alone, its name on it.
-    const auto knob = size == Size::large ? knobSize : compactKnobSize;
+    const auto knob = getKnobWidth();
     auto top = cell.removeFromTop (hasKnobs ? knob : controlHeight);
     const auto drawn = getDrawnWidth (control, cell.getWidth());
 
@@ -894,24 +1153,209 @@ void ParameterControls::placeControl (Control& control, juce::Rectangle<int> cel
     }
 }
 
-void ParameterControls::resized()
+void ParameterControls::showRowAlone (std::optional<int> row)
 {
+    jassert (isStrips() || ! row.has_value()); // a table of strips' row
+
+    if (rowAlone == row)
+        return;
+
+    rowAlone = row;
+
+    // Every row as it was: the heads, the names' line, and the strips without their columns' names.
+    if (! rowAlone.has_value())
+    {
+        for (auto& head : rowHeads)
+            if (head != nullptr)
+                head->setVisible (true);
+
+        for (auto& control : controls)
+        {
+            control->setVisible (true);
+
+            if (control->sideName != nullptr)
+                control->sideName->setVisible (false);
+
+            if (auto* strip = dynamic_cast<ValueStrip*> (control->knob.get()); strip != nullptr && size == Size::strip)
+                strip->setCaption ({});
+        }
+    }
+
+    resized();
+}
+
+int ParameterControls::getAloneColumnsAt (int width) const
+{
+    // As many as fit whole, the same for every row, whose columns are the same; one at least.
+    const auto perRow = std::max (1, std::min (columns, (int) controls.size()));
+
+    for (auto n = perRow; n > 1; --n)
+    {
+        std::vector<int> widths ((size_t) n, 0);
+
+        for (size_t i = 0; i < controls.size(); ++i)
+        {
+            auto& each = widths[(i % (size_t) columns) % (size_t) n];
+            each = std::max (each, controls[i]->aloneWidth);
+        }
+
+        if (std::accumulate (widths.begin(), widths.end(), 0) <= width)
+            return n;
+    }
+
+    return 1;
+}
+
+int ParameterControls::getMostAloneColumnsAt (int width) const
+{
+    const auto perRow = std::max (1, std::min (columns, (int) controls.size()));
+    return std::max (getAloneColumnsAt (width), std::clamp (width / (getKnobWidth() + getGap()), 1, perRow));
+}
+
+int ParameterControls::getAloneLinesHeight (int numColumns) const
+{
+    const auto perRow = std::max (1, std::min (columns, (int) controls.size()));
+    const auto lines = (perRow + numColumns - 1) / numColumns;
+    return lines * getRowHeight() + (lines - 1) * Space::xs;
+}
+
+int ParameterControls::getRowAloneHeightForWidth (int width) const
+{
+    return getAloneLinesHeight (getAloneColumnsAt (width));
+}
+
+int ParameterControls::getRowAloneMinimumHeightForWidth (int width) const
+{
+    return getAloneLinesHeight (getMostAloneColumnsAt (width));
+}
+
+void ParameterControls::placeRowAlone()
+{
+    const auto shownRow = rowAlone.value_or (0);
     const auto rowHeight = getRowHeight();
-    // As many columns as fit whole where it has the height for them, else as many as their knobs fit.
-    const auto whole = getWholeColumnsAt (getWidth(), wraps);
-    const auto numColumns = getHeight() >= getRowsHeight (whole) ? whole : getColumnsAt (getWidth(), wraps);
-    const auto widths = getWidthsAt (getWidth(), numColumns);
+
+    // As many columns as fit whole, or more where its lines would be taller than it is.
+    auto n = getAloneColumnsAt (getWidth());
+
+    while (n < getMostAloneColumnsAt (getWidth()) && getAloneLinesHeight (n) > getHeight())
+        ++n;
+
+    for (auto& head : rowHeads)
+        if (head != nullptr)
+            head->setVisible (false);
+
+    // Each column as wide as its widest cell, sharing what is to spare; where they are wider than the width, a list or
+    // buttons without the name at their left (a list as narrow as a knob, its option's words saying it), and then narrowed
+    // alike, as the width takes them.
+    std::vector<int> widths ((size_t) n, 0);
+    const auto measure = [this, n, &widths] (bool named)
+    {
+        std::fill (widths.begin(), widths.end(), 0);
+
+        for (size_t i = 0; i < controls.size(); ++i)
+        {
+            const auto& control = *controls[i];
+            const auto least = control.sideName == nullptr           ? control.aloneWidth
+                               : control.kind == Control::Kind::list ? getKnobWidth() + getGap()
+                                                                     : control.aloneWidth - control.aloneNameLeft;
+            auto& each = widths[(i % (size_t) columns) % (size_t) n];
+            each = std::max (each, named ? control.aloneWidth : least);
+        }
+
+        return std::accumulate (widths.begin(), widths.end(), 0);
+    };
+
+    auto wanted = measure (true);
+
+    if (wanted > getWidth())
+        wanted = measure (false);
+
+    for (auto& each : widths)
+        each = wanted > getWidth() ? each * getWidth() / std::max (1, wanted) : each + (getWidth() - wanted) / n;
 
     for (size_t i = 0; i < controls.size(); ++i)
     {
         auto& control = *controls[i];
-        const auto column = (int) (i % (size_t) numColumns), row = (int) (i / (size_t) numColumns);
+        const auto inRow = (int) (i / (size_t) columns) == shownRow;
+        control.setVisible (inRow);
+
+        if (control.name != nullptr && size == Size::strip)
+            control.name->setVisible (false); // the names' line, which the strips now carry
+
+        if (! inRow)
+            continue;
+
+        const auto place = (int) (i % (size_t) columns), column = place % n, line = place / n;
         auto x = 0;
 
         for (int c = 0; c < column; ++c)
             x += widths[(size_t) c];
 
-        const auto cell = juce::Rectangle<int> (x, row * rowHeight, widths[(size_t) column], rowHeight);
+        const auto cell = juce::Rectangle<int> (x, line * (rowHeight + Space::xs), widths[(size_t) column], rowHeight);
+
+        // A row that carries its names lays its cells out as it always does.
+        if (size == Size::namedStrip)
+        {
+            placeControl (control, cell);
+            continue;
+        }
+
+        auto area = cell.withTrimmedRight (getGap());
+
+        if (auto* strip = dynamic_cast<ValueStrip*> (control.knob.get()))
+            strip->setCaption (control.columnName);
+
+        // A list's or buttons' name at its left where the cell has room for both; else the control alone, its options' words
+        // saying what it is.
+        const auto named = control.sideName != nullptr && area.getWidth() + getGap() >= control.aloneWidth;
+
+        if (control.sideName != nullptr)
+            control.sideName->setVisible (named);
+
+        if (named)
+            control.sideName->setBounds (area.removeFromLeft (control.aloneNameLeft));
+
+        const auto fills = control.kind == Control::Kind::knob || control.kind == Control::Kind::list;
+        control.getComponent()->setBounds (fills ? area
+                                                 : area.withWidth (std::min (area.getWidth(), getDrawnWidth (control, cell.getWidth()))));
+
+        if (control.stillCover != nullptr)
+            control.stillCover->setBounds (control.getComponent()->getBounds());
+    }
+}
+
+void ParameterControls::resized()
+{
+    if (rowAlone.has_value())
+    {
+        placeRowAlone();
+        return;
+    }
+
+    const auto rowHeight = getRowHeight();
+    // As many columns as fit whole where it has the height for them, else as many as their knobs fit. A table's rows under
+    // its names, a gap between each two, each named at its left.
+    const auto width = getWidth() - rowHeadWidth;
+    const auto whole = getWholeColumnsAt (width, wraps);
+    const auto numColumns = getHeight() >= getRowsHeight (whole) ? whole : getColumnsAt (width, wraps);
+    const auto widths = getWidthsAt (width, numColumns);
+    const auto top = getNamesHeight();
+    const auto rowStep = rowHeight + (isStrips() ? Space::xs : 0);
+
+    for (size_t r = 0; r < rowHeads.size(); ++r)
+        if (auto* head = rowHeads[r].getComponent())
+            head->setBounds (0, top + (int) r * rowStep, rowHeadWidth - getGap(), rowHeight);
+
+    for (size_t i = 0; i < controls.size(); ++i)
+    {
+        auto& control = *controls[i];
+        const auto column = (int) (i % (size_t) numColumns), row = (int) (i / (size_t) numColumns);
+        auto x = rowHeadWidth;
+
+        for (int c = 0; c < column; ++c)
+            x += widths[(size_t) c];
+
+        const auto cell = juce::Rectangle<int> (x, top + row * rowStep, widths[(size_t) column], rowHeight);
         placeControl (control, cell);
 
         if (control.other != nullptr)
@@ -920,18 +1364,18 @@ void ParameterControls::resized()
 }
 
 //==============================================================================
-ParameterSwitch::ParameterSwitch (const DeviceHandle& device, devices::DeviceParameter parameter, const juce::String& buttonText,
+ParameterSwitch::ParameterSwitch (const ParameterSource& device, devices::DeviceParameter parameter, const juce::String& buttonText,
                                   const juce::String& tooltip)
     : juce::TextButton (buttonText),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
     setButtonIntent (*this, ButtonIntent::toggle);
-    if (const auto* info = findParameterInfo (device, parameter))
+    if (const auto* info = device.findInfo (parameter))
         setTitle (toString (info->name));
 
     setTooltip (tooltip);
     setClickingTogglesState (true);
-    attachment.setParameter (getParameterOf (device, parameter));
+    attachment.setParameter (device.getHandle (parameter));
 }
 
 ParameterSwitch::~ParameterSwitch() = default;
@@ -986,10 +1430,10 @@ namespace
     };
 } // namespace
 
-ChoiceButtons::ChoiceButtons (const DeviceHandle& device, devices::DeviceParameter choiceParameter, Direction d,
+ChoiceButtons::ChoiceButtons (const ParameterSource& device, devices::DeviceParameter choiceParameter, Direction d,
                               const std::vector<juce::String>& tooltips, const std::vector<juce::String>& shownTexts, Picture picture)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
-      parameter (getParameterOf (device, choiceParameter)),
+      parameter (device.getHandle (choiceParameter)),
       direction (d),
       pictures (picture != nullptr)
 {
@@ -1036,9 +1480,27 @@ int ChoiceButtons::getPreferredWidth() const
     for (auto* button : buttons)
         widest = std::max (widest, button->getBestWidthForHeight (controlHeight));
 
+    if (direction == Direction::acrossByText)
+    {
+        auto total = 0;
+
+        for (auto* button : buttons)
+            total += button->getBestWidthForHeight (controlHeight);
+
+        return total;
+    }
+
     return direction == Direction::across      ? widest * buttons.size()
            : direction == Direction::twoAcross ? widest * std::min (2, buttons.size())
                                                : widest;
+}
+
+int ChoiceButtons::getTextWidthOf (int index) const
+{
+    // The margins a button's text keeps at each side (LookAndFeel::drawButtonText()), at most Space::s.
+    return juce::roundToInt (std::ceil (
+               juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (TextSize::body)), buttons[index]->getButtonText())))
+           + 2 * Space::s;
 }
 
 int ChoiceButtons::getCompactWidth() const
@@ -1048,6 +1510,16 @@ int ChoiceButtons::getCompactWidth() const
     for (auto* button : buttons)
         widest = std::max (widest, juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (
                                        juce::Font (juce::FontOptions (TextSize::body)), button->getButtonText()))));
+
+    if (direction == Direction::acrossByText && ! pictures)
+    {
+        auto total = 0;
+
+        for (int i = 0; i < buttons.size(); ++i)
+            total += getTextWidthOf (i);
+
+        return total;
+    }
 
     // The margins a button's text keeps at each side (LookAndFeel::drawButtonText()), at most Space::s.
     return (widest + 2 * Space::s) * buttons.size();
@@ -1071,9 +1543,9 @@ void ChoiceButtons::showParameter (const DeviceHandle& device, devices::DevicePa
 
 int ChoiceButtons::getPreferredHeight() const
 {
-    return direction == Direction::across      ? controlHeight
-           : direction == Direction::twoAcross ? controlHeight * ((buttons.size() + 1) / 2)
-                                               : controlHeight * buttons.size();
+    return direction == Direction::across || direction == Direction::acrossByText ? controlHeight
+           : direction == Direction::twoAcross                                    ? controlHeight * ((buttons.size() + 1) / 2)
+                                                                                  : controlHeight * buttons.size();
 }
 
 void ChoiceButtons::refresh()
@@ -1111,6 +1583,27 @@ void ChoiceButtons::resized()
             if (second != nullptr)
                 second->setBounds (line);
         }
+
+        return;
+    }
+
+    // Across by text: each as wide as its text wants, all narrowed alike where the width is less, the last taking what is left.
+    if (direction == Direction::acrossByText)
+    {
+        area = area.withSizeKeepingCentre (area.getWidth(), std::min (area.getHeight(), controlHeight));
+        std::vector<int> wanted;
+        auto total = 0;
+
+        for (int i = 0; i < buttons.size(); ++i)
+        {
+            wanted.push_back (pictures ? (int) pictureBox.getWidth() + 2 * Space::s : getTextWidthOf (i));
+            total += wanted.back();
+        }
+
+        const auto room = area.getWidth();
+
+        for (int i = 0; i < buttons.size(); ++i)
+            buttons[i]->setBounds (i + 1 == buttons.size() ? area : area.removeFromLeft (wanted[(size_t) i] * room / std::max (1, total)));
 
         return;
     }

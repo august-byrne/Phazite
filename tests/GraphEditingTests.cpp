@@ -18,6 +18,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "ui/devices/CompressorEditor.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/devices/DeviceGraph.h"
 #include "ui/devices/ModulatorEditor.h"
 #include "ui/devices/StereoEditor.h"
 #include "ui/devices/SynthEditor.h"
@@ -313,4 +314,118 @@ TEST_CASE ("A breakpoint envelope's points drag in its picture, its lines bend b
     // The wheel over the second line bends nothing: it is the view's, to scroll it.
     mouse.wheel (at (0.75f, 0.2f), notchUp);
     CHECK (valueOfPart ("stageTwoCurve") == doctest::Approx (0.0f));
+}
+
+TEST_CASE ("A breakpoint envelope's points move from the keyboard, each run of presses one undo step, and type in by a right-click")
+{
+    phazite::test::TestSong song;
+    const auto modulator = song.addModulator (song.firstTrack, phazite::ModulatorType::breakpoints);
+
+    for (const auto& [id, value] :
+         { std::pair { "numActivePoints", 2.0f }, std::pair { "stageZeroValue", 0.0f }, std::pair { "stageOneValue", 1.0f },
+           std::pair { "stageOneTime", 0.5f }, std::pair { "stageOneCurve", 0.0f }, std::pair { "stageTwoValue", 0.0f },
+           std::pair { "stageTwoTime", 1.0f }, std::pair { "stageTwoCurve", 0.0f } })
+        song.setModulatorParameter (modulator, id, value);
+
+    const auto valueOfPart = [&song, modulator] (const char* id)
+    { return phazite::getModulatorParameter (song.context, modulator, id).getValue(); };
+
+    phazite::ui::ModulatorEditor editor { song.context, modulator };
+    phazite::test::TestWindow window { editor, editor.getWidth(), editor.getHeight() };
+    auto* graph = phazite::test::findComponentWithTitle (editor, "Breakpoints");
+    REQUIRE (graph != nullptr);
+    CHECK (graph->getWantsKeyboardFocus());
+    const auto undos = describeUndo (song);
+
+    // Right chooses the first point, changing nothing; Shift and Down, three times, lower it.
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::rightKey)));
+    CHECK (describeUndo (song) == undos);
+
+    for (int i = 0; i < 3; ++i)
+        CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::downKey, juce::ModifierKeys::shiftModifier, 0)));
+
+    CHECK (valueOfPart ("stageOneValue") == doctest::Approx (0.85f));
+
+    // Ctrl and Right move it later, finely, in the same run: the run is one undo step.
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::rightKey, juce::ModifierKeys::commandModifier, 0)));
+    CHECK (valueOfPart ("stageOneTime") == doctest::Approx (0.51f));
+    CHECK (describeUndo (song) == juce::String ("Undo Change Point 1 Level"));
+    undo (song);
+    CHECK (valueOfPart ("stageOneTime") == doctest::Approx (0.5f));
+    CHECK (valueOfPart ("stageOneValue") == doctest::Approx (1.0f));
+
+    // Another point chosen ends a run: back on the first, a run of its own.
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::downKey, juce::ModifierKeys::shiftModifier, 0)));
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::rightKey)));
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::downKey, juce::ModifierKeys::shiftModifier, 0)));
+    CHECK (valueOfPart ("stageOneValue") == doctest::Approx (0.9f));
+    undo (song);
+    CHECK (valueOfPart ("stageOneValue") == doctest::Approx (0.95f));
+    undo (song);
+    CHECK (valueOfPart ("stageOneValue") == doctest::Approx (1.0f));
+
+    // The keyboard's focus going ends a run, and so does a press of the mouse, on a handle or not: each after is its own.
+    const auto shiftDown = juce::KeyPress (juce::KeyPress::downKey, juce::ModifierKeys::shiftModifier, 0);
+    const auto area = graph->getLocalBounds().toFloat().reduced (phazite::ui::GraphTint::handleRadius * 1.5f + 1.0f);
+    const auto at = [area] (float time, float level)
+    { return juce::Point<float> (area.getX() + time * area.getWidth(), area.getBottom() - level * area.getHeight()).roundToInt(); };
+    phazite::test::Mouse mouse (*graph);
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::rightKey))); // a run of its own from here
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+
+    CHECK (graph->keyPressed (shiftDown));
+    graph->focusLost (juce::Component::focusChangedDirectly);
+    CHECK (graph->keyPressed (shiftDown));
+    mouse.click (at (0.02f, 0.98f)); // over no handle
+    mouse.pause();
+    CHECK (graph->keyPressed (shiftDown));
+    CHECK (valueOfPart ("stageOneValue") == doctest::Approx (0.85f));
+
+    for (const auto expected : { 0.9f, 0.95f, 1.0f })
+    {
+        undo (song);
+        CHECK (valueOfPart ("stageOneValue") == doctest::Approx (expected));
+    }
+
+    // A double-click that straightens a line in the middle of a run is a step of its own: line 1 bent, then line 2 bent
+    // from the keys, then line 1 straightened, undone one by one.
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::upKey, juce::ModifierKeys::altModifier, 0)));
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::rightKey)));
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::upKey, juce::ModifierKeys::altModifier, 0)));
+    CHECK (valueOfPart ("stageTwoCurve") == doctest::Approx (0.05f));
+    mouse.doubleClick (at (0.25f, 0.5f));
+    CHECK (valueOfPart ("stageOneCurve") == doctest::Approx (0.0f));
+    undo (song);
+    CHECK (valueOfPart ("stageOneCurve") == doctest::Approx (-0.05f));
+    CHECK (valueOfPart ("stageTwoCurve") == doctest::Approx (0.05f));
+    undo (song);
+    CHECK (valueOfPart ("stageTwoCurve") == doctest::Approx (0.0f));
+    undo (song);
+    CHECK (valueOfPart ("stageOneCurve") == doctest::Approx (0.0f));
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+
+    // Alt and Up bend the line that rises to it up: quick at first, a curve below 0. Up and Down alone do nothing here.
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::upKey, juce::ModifierKeys::altModifier, 0)));
+    CHECK (valueOfPart ("stageOneCurve") == doctest::Approx (-0.05f));
+    CHECK_FALSE (graph->keyPressed (juce::KeyPress (juce::KeyPress::upKey)));
+
+    // A point goes no further than its neighbours, nor the start's level below nothing.
+    CHECK (graph->keyPressed (juce::KeyPress (juce::KeyPress::rightKey)));
+    for (int i = 0; i < 20; ++i)
+        graph->keyPressed (juce::KeyPress (juce::KeyPress::leftKey, juce::ModifierKeys::shiftModifier, 0));
+
+    CHECK (valueOfPart ("stageTwoTime") >= valueOfPart ("stageOneTime"));
+
+    // A right-click on a point: each of its values typed in, as a knob's is.
+    auto* drag = phazite::ui::graph::HandleDrag::findOf (*graph);
+    REQUIRE (drag != nullptr);
+    const auto menu = drag->getMenuAt ({ area.getX() + valueOfPart ("stageOneTime") * area.getWidth(),
+                                         area.getBottom() - valueOfPart ("stageOneValue") * area.getHeight() });
+    int typed = 0;
+
+    for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
+        typed += item.getItem().text == juce::String ("Type a Value...") ? 1 : 0;
+
+    CHECK (typed == 2); // its level and its time
 }

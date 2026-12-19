@@ -28,9 +28,6 @@
 #include "ui/devices/ParameterControls.h"
 #include "ui/theme/LookAndFeel.h"
 
-#include <map>
-#include <set>
-
 namespace
 {
 using phazite::devices::Delay;
@@ -262,22 +259,6 @@ TEST_CASE ("In the dock and wider, every name and value a device's editor draws,
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
     const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
 
-    // What other editors still squeeze there, by the device's name and the dock's width, which their own work makes whole
-    // (the Drum Sampler's pad strip and the Multiband's panel, laid out before their names grew to the words producers
-    // use), at most these (fonts measure a little differently from one system to another, so one may squeeze fewer); every
-    // other editor squeezes nothing.
-    // clang-format off
-    const std::map<std::string, juce::String> squeezedThere {
-        { "Drum Sampler at 552", "\"Sample Mode\", Pad 36 Mode: One-Shot, Pad 36 Mode: Gate, \"Pad Velocity\", Pad 36 Cut Itself, "
-                                 "Pad 36 Mute, Pad 36 Solo, Pad 36 Choke, \"Layer 1\", \"Layer 2\", \"Layer 3\", \"Layer 4\", "
-                                 "Pad 36 Filter" },
-        { "Multiband at 552", "\"High Freq\", \"Look-Ahead\", \"Slow Release\", \"Release Curve\"" },
-        { "Multiband at 1192", "\"Slow Release\", \"Release Curve\"" },
-    };
-    // clang-format on
-    std::map<std::string, juce::StringArray> found;
-    std::set<std::string> visited;
-
     for (const auto* info : phazite::getOwnDevices())
     {
         SongWithDevice song (std::string (info->typeID).c_str());
@@ -295,41 +276,14 @@ TEST_CASE ("In the dock and wider, every name and value a device's editor draws,
         {
             const auto key = phazite::toString (info->name).toStdString() + " at " + std::to_string (width);
             CAPTURE (key);
-            visited.insert (key);
             phazite::test::TestWindow window (*editor, width, std::max (height, base->getMinimumHeightAtWidth (width)));
             juce::StringArray squeezed;
             forEveryView (*base, [&] { squeezed.mergeArray (findSqueezed (*editor)); });
-
-            if (squeezed.size() > 0)
-                found[key] = squeezed;
+            CAPTURE (squeezed.joinIntoString (", "));
+            CHECK (squeezed.isEmpty());
         }
 
         editor = nullptr; // before its song
-    }
-
-    // Nothing squeezed that isn't listed for its editor; each listed editor looked at.
-    for (const auto& [key, squeezed] : found)
-    {
-        CAPTURE (key);
-        const auto listed = squeezedThere.find (key);
-        juce::StringArray allowed;
-
-        if (listed != squeezedThere.end())
-            allowed.addTokens (listed->second, ",", "\"");
-
-        allowed.trim();
-
-        for (const auto& name : squeezed)
-        {
-            CAPTURE (name);
-            CHECK (allowed.contains (name));
-        }
-    }
-
-    for (const auto& listed : squeezedThere)
-    {
-        CAPTURE (listed.first);
-        CHECK (visited.count (listed.first) == 1);
     }
 }
 

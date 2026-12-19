@@ -1002,20 +1002,21 @@ TEST_CASE ("Motion's editor: a tab for each mode, whose click sets the mode as o
         std::vector<const char*> shown, hidden;
     };
 
+    // Its Main and More side by side at its own size; the Note in the Rate's place while it is in time with the song.
     const Page pages[] = {
         { Motion::Mode::chorus,
           "Chorus copies",
-          { "delay", "depth", "sync", "division", "rate", "shape", "voices", "voicePhase", "spread", "shimmer", "feedback", "highCut",
-            "stereo", "safeBass" },
-          { "frequency", "notches", "spacing" } },
+          { "delay", "depth", "sync", "rate", "shape", "voices", "voicePhase", "spread", "shimmer", "feedback", "highCut", "stereo",
+            "safeBass" },
+          { "frequency", "notches", "spacing", "division" } },
         { Motion::Mode::flanger,
           "Flanger comb",
-          { "delay", "depth", "sync", "division", "rate", "shape", "feedback", "stereo", "safeBass" },
-          { "frequency", "notches", "spacing", "highCut", "voices", "voicePhase", "spread", "shimmer" } },
+          { "delay", "depth", "sync", "rate", "shape", "feedback", "stereo", "safeBass" },
+          { "frequency", "notches", "spacing", "highCut", "voices", "voicePhase", "spread", "shimmer", "division" } },
         { Motion::Mode::phaser,
           "Phaser notches",
-          { "frequency", "depth", "sync", "division", "rate", "shape", "notches", "feedback", "spacing", "stereo", "safeBass" },
-          { "delay", "highCut", "voices", "voicePhase", "spread", "shimmer" } },
+          { "frequency", "depth", "sync", "rate", "shape", "notches", "feedback", "spacing", "stereo", "safeBass" },
+          { "delay", "highCut", "voices", "voicePhase", "spread", "shimmer", "division" } },
     };
 
     const auto checkPage = [&] (const Page& page)
@@ -1060,22 +1061,115 @@ TEST_CASE ("Motion's editor: a tab for each mode, whose click sets the mode as o
     checkPage (pages[2]);
 }
 
-TEST_CASE ("Motion's editor shows each mode whole in the default dock")
+TEST_CASE ("Motion's Main shows whole at 552 by 260 in every mode: its picture first, taking the width, with no title, then its "
+           "sweep's knobs, the dot's among them, and the mode's own; Main and More side by side at 1192 by 398")
 {
     Song song;
     phazite::ui::MotionEditor editor (song.getDevice());
-    constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
-    CHECK (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    phazite::test::TestWindow window (editor, 552, 260);
+    REQUIRE (editor.getMinimumHeightAtWidth (552) <= 260);
 
-    for (const auto mode : { Motion::Mode::chorus, Motion::Mode::flanger, Motion::Mode::phaser })
+    struct Page
     {
-        CAPTURE ((int) mode);
-        clickMode (editor, mode);
-        CHECK (editor.getPicture().isShowing());
-        CHECK (editor.getLocalBounds().contains (editor.getLocalArea (&editor.getPicture(), editor.getPicture().getLocalBounds())));
-        CHECK (editor.getModeTabs()->isShowing());
+        Motion::Mode mode;
+        std::vector<const char*> main, more;
+    };
+
+    const Page pages[] = {
+        { Motion::Mode::chorus,
+          { "rate", "depth", "delay", "sync", "feedback", "voices", "shimmer", "highCut" },
+          { "voicePhase", "spread", "stereo", "safeBass" } },
+        { Motion::Mode::flanger, { "rate", "depth", "delay", "sync", "feedback" }, { "stereo", "safeBass" } },
+        { Motion::Mode::phaser, { "rate", "depth", "frequency", "sync", "feedback", "notches", "spacing" }, { "stereo", "safeBass" } },
+    };
+
+    const auto boundsOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+
+    for (const auto& page : pages)
+    {
+        CAPTURE ((int) page.mode);
+        editor.setSize (552, 260);
+        clickMode (editor, page.mode);
+        auto& layout = editor.getLayout();
+        auto& picture = editor.getPicture();
+        CHECK_FALSE (layout.usesPages());
+
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+            CHECK_FALSE (layout.usesTabs (column));
+
+        // The picture first, untitled, at least a graph's least wide; the shape in the header.
+        CHECK (picture.isShowing());
+        CHECK (picture.getWidth() >= phazite::ui::GraphTint::minimumWidth);
+        CHECK (layout.getTitle (0, 0).isEmpty());
+        CHECK (editor.getHeader()->isParentOf (editor.findControlForTests ("shape")));
+        CHECK (phazite::test::findCutControls (editor).isEmpty());
+        phazite::test::checkChildrenApart (editor);
+
+        for (const auto* id : page.main)
+        {
+            CAPTURE (id);
+            REQUIRE (shows (editor, id));
+            CHECK (boundsOf (picture).getRight() < boundsOf (*editor.findControlForTests (id)).getX());
+        }
+
+        // The rest More's, in the same place in every mode.
+        for (const auto* id : page.more)
+        {
+            CAPTURE (id);
+            CHECK_FALSE (shows (editor, id));
+        }
+
+        REQUIRE (editor.getMoreButton() != nullptr);
+        CHECK (editor.getMoreButton()->isShowing());
+        const auto narrow = picture.getWidth();
+
+        editor.setSize (1192, 398);
+        CHECK (editor.areViewsSideBySide());
+        CHECK (picture.getWidth() > narrow);
+        phazite::test::checkChildrenApart (editor);
+
+        for (const auto& ids : { page.main, page.more })
+            for (const auto* id : ids)
+            {
+                CAPTURE (id);
+                CHECK (shows (editor, id));
+            }
     }
+}
+
+TEST_CASE ("Motion's Rate and its Note share a cell: the Note shows in the Rate's place while Sync is on, and the Rate again after "
+           "an Undo")
+{
+    Song song;
+    phazite::ui::MotionEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+    auto* rate = editor.findControlForTests ("rate");
+    auto* note = editor.findControlForTests ("division");
+    REQUIRE (rate != nullptr);
+    REQUIRE (note != nullptr);
+    const auto boundsOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+
+    tick();
+    CHECK (rate->isShowing());
+    CHECK_FALSE (note->isShowing());
+
+    // Sync's click, as one undo step: the Note, a knob stepping through the note values, where the Rate was.
+    auto* sync = dynamic_cast<juce::Button*> (editor.findControlForTests ("sync"));
+    REQUIRE (sync != nullptr);
+    const auto rateAt = boundsOf (*rate);
+    phazite::test::Mouse mouse (*sync);
+    mouse.click (sync->getLocalBounds().getCentre());
+    CHECK (song.valueOf ("sync") == doctest::Approx (1.0f));
+    tick();
+    CHECK (note->isShowing());
+    CHECK_FALSE (rate->isShowing());
+    CHECK (dynamic_cast<phazite::ui::Knob*> (note) != nullptr);
+    CHECK (boundsOf (*note).getCentre() == rateAt.getCentre());
+
+    phazite::undo (*song.song);
+    tick();
+    CHECK (rate->isShowing());
+    CHECK_FALSE (note->isShowing());
 }
 
 TEST_CASE ("Motion's Chorus page shows how far each copy lags, three a side as an ensemble, and its dot drags the delay and depth")
@@ -1135,7 +1229,8 @@ TEST_CASE ("Motion's Chorus page shows how far each copy lags, three a side as a
     CHECK (feedback->getMaximum() == doctest::Approx (1.0));
 }
 
-TEST_CASE ("Motion's Chorus page shows each voice in its part of the sweep, and Phase and Spread faint while it has one voice")
+TEST_CASE ("Motion's Chorus page shows each voice in its part of the sweep, and Voice Phase and Spread faint while it has one "
+           "voice, again after an Undo")
 {
     Song song;
     phazite::ui::MotionEditor editor (song.getDevice());
@@ -1165,11 +1260,52 @@ TEST_CASE ("Motion's Chorus page shows each voice in its part of the sweep, and 
     CHECK (editor.findControlForTests ("shimmer")->getAlpha() == doctest::Approx (1.0f));
     CHECK (editor.findControlForTests ("voices")->getAlpha() == doctest::Approx (1.0f));
 
-    // Four voices a side: Phase and Spread lit, four copies shown each side, all on one line while they share the sweep.
-    song.set ("voices", 3.0f);
+    // And still, as the frame's faint controls are: a drag, the wheel and a double-click change nothing, nor a click on its
+    // value, which types none.
+    auto* spread = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("spread"));
+    REQUIRE (spread != nullptr);
+    CHECK_FALSE (spread->getWantsKeyboardFocus());
+    const auto spreadBefore = song.valueOf ("spread");
+    const auto undos = song.describeUndo();
+    const auto centre = editor.getLocalArea (spread, spread->getLocalBounds()).getCentre();
+    phazite::test::Mouse mouse (editor);
+    mouse.press (centre);
+    mouse.dragTo (centre.translated (0, -40));
+    mouse.release();
+    mouse.pause();
+    mouse.wheel (centre, 0.5f);
+    mouse.doubleClick (centre);
+    CHECK (song.valueOf ("spread") == doctest::Approx (spreadBefore));
+
+    auto* readout = spread->getValueReadout();
+    REQUIRE (readout != nullptr);
+    mouse.pause();
+    mouse.click (editor.getLocalArea (readout, readout->getLocalBounds()).getCentre());
+    CHECK (spread->getValueField() == nullptr);
+
+    for (const auto key : { '1', '0', '0' })
+        window.pressKey (juce::KeyPress (key, {}, key));
+
+    window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    window.releaseKeys();
+    phazite::test::dispatchPendingMessages();
+    CHECK (spread->getValueField() == nullptr);
+    CHECK (song.valueOf ("spread") == doctest::Approx (spreadBefore));
+    CHECK (song.describeUndo() == undos);
+
+    // Four voices a side, as one undo step: Voice Phase and Spread lit; undone, faint again; redone, lit.
+    phazite::ui::getParameterOf (song.getDevice(), Motion::voices).setValue (3.0f);
     ticker.tickNow();
     CHECK (editor.findControlForTests ("voicePhase")->getAlpha() == doctest::Approx (1.0f));
     CHECK (editor.findControlForTests ("spread")->getAlpha() == doctest::Approx (1.0f));
+    phazite::undo (*song.song);
+    ticker.tickNow();
+    CHECK (editor.findControlForTests ("voicePhase")->getAlpha() < 0.9f);
+    CHECK (editor.findControlForTests ("spread")->getAlpha() < 0.9f);
+    phazite::redo (*song.song);
+
+    // Four copies shown each side, all on one line while they share the sweep.
+    ticker.tickNow();
     CHECK (editor.getShownVoices() == 4);
     CHECK (editor.getHeadPosition (0, 0).y == doctest::Approx (editor.getHeadPosition (0, 3).y));
 

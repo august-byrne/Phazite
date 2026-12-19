@@ -400,12 +400,18 @@ private:
             if (! shows)
                 continue;
 
-            const auto asList = item.list != nullptr && item.least > width;
+            // The first in the first row, beside the More button's room: as a list there where its buttons don't fit and the
+            // list does, keeping one row; otherwise to a row of its own, which is wider. Anything else that doesn't fit after
+            // what is before it goes to a row more.
+            const auto besideMore = row == 0 && rowEmpty && area.getWidth() < width;
+            const auto asList =
+                item.list != nullptr
+                && (item.least > width || (besideMore && item.least > area.getWidth() && item.list->width <= area.getWidth()));
             auto* component = asList ? static_cast<juce::Component*> (item.list) : item.component;
             const auto wanted = asList ? item.list->width : item.width;
             const auto least = std::min (asList ? item.list->width : item.least, width);
 
-            if (area.getWidth() < least && ! rowEmpty)
+            if (area.getWidth() < least && (! rowEmpty || besideMore))
             {
                 area = juce::Rectangle<int> (0, ++row * rowStep, width, ChoiceTabs::height);
                 rowEmpty = true;
@@ -590,7 +596,7 @@ void DeviceEditorBase::setModes (devices::DeviceParameter modeParameter, std::ve
     std::vector<ModeParts> parts;
 
     for (auto& columns : modes)
-        parts.push_back ({ std::move (columns), {} });
+        parts.push_back ({ .main = std::move (columns) });
 
     setModes (modeParameter, std::move (parts), tooltips);
 }
@@ -617,6 +623,9 @@ void DeviceEditorBase::setModes (devices::DeviceParameter modeParameter, std::ve
     for (size_t mode = 0; mode < modes.size(); ++mode)
     {
         addView ({}, std::move (modes[mode].main), (int) mode, false);
+
+        if (! modes[mode].mainRows.empty())
+            views.back().layout->setRows (modes[mode].mainRows);
 
         if (! modes[mode].more.empty())
             addView ({}, std::move (modes[mode].more), (int) mode, true);
@@ -709,15 +718,97 @@ bool DeviceEditorBase::isViewShown (int view) const
     return std::find (shownGroup.begin(), shownGroup.end(), view) != shownGroup.end();
 }
 
+//==============================================================================
+// Where a double-click's second press could land for a double-click's time after an editor shows a view on a click, taking
+// that press; it draws nothing, no screen reader sees it, and it passes the wheel to what is under it. JUCE workaround W76
+// (docs/juce-workarounds.md).
+class DeviceEditorBase::PressGuard : public juce::Component,
+                                     private juce::Timer
+{
+public:
+    PressGuard()
+    {
+        setAccessible (false);
+        setWantsKeyboardFocus (false);
+        setMouseClickGrabsKeyboardFocus (false);
+    }
+
+    // Over a press's place, as far from it each way as a press JUCE counts with it as one double-click can be (less than
+    // 8 px for a mouse, 25 for a touch: MouseInputSource's tolerance), in an editor of the size it has. JUCE workaround W76
+    // (docs/juce-workarounds.md).
+    void hold (juce::Point<int> place, bool byTouch, juce::Rectangle<int> editorBounds)
+    {
+        const auto reach = byTouch ? 25 : 8;
+        setBounds (juce::Rectangle<int> (2 * reach - 1, 2 * reach - 1).withCentre (place));
+        heldIn = editorBounds;
+        setVisible (true);
+        toFront (false);
+        startTimer (juce::MouseEvent::getDoubleClickTimeout());
+    }
+
+    void release()
+    {
+        stopTimer();
+        setVisible (false);
+    }
+
+    bool isHeldIn (juce::Rectangle<int> editorBounds) const { return isVisible() && heldIn == editorBounds; }
+
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
+    {
+        auto* parent = getParentComponent();
+
+        if (parent == nullptr)
+            return;
+
+        setInterceptsMouseClicks (false, false);
+        auto* under = parent->getComponentAt (e.getEventRelativeTo (parent).getPosition());
+        setInterceptsMouseClicks (true, true);
+
+        if (under != nullptr && under != this)
+            under->mouseWheelMove (e.getEventRelativeTo (under), wheel);
+    }
+
+private:
+    juce::Rectangle<int> heldIn;
+
+    void timerCallback() override { release(); }
+};
+
 void DeviceEditorBase::showView (int view)
 {
     chooseView (view);
+}
+
+void DeviceEditorBase::showViewOnClick (int view, std::optional<ClickPress> press)
+{
+    const auto wasShown = isViewShown (view);
+    chooseView (view);
+
+    if (wasShown || ! isViewShown (view) || ! press.has_value())
+        return;
+
+    if (pressGuard == nullptr)
+    {
+        pressGuard = std::make_unique<PressGuard>();
+        addChildComponent (*pressGuard);
+    }
+
+    pressGuard->hold (getLocalPoint (nullptr, press->onScreen), press->byTouch, getLocalBounds());
+}
+
+bool DeviceEditorBase::areViewsHoldingPresses() const
+{
+    return pressGuard != nullptr && pressGuard->isVisible();
 }
 
 void DeviceEditorBase::chooseView (int view)
 {
     if (! juce::isPositiveAndBelow (view, (int) views.size()) || views[(size_t) view].mode != shownMode)
         return;
+
+    if (pressGuard != nullptr)
+        pressGuard->release();
 
     shownView = view;
     resized();
@@ -947,6 +1038,9 @@ void DeviceEditorBase::lookAndFeelChanged()
 
 void DeviceEditorBase::resized()
 {
+    if (pressGuard != nullptr && ! pressGuard->isHeldIn (getLocalBounds()))
+        pressGuard->release();
+
     if (views.empty())
         return;
 
