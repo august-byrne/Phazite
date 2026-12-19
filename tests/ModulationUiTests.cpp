@@ -130,7 +130,7 @@ TEST_CASE ("A modulator dropped on a knob of its track modulates it; one of anot
     REQUIRE (modulations.size() == 1);
     CHECK (modulations[0].modulator == lfo);
     CHECK (modulations[0].amount == doctest::Approx (phazite::defaultModulationAmount));
-    CHECK (song.describeUndo() == juce::String ("Undo Modulate Makeup"));
+    CHECK (song.describeUndo() == juce::String ("Undo Modulate Output"));
 
     // Dropped again, it keeps its amount.
     phazite::modulate (song.context, lfo, song.makeup(), 0.6f);

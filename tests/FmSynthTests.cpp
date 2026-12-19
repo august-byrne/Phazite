@@ -642,7 +642,7 @@ TEST_CASE ("An FM operator starts each note where its Phase says, in degrees, wh
 
     // It is in the description as an angle, from none (as every sound was before it had one) to a whole turn.
     const auto& info = FmSynth::info.parameters[(size_t) FmSynth::getParameterIndex (1, Field::startPhase)];
-    CHECK (info.name == std::string_view ("Op 2 Phase"));
+    CHECK (info.name == std::string_view ("Op 2 Start Phase"));
     CHECK (info.unit == devices::Unit::degrees);
     CHECK (info.minimum == 0.0f);
     CHECK (info.maximum == 360.0f);

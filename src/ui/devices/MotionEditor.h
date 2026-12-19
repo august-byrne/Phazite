@@ -9,17 +9,17 @@
 //   Voice Phase puts it in the cycle, and Shimmer's fast sine on its curve. A dot sits at the delay's frequency (1 / the
 //   delay, the middle of the sweep), as high as the depth: a drag moves both, and the wheel turns the rate (in time with the
 //   song, the note value). Then its Delay and Depth, large, the LFO, its Voices with their Phase, Spread and Shimmer (Phase
-//   and Spread faint while it has one voice a side, which has nothing to keep apart), its Feedback and High Cut, and Stereo
+//   and Spread faint while it has one voice a side, which has nothing to keep apart), its Feedback and High Cut, and Width
 //   and Safe Bass.
 // - Flanger: its comb, a tooth at each of its notches, as strong as the notches are deep as heard at the Mix (whole at 50 %,
 //   none at 100 %, where the copy plays alone), sliding as the LFO sweeps the copy's delay; under it the strip of the
 //   delay, how far the sweep reaches and where each side's copy lags now. A dot sits at the delay's frequency (the comb's
 //   first peak, or with the feedback below 0 its first notch), as high as the feedback (0 in the middle): a drag moves both,
-//   and the wheel turns the depth. Then its Delay and Depth, large, the LFO, its Feedback, and Stereo and Safe Bass.
+//   and the wheel turns the depth. Then its Delay and Depth, large, the LFO, its Feedback, and Width and Safe Bass.
 // - Phaser: its notches, moving as the LFO sweeps them, the left side's response glowing down to the bottom; along the
 //   bottom, how far the sweep reaches. A dot sits at the frequency, as high as the feedback (0 in the middle): a drag moves
 //   both, and the wheel turns the depth. Then its Frequency and Depth, large, the LFO, its Notches, Feedback and Spacing,
-//   and Stereo and Safe Bass.
+//   and Width and Safe Bass.
 // Each drag of a dot is one undo step.
 #pragma once
 

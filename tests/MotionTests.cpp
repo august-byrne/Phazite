@@ -1155,7 +1155,7 @@ TEST_CASE ("Motion's Chorus page shows each voice in its part of the sweep, and 
         CHECK (control->getTitle() == juce::String (title));
     }
 
-    CHECK (dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("voices")) != nullptr);
+    CHECK (dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("voices")) != nullptr); // eight numbers: a stepped knob
     CHECK (dynamic_cast<juce::Slider*> (editor.findControlForTests ("spread")) != nullptr);
 
     // One voice a side has no other to keep a phase from or to share the sweep with: those two faint, the others not.

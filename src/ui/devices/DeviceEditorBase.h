@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the editors of Phazite's own devices share (docs/design.md, section 9): their parts in a DeviceLayout (columns of
-// titled parts that stack, or show one at a time under tabs, so that the editor is as wide at any height), the controls of
-// their parameters (ParameterControls), named by the device's enum, and the device's colour (DeviceTint), which their knobs and graphs
-// take. A device's mix and its switch are its row's in the Devices view's column, not its editor's: a window of its own shows
-// the editor, and the row keeps them. What its sidechain listens to is its editor's to choose (SidechainMenus.h).
+// What the editors of Phazite's own devices share (docs/design/devices.md, "What the editors share"): their parts in views,
+// each a DeviceLayout (columns of parts, titled or not, that stack, or show one at a time under tabs, so that the editor is as
+// wide at any height), the controls of their parameters (ParameterControls), named by the device's enum, and the device's
+// colour (DeviceTint), which their knobs and graphs take. A device shows its Main view, and where it has more controls than
+// fit there, a More view (a button at the header's right lit while it shows); or a mode's own Main (and More) for a device
+// with modes (the compressor's Compress and Duck); or views of its own, named, under tabs (a synth's). Where the width takes
+// them, views show side by side, a line between them: Main and More both (the More button then hidden), or as many named
+// views as fit from the one chosen, their tabs all lit. The header row along the top holds the modes or the views' tabs, then
+// what the whole device is set by (a choice as buttons, a switch as a button, a picker), and the More button; a device with
+// none of them has none, and one with the More button alone has none while its Main and More show side by side. What it puts out (an output's level, its latency) may be its corner at the right, under the header,
+// beside every view and mode, on every page, a line between. A device's mix and its switch are its row's in the Devices view's
+// column, not its editor's: a window of its own shows the editor, and the row keeps them. What its sidechain listens to is its
+// editor's to choose (SidechainMenus.h).
 #pragma once
 
 #include "DeviceEditors.h"
@@ -16,6 +24,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -30,22 +39,43 @@ public:
 
     const DeviceHandle& getDevice() const noexcept { return device; }
 
-    // A parameter's control, by the device's enum (a Knob, a juce::ComboBox or a juce::ToggleButton), or nullptr.
+    // A parameter's control, by the device's enum (a Knob, a ChoiceButtons, a juce::ComboBox, a ParameterSwitch...), or nullptr.
     juce::Component* findControl (devices::DeviceParameter) const;
 
     // The same, by the parameter's ID as projects save it: for tests, which name parameters so. Editors name them by the enum.
     juce::Component* findControlForTests (std::string_view parameterID) const;
 
-    // How its parts are laid out: its mode's, for a device with modes (setModes()).
-    DeviceLayout& getLayout() const noexcept { return *layouts[(size_t) shownMode]; }
+    // How the parts of the view chosen are laid out: its Main's, or its More's while that is chosen, its mode's for a device
+    // with modes (setModes()), or the named view chosen.
+    DeviceLayout& getLayout() const noexcept { return *views[(size_t) shownView].layout; }
 
-    // Every mode's layout, shown or not: one, for a device without modes (for tests).
-    int getNumLayouts() const noexcept { return (int) layouts.size(); }
-    const DeviceLayout& getModeLayout (int mode) const { return *layouts[(size_t) mode]; }
+    // Each mode's Main view's layout, shown or not: one, for a device without modes (for tests).
+    int getNumLayouts() const noexcept;
+    const DeviceLayout& getModeLayout (int mode) const;
 
     // For a device with modes: its modes' tabs along its top (nullptr for one without), and the mode whose parts show.
     ChoiceTabs* getModeTabs() const noexcept { return modeTabs; }
     int getShownMode() const noexcept { return shownMode; }
+
+    // Its views, every mode's, in order (for tests): each one's layout, name (empty for a Main) and mode, whether it is a More
+    // view, and its tab (nullptr but for named views); the view chosen, and whether a view shows now (with others beside it);
+    // another chosen, as its tab's click or the More button chooses it.
+    int getNumViews() const noexcept { return (int) views.size(); }
+    const DeviceLayout& getViewLayout (int view) const { return *views[(size_t) view].layout; }
+    juce::String getViewName (int view) const { return views[(size_t) view].name; }
+    int getViewMode (int view) const { return views[(size_t) view].mode; }
+    bool isMoreView (int view) const { return views[(size_t) view].more; }
+    juce::Button* getViewTab (int view) const;
+    int getShownView() const noexcept { return shownView; }
+    bool isViewShown (int view) const;
+    bool areViewsSideBySide() const noexcept { return shownGroup.size() > 1; }
+    void showView (int view);
+
+    // The header's row along its top (nullptr where it has none; hidden where nothing in it shows); its More button (nullptr for a device without a More view);
+    // its corner (nullptr for one without).
+    juce::Component* getHeader() const noexcept;
+    juce::Button* getMoreButton() const noexcept;
+    const DeviceLayout* getCorner() const noexcept { return cornerLayout.get(); }
 
     int getMinimumHeight() const override;
     int getWidthForHeight (int) const override;
@@ -58,9 +88,26 @@ public:
     void lookAndFeelChanged() override; // another theme: its device's colour in it
 
     // Its edge, around its parts: at its sides, and at its top and bottom, less, as the dock is short. And the widest it is at
-    // first, in a window of its own, its parts wrapped into rows where they are wider side by side.
+    // first, in a window of its own: its views side by side, where they are no wider than maximumSideBySideWidth (a window that
+    // fits a screen 1440 wide), else its widest view, its parts wrapped into rows where they are wider side by side than
+    // maximumWindowWidth.
     static constexpr int margin = Space::s, marginY = Space::xs;
-    static constexpr int maximumWindowWidth = 1096;
+    static constexpr int maximumWindowWidth = 1096, maximumSideBySideWidth = 1376;
+
+    // A view of a device's own (setViews()): its name, its columns and those that list their parts as side tabs.
+    struct ViewParts
+    {
+        juce::String name;
+        std::vector<DeviceLayout::Column> columns;
+        std::vector<int> sideTabColumns = {};
+    };
+
+    // A mode's views (setModes()): its Main's columns, and its More's, if it has one.
+    struct ModeParts
+    {
+        std::vector<DeviceLayout::Column> main;
+        std::vector<DeviceLayout::Column> more = {};
+    };
 
 protected:
     DeviceHandle device;
@@ -69,7 +116,8 @@ protected:
     ParameterControls& makeControls (const std::vector<ParameterEntry>& parameters, int columns,
                                      ParameterControls::Size = ParameterControls::Size::compact, const juce::String& dropFromNames = {});
 
-    // A part of controls, as wide and tall as they are, named as ParameterControls names them, or as their entries say.
+    // A part of controls, as wide and tall as they are, named as ParameterControls names them, or as their entries say. An
+    // untitled part has no title's row, and under tabs takes its first control's name.
     DeviceLayout::Part makeControlsPart (const juce::String& title, const std::vector<ParameterEntry>& parameters, int columns,
                                          ParameterControls::Size = ParameterControls::Size::compact);
 
@@ -82,10 +130,21 @@ protected:
     juce::Component& makePartSwitch (devices::DeviceParameter, juce::Component& partContent);
 
     // A part showing a picture over its controls: the picture as tall as given (shrinking to its least, growing with what the
-    // column has to spare), the controls under it at their own size.
+    // column has to spare), the controls under it at their own size; it takes what width its view has to spare.
     DeviceLayout::Part makePicturePart (const juce::String& title, juce::Component& picture, int pictureHeight, int pictureMinimumHeight,
                                         const std::vector<ParameterEntry>& parameters, int columns,
                                         ParameterControls::Size = ParameterControls::Size::compact);
+
+    // What the whole device is set by, in the header's row after the modes or the views' tabs, in the order added: a choice as
+    // buttons across (ChoiceButtons), a switch as a button with its name (ParameterSwitch), or a component of the editor's own
+    // (a picker) so wide. findControl() finds the first two by their parameters. Call before laying out the parts.
+    void addHeaderChoice (devices::DeviceParameter, const std::vector<juce::String>& tooltips = {});
+    void addHeaderSwitch (devices::DeviceParameter, const juce::String& shownName = {});
+    void addToHeader (juce::Component&, int width);
+
+    // Its corner: a column of what the device puts out, at its right, beside every view and mode, on every page. Call before
+    // laying out the parts.
+    void setCorner (DeviceLayout::Column);
 
     // Takes a component the editor shows in a part (a graph), keeping it for the editor's life.
     template <typename ComponentType>
@@ -97,32 +156,63 @@ protected:
     }
 
     // Lays the parts out: call once, at the end of the editor's constructor, with the columns that list their parts as side
-    // tabs (DeviceLayout::setSideTabs()). The editor's size is then its width at the height it wants, at most
-    // maximumWindowWidth wide.
+    // tabs (DeviceLayout::setSideTabs()): its Main view, and its More view's where given. The editor's size is then as wide as
+    // its views side by side, where that is at most maximumSideBySideWidth, else its widest at the height it wants, at most
+    // maximumWindowWidth.
     void setParts (std::vector<DeviceLayout::Column>, std::vector<int> sideTabColumns = {});
+    void setParts (std::vector<DeviceLayout::Column> main, std::vector<DeviceLayout::Column> more);
+
+    // For a device whose parts are views of its own, named, under tabs in the header (a synth's Sound and Envelopes & LFOs), in
+    // place of setParts(): as many show side by side as fit, from the one chosen; a click on a tab shows the views that hold it.
+    void setViews (std::vector<ViewParts>);
 
     // For a device with modes that each show parts of their own (the compressor's Compress and Duck), in place of setParts():
     // each mode's parts, in the order of the choice parameter that picks the mode, under a row of tabs along the top, one a
     // mode (ChoiceTabs, with each mode's tooltip), the mode's parts showing. A click on a tab sets the mode, as one undo step,
     // and shows its parts; the mode set elsewhere (an undo, automation) shows them as the ticker refreshes the tabs. A part
     // may be in several modes (a graph they share). The editor is as wide and as tall as its widest and tallest mode, so that
-    // it keeps its size from mode to mode.
+    // it keeps its size from mode to mode. Each mode's More, where it has one, shows as a Main's More does.
     void setModes (devices::DeviceParameter modeParameter, std::vector<std::vector<DeviceLayout::Column>> modes,
                    const std::vector<juce::String>& tooltips = {});
+    void setModes (devices::DeviceParameter modeParameter, std::vector<ModeParts> modes, const std::vector<juce::String>& tooltips = {});
 
     // Called as a mode's parts show, after they are laid out (and once as setModes() shows the first).
     virtual void modeShown (int) {}
 
 private:
-    std::vector<std::unique_ptr<DeviceLayout>> layouts; // one, or one for each mode
+    struct View
+    {
+        juce::String name;
+        std::unique_ptr<DeviceLayout> layout;
+        int mode = -1;
+        bool more = false;
+        std::unique_ptr<juce::Button> tab; // a named view's
+    };
+
+    class Header;
+
+    std::vector<View> views; // every mode's Main and More, or the named views, in order
     std::vector<std::unique_ptr<juce::Component>> keptComponents;
     std::vector<ParameterControls*> controls;
     std::vector<std::pair<int, juce::Component*>> ownControls; // by their parameters' places
+    std::unique_ptr<Header> header;
+    std::unique_ptr<DeviceLayout> cornerLayout;
     ChoiceTabs* modeTabs = nullptr;
-    int shownMode = 0;
+    int shownMode = 0, shownView = 0;
+    std::vector<int> shownGroup; // the views that show now, side by side
+    bool hasNamedViews = false;  // views of its own, under tabs
 
+    void addView (juce::String name, std::vector<DeviceLayout::Column>, int mode, bool more, const std::vector<int>& sideTabColumns = {});
+    void finishLayout();
     void showMode (int);
-    juce::Rectangle<int> getPartsArea() const; // inside its margins, under the modes' tabs
-    int getTabsHeight() const noexcept;
+    void chooseView (int);
+    std::vector<int> getCandidates() const; // the views that may show now: the mode's, or all of them
+    std::vector<int> getGroupAt (int width) const;
+    Header& getOrMakeHeader();
+    bool showsHeaderAt (int width) const;      // its header's row, at a width of the whole editor: not where nothing in it shows
+    juce::Rectangle<int> getViewsArea() const; // inside its margins, under the header, beside the corner
+    int getHeaderHeightAt (int width) const;
+    int getCornerWidth() const; // with the gap before it
+    int getAllSideBySideWidth() const;
 };
 } // namespace phazite::ui

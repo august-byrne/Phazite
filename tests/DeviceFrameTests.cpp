@@ -1,0 +1,843 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The frame Phazite's own devices' editors share (src/ui/devices/DeviceEditorBase.h, DeviceLayout.h, ParameterControls.h):
+// names and values whole in the dock, a choice shown by its count, a switch as a button, views and their header, the width
+// a picture takes, the corner, controls still where they do nothing or sharing a cell, untitled parts, and the EQ on it.
+
+#include "TestDeviceValues.h"
+#include "TestHelpers.h"
+#include "UiTestHelpers.h"
+#include "devices/delay/Delay.h"
+#include "devices/eq/Equalizer.h"
+#include "devices/motion/Motion.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/base/Utf8.h"
+#include "model/commands/internal/Undo.h"
+#include "model/devices/DeviceHandle.h"
+#include "model/devices/internal/DeviceHandle.h"
+#include "model/devices/internal/Devices.h"
+#include "model/devices/internal/Parameters.h"
+#include "model/playback/internal/PlaybackSession.h"
+#include "model/project/ProjectContext.h"
+#include "model/project/internal/Project.h"
+#include "model/project/internal/ProjectContext.h"
+#include "ui/components/Controls.h"
+#include "ui/devices/DeviceEditorBase.h"
+#include "ui/devices/DeviceEditors.h"
+#include "ui/devices/DeviceLayout.h"
+#include "ui/devices/EqEditor.h"
+#include "ui/devices/ParameterControls.h"
+#include "ui/theme/LookAndFeel.h"
+
+#include <map>
+
+namespace
+{
+using phazite::devices::Delay;
+using phazite::devices::Equalizer;
+using phazite::devices::Motion;
+using phazite::ui::ChoiceButtons;
+using phazite::ui::DeviceEditorBase;
+using phazite::ui::DeviceLayout;
+using phazite::ui::Knob;
+using phazite::ui::ParameterControls;
+using phazite::ui::ParameterEntry;
+using phazite::ui::ParameterSwitch;
+
+// A song outside a project with a device of a type on its track, open in a context of its own, whose session plays it.
+struct SongWithDevice
+{
+    explicit SongWithDevice (const char* type)
+    {
+        phazite::setSong (context, song.get());
+        id = phazite::test::addOwnDevice (*song, phazite::getTrackIDs (*song)[0], type);
+        REQUIRE (id.isValid());
+        phazite::getSession (context)->update();
+    }
+
+    ~SongWithDevice() { phazite::setSong (context, nullptr); }
+
+    phazite::DeviceHandle getDevice() { return phazite::makeDeviceHandle (*song, id); }
+
+    void set (const char* parameter, float value) { phazite::setValueSetByHand (*song, phazite::ParameterRef { id, parameter }, value); }
+
+    float valueOf (const char* parameter) const { return phazite::getValueSetByHand (*song, phazite::ParameterRef { id, parameter }); }
+
+    phazite::Song::Ptr song = phazite::createSong();
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::DeviceID id;
+};
+
+// Whether a button's words fit it unsqueezed, inside the margins the look gives them (LookAndFeel::drawButtonText()).
+bool fitsButton (juce::TextButton& button)
+{
+    const auto font = button.getLookAndFeel().getTextButtonFont (button, button.getHeight());
+    const auto cornerSize = std::min (button.getHeight(), button.getWidth()) / 2;
+    const auto fontHeight = juce::roundToInt (font.getHeight() * 0.6f);
+    const auto left = std::min (fontHeight, 2 + cornerSize / (button.isConnectedOnLeft() ? 4 : 2));
+    const auto right = std::min (fontHeight, 2 + cornerSize / (button.isConnectedOnRight() ? 4 : 2));
+    return juce::GlyphArrangement::getStringWidth (font, button.getButtonText()) <= (float) (button.getWidth() - left - right) + 0.5f;
+}
+
+// The words an editor shows in its grids of controls and its header that don't fit where they are drawn without squeezing:
+// a name's or a value's by its words, quoted; a button's, a list's option's or a tab's by its control's title.
+juce::StringArray findSqueezed (juce::Component& editor)
+{
+    juce::StringArray squeezed;
+
+    for (auto* grid : phazite::test::findAll<ParameterControls> (editor))
+    {
+        if (! grid->isShowing())
+            continue;
+
+        for (auto* label : phazite::test::findAll<juce::Label> (*grid))
+        {
+            if (! label->isShowing() || label->getText().isEmpty()
+                || dynamic_cast<juce::ComboBox*> (label->getParentComponent()) != nullptr)
+                continue;
+
+            const auto room = label->getBorderSize().subtractedFrom (label->getLocalBounds());
+
+            if (juce::GlyphArrangement::getStringWidth (label->getFont(), label->getText()) > (float) room.getWidth() + 0.5f)
+                squeezed.addIfNotAlreadyThere (label->getText().quoted());
+        }
+
+        for (auto* button : phazite::test::findAll<juce::TextButton> (*grid))
+            if (button->isShowing() && ! fitsButton (*button))
+                squeezed.addIfNotAlreadyThere (button->getTitle());
+
+        for (auto* box : phazite::test::findAll<juce::ComboBox> (*grid))
+        {
+            auto* label = phazite::test::findAll<juce::Label> (*box).getFirst();
+
+            if (! box->isShowing() || label == nullptr)
+                continue;
+
+            const auto room = label->getBorderSize().subtractedFrom (label->getLocalBounds());
+
+            for (int item = 0; item < box->getNumItems(); ++item)
+                if (juce::GlyphArrangement::getStringWidth (label->getFont(), box->getItemText (item)) > (float) room.getWidth() + 0.5f)
+                    squeezed.addIfNotAlreadyThere (box->getTitle());
+        }
+    }
+
+    if (auto* base = dynamic_cast<DeviceEditorBase*> (&editor); base != nullptr && base->getHeader() != nullptr)
+    {
+        auto& header = *base->getHeader();
+
+        for (auto* button : phazite::test::findAll<juce::TextButton> (header))
+            if (button->isShowing() && ! fitsButton (*button))
+                squeezed.addIfNotAlreadyThere (button->getTitle());
+
+        for (auto* tab : phazite::test::findAll<phazite::ui::PageTab> (header))
+            if (tab->isShowing() && tab->getWidth() < tab->getIdealWidth())
+                squeezed.addIfNotAlreadyThere (tab->getButtonText());
+
+        for (auto* tabs : phazite::test::findAll<phazite::ui::ChoiceTabs> (header))
+            if (tabs->isShowing() && tabs->getWidth() < tabs->getIdealWidth())
+                squeezed.addIfNotAlreadyThere (tabs->getTitle());
+    }
+
+    return squeezed;
+}
+
+// Calls look with each of an editor's views shown in turn, in each of its modes (each shown by its tab, as a click shows it),
+// and in each its pages and its parts under tabs; then shows the mode and the view it showed again.
+void forEveryView (DeviceEditorBase& editor, const std::function<void()>& look)
+{
+    auto* modes = editor.getModeTabs();
+    const auto modeShown = editor.getShownMode();
+    const auto shown = editor.getShownView();
+
+    const auto showMode = [&editor, modes] (int mode)
+    {
+        auto& tab = modes->getTab (mode);
+        REQUIRE (tab.onClick != nullptr);
+        tab.onClick();
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (editor.getShownMode() == mode);
+    };
+
+    for (int mode = 0; mode < (modes != nullptr ? modes->getNumTabs() : 1); ++mode)
+    {
+        if (modes != nullptr)
+            showMode (mode);
+
+        // The views of the mode shown: a view of another mode doesn't show.
+        for (int view = 0; view < editor.getNumViews(); ++view)
+        {
+            editor.showView (view);
+
+            if (editor.getShownView() == view)
+                phazite::test::forEveryPage (editor.getLayout(), look);
+        }
+    }
+
+    if (modes != nullptr)
+        showMode (modeShown);
+
+    editor.showView (shown);
+}
+
+// Parts of one of the EQ's bands' controls (its first five: on, type, frequency, gain and Q), for editors made here.
+std::vector<ParameterEntry> getBandEntries (int band)
+{
+    std::vector<ParameterEntry> entries;
+
+    for (const auto field : { Equalizer::on, Equalizer::type, Equalizer::frequency, Equalizer::gain, Equalizer::q })
+        entries.emplace_back (Equalizer::getParameterIndex (band, field));
+
+    return entries;
+}
+
+// An editor made here, of the EQ's parameters: Main and More, or views of its own, with a corner or without, a part with a
+// picture, an untitled part.
+class TestEditor final : public DeviceEditorBase
+{
+public:
+    enum class Kind
+    {
+        mainAndMore,
+        namedViews,
+        picture,
+        plainParts,
+        untitled
+    };
+
+    TestEditor (const phazite::DeviceHandle& d, Kind kind, bool withCorner)
+        : DeviceEditorBase (d)
+    {
+        if (withCorner)
+            setCorner ({ makeControlsPart ({}, { Equalizer::outputParameter }, 1) });
+
+        // not user text in the block below: the test's own parts' titles
+        switch (kind)
+        {
+            case Kind::mainAndMore:
+                setParts ({ { makeControlsPart ("One", getBandEntries (0), 5) }, { makeControlsPart ("Two", getBandEntries (1), 5) } },
+                          { { makeControlsPart ("Three", getBandEntries (2), 5) } });
+                break;
+            case Kind::namedViews:
+                setViews ({ { "First", { { makeControlsPart ("One", getBandEntries (0), 5) } } },
+                            { "Second", { { makeControlsPart ("Two", getBandEntries (1), 5) } } },
+                            { "Third", { { makeControlsPart ("Three", getBandEntries (2), 5) } } } });
+                break;
+            case Kind::picture:
+                picture = &keep (std::make_unique<juce::Component>());
+                setParts ({ { makePicturePart ("Picture", *picture, 120, 60, getBandEntries (0), 5) },
+                            { makeControlsPart ("Two", getBandEntries (1), 5) } });
+                break;
+            case Kind::plainParts:
+                setParts ({ { makeControlsPart ("One", getBandEntries (0), 5) }, { makeControlsPart ("Two", getBandEntries (1), 5) } });
+                break;
+            case Kind::untitled:
+                setParts ({ { makeControlsPart ({}, getBandEntries (0), 5), makeControlsPart ("Two", getBandEntries (1), 5) } });
+                break;
+        }
+    }
+
+    juce::Component* picture = nullptr;
+};
+
+// The least width at which an editor shows more than one view side by side; 0 where none up to a limit.
+int findSideBySideWidth (DeviceEditorBase& editor, int height)
+{
+    for (int width = 200; width <= DeviceEditorBase::maximumSideBySideWidth; ++width)
+    {
+        editor.setSize (width, height);
+
+        if (editor.areViewsSideBySide())
+            return width;
+    }
+
+    return 0;
+}
+} // namespace
+
+TEST_CASE ("In the dock and wider, every name and value a device's editor draws, and every control's words, show unsqueezed")
+{
+    // In the app's look, whose fonts set the widths; at the default dock and at the dock of a 1920 by 1080 window, every view
+    // and mode, every page and every part under tabs.
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+    // What other editors still squeeze there, by the device's name and the dock's width, which their own work makes whole
+    // (the Compressor's Duck page, the Drum Sampler's pad strip and the Multiband's panel, laid out before their names grew
+    // to the words producers use); every other editor squeezes nothing.
+    // clang-format off
+    const std::map<std::string, juce::String> squeezedThere {
+        { "Compressor at 552", "\"Release Curve\"" },
+        { "Drum Sampler at 552", "\"Sample Mode\", Pad 36 Mode: One-Shot, Pad 36 Mode: Gate, \"Pad Velocity\", Pad 36 Cut Itself, "
+                                 "Pad 36 Mute, Pad 36 Solo, Pad 36 Choke, \"Layer 1\", \"Layer 2\", \"Layer 3\", \"Layer 4\", "
+                                 "Pad 36 Filter" },
+        { "Multiband at 552", "\"High Freq\", \"Look-Ahead\", \"Slow Release\", \"Release Curve\"" },
+        { "Multiband at 1192", "\"Slow Release\", \"Release Curve\"" },
+    };
+    // clang-format on
+    std::map<std::string, juce::String> found;
+
+    for (const auto* info : phazite::getOwnDevices())
+    {
+        SongWithDevice song (std::string (info->typeID).c_str());
+        auto editor = phazite::ui::createDeviceEditor (song.getDevice());
+        REQUIRE (editor != nullptr);
+        auto* base = dynamic_cast<DeviceEditorBase*> (editor.get());
+
+        if (base == nullptr)
+        {
+            editor = nullptr;
+            continue;
+        }
+
+        for (const auto& [width, height] : { std::pair { 552, 260 }, std::pair { 1192, 398 } })
+        {
+            const auto key = phazite::toString (info->name).toStdString() + " at " + std::to_string (width);
+            CAPTURE (key);
+            phazite::test::TestWindow window (*editor, width, std::max (height, base->getMinimumHeightAtWidth (width)));
+            juce::StringArray squeezed;
+            forEveryView (*base, [&] { squeezed.mergeArray (findSqueezed (*editor)); });
+
+            if (squeezed.size() > 0)
+                found[key] = squeezed.joinIntoString (", ");
+        }
+
+        editor = nullptr; // before its song
+    }
+
+    for (const auto& [key, squeezed] : found)
+    {
+        CAPTURE (key);
+        const auto listed = squeezedThere.find (key);
+        CHECK (squeezed == (listed != squeezedThere.end() ? listed->second : juce::String()));
+    }
+
+    for (const auto& [key, squeezed] : squeezedThere)
+    {
+        CAPTURE (key);
+        CHECK (found.count (key) == 1);
+    }
+}
+
+TEST_CASE ("A choice shows by its count: a few short options as buttons, many numbers as a stepped knob, else a list; a switch a "
+           "button with its name")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+    SongWithDevice eq (Equalizer::typeID);
+    const auto band = [] (Equalizer::Field field) { return Equalizer::getParameterIndex (0, field); };
+    ParameterControls grid (eq.getDevice(),
+                            { ParameterEntry (band (Equalizer::on)), ParameterEntry (band (Equalizer::type)),
+                              ParameterEntry (band (Equalizer::slope)), ParameterEntry (band (Equalizer::placement)),
+                              ParameterEntry (band (Equalizer::frequency)) },
+                            5);
+    phazite::test::TestWindow window (grid, grid.getPreferredWidth(), grid.getPreferredHeight());
+
+    // The switch: a button with the parameter's name on it, and no name's line under it.
+    auto* on = dynamic_cast<ParameterSwitch*> (grid.findControl (band (Equalizer::on)));
+    REQUIRE (on != nullptr);
+    CHECK (on->getButtonText() == juce::String ("Band 1 On"));
+    CHECK (on->getTitle() == juce::String ("Band 1 On"));
+    CHECK (on->getToggleState() == (eq.valueOf ("band1On") > 0.5f));
+
+    // Six shapes: too long to fit as buttons in three cells, a list as wide as its longest.
+    CHECK (dynamic_cast<juce::ComboBox*> (grid.findControl (band (Equalizer::type))) != nullptr);
+
+    // Four slopes, each a number of the same unit: four buttons, the unit left off, which their titles keep.
+    auto* slope = dynamic_cast<ChoiceButtons*> (grid.findControl (band (Equalizer::slope)));
+    REQUIRE (slope != nullptr);
+    REQUIRE (slope->getNumButtons() == 4);
+    CHECK (slope->getButton (0).getButtonText() == juce::String ("12"));
+    CHECK (slope->getButton (3).getButtonText() == juce::String ("48"));
+    CHECK (slope->getButton (3).getTitle() == juce::String ("Band 1 Slope: 48 dB/oct"));
+    CHECK (slope->getHeight() == phazite::ui::controlHeight);
+
+    // Five placements, words that don't fit three cells side by side: a list.
+    CHECK (dynamic_cast<juce::ComboBox*> (grid.findControl (band (Equalizer::placement))) != nullptr);
+
+    // The names drawn: the knob's and the lists' and the slope's under them, none for the switch; a value for the knob alone.
+    juce::StringArray texts;
+
+    for (auto* label : phazite::test::findAll<juce::Label> (grid))
+        if (label->isShowing() && dynamic_cast<juce::ComboBox*> (label->getParentComponent()) == nullptr)
+            texts.add (label->getText());
+
+    CHECK (texts.contains ("Band 1 Slope"));
+    CHECK (texts.contains ("Band 1 Type"));
+    CHECK (texts.contains ("Band 1 Frequency"));
+    CHECK_FALSE (texts.contains ("Band 1 On"));
+    CHECK (texts.size() == 5); // four names and the frequency's value
+    CHECK (findSqueezed (grid).isEmpty());
+
+    // An entry may ask for another way: the slopes as a list, the shapes as a knob that steps through them, the placements
+    // as buttons.
+    ParameterControls asked (eq.getDevice(),
+                             { ParameterEntry (band (Equalizer::slope)).showAs (ParameterEntry::Shown::list),
+                               ParameterEntry (band (Equalizer::type)).showAs (ParameterEntry::Shown::steppedKnob),
+                               ParameterEntry (band (Equalizer::placement)).showAs (ParameterEntry::Shown::buttons) },
+                             3);
+    CHECK (dynamic_cast<juce::ComboBox*> (asked.findControl (band (Equalizer::slope))) != nullptr);
+    auto* typeKnob = dynamic_cast<Knob*> (asked.findControl (band (Equalizer::type)));
+    REQUIRE (typeKnob != nullptr);
+    CHECK (typeKnob->getInterval() == doctest::Approx (1.0));
+    CHECK (dynamic_cast<ChoiceButtons*> (asked.findControl (band (Equalizer::placement))) != nullptr);
+
+    // Eight numbers (Motion's voices): a knob that steps through them; three modes too long for three cells: a list.
+    SongWithDevice motion (Motion::typeID);
+    ParameterControls voices (motion.getDevice(), { ParameterEntry (Motion::voices), ParameterEntry (Motion::mode) }, 2);
+    auto* voicesKnob = dynamic_cast<Knob*> (voices.findControl (Motion::voices));
+    REQUIRE (voicesKnob != nullptr);
+    CHECK (voicesKnob->getInterval() == doctest::Approx (1.0));
+    CHECK (dynamic_cast<juce::ComboBox*> (voices.findControl (Motion::mode)) != nullptr);
+
+    // A grid of no knobs is in short rows: a control and its name's line.
+    ParameterControls noKnobs (eq.getDevice(), { ParameterEntry (band (Equalizer::slope)), ParameterEntry (band (Equalizer::type)) }, 2);
+    CHECK (noKnobs.getPreferredHeight() == ParameterControls::getShortRowHeight());
+    CHECK (grid.getPreferredHeight() == ParameterControls::getCellHeight (ParameterControls::Size::compact));
+}
+
+TEST_CASE ("Main and More: one at a time under a header with a More button, lit while More shows; side by side where they fit, "
+           "the button hidden")
+{
+    SongWithDevice eq (Equalizer::typeID);
+    TestEditor editor (eq.getDevice(), TestEditor::Kind::mainAndMore, false);
+    constexpr int height = 300;
+    phazite::test::TestWindow window (editor, 400, height);
+    REQUIRE (editor.getNumViews() == 2);
+    CHECK_FALSE (editor.isMoreView (0));
+    CHECK (editor.isMoreView (1));
+    REQUIRE (editor.getHeader() != nullptr);
+    auto* more = editor.getMoreButton();
+    REQUIRE (more != nullptr);
+
+    // Narrow: Main alone, the button showing, dark; the views under the header.
+    editor.setSize (400, height);
+    CHECK (editor.isViewShown (0));
+    CHECK_FALSE (editor.isViewShown (1));
+    CHECK (more->isShowing());
+    CHECK_FALSE (more->getToggleState());
+    CHECK (editor.getViewLayout (0).getContent (0, 0)->getY() >= editor.getHeader()->getBottom());
+
+    // A click shows More in Main's place, the button lit; another shows Main again.
+    more->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.isViewShown (1));
+    CHECK_FALSE (editor.isViewShown (0));
+    CHECK (editor.getViewLayout (1).getContent (0, 0)->isShowing());
+    CHECK_FALSE (editor.getViewLayout (0).getContent (0, 0)->isShowing());
+    CHECK (more->getToggleState());
+    more->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.isViewShown (0));
+    CHECK_FALSE (more->getToggleState());
+
+    // Wide enough for both at their own widths: side by side, Main first, and no More button; nor its header's row, which
+    // holds nothing else, so that the views start where the header did.
+    const auto both = findSideBySideWidth (editor, height);
+    REQUIRE (both > 0);
+    CHECK (editor.isViewShown (0));
+    CHECK (editor.isViewShown (1));
+    CHECK_FALSE (more->isShowing());
+    CHECK_FALSE (editor.getHeader()->isVisible());
+    const auto sideBySideTop = editor.getViewLayout (0).getContent (0, 0)->getY();
+    editor.setSize (both - 1, height);
+    CHECK (editor.getHeader()->isVisible());
+    CHECK (editor.getViewLayout (0).getContent (0, 0)->getY() == sideBySideTop + phazite::ui::ChoiceTabs::height + phazite::ui::Space::xs);
+    editor.setSize (both, height);
+    CHECK (editor.getHeightForWidth (both) < editor.getHeightForWidth (both - 1));
+    CHECK (editor.getViewLayout (1).getContent (0, 0)->getX() > editor.getViewLayout (0).getContent (1, 0)->getRight());
+
+    // Its own window: wide enough for both.
+    TestEditor own (eq.getDevice(), TestEditor::Kind::mainAndMore, false);
+    CHECK (own.getWidth() >= both);
+    CHECK (own.getWidth() <= DeviceEditorBase::maximumSideBySideWidth);
+
+    // An editor of parts alone has no header.
+    TestEditor plain (eq.getDevice(), TestEditor::Kind::plainParts, false);
+    CHECK (plain.getHeader() == nullptr);
+    CHECK (plain.getMoreButton() == nullptr);
+}
+
+TEST_CASE ("Named views: tabs in the header, as many side by side as fit from the one chosen, and the arrows move along the tabs")
+{
+    SongWithDevice eq (Equalizer::typeID);
+    TestEditor editor (eq.getDevice(), TestEditor::Kind::namedViews, false);
+    constexpr int height = 300;
+    phazite::test::TestWindow window (editor, 300, height);
+    REQUIRE (editor.getNumViews() == 3);
+    CHECK (editor.getMoreButton() == nullptr);
+
+    for (int view = 0; view < 3; ++view)
+    {
+        REQUIRE (editor.getViewTab (view) != nullptr);
+        CHECK (editor.getViewTab (view)->isShowing());
+    }
+
+    CHECK (editor.getViewTab (0)->getButtonText() == juce::String ("First"));
+
+    // One at a time: a click on a tab shows its view alone, its tab lit.
+    editor.setSize (300, height);
+    CHECK (editor.isViewShown (0));
+    CHECK_FALSE (editor.areViewsSideBySide());
+    editor.getViewTab (2)->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.isViewShown (2));
+    CHECK_FALSE (editor.isViewShown (0));
+    CHECK (editor.getViewTab (2)->getToggleState());
+    CHECK_FALSE (editor.getViewTab (0)->getToggleState());
+
+    // Two at a time: the chosen one with the one before it, at the end; a click on the first shows it with the second.
+    const auto two = findSideBySideWidth (editor, height);
+    REQUIRE (two > 0);
+    editor.setSize (two, height);
+    CHECK (editor.isViewShown (2));
+    CHECK (editor.isViewShown (1));
+    CHECK_FALSE (editor.isViewShown (0));
+    CHECK (editor.getViewTab (1)->getToggleState());
+    editor.getViewTab (0)->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.isViewShown (0));
+    CHECK (editor.isViewShown (1));
+    CHECK_FALSE (editor.isViewShown (2));
+
+    // The arrows along the header's tabs.
+    const auto press = [] (juce::Component& tab, int key) { return tab.keyPressed (juce::KeyPress (key)); };
+    editor.getViewTab (0)->grabKeyboardFocus();
+    REQUIRE (editor.getViewTab (0)->hasKeyboardFocus (false));
+    CHECK (press (*editor.getViewTab (0), juce::KeyPress::rightKey));
+    CHECK (editor.getViewTab (1)->hasKeyboardFocus (false));
+    CHECK (press (*editor.getViewTab (1), juce::KeyPress::leftKey));
+    CHECK (editor.getViewTab (0)->hasKeyboardFocus (false));
+
+    // Its own window: all three side by side, where they fit one.
+    TestEditor own (eq.getDevice(), TestEditor::Kind::namedViews, false);
+    own.setSize (own.getWidth(), height);
+    CHECK (own.isViewShown (0));
+    CHECK (own.isViewShown (1));
+    CHECK (own.isViewShown (2));
+}
+
+TEST_CASE ("A picture's part takes the width its view has to spare; parts of controls alone keep their own widths, at the left")
+{
+    SongWithDevice eq (Equalizer::typeID);
+    constexpr int height = 320;
+
+    // Side by side at both widths: wider than the parts' own widths together.
+    TestEditor withPicture (eq.getDevice(), TestEditor::Kind::picture, false);
+    auto& layout = withPicture.getLayout();
+    const auto wide = layout.getWidth() + 100;
+    phazite::test::TestWindow window (withPicture, wide, height);
+    REQUIRE (layout.getContent (1, 0)->getY() == layout.getContent (0, 0)->getY());
+    const auto pictureThen = withPicture.picture->getWidth();
+    const auto controlsThen = layout.getContent (1, 0)->getWidth();
+    withPicture.setSize (wide + 400, height);
+    CHECK (withPicture.picture->getWidth() >= pictureThen + 380);
+    CHECK (layout.getContent (1, 0)->getWidth() == controlsThen);
+    CHECK (layout.getContent (1, 0)->getRight() > wide + 300);
+
+    TestEditor plain (eq.getDevice(), TestEditor::Kind::plainParts, false);
+    const auto plainWide = plain.getLayout().getWidth() + 100;
+    phazite::test::TestWindow plainWindow (plain, plainWide, height);
+    const auto firstThen = plain.getLayout().getContent (0, 0)->getBounds();
+    const auto secondThen = plain.getLayout().getContent (1, 0)->getBounds();
+    REQUIRE (secondThen.getY() == firstThen.getY());
+    plain.setSize (plainWide + 400, height);
+    CHECK (plain.getLayout().getContent (0, 0)->getBounds() == firstThen);
+    CHECK (plain.getLayout().getContent (1, 0)->getBounds() == secondThen);
+}
+
+TEST_CASE ("The corner shows at the right of every view and page, untitled, beside the views")
+{
+    SongWithDevice eq (Equalizer::typeID);
+    TestEditor editor (eq.getDevice(), TestEditor::Kind::mainAndMore, true);
+    constexpr int height = 200;
+    phazite::test::TestWindow window (editor, 360, height);
+    REQUIRE (editor.getCorner() != nullptr);
+    auto* corner = editor.getCorner()->getContent (0, 0);
+    REQUIRE (corner != nullptr);
+    CHECK (editor.getCorner()->getTitle (0, 0).isEmpty());
+
+    // Narrow, Main's two parts on pages of their own, More in their place: the corner on each, at the right, past them.
+    for (const auto width : { 360, 600 })
+    {
+        CAPTURE (width);
+        editor.setSize (width, height);
+        auto pagesSeen = 0;
+
+        forEveryView (editor,
+                      [&]
+                      {
+                          ++pagesSeen;
+                          CHECK (corner->isShowing());
+                          CHECK (corner->getRight() <= editor.getWidth());
+                          CHECK (corner->getRight() >= editor.getWidth() - phazite::ui::Space::xl);
+
+                          for (auto* grid : phazite::test::findAll<ParameterControls> (editor))
+                              if (grid->isShowing() && grid != corner)
+                                  CHECK (grid->getRight() < corner->getX());
+                      });
+        CHECK (pagesSeen >= 2);
+    }
+
+    editor.setSize (360, height);
+    CHECK (editor.getLayout().usesPages());
+}
+
+TEST_CASE ("A control that does nothing as the device is set shows faint and still, its menu still opening; two parameters may "
+           "share a cell, the one that applies showing")
+{
+    const phazite::test::ScopedDisplay display;
+    SongWithDevice delay (Delay::typeID);
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+
+    // The delay's time or its note in one cell, by its Sync; its right side's time, which does nothing while Link is on.
+    const auto synced = [] (const std::vector<float>& values) { return values[(size_t) Delay::sync] > 0.5f; };
+    const auto unlinked = [] (const std::vector<float>& values) { return values[(size_t) Delay::link] < 0.5f; };
+    ParameterControls grid (delay.getDevice(),
+                            { ParameterEntry (Delay::sync), ParameterEntry (Delay::time).swapsWith (ParameterEntry (Delay::note), synced),
+                              ParameterEntry (Delay::timeRight).doingSomethingWhile (unlinked) },
+                            3);
+    phazite::test::TestWindow window (grid, grid.getPreferredWidth(), grid.getPreferredHeight());
+    grid.refresh();
+
+    // Synced at first: the note shows, the time hidden; both found.
+    auto* time = grid.findControl (Delay::time);
+    auto* note = grid.findControl (Delay::note);
+    REQUIRE (time != nullptr);
+    REQUIRE (note != nullptr);
+    CHECK (note->isShowing());
+    CHECK_FALSE (time->isShowing());
+    CHECK (note->getBounds().getCentre() == time->getBounds().getCentre());
+
+    // Linked at first: the right side's time faint and still.
+    auto* right = dynamic_cast<Knob*> (grid.findControl (Delay::timeRight));
+    REQUIRE (right != nullptr);
+    CHECK (grid.isStill (Delay::timeRight));
+    CHECK (right->getAlpha() < 1.0f);
+    CHECK_FALSE (right->getWantsKeyboardFocus());
+
+    // A drag, the wheel and a double-click change nothing; a right-click there still shows its menu.
+    const auto before = delay.valueOf ("timeRight");
+    const auto centre = grid.getLocalArea (right, right->getLocalBounds()).getCentre();
+    phazite::test::Mouse mouse (grid);
+    mouse.press (centre);
+    mouse.dragTo (centre.translated (0, -40));
+    mouse.release();
+    mouse.pause();
+    mouse.wheel (centre, 0.5f);
+    mouse.doubleClick (centre);
+    CHECK (delay.valueOf ("timeRight") == doctest::Approx (before));
+    auto* under = grid.getComponentAt (centre);
+    REQUIRE (under != nullptr);
+    CHECK (phazite::ui::ParameterMenuClicks::getMenuOf (*under).getNumItems() > 0);
+
+    // Its tooltip still shows there, as over its value.
+    auto* tooltip = dynamic_cast<juce::TooltipClient*> (under);
+    REQUIRE (tooltip != nullptr);
+    CHECK (tooltip->getTooltip() == right->getTooltip());
+
+    // A click on its value types none: no field opens, and keys typed then change nothing.
+    auto* readout = right->getValueReadout();
+    REQUIRE (readout != nullptr);
+    const auto valueLine = readout->getBounds().getCentre();
+    CHECK (grid.getComponentAt (valueLine) == under);
+    mouse.pause();
+    mouse.click (valueLine);
+    CHECK (right->getValueField() == nullptr);
+
+    for (const auto key : { '1', '0', '0' })
+        window.pressKey (juce::KeyPress (key, {}, key));
+
+    window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    window.releaseKeys();
+    phazite::test::dispatchPendingMessages();
+    CHECK (right->getValueField() == nullptr);
+    CHECK (delay.valueOf ("timeRight") == doctest::Approx (before));
+
+    // Nothing changed, nothing repaints as the ticker refreshes it.
+    ticker->tickNow();
+    window.takeRepaintedArea();
+    ticker->tickNow();
+    CHECK (window.takeRepaintedArea().isEmpty());
+
+    // Unlinked: as strong as the rest, and a drag turns it; unsynced: the time in the note's place.
+    delay.set ("link", 0.0f);
+    delay.set ("sync", 0.0f);
+    ticker->tickNow();
+    CHECK_FALSE (grid.isStill (Delay::timeRight));
+    CHECK (juce::exactlyEqual (right->getAlpha(), 1.0f));
+    CHECK (time->isShowing());
+    CHECK_FALSE (note->isShowing());
+    mouse.pause();
+    mouse.press (centre);
+    mouse.dragTo (centre.translated (0, -40));
+    mouse.release();
+    CHECK (delay.valueOf ("timeRight") > before);
+
+    // A click on its value now opens the field to type one.
+    mouse.pause();
+    mouse.click (valueLine);
+    CHECK (right->getValueField() != nullptr);
+    right->getValueField()->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    phazite::test::dispatchPendingMessages();
+
+    // A change while the mouse holds a control waits for it to be let go: linked again in the middle of a drag of the right
+    // side's time, it stays as strong, turning, until the release; and synced in the middle of a drag of the time, the time
+    // stays in its cell until then.
+    const auto dragged = delay.valueOf ("timeRight");
+    mouse.pause();
+    mouse.press (centre);
+    mouse.dragTo (centre.translated (0, -20));
+    delay.set ("link", 1.0f);
+    ticker->tickNow();
+    CHECK_FALSE (grid.isStill (Delay::timeRight));
+    mouse.dragTo (centre.translated (0, -40));
+    CHECK (delay.valueOf ("timeRight") > dragged);
+    mouse.release();
+    ticker->tickNow();
+    CHECK (grid.isStill (Delay::timeRight));
+
+    const auto timeCentre = time->getBounds().getCentre();
+    mouse.pause();
+    mouse.press (timeCentre);
+    mouse.dragTo (timeCentre.translated (0, -20));
+    delay.set ("sync", 1.0f);
+    ticker->tickNow();
+    CHECK (time->isShowing());
+    CHECK_FALSE (note->isShowing());
+    mouse.release();
+    ticker->tickNow();
+    CHECK_FALSE (time->isShowing());
+    CHECK (note->isShowing());
+}
+
+TEST_CASE ("A part without a title has no title's row; under tabs, its tab takes its first control's name")
+{
+    SongWithDevice eq (Equalizer::typeID);
+    TestEditor editor (eq.getDevice(), TestEditor::Kind::untitled, false);
+    phazite::test::TestWindow window (editor, 600, 600);
+    auto& layout = editor.getLayout();
+    REQUIRE (layout.getNumParts (0) == 2);
+    CHECK (layout.getTitle (0, 0).isEmpty());
+
+    // Stacked: the untitled part at the top of the column, the titled one under its title's row.
+    editor.setSize (600, 600);
+    REQUIRE_FALSE (layout.usesTabs (0));
+    const auto first = layout.getContent (0, 0)->getBounds();
+    const auto second = layout.getContent (0, 1)->getBounds();
+    CHECK (second.getY() - first.getBottom() > phazite::ui::Space::m);
+    TestEditor titled (eq.getDevice(), TestEditor::Kind::plainParts, false);
+    phazite::test::TestWindow titledWindow (titled, 600, 600);
+    CHECK (first.getY() < titled.getLayout().getContent (0, 0)->getY());
+
+    // Short: under tabs, the untitled part's named by its first control.
+    editor.setSize (600, editor.getMinimumHeight());
+    REQUIRE (layout.usesTabs (0));
+    REQUIRE (layout.getPartTab (0, 0) != nullptr);
+    CHECK (layout.getPartTab (0, 0)->getButtonText() == juce::String ("Band 1 On"));
+}
+
+TEST_CASE ("The EQ's editor in the default dock: its graph most of the width, the Output and the Phase at its right, every dot "
+           "inside it, the band's row in one row under both")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    SongWithDevice eq (Equalizer::typeID);
+    phazite::ui::EqEditor editor (eq.getDevice());
+    constexpr int dockWidth = 552, dockHeight = 260;
+    REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= 272);
+    phazite::test::TestWindow window (editor, dockWidth, std::max (dockHeight, editor.getMinimumHeightAtWidth (dockWidth)));
+
+    // One view, untitled, no pages, no corner of the frame's; the graph taking what the Output and the Phase leave at its
+    // right, which stop at its foot, the band's row in one row across the whole width under both.
+    CHECK (editor.getNumViews() == 1);
+    CHECK (editor.getHeader() == nullptr);
+    CHECK (editor.getCorner() == nullptr);
+    CHECK_FALSE (editor.getLayout().usesPages());
+    CHECK (editor.getLayout().getTitle (0, 0).isEmpty());
+    auto& graph = editor.getGraph();
+    CHECK (graph.getWidth() >= 400);
+    CHECK (graph.getHeight() >= 160);
+    CHECK (editor.isBandRowOne());
+    CHECK (phazite::test::findCutControls (editor).isEmpty());
+    CHECK (phazite::test::findCutWords (editor).isEmpty());
+    const auto inEditor = [&editor] (juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+    auto* output = editor.findControlForTests ("output");
+    REQUIRE (output != nullptr);
+    CHECK (output->isShowing());
+    CHECK (inEditor (*output).getX() > inEditor (graph).getRight());
+    CHECK (inEditor (*output).getRight() <= editor.getWidth());
+    CHECK (inEditor (*output).getBottom() <= inEditor (graph).getBottom());
+    CHECK (inEditor (editor.getDynamicSwitch()).getY() > inEditor (graph).getBottom());
+    CHECK (inEditor (editor.getDynamicSwitch()).getRight() > inEditor (graph).getRight());
+    MESSAGE ("The graph " << graph.getWidth() << " by " << graph.getHeight() << " in the default dock");
+
+    // Every dot inside the graph, the last at 20 kHz and the first at 20 Hz too.
+    eq.set ("band8Frequency", 20000.0f);
+    eq.set ("band1Frequency", 20.0f);
+    editor.refresh();
+    const auto inside = graph.getLocalBounds().toFloat().reduced (phazite::ui::GraphTint::dotRadius - 0.5f);
+
+    for (int band = 0; band < Equalizer::numBands; ++band)
+    {
+        CAPTURE (band);
+        CHECK (inside.contains (editor.getDotPosition (band)));
+    }
+
+    // Wider: the band's row in one row, the graph wider.
+    const auto graphAtDock = graph.getBounds();
+    editor.setSize (1192, std::max (398, editor.getMinimumHeightAtWidth (1192)));
+    CHECK (editor.isBandRowOne());
+    CHECK (graph.getWidth() > graphAtDock.getWidth() + 500);
+    CHECK (phazite::test::findCutControls (editor).isEmpty());
+
+    // A dynamic band: its Amount and Threshold show, in a row of their own where the row has no room for them, the graph
+    // giving up height for it, the editor still within the dock.
+    editor.setSize (dockWidth, std::max (dockHeight, editor.getMinimumHeightAtWidth (dockWidth)));
+    const auto graphHeightBefore = graph.getHeight();
+    editor.makeDynamic (2);
+    editor.refresh();
+    REQUIRE (editor.showsDynamicKnobs());
+    CHECK (editor.getMinimumHeightAtWidth (dockWidth) <= 272);
+    editor.setSize (dockWidth, std::max (dockHeight, editor.getMinimumHeightAtWidth (dockWidth)));
+    CHECK (phazite::test::findCutControls (editor).isEmpty());
+    CHECK (graph.getHeight() <= graphHeightBefore);
+    MESSAGE ("The graph " << graph.getWidth() << " by " << graph.getHeight() << " in the default dock, the band dynamic");
+
+    auto narrowest = dockWidth;
+
+    while (narrowest > 300 && ! editor.hasDynamicRowOfItsOwn())
+        editor.setSize (--narrowest, std::max (dockHeight, editor.getMinimumHeightAtWidth (narrowest)));
+
+    REQUIRE (editor.hasDynamicRowOfItsOwn());
+    const auto graphWithRow = graph.getHeight();
+    eq.set ("band3Dynamic", 0.0f);
+    editor.refresh();
+    CHECK_FALSE (editor.showsDynamicKnobs());
+    CHECK (graph.getHeight() > graphWithRow);
+    MESSAGE ("The Dynamic's knobs in a row of their own below " << narrowest + 1 << " pixels");
+
+    // At 552 by 272, the pictures' dock: the graph with the Dynamic off and on.
+    editor.setSize (dockWidth, 272);
+    MESSAGE ("At 552 by 272 the graph " << graph.getWidth() << " by " << graph.getHeight());
+    editor.makeDynamic (2);
+    editor.refresh();
+    MESSAGE ("At 552 by 272, the band dynamic, the graph " << graph.getWidth() << " by " << graph.getHeight());
+    CHECK (phazite::test::findCutControls (editor).isEmpty());
+
+    // At a third of the dock, too narrow for the graph and the Output side by side: the graph across the whole width, the
+    // Output and the Phase under it, over the band's row, nothing cut.
+    constexpr int third = dockWidth / 3;
+    eq.set ("band3Dynamic", 0.0f);
+    editor.refresh();
+    editor.setSize (third, dockHeight);
+    CHECK (graph.getHeight() > 0);
+    MESSAGE ("At a third of the dock by " << dockHeight << ", the graph " << graph.getWidth() << " by " << graph.getHeight());
+    editor.setSize (third, editor.getMinimumHeightAtWidth (third));
+    CHECK (inEditor (*output).getY() > inEditor (graph).getBottom());
+    CHECK (inEditor (*output).getBottom() <= inEditor (editor.getDynamicSwitch()).getY());
+    CHECK (phazite::test::findCutControls (editor).isEmpty());
+    phazite::test::checkChildrenApart (editor);
+}

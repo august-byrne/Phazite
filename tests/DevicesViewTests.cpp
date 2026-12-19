@@ -890,7 +890,7 @@ TEST_CASE ("A container is one line in the column; beside it, its macros and its
 
     // The first macro, dropped on its makeup gain, modulates it.
     const auto macro = phazite::getContainerMacros (context, container)[0].id;
-    auto* knob = dynamic_cast<phazite::ui::Knob*> (phazite::test::findComponentWithTitle (*editor, "Makeup"));
+    auto* knob = dynamic_cast<phazite::ui::Knob*> (phazite::test::findComponentWithTitle (*editor, "Output"));
     REQUIRE (knob != nullptr);
     juce::Component source;
     const juce::DragAndDropTarget::SourceDetails drop { phazite::ui::makeModulatorDrag (macro), &source, {} };
@@ -1276,7 +1276,7 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     // clang-format off
     const std::map<std::string, juce::String> cutAtAThird {
         { "phaziteCompressor Compress", "Auto Makeup" },
-        { "phaziteDrums", "Pad 36 Start, Pad 36 Attack, Pad 36 Hold, Pad 36 Decay, Pad 36 Mode, Pad 36 Level, Pad 36 Pan, "
+        { "phaziteDrums", "Pad 36 Start, Pad 36 Attack, Pad 36 Hold, Pad 36 Decay, Pad 36 Mode: One-Shot, Pad 36 Mode: Gate, Pad 36 Level, Pad 36 Pan, "
                           "Pad 36 Velocity, Pad 36 Choke, Pad 36 Cut Itself, Pad 36 Mute, Pad 36 Solo, Pad 36 Tune, Pad 36 Fine, "
                           "Pad 36 Sweep, Pad 36 Sweep Time, Pad 36 Layer Mode, Pad 36 Layer 1 Level, Pad 36 Layer 2 Level, "
                           "Pad 36 Layer 3 Level, Pad 36 Layer 4 Level, Pad 36 Filter, Pad 36 Cutoff, Pad 36 Resonance, "
@@ -1287,27 +1287,30 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
                        "Op 3 Level, Op 3 Ratio, Op 3 Fine, Op 3 Attack, Op 3 Attack Curve, Op 3 Decay, Op 3 Decay Curve, "
                        "Op 3 Sustain, Op 3 Release, Op 3 Release Curve, Op 4 On, Op 4 Level, Op 4 Ratio, Op 4 Fine, Op 4 Attack, "
                        "Op 4 Attack Curve, Op 4 Decay, Op 4 Decay Curve, Op 4 Sustain, Op 4 Release, Op 4 Release Curve" },
-        { "phaziteMultiband", "Master Stereo, Master Saturation, Master Ceiling, Master Release, Master Sustain, Master Release 2, "
-                              "\"Curve\", Master Curve, \"Rel Curve\", Master Release Curve, \"Post\", Master Post, \"0.0 dB\"" },
+        { "phaziteMultiband", "Master Width, Master Drive, Master Ceiling, Master Release, Master Hold, Master Slow Release, "
+                              "Master Curve, Master Release Curve, Master Output" },
         { "phaziteSynth", "Envelope 2 Sustain, Envelope 2 Release, Envelope 2 Release Curve, Envelope 3 Sustain, "
-                          "Envelope 3 Release, Envelope 3 Release Curve, LFO 1 Sync, LFO 1 Fade In, LFO 2 Sync, LFO 2 Fade In" },
+                          "Envelope 3 Release, Envelope 3 Release Curve" },
     };
     // clang-format on
     std::map<std::string, juce::StringArray> cutThere;
 
     // The names cut short at the default dock's width, on every page and under every tab (findCutWords()), by the editor's key
-    // as above: two knobs' and switches' names in columns narrowed to a knob's or a switch's width (docs/backlog.md: a
-    // column as wide as its control cuts a long name); every other name shows whole there.
+    // as above: only names the editors' words made longer where their editors' own layouts don't make room for them yet
+    // (the Compressor's Duck page, the Drum Sampler's pad strip, the Multiband's panel), as a column narrows its widest cells
+    // first and draws a name squeezed only as a last resort (tests/DeviceFrameTests.cpp checks that too, by what the
+    // controls draw).
     const std::map<std::string, juce::String> cutWordsAtDefault {
-        { "phaziteCompressor Compress", "\"Look-Ahead\"" },
-        { "phaziteDrums", "\"Cut Itself\"" },
+        { "phaziteCompressor Duck", "\"Release Curve\"" },
+        { "phaziteDrums", "\"Pad Velocity\"" },
+        { "phaziteMultiband", "\"Look-Ahead\", \"Slow Release\", \"Release Curve\"" },
     };
     std::map<std::string, juce::StringArray> cutWords;
 
     // The labels of the graphs showing in an editor that meet one another or reach past their graph's edge, by their words:
     // the dynamics curves' (the Compressor's, the Multiband's), which always show their axes' names and a number, and the
     // EQ's (graph::placeLabel() lets a number give way). Each must show something; at the default dock the EQ shows its
-    // decades' numbers, 100, 1k and 10k (a high shelf is set by the top one), and its gains'.
+    // decades' numbers, 100, 1k and 10k (a high shelf is set by the top one), and its gains' every 12 dB.
     const auto findMeetingLabels = [] (juce::Component& editor, bool atDefault)
     {
         juce::StringArray meeting;
@@ -1353,7 +1356,7 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
 
             CAPTURE (texts.joinIntoString (" "));
 
-            for (const auto* mustShow : { "100", "1k", "10k", "-18", "-12", "-6", "+6", "+12", "+18" })
+            for (const auto* mustShow : { "100", "1k", "10k", "-18", "-6", "+6", "+18" })
             {
                 CAPTURE (std::string (mustShow));
                 CHECK (texts.contains (mustShow));
@@ -1415,7 +1418,7 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
                     CHECK (phazite::test::findCutOnEveryPage (*editor, editor->getLayout()).joinIntoString (", ") == juce::String());
                     CHECK (findMeetingLabels (*editor, true).joinIntoString (", ") == juce::String());
 
-                    // No label's words cut short (a knob's name, "LMH Delay"), and every letter in a size of the scale (a
+                    // No label's words cut short (a knob's name, "Look-Ahead"), and every letter in a size of the scale (a
                     // list's, a menu button's, the FM's boxes' numbers, a pad's name), or the Tuner's note's own, on every
                     // page and under every tab.
                     phazite::test::forEveryPage (editor->getLayout(),
@@ -1532,6 +1535,12 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
         cut.removeDuplicates (false);
         const auto listed = cutWordsAtDefault.find (type);
         CHECK (cut.joinIntoString (", ") == (listed != cutWordsAtDefault.end() ? listed->second : juce::String()));
+    }
+
+    for (const auto& listed : cutWordsAtDefault)
+    {
+        CAPTURE (listed.first);
+        CHECK (cutWords.count (listed.first) == 1);
     }
 }
 

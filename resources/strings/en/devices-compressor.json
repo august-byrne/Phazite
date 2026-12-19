@@ -3,7 +3,7 @@
   "parameters": {
     "mode": "Mode",
     "character": "Character",
-    "inputGain": "Input Gain",
+    "inputGain": "Input",
     "lookahead": "Look-Ahead",
     "threshold": "Threshold",
     "depth": "Depth",
@@ -12,7 +12,7 @@
     "levelHold": "Level Hold",
     "release": "Release",
     "releaseCurve": "Release Curve",
-    "makeup": "Makeup",
+    "makeup": "Output",
     "autoMakeup": "Auto Makeup",
     "drive": "Drive",
     "punch": "Punch",

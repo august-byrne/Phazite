@@ -20,97 +20,37 @@ namespace words = ::phazite::text::ui::devices;
 
 namespace
 {
-    constexpr int partGap = Space::s, columnGap = Space::m;
+    constexpr int partGap = Space::s, columnGap = DeviceLayout::columnGap;
     constexpr int tabBarHeight = 22, sideTabHeight = 24;
 
-    // A part's height and its least at the width it is given: its own, unless it wraps narrower than its width.
+    // How the pages' and the views' tabs look but for the icon, which only a More tab has.
+    constexpr TabLook pageTabLook { .pillHeight = TabTint::pagePillHeight,
+                                    .textSize = TextSize::small,
+                                    .ellipsis = true,
+                                    .iconSize = TabTint::pageMoreIcon,
+                                    .iconTextInset = (float) TabTint::pageTextInset };
+
+    // A part's height and its least at the width it is given: its own, unless it wraps narrower than its width, or takes
+    // what width there is.
     DeviceLayout::Part::Heights getHeightsAt (const DeviceLayout::Part& part, int width)
     {
-        if (part.heightsAt != nullptr && width < part.width)
+        if (part.heightsAt != nullptr && (width < part.width || part.takesWidth))
             return part.heightsAt (width);
 
         return { part.height, part.minimumHeight };
     }
 
-    // A page's tab, a page tab (paintTab()): its name bare in small text, the page that shows bright with its line under its
-    // name, a wash under the pointer. Never narrower than its name. The arrows move the keyboard focus along the bar, and
-    // Space clicks it, as Enter does. The bar's More tab shows its icon after its name, which is the page shown while that is
-    // one of those in its menu, and none otherwise.
-    class PageTab : public juce::Button
+    // A part's title's row: none for one without a title.
+    int getTitleHeight (const DeviceLayout::Part& part)
     {
-    public:
-        PageTab (const juce::String& name, bool isMoreTab)
-            : juce::Button (name),
-              more (isMoreTab)
-        {
-            if (more)
-                setButtonIntent (*this, ButtonIntent::open); // the More tab opens a menu of the pages
-            else
-                setButtonRole (*this, ButtonRole::tab);
+        return part.title.isEmpty() ? 0 : DeviceLayout::titleHeight;
+    }
 
-            setWantsKeyboardFocus (true);
-            setMouseClickGrabsKeyboardFocus (false); // a click leaves the keys where they were: Space still plays
-
-            if (more)
-            {
-                setTitle (words::deviceLayout::morePages);
-                setTooltip (words::deviceLayout::tooltips::morePagesThoseWhose);
-            }
-            else
-            {
-                setTitle (name);
-                setTooltip (words::deviceLayout::shows (name));
-                setClickingTogglesState (true);
-            }
-        }
-
-        std::function<void (int)> onArrow; // -1 left, 1 right
-
-        int getIdealWidth() const
-        {
-            const auto textWidth =
-                getButtonText().isEmpty() ? 0 : juce::roundToInt (juce::GlyphArrangement::getStringWidth (look.getFont(), getButtonText()));
-            const auto iconWidth = more ? juce::roundToInt (TabTint::pageMoreIcon) + (textWidth > 0 ? Space::xs : 0) : 0;
-            return textWidth + iconWidth + 2 * TabTint::pageTextInset;
-        }
-
-        bool keyPressed (const juce::KeyPress& key) override
-        {
-            if (key.isKeyCode (juce::KeyPress::leftKey) || key.isKeyCode (juce::KeyPress::rightKey))
-            {
-                if (onArrow != nullptr)
-                    onArrow (key.isKeyCode (juce::KeyPress::leftKey) ? -1 : 1);
-
-                return true;
-            }
-
-            if (key.isKeyCode (juce::KeyPress::spaceKey))
-            {
-                triggerClick();
-                return true;
-            }
-
-            return juce::Button::keyPressed (key);
-        }
-
-        void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
-        {
-            auto shown = look;
-            shown.icon = more ? &icon : nullptr;
-            paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), isMouseOver, isMouseDown, shown);
-        }
-
-    private:
-        bool more;
-        TintedIcon icon { Icon::moreActions }; // as a view's tools' More button (ToolRow.h)
-
-        // How it looks but for its icon, which only the More tab has.
-        static constexpr TabLook look { .pillHeight = TabTint::pagePillHeight,
-                                        .textSize = TextSize::small,
-                                        .ellipsis = true,
-                                        .iconSize = TabTint::pageMoreIcon,
-                                        .iconTextInset = (float) TabTint::pageTextInset };
-    };
+    // What names a part on its tab or its page: its title, or its content's.
+    juce::String getPartName (const DeviceLayout::Part& part)
+    {
+        return part.title.isNotEmpty() || part.content == nullptr ? part.title : part.content->getTitle();
+    }
 
     // A part's tab, where its column shows its parts one at a time: a page tab (paintTab()) of a row above the part, or of a
     // list down its left, whose line is then on the right, the part's side. A part that can be switched off has its switch
@@ -257,7 +197,7 @@ DeviceLayout::DeviceLayout (juce::Component& e, std::vector<Column> c)
             // Tabs only for a column of several parts.
             if (columns[i].size() > 1)
             {
-                auto* tab = state->tabs.add (new PartTab (part.title, partSwitch));
+                auto* tab = state->tabs.add (new PartTab (getPartName (part), partSwitch));
                 tab->setClickingTogglesState (true);
                 tab->setRadioGroupId (group);
                 tab->setToggleState (p == 0, juce::dontSendNotification);
@@ -282,6 +222,20 @@ DeviceLayout::~DeviceLayout() = default;
 bool DeviceLayout::hasSideTabs (size_t column) const
 {
     return states[column]->sideTabs;
+}
+
+bool DeviceLayout::takesWidth (size_t column) const
+{
+    return std::any_of (columns[column].begin(), columns[column].end(), [] (const Part& part) { return part.takesWidth; });
+}
+
+bool DeviceLayout::takesWidth() const
+{
+    for (size_t i = 0; i < columns.size(); ++i)
+        if (takesWidth (i))
+            return true;
+
+    return false;
 }
 
 void DeviceLayout::setSideTabs (int column)
@@ -362,7 +316,7 @@ int DeviceLayout::getStackHeight (size_t column, int width) const
     }
 
     for (size_t n = 0; n < columns[column].size(); ++n)
-        height += (n > 0 ? partGap : 0) + titleHeight + getHeightsAt (columns[column][n], partsWidth).height;
+        height += (n > 0 ? partGap : 0) + getTitleHeight (columns[column][n]) + getHeightsAt (columns[column][n], partsWidth).height;
 
     return height;
 }
@@ -381,9 +335,40 @@ int DeviceLayout::getStackMinimumHeight (size_t column, int width) const
     }
 
     for (size_t n = 0; n < columns[column].size(); ++n)
-        height += (n > 0 ? partGap : 0) + titleHeight + getHeightsAt (columns[column][n], partsWidth).minimum;
+        height += (n > 0 ? partGap : 0) + getTitleHeight (columns[column][n]) + getHeightsAt (columns[column][n], partsWidth).minimum;
 
     return height;
+}
+
+int DeviceLayout::getStackWholeHeight (size_t column, int width) const
+{
+    const auto partsWidth = getPartsWidth (column, width);
+    auto height = 0;
+
+    for (size_t n = 0; n < columns[column].size(); ++n)
+    {
+        const auto heights = getHeightsAt (columns[column][n], partsWidth);
+        height += (n > 0 ? partGap : 0) + getTitleHeight (columns[column][n]) + std::max (heights.minimum, heights.whole);
+    }
+
+    return height;
+}
+
+bool DeviceLayout::showsWholeUnderTabs (size_t column, int width, int height) const
+{
+    // Never a picture hidden under a tab for the sake of words: its column stacks, and squeezes them.
+    auto tallest = 0;
+
+    for (const auto& part : columns[column])
+    {
+        if (part.grows)
+            return false;
+
+        const auto heights = getHeightsAt (part, width);
+        tallest = std::max (tallest, std::max (heights.minimum, heights.whole));
+    }
+
+    return tabBarHeight + Space::xs + tallest <= height;
 }
 
 int DeviceLayout::getColumnMinimumHeight (size_t column, int width) const
@@ -568,6 +553,26 @@ std::vector<int> DeviceLayout::getWidthsOf (const std::vector<size_t>& row, int 
         widths.push_back (getMinimumWidthOf (i) + (spare >= narrowed ? most : (int) ((juce::int64) spare * most / narrowed)));
     }
 
+    // What is to spare beyond their own widths to those that take width, shared alike.
+    std::vector<size_t> taking;
+    auto used = 0;
+
+    for (size_t n = 0; n < row.size(); ++n)
+    {
+        used += (n > 0 ? columnGap : 0) + widths[n];
+
+        if (takesWidth (row[n]))
+            taking.push_back (n);
+    }
+
+    if (width > used && ! taking.empty())
+    {
+        const auto extra = width - used;
+
+        for (size_t t = 0; t < taking.size(); ++t)
+            widths[taking[t]] += extra / (int) taking.size() + (t < (size_t) (extra % (int) taking.size()) ? 1 : 0);
+    }
+
     // None wider than what is left of the width, as placeRow() cuts them.
     auto left = width;
 
@@ -590,7 +595,7 @@ void DeviceLayout::placeRow (const std::vector<size_t>& row, juce::Rectangle<int
         if (n > 0)
             area.removeFromLeft (columnGap);
 
-        place (row[n], area.removeFromLeft (widths[n]), n == 0);
+        place (row[n], area.removeFromLeft (widths[n]), n == 0 && ! laidOutAfterAnother);
     }
 }
 
@@ -600,15 +605,19 @@ void DeviceLayout::place (size_t i, juce::Rectangle<int> columnArea, bool leads)
 
     if (hasSideTabs (i))
         placeSideTabs ((int) i, columnArea);
-    else if (columns[i].size() > 1 && columnArea.getHeight() < getStackMinimumHeight (i, columnArea.getWidth()))
+    else if (columns[i].size() > 1
+             && (columnArea.getHeight() < getStackMinimumHeight (i, columnArea.getWidth())
+                 || (columnArea.getHeight() < getStackWholeHeight (i, columnArea.getWidth())
+                     && showsWholeUnderTabs (i, columnArea.getWidth(), columnArea.getHeight()))))
         placeTabs ((int) i, columnArea);
     else
         placeStack ((int) i, columnArea);
 }
 
-void DeviceLayout::layOut (juce::Rectangle<int> area)
+void DeviceLayout::layOut (juce::Rectangle<int> area, bool afterAnother)
 {
     laidOut = area;
+    laidOutAfterAnother = afterAnother;
     std::vector<size_t> all (columns.size());
     std::iota (all.begin(), all.end(), size_t (0));
 
@@ -862,7 +871,7 @@ juce::String DeviceLayout::getPageName (int page) const
         if (! states[column]->pinned)
             names.add (states[column]->name.isNotEmpty() ? states[column]->name
                        : columns[column].empty()         ? juce::String()
-                                                         : columns[column].front().title);
+                                                         : getPartName (columns[column].front()));
 
     names.removeEmptyStrings();
     return names.joinIntoString (juce::String (words::deviceLayout::pageNamesSeparator));
@@ -874,7 +883,7 @@ void DeviceLayout::showPage (int page)
         return;
 
     shownPage = page;
-    layOut (laidOut);
+    layOut (laidOut, laidOutAfterAnother);
     editor.repaint();
 }
 
@@ -890,7 +899,11 @@ void DeviceLayout::placeStack (int index, juce::Rectangle<int> area)
         tab->setVisible (false);
 
     // What the parts want, then shrunk as far as they can, or grown where they can, to the height there is.
-    const auto titles = (int) column.size() * titleHeight + std::max (0, (int) column.size() - 1) * partGap;
+    auto titles = std::max (0, (int) column.size() - 1) * partGap;
+
+    for (const auto& part : column)
+        titles += getTitleHeight (part);
+
     const auto room = std::max (0, area.getHeight() - titles);
     auto wanted = 0, shrinkable = 0, growing = 0;
 
@@ -913,7 +926,8 @@ void DeviceLayout::placeStack (int index, juce::Rectangle<int> area)
         else if (room > wanted && part.grows)
             height += (room - wanted) / growing;
 
-        state.titles.push_back (area.removeFromTop (titleHeight));
+        state.titles.push_back (area.removeFromTop (getTitleHeight (part)));
+        jassert (part.titleSwitch == nullptr || part.title.isNotEmpty()); // a switch is at a title's end
 
         // Its switch at its title's right end (back from its tab, if it was under tabs).
         if (part.titleSwitch != nullptr)
@@ -1110,5 +1124,64 @@ void DeviceLayout::showPart (int column, int part)
 
         editor.repaint();
     }
+}
+//==============================================================================
+PageTab::PageTab (const juce::String& name, bool isMoreTab)
+    : juce::Button (name),
+      more (isMoreTab)
+{
+    if (more)
+        setButtonIntent (*this, ButtonIntent::open); // the More tab opens a menu of the pages
+    else
+        setButtonRole (*this, ButtonRole::tab);
+
+    setWantsKeyboardFocus (true);
+    setMouseClickGrabsKeyboardFocus (false); // a click leaves the keys where they were: Space still plays
+
+    if (more)
+    {
+        setTitle (words::deviceLayout::morePages);
+        setTooltip (words::deviceLayout::tooltips::morePagesThoseWhose);
+    }
+    else
+    {
+        setTitle (name);
+        setTooltip (words::deviceLayout::shows (name));
+        setClickingTogglesState (true);
+    }
+}
+
+int PageTab::getIdealWidth() const
+{
+    const auto textWidth =
+        getButtonText().isEmpty() ? 0 : juce::roundToInt (juce::GlyphArrangement::getStringWidth (pageTabLook.getFont(), getButtonText()));
+    const auto iconWidth = more ? juce::roundToInt (TabTint::pageMoreIcon) + (textWidth > 0 ? Space::xs : 0) : 0;
+    return textWidth + iconWidth + 2 * TabTint::pageTextInset;
+}
+
+bool PageTab::keyPressed (const juce::KeyPress& key)
+{
+    if (key.isKeyCode (juce::KeyPress::leftKey) || key.isKeyCode (juce::KeyPress::rightKey))
+    {
+        if (onArrow != nullptr)
+            onArrow (key.isKeyCode (juce::KeyPress::leftKey) ? -1 : 1);
+
+        return true;
+    }
+
+    if (key.isKeyCode (juce::KeyPress::spaceKey))
+    {
+        triggerClick();
+        return true;
+    }
+
+    return juce::Button::keyPressed (key);
+}
+
+void PageTab::paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown)
+{
+    auto shown = pageTabLook;
+    shown.icon = more ? &icon : nullptr;
+    paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), isMouseOver, isMouseDown, shown);
 }
 } // namespace phazite::ui

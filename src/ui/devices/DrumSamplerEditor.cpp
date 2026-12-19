@@ -1245,7 +1245,7 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
     auto& soundControls = makePadControls ({ Field::start, Field::attack, Field::hold, Field::decay, Field::mode }, 5,
                                            { words::drumSamplerEditor::texts::start, words::drumSamplerEditor::texts::attack,
                                              words::drumSamplerEditor::texts::hold, words::drumSamplerEditor::texts::decay,
-                                             words::drumSamplerEditor::texts::mode });
+                                             words::drumSamplerEditor::texts::sampleMode });
     soundPart = &keep (std::make_unique<SoundPart> (*this, soundControls));
 
     const auto padRows = columns * padWidth + (columns - 1) * Space::xs + Space::xs + mapWidth;
@@ -1266,7 +1266,7 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
     const auto pad = makePadPart (
         words::drumSamplerEditor::texts::pad,
         { Field::level, Field::pan, Field::velocity, Field::choke, Field::cutItself, Field::mute, Field::solo }, 7,
-        { words::drumSamplerEditor::texts::level, words::drumSamplerEditor::texts::pan, words::drumSamplerEditor::texts::velocity,
+        { words::drumSamplerEditor::texts::level, words::drumSamplerEditor::texts::pan, words::drumSamplerEditor::texts::padVelocity,
           words::drumSamplerEditor::texts::choke, words::drumSamplerEditor::texts::cutItself, words::drumSamplerEditor::texts::mute,
           words::drumSamplerEditor::texts::solo });
     const auto pitch = makePadPart (words::drumSamplerEditor::texts::pitch, { Field::tune, Field::fine, Field::sweep, Field::sweepTime }, 4,
@@ -1275,7 +1275,7 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
     const auto filter = makePadPart (words::drumSamplerEditor::texts::filter,
                                      { Field::filter, Field::cutoff, Field::resonance, Field::velocityToCutoff }, 4,
                                      { words::drumSamplerEditor::texts::type, words::drumSamplerEditor::texts::cutoff,
-                                       words::drumSamplerEditor::texts::resonance, words::drumSamplerEditor::texts::velocity });
+                                       words::drumSamplerEditor::texts::resonance, words::drumSamplerEditor::texts::filterVelocity });
     auto& outputLevel = makeControls ({ { DrumSampler::outputParameter, words::drumSamplerEditor::texts::level } }, 1);
     outputPart = &keep (std::make_unique<OutputPart> (*this, outputLevel));
     const DeviceLayout::Part output { .title = words::drumSamplerEditor::texts::output,
@@ -1284,7 +1284,7 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
                                       .height = outputPart->getPreferredHeight(),
                                       .minimumHeight = outputPart->getPreferredHeight() };
 
-    auto& layerMode = makePadControls ({ Field::layerMode }, 1, { words::drumSamplerEditor::texts::mode });
+    auto& layerMode = makePadControls ({ Field::layerMode }, 1, { words::drumSamplerEditor::texts::layerMode });
     auto& layerLevels = makePadControls ({ Field::layer1Level, Field::layer2Level, Field::layer3Level, Field::layer4Level }, 4,
                                          { words::drumSamplerEditor::texts::layer1, words::drumSamplerEditor::texts::layer2,
                                            words::drumSamplerEditor::texts::layer3, words::drumSamplerEditor::texts::layer4 });

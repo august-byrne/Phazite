@@ -194,6 +194,7 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     setResizable (true, false);
     setResizeLimits (800, 500, 16384, 16384);
     restorePlace();
+    restoredPlace = getBounds();
 
     // Menus, tooltips and the pickers open inside this window, on frosted glass, unless the system reduces transparency
     // (ui/theme/Popups.h); and what moves by itself shows where it ends at once where the system shows less motion.
@@ -522,12 +523,16 @@ void MainWindow::keepPlace()
 
     if (isFullScreen())
     {
+        // Where it goes back to, on the screen it is maximized on: moved to another screen while maximized, it opens
+        // maximized there next time.
         services.settings.set (Settings::windowMaximized, true);
+        services.settings.set (Settings::windowPlace, keepRestoredOnScreen (restoredPlace, getBounds(), getScreens()).toString());
         return;
     }
 
+    restoredPlace = getBounds();
     services.settings.set (Settings::windowMaximized, false);
-    services.settings.set (Settings::windowPlace, getBounds().toString());
+    services.settings.set (Settings::windowPlace, restoredPlace.toString());
 }
 
 std::optional<juce::Rectangle<int>> placeWindow (juce::Rectangle<int> saved, const juce::Array<juce::Rectangle<int>>& screens)
@@ -564,6 +569,30 @@ std::optional<juce::Rectangle<int>> placeWindow (juce::Rectangle<int> saved, con
     // Partly off them: no larger than that screen, and on it.
     return saved.withSize (juce::jmin (saved.getWidth(), best->getWidth()), juce::jmin (saved.getHeight(), best->getHeight()))
         .constrainedWithin (*best);
+}
+
+juce::Rectangle<int> keepRestoredOnScreen (juce::Rectangle<int> restored, juce::Rectangle<int> shown,
+                                           const juce::Array<juce::Rectangle<int>>& screens)
+{
+    const auto findScreen = [&screens] (juce::Point<int> point) -> const juce::Rectangle<int>*
+    {
+        for (const auto& screen : screens)
+            if (screen.contains (point))
+                return &screen;
+
+        return nullptr;
+    };
+
+    const auto* target = findScreen (shown.getCentre());
+
+    if (target == nullptr || target->contains (restored.getCentre()))
+        return restored;
+
+    const auto* own = findScreen (restored.getCentre());
+    const auto size =
+        restored.withSize (juce::jmin (restored.getWidth(), target->getWidth()), juce::jmin (restored.getHeight(), target->getHeight()));
+    const auto moved = own != nullptr ? size + (target->getPosition() - own->getPosition()) : size.withCentre (target->getCentre());
+    return moved.constrainedWithin (*target);
 }
 
 int MainWindow::getDesktopWindowStyleFlags() const

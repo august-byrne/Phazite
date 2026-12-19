@@ -12,7 +12,7 @@
     "release": "Release",
     "unvoiced": "Unvoiced",
     "brightness": "Brightness",
-    "stereo": "Stereo",
+    "stereo": "Width",
     "output": "Output",
     "mix": "Mix"
   },

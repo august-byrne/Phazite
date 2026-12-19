@@ -177,6 +177,14 @@ void paintLabels (juce::Graphics& g, const std::vector<PlacedText>& labels)
         g.drawText (label.text, label.box, juce::Justification::centredLeft, false);
 }
 
+juce::String describeValue (const ParameterHandle& parameter, float value)
+{
+    if (const auto info = parameter.getInfo())
+        return formatParameterValue (*info, value);
+
+    return parameter.getText (value);
+}
+
 juce::String formatFrequency (double hertz)
 {
     if (hertz >= 1000.0)
@@ -472,14 +480,6 @@ namespace
     {
         static std::vector<HandleDrag*> all;
         return all;
-    }
-
-    juce::String describeValue (const ParameterHandle& parameter, float value)
-    {
-        if (const auto info = parameter.getInfo())
-            return formatParameterValue (*info, value);
-
-        return parameter.getText (value);
     }
 
     // Each once, in order.

@@ -369,13 +369,13 @@ VocoderEditor::VocoderEditor (const DeviceHandle& handle, ProjectContext* contex
                                          { { Vocoder::bands, words::vocoderEditor::texts::bands },
                                            { Vocoder::lowFrequency, words::vocoderEditor::texts::low },
                                            { Vocoder::highFrequency, words::vocoderEditor::texts::high },
-                                           { Vocoder::bandWidth, words::vocoderEditor::texts::width } },
+                                           { Vocoder::bandWidth, words::vocoderEditor::texts::bandWidth } },
                                          4);
     const auto response = makeControlsPart (words::vocoderEditor::texts::response,
                                             { { Vocoder::attack, words::vocoderEditor::texts::attack },
                                               { Vocoder::release, words::vocoderEditor::texts::release },
-                                              { Vocoder::brightness, words::vocoderEditor::texts::bright },
-                                              { Vocoder::stereo, words::vocoderEditor::texts::stereo },
+                                              { Vocoder::brightness, words::vocoderEditor::texts::brightness },
+                                              { Vocoder::stereo, words::vocoderEditor::texts::width },
                                               { Vocoder::output, words::vocoderEditor::texts::output } },
                                             5);
     const DeviceLayout::Part bandsPart { .title = words::vocoderEditor::texts::bands,

@@ -25,11 +25,11 @@ curve drawn as a step it is a gate. **Duck** turns the sound down while its key 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Character | Clean, VCA, FET, Opto, Tube | Clean | How the compressor hears and reacts (below). |
-| Input Gain | -24 to +24 dB | 0 dB | A gain before the compressor, which also drives its detector while it hears its own sound (not a key). Labelled In. |
+| Input | -24 to +24 dB | 0 dB | A gain before the compressor, which also drives its detector while it hears its own sound (not a key). |
 | Look-Ahead | 0 to 10 ms | 0 ms | How far ahead of the sound the detector hears, so that the gain is down as a peak plays. |
 | Hold | 0 to 500 ms | 0 ms | How long the detector holds the loudest level it heard (the parameter Level Hold). |
-| Makeup | -12 to +24 dB | 0 dB | A gain after it (Transient's too). Labelled Out. |
-| Auto Makeup | Off, On | Off | A gain after it of half the decibels the curve takes off a 0 dB level, which Makeup adds to. Labelled Auto. |
+| Output | -12 to +24 dB | 0 dB | A gain after it (Transient's too). |
+| Auto Makeup | Off, On | Off | A gain after it of half the decibels the curve takes off a 0 dB level, which Output adds to. Labelled Auto. |
 | Drive | 0 to 100 % | 0 % | Saturates what goes out in the character's colour, up to 18 dB into a soft curve and back out at the level it went in. |
 | Points | 2 to 8 | 3 | How many points the curve has. |
 | Point 1 to 8 X | 0 to 100 % | The default curve | The point's place across the curve's axis (level in), even in decibels: -60 dB (and every level under it) at 0 %, 0 dB at 83.3 %, +12.04 dB at 100 %. |
@@ -48,7 +48,7 @@ dragging the curve.
 | Threshold | -60 to 0 dB | -24 dB | The key's level that starts a duck. |
 | Depth | 0 to 60 dB | 12 dB | How far the sound goes down once the key is 6 dB or more over the threshold; less far over, a straight share of it. |
 | Hold | 0 to 1000 ms | 0 ms | The least time the sound stays down, counted from the hit. |
-| Release Curve | -100 to +100 % | 0 % | Bends the way back: 0 is a straight line in decibels, above 0 it is slow at first, below 0 quick at first. Labelled Curve. |
+| Release Curve | -100 to +100 % | 0 % | Bends the way back: 0 is a straight line in decibels, above 0 it is slow at first, below 0 quick at first. |
 
 ### Transient
 
@@ -58,9 +58,9 @@ dragging the curve.
 | Sustain | -100 to +100 % | 0 % | Turns what follows the attack up (to +18 dB) or down (to -18 dB). |
 | Speed | 1 to 50 ms | 10 ms | How long an attack is taken to last: short for hats and clicks, long for kicks and basses. |
 
-Each mode ignores the others' parameters. While it ducks, the curve, Character, Input Gain, Look-Ahead, Hold, Drive,
-Makeup and Auto Makeup do nothing; while it compresses, Threshold, Depth, Duck's Hold and Release Curve; Transient uses
-Punch, Sustain, Speed, Makeup, the Sidechain Low Cut and the Mix, and ignores the rest.
+Each mode ignores the others' parameters. While it ducks, the curve, Character, Input, Look-Ahead, Hold, Drive,
+Output and Auto Makeup do nothing; while it compresses, Threshold, Depth, Duck's Hold and Release Curve; Transient uses
+Punch, Sustain, Speed, Output, the Sidechain Low Cut and the Mix, and ignores the rest.
 
 ## How it works
 
@@ -68,10 +68,10 @@ Every mode turns both channels by the same gain, worked out from the louder one,
 
 ### Compress
 
-The compressor is feed-forward: its detector hears the sound as it comes in, after the Input Gain and through the
+The compressor is feed-forward: its detector hears the sound as it comes in, after the Input and through the
 Sidechain Low Cut and High Cut, never what it puts out. So once settled it follows the curve exactly, whatever its
 character. While its sidechain listens to a track, the detector hears that track (the key) in its place, through the
-same cuts, and not through the Input Gain, as a keyed compressor does: a pad keyed by a kick is turned down by what the
+same cuts, and not through the Input, as a keyed compressor does: a pad keyed by a kick is turned down by what the
 curve gives the kick's level, and not between the kicks once released.
 
 The curve gives level out against level in, through up to eight points, on axes that are decibels, the same across
@@ -113,7 +113,7 @@ and Tube's colour follows, are read as late as the gain, so that each is the one
 
 Auto Makeup adds half the decibels the curve takes off a 0 dB level, read from its table of gains: 6.75 dB for the
 default curve, which takes 13.5 off 0 dB, and less than none for a curve that adds level there. It is a property of the
-curve alone, so it never pumps with the sound, and it glides with the Makeup as the curve is edited. Makeup adds to it.
+curve alone, so it never pumps with the sound, and it glides with the Output as the curve is edited. Output adds to it.
 
 The characters:
 
@@ -185,7 +185,7 @@ Transient, its followers start at the level heard then, so that no burst of gain
 
 The gain is Punch's share of 15 dB as the attack's part goes from 1 to 12 dB (all of it from 12 dB, none at 1 dB or
 less), and Sustain's share of 18 dB as the other part does, kept within 24 dB either way and glided over 1 ms so that
-it never steps; then Makeup. The decibel each part leaves unheard keeps a steady sound exactly as it came: a tone
+it never steps; then Output. The decibel each part leaves unheard keeps a steady sound exactly as it came: a tone
 through the low cut rings a few tenths of a decibel as it starts, which the long follower held for a second. Since
 both parts are differences of decibels, a hit turns the same at -30 dB as at -6 dB, and a steady sine at any level
 comes out within a tenth of a decibel of how it went in. Its latency is Compress's without a Look-Ahead.
@@ -246,13 +246,13 @@ page. Each page fits the default dock without scrolling or pages.
 
 - **Compress:** the five characters as a row of buttons; the curve, lit up to the level the detector hears, with a
   slim meter beside it of how far the sound is turned down (from its middle down) or up (from its middle up), and Auto
-  Makeup's switch (Auto) by its tools; and beside them the history, the knobs Attack, Release, Hold, Look-Ahead, In,
-  Drive and Out, and the Sidechain part, Duck's, which in the default dock show one at a time under their tabs, the
+  Makeup's switch (Auto) by its tools; and beside them the history, the knobs Attack, Release, Hold, Look-Ahead, Input,
+  Drive and Output, and the Sidechain part, Duck's, which in the default dock show one at a time under their tabs, the
   knobs first.
 - **Duck:** the Sidechain part, with the picker of the track it listens to, the Low Cut and High Cut and Listen; the
-  history, which is this page's graph; and the knobs Threshold, Depth, Attack, Hold, Release and Curve.
+  history, which is this page's graph; and the knobs Threshold, Depth, Attack, Hold, Release and Release Curve.
 - **Transient:** the history, its gain a line above and below the middle; and the knobs Punch and Sustain, large, over
-  Speed, Out and Low Cut.
+  Speed, Low Cut and Output.
 
 The curve shows level in across and level out up, on its own axes, each in decibels from -60 dB (at the left and the
 bottom; out at the bottom is silence) to +12 dB, evenly, over a grid line every 6 dB, numbered every 12, the 0 dB lines

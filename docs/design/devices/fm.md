@@ -41,7 +41,7 @@ are in the second table.
 | Op N On | Off, On | On | Switches the operator on or off. |
 | Op N Wave | Sine, Triangle, Saw, Square | Sine | Its wave. Triangle, saw and square are band-limited. |
 | Op N Feedback | -100 to +100 % | see below | Feeds its own wave back into itself: above 0 toward a saw (every harmonic), below 0 toward a square (odd harmonics only). Brightest at 50 % either way; further, rougher, and toward noise at 100 %. |
-| Op N Phase | 0 to 360° | 0° | Where in its wave it starts each note while the synth's Phase is Reset. Nothing while Phase is Free. |
+| Op N Start Phase | 0 to 360° | 0° | Where in its wave it starts each note while the synth's Phase is Reset. Nothing while Phase is Free. |
 | Op N Ratio | 0.5 to 32, in steps of 0.5 | see below | Its pitch as a multiple of the note's. |
 | Op N Fine | 0 to 0.49, in steps of 0.01 | 0 | Added to the ratio, for pitches between its steps. |
 | Op N Detune | -50 to +50 cents | see below | Pulls it off its ratio, so that two operators a few cents apart beat. |
@@ -70,7 +70,7 @@ are in the second table.
 | Decay | 3 s | 350 ms | 2.5 s | 1.2 s |
 | Release | 400 ms | 300 ms | 400 ms | 300 ms |
 
-### Pitch
+### Pitch Envelope
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ are in the second table.
 | Voices | Poly, Mono | Poly | Poly plays up to 16 notes; Mono plays one, legato. The editor's label is Mode. |
 | Glide | 0 ms to 2 s | 0 ms | How long the pitch takes to move from the last note to the new one. |
 | Bend Range | 0 to 24 semitones | 2 semitones | How far the pitch wheel bends the pitch. The editor's label is Bend. |
-| Phase | Reset, Free | Reset | Reset starts every operator at its own Phase at each note, so that a note sounds the same every time; Free lets the operators run on from where they were. |
+| Phase | Reset, Free | Reset | Reset starts every operator at its own Start Phase at each note, so that a note sounds the same every time; Free lets the operators run on from where they were. |
 | Spread | 0 to 50 cents | 0 cents | Above 0, each note plays twice, that far apart, the lower on the left and the higher on the right. |
 | Level | -36 to +6 dB | -6 dB | The synth's output level. |
 
@@ -185,10 +185,10 @@ parts shows them in pages (see [Devices](../devices.md) for the frame every edit
   bend, its Level, and its Ratio and Fine (or its frequency while it is fixed). A column shows faint while its operator
   is off, and the operator under the pointer lights its box in the picture.
 - **Tabs** under the columns show one group of all four operators' remaining controls at a time: Envelope (the times,
-  sustain and bends), Tone (wave, feedback and phase, the phase faint while the phases run free), Pitch (Fixed and
-  Detune) and Scaling (Velocity and Key).
-- Then **Pitch** over **Voice**, the **Filter** with its response drawn and its **Filter Envelope** beside it (faint
-  while the filter is off), and the **LFO** with its wave drawn.
+  sustain and bends), Tone (wave, feedback and Start Phase, the Start Phase faint while the phases run free), Pitch
+  (Fixed and Detune) and Scaling (Velocity and Key Scale).
+- Then **Pitch Envelope** over **Voice**, the **Filter** with its response drawn and its **Filter Envelope** beside it
+  (faint while the filter is off), and the **LFO** with its wave drawn.
 
 Each operator control's tooltip says what it does in the operator's present role: a carrier's Level is how loud it
 plays, a modulator's how bright it makes what it bends.

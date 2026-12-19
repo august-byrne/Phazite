@@ -360,6 +360,10 @@ juce::String formatParameterValue (const devices::ParameterInfo& parameter, floa
             return devices::isOn (value) ? units::toggle::on : units::toggle::off;
 
         case Unit::none:
+            // A whole number where it steps by whole numbers (a count); else to two decimals.
+            if (parameter.step.has_value() && *parameter.step >= 1.0f)
+                return juce::String (juce::roundToInt (value));
+
             break;
     }
 

@@ -80,6 +80,14 @@ TEST_CASE ("A device parameter's value reads as its unit says, and back")
     CHECK (formatParameterValue (reference, 432.5f) == "432.5 Hz");
     CHECK (parse (reference, "440.0 Hz") == doctest::Approx (440.0f));
 
+    // A plain number to two decimals; a count, which steps by whole numbers, whole.
+    const ParameterInfo plain { .id = "p", .name = "P", .minimum = 0.0f, .maximum = 10.0f };
+    CHECK (formatParameterValue (plain, 2.5f) == "2.50");
+    const ParameterInfo count { .id = "c", .name = "C", .minimum = 2.0f, .maximum = 64.0f, .defaultValue = 16.0f, .step = 1.0f };
+    CHECK (formatParameterValue (count, 8.0f) == "8");
+    CHECK (formatParameterValue (count, 64.0f) == "64");
+    CHECK (parse (count, "8") == doctest::Approx (8.0f));
+
     const ParameterInfo gain { .id = "g", .name = "G", .minimum = -24.0f, .maximum = 24.0f, .unit = Unit::decibels };
     CHECK (formatParameterValue (gain, 3.0f) == "+3.0 dB");
     CHECK (parse (gain, "-6") == doctest::Approx (-6.0f));

@@ -158,7 +158,7 @@ TEST_CASE ("The Filter's graph runs from 20 Hz to 20 kHz evenly by octaves acros
     }
 }
 
-TEST_CASE ("The Filter's Character is two buttons, Clean and Driven, a click picking one as one undo step; its Quality a list")
+TEST_CASE ("The Filter's Character is two buttons, Clean and Driven, a click picking one as one undo step; its Quality three")
 {
     Song song (FilterEffect::typeID);
     phazite::ui::FilterEditor editor (song.getDevice());
@@ -168,7 +168,10 @@ TEST_CASE ("The Filter's Character is two buttons, Clean and Driven, a click pic
     REQUIRE (characters->getNumButtons() == 2);
     CHECK (characters->getButton (0).getToggleState());
     CHECK (characters->getButton (1).getTitle() == juce::String ("Character: Driven"));
-    CHECK (dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("quality")) != nullptr);
+    auto* quality = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("quality"));
+    REQUIRE (quality != nullptr);
+    CHECK (quality->getNumButtons() == 3);
+    CHECK (quality->getButton (2).getButtonText() == juce::String ("8x"));
 
     phazite::test::Mouse mouse (characters->getButton (1));
     mouse.click (characters->getButton (1).getLocalBounds().getCentre());
@@ -281,8 +284,8 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
     CHECK (song.valueOf ("band") == doctest::Approx (1.0f));
     CHECK (song.describeUndo() == juce::String ("Undo Change Band"));
 
-    // Its picture shows the band from 3 kHz to the top: its low edge dragged left lowers From alone, as one undo step, and
-    // its high edge, at the right, dragged left lowers To.
+    // Its picture shows the band from 3 kHz to the top: its low edge dragged left lowers the Low Cut alone, as one undo step,
+    // and its high edge, at the right, dragged left lowers the High Cut.
     auto& view = editor.getBandView();
     const auto y = view.getHeight() / 2;
     phazite::test::Mouse mouse (view);
@@ -296,7 +299,7 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
     CHECK (song.valueOf ("bandLow") < 2500.0f);
     CHECK (song.valueOf ("bandLow") > 500.0f);
     CHECK (song.valueOf ("bandHigh") == doctest::Approx (20000.0f));
-    CHECK (song.describeUndo() == juce::String ("Undo Change From"));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Band Low Cut"));
     ticker.tickNow();
     CHECK (editor.getEdgeX (false) == doctest::Approx ((float) from.x - 30.0f).epsilon (0.02));
     phazite::undo (*song.song);
@@ -308,11 +311,12 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
     mouse.release();
     CHECK (song.valueOf ("bandHigh") < 15000.0f);
     CHECK (song.valueOf ("bandLow") == doctest::Approx (3000.0f));
-    CHECK (song.describeUndo() == juce::String ("Undo Change To"));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Band High Cut"));
     phazite::undo (*song.song);
 
-    // To set under an octave above From plays an octave above it, where its edge is drawn: a drag of that edge starts there,
-    // not from the knob's value, and stops an octave above From; after it, To's knob shows what plays.
+    // The High Cut set under an octave above the Low Cut plays an octave above it, where its edge is drawn: a drag of that
+    // edge starts there, not from the knob's value, and stops an octave above the Low Cut; after it, the High Cut's knob shows
+    // what plays.
     const auto setByHand = [&] (const char* id, float value)
     {
         phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, id }, value);
@@ -321,7 +325,7 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
 
     setByHand ("bandHigh", 300.0f);
     const auto drawnTo = editor.getEdgeX (true);
-    CHECK (drawnTo > editor.getEdgeX (false) + 10.0f); // 6 kHz, an octave above From
+    CHECK (drawnTo > editor.getEdgeX (false) + 10.0f); // 6 kHz, an octave above the Low Cut
     const juce::Point<int> toEdge (juce::roundToInt (drawnTo) - 1, y);
     mouse.pause();
     mouse.press (toEdge);
@@ -330,7 +334,7 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
     mouse.release();
     CHECK (song.valueOf ("bandHigh") > 6000.0f);
     CHECK (song.valueOf ("bandHigh") < 12000.0f);
-    CHECK (song.describeUndo() == juce::String ("Undo Change To"));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Band High Cut"));
     ticker.tickNow();
     CHECK (editor.getEdgeX (true) == doctest::Approx (drawnTo + 10.0f).epsilon (0.02));
 
@@ -342,8 +346,8 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
     mouse.release();
     CHECK (song.valueOf ("bandHigh") == doctest::Approx (6000.0f));
 
-    // A drag of From up pushes To ahead of it, an octave above, in the same undo step; brought back down in the same drag,
-    // From lets To back to where it was.
+    // A drag of the Low Cut up pushes the High Cut ahead of it, an octave above, in the same undo step; brought back down in
+    // the same drag, the Low Cut lets the High Cut back to where it was.
     setByHand ("bandHigh", 8000.0f);
     const juce::Point<int> fromEdge (juce::roundToInt (editor.getEdgeX (false)), y);
     mouse.pause();
@@ -366,7 +370,7 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
     const auto pushedFrom = song.valueOf ("bandLow");
     CHECK (pushedFrom > 4000.0f);
     CHECK (song.valueOf ("bandHigh") == doctest::Approx (2.0f * pushedFrom));
-    CHECK (song.describeUndo() == juce::String ("Undo Change From"));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Band Low Cut"));
     phazite::undo (*song.song); // both, as one step
     CHECK (song.valueOf ("bandLow") < 4000.0f);
     CHECK (song.valueOf ("bandHigh") == doctest::Approx (8000.0f));
@@ -971,13 +975,15 @@ TEST_CASE (
     phazite::test::TestWindow window (editor, dockWidth, dockHeight);
     auto& layout = editor.getLayout();
 
-    // Two pages, their tabs whole in the bar: the curve and its shapes beside Drive and Colour, then the Band.
+    // Two pages, their tabs whole in the bar: the curve and its shapes beside Drive and Colour, then the Band. The curve takes
+    // what the knobs and Auto Gain's switch leave of the width.
     CHECK (layout.getNumPages() == 2);
     REQUIRE (layout.getMoreTab() != nullptr);
     CHECK_FALSE (layout.getMoreTab()->isVisible());
     CHECK (layout.getShownPage() == 0);
     CHECK (editor.getCurve().isShowing());
-    CHECK (editor.getCurve().getWidth() == 300);
+    const auto curveAtDock = editor.getCurve().getWidth();
+    CHECK (curveAtDock >= 260);
     CHECK (editor.findControlForTests ("drive")->isShowing());
     CHECK (editor.findControlForTests ("colour")->isShowing());
 
@@ -996,8 +1002,8 @@ TEST_CASE (
     }
 
     editor.setSize (narrowest, dockHeight);
-    CHECK (narrowest < dockWidth - 40);
-    CHECK (editor.getCurve().getWidth() < 300);
+    CHECK (narrowest < dockWidth - 20);
+    CHECK (editor.getCurve().getWidth() < curveAtDock);
     CHECK (editor.getCurve().getWidth() >= phazite::ui::GraphTint::minimumWidth);
     CHECK (editor.findControlForTests ("drive")->isShowing());
     MESSAGE ("The curve beside Drive and Colour down to " << narrowest << " pixels, " << editor.getCurve().getWidth() << " wide there");
@@ -1049,28 +1055,40 @@ TEST_CASE ("The Saturator's shapes' names show whole at every width its editor i
     }
 }
 
-TEST_CASE ("Stereo's editor shows its picture and its four parts at once in the default dock, each control titled")
+TEST_CASE ("Stereo's editor shows its picture and its four parts in the default dock, no part under tabs, each control titled")
 {
     Song song (phazite::devices::Stereo::typeID);
     phazite::ui::StereoEditor editor (song.getDevice());
     constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
     REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
     phazite::test::TestWindow window (editor, dockWidth, dockHeight);
-    CHECK_FALSE (editor.getLayout().usesPages());
+    auto& layout = editor.getLayout();
 
-    for (int column = 0; column < 3; ++column)
-        CHECK_FALSE (editor.getLayout().usesTabs (column));
+    for (int column = 0; column < layout.getNumColumns(); ++column)
+        CHECK_FALSE (layout.usesTabs (column));
 
     CHECK (editor.getImage().isShowing());
 
+    // Each control on a page of its own, whole in the editor there.
     for (const auto& parameter : phazite::devices::Stereo::info.parameters)
     {
         CAPTURE (std::string (parameter.id));
         auto* control = editor.findControlForTests (parameter.id);
         REQUIRE (control != nullptr);
-        CHECK (control->isShowing());
         CHECK (control->getTitle().isNotEmpty());
-        CHECK (editor.getLocalBounds().contains (editor.getLocalArea (control, control->getLocalBounds())));
+        auto shown = false;
+
+        phazite::test::forEveryPage (layout,
+                                     [&]
+                                     {
+                                         if (! control->isShowing())
+                                             return;
+
+                                         shown = true;
+                                         CHECK (
+                                             editor.getLocalBounds().contains (editor.getLocalArea (control, control->getLocalBounds())));
+                                     });
+        CHECK (shown);
     }
 
     // The new switches by the names the parts give them.
@@ -1211,14 +1229,14 @@ TEST_CASE ("A built-in device's editor that doesn't wrap narrows its window only
             CHECK (editor->getLocalBounds().contains (child->getBounds()));
 }
 
-TEST_CASE ("The saturator's To says that it plays an octave above From at least, before its range")
+TEST_CASE ("The saturator's High Cut says that it plays an octave above the Low Cut at least, before its range")
 {
     Song song (Saturator::typeID);
     phazite::ui::SaturatorEditor editor (song.getDevice());
     auto* to = dynamic_cast<juce::SettableTooltipClient*> (editor.findControlForTests ("bandHigh"));
     REQUIRE (to != nullptr);
     CHECK (to->getTooltip()
-           == "To: it plays an octave above From at least, whatever it is set to. From 200.000 to 20000.000, 20000.000 at first. "
-              "Drag up or down, or click it and type a value; double-click for where it started, or right-click to automate or "
-              "modulate it");
+           == "Band High Cut: it plays an octave above the Low Cut at least, whatever it is set to. From 200 Hz to 20.0 kHz, "
+              "20.0 kHz at first. Drag up or down, or click it and type a value; double-click for where it started, or "
+              "right-click to automate or modulate it");
 }

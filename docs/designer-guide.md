@@ -172,7 +172,7 @@ through after it):
 ```
 CMake Error at C:/.../Phazite/cmake/DesignTokens.cmake:39 (message):
   Phazite's design tokens: base.tokens.json: knobSize: its C++ type is int,
-  which holds whole numbers, not 64.5.
+  which holds whole numbers, not 56.5.
 ```
 
 The build is the judge. The gallery reads the theme files with a more forgiving reader than the build's; it refuses what

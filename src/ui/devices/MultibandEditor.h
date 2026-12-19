@@ -5,15 +5,15 @@
 // compressor can't be separating the knobs for the frequency bands/graph from the graph by putting it on a separate tab.
 // you must figure out how to put everything on one page"). Two parts, side by side:
 //
-// - Bands: the three bands across the spectrum, each as high as its level (its Post), in its colour, the spectrum of what
+// - Bands: the three bands across the spectrum, each as high as its level (its Output), in its colour, the spectrum of what
 //   the multiband plays over them, the crossovers' slopes (12 or 24 dB) in its top corners: drag a crossover or the low
 //   cut's edge left or right, a band up or down for its level; click a band to show its curve and controls. Under the graph,
-//   always with it, its knobs: the low cut, the crossovers and LMH Delay; the Low, Mid and High levels and LMH Mix. A level
+//   always with it, its knobs: the low cut, the crossovers and Look-Ahead; the Low, Mid and High levels and Band Mix. A level
 //   dragged in the graph and its knob are the same parameter.
 // - Band: the band tabs (Low, Mid, High, Master), one band at a time; the band's curve, as Maximus's envelope editor draws
 //   and edits it (DynamicsCurve.h, the compressor's too), lit up to the level its compressor hears, its menu over it; its
-//   mode; its Solo and Key (the master's Key and Mid Drives); and its knobs: Pre, Stereo, Sat and Ceiling; Attack, Release,
-//   Sustain and Release 2; the curve boxes, Peak or RMS, and the master's Post. Beside them where the part is wide enough,
+//   mode; its Solo and Key (the master's Key and Hears Mid); and its knobs: Input, Width, Drive and Ceiling; Attack,
+//   Release, Hold and Slow Release; the curve boxes, Peak or RMS, and the master's Output. Beside them where the part is wide enough,
 //   Monitor (the band's last seconds, what it hears among them: the key, in its track's colour and named, while its Key is
 //   on), else in their place while its switch is on; and the Sidechain part (the key's picker, its cuts and Listen), else
 //   in the band's place by the Sidechain tab.

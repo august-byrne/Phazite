@@ -225,9 +225,9 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
                                                            { Compressor::release, words::compressorEditor::texts::release },
                                                            { Compressor::levelHold, words::compressorEditor::texts::hold },
                                                            { Compressor::lookahead, words::compressorEditor::texts::lookAhead },
-                                                           { Compressor::inputGain, words::compressorEditor::texts::in },
+                                                           { Compressor::inputGain, words::compressorEditor::texts::input },
                                                            { Compressor::drive, words::compressorEditor::texts::drive },
-                                                           { Compressor::makeup, words::compressorEditor::texts::out } };
+                                                           { Compressor::makeup, words::compressorEditor::texts::output } };
     auto compressKnobs = makeControlsPart (words::compressorEditor::texts::compress, compressParameters, 0);
     compressKnobs.minimumWidth = (int) compressParameters.size() * narrowestKnob;
 
@@ -252,17 +252,17 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
           { Compressor::attack, words::compressorEditor::texts::attack, juce::String() },
           { Compressor::hold, words::compressorEditor::texts::hold },
           { Compressor::release, words::compressorEditor::texts::release, words::compressorEditor::texts::theTimeTheSound },
-          { Compressor::releaseCurve, words::compressorEditor::texts::curve } },
+          { Compressor::releaseCurve } },
         0);
     duckKnobs.minimumWidth = 6 * narrowestKnob;
 
-    // Transient: the history, beside its punch and sustain, large, over its speed, makeup and low cut.
+    // Transient: the history, beside its punch and sustain, large, over its speed, low cut and output.
     const auto punchAndSustain = makeControlsPart (words::compressorEditor::texts::transient, { Compressor::punch, Compressor::sustain }, 0,
                                                    ParameterControls::Size::large);
-    auto transientKnobs = makeControlsPart (words::compressorEditor::texts::earAndOut,
+    auto transientKnobs = makeControlsPart (words::compressorEditor::texts::detectorAndOutput,
                                             { { Compressor::speed, words::compressorEditor::texts::speed },
                                               { Compressor::keyLowCut, words::compressorEditor::texts::lowCut },
-                                              { Compressor::makeup, words::compressorEditor::texts::out } },
+                                              { Compressor::makeup, words::compressorEditor::texts::output } },
                                             0);
 
     const DeviceLayout::Part charactersPart { .title = words::compressorEditor::texts::character,

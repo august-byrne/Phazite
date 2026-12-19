@@ -36,7 +36,7 @@
       "duckTurnsTheSound": "Duck: turns the sound down while another track plays, the one its sidechain listens to (a kick, for sidechain pumping), by its threshold, depth, attack, hold and release",
       "transientTurnsEachHits": "Transient: turns each hit's attack and what follows it up or down, whatever the level of the sound",
       "autoText": "Auto",
-      "autoMakeupTurnsThe": "Auto Makeup: turns the sound up after the curve by half what the curve takes off a 0 dB level, so that a curve compresses without getting quieter; Out adds to it",
+      "autoMakeupTurnsThe": "Auto Makeup: turns the sound up after the curve by half what the curve takes off a 0 dB level, so that a curve compresses without getting quieter; Output adds to it",
       "listen": "Listen",
       "compressorHistory": "Compressor history",
       "history": "History",
@@ -44,9 +44,9 @@
       "release": "Release",
       "hold": "Hold",
       "lookAhead": "Look-Ahead",
-      "in": "In",
+      "input": "Input",
       "drive": "Drive",
-      "out": "Out",
+      "output": "Output",
       "compress": "Compress",
       "lowCut": "Low Cut",
       "highCut": "High Cut",
@@ -56,7 +56,7 @@
       "theTimeTheSound": "the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate on Compress's page may have, comes back over 1 ms here, so that the whole depth doesn't click back)",
       "curve": "Curve",
       "transient": "Transient",
-      "earAndOut": "Ear and Out",
+      "detectorAndOutput": "Detector and Output",
       "speed": "Speed",
       "character": "Character",
       "sidechain": "Sidechain"
@@ -106,11 +106,14 @@
   },
   "deviceEditorBase": {
     "tooltips": {
-      "switchesItOnOr": "Switches it on or off: off, it does nothing to the sound, and shows faint"
+      "switchesItOnOr": "Switches it on or off: off, it does nothing to the sound, and shows faint",
+      "moreShowsTheRest": "Shows the device's other controls in place of its main ones"
     },
     "texts": {
       "on": "On"
-    }
+    },
+    "more_note": "The button at the right of a device editor's top row that shows the device's other controls.",
+    "more": "More"
   },
   "deviceEditors": {
     "parameter_note": "A part of a plug-in's editor that shows some of its parameters, by their numbers from 1: one, or {{first}} to {{last}}.",
@@ -179,12 +182,12 @@
       "attack": "Attack",
       "hold": "Hold",
       "decay": "Decay",
-      "mode": "Mode",
+      "sampleMode": "Sample Mode",
       "pads": "Pads",
       "sound": "Sound",
       "level": "Level",
       "pan": "Pan",
-      "velocity": "Velocity",
+      "padVelocity": "Pad Velocity",
       "choke": "Choke",
       "cutItself": "Cut Itself",
       "mute": "Mute",
@@ -198,11 +201,13 @@
       "type": "Type",
       "cutoff": "Cutoff",
       "resonance": "Resonance",
+      "filterVelocity": "Filter Velocity",
       "output": "Output",
       "layer1": "Layer 1",
       "layer2": "Layer 2",
       "layer3": "Layer 3",
       "layer4": "Layer 4",
+      "layerMode": "Layer Mode",
       "layers": "Layers"
     },
     "tooltips": {
@@ -324,6 +329,10 @@
       "dynamic": "Dynamic",
       "threshold": "Threshold",
       "output": "Output",
+      "amount": "Amount",
+      "phase": "Phase",
+      "minimumShort": "Min",
+      "linearShort": "Lin",
       "minimumPhaseNoLatency": "Minimum phase: no latency; each band turns the phase as an analog filter does",
       "linearPhaseEveryFrequency": "Linear phase: every frequency as late as every other, at a latency; a ring before sharp sounds"
     },
@@ -349,8 +358,10 @@
       "showsControls": "Band {{number}}: shows its controls below",
       "move": "Move Band {{number}}",
       "changeDynamic": "Change Band {{number}} Dynamic",
-      "makeDynamic": "Make Band {{number}} Dynamic"
+      "makeDynamic": "Make Band {{number}} Dynamic",
+      "noDynamic": "Band {{number}} Not Dynamic"
     },
+    "dynamicSwitch": "Dynamic: the band's gain moves with the sound over its Threshold, by up to its Dynamic (-6 dB as it starts); off, its Dynamic goes back to 0",
     "bandOn": "Band On"
   },
   "filterEditor": {
@@ -390,9 +401,10 @@
       "ratio": "Ratio",
       "hz": "Hz",
       "phase": "Phase",
+      "startPhase": "Start Phase",
       "detune": "Detune",
       "velocity": "Velocity",
-      "key": "Key",
+      "keyScale": "Key Scale",
       "fixed": "Fixed",
       "playsTheOperatorAt": "Plays the operator at a fixed frequency, whatever the note, rather than at a ratio of its pitch: for drums, noise and metallic sounds",
       "feedback": "Feedback",
@@ -401,6 +413,7 @@
       "tone": "Tone",
       "showsTheOperatorsWaves": "Shows the operators' waves, their feedback and where each wave starts a note",
       "pitch": "Pitch",
+      "pitchEnvelope": "Pitch Envelope",
       "showsWhetherTheOperators": "Shows whether the operators play at a fixed frequency, and their detune",
       "scaling": "Scaling",
       "showsHowMuchVelocity": "Shows how much velocity and the key change the operators' levels",
@@ -605,11 +618,11 @@
       "lowCut": "Low Cut",
       "lowFreq": "Low Freq",
       "highFreq": "High Freq",
-      "lmhDelay": "LMH Delay",
+      "lookAhead": "Look-Ahead",
       "low": "Low",
       "mid": "Mid",
       "high": "High",
-      "lmhMix": "LMH Mix",
+      "bandMix": "Band Mix",
       "highCut": "High Cut",
       "sidechainTheBandsCompressor": "Sidechain: the band's compressor hears the sidechain, through its cuts, in place of the band, so that it ducks under another track (with no track picked, under what comes in)",
       "theBandIsOn": "The band is on",
@@ -617,30 +630,30 @@
       "theBandIsSilent": "The band is silent",
       "theBandPassesAs": "The band passes as it comes in",
       "theBandIsOff": "The band is off: the mid band takes its room",
-      "midDrives": "Mid Drives",
-      "midDrivesMasterThe": "Mid Drives Master: the master's compressor hears the mid band in place of what it plays, the low and high bands' compression off meanwhile, as Maximus's Master Mid mode ducks, gates and de-esses",
+      "hearsMid": "Hears Mid",
+      "hearsMidTheMasters": "Hears Mid: the master's compressor hears the mid band in place of what it plays, to duck, gate or de-ess the whole sound by its mids, and the low and high bands don't compress meanwhile. While the master's Sidechain is on, its compressor hears the key instead",
       "solo": "Solo",
       "soloOnlyTheSoloed": "Solo: only the soloed bands play, and the master band after them",
-      "pre": "Pre",
-      "stereo": "Stereo",
-      "sat": "Sat",
+      "input": "Input",
+      "width": "Width",
+      "drive": "Drive",
       "ceiling": "Ceiling",
       "attack": "Attack",
       "release": "Release",
-      "sustain": "Sustain",
-      "release2": "Release 2",
+      "hold": "Hold",
+      "slowRelease": "Slow Release",
       "curve": "Curve",
-      "relCurve": "Rel Curve",
-      "peakTheCompressorHears": "Peak: the compressor hears each peak, held for the sustain: the fastest",
-      "rmsTheCompressorHears": "RMS: the compressor hears the average over the sustain, so transients pass",
+      "releaseCurve": "Release Curve",
+      "peakTheCompressorHears": "Peak: the compressor hears each peak, held for the Hold time: the fastest",
+      "rmsTheCompressorHears": "RMS: the compressor hears the average over the Hold time, so transients pass",
       "detection": "Detection",
-      "post": "Post",
+      "output": "Output",
       "bands": "Bands",
       "band": "Band",
       "noBandHearsIt": "No band hears it yet: turn on a band's Sidechain, under its mode"
     },
     "tooltips": {
-      "whichTracesMonitorShows": "Which traces Monitor shows: what comes into the multiband (In), what comes into the selected band after its pre gain (Band In), what it puts out (Out), what its compressor hears (Heard), its gain, every band's gain, and its pre (purple) and post (blue) gains",
+      "whichTracesMonitorShows": "Which traces Monitor shows: what comes into the multiband (In), what comes into the selected band after its input gain (Band In), what it puts out (Out), what its compressor hears (Heard), its gain, every band's gain, and its input (purple) and output (blue) gains",
       "howFastMonitorScrolls": "How fast Monitor scrolls: slower to the left, faster to the right",
       "playsTheSidechainAs": "Plays the sidechain, as the bands whose Sidechain is on hear it through its cuts, instead of the sound, to hear what makes them duck",
       "showsTheSidechainPart": "Shows the Sidechain part in place of the band: the track the bands whose Sidechain is on hear, its cuts and Listen",
@@ -665,14 +678,14 @@
       "heard": "Heard",
       "gain": "Gain",
       "allGains": "All Gains",
-      "prePost": "Pre/Post"
+      "inputOutputGains": "Input/Output Gains"
     },
     "gestures_note": "What the bands' graph says of what is under the pointer and what a drag of it does. {{frequency}} is a frequency with its unit (\"120 Hz\"), {{band}} a band's name in a sentence, {{decibels}} a level in decibels (\"+2.0 dB\").",
     "gestures": {
       "lowCut": "The low cut, {{frequency}}, under which the multiband takes the sound away: drag its edge left or right; double-click it to put it back; right-click it for its menu",
       "lowCrossover": "The crossover between the low and mid bands, {{frequency}}: drag it left or right; its slope is in the left corner above; double-click it to put it back; right-click it for its menu",
       "highCrossover": "The crossover between the mid and high bands, {{frequency}}: drag it left or right; its slope is in the right corner above; double-click it to put it back; right-click it for its menu",
-      "level": "The {{band}} band's level, {{decibels}} (its Post, after its compressor): drag it up or down; click it to show its curve and controls; double-click it for 0 dB; right-click it for its menu"
+      "level": "The {{band}} band's level, {{decibels}} (its Output, after its compressor): drag it up or down; click it to show its curve and controls; double-click it for 0 dB; right-click it for its menu"
     },
     "readouts_note": "The graph's readout of what is under the pointer, with its value: \"Low/Mid 120 Hz\", \"Mid +2.0 dB\". {{frequency}} and {{decibels}} as in gestures, {{band}} a band's name.",
     "readouts": {
@@ -976,11 +989,13 @@
       "theCurveTheSound": "The curve the sound is driven into, lit as far as the sound reaches, and the wave coming in and going out. Drag up or down anywhere on them to turn the drive."
     },
     "texts": {
-      "theSpectrumOfWhat": "The spectrum of what comes in, pale, and of what goes out, with the band lit between From and To: only the band goes into the curve. Drag either edge sideways.",
+      "theSpectrumOfWhat": "The spectrum of what comes in, pale, and of what goes out, with the band lit between its Low Cut and High Cut: only the band goes into the curve. Drag either edge sideways.",
       "listen": "Listen",
       "drive": "Drive",
       "colour": "Color",
       "band": "Band",
+      "lowCut": "Low Cut",
+      "highCut": "High Cut",
       "quality": "Quality",
       "saturation": "Saturation",
       "shape": "Shape"
@@ -1222,12 +1237,12 @@
       "bands": "Bands",
       "low": "Low",
       "high": "High",
-      "width": "Width",
+      "bandWidth": "Band Width",
       "response": "Response",
       "attack": "Attack",
       "release": "Release",
-      "bright": "Bright",
-      "stereo": "Stereo",
+      "brightness": "Brightness",
+      "width": "Width",
       "output": "Output"
     },
     "carriers_note": "The carrier as the picture names it: {{note}} is the buzz's note (\"C3\"), {{name}} the name of the track it plays.",

@@ -440,12 +440,17 @@ namespace
 
             const auto text = box.reduced (5.0f, 0.0f);
             const auto value = getTextFromValue (getValue());
-            g.setFont (juce::FontOptions (TextSize::small));
+            const juce::Font font { juce::FontOptions (TextSize::small) };
+            g.setFont (font);
 
             if (caption.isNotEmpty())
             {
+                // In what the value leaves of the strip, a gap from it, squeezed a little where the two are long ("Start
+                // Phase" beside a phase of 320.4 degrees).
+                const auto valueWidth = juce::GlyphArrangement::getStringWidth (font, value);
                 g.setColour (p.textMuted.withMultipliedAlpha (shown));
-                g.drawText (caption, text, juce::Justification::centredLeft, false);
+                g.drawFittedText (caption, text.withTrimmedRight (valueWidth + (float) Space::xs).toNearestInt(),
+                                  juce::Justification::centredLeft, 1, 0.8f);
             }
 
             g.setColour (p.text.withMultipliedAlpha (shown));
@@ -1102,10 +1107,10 @@ public:
                    : value < -0.005 ? juce::String (said::square (units::percent (percent)))
                                     : juce::String (said::none);
         };
-        startPhase = &make (Field::startPhase, words::fmEditor::texts::phase, ParameterStrip::StripStyle::field);
+        startPhase = &make (Field::startPhase, words::fmEditor::texts::startPhase, ParameterStrip::StripStyle::field);
         detune = &make (Field::detune, words::fmEditor::texts::detune, ParameterStrip::StripStyle::field);
         velocity = &make (Field::velocity, words::fmEditor::texts::velocity, ParameterStrip::StripStyle::amount);
-        keyScale = &make (Field::keyScale, words::fmEditor::texts::key, ParameterStrip::StripStyle::amount);
+        keyScale = &make (Field::keyScale, words::fmEditor::texts::keyScale, ParameterStrip::StripStyle::amount);
 
         wave = &e.keep (std::make_unique<WaveChoice> (handle, op));
         e.addControl (FmSynth::getParameterIndex (op, Field::wave), *wave);
@@ -1540,7 +1545,7 @@ FmEditor::FmEditor (const DeviceHandle& handle)
                                              .grows = false };
 
     // How it plays: its pitch envelope and the envelopes' Key Time, then its voices, Phase and Spread.
-    const auto pitch = makeControlsPart (words::fmEditor::texts::pitch,
+    const auto pitch = makeControlsPart (words::fmEditor::texts::pitchEnvelope,
                                          { { FmSynth::pitchAmount, words::fmEditor::texts::amount },
                                            { FmSynth::pitchDecay, words::fmEditor::texts::decay },
                                            { FmSynth::keyTime, words::fmEditor::texts::keyTime } },

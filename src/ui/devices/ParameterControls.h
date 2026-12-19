@@ -1,15 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Controls for some of a device's parameters, as its editor shows them: a knob with its name and value under it for one
-// that turns, a list for one that picks a choice, a switch for one that is on or off, in a grid of a given number of
-// columns, in the order given. Knobs are compact (compactKnobSize), or large for a device's main controls. A name that
-// starts with the part's title drops it ("Filter Cutoff" is "Cutoff" under "Filter"); the control's title, which screen
-// readers read, keeps the whole name. The DisplayTicker shows changes made elsewhere (automation, undo). Given more width
-// than its grid, its columns spread; given less (a dense editor's, the multiband's), they narrow alike, each at least as
-// wide as its knob, names and values squeezed to fit; and where a control would still be drawn past its edge, the columns
-// of switches alone give way further, down to a switch and a gap, then those wider than a knob (the lists'), down to a
-// knob's width; a name or a value reaches no further than its edge. Narrower than its columns' knobs side by side (a
-// third of the dock), one whose part makes room for it (wrapWhereNarrow()) wraps into as many columns as fit, in more rows
-// (getHeightForWidth()); any other narrows only.
+// Controls for some of a device's parameters, as its editor shows them, in a grid of a given number of columns, in the order
+// given (docs/design/devices.md, "What the editors share"). Each by what it is: one that turns, a knob with its name and value
+// under it; a choice of two to six options whose buttons fit side by side in three cells, its options as buttons across
+// (ChoiceButtons), its name under them (a number's unit left off each, "24" for "24 dB/oct", which their titles keep); one of
+// more options, each a number, a knob that steps through them; any other choice, a list as wide as its longest option; a
+// switch, a button with its name on it, lit while it is on (ParameterSwitch). An entry may ask for another of these
+// (ParameterEntry::Shown). Knobs are compact (compactKnobSize), or large for a device's main controls; a cell is a knob and a
+// gap wide, or as wide as its name and the widest value it shows need, so that no name is cut where its editor has its own
+// width, and two lines (labelLineHeight) under the knob tall; a grid of no knobs is in short rows, a control and its name's
+// line. A name that starts with the part's title drops it ("Filter Cutoff" is "Cutoff" under "Filter"); the control's title,
+// which screen readers read, keeps the whole name. The DisplayTicker shows changes made elsewhere (automation, undo). A
+// control whose parameter does nothing as the device is set now (ParameterEntry::doesSomething) shows faint and takes no
+// drag, click (on its value either, which would type one), wheel or key, but its right-click menu (Automate, Modulate) still
+// opens and its tooltip still shows; two parameters may share a cell, one showing at a time (ParameterEntry::swapsWith(): a
+// delay's time or its note, by its Sync). A control the mouse holds changes neither until it is let go. Given more width than its
+// columns spread; given less (a dense editor's, the multiband's), they narrow, the widest first, each at least as wide as its
+// knob, names and values squeezed to fit and a list, buttons or a switch drawn as narrow (the last resort, narrower than the
+// dock); a name or a value reaches no further than its edge.
+// Narrower than its columns side by side, one whose part makes room for it (wrapWhereNarrow()) wraps into as many columns as
+// fit at their own widths where it is given the height for that (getPreferredHeightForWidth()), else as many as their knobs
+// fit (a third of the dock), in more rows (getHeightForWidth()); any other narrows only.
 #pragma once
 
 #include "devices/core/DeviceParameter.h"
@@ -51,9 +61,22 @@ void readValues (const std::vector<ParameterHandle>&, std::vector<float>& values
 
 // A parameter in a grid of controls: by the device's enum; the name shown under its control, where not its own (less the
 // part's title, getShownName()); and what it does there, where not what its description says (ParameterInfo::help), as a
-// sentence's worth without its name or a full stop (empty: nothing).
+// sentence's worth without its name or a full stop (empty: nothing). And, where asked: how a choice shows, where not as its
+// count says; when it does something, as a test of the device's values (by its enum; none: always); and another parameter
+// that shares its cell, with a test of when that one shows in its place.
 struct ParameterEntry
 {
+    enum class Shown
+    {
+        byCount,    // as ParameterControls says: buttons, a stepped knob or a list
+        buttons,    // its options as buttons across (ChoiceButtons)
+        list,       // a list
+        steppedKnob // a knob that steps through its options
+    };
+
+    // The device's values, in its description's order (readValues()), which the device's enum indexes.
+    using Test = std::function<bool (const std::vector<float>& values)>;
+
     // From what a parameter is made of (the device's enum, or a DeviceParameter), so that a list of them is a list of the enum's.
     template <typename Named>
         requires std::convertible_to<Named, devices::DeviceParameter>
@@ -64,10 +87,43 @@ struct ParameterEntry
     {
     }
 
+    // Shown as asked, its buttons with these texts where given (shorter than its options' names, which their titles keep).
+    ParameterEntry& showAs (Shown how, std::vector<juce::String> texts = {})
+    {
+        shown = how;
+        buttonTexts = std::move (texts);
+        return *this;
+    }
+
+    // Faint and still while the test says it does nothing.
+    ParameterEntry& doingSomethingWhile (Test test)
+    {
+        doesSomething = std::move (test);
+        return *this;
+    }
+
+    // Shares its cell with another, which shows in its place while the test says so.
+    ParameterEntry& swapsWith (ParameterEntry otherEntry, Test showsOtherWhile)
+    {
+        other = std::make_shared<const ParameterEntry> (std::move (otherEntry));
+        showsOther = std::move (showsOtherWhile);
+        return *this;
+    }
+
     devices::DeviceParameter parameter;
     juce::String shownName;
     std::optional<juce::String> help;
+    Shown shown = Shown::byCount;
+    std::vector<juce::String> buttonTexts;
+    Test doesSomething;
+    std::shared_ptr<const ParameterEntry> other;
+    Test showsOther;
 };
+
+// The texts a choice's buttons show: each option's name, or where every one is a number and the same unit after it ("12
+// dB/oct"), the number alone. And whether they are all numbers (a stepped knob's, where they are more than six).
+std::vector<juce::String> getOptionTexts (const devices::ParameterInfo&);
+bool areAllNumbers (const std::vector<juce::String>&);
 
 class ParameterControls : public juce::Component,
                           private DisplayTicker::Display
@@ -93,41 +149,73 @@ public:
     // part that is as tall as that at the width it is given (DeviceLayout::Part::heightsAt). Placed again where that changes.
     void wrapWhereNarrow (bool shouldWrap = true);
 
-    // Its height at a width: its own, or taller where that width wraps it into more rows (wrapWhereNarrow()).
+    // Its height at a width: its own, or taller where that width wraps it into more rows (wrapWhereNarrow()), as many columns
+    // as their knobs fit; and the height it would rather have there, in as many columns as fit at their own widths, so that
+    // no name or control is squeezed. Given that height, it takes those columns.
     int getHeightForWidth (int width) const;
+    int getPreferredHeightForWidth (int width) const;
 
     // Its height at a width where it wraps (as wrapWhereNarrow() makes it), whether or not it does now.
     int getHeightWhereWrapped (int width) const;
 
-    // A parameter's control, by the device's enum: a Knob, a juce::ComboBox or a juce::ToggleButton; nullptr if it has none.
+    // A parameter's control, by the device's enum: a Knob (for a stepped one too), a ChoiceButtons, a juce::ComboBox or a
+    // ParameterSwitch; nullptr if it has none. Both of a cell two parameters share are found, the one hidden too.
     juce::Component* findControl (devices::DeviceParameter) const;
 
-    // Shows other parameters of the device in the same controls, in the same order, each of the same kind as the one it
-    // replaces (the drum sampler's pad shown, say): each control then changes its new parameter, titled after it.
-    void showParameters (const DeviceHandle&, const std::vector<devices::DeviceParameter>&);
+    // Whether a parameter's control is still and faint now, as its entry's test says it does nothing (false for one without).
+    bool isStill (devices::DeviceParameter) const;
 
-    // Shows the values as they are now; the ticker does it.
+    // Shows other parameters of the device in the same controls, in the same order, each of the same kind as the one it
+    // replaces (the drum sampler's pad shown, say): each control then changes its new parameter, titled after it, named as
+    // given where names are given (an EQ band's switch's "Band 3"). A cell's second parameter shows the one given in others
+    // at its place, of the same kind too; without one it stays as it was.
+    void showParameters (const DeviceHandle&, const std::vector<devices::DeviceParameter>&, const std::vector<juce::String>& names = {},
+                         const std::vector<std::optional<devices::DeviceParameter>>& others = {});
+
+    // Shows the values as they are now, and each control still or not as its test says now; the ticker does it.
     void refresh();
+
+    // The same from the device's values given, in its description's order (readValues()), for an editor that reads them
+    // once a tick for all its grids: from its first call on, its editor refreshes it at its ticks, and the ticker no longer does.
+    void refresh (const std::vector<float>& deviceValues);
 
     void resized() override;
 
+    // The least cell of a knob so large: the knob and a gap wide, the knob and two lines tall. And the row of a grid of no
+    // knobs: a control and its name's line.
     static int getCellWidth (Size);
     static int getCellHeight (Size);
+    static int getShortRowHeight();
 
 private:
     struct Control;
+    class Still;
 
     std::vector<std::unique_ptr<Control>> controls;
     const int columns;
     const Size size;
     int preferredWidth = 0, preferredHeight = 0;
-    bool wraps = false;
+    bool wraps = false, hasKnobs = false, refreshedByOwner = false;
+    std::vector<ParameterHandle> allParameters; // every one of the device's, where a control has a test to read them for
+    std::vector<float> values;
 
+    std::unique_ptr<Control> makeControl (const DeviceHandle&, const ParameterEntry&, const juce::String& dropFromNames);
+    int getRowHeight() const;
     int getWidthOf (const Control&) const;
-    int getColumnsAt (int width, bool wrapping) const; // as many as fit there, knob by knob, up to its own
+    int getDrawnWidth (const Control&, int columnWidth) const; // what it draws of its cell's width
+    void placeControl (Control&, juce::Rectangle<int> cell);
+    void showStill (Control&, bool still);
+    void showValues (const std::vector<float>& deviceValues);
+    int getColumnsAt (int width, bool wrapping) const;      // as many as fit there, knob by knob, up to its own
+    int getWholeColumnsAt (int width, bool wrapping) const; // as many as fit there at their own widths, up to its own
     int getHeightForWidth (int width, bool wrapping) const;
+    int getRowsHeight (int numColumns) const;
     std::vector<int> getWidthsAt (int width, int numColumns) const; // each column's, narrowed or spread to the width
-    void tick() override { refresh(); }
+    void tick() override
+    {
+        if (! refreshedByOwner)
+            refresh();
+    }
 };
 
 // A parameter's name without the words before it that its part's title has already said.
@@ -151,6 +239,9 @@ public:
     ~ParameterSwitch() override;
 
     int getPreferredWidth();
+
+    // Switches another parameter of the device, titled after it, with another text.
+    void showParameter (const DeviceHandle&, devices::DeviceParameter, const juce::String& buttonText);
 
 private:
     ToggleAttachment attachment { *this };
@@ -183,9 +274,14 @@ public:
     juce::Button& getButton (int index) { return *buttons[index]; }
     int getNumButtons() const noexcept { return buttons.size(); }
 
-    // The size it takes: each button as wide as its text needs, controlHeight tall.
+    // The size it takes: each button as wide as its text needs, controlHeight tall. And across, the least that keeps every
+    // text whole: each as wide as the widest text and the margins a button's text keeps.
     int getPreferredWidth() const;
     int getPreferredHeight() const;
+    int getCompactWidth() const;
+
+    // Picks another choice of the device, of as many options, its buttons titled after it.
+    void showParameter (const DeviceHandle&, devices::DeviceParameter);
 
     // The button of the option chosen now lit; the ticker does it.
     void refresh();
@@ -217,6 +313,9 @@ public:
 
     juce::Button& getTab (int index) { return *tabs[index]; }
     int getNumTabs() const noexcept { return tabs.size(); }
+
+    // As wide as its options' names want, side by side.
+    int getIdealWidth() const;
 
     // The option chosen, as it last showed it.
     int getChosen() const noexcept { return chosen; }

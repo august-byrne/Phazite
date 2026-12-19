@@ -29,9 +29,11 @@
 #include "model/project/internal/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/devices/ParameterControls.h"
 #include "ui/devices/TimeEditor.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <algorithm>
 #include <cmath>
@@ -1230,6 +1232,62 @@ TEST_CASE ("Time's picture moves two values with its dot as one undo step, in ea
     drag ({ picture.getWidth() / 6, -picture.getHeight() / 5 });
     CHECK (song.valueOf ("stop") > 400.0f);
     CHECK (song.valueOf ("curve") > 0.1f);
+}
+
+TEST_CASE ("Time's picture says each value as its control shows it, with its unit, in each mode")
+{
+    TimeSong song;
+    phazite::ui::TimeEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+
+    // What a control shows of its value: a knob's text, a list's choice, or the lit button's text among a choice's buttons.
+    const auto shown = [&editor] (const char* id)
+    {
+        auto* control = editor.findControlForTests (id);
+        REQUIRE (control != nullptr);
+
+        if (auto* knob = dynamic_cast<juce::Slider*> (control))
+            return knob->getTextFromValue (knob->getValue());
+
+        if (auto* buttons = dynamic_cast<phazite::ui::ChoiceButtons*> (control))
+        {
+            for (int i = 0; i < buttons->getNumButtons(); ++i)
+                if (buttons->getButton (i).getToggleState())
+                    return buttons->getButton (i).getButtonText();
+
+            FAIL ("no button of " << id << " is lit");
+        }
+
+        auto* box = dynamic_cast<juce::ComboBox*> (control);
+        REQUIRE (box != nullptr);
+        return box->getText();
+    };
+    const auto set = [&song] (const char* id, float value)
+    {
+        phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, id }, value);
+        tick();
+    };
+
+    // Half Speed: Smooth in percent, as its knob says it.
+    CHECK (shown ("smooth").endsWith ("%"));
+    CHECK (editor.getReadouts().first == "Loop " + shown ("loop") + "  Speed " + shown ("speed"));
+    CHECK (editor.getReadouts().second == "Smooth " + shown ("smooth"));
+
+    // Stutter: the Gate in percent and the Pitch in semitones.
+    set ("mode", 1.0f);
+    set ("pitch", 5.0f);
+    CHECK (shown ("gate").endsWith ("%"));
+    CHECK (editor.getReadouts().first == "Slice " + shown ("slice") + "  Every " + shown ("every"));
+    CHECK (editor.getReadouts().second == "Gate " + shown ("gate") + "  Pitch " + shown ("pitch"));
+
+    // Tape Stop: the Stop in milliseconds, or its note value while Sync is on; the Start in milliseconds too.
+    set ("mode", 2.0f);
+    set ("stopSync", 0.0f);
+    CHECK (shown ("stop").endsWith ("ms"));
+    CHECK (editor.getReadouts().first == "Stop " + shown ("stop") + "  Curve " + shown ("curve"));
+    CHECK (editor.getReadouts().second == "Start " + shown ("start"));
+    set ("stopSync", 1.0f);
+    CHECK (editor.getReadouts().first == "Stop " + shown ("stopNote") + "  Curve " + shown ("curve"));
 }
 
 TEST_CASE ("Time's picture marks where it is as it plays, and repaints only when that moves")

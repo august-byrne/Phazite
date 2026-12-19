@@ -3,6 +3,7 @@
 #include "DeviceLayout.h"
 #include "devices/core/Values.h"
 #include "model/base/Utf8.h"
+#include "ui/components/ValueText.h"
 #include "ui/components/WheelBurst.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
@@ -22,8 +23,6 @@ namespace words = ::phazite::text::ui::devices;
 
 namespace
 {
-    const auto labelHeight = juce::roundToInt (TextSize::small) + Space::xs;
-
     std::unique_ptr<juce::Label> makeLabel (const juce::String& text)
     {
         auto label = std::make_unique<juce::Label> (juce::String(), text);
@@ -93,8 +92,7 @@ void readValues (const std::vector<ParameterHandle>& parameters, std::vector<flo
             values[i] = parameters[i].getValue();
 }
 
-juce::String describeParameter (const devices::ParameterInfo& parameter, const ParameterHandle& handle,
-                                const std::optional<juce::String>& help)
+juce::String describeParameter (const devices::ParameterInfo& parameter, const ParameterHandle&, const std::optional<juce::String>& help)
 {
     // What it does first, where that is said.
     const auto does = help.has_value() ? *help : toString (parameter.help);
@@ -104,7 +102,7 @@ juce::String describeParameter (const devices::ParameterInfo& parameter, const P
     namespace ranges = words::parameterControls::ranges;
     namespace sentences = words::parameterControls::rangesAsSentence;
     const auto asSentence = does.isNotEmpty();
-    const auto range = [&parameter, &handle, asSentence]() -> juce::String
+    const auto range = [&parameter, asSentence]() -> juce::String
     {
         if (parameter.unit == devices::Unit::choice)
         {
@@ -127,8 +125,9 @@ juce::String describeParameter (const devices::ParameterInfo& parameter, const P
             return asSentence ? sentences::offAtFirst : ranges::offAtFirst;
         }
 
-        const auto low = handle.getText (parameter.minimum), high = handle.getText (parameter.maximum),
-                   first = handle.getText (parameter.defaultValue);
+        // As its knob writes its value (showAsParameter()).
+        const auto low = formatParameterValue (parameter, parameter.minimum), high = formatParameterValue (parameter, parameter.maximum),
+                   first = formatParameterValue (parameter, parameter.defaultValue);
         return asSentence ? juce::String (sentences::number (low, high, first)) : juce::String (ranges::number (low, high, first));
     }();
 
@@ -152,73 +151,273 @@ juce::String getShownName (const juce::String& name, const juce::String& partTit
 }
 
 //==============================================================================
+std::vector<juce::String> getOptionTexts (const devices::ParameterInfo& parameter)
+{
+    std::vector<juce::String> texts, numbers;
+    juce::String unit;
+    auto sameUnit = true;
+
+    for (const auto& choice : parameter.choices)
+    {
+        const auto text = toString (choice);
+        texts.push_back (text);
+        const auto number = text.upToFirstOccurrenceOf (" ", false, false);
+        const auto after = text.fromFirstOccurrenceOf (" ", false, false);
+
+        if (numbers.empty())
+            unit = after;
+
+        sameUnit = sameUnit && after.isNotEmpty() && after == unit;
+        numbers.push_back (number);
+    }
+
+    return sameUnit && ! numbers.empty() && areAllNumbers (numbers) ? numbers : texts;
+}
+
+bool areAllNumbers (const std::vector<juce::String>& texts)
+{
+    // not user text: the characters a number is written with
+    return ! texts.empty()
+           && std::all_of (texts.begin(), texts.end(), [] (const juce::String& text)
+                           { return text.isNotEmpty() && text.containsAnyOf ("0123456789") && text.containsOnly ("0123456789.-+"); });
+}
+
+namespace
+{
+    juce::Font getNameFont()
+    {
+        return juce::Font (juce::FontOptions (TextSize::small));
+    }
+
+    int getTextWidth (const juce::Font& font, const juce::String& text)
+    {
+        return juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, text)));
+    }
+
+    // A switch's width: its text in the buttons' size, with room either side for the margins the look gives it
+    // (LookAndFeel::drawButtonText()) and some air.
+    int getSwitchWidth (const juce::String& text)
+    {
+        return getTextWidth (juce::Font (juce::FontOptions (TextSize::body)), text) + 2 * Space::m;
+    }
+
+    // The widest of the values a knob shows over its travel, each digit as wide as the widest: what its value's line needs.
+    int getWidestValue (Knob& knob)
+    {
+        auto widest = 0;
+        constexpr int steps = 16;
+
+        for (int i = 0; i <= steps; ++i)
+        {
+            auto text = knob.getTextFromValue (knob.proportionOfLengthToValue ((double) i / steps));
+
+            for (const auto digit : juce::String ("123456789")) // not user text: digits, each written as the widest
+                text = text.replaceCharacter (digit, '0');
+
+            widest = std::max (widest, getTextWidth (getNameFont(), text));
+        }
+
+        return widest;
+    }
+
+    // What each of a choice's buttons says in the hint bar: the choice's description, as a list's.
+    void setTooltips (ChoiceButtons& buttons, const juce::String& help)
+    {
+        for (int i = 0; i < buttons.getNumButtons(); ++i)
+            buttons.getButton (i).setTooltip (help);
+    }
+
+    // Its components' and their children's wish for the keyboard's focus, kept while a control is still and given back after.
+    void collectFocus (juce::Component& component, std::vector<std::pair<juce::Component::SafePointer<juce::Component>, bool>>& kept)
+    {
+        kept.emplace_back (&component, component.getWantsKeyboardFocus());
+
+        for (auto* child : component.getChildren())
+            collectFocus (*child, kept);
+    }
+} // namespace
+
+// Over a control that is still, its name and its value: it takes their presses, drags and keys (a click on the value would
+// type one), and lets the wheel through to what is behind; a right-click shows the parameter's menu, as on the control, and
+// the hint bar reads the control's tooltip there.
+class ParameterControls::Still : public juce::Component,
+                                 public juce::TooltipClient
+{
+public:
+    Still (ParameterHandle& handle, juce::Component& coveredControl)
+        : menuClicks (*this, handle),
+          covered (coveredControl)
+    {
+        setWantsKeyboardFocus (false);
+    }
+
+    juce::String getTooltip() override { return findTooltip (covered); }
+
+private:
+    ParameterMenuClicks menuClicks;
+    juce::Component& covered;
+
+    // A control's tooltip, or its first part's that has one (a choice's buttons').
+    static juce::String findTooltip (juce::Component& component)
+    {
+        if (auto* client = dynamic_cast<juce::TooltipClient*> (&component))
+            if (const auto tip = client->getTooltip(); tip.isNotEmpty())
+                return tip;
+
+        for (auto* child : component.getChildren())
+            if (const auto tip = findTooltip (*child); tip.isNotEmpty())
+                return tip;
+
+        return {};
+    }
+};
+
 struct ParameterControls::Control
 {
+    enum class Kind
+    {
+        knob,
+        buttons,
+        list,
+        toggle
+    };
+
     int parameter = -1; // its place among the device's
+    Kind kind = Kind::knob;
+    ParameterHandle handle; // for the menu over it while it is still
+    std::unique_ptr<juce::Label> name, value;
     std::unique_ptr<Knob> knob;
     std::unique_ptr<juce::ComboBox> box;
-    std::unique_ptr<juce::ToggleButton> toggle; // for a parameter that is on or off
+    std::unique_ptr<ChoiceButtons> buttons;
+    std::unique_ptr<ParameterSwitch> toggle;
     std::unique_ptr<ParameterAttachment> knobAttachment;
     std::unique_ptr<ChoiceAttachment> boxAttachment;
-    std::unique_ptr<ToggleAttachment> toggleAttachment;
-    std::unique_ptr<juce::Label> name, value;
+    int ownWidth = 0; // its cell's least
+
+    ParameterEntry::Test doesSomething;
+    bool still = false;
+    std::unique_ptr<Still> stillCover;
+    std::vector<std::pair<juce::Component::SafePointer<juce::Component>, bool>> keptFocus;
+
+    std::unique_ptr<Control> other; // the parameter that shares its cell
+    ParameterEntry::Test showsOther;
+    bool otherShown = false;
+
+    juce::Component* getComponent() const
+    {
+        return knob != nullptr      ? static_cast<juce::Component*> (knob.get())
+               : box != nullptr     ? static_cast<juce::Component*> (box.get())
+               : buttons != nullptr ? static_cast<juce::Component*> (buttons.get())
+                                    : static_cast<juce::Component*> (toggle.get());
+    }
+
+    // Whether the mouse holds it now: pressed on it, its name, its value or its cover.
+    bool isHeld() const
+    {
+        for (auto* each : { static_cast<juce::Component*> (name.get()), static_cast<juce::Component*> (value.get()), getComponent(),
+                            static_cast<juce::Component*> (stillCover.get()) })
+            if (each != nullptr && each->isMouseButtonDown (true))
+                return true;
+
+        return false;
+    }
+
+    void setVisible (bool shown)
+    {
+        for (auto* each : { static_cast<juce::Component*> (name.get()), static_cast<juce::Component*> (value.get()), getComponent() })
+            if (each != nullptr)
+                each->setVisible (shown);
+
+        if (stillCover != nullptr)
+            stillCover->setVisible (shown && still);
+    }
 };
 
 int ParameterControls::getCellWidth (Size size)
 {
-    return (size == Size::large ? knobSize : compactKnobSize) + Space::l;
+    return (size == Size::large ? knobSize : compactKnobSize) + Space::m;
 }
 
 int ParameterControls::getCellHeight (Size size)
 {
-    return (size == Size::large ? knobSize : compactKnobSize) + 2 * labelHeight;
+    return (size == Size::large ? knobSize : compactKnobSize) + 2 * labelLineHeight;
 }
 
-ParameterControls::ParameterControls (const DeviceHandle& device, const std::vector<ParameterEntry>& entries, int numColumns, Size s,
-                                      const juce::String& dropFromNames)
-    : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
-      columns (numColumns > 0 ? numColumns : std::max (1, (int) entries.size())),
-      size (s)
+int ParameterControls::getShortRowHeight()
 {
-    for (const auto& entry : entries)
+    return controlHeight + labelLineHeight;
+}
+
+std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (const DeviceHandle& device, const ParameterEntry& entry,
+                                                                            const juce::String& dropFromNames)
+{
+    const auto* found = findParameterInfo (device, entry.parameter);
+
+    if (found == nullptr)
     {
-        const auto* found = findParameterInfo (device, entry.parameter);
+        jassertfalse; // the device has no such parameter
+        return nullptr;
+    }
 
-        if (found == nullptr)
+    const auto& parameter = *found;
+    const auto fullName = toString (parameter.name);
+    auto handle = device.getParameter (parameter.id);
+    const auto help = describeParameter (parameter, handle, entry.help);
+    auto control = std::make_unique<Control>();
+    control->parameter = entry.parameter.getIndex();
+    control->handle = device.getParameter (parameter.id);
+    control->doesSomething = entry.doesSomething;
+    const auto shownName = entry.shownName.isNotEmpty() ? entry.shownName : getShownName (fullName, dropFromNames);
+    const auto knob = size == Size::large ? knobSize : compactKnobSize;
+
+    // A choice by its count: two to six options whose buttons fit in three cells as buttons, more numbers as a stepped knob,
+    // the rest as a list.
+    auto kind = parameter.unit == devices::Unit::toggle ? Control::Kind::toggle : Control::Kind::knob;
+    const auto texts = parameter.unit == devices::Unit::choice
+                           ? (entry.buttonTexts.empty() ? getOptionTexts (parameter) : entry.buttonTexts)
+                           : std::vector<juce::String>();
+
+    if (parameter.unit == devices::Unit::choice)
+    {
+        switch (entry.shown)
         {
-            jassertfalse; // the device has no such parameter
-            continue;
-        }
+            case ParameterEntry::Shown::buttons:
+                kind = Control::Kind::buttons;
+                break;
+            case ParameterEntry::Shown::list:
+                kind = Control::Kind::list;
+                break;
+            case ParameterEntry::Shown::steppedKnob:
+                kind = Control::Kind::knob;
+                break;
+            case ParameterEntry::Shown::byCount:
+            {
+                const auto count = (int) texts.size();
+                auto widest = 0;
 
-        const auto& parameter = *found;
-        const auto fullName = toString (parameter.name);
-        auto handle = device.getParameter (parameter.id);
-        const auto help = describeParameter (parameter, handle, entry.help);
-        auto control = std::make_unique<Control>();
-        control->parameter = entry.parameter.getIndex();
-        control->name = makeLabel (entry.shownName.isNotEmpty() ? entry.shownName : getShownName (fullName, dropFromNames));
+                for (const auto& text : texts)
+                    widest = std::max (widest, getTextWidth (juce::Font (juce::FontOptions (TextSize::body)), text));
+
+                kind = count >= 2 && count <= 6 && count * (widest + 2 * Space::s) <= 3 * getCellWidth (size) ? Control::Kind::buttons
+                       : count > 6 && areAllNumbers (texts)                                                   ? Control::Kind::knob
+                                                                                                              : Control::Kind::list;
+                break;
+            }
+        }
+    }
+
+    control->kind = kind;
+
+    // Its name over nothing for a switch, whose button carries it; else in the line under the control.
+    if (kind != Control::Kind::toggle)
+    {
+        control->name = makeLabel (shownName);
         addAndMakeVisible (*control->name);
+    }
 
-        if (parameter.unit == devices::Unit::choice)
-        {
-            control->box = std::make_unique<juce::ComboBox>();
-            control->box->setTitle (fullName);
-            control->boxAttachment = std::make_unique<ChoiceAttachment> (*control->box);
-            control->boxAttachment->setParameter (std::move (handle));
-            control->box->setTooltip (help);
-            addAndMakeVisible (*control->box);
-        }
-        else if (parameter.unit == devices::Unit::toggle)
-        {
-            control->toggle = std::make_unique<juce::ToggleButton>();
-            setButtonIntent (*control->toggle, ButtonIntent::toggle);
-            control->toggle->setTitle (fullName);
-            control->toggleAttachment = std::make_unique<ToggleAttachment> (*control->toggle);
-            control->toggleAttachment->setParameter (std::move (handle));
-            control->toggle->setTooltip (help);
-            addAndMakeVisible (*control->toggle);
-        }
-        else
+    switch (kind)
+    {
+        case Control::Kind::knob:
         {
             control->knob = std::make_unique<Knob> (fullName, parameter.defaultValue);
             showAsParameter (*control->knob, parameter);
@@ -231,10 +430,97 @@ ParameterControls::ParameterControls (const DeviceHandle& device, const std::vec
             setThemeColour (*control->value, juce::Label::textColourId, &Palette::textMuted);
             addAndMakeVisible (*control->knob);
             addAndMakeVisible (*control->value);
+            hasKnobs = true;
+            control->ownWidth = std::max (
+                { knob + Space::m, getTextWidth (getNameFont(), shownName) + Space::xs, getWidestValue (*control->knob) + Space::xs });
+            break;
         }
+        case Control::Kind::buttons:
+        {
+            control->buttons = std::make_unique<ChoiceButtons> (device, entry.parameter, ChoiceButtons::Direction::across,
+                                                                std::vector<juce::String>(), texts);
+            setTooltips (*control->buttons, help);
+            addAndMakeVisible (*control->buttons);
+            control->ownWidth =
+                std::max (control->buttons->getCompactWidth() + Space::s, getTextWidth (getNameFont(), shownName) + Space::xs);
+            break;
+        }
+        case Control::Kind::list:
+        {
+            control->box = std::make_unique<juce::ComboBox>();
+            control->box->setTitle (fullName);
+            control->boxAttachment = std::make_unique<ChoiceAttachment> (*control->box);
+            control->boxAttachment->setParameter (std::move (handle));
+            control->box->setTooltip (help);
+            addAndMakeVisible (*control->box);
+            auto longest = 0;
 
-        controls.push_back (std::move (control));
+            for (const auto& choice : parameter.choices)
+                longest = std::max (longest, getTextWidth (juce::Font (juce::FontOptions (TextSize::body)), toString (choice)));
+
+            // The longest option where the list's label puts it (LookAndFeel::positionComboBoxText(): all but the chevron's
+            // width, inside JUCE's label's own border), a pixel for rounding, and the gap between cells.
+            control->ownWidth = std::max (longest + Space::xl + juce::Label().getBorderSize().getLeftAndRight() + 1 + Space::s,
+                                          getTextWidth (getNameFont(), shownName) + Space::xs);
+            break;
+        }
+        case Control::Kind::toggle:
+        {
+            control->toggle = std::make_unique<ParameterSwitch> (device, entry.parameter, shownName, help);
+            addAndMakeVisible (*control->toggle);
+            control->ownWidth = getSwitchWidth (shownName) + Space::s;
+            break;
+        }
     }
+
+    if (control->doesSomething != nullptr)
+    {
+        control->stillCover = std::make_unique<Still> (control->handle, *control->getComponent());
+        addChildComponent (*control->stillCover);
+    }
+
+    // The parameter that shares its cell, hidden until its test shows it.
+    if (entry.other != nullptr)
+    {
+        control->other = makeControl (device, *entry.other, dropFromNames);
+        control->showsOther = entry.showsOther;
+
+        if (control->other != nullptr)
+        {
+            control->other->setVisible (false);
+            control->ownWidth = std::max (control->ownWidth, control->other->ownWidth);
+            control->other->ownWidth = control->ownWidth;
+        }
+    }
+
+    return control;
+}
+
+ParameterControls::ParameterControls (const DeviceHandle& device, const std::vector<ParameterEntry>& entries, int numColumns, Size s,
+                                      const juce::String& dropFromNames)
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
+      columns (numColumns > 0 ? numColumns : std::max (1, (int) entries.size())),
+      size (s)
+{
+    auto tested = false;
+
+    for (const auto& entry : entries)
+    {
+        if (auto control = makeControl (device, entry, dropFromNames))
+        {
+            tested = tested || control->doesSomething != nullptr || control->showsOther != nullptr
+                     || (control->other != nullptr && control->other->doesSomething != nullptr);
+            controls.push_back (std::move (control));
+        }
+    }
+
+    // The device's values, for the tests, where there are any.
+    if (tested)
+        if (const auto* info = device.getInfo())
+        {
+            allParameters = getAllParameters (device, *info);
+            values = getDefaultValues (*info);
+        }
 
     // Each column as wide as its widest control.
     std::vector<int> widths ((size_t) columns, 0);
@@ -246,61 +532,103 @@ ParameterControls::ParameterControls (const DeviceHandle& device, const std::vec
         preferredWidth += width;
 
     const auto rows = ((int) controls.size() + columns - 1) / columns;
-    preferredHeight = rows * getCellHeight (size);
+    preferredHeight = rows * getRowHeight();
     setSize (preferredWidth, preferredHeight);
     refresh();
 }
 
 ParameterControls::~ParameterControls() = default;
 
-int ParameterControls::getWidthOf (const Control& control) const
+int ParameterControls::getRowHeight() const
 {
-    // A list wide enough for its choices' names.
-    return control.box != nullptr ? getCellWidth (Size::compact) * 3 / 2 + Space::s : getCellWidth (size);
+    return hasKnobs ? getCellHeight (size) : getShortRowHeight();
 }
 
-void ParameterControls::showParameters (const DeviceHandle& device, const std::vector<devices::DeviceParameter>& parameters)
+int ParameterControls::getWidthOf (const Control& control) const
 {
-    for (size_t n = 0; n < controls.size() && n < parameters.size(); ++n)
+    return control.ownWidth;
+}
+
+int ParameterControls::getDrawnWidth (const Control& control, int columnWidth) const
+{
+    const auto knob = size == Size::large ? knobSize : compactKnobSize;
+
+    switch (control.kind)
     {
-        const auto* found = findParameterInfo (device, parameters[n]);
+        case Control::Kind::knob:
+            return knob;
+        case Control::Kind::buttons:
+            return std::min (columnWidth - Space::s, control.buttons->getCompactWidth());
+        case Control::Kind::list:
+            return columnWidth - Space::s;
+        case Control::Kind::toggle:
+            return std::min (columnWidth - Space::s, getSwitchWidth (control.toggle->getButtonText()));
+    }
+
+    return knob;
+}
+
+void ParameterControls::showParameters (const DeviceHandle& device, const std::vector<devices::DeviceParameter>& parameters,
+                                        const std::vector<juce::String>& names,
+                                        const std::vector<std::optional<devices::DeviceParameter>>& others)
+{
+    const auto show = [&device] (Control& control, devices::DeviceParameter shown, const juce::String& name)
+    {
+        const auto* found = findParameterInfo (device, shown);
 
         if (found == nullptr)
         {
             jassertfalse; // the device has no such parameter
-            continue;
+            return;
         }
 
         const auto& parameter = *found;
-        auto& control = *controls[n];
         const auto fullName = toString (parameter.name);
         auto handle = device.getParameter (parameter.id);
         const auto help = describeParameter (parameter, handle);
-        control.parameter = parameters[n].getIndex();
+        control.parameter = shown.getIndex();
+        control.handle = device.getParameter (parameter.id);
+        const auto named = name.isNotEmpty();
 
-        if (control.box != nullptr)
+        if (named && control.name != nullptr)
+            control.name->setText (name, juce::dontSendNotification);
+
+        switch (control.kind)
         {
-            jassert (parameter.unit == devices::Unit::choice);
-            control.box->setTitle (fullName);
-            control.box->setTooltip (help);
-            control.boxAttachment->setParameter (std::move (handle));
+            case Control::Kind::list:
+                jassert (parameter.unit == devices::Unit::choice);
+                control.box->setTitle (fullName);
+                control.box->setTooltip (help);
+                control.boxAttachment->setParameter (std::move (handle));
+                break;
+            case Control::Kind::buttons:
+                jassert (parameter.unit == devices::Unit::choice);
+                control.buttons->showParameter (device, shown);
+                setTooltips (*control.buttons, help);
+                break;
+            case Control::Kind::toggle:
+                jassert (parameter.unit == devices::Unit::toggle);
+                control.toggle->showParameter (device, shown, named ? name : control.toggle->getButtonText());
+                control.toggle->setTooltip (help);
+                break;
+            case Control::Kind::knob:
+                control.knob->setTitle (fullName);
+                control.knob->setTooltip (help);
+                control.value->setTooltip (help);
+                control.knob->setDoubleClickReturnValue (true, parameter.defaultValue);
+                showAsParameter (*control.knob, parameter);
+                control.knobAttachment->setParameter (std::move (handle));
+                break;
         }
-        else if (control.toggle != nullptr)
-        {
-            jassert (parameter.unit == devices::Unit::toggle);
-            control.toggle->setTitle (fullName);
-            control.toggle->setTooltip (help);
-            control.toggleAttachment->setParameter (std::move (handle));
-        }
-        else
-        {
-            control.knob->setTitle (fullName);
-            control.knob->setTooltip (help);
-            control.value->setTooltip (help);
-            control.knob->setDoubleClickReturnValue (true, parameter.defaultValue);
-            showAsParameter (*control.knob, parameter);
-            control.knobAttachment->setParameter (std::move (handle));
-        }
+    };
+
+    for (size_t n = 0; n < controls.size() && n < parameters.size(); ++n)
+    {
+        auto& control = *controls[n];
+        show (control, parameters[n], n < names.size() ? names[n] : juce::String());
+
+        if (control.other != nullptr && n < others.size() && others[n].has_value())
+            show (*control.other, *others[n], {});
     }
 
     refresh();
@@ -311,35 +639,121 @@ juce::Component* ParameterControls::findControl (devices::DeviceParameter parame
     for (const auto& control : controls)
     {
         if (control->parameter == parameter.getIndex())
-        {
-            if (control->knob != nullptr)
-                return control->knob.get();
+            return control->getComponent();
 
-            if (control->toggle != nullptr)
-                return control->toggle.get();
-
-            return control->box.get();
-        }
+        if (control->other != nullptr && control->other->parameter == parameter.getIndex())
+            return control->other->getComponent();
     }
 
     return nullptr;
 }
 
-void ParameterControls::refresh()
+bool ParameterControls::isStill (devices::DeviceParameter parameter) const
 {
     for (const auto& control : controls)
     {
-        if (control->knobAttachment != nullptr)
+        if (control->parameter == parameter.getIndex())
+            return control->still;
+
+        if (control->other != nullptr && control->other->parameter == parameter.getIndex())
+            return control->other->still;
+    }
+
+    return false;
+}
+
+void ParameterControls::showStill (Control& control, bool still)
+{
+    if (std::exchange (control.still, still) == still)
+        return; // changed only as the answer does
+
+    // Faint, its name and value too; its presses and keys taken.
+    for (auto* each : { static_cast<juce::Component*> (control.name.get()), static_cast<juce::Component*> (control.value.get()),
+                        control.getComponent() })
+        if (each != nullptr)
+            each->setAlpha (still ? SwitchTint::partOff : 1.0f);
+
+    auto* component = control.getComponent();
+
+    if (still)
+    {
+        control.keptFocus.clear();
+        collectFocus (*component, control.keptFocus);
+
+        for (auto& [each, wanted] : control.keptFocus)
+            if (each != nullptr)
+                each->setWantsKeyboardFocus (false);
+
+        if (component->hasKeyboardFocus (true))
+            component->giveAwayKeyboardFocus();
+    }
+    else
+    {
+        for (auto& [each, wanted] : control.keptFocus)
+            if (each != nullptr)
+                each->setWantsKeyboardFocus (wanted);
+
+        control.keptFocus.clear();
+    }
+
+    if (control.stillCover != nullptr)
+    {
+        control.stillCover->setVisible (still && component->isVisible());
+        control.stillCover->toFront (false);
+    }
+}
+
+void ParameterControls::refresh()
+{
+    if (! allParameters.empty())
+        readValues (allParameters, values);
+
+    showValues (values);
+}
+
+void ParameterControls::refresh (const std::vector<float>& deviceValues)
+{
+    refreshedByOwner = true;
+    showValues (deviceValues);
+}
+
+void ParameterControls::showValues (const std::vector<float>& deviceValues)
+{
+    // A control the mouse holds keeps how it shows (still or not, or which of its cell's two) until it is let go, so that what
+    // a drag turns stays in view; the next refresh after shows the change.
+    const auto update = [this, &deviceValues] (Control& control)
+    {
+        if (control.knobAttachment != nullptr)
         {
-            control->knobAttachment->update();
-            control->value->setText (control->knob->getTextFromValue (control->knob->getValue()), juce::dontSendNotification);
+            control.knobAttachment->update();
+            control.value->setText (control.knob->getTextFromValue (control.knob->getValue()), juce::dontSendNotification);
         }
 
-        if (control->boxAttachment != nullptr)
-            control->boxAttachment->update();
+        if (control.boxAttachment != nullptr)
+            control.boxAttachment->update();
 
-        if (control->toggleAttachment != nullptr)
-            control->toggleAttachment->update();
+        if (control.doesSomething != nullptr && ! control.isHeld())
+            showStill (control, ! control.doesSomething (deviceValues));
+    };
+
+    for (const auto& control : controls)
+    {
+        // Which of a shared cell's two shows: changed only as the answer does.
+        if (control->other != nullptr && control->showsOther != nullptr && ! control->isHeld() && ! control->other->isHeld())
+        {
+            const auto otherNow = control->showsOther (deviceValues);
+
+            if (std::exchange (control->otherShown, otherNow) != otherNow)
+            {
+                control->setVisible (! otherNow);
+                control->other->setVisible (otherNow);
+            }
+        }
+
+        update (*control);
+
+        if (control->other != nullptr)
+            update (*control->other);
     }
 }
 
@@ -376,82 +790,57 @@ std::vector<int> ParameterControls::getWidthsAt (int width, int numColumns) cons
         return widths;
     }
 
-    // Narrowed alike, if narrower, each column that holds a control at least a knob wide.
+    // Narrowed, if narrower: the widest columns first, down to the next widest, until the grid fits or each column that
+    // holds a control is a knob wide, so that a column that needs less keeps what it needs as long as it can. A list, buttons
+    // or a switch is drawn as narrow as its column, its words squeezed: the last resort.
     const auto held = std::min (numColumns, (int) controls.size());
 
-    for (int c = 0; c < numColumns; ++c)
-        widths[(size_t) c] = c < held ? std::max (knob, widths[(size_t) c] * width / std::max (1, wanted)) : 0;
+    for (int c = held; c < numColumns; ++c)
+        widths[(size_t) c] = 0;
 
-    // How far past the width a control is drawn, as resized() places it: a knob or a switch in the middle of its column, a
-    // list as wide as its column but Space::s.
-    const auto drawnPast = [this, &widths, held, numColumns, knob, width]
+    for (auto total = std::accumulate (widths.begin(), widths.end(), 0); total > width;)
     {
-        auto x = 0, past = std::numeric_limits<int>::min();
+        const auto widest = std::max_element (widths.begin(), widths.end());
 
-        for (int c = 0; c < held; ++c)
-        {
-            const auto columnWidth = widths[(size_t) c];
-            auto inside = columnWidth; // the least space a control of the column leaves at its right
-
-            for (auto i = (size_t) c; i < controls.size(); i += (size_t) numColumns)
-            {
-                const auto& control = *controls[i];
-                const auto drawn = control.box != nullptr ? columnWidth - Space::s : control.toggle != nullptr ? controlHeight : knob;
-                inside = std::min (inside, (columnWidth - drawn) - (columnWidth - drawn) / 2);
-            }
-
-            x += columnWidth;
-            past = std::max (past, x - inside - width);
-        }
-
-        return past;
-    };
-
-    // Where one is, columns give way further, a pixel at a time from the widest: first those of switches alone, down to a
-    // switch and a gap, then those wider than a knob (the lists'), down to a knob's width. A layout whose controls are all
-    // drawn inside stays as it is.
-    std::vector<bool> switchesAlone ((size_t) held, true);
-
-    for (size_t i = 0; i < controls.size(); ++i)
-        if (controls[i]->toggle == nullptr)
-            switchesAlone[i % (size_t) numColumns] = false;
-
-    const auto findWidest = [&widths, &switchesAlone, held, knob] (bool switches)
-    {
-        auto widest = -1;
-
-        for (int c = 0; c < held; ++c)
-        {
-            const auto least = switchesAlone[(size_t) c] ? controlHeight + Space::s : knob;
-
-            if ((! switches || switchesAlone[(size_t) c]) && widths[(size_t) c] > least
-                && (widest < 0 || widths[(size_t) c] > widths[(size_t) widest]))
-                widest = c;
-        }
-
-        return widest;
-    };
-
-    while (drawnPast() > 0)
-    {
-        auto widest = findWidest (true);
-
-        if (widest < 0)
-            widest = findWidest (false);
-
-        if (widest < 0)
+        if (*widest <= knob)
             break;
 
-        --widths[(size_t) widest];
+        --*widest;
+        --total;
     }
 
     return widths;
 }
 
+int ParameterControls::getWholeColumnsAt (int width, bool wrapping) const
+{
+    const auto shown = std::max (1, std::min (columns, (int) controls.size()));
+
+    if (! wrapping)
+        return columns;
+
+    for (auto n = shown; n > 1; --n)
+    {
+        std::vector<int> widths ((size_t) n, 0);
+
+        for (size_t i = 0; i < controls.size(); ++i)
+            widths[i % (size_t) n] = std::max (widths[i % (size_t) n], getWidthOf (*controls[i]));
+
+        if (std::accumulate (widths.begin(), widths.end(), 0) <= width)
+            return n == shown ? columns : n;
+    }
+
+    return 1;
+}
+
+int ParameterControls::getRowsHeight (int numColumns) const
+{
+    return ((int) controls.size() + numColumns - 1) / numColumns * getRowHeight();
+}
+
 int ParameterControls::getHeightForWidth (int width, bool wrapping) const
 {
-    const auto numColumns = getColumnsAt (width, wrapping);
-    return ((int) controls.size() + numColumns - 1) / numColumns * getCellHeight (size);
+    return getRowsHeight (getColumnsAt (width, wrapping));
 }
 
 int ParameterControls::getHeightForWidth (int width) const
@@ -459,16 +848,57 @@ int ParameterControls::getHeightForWidth (int width) const
     return getHeightForWidth (width, wraps);
 }
 
+int ParameterControls::getPreferredHeightForWidth (int width) const
+{
+    return std::max (getHeightForWidth (width), getRowsHeight (getWholeColumnsAt (width, wraps)));
+}
+
 int ParameterControls::getHeightWhereWrapped (int width) const
 {
     return getHeightForWidth (width, true);
 }
 
+void ParameterControls::placeControl (Control& control, juce::Rectangle<int> cell)
+{
+    // The control at the top of its cell (where a knob is in a grid of knobs), its name's line under it, and a knob's value
+    // under that; a switch alone, its name on it.
+    const auto knob = size == Size::large ? knobSize : compactKnobSize;
+    auto top = cell.removeFromTop (hasKnobs ? knob : controlHeight);
+    const auto drawn = getDrawnWidth (control, cell.getWidth());
+
+    if (control.kind == Control::Kind::knob)
+        control.knob->setBounds (top.withSizeKeepingCentre (knob, knob));
+    else
+        control.getComponent()->setBounds (top.withSizeKeepingCentre (drawn, controlHeight));
+
+    // A name or a value as wide as its column, but no further than the grid's edge where its column reaches past it: its
+    // words centred, and squeezed where they must be, in what is left.
+    const auto label = [this] (juce::Rectangle<int> area) { return area.withRight (std::min (area.getRight(), getWidth())); };
+
+    if (control.name != nullptr)
+        control.name->setBounds (label (cell.removeFromTop (labelLineHeight)));
+
+    if (control.value != nullptr)
+        control.value->setBounds (label (cell.removeFromTop (labelLineHeight)));
+
+    if (control.stillCover != nullptr)
+    {
+        auto covered = control.getComponent()->getBounds();
+
+        for (const auto* line : { control.name.get(), control.value.get() })
+            if (line != nullptr)
+                covered = covered.getUnion (line->getBounds());
+
+        control.stillCover->setBounds (covered);
+    }
+}
+
 void ParameterControls::resized()
 {
-    const auto knob = size == Size::large ? knobSize : compactKnobSize;
-    const auto cellHeight = getCellHeight (size);
-    const auto numColumns = getColumnsAt (getWidth(), wraps);
+    const auto rowHeight = getRowHeight();
+    // As many columns as fit whole where it has the height for them, else as many as their knobs fit.
+    const auto whole = getWholeColumnsAt (getWidth(), wraps);
+    const auto numColumns = getHeight() >= getRowsHeight (whole) ? whole : getColumnsAt (getWidth(), wraps);
     const auto widths = getWidthsAt (getWidth(), numColumns);
 
     for (size_t i = 0; i < controls.size(); ++i)
@@ -480,23 +910,11 @@ void ParameterControls::resized()
         for (int c = 0; c < column; ++c)
             x += widths[(size_t) c];
 
-        auto cell = juce::Rectangle<int> (x, row * cellHeight, widths[(size_t) column], cellHeight);
-        auto top = cell.removeFromTop (knob);
+        const auto cell = juce::Rectangle<int> (x, row * rowHeight, widths[(size_t) column], rowHeight);
+        placeControl (control, cell);
 
-        if (control.knob != nullptr)
-            control.knob->setBounds (top.withSizeKeepingCentre (knob, knob));
-        else if (control.toggle != nullptr)
-            control.toggle->setBounds (top.withSizeKeepingCentre (controlHeight, controlHeight));
-        else
-            control.box->setBounds (top.withSizeKeepingCentre (cell.getWidth() - Space::s, controlHeight));
-
-        // A name or a value as wide as its column, but no further than the grid's edge where its column reaches past it: its
-        // words centred, and squeezed where they must be, in what is left.
-        const auto label = [this] (juce::Rectangle<int> area) { return area.withRight (std::min (area.getRight(), getWidth())); };
-        control.name->setBounds (label (cell.removeFromTop (labelHeight)));
-
-        if (control.value != nullptr)
-            control.value->setBounds (label (cell.removeFromTop (labelHeight)));
+        if (control.other != nullptr)
+            placeControl (*control.other, cell);
     }
 }
 
@@ -520,6 +938,15 @@ ParameterSwitch::~ParameterSwitch() = default;
 int ParameterSwitch::getPreferredWidth()
 {
     return getBestWidthForHeight (controlHeight);
+}
+
+void ParameterSwitch::showParameter (const DeviceHandle& device, devices::DeviceParameter parameter, const juce::String& buttonText)
+{
+    if (const auto* info = findParameterInfo (device, parameter))
+        setTitle (toString (info->name));
+
+    setButtonText (buttonText);
+    attachment.setParameter (getParameterOf (device, parameter));
 }
 
 //==============================================================================
@@ -571,6 +998,34 @@ int ChoiceButtons::getPreferredWidth() const
     return direction == Direction::across      ? widest * buttons.size()
            : direction == Direction::twoAcross ? widest * std::min (2, buttons.size())
                                                : widest;
+}
+
+int ChoiceButtons::getCompactWidth() const
+{
+    auto widest = 0;
+
+    for (auto* button : buttons)
+        widest = std::max (widest, juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (
+                                       juce::Font (juce::FontOptions (TextSize::body)), button->getButtonText()))));
+
+    // The margins a button's text keeps at each side (LookAndFeel::drawButtonText()), at most Space::s.
+    return (widest + 2 * Space::s) * buttons.size();
+}
+
+void ChoiceButtons::showParameter (const DeviceHandle& device, devices::DeviceParameter choiceParameter)
+{
+    parameter = getParameterOf (device, choiceParameter);
+    const auto info = parameter.getInfo();
+
+    if (! info.has_value())
+        return;
+
+    setTitle (toString (info->name));
+
+    for (int i = 0; i < buttons.size() && i < (int) info->choices.size(); ++i)
+        buttons[i]->setTitle (words::parameterControls::choiceTitle (toString (info->name), toString (info->choices[(size_t) i])));
+
+    refresh();
 }
 
 int ChoiceButtons::getPreferredHeight() const
@@ -723,6 +1178,16 @@ void ChoiceTabs::refresh()
 
     if (onChange)
         onChange (chosen);
+}
+
+int ChoiceTabs::getIdealWidth() const
+{
+    auto width = 0;
+
+    for (auto* tab : tabs)
+        width += static_cast<ModeOption*> (tab)->getIdealWidth();
+
+    return width;
 }
 
 void ChoiceTabs::paint (juce::Graphics& g)

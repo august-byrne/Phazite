@@ -22,7 +22,7 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 | Pad N Attack | 0 to 200 ms | 0 ms | A fade in from silence. |
 | Pad N Hold | 0 ms to 10 s | 10 s | How long it stays at full level after the attack. At its longest, 10 s, the whole sound plays. |
 | Pad N Decay | 1 ms to 5 s | 200 ms | The time it takes to fall to silence (-60 dB) after the hold, or, gated, after the note's end. |
-| Pad N Mode | One-Shot, Gate | One-Shot | One-Shot plays on however short the note; Gate starts the decay at the note's end. |
+| Pad N Mode | One-Shot, Gate | One-Shot | One-Shot plays on however short the note; Gate starts the decay at the note's end. The editor's label is Sample Mode. |
 
 ### Pad
 
@@ -30,7 +30,7 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 | --- | --- | --- | --- |
 | Pad N Level | -48 to +12 dB | 0 dB | The pad's level. |
 | Pad N Pan | Left to right | Center | The pad's place between left and right. |
-| Pad N Velocity | 0 to 100 % | 100 % | How much a softer hit turns the pad down: at 0 % not at all, at 100 % as the velocity says. |
+| Pad N Velocity | 0 to 100 % | 100 % | How much a softer hit turns the pad down: at 0 % not at all, at 100 % as the velocity says. The editor's label is Pad Velocity. |
 | Pad N Choke | Off, 1 to 8 | Off (1 for pads 42, 44 and 46) | Its choke group: a hit on a pad stops the other pads in its group. |
 | Pad N Cut Itself | Off, On | Off | A new hit stops what the pad still plays of its earlier hits, fading it over 10 ms, as an MPC pad set to Mono or FL Studio's Cut Itself does: for an 808's boom, whose hits shouldn't pile up. Off, they ring on under each other, as a ride or a crash should. |
 | Pad N Mute | Off, On | Off | A muted pad plays nothing, and fades out if it rings. |
@@ -49,7 +49,7 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Pad N Layer Mode | Stack, Velocity, Round Robin, Random | Stack | How the pad's sounds share its hits: all at once; one by how hard it is hit, the softest hits the first's, the range split evenly; each in turn; or one at random, never the same twice in a row. The editor's label is Mode. |
+| Pad N Layer Mode | Stack, Velocity, Round Robin, Random | Stack | How the pad's sounds share its hits: all at once; one by how hard it is hit, the softest hits the first's, the range split evenly; each in turn; or one at random, never the same twice in a row. |
 | Pad N Layer 1 to 4 Level | -48 to +12 dB | 0 dB | Each layer's level against the others'. |
 
 ### Filter
@@ -59,7 +59,7 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 | Pad N Filter | Off, Low Pass, High Pass, Band Pass | Off | The pad's filter. The editor's label is Type. |
 | Pad N Cutoff | 20 Hz to 20 kHz | 1 kHz | The filter's frequency. |
 | Pad N Resonance | 0 to 100 % | 0 % | How much the filter rings at its cutoff. |
-| Pad N Velocity to Cutoff | 0 to 48 semitones | 0 semitones | How far a hit at velocity 0 closes the filter; a harder hit closes it less. The editor's label is Velocity. |
+| Pad N Velocity to Cutoff | 0 to 48 semitones | 0 semitones | How far a hit at velocity 0 closes the filter; a harder hit closes it less. The editor's label is Filter Velocity. |
 
 ### Output
 
@@ -134,13 +134,13 @@ any other note its clips play (see [the piano roll](../piano-roll.md)).
 - Pressing a pad plays it at once, as a drum machine's pad sounds as it is hit: softly at its bottom edge (25 %), fully at
   its top; Enter on a pad that has the keys plays it at 80 %, and a right-click as the button goes up. Either selects it; the rest of the editor shows the selected pad's
   controls. A sound dropped on a pad from the browser or the system's file manager plays there.
-- **Sound:** the selected pad's name with Reverse, Swap and Reset; its sound drawn as it plays (reversed, from its
-  end) with its envelope over it and a line where it is as it plays. Its start, and the ends of its attack, hold and
-  decay, are handles dragged sideways, each drag one undo step. Under the drawing: Start, Attack, Hold, Decay and Mode.
-- **Pad** (Level, Pan, Velocity, Choke, Cut Itself, Mute, Solo) and **Pitch** (Tune, Fine, Sweep, Sweep Time).
-- **Layers:** the layer mode, and for each layer its number and what it plays, or "Drop a sound", with its level and a
+- **Sound:** the selected pad's name with Reverse, Swap and Reset; its sound drawn as it plays (reversed, from its end)
+  with its envelope over it and a line where it is as it plays. Its start, and the ends of its attack, hold and decay,
+  are handles dragged sideways, each drag one undo step. Under the drawing: Start, Attack, Hold, Decay and Sample Mode.
+- **Pad** (Level, Pan, Pad Velocity, Choke, Cut Itself, Mute, Solo) and **Pitch** (Tune, Fine, Sweep, Sweep Time).
+- **Layers:** Layer Mode, and for each layer its number and what it plays, or "Drop a sound", with its level and a
   Clear button. A sound dropped on a layer replaces what it plays.
-- **Filter** (Type, Cutoff, Resonance, Velocity).
+- **Filter** (Type, Cutoff, Resonance, Filter Velocity).
 - **Output**, with **Own Track** under it, lit while the selected pad plays on a track of its own.
 
 Swap tries sounds from the [browser](../browser.md) on the selected pad in place.

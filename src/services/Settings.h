@@ -169,9 +169,10 @@ public:
     static constexpr ListSetting lessonsDone { "phaziteLessonsDone", SaveTiming::now };       // the lessons finished, by id
     // The main window's place and size while it isn't maximized, in the desktop's coordinates ("x y width height", as
     // juce::Rectangle writes it), and whether it is maximized (app/MainWindow.h: placeWindow()): where it opens next time,
-    // if a screen there still exists.
+    // if a screen there still exists. The first time, maximized, so that the device editors have the room of the whole
+    // screen; un-maximized then, at its default size, centred on the main screen.
     static constexpr TextSetting windowPlace { "phaziteWindowPlace", "", SaveTiming::soon };
-    static constexpr BoolSetting windowMaximized { "phaziteWindowMaximized", false, SaveTiming::soon };
+    static constexpr BoolSetting windowMaximized { "phaziteWindowMaximized", true, SaveTiming::soon };
     static constexpr TextSetting panelLayout { "phazitePanelLayout", "", SaveTiming::soon }; // ui/shell/PanelLayout.h
     static constexpr TextSetting viewPlaces { "phaziteViewPlaces", "", SaveTiming::soon };   // ui/shell/Panels.h: ViewPlaces
     // The playlist's track headers' width, in pixels (ui/playlist/Playlist.h).

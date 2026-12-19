@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Phazite's multiband (src/devices/dynamics/Multiband.h), in Maximus's image: its description, its curves' axis and shapes,
-// what it does to quiet and loud sound, its band modes and solo, LMH Mix, the master band driven by the mid band, its
+// what it does to quiet and loud sound, its band modes and solo, Band Mix, the master band driven by the mid band, its
 // saturation, stereo separation and releases; and its sidechain: the bands whose Key is on ducking under the key, through
 // its cuts, and Listen.
 #include "TestHelpers.h"
@@ -157,7 +157,7 @@ TEST_CASE ("The multiband describes itself: global parameters, then each band's,
            == Multiband::getBandParameter (Multiband::master, Multiband::release2));
     CHECK (devices::findParameter (Multiband::info, "highPoint8Type")
            == Multiband::getPointParameter (Multiband::high, curves::maxPoints - 1, curves::pointType));
-    CHECK (devices::findParameter (Multiband::info, devices::mixParameterID) < 0); // LMH Mix, before the master band, is its mix
+    CHECK (devices::findParameter (Multiband::info, devices::mixParameterID) < 0); // Band Mix, before the master band, is its mix
 
     // A solo for the low, mid and high bands, and none for the master, which did nothing; a Key for each of the four, and the
     // key's cuts, for its sidechain.
@@ -253,9 +253,9 @@ TEST_CASE ("The multiband's bands: muted, off (the mid band taking its room) and
     CHECK (levelOut (values, 12000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
 }
 
-TEST_CASE ("The multiband's LMH Mix, its master band driven by the mid band, its saturation and stereo separation")
+TEST_CASE ("The multiband's Band Mix, its master band driven by the mid band, its saturation and stereo separation")
 {
-    // LMH Mix at 0: the bands' gains no longer reach what comes out; the master's still do.
+    // Band Mix at 0: the bands' gains no longer reach what comes out; the master's still do.
     auto values = getDefaults();
     set (values, "lowPre", 12.0f);
     set (values, "midPre", 12.0f);
@@ -402,7 +402,7 @@ TEST_CASE ("A multiband band's saturation fades in over a time, at any rate, and
     }
 }
 
-TEST_CASE ("The multiband's LMH Mix meets the bands in phase: half and half, a tone at either crossover keeps its level")
+TEST_CASE ("The multiband's Band Mix meets the bands in phase: half and half, a tone at either crossover keeps its level")
 {
     // The bands add up to the sound through an all-pass at each crossover, half a turn there at 24 dB: had the dry sound not
     // gone through the same, half of each would cancel out there.

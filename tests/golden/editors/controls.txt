@@ -1,8 +1,8 @@
 # What each editor of Phazite's own devices shows of its device's parameters (tests/GoldenEditorTests.cpp): its modes'
-# tabs, then each mode's columns, each part's title and switch, and each control in order: the name shown for it, its
-# parameter's ID, its kind, and what its tooltip says besides the parameter's range: help (the parameter's own), help
-# here (its editor's, in the parameter's place) or own tooltip (its editor's whole). A change here is a change to what an
-# editor shows: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.
+# tabs, then each mode's columns, each part's title ((untitled) for one without) and switch, and each control in order:
+# the name shown for it, its parameter's ID, its kind, and what its tooltip says besides the parameter's range: help
+# (the parameter's own), help here (its editor's, in the parameter's place) or own tooltip (its editor's whole). A change
+# here is a change to what an editor shows: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.
 == Synth (phaziteSynth)
 column 1
   part: Osc 1 [Osc 1 On | osc1On | part switch | own tooltip]
@@ -26,9 +26,9 @@ column 3
     Cutoff | cutoff | knob
     Resonance | resonance | knob
     Key | keyTracking | knob
-    Slope | filterSlope | list
+    Slope | filterSlope | buttons
     Drive | drive | knob
-    Filter Character | filterCharacter | buttons
+    Filter Character | filterCharacter | buttons | own tooltip
 column 4
   part: Amp
     Attack | env1Attack | knob
@@ -45,17 +45,17 @@ column 5
     Shape | subShape | list
     Noise | noiseLevel | knob
   part: Voice
-    Mode | voiceMode | list
+    Mode | voiceMode | buttons
     Glide | glide | knob
-    Glide Mode | glideMode | list
-    Phase | phase | list | help
+    Glide Mode | glideMode | buttons
+    Phase | phase | buttons | help
     Bend | bendRange | knob
     Velocity | velocity | knob
-    Quality | quality | list
+    Quality | quality | buttons
     Level | level | knob
 column 6
   part: Unison
-    Voices | unisonVoices | list
+    Voices | unisonVoices | knob
     Detune | unisonDetune | knob
     Spread | unisonSpread | knob
     Stack | unisonStack | list
@@ -81,16 +81,16 @@ column 7
   part: LFO 1
     Shape | lfo1Shape | list
     Rate | lfo1Rate | knob
-    Sync | lfo1Sync | switch
+    Sync | lfo1Sync | button
     Division | lfo1Division | list
-    Retrigger | lfo1Retrigger | switch
+    Retrigger | lfo1Retrigger | button
     Fade In | lfo1FadeIn | knob
   part: LFO 2
     Shape | lfo2Shape | list
     Rate | lfo2Rate | knob
-    Sync | lfo2Sync | switch
+    Sync | lfo2Sync | button
     Division | lfo2Division | list
-    Retrigger | lfo2Retrigger | switch
+    Retrigger | lfo2Retrigger | button
     Fade In | lfo2FadeIn | knob
   part: Matrix
     Mod 1 Source | mod1Source | list
@@ -136,7 +136,7 @@ column 1
     Op 1 Release Curve | op1ReleaseCurve | slider | own tooltip
     Op 1 Wave | op1Wave | picture
     Op 1 Feedback | op1Feedback | slider | own tooltip
-    Op 1 Phase | op1Phase | slider | own tooltip
+    Op 1 Start Phase | op1Phase | slider | own tooltip
     Fixed | op1Fixed | button | own tooltip
     Op 1 Detune | op1Detune | slider | own tooltip
     Op 1 Velocity | op1Velocity | slider | own tooltip
@@ -155,7 +155,7 @@ column 1
     Op 2 Release Curve | op2ReleaseCurve | slider | own tooltip
     Op 2 Wave | op2Wave | picture
     Op 2 Feedback | op2Feedback | slider | own tooltip
-    Op 2 Phase | op2Phase | slider | own tooltip
+    Op 2 Start Phase | op2Phase | slider | own tooltip
     Fixed | op2Fixed | button | own tooltip
     Op 2 Detune | op2Detune | slider | own tooltip
     Op 2 Velocity | op2Velocity | slider | own tooltip
@@ -174,7 +174,7 @@ column 1
     Op 3 Release Curve | op3ReleaseCurve | slider | own tooltip
     Op 3 Wave | op3Wave | picture
     Op 3 Feedback | op3Feedback | slider | own tooltip
-    Op 3 Phase | op3Phase | slider | own tooltip
+    Op 3 Start Phase | op3Phase | slider | own tooltip
     Fixed | op3Fixed | button | own tooltip
     Op 3 Detune | op3Detune | slider | own tooltip
     Op 3 Velocity | op3Velocity | slider | own tooltip
@@ -193,21 +193,21 @@ column 1
     Op 4 Release Curve | op4ReleaseCurve | slider | own tooltip
     Op 4 Wave | op4Wave | picture
     Op 4 Feedback | op4Feedback | slider | own tooltip
-    Op 4 Phase | op4Phase | slider | own tooltip
+    Op 4 Start Phase | op4Phase | slider | own tooltip
     Fixed | op4Fixed | button | own tooltip
     Op 4 Detune | op4Detune | slider | own tooltip
     Op 4 Velocity | op4Velocity | slider | own tooltip
     Op 4 Key Scale | op4KeyScale | slider | own tooltip
 column 2
-  part: Pitch
+  part: Pitch Envelope
     Amount | pitchAmount | knob
     Decay | pitchDecay | knob
     Key Time | keyTime | knob
   part: Voice
-    Mode | voiceMode | list
+    Mode | voiceMode | buttons
     Glide | glide | knob
     Bend | bendRange | knob
-    Phase | phase | list
+    Phase | phase | buttons
     Spread | spread | knob
     Level | level | knob
 column 3
@@ -216,7 +216,7 @@ column 3
     Cutoff | cutoff | knob
     Resonance | resonance | knob
     Key | keyTracking | knob
-    Slope | filterSlope | list
+    Slope | filterSlope | buttons
     Envelope | filterEnvelope | knob
     Velocity | filterVelocity | knob
 column 4
@@ -237,55 +237,55 @@ column 5
 == Sampler (phaziteSampler)
 column 1
   part: Sample
-    Mode | mode | buttons
+    Mode | mode | buttons | own tooltip
     Reverse | reverse | button | own tooltip
     Start | start | knob
     Random | startRandom | knob
     End | end | knob
-    Loop | loopOn | switch
+    Loop | loopOn | button
     Loop Start | loopStart | knob
     Loop End | loopEnd | knob
     Crossfade | loopCrossfade | knob
     Start | start | knob
     Random | startRandom | knob
     End | end | knob
-    Playback | playback | list
+    Playback | playback | buttons
     Fade In | fadeIn | knob
     Fade Out | fadeOut | knob
     Slice By | sliceBy | list
     Sensitivity | sensitivity | knob
-    Playback | playback | list
+    Playback | playback | buttons
     Fade In | fadeIn | knob
     Fade Out | fadeOut | knob
-    Choke | choke | switch
-    Through | playThrough | switch
+    Choke | choke | button
+    Through | playThrough | button
     Slice By | sliceBy | list
     Division | sliceDivision | list
-    Playback | playback | list
+    Playback | playback | buttons
     Fade In | fadeIn | knob
     Fade Out | fadeOut | knob
-    Choke | choke | switch
-    Through | playThrough | switch
+    Choke | choke | button
+    Through | playThrough | button
     Slice By | sliceBy | list
     Slices | sliceCount | knob
-    Playback | playback | list
+    Playback | playback | buttons
     Fade In | fadeIn | knob
     Fade Out | fadeOut | knob
-    Choke | choke | switch
-    Through | playThrough | switch
+    Choke | choke | button
+    Through | playThrough | button
     Slice By | sliceBy | list
-    Playback | playback | list
+    Playback | playback | buttons
     Fade In | fadeIn | knob
     Fade Out | fadeOut | knob
-    Choke | choke | switch
-    Through | playThrough | switch
+    Choke | choke | button
+    Through | playThrough | button
 column 2
   part: Pitch
     Root | root | knob
     Transpose | transpose | knob
     Fine | fine | knob
   part: Voice
-    Mode | voiceMode | list
+    Mode | voiceMode | buttons
     Glide | glide | knob
     Bend | bendRange | knob
     Velocity | velocity | knob
@@ -306,7 +306,7 @@ column 4
     Cutoff | cutoff | knob
     Resonance | resonance | knob
     Key | keyTracking | knob
-    Slope | filterSlope | list
+    Slope | filterSlope | buttons
     Envelope | filterEnvelope | knob
     Velocity | filterVelocity | knob
 column 5
@@ -333,16 +333,16 @@ column 2
     Attack | pad36Attack | knob
     Hold | pad36Hold | knob
     Decay | pad36Decay | knob
-    Mode | pad36Mode | list
+    Sample Mode | pad36Mode | buttons
 column 3
   part: Pad
     Level | pad36Level | knob
     Pan | pad36Pan | knob
-    Velocity | pad36Velocity | knob
+    Pad Velocity | pad36Velocity | knob
     Choke | pad36Choke | list
-    Cut Itself | pad36CutItself | switch
-    Mute | pad36Mute | switch
-    Solo | pad36Solo | switch
+    Cut Itself | pad36CutItself | button
+    Mute | pad36Mute | button
+    Solo | pad36Solo | button
   part: Pitch
     Tune | pad36Tune | knob
     Fine | pad36Fine | knob
@@ -350,7 +350,7 @@ column 3
     Sweep Time | pad36SweepTime | knob
 column 4
   part: Layers
-    Mode | pad36LayerMode | list
+    Layer Mode | pad36LayerMode | list
     Layer 1 | pad36Layer1Level | knob
     Layer 2 | pad36Layer2Level | knob
     Layer 3 | pad36Layer3Level | knob
@@ -359,22 +359,24 @@ column 4
     Type | pad36Filter | list
     Cutoff | pad36Cutoff | knob
     Resonance | pad36Resonance | knob
-    Velocity | pad36VelocityToCutoff | knob
+    Filter Velocity | pad36VelocityToCutoff | knob
 column 5
   part: Output
     Level | output | knob
 == EQ (phaziteEq)
-an editor of its own: its controls by their titles
-    Band Shape | list
-    Slope | list
-    Placement | list
-    Frequency | knob
-    Gain | knob
-    Q | knob
-    Dynamic | knob
-    Threshold | knob
-    Output | knob
-    Phase | buttons
+column 1
+  part: (untitled)
+    Band 3 | band3On | button
+    Type | band3Type | list
+    Placement | band3Placement | list
+    Frequency | band3Frequency | knob
+    Gain | band3Gain | knob
+    Slope | band3Slope | knob
+    Q | band3Q | knob
+    Amount | band3Dynamic | knob
+    Threshold | band3Threshold | knob
+    Output | output | knob
+    Phase | phase | buttons | own tooltip
 == Filter (phaziteFilter)
 column 1
   part: Response
@@ -383,18 +385,18 @@ column 2
     Cutoff | cutoff | knob
     Resonance | resonance | knob
   part: Character
-    Character | character | buttons
+    Character | character | buttons | own tooltip
     Type | filterType | list
-    Slope | filterSlope | list
+    Slope | filterSlope | buttons
     Drive | drive | knob
   part: Quality
-    Quality | quality | list
+    Quality | quality | buttons
 == Compressor (phaziteCompressor)
 modes: Mode | mode | tabs
 -- mode 1: Compress
 column 1
   part: Character
-    Character | character | buttons
+    Character | character | buttons | own tooltip
   part: Curve
     Auto | autoMakeup | button | own tooltip
 column 2
@@ -404,9 +406,9 @@ column 2
     Release | release | knob | help
     Hold | levelHold | knob
     Look-Ahead | lookahead | knob
-    In | inputGain | knob
+    Input | inputGain | knob
     Drive | drive | knob
-    Out | makeup | knob
+    Output | makeup | knob
   part: Sidechain
     Low Cut | keyLowCut | knob
     High Cut | keyHighCut | knob
@@ -423,7 +425,7 @@ column 2
     Attack | attack | knob
     Hold | hold | knob
     Release | release | knob | help here
-    Curve | releaseCurve | knob
+    Release Curve | releaseCurve | knob
 -- mode 3: Transient
 column 1
   part: History
@@ -431,84 +433,84 @@ column 2
   part: Transient
     Punch | punch | knob
     Sustain | sustain | knob
-  part: Ear and Out
+  part: Detector and Output
     Speed | speed | knob
     Low Cut | keyLowCut | knob
-    Out | makeup | knob
+    Output | makeup | knob
 == Multiband (phaziteMultiband)
 column 1
   part: Bands
-    Low Slope | lowSlope | buttons
-    High Slope | highSlope | buttons
+    Low Slope | lowSlope | buttons | own tooltip
+    High Slope | highSlope | buttons | own tooltip
     Low Cut | lowCut | knob
     Low Freq | lowFrequency | knob
     High Freq | highFrequency | knob
-    LMH Delay | lmhDelay | knob
+    Look-Ahead | lmhDelay | knob
     Low | lowPost | knob
     Mid | midPost | knob
     High | highPost | knob
-    LMH Mix | lmhMix | knob
+    Band Mix | lmhMix | knob
 column 2
   part: Band
     Low Cut | keyLowCut | knob
     High Cut | keyHighCut | knob
-    Low Mode | lowMode | buttons
+    Low Mode | lowMode | buttons | own tooltip
     Solo | lowSolo | button | own tooltip
     Sidechain | lowKey | button | own tooltip
-    Pre | lowPre | knob
-    Stereo | lowStereo | knob
-    Sat | lowSaturation | knob
+    Input | lowPre | knob
+    Width | lowStereo | knob
+    Drive | lowSaturation | knob
     Ceiling | lowCeiling | knob
     Attack | lowAttack | knob
     Release | lowRelease | knob
-    Sustain | lowSustain | knob
-    Release 2 | lowRelease2 | knob
-    Curve | lowCurve | list
-    Rel Curve | lowReleaseCurve | list
-    Low Detection | lowDetection | buttons
-    Mid Mode | midMode | buttons
+    Hold | lowSustain | knob
+    Slow Release | lowRelease2 | knob
+    Curve | lowCurve | knob
+    Release Curve | lowReleaseCurve | knob
+    Low Detection | lowDetection | buttons | own tooltip
+    Mid Mode | midMode | buttons | own tooltip
     Solo | midSolo | button | own tooltip
     Sidechain | midKey | button | own tooltip
-    Pre | midPre | knob
-    Stereo | midStereo | knob
-    Sat | midSaturation | knob
+    Input | midPre | knob
+    Width | midStereo | knob
+    Drive | midSaturation | knob
     Ceiling | midCeiling | knob
     Attack | midAttack | knob
     Release | midRelease | knob
-    Sustain | midSustain | knob
-    Release 2 | midRelease2 | knob
-    Curve | midCurve | list
-    Rel Curve | midReleaseCurve | list
-    Mid Detection | midDetection | buttons
-    High Mode | highMode | buttons
+    Hold | midSustain | knob
+    Slow Release | midRelease2 | knob
+    Curve | midCurve | knob
+    Release Curve | midReleaseCurve | knob
+    Mid Detection | midDetection | buttons | own tooltip
+    High Mode | highMode | buttons | own tooltip
     Solo | highSolo | button | own tooltip
     Sidechain | highKey | button | own tooltip
-    Pre | highPre | knob
-    Stereo | highStereo | knob
-    Sat | highSaturation | knob
+    Input | highPre | knob
+    Width | highStereo | knob
+    Drive | highSaturation | knob
     Ceiling | highCeiling | knob
     Attack | highAttack | knob
     Release | highRelease | knob
-    Sustain | highSustain | knob
-    Release 2 | highRelease2 | knob
-    Curve | highCurve | list
-    Rel Curve | highReleaseCurve | list
-    High Detection | highDetection | buttons
-    Master Mode | masterMode | buttons
+    Hold | highSustain | knob
+    Slow Release | highRelease2 | knob
+    Curve | highCurve | knob
+    Release Curve | highReleaseCurve | knob
+    High Detection | highDetection | buttons | own tooltip
+    Master Mode | masterMode | buttons | own tooltip
     Sidechain | masterKey | button | own tooltip
-    Mid Drives | midDrivesMaster | button | own tooltip
-    Pre | masterPre | knob
-    Stereo | masterStereo | knob
-    Sat | masterSaturation | knob
+    Hears Mid | midDrivesMaster | button | own tooltip
+    Input | masterPre | knob
+    Width | masterStereo | knob
+    Drive | masterSaturation | knob
     Ceiling | masterCeiling | knob
     Attack | masterAttack | knob
     Release | masterRelease | knob
-    Sustain | masterSustain | knob
-    Release 2 | masterRelease2 | knob
-    Curve | masterCurve | list
-    Rel Curve | masterReleaseCurve | list
-    Master Detection | masterDetection | buttons
-    Post | masterPost | knob
+    Hold | masterSustain | knob
+    Slow Release | masterRelease2 | knob
+    Curve | masterCurve | knob
+    Release Curve | masterReleaseCurve | knob
+    Master Detection | masterDetection | buttons | own tooltip
+    Output | masterPost | knob
 == Limiter (phaziteLimiter)
 column 1
   part: History
@@ -529,14 +531,14 @@ column 2
   part: Color
     Color | colour | knob
     Tone | tone | knob
-    Auto Gain | autoGain | switch
+    Auto Gain | autoGain | button
     Output | output | knob
 column 3
   part: Band [Band | band | part switch | own tooltip]
-    From | bandLow | knob
-    To | bandHigh | knob | help
+    Low Cut | bandLow | knob
+    High Cut | bandHigh | knob | help
   part: Quality
-    Quality | quality | list
+    Quality | quality | buttons
 == Age (phaziteAge)
 modes: Medium | medium | tabs
 -- mode 1: Record
@@ -556,7 +558,7 @@ column 2
     Density | density | knob
 column 3
   part: Drive [Drive | drive | part switch | own tooltip]
-    Distortion | distortion | knob
+    Drive | distortion | knob
   part: Stereo [Stereo | stereo | part switch | own tooltip]
     Width | width | knob
     Bass Mono | bassMono | knob
@@ -576,7 +578,7 @@ column 2
     Dropouts | dropouts | knob
 column 3
   part: Drive [Drive | drive | part switch | own tooltip]
-    Distortion | distortion | knob
+    Drive | distortion | knob
     Head Bump | headBump | knob
   part: Stereo [Stereo | stereo | part switch | own tooltip]
     Width | width | knob
@@ -588,20 +590,20 @@ column 1
     High Cut | highCut | knob
 column 2
   part: Time
-    Sync | sync | switch
+    Sync | sync | button
     Note | note | list
     Time | time | knob
-    Transition | transition | list
-    Link | link | switch
+    Transition | transition | buttons
+    Link | link | button
     Note Right | noteRight | list
     Time Right | timeRight | knob
   part: Feedback
     Feedback | feedback | knob
-    Ping-Pong | pingPong | switch
-    Freeze | freeze | switch
+    Ping-Pong | pingPong | button
+    Freeze | freeze | button
 column 3
   part: Character
-    Character | character | list
+    Character | character | buttons
     Mod Rate | modRate | knob
     Mod Depth | modDepth | knob
   part: Duck
@@ -624,7 +626,7 @@ column 3
     Damping | damping | knob
     Diffusion | diffusion | knob
     Width | width | knob
-    Slope | highCutSlope | list
+    Slope | highCutSlope | buttons
 == Motion (phaziteMotion)
 modes: Mode | mode | tabs
 -- mode 1: Chorus
@@ -635,13 +637,13 @@ column 2
     Delay | delay | knob
     Depth | depth | knob
   part: LFO
-    Sync | sync | switch
+    Sync | sync | button
     Note | division | list
     Rate | rate | knob
-    Shape | shape | list
+    Shape | shape | buttons
 column 3
   part: Voices
-    Voices | voices | list
+    Voices | voices | knob
     Phase | voicePhase | knob
     Spread | spread | knob
     Shimmer | shimmer | knob
@@ -649,7 +651,7 @@ column 3
     Feedback | feedback | knob
     High Cut | highCut | knob
   part: Stereo and Bass
-    Stereo | stereo | knob
+    Width | stereo | knob
     Safe Bass | safeBass | knob
 -- mode 2: Flanger
 column 1
@@ -659,15 +661,15 @@ column 2
     Delay | delay | knob
     Depth | depth | knob
   part: LFO
-    Sync | sync | switch
+    Sync | sync | button
     Note | division | list
     Rate | rate | knob
-    Shape | shape | list
+    Shape | shape | buttons
 column 3
   part: Tone
     Feedback | feedback | knob
   part: Stereo and Bass
-    Stereo | stereo | knob
+    Width | stereo | knob
     Safe Bass | safeBass | knob
 -- mode 3: Phaser
 column 1
@@ -677,17 +679,17 @@ column 2
     Frequency | frequency | knob
     Depth | depth | knob
   part: LFO
-    Sync | sync | switch
+    Sync | sync | button
     Note | division | list
     Rate | rate | knob
-    Shape | shape | list
+    Shape | shape | buttons
 column 3
   part: Tone
-    Notches | notches | list
+    Notches | notches | buttons
     Feedback | feedback | knob
     Spacing | spacing | knob
   part: Stereo and Bass
-    Stereo | stereo | knob
+    Width | stereo | knob
     Safe Bass | safeBass | knob
 == Time (phaziteTime)
 modes: Mode | mode | tabs
@@ -699,7 +701,7 @@ column 2
     Engage | engage | picture | own tooltip
   part: Loop
     Loop | loop | list | help
-    Speed | speed | list | help
+    Speed | speed | buttons | help
     Smooth | smooth | knob | help
 -- mode 2: Stutter
 column 1
@@ -720,7 +722,7 @@ column 2
   part: Engage
     Engage | engage | picture | own tooltip
   part: Tape
-    Sync | stopSync | switch | help
+    Sync | stopSync | button | help
     Note | stopNote | list | help
     Stop | stop | knob | help
     Start | start | knob | help
@@ -740,12 +742,12 @@ column 3
     Bands | bands | list
     Low | lowFrequency | knob
     High | highFrequency | knob
-    Width | bandWidth | knob
+    Band Width | bandWidth | knob
   part: Response
     Attack | attack | knob
     Release | release | knob
-    Bright | brightness | knob
-    Stereo | stereo | knob
+    Brightness | brightness | knob
+    Width | stereo | knob
     Output | output | knob
 == Stereo (phaziteStereo)
 column 1
@@ -759,12 +761,12 @@ column 2
 column 3
   part: Sides
     Balance | balance | knob
-    Mono | mono | switch
-    Swap | swap | switch
-    Flip Left | invertLeft | switch
-    Flip Right | invertRight | switch
+    Mono | mono | button
+    Swap | swap | button
+    Flip Left | invertLeft | button
+    Flip Right | invertRight | button
   part: Output
-    DC Filter | dcFilter | switch
+    DC Filter | dcFilter | button
     Output | gain | knob
 == Tuner (phaziteTuner)
 column 1
@@ -772,4 +774,4 @@ column 1
 column 2
   part: Tuning
     Reference | reference | knob | help
-    Mute | mute | switch | help
+    Mute | mute | button | help

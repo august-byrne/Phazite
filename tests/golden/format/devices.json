@@ -1309,7 +1309,7 @@
       },
       {
         "id": "op1Phase",
-        "name": "Op 1 Phase",
+        "name": "Op 1 Start Phase",
         "unit": "degrees",
         "minimum": 0.0,
         "maximum": 360.0,
@@ -1472,7 +1472,7 @@
       },
       {
         "id": "op2Phase",
-        "name": "Op 2 Phase",
+        "name": "Op 2 Start Phase",
         "unit": "degrees",
         "minimum": 0.0,
         "maximum": 360.0,
@@ -1635,7 +1635,7 @@
       },
       {
         "id": "op3Phase",
-        "name": "Op 3 Phase",
+        "name": "Op 3 Start Phase",
         "unit": "degrees",
         "minimum": 0.0,
         "maximum": 360.0,
@@ -1798,7 +1798,7 @@
       },
       {
         "id": "op4Phase",
-        "name": "Op 4 Phase",
+        "name": "Op 4 Start Phase",
         "unit": "degrees",
         "minimum": 0.0,
         "maximum": 360.0,
@@ -34394,7 +34394,7 @@
       },
       {
         "id": "inputGain",
-        "name": "Input Gain",
+        "name": "Input",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -34471,7 +34471,7 @@
       },
       {
         "id": "makeup",
-        "name": "Makeup",
+        "name": "Output",
         "unit": "decibels",
         "minimum": -12.0,
         "maximum": 24.0,
@@ -34924,7 +34924,7 @@
       },
       {
         "id": "lmhDelay",
-        "name": "LMH Delay",
+        "name": "Look-Ahead",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 5.0,
@@ -34932,7 +34932,7 @@
       },
       {
         "id": "lmhMix",
-        "name": "LMH Mix",
+        "name": "Band Mix",
         "unit": "percent",
         "minimum": 0.0,
         "maximum": 1.0,
@@ -34940,7 +34940,7 @@
       },
       {
         "id": "midDrivesMaster",
-        "name": "Mid Drives Master",
+        "name": "Master Hears Mid",
         "unit": "toggle",
         "minimum": 0.0,
         "maximum": 1.0,
@@ -35004,7 +35004,7 @@
       },
       {
         "id": "lowStereo",
-        "name": "Low Stereo",
+        "name": "Low Width",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -35012,7 +35012,7 @@
       },
       {
         "id": "lowPre",
-        "name": "Low Pre",
+        "name": "Low Input",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35020,7 +35020,7 @@
       },
       {
         "id": "lowPost",
-        "name": "Low Post",
+        "name": "Low Output",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35046,7 +35046,7 @@
       },
       {
         "id": "lowRelease2",
-        "name": "Low Release 2",
+        "name": "Low Slow Release",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 2000.0,
@@ -35055,7 +35055,7 @@
       },
       {
         "id": "lowSustain",
-        "name": "Low Sustain",
+        "name": "Low Hold",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 1000.0,
@@ -35112,7 +35112,7 @@
       },
       {
         "id": "lowSaturation",
-        "name": "Low Saturation",
+        "name": "Low Drive",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -35470,7 +35470,7 @@
       },
       {
         "id": "midStereo",
-        "name": "Mid Stereo",
+        "name": "Mid Width",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -35478,7 +35478,7 @@
       },
       {
         "id": "midPre",
-        "name": "Mid Pre",
+        "name": "Mid Input",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35486,7 +35486,7 @@
       },
       {
         "id": "midPost",
-        "name": "Mid Post",
+        "name": "Mid Output",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35512,7 +35512,7 @@
       },
       {
         "id": "midRelease2",
-        "name": "Mid Release 2",
+        "name": "Mid Slow Release",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 2000.0,
@@ -35521,7 +35521,7 @@
       },
       {
         "id": "midSustain",
-        "name": "Mid Sustain",
+        "name": "Mid Hold",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 1000.0,
@@ -35578,7 +35578,7 @@
       },
       {
         "id": "midSaturation",
-        "name": "Mid Saturation",
+        "name": "Mid Drive",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -35936,7 +35936,7 @@
       },
       {
         "id": "highStereo",
-        "name": "High Stereo",
+        "name": "High Width",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -35944,7 +35944,7 @@
       },
       {
         "id": "highPre",
-        "name": "High Pre",
+        "name": "High Input",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35952,7 +35952,7 @@
       },
       {
         "id": "highPost",
-        "name": "High Post",
+        "name": "High Output",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35978,7 +35978,7 @@
       },
       {
         "id": "highRelease2",
-        "name": "High Release 2",
+        "name": "High Slow Release",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 2000.0,
@@ -35987,7 +35987,7 @@
       },
       {
         "id": "highSustain",
-        "name": "High Sustain",
+        "name": "High Hold",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 1000.0,
@@ -36044,7 +36044,7 @@
       },
       {
         "id": "highSaturation",
-        "name": "High Saturation",
+        "name": "High Drive",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -36402,7 +36402,7 @@
       },
       {
         "id": "masterStereo",
-        "name": "Master Stereo",
+        "name": "Master Width",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -36410,7 +36410,7 @@
       },
       {
         "id": "masterPre",
-        "name": "Master Pre",
+        "name": "Master Input",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -36418,7 +36418,7 @@
       },
       {
         "id": "masterPost",
-        "name": "Master Post",
+        "name": "Master Output",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -36444,7 +36444,7 @@
       },
       {
         "id": "masterRelease2",
-        "name": "Master Release 2",
+        "name": "Master Slow Release",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 2000.0,
@@ -36453,7 +36453,7 @@
       },
       {
         "id": "masterSustain",
-        "name": "Master Sustain",
+        "name": "Master Hold",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 1000.0,
@@ -36510,7 +36510,7 @@
       },
       {
         "id": "masterSaturation",
-        "name": "Master Saturation",
+        "name": "Master Drive",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -36957,7 +36957,7 @@
       },
       {
         "id": "bandLow",
-        "name": "From",
+        "name": "Band Low Cut",
         "unit": "hertz",
         "minimum": 20.0,
         "maximum": 10000.0,
@@ -36966,7 +36966,7 @@
       },
       {
         "id": "bandHigh",
-        "name": "To",
+        "name": "Band High Cut",
         "unit": "hertz",
         "minimum": 200.0,
         "maximum": 20000.0,
@@ -37101,7 +37101,7 @@
       },
       {
         "id": "distortion",
-        "name": "Distortion",
+        "name": "Drive Amount",
         "unit": "percent",
         "minimum": 0.0,
         "maximum": 1.0,
@@ -37672,7 +37672,7 @@
       },
       {
         "id": "stereo",
-        "name": "Stereo",
+        "name": "Width",
         "unit": "percent",
         "minimum": 0.0,
         "maximum": 1.0,
@@ -38009,7 +38009,7 @@
       },
       {
         "id": "stereo",
-        "name": "Stereo",
+        "name": "Width",
         "unit": "percent",
         "minimum": 0.0,
         "maximum": 1.0,

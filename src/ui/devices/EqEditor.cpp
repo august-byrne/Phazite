@@ -42,21 +42,7 @@ namespace
     constexpr float shownGainStep = 0.01f;     // a dynamic band's gain as the curves show it: steps of this many decibels
     constexpr float dashes[] = { 4.0f, 3.0f }; // the side's and the right's curves, dashed
 
-    const auto labelHeight = juce::roundToInt (TextSize::small) + Space::xs;
-    const auto knobCell = compactKnobSize + Space::l;
-
-    // Beside the graph: the band tabs in one row, the band's switch and shape, its slope and placement, then its knobs and
-    // the output's, and under the output the Phase with the latency.
-    int getControlsWidth()
-    {
-        return EqEditor::numKnobs * knobCell;
-    }
-
-    int getControlsHeight()
-    {
-        return controlHeight + Space::s + 2 * controlHeight + Space::xs + Space::s + compactKnobSize + 2 * labelHeight + Space::xs
-               + controlHeight;
-    }
+    const auto labelHeight = juce::roundToInt (TextSize::small) + Space::xs; // a line of the graph's numbers
 
     const devices::ParameterInfo& getInfo (devices::DeviceParameter parameter)
     {
@@ -276,7 +262,19 @@ public:
         const auto& shown = editor.values;
         const auto type = devices::choice<int> (shown, indexOf (band, Eq::type));
         const auto gain = hasGain (type) ? (double) shown[(size_t) indexOf (band, Eq::gain)] : 0.0;
-        return { xFor (shown[(size_t) indexOf (band, Eq::frequency)]), yForGain (juce::jlimit (-gainRange, gainRange, gain)) };
+        return keepInside ({ xFor (shown[(size_t) indexOf (band, Eq::frequency)]), yForGain (juce::jlimit (-gainRange, gainRange, gain)) });
+    }
+
+    // A dot or a handle kept whole inside the graph: one at the end of the range (a high cut near 20 kHz, a gain of 24 dB) at
+    // its edge, not past it.
+    juce::Point<float> keepInside (juce::Point<float> at) const
+    {
+        const auto inside = getLocalBounds().toFloat().reduced (GraphTint::dotRadius);
+
+        if (inside.isEmpty())
+            return at;
+
+        return { juce::jlimit (inside.getX(), inside.getRight(), at.x), juce::jlimit (inside.getY(), inside.getBottom(), at.y) };
     }
 
     // A dynamic band's handle, where its gain goes at its whole Dynamic (kept in the graph); and the mark on its line where
@@ -289,7 +287,7 @@ public:
             return std::nullopt;
 
         const auto dot = getDot (band);
-        return juce::Point<float> (dot.x, yForGain (juce::jlimit (-gainRange, gainRange, (double) (shown.gain + shown.dynamic))));
+        return keepInside ({ dot.x, yForGain (juce::jlimit (-gainRange, gainRange, (double) (shown.gain + shown.dynamic))) });
     }
 
     float getMarkY (int band) const { return yForGain (juce::jlimit (-gainRange, gainRange, (double) editor.getShownGain (band))); }
@@ -786,9 +784,69 @@ private:
 };
 
 //==============================================================================
-// A band's tab: a page tab (paintTab()) that is the graph's numbered dot for the band, filled in its colour while the band is on
-// and a hollow ring while it is off, its number in the dot's ink; its line, in the band's colour, under the dot while its
-// controls show.
+namespace
+{
+    // A band's shape as a small curve in a box: a cut's slope down from its flat side, a shelf's step, a bell's hump and a
+    // notch's dip, up or down as its gain goes (up at 0 dB).
+    juce::Path makeShapeCurve (int type, bool down, juce::Rectangle<float> box)
+    {
+        const auto l = box.getX(), w = box.getWidth(), mid = box.getCentreY(), bottom = box.getBottom(), top = box.getY();
+        const auto lift = 0.45f * box.getHeight() * (down ? 1.0f : -1.0f); // a shelf's and a bell's, from the middle
+        juce::Path path;
+
+        switch ((Eq::BandType) type)
+        {
+            case Eq::BandType::lowCut:
+                path.startNewSubPath (l, bottom);
+                path.quadraticTo (l + 0.3f * w, mid, l + 0.55f * w, mid);
+                path.lineTo (l + w, mid);
+                break;
+            case Eq::BandType::highCut:
+                path.startNewSubPath (l, mid);
+                path.lineTo (l + 0.45f * w, mid);
+                path.quadraticTo (l + 0.7f * w, mid, l + w, bottom);
+                break;
+            case Eq::BandType::lowShelf:
+                path.startNewSubPath (l, mid + lift);
+                path.lineTo (l + 0.25f * w, mid + lift);
+                path.cubicTo (l + 0.5f * w, mid + lift, l + 0.5f * w, mid, l + 0.75f * w, mid);
+                path.lineTo (l + w, mid);
+                break;
+            case Eq::BandType::highShelf:
+                path.startNewSubPath (l, mid);
+                path.lineTo (l + 0.25f * w, mid);
+                path.cubicTo (l + 0.5f * w, mid, l + 0.5f * w, mid + lift, l + 0.75f * w, mid + lift);
+                path.lineTo (l + w, mid + lift);
+                break;
+            case Eq::BandType::notch:
+            {
+                const auto flat = top + 0.25f * box.getHeight();
+                path.startNewSubPath (l, flat);
+                path.lineTo (l + 0.35f * w, flat);
+                path.cubicTo (l + 0.47f * w, flat, l + 0.47f * w, bottom, l + 0.5f * w, bottom);
+                path.cubicTo (l + 0.53f * w, bottom, l + 0.53f * w, flat, l + 0.65f * w, flat);
+                path.lineTo (l + w, flat);
+                break;
+            }
+            case Eq::BandType::bell:
+                path.startNewSubPath (l, mid);
+                path.lineTo (l + 0.2f * w, mid);
+                path.cubicTo (l + 0.4f * w, mid, l + 0.4f * w, mid + lift, l + 0.5f * w, mid + lift);
+                path.cubicTo (l + 0.6f * w, mid + lift, l + 0.6f * w, mid, l + 0.8f * w, mid);
+                path.lineTo (l + w, mid);
+                break;
+        }
+
+        return path;
+    }
+
+    // A band's shape's curve is as wide as an icon's room and as tall as the small text beside it.
+    constexpr float shapeWidth = (float) Space::xl;
+} // namespace
+
+//==============================================================================
+// A band's tab: a page tab (paintTab()), its number after its shape's small curve, both in the band's colour, faint while the
+// band is off; its line, in the band's colour, under its number while its controls show.
 class EqEditor::BandTab : public juce::Button
 {
 public:
@@ -799,10 +857,15 @@ public:
         setButtonRole (*this, ButtonRole::tab); // it shows a band's controls
     }
 
-    // Whether the band is on, as its dot shows.
-    void setBandOn (bool on)
+    // Whether the band is on, and its shape, as its curve shows them.
+    void setShape (bool on, int type, bool down)
     {
-        if (std::exchange (bandOn, on) != on)
+        const auto changed = bandOn != on || shownType != type || shownDown != down;
+        bandOn = on;
+        shownType = type;
+        shownDown = down;
+
+        if (changed)
             repaint();
     }
 
@@ -810,17 +873,28 @@ public:
 
     void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
     {
+        // The number left of the middle by half the curve and its gap, the curve before it.
+        const auto alpha = bandOn ? 1.0f : SwitchTint::partOff;
         const TabLook look { .pillHeight = (float) getHeight(),
                              .textSize = TextSize::small,
-                             .line = colour.getARGB(),
-                             .badge = colour.getARGB(),
-                             .hollow = ! bandOn };
+                             .leading = shapeWidth + (float) Space::xs,
+                             .nameAlpha = alpha,
+                             .line = colour.getARGB() };
         paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), isMouseOver, isMouseDown, look);
+
+        const auto numberWidth = juce::GlyphArrangement::getStringWidth (look.getFont(), getButtonText());
+        const auto numberLeft = 0.5f * ((float) getWidth() + look.leading - numberWidth);
+        const auto box = juce::Rectangle<float> (numberLeft - (float) Space::xs - shapeWidth, 0.0f, shapeWidth, TextSize::small)
+                             .withCentre ({ numberLeft - (float) Space::xs - 0.5f * shapeWidth, 0.5f * (float) getHeight() });
+        g.setColour (colour.withMultipliedAlpha (alpha));
+        g.strokePath (makeShapeCurve (shownType, shownDown, box),
+                      juce::PathStrokeType (iconLineWeight, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
 private:
     const juce::Colour colour;
-    bool bandOn = true;
+    bool bandOn = true, shownDown = false;
+    int shownType = (int) Eq::BandType::bell;
 };
 
 juce::Button& EqEditor::getBandTab (int band) const
@@ -834,24 +908,222 @@ bool EqEditor::isBandTabOn (int band) const
 }
 
 //==============================================================================
-EqEditor::EqEditor (const DeviceHandle& handle)
-    : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
-      device (handle),
-      onButton (juce::String (words::eqEditor::bandOn)),
-      frequencyKnob (words::eqEditor::texts::frequency, 1000.0),
-      gainKnob (words::eqEditor::texts::gain, 0.0),
-      qKnob (words::eqEditor::texts::q, 1.0),
-      dynamicKnob (words::eqEditor::texts::dynamic, 0.0),
-      thresholdKnob (words::eqEditor::texts::threshold, -24.0),
-      outputKnob (words::eqEditor::texts::output, 0.0)
+// The EQ's corner, at the right of its graph: its Output, its Phase under it, and under that the latency Linear plays at; or,
+// in a row under a graph too narrow to share its width, the Phase and the latency beside the Output.
+class EqEditor::Corner : public juce::Component
 {
-    setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
+public:
+    Corner (ParameterControls& outputControls, ParameterControls& phaseControls)
+        : output (outputControls),
+          phase (phaseControls)
+    {
+        latency.setTitle (words::eqEditor::titles::latency);
+        latency.setJustificationType (juce::Justification::centred);
+        latency.setFont (juce::FontOptions (TextSize::small));
+        latency.setBorderSize ({ 0, 0, 0, 0 });
+        setThemeColour (latency, juce::Label::textColourId, &Palette::textMuted);
+        addAndMakeVisible (output);
+        addAndMakeVisible (phase);
+        addAndMakeVisible (latency);
+    }
+
+    int getPreferredWidth() const { return std::max (output.getPreferredWidth(), phase.getPreferredWidth()); }
+    int getPreferredHeight() const { return output.getPreferredHeight() + phase.getPreferredHeight() + labelLineHeight; }
+    int getRowHeight() const { return std::max (output.getPreferredHeight(), phase.getPreferredHeight() + labelLineHeight); }
+
+    void layOutInRow (bool shouldBeInRow)
+    {
+        if (std::exchange (inRow, shouldBeInRow) != shouldBeInRow)
+            resized();
+    }
+
+    bool isInRow() const noexcept { return inRow; }
+
+    void resized() override
+    {
+        auto area = getLocalBounds();
+
+        if (inRow)
+        {
+            output.setBounds (area.removeFromLeft (output.getPreferredWidth()).withHeight (output.getPreferredHeight()));
+            area = area.withWidth (std::min (area.getWidth(), phase.getPreferredWidth()));
+        }
+        else
+        {
+            output.setBounds (area.removeFromTop (output.getPreferredHeight()));
+        }
+
+        phase.setBounds (area.removeFromTop (phase.getPreferredHeight()));
+        latency.setBounds (area.removeFromTop (labelLineHeight));
+    }
+
+    ParameterControls& output;
+    ParameterControls& phase;
+    juce::Label latency;
+
+private:
+    bool inRow = false;
+};
+
+//==============================================================================
+// The EQ's one part: the band tabs along its top, the graph under them with the corner at its right, as tall as they are, a
+// line between; and under both, across the whole width, the selected band's row. Where the graph at its least and the corner
+// don't fit side by side, the graph takes the whole width and the corner is a row of its own under it, over the band's row.
+class EqEditor::Panel : public juce::Component
+{
+public:
+    explicit Panel (EqEditor& e)
+        : editor (e)
+    {
+        addAndMakeVisible (*editor.graph);
+
+        for (auto* tab : editor.bandTabs)
+            addAndMakeVisible (tab);
+
+        addAndMakeVisible (*editor.choices);
+        addAndMakeVisible (*editor.knobs);
+        addAndMakeVisible (*editor.dynamicSwitch);
+        addChildComponent (*editor.dynamics);
+        addAndMakeVisible (*editor.corner);
+    }
+
+    // How the band's row lies at a width: in one row, its choices beside its knobs; else its choices over its knobs, and the
+    // Dynamic's knobs, while they show, beside those or in a row of their own; and how tall it is.
+    struct Rows
+    {
+        bool one = false, dynamicOwnRow = false;
+        int height = 0;
+    };
+
+    Rows getRows (int width, bool dynamicShown) const
+    {
+        const auto knobRow = ParameterControls::getCellHeight (ParameterControls::Size::compact);
+        const auto knobsWidth = editor.knobs->getPreferredWidth() + getSwitchWidth();
+        const auto dynamicWidth = dynamicShown ? editor.dynamics->getPreferredWidth() : 0;
+        const auto rowWidth = editor.choices->getPreferredWidth() + Space::m + knobsWidth;
+
+        if (rowWidth + dynamicWidth <= width)
+            return { true, false, knobRow };
+
+        if (rowWidth <= width)
+            return { true, true, 2 * knobRow };
+
+        if (knobsWidth + dynamicWidth <= width || ! dynamicShown)
+            return { false, false, ParameterControls::getShortRowHeight() + knobRow };
+
+        return { false, true, ParameterControls::getShortRowHeight() + 2 * knobRow };
+    }
+
+    // Its width: the band's row's in one row, the Dynamic's knobs counted, so that its own window opens with the row whole,
+    // or the graph's and the corner's where that is wider; its heights at a width, the Dynamic's knobs counted, so that it
+    // keeps its height as they come and go, the graph at least as tall as the corner beside it needs.
+    int getPreferredWidth() const
+    {
+        return std::max (graphWidth + getCornerWidth(), editor.choices->getPreferredWidth() + Space::m + editor.knobs->getPreferredWidth()
+                                                            + getSwitchWidth() + editor.dynamics->getPreferredWidth());
+    }
+
+    DeviceLayout::Part::Heights getHeightsAt (int width) const
+    {
+        const auto cornerRow = isCornerUnder (width) ? editor.corner->getRowHeight() + Space::xs : 0;
+        const auto around = ChoiceTabs::height + 2 * Space::xs + cornerRow + getRows (width, true).height;
+        const auto least = isCornerUnder (width) ? GraphTint::leastHeightOverRow
+                                                 : std::max (GraphTint::leastHeightOverRow,
+                                                             editor.corner->getPreferredHeight() - ChoiceTabs::height - Space::xs);
+        return { around + GraphTint::height, around + least };
+    }
+
+    int getSwitchWidth() const { return editor.dynamicSwitch->getBestWidthForHeight (controlHeight) + Space::s; }
+    int getCornerWidth() const { return editor.corner->getPreferredWidth() + DeviceLayout::columnGap; }
+    bool isCornerUnder (int width) const { return width < GraphTint::minimumWidth + getCornerWidth(); }
+
+    void paint (juce::Graphics& g) override
+    {
+        // The line between the graph and the corner, as between a device's columns; over the corner where it is a row.
+        const auto cornerArea = editor.corner->getBounds();
+        const auto divider =
+            editor.corner->isInRow()
+                ? juce::Rectangle<int> { cornerArea.getX(), cornerArea.getY() - Space::xs / 2, cornerArea.getWidth(), 1 }
+                : juce::Rectangle<int> { cornerArea.getX() - DeviceLayout::columnGap / 2, cornerArea.getY(), 1, cornerArea.getHeight() };
+        drawPlate (g, getLook (*this), getPalette (*this), { .kind = PlateKind::column, .area = cornerArea.toFloat(), .divider = divider });
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds();
+
+        // The band's row at the foot, across the whole width; the corner at the right of what is left, the band tabs and the
+        // graph beside it; or the corner in a row over the band's, the graph as wide as the part.
+        const auto dynamicShown = editor.showsDynamicKnobs();
+        const auto rows = getRows (area.getWidth(), dynamicShown);
+        auto row = area.removeFromBottom (rows.height);
+        area.removeFromBottom (Space::xs);
+        const auto under = isCornerUnder (area.getWidth());
+        editor.corner->layOutInRow (under);
+
+        if (under)
+        {
+            editor.corner->setBounds (area.removeFromBottom (editor.corner->getRowHeight()));
+            area.removeFromBottom (Space::xs);
+        }
+        else
+        {
+            editor.corner->setBounds (area.removeFromRight (editor.corner->getPreferredWidth()));
+            area.removeFromRight (DeviceLayout::columnGap);
+        }
+
+        // The band tabs in one row, sharing it, the last taking what is left.
+        auto tabRow = area.removeFromTop (ChoiceTabs::height);
+        const auto tabWidth = tabRow.getWidth() / Eq::numBands;
+
+        for (int band = 0; band < Eq::numBands; ++band)
+            editor.bandTabs[band]->setBounds (band + 1 < Eq::numBands ? tabRow.removeFromLeft (tabWidth) : tabRow);
+
+        area.removeFromTop (Space::xs);
+        editor.graph->setBounds (area);
+
+        const auto knobRow = ParameterControls::getCellHeight (ParameterControls::Size::compact);
+        const auto controlTop = (compactKnobSize - controlHeight) / 2; // a list's and a switch's beside the knobs, as a grid's
+        const auto choicesWidth = std::min (row.getWidth(), editor.choices->getPreferredWidth());
+        auto knobLine = row;
+
+        if (rows.one)
+        {
+            knobLine = row.removeFromTop (knobRow);
+            editor.choices->setBounds (
+                knobLine.removeFromLeft (choicesWidth).withTrimmedTop (controlTop).withHeight (ParameterControls::getShortRowHeight()));
+            knobLine.removeFromLeft (Space::m);
+        }
+        else
+        {
+            editor.choices->setBounds (row.removeFromTop (ParameterControls::getShortRowHeight()).withWidth (choicesWidth));
+            knobLine = row.removeFromTop (knobRow);
+        }
+
+        editor.knobs->setBounds (knobLine.removeFromLeft (std::min (knobLine.getWidth(), editor.knobs->getPreferredWidth())));
+        editor.dynamicSwitch->setBounds (knobLine.removeFromLeft (std::min (knobLine.getWidth(), getSwitchWidth()))
+                                             .withTrimmedRight (Space::s)
+                                             .withTrimmedTop (controlTop)
+                                             .withHeight (controlHeight));
+        const auto dynamicLine = rows.dynamicOwnRow ? row : knobLine;
+        editor.dynamics->setVisible (dynamicShown);
+        editor.dynamics->setBounds (
+            dynamicLine.withWidth (std::min (dynamicLine.getWidth(), editor.dynamics->getPreferredWidth())).withHeight (knobRow));
+    }
+
+private:
+    EqEditor& editor;
+};
+
+//==============================================================================
+EqEditor::EqEditor (const DeviceHandle& handle)
+    : DeviceEditorBase (handle),
+      DisplayTicker::Display (static_cast<juce::Component&> (*this))
+{
     parameters = getAllParameters (device, Eq::info);
     values = getDefaultValues (Eq::info);
-
     playing = values;
     graph = std::make_unique<Graph> (*this);
-    addAndMakeVisible (*graph);
 
     for (int band = 0; band < Eq::numBands; ++band)
     {
@@ -861,66 +1133,78 @@ EqEditor::EqEditor (const DeviceHandle& handle)
         button->setRadioGroupId (bandsGroup);
         button->setClickingTogglesState (true);
         button->onClick = [this, band] { selectBand (band); };
-        addAndMakeVisible (button);
     }
 
-    onButton.setTitle (words::eqEditor::titles::bandOn);
-    typeBox.setTitle (words::eqEditor::titles::bandShape);
-    slopeBox.setTitle (words::eqEditor::titles::slope);
-    placementBox.setTitle (words::eqEditor::titles::placement);
+    // The selected band's row: what it does with the sound as the band is set now, read from the device's values.
+    const auto selectedHasGain = [this] (const std::vector<float>& shown) { return hasGain (BandValues (shown, selectedBand).type); };
+    const auto selectedIsCut = [this] (const std::vector<float>& shown)
+    { return isCut (devices::choice<int> (shown, indexOf (selectedBand, Eq::type))); };
+    const auto bandName = juce::String (words::eqEditor::bands::name (selectedBand + 1));
+    using Shown = ParameterEntry::Shown;
 
-    for (auto* control : std::initializer_list<juce::Component*> { &onButton, &typeBox, &slopeBox, &placementBox, &frequencyKnob, &gainKnob,
-                                                                   &qKnob, &dynamicKnob, &thresholdKnob, &outputKnob })
-        addAndMakeVisible (control);
+    // A cut's Slope in its Gain's cell, a stepped knob; the Gain faint and still for a notch, which has none.
+    choices = &makeControls ({ ParameterEntry (indexOf (selectedBand, Eq::on), bandName),
+                               ParameterEntry (indexOf (selectedBand, Eq::type)).showAs (Shown::list),
+                               ParameterEntry (indexOf (selectedBand, Eq::placement)).showAs (Shown::list) },
+                             3, ParameterControls::Size::compact, bandName);
+    knobs = &makeControls ({ ParameterEntry (indexOf (selectedBand, Eq::frequency)),
+                             ParameterEntry (indexOf (selectedBand, Eq::gain))
+                                 .doingSomethingWhile (selectedHasGain)
+                                 .swapsWith (ParameterEntry (indexOf (selectedBand, Eq::slope)).showAs (Shown::steppedKnob), selectedIsCut),
+                             ParameterEntry (indexOf (selectedBand, Eq::q)) },
+                           3, ParameterControls::Size::compact, bandName);
+    dynamics = &makeControls (
+        { ParameterEntry (indexOf (selectedBand, Eq::dynamic), words::eqEditor::texts::amount).doingSomethingWhile (selectedHasGain),
+          ParameterEntry (indexOf (selectedBand, Eq::threshold)).doingSomethingWhile (selectedHasGain) },
+        2, ParameterControls::Size::compact, bandName);
 
-    // Each knob's name, then what it is set to, where a click types a value.
-    for (const auto name : { words::eqEditor::texts::frequency, words::eqEditor::texts::gain, words::eqEditor::texts::q,
-                             words::eqEditor::texts::dynamic, words::eqEditor::texts::threshold, words::eqEditor::texts::output })
-        addLabel (name);
-
-    Knob* const shown[] = { &frequencyKnob, &gainKnob, &qKnob, &dynamicKnob, &thresholdKnob, &outputKnob };
-
-    for (auto* knob : shown)
+    dynamicSwitch = std::make_unique<juce::TextButton> (juce::String (words::eqEditor::texts::dynamic));
+    setButtonIntent (*dynamicSwitch, ButtonIntent::toggle);
+    dynamicSwitch->setTooltip (words::eqEditor::dynamicSwitch);
+    dynamicMenu = std::make_unique<ParameterMenuClicks> (*dynamicSwitch, dynamicParameter);
+    dynamicSwitch->onClick = [this]
     {
-        auto& value = addLabel ({});
-        setThemeColour (value, juce::Label::textColourId, &Palette::textMuted);
-        knob->setValueReadout (&value);
+        if (dynamicMenu->isMenuClick())
+            return; // a right-click showed the menu
+
+        if (std::abs (values[(size_t) indexOf (selectedBand, Eq::dynamic)]) > 0.0f)
+            getParameterOf (device, indexOf (selectedBand, Eq::dynamic), words::eqEditor::bands::noDynamic (selectedBand + 1))
+                .setValue (0.0f);
+        else
+            makeDynamic (selectedBand);
+    };
+
+    // The corner, at the right of the graph rather than the frame's down the whole height, so that the band's row takes the
+    // whole width under both: the Output, and the Phase as two buttons, each saying what it does.
+    auto& outputGrid = makeControls ({ ParameterEntry (Eq::outputParameter) }, 1);
+    auto& phaseGrid =
+        makeControls ({ ParameterEntry (Eq::phaseParameter)
+                            .showAs (Shown::buttons, { words::eqEditor::texts::minimumShort, words::eqEditor::texts::linearShort }) },
+                      1);
+
+    if (auto* phaseButtons = dynamic_cast<ChoiceButtons*> (phaseGrid.findControl (Eq::phaseParameter)))
+    {
+        phaseButtons->getButton (0).setTooltip (words::eqEditor::texts::minimumPhaseNoLatency);
+        phaseButtons->getButton (1).setTooltip (words::eqEditor::texts::linearPhaseEveryFrequency);
     }
 
-    showAsParameter (outputKnob, getInfo (Eq::outputParameter));
-    outputAttachment.setParameter (getParameterOf (device, Eq::outputParameter));
-    outputKnob.setTooltip (describeParameter (getInfo (Eq::outputParameter), getParameterOf (device, Eq::outputParameter)));
+    auto& cornerMade = keep (std::make_unique<Corner> (outputGrid, phaseGrid));
+    corner = &cornerMade;
+    auto& made = keep (std::make_unique<Panel> (*this));
+    panel = &made;
 
-    // The Phase, and the latency Linear plays at beside it.
-    phaseButtons = std::make_unique<ChoiceButtons> (
-        device, Eq::phaseParameter, ChoiceButtons::Direction::across,
-        std::vector<juce::String> { words::eqEditor::texts::minimumPhaseNoLatency, words::eqEditor::texts::linearPhaseEveryFrequency });
-    addAndMakeVisible (*phaseButtons);
-    latencyLabel.setTitle (words::eqEditor::titles::latency);
-    latencyLabel.setJustificationType (juce::Justification::centredRight);
-    latencyLabel.setFont (juce::FontOptions (TextSize::small));
-    setThemeColour (latencyLabel, juce::Label::textColourId, &Palette::textMuted);
-    addAndMakeVisible (latencyLabel);
-    applyDeviceTint (*this, device);
+    const auto heights = panel->getHeightsAt (panel->getPreferredWidth());
+    setParts ({ { { .content = panel,
+                    .width = panel->getPreferredWidth(),
+                    .height = heights.height,
+                    .minimumHeight = heights.minimum,
+                    .grows = true,
+                    .minimumWidth = GraphTint::minimumWidth,
+                    .heightsAt = [this] (int width) { return panel->getHeightsAt (width); },
+                    .takesWidth = true } } });
 
     selectBand (selectedBand);
-    setSize (getWidthForHeight (0), 2 * Space::xs + std::max (GraphTint::height, getControlsHeight()));
     refresh();
-}
-
-int EqEditor::getMinimumHeight() const
-{
-    return 2 * Space::xs + std::max (GraphTint::minimumHeight, getControlsHeight());
-}
-
-int EqEditor::getWidthForHeight (int) const
-{
-    return 2 * Space::s + graphWidth + Space::m + getControlsWidth();
-}
-
-int EqEditor::getMinimumWidth() const
-{
-    return 2 * Space::s + GraphTint::minimumWidth + Space::m + getControlsWidth();
 }
 
 EqEditor::~EqEditor()
@@ -1001,6 +1285,31 @@ float EqEditor::getSpectrumLevel (devices::Equalizer::Placement way, double freq
     return output.getLevelAt (frequency, getChannels (way));
 }
 
+juce::String EqEditor::getLatencyText() const
+{
+    return corner->latency.getText();
+}
+
+juce::Button& EqEditor::getDynamicSwitch() const
+{
+    return *dynamicSwitch;
+}
+
+bool EqEditor::showsDynamicKnobs() const
+{
+    return std::abs (values[(size_t) indexOf (selectedBand, Eq::dynamic)]) > 0.0f;
+}
+
+bool EqEditor::isBandRowOne() const
+{
+    return panel->getRows (panel->getWidth(), showsDynamicKnobs()).one;
+}
+
+bool EqEditor::hasDynamicRowOfItsOwn() const
+{
+    return panel->getRows (panel->getWidth(), showsDynamicKnobs()).dynamicOwnRow;
+}
+
 double EqEditor::getSampleRate() const
 {
     if (auto* eq = device.getProcessor<Eq>(); eq != nullptr && eq->getSampleRate() > 0.0)
@@ -1009,13 +1318,14 @@ double EqEditor::getSampleRate() const
     return defaultSampleRate;
 }
 
-juce::Label& EqEditor::addLabel (const juce::String& text)
+std::vector<devices::DeviceParameter> EqEditor::getBandParameters (std::initializer_list<int> fields) const
 {
-    auto* label = labels.add (new juce::Label ({}, text));
-    label->setJustificationType (juce::Justification::centred);
-    label->setFont (juce::FontOptions (TextSize::small));
-    addAndMakeVisible (label);
-    return *label;
+    std::vector<devices::DeviceParameter> shown;
+
+    for (const auto field : fields)
+        shown.push_back (indexOf (selectedBand, (Eq::Field) field));
+
+    return shown;
 }
 
 void EqEditor::selectBand (int band)
@@ -1023,35 +1333,18 @@ void EqEditor::selectBand (int band)
     selectedBand = juce::jlimit (0, Eq::numBands - 1, band);
     bandTabs[selectedBand]->setToggleState (true, juce::dontSendNotification);
 
-    const auto handleOf = [this] (Eq::Field field) { return getParameterOf (device, indexOf (selectedBand, field)); };
+    // The row's controls change the band's parameters, its switch named after it.
+    choices->showParameters (device, getBandParameters ({ Eq::on, Eq::type, Eq::placement }),
+                             { juce::String (words::eqEditor::bands::name (selectedBand + 1)) });
+    knobs->showParameters (device, getBandParameters ({ Eq::frequency, Eq::gain, Eq::q }), {},
+                           { std::nullopt, indexOf (selectedBand, Eq::slope), std::nullopt });
+    dynamics->showParameters (device, getBandParameters ({ Eq::dynamic, Eq::threshold }));
 
-    // Each control says in the hint bar what the band's parameter is, as the grids' controls do.
-    for (auto [control, field] : { std::pair<juce::SettableTooltipClient*, Eq::Field> { &onButton, Eq::on },
-                                   { &typeBox, Eq::type },
-                                   { &slopeBox, Eq::slope },
-                                   { &placementBox, Eq::placement },
-                                   { &frequencyKnob, Eq::frequency },
-                                   { &gainKnob, Eq::gain },
-                                   { &qKnob, Eq::q },
-                                   { &dynamicKnob, Eq::dynamic },
-                                   { &thresholdKnob, Eq::threshold } })
-        control->setTooltip (describeParameter (getInfo (indexOf (selectedBand, field)), handleOf (field)));
+    // The Dynamic switch titled and its menu shown for the band's Dynamic.
+    dynamicParameter = getParameterOf (device, indexOf (selectedBand, Eq::dynamic));
 
-    onAttachment.setParameter (handleOf (Eq::on));
-    typeAttachment.setParameter (handleOf (Eq::type));
-    slopeAttachment.setParameter (handleOf (Eq::slope));
-    placementAttachment.setParameter (handleOf (Eq::placement));
-
-    for (auto [knob, attachment, field] :
-         { std::tuple<Knob*, ParameterAttachment*, Eq::Field> { &frequencyKnob, &frequencyAttachment, Eq::frequency },
-           { &gainKnob, &gainAttachment, Eq::gain },
-           { &qKnob, &qAttachment, Eq::q },
-           { &dynamicKnob, &dynamicAttachment, Eq::dynamic },
-           { &thresholdKnob, &thresholdAttachment, Eq::threshold } })
-    {
-        showAsParameter (*knob, getInfo (indexOf (selectedBand, field)));
-        attachment->setParameter (handleOf (field));
-    }
+    if (const auto* info = findParameterInfo (device, indexOf (selectedBand, Eq::dynamic)))
+        dynamicSwitch->setTitle (toString (info->name));
 
     refresh();
 }
@@ -1082,54 +1375,35 @@ void EqEditor::refresh()
         if (eq != nullptr && BandValues (values, band).isDynamic())
             playing[(size_t) indexOf (band, Eq::gain)] += std::round (eq->getGainMoved (band) / shownGainStep) * shownGainStep;
 
-    onAttachment.update();
-    typeAttachment.update();
-    placementAttachment.update();
-    frequencyAttachment.update();
-    qAttachment.update();
-    outputAttachment.update();
-
-    // A cut's slope matters, and a shelf's or bell's gain, Dynamic and Threshold (the Threshold faint while the Dynamic is 0); the
-    // other's control is off, switched off once rather than on by its attachment and off again at each tick, which repainted it
-    // each time.
-    const BandValues selected (values, selectedBand);
-
-    if (isCut (selected.type))
-        slopeAttachment.update();
-    else
-        slopeBox.setEnabled (false);
-
-    if (hasGain (selected.type))
-    {
-        gainAttachment.update();
-        dynamicAttachment.update();
-        thresholdAttachment.update();
-        thresholdKnob.setAlpha (std::abs (selected.dynamic) > 0.0f ? 1.0f : GraphTint::partOff);
-    }
-    else
-    {
-        gainKnob.setEnabled (false);
-        dynamicKnob.setEnabled (false);
-        thresholdKnob.setEnabled (false);
-        thresholdKnob.setAlpha (1.0f);
-    }
+    // The row's controls as the device is set now, from the values read once for them all, and each band's tab its shape.
+    for (auto* grid :
+         { choices, knobs, dynamics, corner != nullptr ? &corner->output : nullptr, corner != nullptr ? &corner->phase : nullptr })
+        if (grid != nullptr)
+            grid->refresh (values);
 
     for (int band = 0; band < Eq::numBands; ++band)
-        bandTabs[band]->setBandOn (devices::isOn (values, indexOf (band, Eq::on)));
+    {
+        const BandValues shown (values, band);
+        bandTabs[band]->setShape (shown.on, shown.type, shown.gain < 0.0f);
+    }
 
-    // What each knob is set to, under its name (none for a knob that doesn't apply).
-    Knob* const knobs[] = { &frequencyKnob, &gainKnob, &qKnob, &dynamicKnob, &thresholdKnob, &outputKnob };
+    // The Dynamic switch, lit while the band's Dynamic isn't 0, still for a shape without a gain; and its knobs with it, as
+    // the row makes room for them or not.
+    const BandValues selected (values, selectedBand);
+    dynamicSwitch->setToggleState (std::abs (selected.dynamic) > 0.0f, juce::dontSendNotification);
+    dynamicSwitch->setEnabled (hasGain (selected.type));
 
-    for (int i = 0; i < numKnobs; ++i)
-        labels[i + numKnobs]->setText (knobs[i]->isEnabled() ? knobs[i]->getTextFromValue (knobs[i]->getValue()) : juce::String(),
-                                       juce::dontSendNotification);
+    if (panel != nullptr && panel->isVisible() && dynamics->isVisible() != showsDynamicKnobs())
+        panel->resized();
 
     // The latency it reports, while it plays Linear.
     const auto latency =
         eq != nullptr && eq->isLinear() && eq->getSampleRate() > 0.0
             ? juce::String (units::milliseconds (juce::roundToInt (1000.0 * eq->getLatencySamples() / eq->getSampleRate())))
             : juce::String();
-    latencyLabel.setText (latency, juce::dontSendNotification);
+
+    if (corner != nullptr)
+        corner->latency.setText (latency, juce::dontSendNotification);
 
     auto spectraMoved = false;
 
@@ -1162,59 +1436,5 @@ void EqEditor::refresh()
 
     if (drawnGraph.changed (std::move (numbers)) || spectraMoved)
         graph->repaint();
-}
-
-void EqEditor::paint (juce::Graphics& g)
-{
-    g.fillAll (getPalette (*this).surface);
-}
-
-void EqEditor::resized()
-{
-    // The graph on the left, as tall as the editor; the band's controls beside it. Its edge is less at its top and bottom, as
-    // the dock is short (DeviceEditorBase::marginY).
-    auto area = getLocalBounds().reduced (Space::s, Space::xs);
-    graph->setBounds (area.removeFromLeft (area.getWidth() - getControlsWidth() - Space::m));
-    area.removeFromLeft (Space::m);
-
-    // The band tabs, in one row, in the bands' order as the graph's dots are numbered: sharing the row, the last taking what is
-    // left.
-    auto tabRow = area.removeFromTop (controlHeight);
-    const auto tabWidth = tabRow.getWidth() / Eq::numBands;
-
-    for (int band = 0; band < Eq::numBands; ++band)
-        bandTabs[band]->setBounds (band + 1 < Eq::numBands ? tabRow.removeFromLeft (tabWidth) : tabRow);
-
-    area.removeFromTop (Space::s);
-
-    // The band's switch and shape, then its slope and its placement side by side.
-    auto shapes = area.removeFromTop (controlHeight);
-    onButton.setBounds (shapes.removeFromLeft (knobCell));
-    typeBox.setBounds (shapes);
-    area.removeFromTop (Space::xs);
-    auto choices = area.removeFromTop (controlHeight).withTrimmedLeft (knobCell);
-    const auto choiceWidth = (choices.getWidth() - Space::xs) / 2;
-    slopeBox.setBounds (choices.removeFromLeft (choiceWidth));
-    choices.removeFromLeft (Space::xs);
-    placementBox.setBounds (choices);
-    area.removeFromTop (Space::s);
-
-    // Its knobs, then the output's, each with its name and value.
-    Knob* const knobs[] = { &frequencyKnob, &gainKnob, &qKnob, &dynamicKnob, &thresholdKnob, &outputKnob };
-    auto knobRow = area.removeFromTop (compactKnobSize + 2 * labelHeight);
-
-    for (int i = 0; i < numKnobs; ++i)
-    {
-        auto cell = knobRow.removeFromLeft (knobCell);
-        knobs[i]->setBounds (cell.removeFromTop (compactKnobSize).withSizeKeepingCentre (compactKnobSize, compactKnobSize));
-        labels[i]->setBounds (cell.removeFromTop (labelHeight));
-        labels[i + numKnobs]->setBounds (cell.removeFromTop (labelHeight));
-    }
-
-    // The Phase under the output, ending at its cell's end, and the latency beside it, at its left.
-    area.removeFromTop (Space::xs);
-    auto phaseRow = area.removeFromTop (controlHeight);
-    phaseButtons->setBounds (phaseRow.removeFromRight (std::min (phaseRow.getWidth(), phaseButtons->getPreferredWidth())));
-    latencyLabel.setBounds (phaseRow.removeFromRight (std::min (phaseRow.getWidth(), knobCell)));
 }
 } // namespace phazite::ui

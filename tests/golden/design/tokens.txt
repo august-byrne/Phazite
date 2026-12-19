@@ -101,6 +101,7 @@ GraphTint::handleOutline float 1.5
 GraphTint::handleRadius float 4.5
 GraphTint::heardWash float 0.55
 GraphTint::height int 280
+GraphTint::leastHeightOverRow int 96
 GraphTint::levelDotRadius float 5
 GraphTint::litGap float 1
 GraphTint::litWidth float 2
@@ -639,14 +640,15 @@ WavetableTint::rise float 0.35
 WavetableTint::shift float 0.2
 attentionTint float 0.2
 cardCornerRadius float 8
-compactKnobSize int 40
+compactKnobSize int 36
 controlHeight int 28
 cornerRadius float 4
 emptyHintWidth int 400
 fineDragFactor float 0.2
 iconLineWeight float 1.4545455
 itemCornerRadius float 6
-knobSize int 64
+knobSize int 56
+labelLineHeight int 14
 linkedPlayheadAlpha float 0.5
 madeIconColour uint32 ff000000
 maskColour uint32 ffffffff

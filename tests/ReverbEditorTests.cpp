@@ -15,6 +15,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/devices/ParameterControls.h"
 #include "ui/devices/ReverbEditor.h"
 
 #include <algorithm>
@@ -106,12 +107,15 @@ TEST_CASE ("The reverb's editor shows a knob for each control, and its graph fol
     CHECK (editor.getModeText() == juce::String ("Plate"));
     CHECK (editor.getShownSeconds() > 2.0 * shortTail); // the map draws the plate's decay
 
-    // Its high cut's slope is a list too, 12 dB an octave at first.
-    auto* slope = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("highCutSlope"));
+    // Its high cut's slope is two buttons, their numbers without the unit their titles keep, 12 dB an octave at first.
+    auto* slope = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("highCutSlope"));
     REQUIRE (slope != nullptr);
-    CHECK (slope->getTitle() == juce::String ("High Cut Slope"));
-    CHECK (slope->getText() == juce::String ("12 dB"));
-    slope->setSelectedItemIndex (0, juce::sendNotificationSync);
+    REQUIRE (slope->getNumButtons() == 2);
+    CHECK (slope->getButton (1).getButtonText() == juce::String ("12"));
+    CHECK (slope->getButton (1).getTitle() == juce::String ("High Cut Slope: 12 dB"));
+    CHECK (slope->getButton (1).getToggleState());
+    slope->getButton (0).triggerClick();
+    phazite::test::dispatchPendingMessages();
     CHECK (valueOf ("highCutSlope") == 0.0f);
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change High Cut Slope"));
 

@@ -23,7 +23,7 @@ namespace
     constexpr std::string_view shapeIDs[] = { "Soft", "Tape", "Tube", "Hard", "Fold", "Crush" }; // the names saved in projects
     constexpr std::string_view qualities[] = { "2x", "4x", "8x" };
 
-    constexpr float lowestFrom = 20.0f, highestTo = 20000.0f; // From's lowest and To's highest: no edge there
+    constexpr float lowestFrom = 20.0f, highestTo = 20000.0f; // Low Cut's lowest and High Cut's highest: no edge there
 
     // The IDs are saved in projects.
     constexpr auto parameters = makeParameterTable<Saturator::numParameters> ({
@@ -636,7 +636,7 @@ int Saturator::getBandSettling() const noexcept
 
     for (const auto* edge : { &low, &high })
         if (edge->on || edge->amount > 0.0f)
-            lowest = std::min (lowest, std::max (edge->frequency, lowestFrom)); // one fading out of hearing as From's lowest
+            lowest = std::min (lowest, std::max (edge->frequency, lowestFrom)); // one fading out of hearing as Low Cut's lowest
 
     return lowest < std::numeric_limits<float>::max() ? (int) std::lround (bandSettlingCycles / lowest * sampleRate) : 0;
 }
@@ -1180,7 +1180,7 @@ forcedinline void Saturator::playAtCurveRate (Path& path, int i, const PathSampl
             const auto x = samples[j];
             auto into = x, outside = 0.0f;
 
-            // The band, split off at its edges: what is above From and below To goes into the curve, and what is outside
+            // The band, split off at its edges: what is above Low Cut and below High Cut goes into the curve, and what is outside
             // it waits beside the curve as a straight line, turned by the other crossover's all-pass as the band is.
             if (split)
             {
@@ -1252,7 +1252,7 @@ forcedinline void Saturator::playAtCurveRate (Path& path, int i, const PathSampl
             auto sound = played, around = 0.0f;
 
             // What the curve bent of the band (what it played, less the band as a straight line would play it) through a
-            // high-pass at From, so that what it makes under the band stays out; the band itself as it came.
+            // high-pass at Low Cut, so that what it makes under the band stays out; the band itself as it came.
             if (split)
             {
                 const auto straight = state.straight.process (into, dsp::StraightCurve {}) * straightGain;

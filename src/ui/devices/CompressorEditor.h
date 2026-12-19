@@ -13,7 +13,7 @@
 //   to start from, and a meter beside it of how far it turns the sound down (from its middle down) or up (from its middle up);
 //   beside them its history, what comes in pale and what goes out in its colour, the pairing of Maximus's curve and Fruity
 //   Limiter's display the owner finds useful (with a key, the key as Duck's page shows it); under the history its attack,
-//   release, hold and look-ahead, its input gain, drive and makeup, Auto Makeup's switch by the curve's tools, and the key
+//   release, hold and look-ahead, its input, drive and output, Auto Makeup's switch by the curve's tools, and the key
 //   it hears with its cuts and Listen, Duck's Sidechain part; where the dock is too short for the three one over another,
 //   they show under tabs, the knobs first.
 // - Duck, for sidechain pumping: its key, the track it listens to, picked there (SidechainMenus.h; given the project), over
@@ -21,7 +21,7 @@
 //   graph, with no curve: the key filled in its track's colour and named, its threshold a line across it to drag, and how far
 //   it ducks the sound on the levels' own scale; under it its threshold, depth, attack, hold, release and release curve.
 // - Transient: its history, with how far it turns the sound up and down as a line about the middle, beside its punch and
-//   sustain, large, over its speed, makeup and low cut.
+//   sustain, large, over its speed, low cut and output.
 //
 // Its mix, for parallel compression, is its row's in the Devices view.
 #pragma once

@@ -35,18 +35,18 @@ namespace
     // Its layout puts all of it on one page in the default dock's 552 by 268 pixels (the owner, 2026-11-10): the bands' part
     // and the band's side by side, their knobs in cells a little narrower than other editors', their rows of buttons a little
     // lower.
-    constexpr int rowHeight = controlHeight - 6;                      // 22: the band's tabs, its tools, mode and switches
-    constexpr int cellLeast = compactKnobSize + 10;                   // 50: a compact knob, its name and value squeezed
-    constexpr int gridLeast = 4 * cellLeast;                          // 200: four cells across, the bands' and the band's
-    constexpr int gridMost = 4 * (compactKnobSize + Space::l);        // 224: as wide as other editors' cells
-    constexpr int curveLeast = 116, curveMost = 240, curveWide = 160; // the band's curve, square
-    constexpr int monitorLeast = 220, monitorWidth = 300;             // Monitor, where it shows beside the band's knobs
-    constexpr int sidechainWidth = 3 * (compactKnobSize + Space::l);  // 168: the Sidechain part, where it shows beside them
-    constexpr int bandsWidth = 300;                                   // the bands' part, where there is room
-    constexpr int bandsGraphLeast = 94, bandsGraphHeight = 152;       // its graph
-    constexpr int slopeWidth = 44, slopeHeight = 20;                  // a crossover's slope, in the graph's top corner
-    constexpr int columnGap = Space::m;                               // between the band's knobs, Monitor and the Sidechain part
-    constexpr int leftRowsHeight = 4 * rowHeight + 3 * Space::xs;     // the band's tools, mode (two rows) and switches
+    constexpr int rowHeight = controlHeight - 6;                                  // 22: the band's tabs, its tools, mode and switches
+    constexpr int cellLeast = compactKnobSize + 14;                               // 50: a compact knob, its name and value squeezed
+    constexpr int gridLeast = 4 * cellLeast;                                      // 200: four cells across, the bands' and the band's
+    constexpr int gridMost = 4 * (compactKnobSize + Space::xl - Space::xs);       // 224: four cells wide enough for the band's names
+    constexpr int curveLeast = 116, curveMost = 240, curveWide = 160;             // the band's curve, square
+    constexpr int monitorLeast = 220, monitorWidth = 300;                         // Monitor, where it shows beside the band's knobs
+    constexpr int sidechainWidth = 3 * (compactKnobSize + Space::xl - Space::xs); // 168: the Sidechain part, where it shows beside them
+    constexpr int bandsWidth = 300;                                               // the bands' part, where there is room
+    constexpr int bandsGraphLeast = 94, bandsGraphHeight = 152;                   // its graph
+    constexpr int slopeWidth = 44, slopeHeight = 20;                              // a crossover's slope, in the graph's top corner
+    constexpr int columnGap = Space::m;                           // between the band's knobs, Monitor and the Sidechain part
+    constexpr int leftRowsHeight = 4 * rowHeight + 3 * Space::xs; // the band's tools, mode (two rows) and switches
     constexpr int listenWidth = 64;
 
     juce::Colour getBandColour (int band)
@@ -404,8 +404,10 @@ namespace
 {
     // The traces Monitor shows, each switched in its menu, in Analysis::Trace's order.
     namespace traceWords = words::multibandEditor::traces;
-    constexpr text::Text traceNames[] = { traceWords::in,   traceWords::bandIn,   traceWords::out,    traceWords::heard,
-                                          traceWords::gain, traceWords::allGains, traceWords::prePost };
+    constexpr text::Text traceNames[] = {
+        traceWords::in,       traceWords::bandIn,          traceWords::out, traceWords::heard, traceWords::gain,
+        traceWords::allGains, traceWords::inputOutputGains
+    };
 } // namespace
 
 // Monitor, over its tools: the menu of its traces, and its speed.
@@ -468,7 +470,7 @@ private:
 
 //==============================================================================
 // The bands across the spectrum, as Maximus's Bands view and FabFilter Pro-MB's display show them: each as high as its level
-// (its Post), between the crossovers, with the spectrum of what the multiband plays over them and the low cut's edge at the
+// (its Output), between the crossovers, with the spectrum of what the multiband plays over them and the low cut's edge at the
 // left; the crossovers' slopes in the top corners. A crossover or the low cut's edge drags left or right, a band up or down
 // for its level, each one undo step; a click on a band shows it, a double-click puts what is under the pointer back where it
 // started. Under the pointer, what a drag moves lights up, the pointer shows which way it goes, and the tooltip, which the hint
@@ -983,8 +985,8 @@ public:
     struct Band
     {
         ChoiceButtons* mode = nullptr;
-        std::array<juce::TextButton*, 2> switches {}; // Solo and Key; the master's Key and Mid Drives
-        ParameterControls* knobs = nullptr;           // Pre, Stereo, Sat and Ceiling; Attack, Release, Sustain and Release 2
+        std::array<juce::TextButton*, 2> switches {}; // Solo and Key; the master's Key and Hears Mid
+        ParameterControls* knobs = nullptr;           // Input, Width, Drive and Ceiling; Attack, Release, Hold and Slow Release
         ParameterControls* boxes = nullptr;           // the curve boxes
         juce::Component* detection = nullptr;         // Peak or RMS, named
         ParameterControls* post = nullptr;            // the master's
@@ -1177,7 +1179,7 @@ public:
             band.mode->setBounds (modeArea);
             layOutSwitches (switchesArea, band.switches);
 
-            // The knobs in two rows, then the curve boxes, Peak or RMS and the master's Post.
+            // The knobs in two rows, then the curve boxes, Peak or RMS and the master's Output.
             const auto cellHeight = ParameterControls::getCellHeight (ParameterControls::Size::compact);
             const auto cell = gridArea.getWidth() / 4;
             auto rows = gridArea;
@@ -1276,7 +1278,7 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
     auto& monitorPart = keep (std::make_unique<MonitorPart> (*this));
 
     // The bands' part: the graph, the crossovers' slopes in its top corners, over its knobs: the low cut, the crossovers and
-    // LMH Delay; the bands' levels and LMH Mix.
+    // the look-ahead; the bands' levels and their mix.
     const auto makeSlope = [this] (Multiband::Global slopeParameter, const juce::String& gentler,
                                    const juce::String& steeper) -> ChoiceButtons&
     {
@@ -1295,11 +1297,11 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         makeControls ({ { Multiband::lowCut, words::multibandEditor::texts::lowCut },
                         { Multiband::lowFrequency, words::multibandEditor::texts::lowFreq },
                         { Multiband::highFrequency, words::multibandEditor::texts::highFreq },
-                        { Multiband::lmhDelay, words::multibandEditor::texts::lmhDelay },
+                        { Multiband::lmhDelay, words::multibandEditor::texts::lookAhead },
                         { Multiband::getBandParameter (Multiband::low, Multiband::post), words::multibandEditor::texts::low },
                         { Multiband::getBandParameter (Multiband::mid, Multiband::post), words::multibandEditor::texts::mid },
                         { Multiband::getBandParameter (Multiband::high, Multiband::post), words::multibandEditor::texts::high },
-                        { Multiband::lmhMix, words::multibandEditor::texts::lmhMix } },
+                        { Multiband::lmhMix, words::multibandEditor::texts::bandMix } },
                       4);
     auto& bandsPart = keep (std::make_unique<BandsPart> (shownGraph, bandKnobs));
 
@@ -1309,7 +1311,7 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
                                2, compact, getSidechainLabel());
     sidechain = &keep (std::make_unique<SidechainPart> (*this, cuts, context, id));
 
-    // The band's part, and each band's controls in it, by their parameters, named as Maximus names them.
+    // The band's part, and each band's controls in it, by their parameters.
     auto& panel = keep (std::make_unique<BandPanel> (*this, shownCurve, monitorPart, *sidechain));
     bandPanel = &panel;
 
@@ -1341,24 +1343,24 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
 
         if (band == Multiband::master)
             shown.switches = { &makeSwitch (field (Multiband::key), getSidechainLabel(), keyTip),
-                               &makeSwitch (Multiband::midDrivesMaster, words::multibandEditor::texts::midDrives,
-                                            words::multibandEditor::texts::midDrivesMasterThe) };
+                               &makeSwitch (Multiband::midDrivesMaster, words::multibandEditor::texts::hearsMid,
+                                            words::multibandEditor::texts::hearsMidTheMasters) };
         else
             shown.switches = { &makeSwitch (Multiband::getSoloParameter (band), words::multibandEditor::texts::solo,
                                             words::multibandEditor::texts::soloOnlyTheSoloed),
                                &makeSwitch (field (Multiband::key), getSidechainLabel(), keyTip) };
 
-        shown.knobs = &makeControls ({ { field (Multiband::pre), words::multibandEditor::texts::pre },
-                                       { field (Multiband::stereo), words::multibandEditor::texts::stereo },
-                                       { field (Multiband::saturation), words::multibandEditor::texts::sat },
+        shown.knobs = &makeControls ({ { field (Multiband::pre), words::multibandEditor::texts::input },
+                                       { field (Multiband::stereo), words::multibandEditor::texts::width },
+                                       { field (Multiband::saturation), words::multibandEditor::texts::drive },
                                        { field (Multiband::ceiling), words::multibandEditor::texts::ceiling },
                                        { field (Multiband::attack), words::multibandEditor::texts::attack },
                                        { field (Multiband::release), words::multibandEditor::texts::release },
-                                       { field (Multiband::sustain), words::multibandEditor::texts::sustain },
-                                       { field (Multiband::release2), words::multibandEditor::texts::release2 } },
+                                       { field (Multiband::sustain), words::multibandEditor::texts::hold },
+                                       { field (Multiband::release2), words::multibandEditor::texts::slowRelease } },
                                      4);
         shown.boxes = &makeControls ({ { field (Multiband::curve), words::multibandEditor::texts::curve },
-                                       { field (Multiband::releaseCurve), words::multibandEditor::texts::relCurve } },
+                                       { field (Multiband::releaseCurve), words::multibandEditor::texts::releaseCurve } },
                                      2);
 
         auto& detection =
@@ -1369,7 +1371,7 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         shown.detection = &keep (std::make_unique<NamedControl> (detection, words::multibandEditor::texts::detection));
 
         if (band == Multiband::master)
-            shown.post = &makeControls ({ { field (Multiband::post), words::multibandEditor::texts::post } }, 1);
+            shown.post = &makeControls ({ { field (Multiband::post), words::multibandEditor::texts::output } }, 1);
 
         panel.addBand (band, shown);
     }

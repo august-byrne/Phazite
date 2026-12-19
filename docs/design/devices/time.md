@@ -100,7 +100,9 @@ The three modes as a choice along its top, each page a picture, a large Engage b
   A dot half way through the stop: sideways for the Stop (the note value while Sync is on), up or down for the Curve.
   Then Sync, Note, Stop, Start and Curve.
 
-While it plays a line marks where it is; the picture repaints only when what it draws moved. A drag of the dot is one
+The picture's corners read the mode's values by their names, each as its control shows it ("Smooth 20%", "Stop
+400 ms", "Gate 100%  Pitch 0 st"). While it plays a line marks where it is; the picture repaints only when what it
+draws moved. A drag of the dot is one
 undo step.
 
 ## Limits

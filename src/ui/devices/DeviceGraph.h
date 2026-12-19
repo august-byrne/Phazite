@@ -83,6 +83,9 @@ void paintLabels (juce::Graphics&, const std::vector<PlacedText>&);
 juce::String formatFrequency (double hertz);
 juce::String formatDecibels (float decibels);
 
+// A parameter's value as its control shows it, with its unit ("20%", "400 ms", "1/8").
+juce::String describeValue (const ParameterHandle&, float value);
+
 //==============================================================================
 // The spectrum of a device's sound (devices/core/Spectrum.h), as an analyzer shows it: a filled area and a line, each
 // level tilted up 4.5 dB an octave around 1 kHz, as analyzers show music, so that a mix looks about flat; each pixel the

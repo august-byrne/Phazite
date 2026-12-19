@@ -18,9 +18,9 @@ beside the [Compressor](compressor.md), whose Drive only colours what it compres
 | Tone | -100 to +100 % | 0 % | Tilts the sound after the curve around 1 kHz: darker below 0 %, brighter above, 6 dB at each end at the range's ends. With Band on, the band alone. |
 | Output | -24 to +12 dB | 0 dB | A gain after the curve. With Band on, the band's level: above 0 dB it lifts the band, as a shelf or a bell would. |
 | Auto Gain | Off, On | On | Takes the Drive back off after the curve, so that turning the Drive changes the colour rather than the loudness: quiet sound, which the curve leaves straight, keeps its level. Crush changes no level, and Auto Gain does nothing to it. |
-| Band | Off, On | Off | Only the band between From and To goes into the curve; the rest of the sound passes as it came. |
-| From | 20 Hz to 10 kHz | 3 kHz | The band's low end. At its lowest, 20 Hz, the band has no low end. |
-| To | 200 Hz to 20 kHz | 20 kHz | The band's high end, kept at least an octave above From. At its highest, 20 kHz, the band has no high end. |
+| Band | Off, On | Off | Only the band between the Low Cut and the High Cut goes into the curve; the rest of the sound passes as it came. |
+| Band Low Cut | 20 Hz to 10 kHz | 3 kHz | The band's low end. At its lowest, 20 Hz, the band has no low end. Labelled Low Cut. |
+| Band High Cut | 200 Hz to 20 kHz | 20 kHz | The band's high end, kept at least an octave above the Low Cut. At its highest, 20 kHz, the band has no high end. Labelled High Cut. |
 | Quality | 2x, 4x, 8x | 2x | How many times the sound's rate the curve plays at: the higher, the fewer aliases, and the more it costs. |
 | Mix | 0 to 100 % | 100 % | How much of what goes out is the saturator's sound; applied by the device's runner, not by the DSP (see [Devices](../devices.md)). |
 
@@ -90,8 +90,8 @@ high-passes of the one playing as they are when it has warmed up.
 The sound is taken to 2, 4 or 8 times its rate through polyphase IIR half-band filters (`juce::dsp::Oversampling`, one
 stage for each doubling, with a whole latency), driven into the curve, tilted, and brought back down. Every Quality's
 filters are made ready when the device is prepared, so that a change of Quality while the song plays allocates nothing:
-the new one plays unheard beside the one playing while its filters settle (5 ms; with the Band on, as long as its
-lowest crossover, started from rest, takes to settle, 1.6 cycles of it: 16 ms with From at 100 Hz, 80 ms at its lowest
+the new one plays unheard beside the one playing while its filters settle (5 ms; with the Band on, as long as its lowest
+crossover, started from rest, takes to settle, 1.6 cycles of it: 16 ms with the Low Cut at 100 Hz, 80 ms at its lowest
 crossover), and the sound then fades from one to the other over 10 ms, whether the Quality was changed by hand or by
 automation.
 
@@ -115,24 +115,25 @@ aliases down as the same Quality set by hand.
 
 ### The Band
 
-While Band is on, the sound is split at From and To and only the band between them goes into the curve:
+While Band is on, the sound is split at the Low Cut and the High Cut and only the band between them goes into the curve:
 
 - **The split:** two Linkwitz-Riley crossovers of 24 dB an octave (`src/devices/dsp/Crossover.h`), at the rate the curve
-  plays at, after the sound has been taken up to it, so that one oversampler serves the whole device. What is below
-  From goes through the other crossover's all-pass, so that it stays in phase with the band and what is above To (as
-  the Multiband keeps its bands in phase), and what is outside the band goes through a straight line played as the curve
-  is, so that it is as late and levelled alike. All of it is added up before the sound comes down again. With the curve
-  bending nothing, Band on changes nothing but the sound's phase: flat within 0.1 dB from 20 Hz to 20 kHz.
-- **Its edges:** From at its lowest, or To at its highest, leaves that crossover out. An edge coming in fades in over
-  10 ms out of hearing (at 5 Hz, or at 90 % of the sound's rate for To) and then glides to its place; going out, it glides
-  there and fades out; and it glides from one frequency to another, 150 octaves a second, however far its value jumps,
-  as Safe Bass does, so that none of these clicks.
+  plays at, after the sound has been taken up to it, so that one oversampler serves the whole device. What is below the
+  Low Cut goes through the other crossover's all-pass, so that it stays in phase with the band and what is above the
+  High Cut (as the Multiband keeps its bands in phase), and what is outside the band goes through a straight line played
+  as the curve is, so that it is as late and levelled alike. All of it is added up before the sound comes down again.
+  With the curve bending nothing, Band on changes nothing but the sound's phase: flat within 0.1 dB from 20 Hz to
+  20 kHz.
+- **Its edges:** the Low Cut at its lowest, or the High Cut at its highest, leaves that crossover out. An edge coming in
+  fades in over 10 ms out of hearing (at 5 Hz, or at 90 % of the sound's rate for the High Cut) and then glides to its
+  place; going out, it glides there and fades out; and it glides from one frequency to another, 150 octaves a second,
+  however far its value jumps, as Safe Bass does, so that none of these clicks.
 - **Nothing under the band:** what the curve adds below the band is kept out, as the Exciter kept it out. The band as a
-  straight line would play it (times the gain a quiet sound gets: 1 with Auto Gain, the Drive without) is taken from what
-  the curve plays; the difference, what the curve bent, goes through a 12 dB an octave high-pass at From, and the two are
-  added again. A tone in a band of highs driven hard into a lopsided curve adds harmonics above it and nothing under From
-  but what its crossover's slope leaves there (80 dB under the band at 8x). Two tones in the band still make a
-  difference tone under it, which the high-pass takes 12 dB an octave off.
+  straight line would play it (times the gain a quiet sound gets: 1 with Auto Gain, the Drive without) is taken from
+  what the curve plays; the difference, what the curve bent, goes through a 12 dB an octave high-pass at the Low Cut,
+  and the two are added again. A tone in a band of highs driven hard into a lopsided curve adds harmonics above it and
+  nothing under the Low Cut but what its crossover's slope leaves there (80 dB under the band at 8x). Two tones in the
+  band still make a difference tone under it, which the high-pass takes 12 dB an octave off.
 - **Tone and Output** act on the band alone: `out = rest + output * tilt (straight + highPassed (bent))`. So Output above
   0 dB lifts the band, which, with harmonics above it, is what an exciter does.
 - **The switch** crossfades over 10 ms between the whole sound in the curve and the band in it.
@@ -153,10 +154,10 @@ Quality, Band, Listen, an edge, the offset filter) follows half a cosine, so tha
 ### The copy for the mix
 
 The filters to the curve's rate and back delay the sound by a few samples and turn the phase of its top octave, and the
-band's crossovers turn the phase around From and To. The saturator reports the delay as its latency, and passes the
-copy of what came in, which the Mix blends with its sound, through the same filters, with a straight line in the curve's
-place and, while Band is on, the crossovers' all-passes, so that the two meet in phase at any mix: with the curve left
-straight, the sound at 50 % is the sound at 100 %, to 60 dB under it.
+band's crossovers turn the phase around the Low Cut and the High Cut. The saturator reports the delay as its latency,
+and passes the copy of what came in, which the Mix blends with its sound, through the same filters, with a straight line
+in the curve's place and, while Band is on, the crossovers' all-passes, so that the two meet in phase at any mix: with
+the curve left straight, the sound at 50 % is the sound at 100 %, to 60 dB under it.
 
 ## Its editor
 
@@ -169,12 +170,12 @@ straight, the sound at 50 % is the sound at 100 %, to 60 dB under it.
 - **Drive**, as a large knob; then **Color**, **Tone**, **Output** and **Auto Gain**.
 - **Band:** its switch at the right end of the part's title, as a synth's parts have theirs; while it is off the part
   shows faint. A picture of the spectrum of what comes in, pale, and of what goes out, in the device's colour, with the
-  band lit between From and To as it plays; its two edges drag sideways from where they are drawn, the nearer one lit
-  under the pointer, each drag one undo step that Escape takes back. To stays an octave above From: a drag of To stops
-  there, and a drag of From pushes To up ahead of it (and lets it back as From comes down in the same drag), so that
-  after a drag the knobs show what plays. A drag grabs the edge dragged alone: on a track in Touch the other edge's lane
-  plays on, and a push of To is a change of its value in the drag's step, which records nothing in Touch. **From**,
-  **To** and **Listen** under it.
+  band lit between the Low Cut and the High Cut as it plays; its two edges drag sideways from where they are drawn, the
+  nearer one lit under the pointer, each drag one undo step that Escape takes back. The High Cut stays an octave above
+  the Low Cut: a drag of the High Cut stops there, and a drag of the Low Cut pushes the High Cut up ahead of it (and
+  lets it back as the Low Cut comes down in the same drag), so that after a drag the knobs show what plays. A drag grabs
+  the edge dragged alone: on a track in Touch the other edge's lane plays on, and a push of the High Cut is a change of
+  its value in the drag's step, which records nothing in Touch. **Low Cut**, **High Cut** and **Listen** under it.
 - **Quality**, a choice, last.
 
 Mix is the knob on the device's row in the Devices view.
@@ -186,13 +187,14 @@ and the Exciter's eight, converted, in its Exciter kind ([presets.md](../../pres
 Crush, the Band and Quality came play as they did: those parameters' defaults change nothing (a test played each against
 the saturator as it was, to 129 dB under its peak).
 
-The Exciter's presets became these (Band on, Soft, Auto Gain on, Quality 2x, Mix as it was). Each was played through both
-devices on one signal (pink noise at -18 dB RMS with sines at 2 and 6 kHz at -12 dB, stereo, 4 s) and compared in
-third-octave bands from 100 Hz to 16 kHz; the Drive, and From by up to a third of an octave, were tuned until the bands
-met, and the worst band's difference is the last column. The Exciter's band fell 48 dB an octave and this one falls 24, so
-the bands beside From are where they differ: From moved a third of an octave up for most of them.
+The Exciter's presets became these (Band on, Soft, Auto Gain on, Quality 2x, Mix as it was). Each was played through
+both devices on one signal (pink noise at -18 dB RMS with sines at 2 and 6 kHz at -12 dB, stereo, 4 s) and compared in
+third-octave bands from 100 Hz to 16 kHz; the Drive, and the Low Cut by up to a third of an octave, were tuned until the
+bands met, and the worst band's difference is the last column. The Exciter's band fell 48 dB an octave and this one
+falls 24, so the bands beside the Low Cut are where they differ: the Low Cut moved a third of an octave up for most of
+them.
 
-| Preset | The Exciter's Frequency, Drive, Color, Amount, High Cut | From, To | Output | Drive: from the rule, tuned, shipped | Worst band: at the rule's settings, tuned |
+| Preset | The Exciter's Frequency, Drive, Color, Amount, High Cut | Low Cut, High Cut | Output | Drive: from the rule, tuned, shipped | Worst band: at the rule's settings, tuned |
 | --- | --- | --- | --- | --- | --- |
 | Saturated Highs | 2.1 kHz, 16 dB, 35 %, 180 %, off | 2646 Hz, none | +8.75 dB (measured at +8.94) | 14.08, 11.33, 11.33 dB | 4.19, 2.24 dB at 3.2 kHz |
 | Gentle Sheen | 10 kHz, 8 dB, 75 %, 25 %, off | 10 kHz, none | +1.94 dB | 1.01, kept, 1.01 dB | 0.46 dB at 10.2 kHz |
@@ -201,17 +203,20 @@ the bands beside From are where they differ: From moved a third of an octave up 
 | Snare Crack | 3 kHz, 20 dB, 30 %, 60 %, 14 kHz | 3780 Hz, 14 kHz | +4.08 dB | 15.74, 12.99, 15.74 dB | 2.80, 1.67 dB at 12.8 kHz |
 | Synth Bite | 2.5 kHz, 20 dB, 35 %, 60 %, 16 kHz | 3150 Hz, 16 kHz | +4.08 dB | 15.74, 13.24, 15.74 dB | 2.39, 1.82 dB at 16.1 kHz |
 | Top End Restore | 3.5 kHz, 24 dB, 50 %, 80 %, off | 4410 Hz, none | +5.11 dB | 20.48, 17.73, 17.73 dB | 3.09, 2.51 dB at 5.1 kHz |
-| Vocal Air | 8 kHz, 10 dB, 60 %, 50 %, off | 10 kHz (From's highest), none | +3.52 dB | 5.23, -3.52, 5.23 dB | 0.88, 0.34 dB at 12.8 kHz |
+| Vocal Air | 8 kHz, 10 dB, 60 %, 50 %, off | 10 kHz (the Low Cut's highest), none | +3.52 dB | 5.23, -3.52, 5.23 dB | 0.88, 0.34 dB at 12.8 kHz |
 
-Two stay over 2 dB in one band beside From: Saturated Highs by 0.24 dB and Top End Restore by 0.51 dB. Saturated Highs ships with its Output 0.19 dB under the rule's lift, so that on the presets test's loud beat it peaks under 6 dB over full scale (at +8.94 dB it reached 6.05).
+Two stay over 2 dB in one band beside the Low Cut: Saturated Highs by 0.24 dB and Top End Restore by 0.51 dB. Saturated
+Highs ships with its Output 0.19 dB under the rule's lift, so that on the presets test's loud beat it peaks under 6 dB
+over full scale (at +8.94 dB it reached 6.05).
 
 Four ship with the rule's Drive rather than the tuned one: tuned down to match a band's level, Vocal Air and Acoustic
-Presence lifted their band with next to no harmonics. At the rule's Drive, a sine in the band at -12 dBFS gains its second
-harmonic 8.5 dB louder in both (and Acoustic Presence its third 16 dB louder), and Snare Crack's and Synth Bite's third
-come 4 dB louder; on the signal above, each third-octave band from 1 kHz up moved by at most 0.9 dB against the tuned
-version, but the 12.7 kHz band of Acoustic Presence, 1.2 dB up with the harmonics of the 6 kHz sine above its To (To
-limits what goes into the curve, not what it makes; the Exciter's High Cut came after its curve), which its Tone at
--10 % brings to 0.8 dB. Snare Crack's and Synth Bite's top bands came out lower (0.4 to 0.9 dB), so their Tone stays 0.
+Presence lifted their band with next to no harmonics. At the rule's Drive, a sine in the band at -12 dBFS gains its
+second harmonic 8.5 dB louder in both (and Acoustic Presence its third 16 dB louder), and Snare Crack's and Synth Bite's
+third come 4 dB louder; on the signal above, each third-octave band from 1 kHz up moved by at most 0.9 dB against the
+tuned version, but the 12.7 kHz band of Acoustic Presence, 1.2 dB up with the harmonics of the 6 kHz sine above its High
+Cut (the High Cut limits what goes into the curve, not what it makes; the Exciter's High Cut came after its curve),
+which its Tone at -10 % brings to 0.8 dB. Snare Crack's and Synth Bite's top bands came out lower (0.4 to 0.9 dB), so
+their Tone stays 0.
 
 ## Limits
 
@@ -223,10 +228,10 @@ limits what goes into the curve, not what it makes; the Exciter's High Cut came 
 - At 2x a loud tone high in the band, driven hard into Fold, aliases 15 dB under itself; 4x or 8x are for that.
 - With Band on, a shape whose slope at its middle isn't 1 plays the band that much louder or quieter than the rest even
   undriven: Fold's middle is steeper by pi / 2, so its band comes out 3.9 dB over the rest.
-- To limits what goes into the curve, not the harmonics the curve makes of it, which reach above To; Tone below 0 is the
-  way to darken them.
-- A To set (typed or automated) under an octave above From plays an octave above From, while its knob shows the value
-  set; a drag in the picture moves both to what plays.
+- The High Cut limits what goes into the curve, not the harmonics the curve makes of it, which reach above the High Cut;
+  Tone below 0 is the way to darken them.
+- A High Cut set (typed or automated) under an octave above the Low Cut plays an octave above the Low Cut, while its
+  knob shows the value set; a drag in the picture moves both to what plays.
 - Auto Gain only undoes the Drive; it does not match the loudness of what comes out to what went in.
 - A drag on the curve starts from the Drive as modulation plays it, and sets that as the value by hand.
 
@@ -248,8 +253,8 @@ Ten minutes, on a bass, a vocal, a snare, a bright synth and a whole mix. Hand c
 
 - Its curves are played by their antiderivatives at up to 8x, the worst alias 61.8 dB under the tone at 8x
   (`tests/AntialiasingTests.cpp`); a quiet sound keeps its level within 0.1 dB at any Color; its Band is flat within
-  0.1 dB while it bends nothing, and adds nothing under From but its crossover's slope (80 dB under at 8x); the dry copy
-  meets the sound in phase to 60 dB (this page). The Exciter's eight presets were matched within 2.5 dB a band.
+  0.1 dB while it bends nothing, and adds nothing under the Low Cut but its crossover's slope (80 dB under at 8x); the
+  dry copy meets the sound in phase to 60 dB (this page). The Exciter's eight presets were matched within 2.5 dB a band.
 - At its default Quality, 2x, a high tone driven hard into Fold aliases 15 dB under itself, where a flagship
   saturation plug-in oversamples more by default.
 - Against a flagship saturation plug-in: one band (no multiband with settings per band), six fixed curves with none

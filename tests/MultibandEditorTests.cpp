@@ -80,8 +80,8 @@ bool isPoint (std::string_view id)
 }
 
 // Whether a parameter's control shows with a band selected: a global one always (but the key's cuts only where the Sidechain
-// part shows), and the low, mid and high bands' levels, under the bands' graph; a band's solo with that band, Mid Drives
-// Master with the master, and a band's own with it.
+// part shows), and the low, mid and high bands' levels, under the bands' graph; a band's solo with that band, Hears Mid
+// with the master, and a band's own with it.
 bool showsWith (int index, int band, bool sidechainShows)
 {
     if (index == Multiband::keyLowCut || index == Multiband::keyHighCut)
@@ -163,7 +163,7 @@ TEST_CASE ("The multiband's editor has a control for every parameter but its cur
     CHECK_FALSE (editor.getMonitorButton().isVisible());
     CHECK_FALSE (editor.getSidechainTab().isVisible());
 
-    // The master's controls show, then the mid band's, picked by its tab; the master has no solo, and Mid Drives is its.
+    // The master's controls show, then the mid band's, picked by its tab; the master has no solo, and Hears Mid is its.
     checkShownWhole (editor, Multiband::master, true);
     CHECK (editor.findControlForTests ("masterPre")->isShowing());
     CHECK (editor.findControlForTests ("masterPost")->isShowing());
@@ -185,7 +185,7 @@ TEST_CASE ("The multiband's editor has a control for every parameter but its cur
     // Monitor's traces are in its Traces menu, each ticked while it shows; an item switches it.
     const auto menu = editor.getTracesMenu();
 
-    for (const auto* name : { "In", "Band In", "Out", "Heard", "Gain", "All Gains", "Pre/Post" })
+    for (const auto* name : { "In", "Band In", "Out", "Heard", "Gain", "All Gains", "Input/Output Gains" })
         CHECK (phazite::test::findMenuItem (menu, { name }) != nullptr);
 
     REQUIRE (phazite::test::findMenuItem (menu, { "Heard" }) != nullptr);
@@ -208,7 +208,7 @@ TEST_CASE ("The multiband's editor fits the default dock on one page, its bands'
     CHECK_FALSE (editor.getLayout().usesTabs (1));
 
     // The graph, and the knobs it is drawn by beside it: the crossovers with their slopes, the low cut, the bands' levels and
-    // LMH Mix and Delay, every one whole in the editor.
+    // Band Mix and Look-Ahead, every one whole in the editor.
     CHECK (editor.getBandsGraph().isShowing());
     CHECK (editor.getBandsGraph().getWidth() >= 200);
 
@@ -284,7 +284,7 @@ TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's lev
     CHECK (song.valueOf ("lowFrequency") == doctest::Approx (240.0f).epsilon (0.04));
     CHECK (song.describeUndo() == juce::String ("Undo Change Low Frequency"));
 
-    // The mid band, up by 6 dB: its level, which is its Post (Pre stays as it was), as one undo step.
+    // The mid band, up by 6 dB: its level, which is its Output (its Input stays as it was), as one undo step.
     const auto inMid = juce::roundToInt (editor.getBandsX (1000.0));
     mouse.press ({ inMid, juce::roundToInt (editor.getBandsY (0.0f)) });
     mouse.dragTo ({ inMid, juce::roundToInt (editor.getBandsY (3.0f)) });
@@ -292,7 +292,7 @@ TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's lev
     mouse.release();
     CHECK (std::abs (song.valueOf ("midPost") - 6.0f) < 0.6f); // within a pixel of the graph
     CHECK (song.valueOf ("midPre") == doctest::Approx (0.0f));
-    CHECK (song.describeUndo() == juce::String ("Undo Change Mid Post"));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Mid Output"));
     phazite::undo (*song.song);
     CHECK (song.valueOf ("midPost") == doctest::Approx (0.0f));
     editor.refresh();
@@ -309,7 +309,7 @@ TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's lev
     knobMouse.release();
     const auto turned = song.valueOf ("midPost");
     CHECK (turned > 0.5f);
-    CHECK (song.describeUndo() == juce::String ("Undo Change Mid Post"));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Mid Output"));
     phazite::undo (*song.song);
     CHECK (song.valueOf ("midPost") == doctest::Approx (0.0f));
 
@@ -327,7 +327,7 @@ TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's lev
     mouse.click ({ juce::roundToInt (editor.getBandsX (60.0)), middle });
     CHECK (editor.getSelectedBand() == Multiband::low);
     CHECK (song.valueOf ("lowPost") == doctest::Approx (0.0f));
-    CHECK (song.describeUndo() == juce::String ("Undo Change Mid Post"));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Mid Output"));
 
     // A double-click puts a crossover back where it started.
     mouse.doubleClick ({ juce::roundToInt (editor.getBandsX (240.0)), middle });

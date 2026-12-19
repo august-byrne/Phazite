@@ -37,9 +37,10 @@ namespace
         words::timeEditor::texts::tapeStopTheSound,
     };
 
-    juce::String getChoiceText (const ParameterHandle& handle)
+    // A value as its control shows it, with its unit ("20%", "400 ms", "1/8").
+    juce::String getValueText (const ParameterHandle& handle)
     {
-        return handle.getText (handle.getValue());
+        return graph::describeValue (handle, handle.getValue());
     }
 
     // The Speed's choices as the ratios they are, and the nearest choice to a ratio.
@@ -161,6 +162,26 @@ public:
     }
 
     float getShownProgress() const { return shownProgress; }
+
+    // What its corners say of the mode's values, each by its name and as its control shows it: the left's, then the right's.
+    std::pair<juce::String, juce::String> getReadouts() const
+    {
+        namespace said = words::timeEditor::readouts;
+
+        switch (mode)
+        {
+            case Time::Mode::halfSpeed:
+                return { said::loopAndSpeed (getValueText (loop), getValueText (speed)), said::smooth (getValueText (smooth)) };
+            case Time::Mode::stutter:
+                return { said::sliceAndEvery (getValueText (slice), getValueText (every)),
+                         said::gateAndPitch (getValueText (gate), getValueText (pitch)) };
+            case Time::Mode::tapeStop:
+                return { said::stopAndCurve (getValueText (devices::isOn (stopSync.getValue()) ? stopNote : stop), getValueText (curve)),
+                         said::start (getValueText (start)) };
+        }
+
+        return {};
+    }
 
     juce::String getTooltip() override { return dot.getDrag().getTooltip(); }
 
@@ -318,8 +339,8 @@ private:
         g.setColour (tint);
         g.drawLine (area.getX(), area.getBottom(), area.getRight(), yForSpeed (ratio), GraphTint::curveWidth);
 
-        graph::paintReadouts (g, p, area, words::timeEditor::readouts::loopAndSpeed (getChoiceText (loop), getChoiceText (speed)),
-                              words::timeEditor::readouts::smooth (smooth.getText (smooth.getValue())));
+        const auto [first, second] = getReadouts();
+        graph::paintReadouts (g, p, area, first, second);
     }
 
     void paintStutter (juce::Graphics& g, const Palette& p, juce::Colour tint, juce::Rectangle<float> area) const
@@ -357,8 +378,8 @@ private:
                                                 std::max (1.0f, stepWidth * gate.getValue() - 2.0f), GraphTint::barThickness));
         }
 
-        graph::paintReadouts (g, p, area, words::timeEditor::readouts::sliceAndEvery (getChoiceText (slice), getChoiceText (every)),
-                              words::timeEditor::readouts::gateAndPitch (gate.getText (gate.getValue()), pitch.getText (pitch.getValue())));
+        const auto [first, second] = getReadouts();
+        graph::paintReadouts (g, p, area, first, second);
     }
 
     void paintTapeStop (juce::Graphics& g, const Palette& p, juce::Colour tint, juce::Rectangle<float> area) const
@@ -397,9 +418,8 @@ private:
         g.setColour (tint.withAlpha (GraphTint::marker));
         g.strokePath (startCurve, juce::PathStrokeType (GraphTint::curveWidth));
 
-        const auto stopText = devices::isOn (stopSync.getValue()) ? getChoiceText (stopNote) : stop.getText (stop.getValue());
-        graph::paintReadouts (g, p, area, words::timeEditor::readouts::stopAndCurve (stopText, curve.getText (curve.getValue())),
-                              words::timeEditor::readouts::start (start.getText (start.getValue())));
+        const auto [first, second] = getReadouts();
+        graph::paintReadouts (g, p, area, first, second);
     }
 
     // What it draws now, against what it drew: true where it moved.
@@ -497,6 +517,11 @@ juce::Button& TimeEditor::getEngageButton() const noexcept
 float TimeEditor::getShownProgress() const
 {
     return picture->getShownProgress();
+}
+
+std::pair<juce::String, juce::String> TimeEditor::getReadouts() const
+{
+    return picture->getReadouts();
 }
 
 void TimeEditor::modeShown (int mode)

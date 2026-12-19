@@ -25,10 +25,10 @@ namespace
 {
 constexpr const char* aboutTheControls =
     "# What each editor of Phazite's own devices shows of its device's parameters (tests/GoldenEditorTests.cpp): its modes'\n"
-    "# tabs, then each mode's columns, each part's title and switch, and each control in order: the name shown for it, its\n"
-    "# parameter's ID, its kind, and what its tooltip says besides the parameter's range: help (the parameter's own), help\n"
-    "# here (its editor's, in the parameter's place) or own tooltip (its editor's whole). A change here is a change to what an\n"
-    "# editor shows: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.\n";
+    "# tabs, then each mode's columns, each part's title ((untitled) for one without) and switch, and each control in order:\n"
+    "# the name shown for it, its parameter's ID, its kind, and what its tooltip says besides the parameter's range: help\n"
+    "# (the parameter's own), help here (its editor's, in the parameter's place) or own tooltip (its editor's whole). A change\n"
+    "# here is a change to what an editor shows: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.\n";
 
 juce::String toString (std::string_view text)
 {
@@ -68,7 +68,9 @@ juce::String getKind (const juce::Component& control)
 // The name shown for a control: in a grid of controls, the label over its value; a button's text; else its title.
 juce::String getShownName (juce::Component& control)
 {
-    if (auto* grid = dynamic_cast<phazite::ui::ParameterControls*> (control.getParentComponent()))
+    auto* button = dynamic_cast<juce::Button*> (&control);
+
+    if (auto* grid = dynamic_cast<phazite::ui::ParameterControls*> (control.getParentComponent()); grid != nullptr && button == nullptr)
     {
         const auto index = grid->getIndexOfChildComponent (&control);
 
@@ -76,7 +78,7 @@ juce::String getShownName (juce::Component& control)
             return label->getText();
     }
 
-    if (auto* button = dynamic_cast<juce::Button*> (&control); button != nullptr && button->getButtonText().isNotEmpty())
+    if (button != nullptr && button->getButtonText().isNotEmpty())
         return button->getButtonText();
 
     return control.getTitle();
@@ -85,7 +87,10 @@ juce::String getShownName (juce::Component& control)
 // What a control's tooltip says besides its parameter's range, if anything.
 juce::String describeHelp (juce::Component& control, const phazite::DeviceHandle& device, phazite::devices::DeviceParameter parameter)
 {
-    auto* client = dynamic_cast<juce::SettableTooltipClient*> (&control);
+    // A choice's buttons: their tooltip, the same on each.
+    auto* buttons = dynamic_cast<phazite::ui::ChoiceButtons*> (&control);
+    auto* client = buttons != nullptr && buttons->getNumButtons() > 0 ? dynamic_cast<juce::SettableTooltipClient*> (&buttons->getButton (0))
+                                                                      : dynamic_cast<juce::SettableTooltipClient*> (&control);
     const auto* info = phazite::ui::findParameterInfo (device, parameter);
 
     if (client == nullptr || info == nullptr || client->getTooltip().isEmpty())
@@ -211,15 +216,19 @@ juce::StringArray describeEditor (const phazite::devices::DeviceInfo& info)
     std::vector<phazite::ui::ParameterControls*> grids;
     findGrids (*editor, grids);
 
-    for (int mode = 0; mode < base->getNumLayouts(); ++mode)
+    const auto addGridsOf = [&grids] (const phazite::ui::DeviceLayout& layout)
     {
-        const auto& layout = base->getModeLayout (mode);
-
         for (int column = 0; column < layout.getNumColumns(); ++column)
             for (int part = 0; part < layout.getNumParts (column); ++part)
                 if (auto* content = layout.getContent (column, part))
                     findGrids (*content, grids);
-    }
+    };
+
+    for (int view = 0; view < base->getNumViews(); ++view)
+        addGridsOf (base->getViewLayout (view));
+
+    if (const auto* corner = base->getCorner())
+        addGridsOf (*corner);
 
     const auto count = (int) info.parameters.size();
 
@@ -235,20 +244,22 @@ juce::StringArray describeEditor (const phazite::devices::DeviceInfo& info)
     if (auto* tabs = base->getModeTabs())
         lines.add ("modes: " + describer.describe (*tabs));
 
-    for (int mode = 0; mode < base->getNumLayouts(); ++mode)
+    // What the header holds besides the modes' tabs: what the whole device is set by.
+    if (auto* header = base->getHeader())
+        for (auto* item : header->getChildren())
+            if (item != base->getModeTabs() && describer.parameters.count (item) > 0)
+                lines.add ("header: " + describer.describe (*item));
+
+    const auto addLayout = [&lines, &describer] (const phazite::ui::DeviceLayout& layout)
     {
-        if (auto* tabs = base->getModeTabs())
-            lines.add ("-- mode " + juce::String (mode + 1) + ": " + tabs->getTab (mode).getButtonText());
-
-        const auto& layout = base->getModeLayout (mode);
-
         for (int column = 0; column < layout.getNumColumns(); ++column)
         {
             lines.add ("column " + juce::String (column + 1));
 
             for (int part = 0; part < layout.getNumParts (column); ++part)
             {
-                auto title = "  part: " + layout.getTitle (column, part);
+                const auto partTitle = layout.getTitle (column, part);
+                auto title = "  part: " + (partTitle.isNotEmpty() ? partTitle : juce::String ("(untitled)"));
 
                 if (auto* partSwitch = layout.getTitleSwitch (column, part))
                     title << " [" << describer.describe (*partSwitch) << "]";
@@ -259,6 +270,26 @@ juce::StringArray describeEditor (const phazite::devices::DeviceInfo& info)
                     describer.addControls (*content, lines);
             }
         }
+    };
+
+    // Each view: a mode's Main and More, a named view, or a Main and its More.
+    for (int view = 0; view < base->getNumViews(); ++view)
+    {
+        if (auto* tabs = base->getModeTabs())
+            lines.add ("-- mode " + juce::String (base->getViewMode (view) + 1) + ": "
+                       + tabs->getTab (base->getViewMode (view)).getButtonText() + (base->isMoreView (view) ? ", More" : ""));
+        else if (base->getViewName (view).isNotEmpty())
+            lines.add ("-- view: " + base->getViewName (view));
+        else if (base->isMoreView (view))
+            lines.add ("-- More");
+
+        addLayout (base->getViewLayout (view));
+    }
+
+    if (const auto* corner = base->getCorner())
+    {
+        lines.add ("-- corner");
+        addLayout (*corner);
     }
 
     editor = nullptr; // before its song

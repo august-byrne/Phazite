@@ -31,7 +31,7 @@ The editor groups them as Carrier, Voice, Range and Response.
 | Bands | 8, 12, 16, 24, 32, 40 | 16 | How many bands the voice and the carrier are split into. A change fades the sound out and in again over 10 ms each way. |
 | Low Frequency | 40 Hz to 1 kHz | 100 Hz | The lowest band's centre. The editor calls it Low. |
 | High Frequency | 2 to 18 kHz | 10 kHz | The highest band's centre, kept at least one and a half times the lowest. The editor calls it High. |
-| Band Width | 25 to 200 % | 100 % | How wide each band is: at 100 % neighbouring bands meet at their -3 dB points. The editor calls it Width. |
+| Band Width | 25 to 200 % | 100 % | How wide each band is: at 100 % neighbouring bands meet at their -3 dB points. |
 
 ### Response
 
@@ -39,8 +39,8 @@ The editor groups them as Carrier, Voice, Range and Response.
 | --- | --- | --- | --- |
 | Attack | 0.5 to 50 ms | 2 ms | How fast a band's level follows the voice up. |
 | Release | 5 to 500 ms | 20 ms | How fast a band's level follows the voice down. |
-| Brightness | -100 to +100 % | 0 % | Tilts the bands' levels around 1 kHz, by up to 3 dB an octave either way. The editor calls it Bright. |
-| Stereo | 0 to 100 % | 0 % | Sends the bands left and right in turn. The mono sum stays as it was. |
+| Brightness | -100 to +100 % | 0 % | Tilts the bands' levels around 1 kHz, by up to 3 dB an octave either way. |
+| Width | 0 to 100 % | 0 % | Sends the bands left and right in turn. The mono sum stays as it was. |
 | Output | -24 to +24 dB | 0 dB | A gain on what goes out. |
 | Mix | 0 to 100 % | 100 % | How much of what plays is the vocoder's sound and how much the voice as it came in. The device's runner applies it, not the vocoder; it is in the device's line in the Devices view ([Devices](../devices.md)). |
 
@@ -68,7 +68,7 @@ of 30 %, all of it at 60 %, as loud as the carrier has been lately times the Unv
 silent.
 
 Every other band plays upside down, so that neighbouring bands add up where they overlap instead of cancelling.
-Stereo pans the even bands one way and the odd bands the other. The vocoder has no latency.
+Width pans the even bands one way and the odd bands the other. The vocoder has no latency.
 
 For how a sidechain's track is picked and what it hears of a muted or soloed track, see [Devices](../devices.md).
 Picking a track for the vocoder makes Track the carrier in the same undo step.

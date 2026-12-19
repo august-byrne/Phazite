@@ -418,9 +418,9 @@ private:
 
 //==============================================================================
 // The Band: the spectrum of what comes in (pale) and of what goes out (in the device's colour), with the band lit between
-// From and To as it plays (To an octave above From at least), its edges drawn as bars. A press takes the nearer edge, which
-// the drag moves sideways from where it is drawn, as one undo step (graph::HandleDrag): Escape takes it back. From pushes
-// To up ahead of it, so that the knobs show what plays.
+// Low Cut and High Cut as it plays (High Cut an octave above Low Cut at least), its edges drawn as bars. A press takes the
+// nearer edge, which the drag moves sideways from where it is drawn, as one undo step (graph::HandleDrag): Escape takes it
+// back. Low Cut pushes High Cut up ahead of it, so that the knobs show what plays.
 class SaturatorEditor::BandView : public juce::Component,
                                   public juce::TooltipClient,
                                   private DisplayTicker::Display
@@ -443,8 +443,8 @@ public:
             repaint();
         };
 
-        // The nearer edge, anywhere on it, as the band is one control of two edges; of two as near, From, which can always move:
-        // To shows an octave above From at least (Saturator::getBand()), and one held there by From doesn't move down.
+        // The nearer edge, anywhere on it, as the band is one control of two edges; of two as near, Low Cut, which can always move:
+        // High Cut shows an octave above Low Cut at least (Saturator::getBand()), and one held there by Low Cut doesn't move down.
         drag.makeHandles = [this]
         {
             std::vector<graph::Handle> edges;
@@ -535,9 +535,9 @@ public:
         if (! drag.isTaken())
             return;
 
-        // To stays an octave above From, as the saturator plays it: so a drag of To starts from where its edge is drawn
-        // (above its knob's value, if that is set under the octave) and stops an octave above From, and a drag of From
-        // pushes To up ahead of it, back as From comes down again; after either, the knobs show what plays.
+        // High Cut stays an octave above Low Cut, as the saturator plays it: so a drag of High Cut starts from where its edge is drawn
+        // (above its knob's value, if that is set under the octave) and stops an octave above Low Cut, and a drag of Low Cut
+        // pushes High Cut up ahead of it, back as Low Cut comes down again; after either, the knobs show what plays.
         const auto moved = drag.getMoved (e).x;
         const auto axis = getAxis();
         auto& toEdge = parameters[(size_t) Saturator::bandHigh];
@@ -548,9 +548,9 @@ public:
             drag.moveAlong (
                 0, moved, [&axis] (float hertz) { return axis.xFor (hertz); }, [&axis] (float x) { return (float) axis.frequencyAt (x); });
 
-            // To is written only as From pushes it or lets it back (while its lane plays, its value follows the lane, which
-            // the drag mustn't write into its step). Set outside a gesture of its own, the change joins From's step, which
-            // Escape takes back whole, and begins no recording of To.
+            // High Cut is written only as Low Cut pushes it or lets it back (while its lane plays, its value follows the lane, which
+            // the drag mustn't write into its step). Set outside a gesture of its own, the change joins Low Cut's step, which
+            // Escape takes back whole, and begins no recording of High Cut.
             const auto least = 2.0f * parameters[(size_t) Saturator::bandLow].getBaseValue();
 
             if (least > otherAtPress)
@@ -596,7 +596,7 @@ private:
     graph::SpectrumTrace input, output;
     int dragged = Saturator::bandLow;
     float otherAtPress = 0.0f; // the other edge's value as the press found it
-    bool pushed = false;       // From has pushed To in this drag, to pushedTo
+    bool pushed = false;       // Low Cut has pushed High Cut in this drag, to pushedTo
     float pushedTo = 0.0f;
     DrawnNumbers drawn;
 
@@ -649,7 +649,7 @@ private:
 };
 
 //==============================================================================
-// The Band's part: its picture, growing with what the column has to spare, over From, To and Listen. While Listen is on and
+// The Band's part: its picture, growing with what the column has to spare, over Low Cut, High Cut and Listen. While Listen is on and
 // the editor shows, the saturator plays the band alone (Saturator::listenToBand(), which the editor asks for again at each
 // refresh); hidden, or with the editor gone, the sound comes back within half a second.
 class SaturatorEditor::BandPart : public juce::Component
@@ -709,7 +709,9 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
     // The Band, switched at its title's right end, faint while it is off.
     auto& view = keep (std::make_unique<BandView> (device));
     bandView = &view;
-    auto& edges = makeControls ({ Saturator::bandLow, Saturator::bandHigh }, 2);
+    auto& edges = makeControls (
+        { { Saturator::bandLow, words::saturatorEditor::texts::lowCut }, { Saturator::bandHigh, words::saturatorEditor::texts::highCut } },
+        2);
 
     auto& part = keep (std::make_unique<BandPart> (view, edges));
     bandPart = &part;

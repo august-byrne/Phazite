@@ -44,7 +44,7 @@ and Density.
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Drive | on, off | on | The part's switch. |
-| Distortion | 0 to 100 % | 15 % | A record's groove's tracing distortion, the loud highs breaking up and the bass staying clean; or a tape's saturation of the whole sound, the highs first. |
+| Drive Amount | 0 to 100 % | 15 % | A record's groove's tracing distortion, the loud highs breaking up and the bass staying clean; or a tape's saturation of the whole sound, the highs first. Labelled Drive. |
 | Head Bump | 0 to 6 dB | 0 dB | The tape's: a lift of the lows around 60 Hz, as a playback head gives. |
 
 ### Stereo
@@ -111,10 +111,11 @@ high tone at -6 dBFS fold back at twice the rate louder than the record's do (18
 aliases are louder. The Head Bump is a bell at 60 Hz with a Q of 1.4, as many decibels as it says, after the curve;
 at 0 dB it isn't played.
 
-In both, only what the curve bends is added to the sound, which itself passes untouched, so at 0 % there is no curve
-at all and a quiet sound keeps its level at any Distortion; what is added goes through a high-pass (the record's at 20 Hz, its curve taking the highs alone; the tape's at 2 Hz, so that a bass keeps its saturation), so that a
-lopsided wave, which even the tape's symmetric curve bends unevenly, leaves no DC. The curves play at twice the rate by
-their antiderivatives, so that they don't alias.
+In both, only what the curve bends is added to the sound, which itself passes untouched, so at 0 % there is no curve at
+all and a quiet sound keeps its level at any Drive Amount; what is added goes through a high-pass (the record's at
+20 Hz, its curve taking the highs alone; the tape's at 2 Hz, so that a bass keeps its saturation), so that a lopsided
+wave, which even the tape's symmetric curve bends unevenly, leaves no DC. The curves play at twice the rate by their
+antiderivatives, so that they don't alias.
 
 **A record's noise.** The hiss is pink from 60 Hz to 2 kHz and falls 6 dB an octave more from 2.1 kHz, the RIAA
 curve's corner, half alike on the two sides. The crackle is clicks at random times: most small and bright, a few large
@@ -189,8 +190,8 @@ Cut's knob (the band faint while it is off).
 
 A drag up or down on the record, the reels or the pitch turns the Wow, as one undo step, and the wheel turns the Wow
 Rate. The band's ends drag sideways, the nearer one lit. Beside the picture are the parts, each with its switch at the
-right end of its title, faint while off: Wobble (Wow, Rate and Flutter), Noise (Hiss, then Crackle and Density on the
-record, Dropouts on the tape), Drive (Distortion, and Head Bump on the tape) and Stereo (Width and Bass Mono). Each page
+right end of its title, faint while off: Wobble (Wow, Wow Rate and Flutter), Noise (Hiss, then Crackle and Density on the
+record, Dropouts on the tape), Drive (its amount, and Head Bump on the tape) and Stereo (Width and Bass Mono). Each page
 is whole in the default dock.
 
 ## Limits
@@ -224,7 +225,7 @@ Ten minutes, on keys, a drum bus, a bass and a whole mix. Hand check E8 goes fur
 | A drum bus, then a bass | `Age/Tapes/Tape Saturation` | Thicker, rounded highs, no wobble or noise; the bass stays saturated, not louder |
 | A record's old sound on a loop | `Age/Records/Old 78`, then `Age/Lo-Fi/Dusty Lo-Fi` | Narrow band, loud crackle, the same clicks each time the loop plays (they follow the song's place) |
 | A held sine at 440 Hz: the test tone | Wow 25 cents at Rate 0.25 Hz; turn the Rate to 4 Hz quickly | The pitch bends a little on the way, never a swoop (at most twice the Wow, this page) |
-| A loud hi-hat or a bright synth | Tape, Distortion 100 % | The Limits' weakest place: a soft symmetric curve, not a tape's hysteresis; whether the saturation sounds like tape or like a clipper to you |
+| A loud hi-hat or a bright synth | Tape, Drive 100 % | The Limits' weakest place: a soft symmetric curve, not a tape's hysteresis; whether the saturation sounds like tape or like a clipper to you |
 
 ## Verdict
 

@@ -1100,11 +1100,10 @@ TEST_CASE ("The Attack and the Release say what they do: on Compress's page to a
     const juce::String howToTurn ("Drag up or down, or click it and type a value; double-click for where it started, or right-click to "
                                   "automate or modulate it");
     CHECK (tooltipOf ("attack")
-           == "Attack: how fast the gain goes down: a compressor gripping, a gate closing. From 0.100 to 200.000, 10.000 at first. "
+           == "Attack: how fast the gain goes down: a compressor gripping, a gate closing. From 0.10 ms to 200 ms, 10.0 ms at first. "
                   + howToTurn);
     CHECK (tooltipOf ("release")
-           == "Release: how fast the gain comes back: a compressor letting go, a gate opening. From 0.100 to 2000.000, 120.000 at "
-              "first. "
+           == "Release: how fast the gain comes back: a compressor letting go, a gate opening. From 0.10 ms to 2.00 s, 120 ms at first. "
                   + howToTurn);
     const auto menu = editor.getCurve().isShowing() ? phazite::ui::DynamicsCurveTools (editor.getCurve()).getMenu() : juce::PopupMenu();
     CHECK (phazite::test::findMenuItem (menu, { "Shapes", "Gates: the Attack closes them, the Release opens them" }) != nullptr);
@@ -1112,11 +1111,11 @@ TEST_CASE ("The Attack and the Release say what they do: on Compress's page to a
     // Ducking, the gate isn't drawn: the Attack says its range alone, and the Release what Duck does with a short one.
     clickMode (editor, Compressor::Mode::duck);
     REQUIRE (editor.isDucking());
-    CHECK (tooltipOf ("attack") == "Attack: from 0.100 to 200.000, 10.000 at first. " + howToTurn);
+    CHECK (tooltipOf ("attack") == "Attack: from 0.10 ms to 200 ms, 10.0 ms at first. " + howToTurn);
     CHECK (tooltipOf ("release")
            == "Release: the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate on Compress's "
-              "page may have, comes back over 1 ms here, so that the whole depth doesn't click back). From 0.100 to 2000.000, "
-              "120.000 at first. "
+              "page may have, comes back over 1 ms here, so that the whole depth doesn't click back). From 0.10 ms to 2.00 s, "
+              "120 ms at first. "
                   + howToTurn);
 }
 

@@ -699,7 +699,8 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
                                       .minimumWidth = GraphTint::minimumWidth };
     const auto recordNoise =
         switched (makeControlsPart (words::ageEditor::texts::noise, { Age::hiss, Age::crackle, Age::density }, 3), Age::noise);
-    const auto recordDrive = switched (makeControlsPart (words::ageEditor::texts::drive, { Age::distortion }, 1), Age::drive);
+    const auto recordDrive = switched (
+        makeControlsPart (words::ageEditor::texts::drive, { { Age::distortion, words::ageEditor::texts::drive } }, 1), Age::drive);
 
     // The tape: its dropouts, its saturation and its head bump.
     const DeviceLayout::Part tape { .title = words::ageEditor::texts::tape,
@@ -710,7 +711,9 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
                                     .grows = true,
                                     .minimumWidth = GraphTint::minimumWidth };
     const auto tapeNoise = switched (makeControlsPart (words::ageEditor::texts::noise, { Age::hiss, Age::dropouts }, 2), Age::noise);
-    const auto tapeDrive = switched (makeControlsPart (words::ageEditor::texts::drive, { Age::distortion, Age::headBump }, 2), Age::drive);
+    const auto tapeDrive = switched (
+        makeControlsPart (words::ageEditor::texts::drive, { { Age::distortion, words::ageEditor::texts::drive }, Age::headBump }, 2),
+        Age::drive);
 
     setModes (Age::medium,
               { { { record }, { wobblePart, recordNoise }, { recordDrive, stereoPart } },

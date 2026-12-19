@@ -7,8 +7,8 @@
 // (and whose knobs are at its ends), with the Band's switch. A drag up or down on the record, the reels or the pitch is the
 // wow, as one undo step, and the wheel turns its rate. The pointer moves up and down over the record and the pitch, which
 // ring the record, and sideways over the band, whose nearer end, which a press takes, lights up (GraphDot.h). Then its parts,
-// each with its switch at the right end of its title, faint while off: Wobble (Wow, Rate, Flutter), Noise (Hiss, and Crackle
-// and Density on the record, Dropouts on the tape), Drive (Distortion, and Head Bump on the tape) and Stereo (Width, Bass
+// each with its switch at the right end of its title, faint while off: Wobble (Wow, Wow Rate, Flutter), Noise (Hiss, and Crackle
+// and Density on the record, Dropouts on the tape), Drive (its amount, and Head Bump on the tape) and Stereo (Width, Bass
 // Mono).
 #pragma once
 

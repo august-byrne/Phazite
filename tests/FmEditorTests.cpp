@@ -264,7 +264,7 @@ TEST_CASE ("Dragging an FM operator's strip changes it as one undo step; switche
     CHECK (editor.findControlForTests ("op1Level")->getParentComponent()->getAlpha() == 1.0f);
 }
 
-TEST_CASE ("Each FM operator's Phase is in its Tone group, in degrees, dragged as one undo step, and faint while the phases run free")
+TEST_CASE ("Each FM operator's Start Phase is in its Tone group, in degrees, dragged as one undo step, and faint while the phases run free")
 {
     Screen screen;
     screen.dock();
@@ -300,7 +300,7 @@ TEST_CASE ("Each FM operator's Phase is in its Tone group, in degrees, dragged a
     mouse.release();
     CHECK (screen.getValue ("op3Phase") > 180.0f);
     CHECK (screen.getValue ("op3Phase") <= 360.0f);
-    CHECK (screen.describeUndo() == juce::String ("Undo Change Op 3 Phase"));
+    CHECK (screen.describeUndo() == juce::String ("Undo Change Op 3 Start Phase"));
 
     // While the phases run free it means nothing, and shows faint; the wave and the feedback beside it as they were.
     CHECK (phase->getAlpha() == 1.0f);

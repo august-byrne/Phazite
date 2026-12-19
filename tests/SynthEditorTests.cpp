@@ -19,6 +19,7 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/ProjectContext.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/devices/ParameterControls.h"
 #include "ui/devices/SynthEditor.h"
 #include "ui/input/LibraryDrag.h"
 
@@ -32,6 +33,27 @@ namespace
 {
 using phazite::devices::Synth;
 using phazite::ui::SynthEditor;
+
+// The first page whose name holds the words; -1 where none does.
+int findPage (const phazite::ui::DeviceLayout& layout, const char* words)
+{
+    for (int page = 0; page < layout.getNumPages(); ++page)
+        if (layout.getPageName (page).contains (words))
+            return page;
+
+    return -1;
+}
+
+// Every page's name, for a failure's message.
+std::string getPageNames (const phazite::ui::DeviceLayout& layout)
+{
+    juce::StringArray names;
+
+    for (int page = 0; page < layout.getNumPages(); ++page)
+        names.add (layout.getPageName (page));
+
+    return names.joinIntoString (" | ").toStdString();
+}
 
 // The synth on a project's first track, and its editor in a window.
 struct Screen
@@ -194,14 +216,16 @@ TEST_CASE ("The synth's editor fits the dock: its parts in pages, the modulation
     CHECK (editor.getTableView (1).isShowing());
     CHECK (editor.getLayout().usesTabs (6));
 
-    // As wide and as tall as the dock at the default window: four pages, the first with both oscillators, whole, the last the
-    // unison beside the modulation.
+    // As wide and as tall as the dock at the default window: pages, the first with both oscillators, whole, the last the
+    // modulation.
     constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
     REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
     editor.setSize (dockWidth, dockHeight);
-    REQUIRE (editor.getLayout().getNumPages() == 4);
-    CHECK (editor.getLayout().getPageName (3).contains ("Unison"));
-    CHECK (editor.getLayout().getPageName (3).contains ("Modulation"));
+    const auto pages = editor.getLayout().getNumPages();
+    CAPTURE (getPageNames (editor.getLayout()));
+    REQUIRE (pages >= 4);
+    CHECK (findPage (editor.getLayout(), "Unison") > 2);
+    CHECK (findPage (editor.getLayout(), "Modulation") == pages - 1);
     CHECK (editor.getTableView (0).isShowing());
     CHECK (editor.getTableView (1).isShowing());
     CHECK (editor.getTableView (0).getHeight() > 0);
@@ -212,7 +236,7 @@ TEST_CASE ("The synth's editor fits the dock: its parts in pages, the modulation
     CHECK (editor.findControlForTests ("cutoff")->isShowing());
 
     // Every page's tab fits the dock's bar: no More tab.
-    CHECK (editor.getLayout().getNumPagesInBar() == 4);
+    CHECK (editor.getLayout().getNumPagesInBar() == pages);
     CHECK_FALSE (editor.getLayout().getMoreTab()->isVisible());
 }
 
@@ -274,16 +298,20 @@ TEST_CASE ("The synth's editor shows the unison's stack and drift with its other
     Screen screen;
     auto& editor = *screen.editor;
 
-    // In the dock at the default window: the sub, the noise and how it plays on the third page, and the unison's six controls
-    // on the fourth, beside the modulation, all whole, none under a tab.
+    // In the dock at the default window: the sub, the noise and how it plays on a page after the oscillators' (how it plays
+    // under a tab of its own where the page is too short for its controls whole under the sub's), and the unison's six
+    // controls on a page after it, all whole, none other under a tab.
     constexpr int dockWidth = 552, dockHeight = 268;
     editor.setSize (dockWidth, dockHeight);
-    REQUIRE (editor.getLayout().getNumPages() == 4);
-    CHECK (editor.getLayout().getPageName (2).contains ("Sub and Noise"));
-    CHECK (editor.getLayout().getPageName (3).contains ("Unison"));
+    CAPTURE (getPageNames (editor.getLayout()));
+    const auto sub = findPage (editor.getLayout(), "Sub and Noise");
+    const auto unison = findPage (editor.getLayout(), "Unison");
+    REQUIRE (sub > 0);
+    REQUIRE (unison > sub);
 
     for (int column = 0; column < 6; ++column)
-        CHECK_FALSE (editor.getLayout().usesTabs (column));
+        if (column != 4)
+            CHECK_FALSE (editor.getLayout().usesTabs (column));
 
     const auto checkShowing = [&editor] (std::initializer_list<const char*> ids)
     {
@@ -297,11 +325,17 @@ TEST_CASE ("The synth's editor shows the unison's stack and drift with its other
         }
     };
 
-    editor.getLayout().showPage (2);
+    editor.getLayout().showPage (sub);
     phazite::test::checkChildrenApart (editor);
-    checkShowing ({ "subLevel", "noiseLevel", "voiceMode", "glide", "glideMode", "phase", "bendRange", "velocity", "level", "quality" });
+    checkShowing ({ "subLevel", "noiseLevel" });
 
-    editor.getLayout().showPage (3);
+    if (editor.getLayout().usesTabs (4))
+        editor.getLayout().showPart (4, 1);
+
+    phazite::test::checkChildrenApart (editor);
+    checkShowing ({ "voiceMode", "glide", "glideMode", "phase", "bendRange", "velocity", "level", "quality" });
+
+    editor.getLayout().showPage (unison);
     phazite::test::checkChildrenApart (editor);
     checkShowing ({ "unisonVoices", "unisonDetune", "unisonSpread", "unisonStack", "unisonDrift", "unisonPosition" });
 
@@ -366,24 +400,27 @@ TEST_CASE (
     CHECK (screen.getValue ("lfo1FadeIn") == doctest::Approx (250.0f));
     CHECK (screen.describeUndo() == juce::String ("Undo Change LFO 1 Fade In"));
 
-    auto* glideMode = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("glideMode"));
+    auto* glideMode = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("glideMode"));
     REQUIRE (glideMode != nullptr);
-    REQUIRE (glideMode->getNumItems() == 2);
-    CHECK (glideMode->getText() == juce::String ("Always"));
-    CHECK (glideMode->getItemText (1) == juce::String ("Legato"));
-    glideMode->setSelectedItemIndex (1, juce::sendNotificationSync);
+    REQUIRE (glideMode->getNumButtons() == 2);
+    CHECK (glideMode->getButton (0).getToggleState());
+    CHECK (glideMode->getButton (0).getButtonText() == juce::String ("Always"));
+    CHECK (glideMode->getButton (1).getButtonText() == juce::String ("Legato"));
+    glideMode->getButton (1).triggerClick();
+    phazite::test::dispatchPendingMessages();
     CHECK (screen.getValue ("glideMode") == doctest::Approx ((float) Synth::GlideMode::legato));
     CHECK (screen.describeUndo() == juce::String ("Undo Change Glide Mode"));
 
-    // Phase a list of Reset and Free, as the FM synth's, at Reset, its tooltip saying what each does.
-    auto* phase = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("phase"));
+    // Phase two buttons, Reset and Free, at Reset, their tooltips saying what each does.
+    auto* phase = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("phase"));
     REQUIRE (phase != nullptr);
-    CHECK (phase->getTitle() == juce::String ("Phase"));
-    REQUIRE (phase->getNumItems() == 2);
-    CHECK (phase->getText() == juce::String ("Reset"));
-    CHECK (phase->getItemText (1) == juce::String ("Free"));
-    CHECK (phase->getTooltip().contains ("run on from where they were"));
-    phase->setSelectedItemIndex (1, juce::sendNotificationSync);
+    REQUIRE (phase->getNumButtons() == 2);
+    CHECK (phase->getButton (0).getTitle() == juce::String ("Phase: Reset"));
+    CHECK (phase->getButton (0).getToggleState());
+    CHECK (phase->getButton (1).getButtonText() == juce::String ("Free"));
+    CHECK (phase->getButton (1).getTooltip().contains ("run on from where they were"));
+    phase->getButton (1).triggerClick();
+    phazite::test::dispatchPendingMessages();
     CHECK (screen.getValue ("phase") == doctest::Approx ((float) Synth::Phase::free));
     CHECK (screen.describeUndo() == juce::String ("Undo Change Phase"));
 
@@ -757,9 +794,9 @@ TEST_CASE ("The synth's Phase says what its two ways do, before its choices")
     CHECK (Synth::info.parameters[(size_t) Synth::phase].help.starts_with ("Reset starts every oscillator"));
 
     Screen screen;
-    auto* phase = dynamic_cast<juce::SettableTooltipClient*> (screen.editor->findControlForTests ("phase"));
+    auto* phase = dynamic_cast<phazite::ui::ChoiceButtons*> (screen.editor->findControlForTests ("phase"));
     REQUIRE (phase != nullptr);
-    CHECK (phase->getTooltip()
+    CHECK (phase->getButton (0).getTooltip()
            == "Phase: Reset starts every oscillator at the start of its wave at each note, so that a note sounds the same every "
               "time; Free lets the oscillators run on from where they were. Reset and Free, Reset at first");
 }

@@ -12,7 +12,7 @@ a flanger and a phaser on a sound in place.
 
 Each mode is played by an engine of its own (`src/devices/motion/Chorus.h`, `Flanger.h`, `Phaser.h`), which were the
 Chorus, the Flanger and the Phaser before roadmap step S6.10 made them one device. The three share their LFO, Feedback,
-Stereo and Safe Bass; a mode ignores the parameters it doesn't use. A new Motion is a chorus at the defaults of the
+Width and Safe Bass; a mode ignores the parameters it doesn't use. A new Motion is a chorus at the defaults of the
 Juno-60's first mode.
 
 ## Parameters
@@ -64,7 +64,7 @@ The same in every mode.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Stereo | 0 to 100 % | 100 % | How far ahead in the cycle the right side's LFO is, up to half a cycle: at 100 % the two sides sweep opposite ways. |
+| Width | 0 to 100 % | 100 % | How far ahead in the cycle the right side's LFO is, up to half a cycle: at 100 % the two sides sweep opposite ways. |
 | Safe Bass | 20 Hz to 1 kHz | 20 Hz | Leaves what is below it as it was: the effect hears only what is above. At its lowest it is off. |
 | Mix | 0 to 100 % | 50 % | How much of what plays is the effect (below). The device's runner applies it, not Motion; it is in the device's line in the Devices view ([Devices](../devices.md)). |
 
@@ -117,7 +117,7 @@ Motion has no latency.
 
 Each side has one delay line that every copy of that side reads, by 4-point Lagrange interpolation. A copy's delay is
 the Delay times one plus the Depth times the sweep, where the sweep is the LFO's shape, with Shimmer's fast sine on it,
-read at the copy's own place in the cycle (the right side ahead by Stereo, each voice after the one before by Voice
+read at the copy's own place in the cycle (the right side ahead by Width, each voice after the one before by Voice
 Phase) and, with Spread, squeezed into the copy's own part of the whole sweep. New delays glide between their control
 steps (from where a glide got to, where the song jumps in the middle of a step), and no copy lags by less than 2
 samples. At the defaults it is the first mode of the Juno-60's chorus: one copy a side, swept from 1.75 to 5.25 ms by
@@ -167,7 +167,7 @@ every page.
 
 | Mode | Its page, in order |
 | --- | --- |
-| Chorus | its picture; Sweep (Delay, Depth, large); LFO (Sync, Note, Rate, Shape); Voices (Voices, Phase, Spread, Shimmer); Tone (Feedback, High Cut); Stereo and Bass (Stereo, Safe Bass) |
+| Chorus | its picture; Sweep (Delay, Depth, large); LFO (Sync, Note, Rate, Shape); Voices (Voices, Phase, Spread, Shimmer); Tone (Feedback, High Cut); Stereo and Bass (Width, Safe Bass) |
 | Flanger | its picture; Sweep (Delay, Depth, large); LFO; Tone (Feedback); Stereo and Bass |
 | Phaser | its picture; Sweep (Frequency, Depth, large); LFO; Tone (Notches, Feedback, Spacing); Stereo and Bass |
 

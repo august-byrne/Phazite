@@ -8,13 +8,13 @@
     "output": "Output",
     "autoGain": "Auto Gain",
     "band": "Band",
-    "bandLow": "From",
-    "bandHigh": "To",
+    "bandLow": "Band Low Cut",
+    "bandHigh": "Band High Cut",
     "quality": "Quality",
     "mix": "Mix"
   },
   "help": {
-    "bandHigh": "it plays an octave above From at least, whatever it is set to"
+    "bandHigh": "it plays an octave above the Low Cut at least, whatever it is set to"
   },
   "shapes": {
     "soft": "Soft",

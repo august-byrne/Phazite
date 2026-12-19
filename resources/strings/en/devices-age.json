@@ -12,7 +12,7 @@
     "density": "Density",
     "dropouts": "Dropouts",
     "drive": "Drive",
-    "distortion": "Distortion",
+    "distortion": "Drive Amount",
     "headBump": "Head Bump",
     "stereo": "Stereo",
     "width": "Width",

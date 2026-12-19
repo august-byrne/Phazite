@@ -4,7 +4,7 @@
 // the sound a few milliseconds behind, their delays swept, up to eight a side. Flanger: one copy, its delay swept down from
 // the Delay, mixed with the sound, a comb of notches sliding through it. Phaser: the sound through all-pass filters whose
 // notches the LFO sweeps around a frequency. They share the LFO (devices/dsp/SyncedLfo.h), Feedback (-100 to +100 %: as far
-// as each mode's engine goes), Stereo and Safe Bass (SafeBass.h); a mode ignores the parameters it doesn't use. Its values
+// as each mode's engine goes), Width and Safe Bass (SafeBass.h); a mode ignores the parameters it doesn't use. Its values
 // map to the engine's own (getChorusValues(), getFlangerValues(), getPhaserValues()), which its editor's pictures use too,
 // so that there is one mapping; the tests hold the mapping to each engine's values written out by hand.
 // One meaning of Mix in every mode: what it puts out is the effect alone, which its runner blends with the sound, half and
@@ -56,7 +56,7 @@ public:
         voicePhase,
         spread,
         shimmer,
-        stereo,
+        stereo, // its width
         safeBass,
         mix, // applied by its runner (DeviceInfo.h, mixParameterID)
         numParameters

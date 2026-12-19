@@ -8,6 +8,25 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The device editors' round of 2026-12-18
+
+Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
+hand checks DUX1 to DUX14.
+
+- **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
+  choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
+  or named views, in a header row, side by side where the editor is wide enough; the output's controls in a corner at
+  the right; a control that does nothing as the device is set shows faint and still, with its tooltip and its menu; in
+  the dock no name or value is cut.
+- **The EQ on the frame:** band tabs with their shapes over a graph as wide as the editor, the Output and Phase beside
+  it, and the selected band's row in one line under both, where a cut's Slope takes the Gain's place.
+- **One word for each idea** across the editors (Input, Output, Drive, Width, Low Cut and High Cut, Hold, Look-Ahead),
+  the Multiband's labels made plain (Band Mix, Slow Release, Release Curve, Hears Mid), the FM's Pitch Envelope, Start
+  Phase and Key Scale, the Drum Sampler's Sample Mode, Layer Mode, Pad Velocity and Filter Velocity, and the Vocoder's
+  Band Width and Brightness; Time's picture writes each value as its control does, and a count's tooltip says it whole
+  ("From 2 to 64").
+- **Phazite opens maximized** the first time it starts, and a window closed maximized on another screen opens there.
+
 ## The UI round of 2026-12-16 and 17
 
 The owner's notes after the three looks, and a design audit's shortlist. Whether a person has tried each is in the

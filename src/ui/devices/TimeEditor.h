@@ -19,6 +19,7 @@
 #include "ui/components/Controls.h"
 
 #include <memory>
+#include <utility>
 
 namespace phazite::ui
 {
@@ -37,6 +38,10 @@ public:
     // Where its line marks the device in the loop, the stretch or the tape's stop now, from 0 to 1; none (below 0) while it
     // isn't engaged.
     float getShownProgress() const;
+
+    // What the picture's corners say of the mode's values, by their names and as their controls show them ("Smooth 20%"):
+    // the left corner's, then the right's.
+    std::pair<juce::String, juce::String> getReadouts() const;
 
 private:
     class Picture;

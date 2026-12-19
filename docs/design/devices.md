@@ -155,11 +155,12 @@ The device that shows takes the whole rest of the panel:
 
 ### A device's own window
 
-Any of Phazite's own devices can also show in a window of its own: its window's button opens one named after the
-device and its channel ("EQ - Bass"), above the main window. The window opens as large as the editor; made narrower,
-the editor wraps its parts into rows. Every shortcut and the computer keyboard work in it as in the main window.
-Meanwhile the Devices view says where the editor is, its button lit, so that one editor shows the device at a time;
-closing the window puts the editor back. A container has no window.
+Any of Phazite's own devices can also show in a window of its own: its window's button opens one named after the device
+and its channel ("EQ - Bass"), above the main window. The window opens as wide as the editor's views side by side, where
+that is at most 1376 pixels (`DeviceEditorBase::maximumSideBySideWidth`), else as its widest view, at most 1096; made
+narrower, the editor wraps its parts into rows. Every shortcut and the computer keyboard work in it as in the main
+window. Meanwhile the Devices view says where the editor is, its button lit, so that one editor shows the device at a
+time; closing the window puts the editor back. A container has no window.
 
 ### Fitting the panel
 
@@ -169,15 +170,35 @@ At the default window size (1280 by 800), every built-in device shows whole in t
 
 - an editor is columns of titled parts, in the order the sound goes through them; a title is written in Title Case
   ("Sub and Noise", "LFO 1") and drawn as given, semibold in the text colour, as the look's section titles are
-  ([vscode-look.md](../vscode-look.md));
+  ([vscode-look.md](../vscode-look.md)). A part may have no title, and then no title's row (a picture whose part says
+  what it is, the EQ's graph with its band's row, the corner); under tabs it is named by its content's title, a grid's
+  first control's name;
+- its parts are its Main view, and where it has more than fits the dock, a More view: the More button at the right of
+  the header row shows More in Main's place, lit while it shows, and Main again. A device with views of its own (named,
+  a synth's) has their tabs in the header instead. Where the width holds them at their own widths, views show side by
+  side with a line between: Main and More both, the More button then hidden, or as many named views as fit from the one
+  chosen, a click on a tab showing the group that holds it. A device with modes has each mode's Main and More;
+- the header row, along the top, is a tab's height and a gap: the modes' choice or the views' tabs, then what the whole
+  device is set by (`addHeaderChoice()`, `addHeaderSwitch()`), the More button at its right. An editor with none of
+  these has no header, and one with the More button alone has none while its Main and More show side by side. The arrow keys move along its tabs, as along the pages' bar;
+- what the device puts out (its output's level, its latency) may be its corner: a column at the right, under the
+  header, beside every view and mode, on every page, untitled, a line between, its width set aside first (the EQ keeps
+  its Output and Phase at the right of its graph instead, as tall as it, so that the band's row has the whole width);
+- a part with a picture takes the width its view has to spare, shared among such columns; with none, the parts keep
+  their own widths, at the left, and so do views side by side;
 - it is as wide at any height: a column whose parts do not fit the height shows one at a time, under tabs of their
   titles; a part that can be switched off keeps its switch there, at its tab's left, where a click switches it (one
   undo step, with its right-click menu as in its title) and a click beside it shows the part; a part that is off has
   its title, or its tab's name, faint;
 - in a narrower space its graphs narrow first; narrower still, the columns wrap into rows where the height allows, or
-  else show in pages, as many columns on each as fit, under a bar of the pages' names. A part's controls narrow with
-  its column, each at least a knob wide; where one would still be cut, the switches' columns give way further, down to
-  a switch and a gap, and then the lists'. In a column narrower than their knobs side by side (a third of the dock), a
+  else show in pages, as many columns on each as fit, under a bar of the pages' names. In the dock and wider no name, no
+  value and no control's words are cut or squeezed (`tests/DeviceFrameTests.cpp` checks every editor, view, page and
+  tab at the default dock and at a 1920 by 1080 window's, but for what other editors still squeeze there, which it
+  lists). A part of controls narrower than its own width wraps them into more rows, each column at its controls' own
+  widths, where its height takes them; a column of such parts, without a picture, shows them under tabs where its
+  stack can't take them whole and a tab can. Where neither does, a part's controls narrow with its column, the widest
+  columns first, each at least a knob wide, a list, buttons or a switch drawn as narrow and the words squeezed, the
+  last resort. In a column narrower than their knobs side by side (a third of the dock), a
   part that makes room for them (a part of knobs, a picture over its knobs, a row of the Sampler's) wraps them into
   more rows, and a column whose parts then no longer fit shows them under tabs; other parts narrow their controls only.
   The bar shows whole the tabs that fit, never one cut short; the others are in a More tab at its end (three dots,
@@ -186,10 +207,26 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   and Enter or Space chooses a tab or opens the menu;
 - a tab or a page chosen stays chosen;
 - a device with modes (the Compressor's Compress, Duck and Transient, Motion's Chorus, Flanger and Phaser, Time's Half Speed, Stutter and Tape Stop) has its
-  modes as a choice along its top, each a page of parts, and keeps its size from mode to mode.
+  modes as a choice in its header, each a page of parts, and keeps its size from mode to mode.
 
 ### What the editors share
 
+- **Controls in cells** (`src/ui/devices/ParameterControls.h`). A knob is compact (36 px, `compactKnobSize`) or large
+  for a device's main controls (56, `knobSize`), with its name and its value under it, a line each (`labelLineHeight`,
+  14); a cell is the knob and a gap wide (48 compact) and the knob and its two lines tall (64), or as wide as its name
+  and the widest value it shows need. A grid of no knobs is in short rows, a control and its name's line. Each control
+  is shown by what its parameter is: a choice of two to six options whose buttons fit side by side in three cells is
+  its options as buttons across (`ChoiceButtons`), a control's height tall, its name under them and no value, a number's
+  unit left off each ("24" for "24 dB/oct"; their titles keep it); a choice of more options, each a number, is a knob
+  that steps through them; any other choice is a list as wide as its longest option; a switch is a button with its
+  name on it, lit while it is on (`ParameterSwitch`), with no name's line. An editor may ask for another way
+  (`ParameterEntry::showAs()`).
+- **A control that does nothing as the device is set shows faint and still** (`ParameterEntry::doingSomethingWhile()`:
+  a test of the device's values): its name and value faint too, it takes no drag, click, wheel or key (nor a click on
+  its value, which would type one), its right-click menu (Automate, Modulate) still opens and its tooltip still shows; it
+  changes only as the answer does. Two parameters may share one cell, the one that applies showing
+  (`ParameterEntry::swapsWith()`: a delay's note value or its milliseconds, by its Sync). A control the mouse holds keeps
+  how it shows until it is let go, so that what a drag turns stays in view when an undo or automation changes the answer.
 - **A picture of what the device does,** drawn as the sound plays, in the device's colour, which its knobs' arcs take
   too. The colour is by kind: each device's description says its family (`devices::DeviceFamily`,
   `src/devices/core/DeviceInfo.h`), whose colours are design tokens (`src/ui/theme/DesignTokens.h`): dynamics; tone
@@ -304,10 +341,41 @@ the editor's, or a redesign waiting in the backlog.
    added and a page's pointers are all one length; every other device's knobs have none, and their pointers reach
    nearer the rim.
 5. **A part that can be off has its switch in its title, or its tab, and nowhere else** (`DeviceLayout::Part::titleSwitch`).
-6. **A choice of two or three is buttons** (`ChoiceButtons`), **more is a list**; a mode that changes the whole page
-   is a choice along the top (`DeviceEditorBase::setModes()`).
+6. **A choice shows by its count:** two to six options whose buttons fit three cells are buttons (`ChoiceButtons`),
+   more options that are all numbers a stepped knob, any other a list as wide as its longest option; a switch is a
+   button with its name. A mode that changes the whole page is a choice in the header (`DeviceEditorBase::setModes()`),
+   and what the whole device is set by is in the header too.
 
 Each device's page says what its own editor shows and what can be dragged there.
+
+### Words the editors use
+
+Every device uses the same word for the same idea, the word other DAWs and plug-ins use for it, and none borrows
+another product's labels. A control's name is read under its part's title, so it says only what the title doesn't:
+under Filter, "Cutoff", not "Filter Cutoff"; where two controls of one editor would share a name, each says which it
+is (the Drum Sampler's Pad Velocity and Filter Velocity). A name is shown, never saved: projects and presets keep the
+parameters' IDs.
+
+| Idea | Word | What it replaced |
+| --- | --- | --- |
+| Gain into a device | Input | In (Compressor), Pre (Multiband); the Limiter's Gain stays Gain, the word limiters use |
+| Gain out of an effect | Output | Out (Compressor), Post (Multiband) |
+| An instrument's volume | Level | |
+| Gain into saturation | Drive | Distortion (Age), Sat (Multiband) |
+| Stereo width | Width | Stereo (Motion, Vocoder, the Multiband's bands); Spread stays where it spreads voices or makes stereo from mono |
+| A band's edges | Low Cut, High Cut | From, To (the Saturator's band) |
+| How long a detector holds | Hold | Sustain (Multiband) |
+| How far ahead a detector hears | Look-Ahead | LMH Delay (Multiband) |
+| A rate | Rate, under the motion it is the rate of where the part leaves it unclear | Mod Rate (Delay) and Wow Rate (Age) keep their motion's name |
+| A voicing choice | Character | (no device calls one Mode or Style) |
+
+The Multiband's other names say what they do: Band Mix (LMH Mix), Slow Release (Release 2, the release that slows into
+the gain), Release Curve (Rel Curve, as the Compressor's) and Hears Mid (Mid Drives: the master's compressor hears the
+mid band). The FM's Pitch part is Pitch Envelope, an operator's Phase its Start Phase and its Key its Key Scale; the
+Drum Sampler's Modes are Sample Mode and Layer Mode; the Vocoder's band width is Band Width and its Bright Brightness.
+A shortened word is written in full where its cell has room at the dock's size; the Multiband's Low Freq and High
+Freq, the filters' Key (the Synth's, the Sampler's and the FM's) and the Limiter's meters (In, GR, Out) wait for the
+cells that fit their names, as do the envelopes' A, D and R Curves.
 
 ## Mix
 

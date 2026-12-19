@@ -138,7 +138,7 @@ TEST_CASE ("A track's automatable parameters are its volume and pan, then its de
     // The compressor's makeup gain among its devices', none of them a device's dry or wet level (its mix is one knob).
     const auto makeup = std::find_if (targets.begin(), targets.end(), [&song] (const auto& t) { return t.parameter == song.makeup(); });
     REQUIRE (makeup != targets.end());
-    CHECK (makeup->name == juce::String ("Makeup"));
+    CHECK (makeup->name == juce::String ("Output"));
     CHECK (makeup->deviceName == juce::String ("Compressor"));
     CHECK_FALSE (makeup->mixerControl);
     CHECK (makeup->track == song.a);
@@ -148,8 +148,8 @@ TEST_CASE ("A track's automatable parameters are its volume and pan, then its de
                          [] (const auto& t) { return t.name.containsIgnoreCase ("dry") || t.name.containsIgnoreCase ("wet"); }));
 
     // Each by its ref, and as a handle to change it.
-    CHECK (phazite::getAutomationTarget (context, song.makeup())->name == juce::String ("Makeup"));
-    CHECK (phazite::getParameter (context, song.makeup()).getName() == juce::String ("Makeup"));
+    CHECK (phazite::getAutomationTarget (context, song.makeup())->name == juce::String ("Output"));
+    CHECK (phazite::getParameter (context, song.makeup()).getName() == juce::String ("Output"));
     CHECK_FALSE (phazite::getAutomationTarget (context, { phazite::DeviceID::fromRaw (123456), "volume" }).has_value());
 
     // A send's level is the mixer's too.
@@ -546,7 +546,7 @@ TEST_CASE ("The parameter touched last is a control's, not automation's or a dev
     // Automate Last Touched shows its lane, and says which it is.
     phazite::CommandRegistry registry;
     phazite::addAutomationCommands (registry, context);
-    CHECK (phazite::getCurrentName (*registry.find ("automation.automateLastTouched")) == juce::String ("Automate Makeup"));
+    CHECK (phazite::getCurrentName (*registry.find ("automation.automateLastTouched")) == juce::String ("Automate Output"));
     CHECK (registry.find ("automation.automateLastTouched")->overPlugins);
     REQUIRE (registry.invoke ("automation.automateLastTouched"));
     CHECK (lanesOf (context, song.a) == std::vector { touched });

@@ -240,11 +240,11 @@ TEST_CASE ("The EQ's editor shows the selected band's controls, and its analyzer
         phazite::ui::EqEditor editor (device);
         CHECK (editor.getSelectedBand() == 2);
         CHECK (tap.isListening());
-        CHECK (knobValue (editor, "Frequency") == doctest::Approx (250.0));
+        CHECK (knobValue (editor, "Band 3 Frequency") == doctest::Approx (250.0));
 
         editor.selectBand (5);
-        CHECK (knobValue (editor, "Frequency") == doctest::Approx (6000.0));
-        CHECK (knobText (editor, "Gain", 0.0) == juce::String ("0.0 dB"));
+        CHECK (knobValue (editor, "Band 6 Frequency") == doctest::Approx (6000.0));
+        CHECK (knobText (editor, "Band 6 Gain", 0.0) == juce::String ("0.0 dB"));
 
         phazite::test::checkChildrenApart (editor);
     }
@@ -378,7 +378,7 @@ TEST_CASE ("The pointer over an EQ band's dot shows it can be grabbed, and the d
     CHECK (lit > 8);
 }
 
-TEST_CASE ("The EQ's editor has the selected band's Placement, Dynamic and Threshold, the Threshold faint while the Dynamic is 0")
+TEST_CASE ("The EQ's editor has the selected band's Placement, and its Dynamic switch, whose Amount and Threshold show while it is on")
 {
     phazite::test::TestSong song;
     auto& s = *phazite::findSong (song.context);
@@ -386,9 +386,10 @@ TEST_CASE ("The EQ's editor has the selected band's Placement, Dynamic and Thres
     phazite::ui::EqEditor editor ((phazite::makeDeviceHandle (s, eq)));
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
 
-    auto* placement = findControl<juce::ComboBox> (editor, "Placement");
-    auto* dynamic = findControl<phazite::ui::Knob> (editor, "Dynamic");
-    auto* threshold = findControl<phazite::ui::Knob> (editor, "Threshold");
+    auto* placement = findControl<juce::ComboBox> (editor, "Band 3 Placement");
+    auto* dynamic = findControl<phazite::ui::Knob> (editor, "Band 3 Dynamic");
+    auto* threshold = findControl<phazite::ui::Knob> (editor, "Band 3 Threshold");
+    auto& dynamicSwitch = editor.getDynamicSwitch();
     REQUIRE (placement != nullptr);
     REQUIRE (dynamic != nullptr);
     REQUIRE (threshold != nullptr);
@@ -396,8 +397,13 @@ TEST_CASE ("The EQ's editor has the selected band's Placement, Dynamic and Thres
     CHECK (placement->getText() == juce::String ("Stereo"));
     CHECK (dynamic->getValue() == doctest::Approx (0.0));
     CHECK (threshold->getValue() == doctest::Approx (-24.0));
-    CHECK (threshold->isEnabled());
-    CHECK (threshold->getAlpha() < 1.0f);
+
+    // Off, the switch dark and its knobs hidden.
+    CHECK_FALSE (dynamicSwitch.getToggleState());
+    CHECK (dynamicSwitch.isEnabled());
+    CHECK_FALSE (editor.showsDynamicKnobs());
+    CHECK_FALSE (dynamic->isShowing());
+    CHECK_FALSE (threshold->isShowing());
     phazite::test::checkChildrenApart (editor);
 
     // Picking a placement sets the band's, as one undo step.
@@ -406,17 +412,150 @@ TEST_CASE ("The EQ's editor has the selected band's Placement, Dynamic and Thres
     CHECK (valueOf (s, eq, "band3Placement") == doctest::Approx (1.0f));
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Band 3 Placement"));
 
-    // A Dynamic: the Threshold as strong as the rest.
-    setValue (song, eq, "band3Dynamic", -6.0f);
+    // The switch makes the band dynamic, as one undo step: lit, its Amount and Threshold showing, whole.
+    dynamicSwitch.triggerClick();
+    phazite::test::dispatchPendingMessages();
     editor.refresh();
-    CHECK (dynamic->getValue() == doctest::Approx (-6.0));
-    CHECK (juce::exactlyEqual (threshold->getAlpha(), 1.0f));
+    CHECK (valueOf (s, eq, "band3Dynamic") == doctest::Approx (-6.0f));
+    CHECK (dynamicSwitch.getToggleState());
+    CHECK (editor.showsDynamicKnobs());
+    CHECK (dynamic->isShowing());
+    CHECK (threshold->isShowing());
+    CHECK (phazite::test::findCutControls (editor).isEmpty());
+    phazite::test::checkChildrenApart (editor);
 
-    // A cut ignores both.
+    // Its Undo takes them away again.
+    phazite::undo (s);
+    editor.refresh();
+    CHECK (valueOf (s, eq, "band3Dynamic") == doctest::Approx (0.0f));
+    CHECK_FALSE (dynamicSwitch.getToggleState());
+    CHECK_FALSE (dynamic->isShowing());
+
+    // Clicked again while dynamic, the band's Dynamic goes back to 0, as one undo step.
+    setValue (song, eq, "band3Dynamic", -9.0f);
+    editor.refresh();
+    s.getHistory().clear();
+    dynamicSwitch.triggerClick();
+    phazite::test::dispatchPendingMessages();
+    editor.refresh();
+    CHECK (valueOf (s, eq, "band3Dynamic") == doctest::Approx (0.0f));
+    CHECK (phazite::describeUndo (&s) == juce::String ("Undo Band 3 Not Dynamic"));
+
+    // A cut has no gain to move: the switch still, the placement not.
     editor.selectBand (0);
-    CHECK_FALSE (dynamic->isEnabled());
-    CHECK_FALSE (threshold->isEnabled());
+    editor.refresh();
+    CHECK_FALSE (dynamicSwitch.isEnabled());
     CHECK (placement->isEnabled());
+}
+
+TEST_CASE ("The EQ's band row shows a cut's Slope in its Gain's cell, a stepped knob, and a notch's Gain faint and still")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto eq = addEq (song);
+    phazite::ui::EqEditor editor ((phazite::makeDeviceHandle (s, eq)));
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+
+    // A bell: its Gain, as strong as the rest; no Slope shows.
+    auto* gain = findControl<phazite::ui::Knob> (editor, "Band 3 Gain");
+    auto* slope = findControl<phazite::ui::Knob> (editor, "Band 3 Slope");
+    REQUIRE (gain != nullptr);
+    REQUIRE (slope != nullptr);
+    CHECK (gain->isShowing());
+    CHECK (juce::exactlyEqual (gain->getAlpha(), 1.0f));
+    CHECK_FALSE (slope->isShowing());
+    CHECK (phazite::test::findAll<phazite::ui::ChoiceButtons> (editor).size() == 1); // the Phase's alone
+
+    // A low cut: its Slope in the Gain's place, a knob that steps through 12, 24, 36 and 48 dB an octave, which turns it as
+    // one undo step.
+    setValue (song, eq, "band3Type", (float) Eq::BandType::lowCut);
+    editor.refresh();
+    CHECK (slope->isShowing());
+    CHECK_FALSE (gain->isShowing());
+    CHECK (slope->getBounds().getCentre() == gain->getBounds().getCentre());
+    CHECK (slope->getTextFromValue (slope->getMaximum()) == juce::String ("48 dB/oct"));
+    s.getHistory().clear();
+    slope->setValue (slope->getMaximum(), juce::sendNotificationSync);
+    CHECK (valueOf (s, eq, "band3Slope") == doctest::Approx (3.0f));
+    CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Band 3 Slope"));
+    phazite::test::checkChildrenApart (editor);
+
+    // Another band's cut: the same cell shows that band's Slope.
+    setValue (song, eq, "band1Type", (float) Eq::BandType::highCut);
+    editor.selectBand (0);
+    editor.refresh();
+    CHECK (findControl<phazite::ui::Knob> (editor, "Band 1 Slope") == slope);
+    CHECK (slope->isShowing());
+
+    // A notch: its Gain back in the cell, faint and still, as it has none.
+    editor.selectBand (2);
+    setValue (song, eq, "band3Type", (float) Eq::BandType::notch);
+    editor.refresh();
+    CHECK (gain->isShowing());
+    CHECK_FALSE (slope->isShowing());
+    CHECK (gain->getAlpha() < 1.0f);
+    CHECK_FALSE (gain->getWantsKeyboardFocus());
+
+    // A click on its value under it types none, so that nothing changes its Gain.
+    auto* readout = gain->getValueReadout();
+    REQUIRE (readout != nullptr);
+    const auto valueLine = editor.getLocalArea (readout, readout->getLocalBounds()).getCentre();
+    s.getHistory().clear();
+    phazite::test::Mouse mouse (editor);
+    mouse.click (valueLine);
+    CHECK (gain->getValueField() == nullptr);
+    CHECK_FALSE (s.getHistory().canUndo());
+
+    // A bell again, and its Gain dragged: the Type made a cut in the middle of the drag (an undo, automation) leaves the Gain
+    // in view, turning, until the release; then the Slope takes its place.
+    setValue (song, eq, "band3Type", (float) Eq::BandType::bell);
+    editor.refresh();
+    REQUIRE_FALSE (gain->getAlpha() < 1.0f);
+    const auto knob = editor.getLocalArea (gain, gain->getLocalBounds()).getCentre();
+    const auto before = valueOf (s, eq, "band3Gain");
+    mouse.pause();
+    mouse.press (knob);
+    mouse.dragTo (knob.translated (0, -20));
+    setValue (song, eq, "band3Type", (float) Eq::BandType::lowCut);
+    editor.refresh();
+    CHECK (gain->isShowing());
+    CHECK_FALSE (slope->isShowing());
+    mouse.dragTo (knob.translated (0, -40));
+    mouse.release();
+    CHECK (valueOf (s, eq, "band3Gain") > before);
+    editor.refresh();
+    CHECK_FALSE (gain->isShowing());
+    CHECK (slope->isShowing());
+}
+
+TEST_CASE ("The EQ's Dynamic switch is titled with its band's Dynamic, and a right-click shows its menu, changing nothing")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto eq = addEq (song);
+    phazite::ui::EqEditor editor ((phazite::makeDeviceHandle (s, eq)));
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto& dynamic = editor.getDynamicSwitch();
+    CHECK (dynamic.getTitle() == juce::String ("Band 3 Dynamic"));
+    REQUIRE_FALSE (dynamic.getToggleState());
+
+    // A right-click: its band's Dynamic's menu, and no change.
+    s.getHistory().clear();
+    const auto centre = editor.getLocalArea (&dynamic, dynamic.getLocalBounds()).getCentre();
+    CHECK (phazite::ui::ParameterMenuClicks::getMenuOf (dynamic).getNumItems() > 0);
+    phazite::test::Mouse mouse (editor);
+    mouse.click (centre, juce::ModifierKeys::rightButtonModifier);
+    juce::PopupMenu::dismissAllActiveMenus();
+    phazite::test::dispatchPendingMessages();
+    CHECK (valueOf (s, eq, "band3Dynamic") == doctest::Approx (0.0f));
+    CHECK_FALSE (s.getHistory().canUndo());
+    CHECK_FALSE (dynamic.getToggleState());
+
+    // A left click makes it dynamic; another band's switch is titled with that band's.
+    mouse.click (centre);
+    CHECK (std::abs (valueOf (s, eq, "band3Dynamic")) > 0.0f);
+    editor.selectBand (0);
+    CHECK (dynamic.getTitle() == juce::String ("Band 1 Dynamic"));
 }
 
 TEST_CASE ("The EQ's editor picks its Phase with two buttons, and shows the latency Linear plays at")
@@ -765,8 +904,8 @@ TEST_CASE ("A small Dynamic's handle, within a dot's reach, is taken where it is
     CHECK (valueOf (s, eq, "band4Gain") > 2.0f);
 }
 
-TEST_CASE ("The EQ's band tabs fit in one row in the default dock, each its number on its dot: filled while on, a ring while off, "
-           "the selected band's line under it")
+TEST_CASE ("The EQ's band tabs fit in one row in the default dock, each its number after its shape's curve in its colour: faint "
+           "while off, the selected band's line under it")
 {
     phazite::test::TestSong song;
     auto& s = *phazite::findSong (song.context);
@@ -800,18 +939,25 @@ TEST_CASE ("The EQ's band tabs fit in one row in the default dock, each its numb
         tab.paintEntireComponent (g, false);
         return image;
     };
-    const auto countInk = [&p] (const juce::Image& image)
+    // How far its pixels stand from the surface, all told, in the rows from a top to a bottom.
+    const auto countInk = [&p] (const juce::Image& image, int top, int bottom)
     {
-        auto count = 0;
+        auto ink = 0;
 
-        for (int y = 0; y < image.getHeight(); ++y)
+        for (int y = std::max (0, top); y < std::min (bottom, image.getHeight()); ++y)
+        {
             for (int x = 0; x < image.getWidth(); ++x)
-                count += image.getPixelAt (x, y) != p.surface ? 1 : 0;
+            {
+                const auto pixel = image.getPixelAt (x, y);
+                ink += std::abs (pixel.getRed() - p.surface.getRed()) + std::abs (pixel.getGreen() - p.surface.getGreen())
+                       + std::abs (pixel.getBlue() - p.surface.getBlue());
+            }
+        }
 
-        return count;
+        return ink;
     };
 
-    // A band switched off: its dot a ring, which marks fewer pixels than the filled dot; on again, filled again.
+    // A band switched off: its curve and number faint, standing less from the surface; on again, as strong again.
     constexpr int band = 0;
     const auto on = valueOf (s, eq, "band1On") > 0.5f;
     editor.selectBand (3);
@@ -820,11 +966,13 @@ TEST_CASE ("The EQ's band tabs fit in one row in the default dock, each its numb
     editor.refresh();
     CHECK (editor.isBandTabOn (band) == ! on);
     const auto after = paint (editor.getBandTab (band));
-    CHECK ((countInk (on ? before : after) > countInk (on ? after : before)));
+    const auto all = std::numeric_limits<int>::max();
+    CHECK ((countInk (on ? before : after, 0, all) > countInk (on ? after : before, 0, all)));
 
-    // The selected band's line under its dot, at the tab's foot; none under another's.
+    // The selected band's line under its number, at the tab's foot; none under another's.
     auto& selected = editor.getBandTab (3);
     const auto foot = paint (selected);
-    CHECK (foot.getPixelAt (selected.getWidth() / 2, selected.getHeight() - 1) != p.surface);
-    CHECK (before.getPixelAt (editor.getBandTab (band).getWidth() / 2, editor.getBandTab (band).getHeight() - 1) == p.surface);
+    const auto footRows = phazite::ui::Space::xs;
+    CHECK (countInk (foot, foot.getHeight() - footRows, all) > 0);
+    CHECK (countInk (before, before.getHeight() - footRows, all) == 0);
 }

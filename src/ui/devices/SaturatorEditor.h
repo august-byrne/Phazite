@@ -5,8 +5,8 @@
 // colour), held still on the wave's start, so the rounded or folded tops show. Six buttons, each drawn with its curve, pick
 // the shape; a drag up or down the curve turns the drive, as one undo step, the pointer pointing up and down over it and the
 // whole curve lit. Then its Drive, large, its Colour, Tone and Output, and Auto Gain. Then the Band, switched at its title's
-// right end: the spectrum of what comes in (pale) and of what goes out (in its colour) with the band lit between From and
-// To, whose edges drag sideways, the nearer one lit, as one undo step each (Escape takes a drag back); From, To and Listen,
+// right end: the spectrum of what comes in (pale) and of what goes out (in its colour) with the band lit between Low Cut and
+// High Cut, whose edges drag sideways, the nearer one lit, as one undo step each (Escape takes a drag back); Low Cut, High Cut and Listen,
 // which plays the band alone while it is on and the editor shows. Last, small, the Quality.
 #pragma once
 
@@ -32,7 +32,7 @@ public:
     // How far the sound reaches into the curve now: its loudest coming in, after the drive (1 is the curve's knee).
     float getShownReach() const;
 
-    // The Band's picture, where it draws an edge (From, or To), across it in its own coordinates; and Listen, which plays the
+    // The Band's picture, where it draws an edge (Low Cut, or High Cut), across it in its own coordinates; and Listen, which plays the
     // band alone while it is on and the editor shows.
     juce::Component& getBandView() const noexcept;
     float getEdgeX (bool high) const;

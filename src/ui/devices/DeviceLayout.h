@@ -11,8 +11,14 @@
 // pages' names that fit whole; the rest are in its More tab's menu, as a view's tools overflow into More (ToolRow.h). A part
 // whose controls wrap into more rows where its column is narrower than the part (Part::heightsAt: a third of the dock) is
 // as tall as that there, and its column goes under tabs where its stack no longer fits. A part that can be switched off
-// keeps its switch under tabs, in its tab. Titles are drawn as given, in Title Case.
+// keeps its switch under tabs, in its tab. Titles are drawn as given, in Title Case; a part without one has no title's row,
+// and under tabs or on a page is named by its content's title (a grid of controls': its first control's name). Given a width
+// wider than its columns side by side, the columns that hold a part that takes width (a picture: Part::takesWidth) share
+// what is to spare; with none, it keeps its own width, at the left.
 #pragma once
+
+#include "ui/theme/Icons.h"
+#include "ui/theme/LookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -38,13 +44,20 @@ public:
                                                 // end, or under tabs at its tab's left, its title or tab faint while it is off
 
         // At a width narrower than its own: the height it wants and its least there, where it wraps (controls in more rows,
-        // at a third of the dock); none for one as tall at any width.
+        // at a third of the dock); none for one as tall at any width. Whole: the least at which it shows every name and value
+        // whole (controls wrapped at their own widths), where that is more than its least: a column of such parts shows them
+        // under tabs where the stack can't take them whole and a tab can, before any is squeezed; never one with a part that
+        // grows (a picture), which isn't hidden for the sake of words.
         struct Heights
         {
-            int height = 0, minimum = 0;
+            int height = 0, minimum = 0, whole = 0;
         };
 
         std::function<Heights (int width)> heightsAt = nullptr;
+
+        // Takes what width its view has to spare beside the other columns (a picture), and is as tall as heightsAt says at
+        // that width too.
+        bool takesWidth = false;
     };
 
     using Column = std::vector<Part>;
@@ -70,8 +83,12 @@ public:
     // The least width that shows every part: the widest column, narrowed, with the columns one under another or in pages.
     int getMinimumWidth() const;
 
-    // Places the parts in an area of the editor, and remembers their titles' places for paint().
-    void layOut (juce::Rectangle<int>);
+    // Whether a part of it takes what width there is to spare (Part::takesWidth).
+    bool takesWidth() const;
+
+    // Places the parts in an area of the editor, and remembers their titles' places for paint(); after another layout beside
+    // it (another view, the editor's corner), with a line before its first column as between columns.
+    void layOut (juce::Rectangle<int>, bool afterAnother = false);
     void paint (juce::Graphics&) const; // the parts' titles, and a line between columns
 
     // Hides every part, with its tabs, switches and pages' bar, until it is laid out again: for an editor that shows another
@@ -125,6 +142,7 @@ public:
     juce::Component* getTitleSwitch (int column, int part) const;
 
     static constexpr int titleHeight = 18, sideTabWidth = 76, pageBarHeight = 22;
+    static constexpr int columnGap = Space::m; // between columns, and between views side by side
 
 private:
     struct ColumnState;
@@ -138,10 +156,13 @@ private:
     std::unique_ptr<juce::Button> moreTab;
     int pagesInBar = 0;
     juce::Rectangle<int> laidOut; // the area it was last laid out in
+    bool laidOutAfterAnother = false;
 
     // A column's heights at the width it is given (its parts' heights there: Part::heightsAt).
     int getStackHeight (size_t column, int width) const;
     int getStackMinimumHeight (size_t column, int width) const;
+    int getStackWholeHeight (size_t column, int width) const; // stacked, each part whole (Part::Heights::whole)
+    bool showsWholeUnderTabs (size_t column, int width, int height) const;
     int getColumnMinimumHeight (size_t column, int width) const; // stacked, or under its tabs
     int getPartsWidth (size_t column, int width) const;          // what its parts are given of it, beside its side tabs
     int getWidthOf (size_t column) const;
@@ -151,6 +172,7 @@ private:
     // The columns in rows as wide, each as many as fit; as pages, each led by the pinned columns.
     std::vector<std::vector<size_t>> split (int width, bool asPages) const;
     bool hasSideTabs (size_t column) const;
+    bool takesWidth (size_t column) const;
     void placeRow (const std::vector<size_t>& row, juce::Rectangle<int>);
     void place (size_t column, juce::Rectangle<int>, bool leads);
     void placeStack (int column, juce::Rectangle<int>);
@@ -163,5 +185,27 @@ private:
     void placePageBar (juce::Rectangle<int>);
     void showMorePagesMenu();
     void moveFocusAlongBar (const juce::Component& from, int step);
+};
+
+//==============================================================================
+// A tab of a bar along a device editor's top, a page tab (paintTab()): its name bare in small text, the one that shows bright
+// with its line under its name, a wash under the pointer. Never narrower than its name. The arrows move the keyboard focus
+// along its bar (onArrow), and Space clicks it, as Enter does. A layout's pages' bar has them, and an editor's header its
+// views' tabs and its More button. A bar's More tab (isMoreTab) shows its icon after its name, and opens a menu.
+class PageTab : public juce::Button
+{
+public:
+    PageTab (const juce::String& name, bool isMoreTab);
+
+    std::function<void (int)> onArrow; // -1 left, 1 right
+
+    int getIdealWidth() const;
+
+    bool keyPressed (const juce::KeyPress&) override;
+    void paintButton (juce::Graphics&, bool isMouseOver, bool isMouseDown) override;
+
+private:
+    bool more;
+    TintedIcon icon { Icon::moreActions }; // as a view's tools' More button (ToolRow.h)
 };
 } // namespace phazite::ui

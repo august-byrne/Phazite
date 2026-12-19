@@ -531,7 +531,7 @@ struct Multiband::BlockState
     std::array<dsp::FilterCoefficients, 2> allPass {};
     std::array<float, 2> firstOrder {};
 
-    // How far the bands and the master look ahead, whether the mid band drives the master, and LMH Mix.
+    // How far the bands and the master look ahead, whether the mid band drives the master, and Band Mix.
     int bandAhead = 0, masterAhead = 0;
     bool midDrives = false;
     float lmh = 1.0f;
@@ -615,7 +615,7 @@ forcedinline Multiband::BlockState Multiband::startBlock (const ProcessContext& 
         firstOrder[i] = (float) ((tangent - 1.0) / (tangent + 1.0));
     }
 
-    // What the bands and the master look ahead by: the bands by LMH Delay, the master by its attack, each up to the latency's
+    // What the bands and the master look ahead by: the bands by Look-Ahead, the master by its attack, each up to the latency's
     // half, by delaying what their compressors hear less than the sound.
     const auto bandAhead = juce::jlimit (0, lookahead, (int) std::lround (global (lmhDelay) * 0.001 * sampleRate));
     const auto masterAhead = juce::jlimit (0, lookahead, (int) std::lround (bandValue (master, attack) * 0.001 * sampleRate));
@@ -807,7 +807,7 @@ forcedinline void Multiband::startSaturations (BlockState& now, bool startsAfres
 // needs of the block's working state into locals before it stores anything, so that the loop does no more a sample than one
 // function would.
 
-// What a band's detector hears from a pair of samples: its peak, held for its sustain, or its average over it.
+// What a band's detector hears from a pair of samples: its peak, held for its hold, or its average over it.
 forcedinline float Multiband::hear (const BlockState& now, int band, float left, float right) noexcept
 {
     const auto b = (size_t) band;
@@ -1025,7 +1025,7 @@ forcedinline void Multiband::playBand (const BlockState& now, int band, const Sp
     sumSaturated[1] += saturatedRight;
 }
 
-// The bands mixed with the dry sound (LMH Mix), for the master band: as late as the saturations, through a plain delay or
+// The bands mixed with the dry sound (Band Mix), for the master band: as late as the saturations, through a plain delay or
 // through them, or while they fade in or out, the two faded between.
 forcedinline std::array<float, 2> Multiband::mixBands (const BlockState& now, const Split& parts, const BandSums& sums) noexcept
 {

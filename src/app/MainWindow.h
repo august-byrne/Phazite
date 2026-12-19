@@ -79,7 +79,8 @@ public:
     void parentHierarchyChanged() override; // put on the desktop: maximized if it was closed so
     juce::BorderSize<int> getBorderThickness() const override { return {}; }
 
-    static constexpr int defaultWidth = 1280, defaultHeight = 800; // as it first opens, centred on the main screen
+    // Its size restored from the first start's maximized window, centred on the main screen.
+    static constexpr int defaultWidth = 1280, defaultHeight = 800;
 
 private:
     const Surroundings surroundings;
@@ -132,6 +133,7 @@ private:
     void restorePlace();
     void keepPlace();
     bool placeRestored = false;         // keepPlace() keeps nothing until then
+    juce::Rectangle<int> restoredPlace; // where it was last while not maximized: where it goes back to
     bool maximizeWhenOnDesktop = false; // closed maximized: maximized once it is on the desktop
     void maximizeIfWaiting();
     juce::Array<juce::Rectangle<int>> getScreens() const;
@@ -213,6 +215,13 @@ juce::StringArray getMainMenuNames();
 // its title bar (windowShownAtLeast pixels each way), as when the screen it was on is gone, or if saved is empty.
 std::optional<juce::Rectangle<int>> placeWindow (juce::Rectangle<int> saved, const juce::Array<juce::Rectangle<int>>& screens);
 inline constexpr int windowShownAtLeast = 64;
+
+// Where a window maximized at shown goes back to, kept on the screen that holds shown's middle, so that it opens maximized
+// there again: restored as it is if its middle is on that screen too; otherwise moved onto it, as far from its corner as
+// it was from its own screen's (centred on it if no screen held it), and no larger. Restored as it is if no screen holds
+// shown's middle.
+juce::Rectangle<int> keepRestoredOnScreen (juce::Rectangle<int> restored, juce::Rectangle<int> shown,
+                                           const juce::Array<juce::Rectangle<int>>& screens);
 
 // The folders a scan of that format looks in, as JUCE's plug-in list keeps them in the settings, with that folder among them
 // (the catalogue's plug-ins': CatalogueInstalls.h), put back each time the list scans, should the user have taken it away.

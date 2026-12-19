@@ -386,8 +386,11 @@ The panels are the left panel, the upper panel, the lower panel and the inspecto
   maximized, and comes back docked when Phazite opens.
 - **Sizes are kept.** A panel hidden and shown again comes back at its size, and the window opens with its panels as
   they were left.
-- **The window opens where it was closed,** at its size, maximized if it was, as long as a screen there still exists.
-  One that would open off every screen opens at its first size (1280 by 800) on the main screen, and one larger than
+- **The window opens maximized the first time,** so that the devices' editors have the room of the whole screen (at
+  1920 by 1080, room for a device's main controls and the rest side by side); un-maximized, it is 1280 by 800, centred
+  on the main screen. After that it opens where it was closed, at its size, maximized if it was, as long as a screen
+  there still exists; one moved to another screen while maximized opens maximized there, and goes back to a place on
+  that screen. One that would open off every screen opens at 1280 by 800 on the main screen, and one larger than
   its screen, or partly off it, is fitted to it.
 - **Nothing plays out of sight.** A sound the browser previews stops as the browser hides.
 - **Full Screen** fills the screen with the window.

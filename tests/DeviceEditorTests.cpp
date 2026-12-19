@@ -157,8 +157,8 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
     auto* base = dynamic_cast<phazite::ui::DeviceEditorBase*> (editor.get());
     REQUIRE (base != nullptr);
 
-    // A control for each parameter but the mix (its row's in the Devices view), as an editor shows it: a knob, a list for a
-    // choice, a switch for one that is on or off, titled with its name.
+    // A control for each parameter but the mix (its row's in the Devices view), as an editor shows it: a knob, a choice's
+    // buttons or its list, a switch for one that is on or off, titled with its name.
     for (const auto& parameter : Equalizer::info.parameters)
     {
         CAPTURE (std::string (parameter.id));
@@ -174,12 +174,20 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
         CHECK (control->getTitle() == phazite::toString (parameter.name));
 
         if (parameter.unit == phazite::devices::Unit::choice)
-            CHECK (dynamic_cast<juce::ComboBox*> (control) != nullptr);
+            CHECK ((dynamic_cast<juce::ComboBox*> (control) != nullptr || dynamic_cast<phazite::ui::ChoiceButtons*> (control) != nullptr));
         else if (parameter.unit == phazite::devices::Unit::toggle)
-            CHECK (dynamic_cast<juce::ToggleButton*> (control) != nullptr);
+            CHECK (dynamic_cast<phazite::ui::ParameterSwitch*> (control) != nullptr);
         else
             CHECK (dynamic_cast<phazite::ui::Knob*> (control) != nullptr);
     }
+
+    // A choice of a few short options is its buttons, the slopes' numbers without their unit; of more, or longer, its list.
+    auto* slope = dynamic_cast<phazite::ui::ChoiceButtons*> (base->findControlForTests ("band1Slope"));
+    REQUIRE (slope != nullptr);
+    CHECK (slope->getNumButtons() == 4);
+    CHECK (slope->getButton (1).getButtonText() == "24");
+    CHECK (dynamic_cast<juce::ComboBox*> (base->findControlForTests ("band1Type")) != nullptr);
+    CHECK (dynamic_cast<juce::ComboBox*> (base->findControlForTests ("band1Placement")) != nullptr);
 
     auto* frequency = dynamic_cast<phazite::ui::Knob*> (base->findControlForTests ("band1Frequency"));
     REQUIRE (frequency != nullptr);
@@ -285,7 +293,7 @@ TEST_CASE ("A device without an editor of its own gets one part named after it, 
 {
     phazite::test::registerTestDevices();
 
-    // Test Gain: its gain's knob and its mode's list, under its name.
+    // Test Gain: its gain's knob and its mode's two buttons, under its name.
     SongWithDevice gain (phazite::test::TestGain::typeID);
     const auto device = phazite::makeDeviceHandle (*gain.song, gain.id);
     const auto editor = phazite::ui::createDeviceEditor (device);
@@ -301,7 +309,7 @@ TEST_CASE ("A device without an editor of its own gets one part named after it, 
     REQUIRE (base->getLayout().getNumColumns() == 1);
     CHECK (base->getLayout().getTitle (0, 0) == "Test Gain");
     CHECK (dynamic_cast<phazite::ui::Knob*> (base->findControlForTests ("gain")) != nullptr);
-    CHECK (dynamic_cast<juce::ComboBox*> (base->findControlForTests ("mode")) != nullptr);
+    CHECK (dynamic_cast<phazite::ui::ChoiceButtons*> (base->findControlForTests ("mode")) != nullptr);
 
     // A device without parameters: an editor with nothing in it.
     SongWithDevice place (phazite::test::TestPlace::typeID);
@@ -1038,19 +1046,23 @@ TEST_CASE ("Every editor's parts are titled in Title Case, as the look's section
 
         if (const auto* base = dynamic_cast<const phazite::ui::DeviceEditorBase*> (editor.get()))
         {
-            for (int mode = 0; mode < base->getNumLayouts(); ++mode)
+            for (int view = 0; view < base->getNumViews(); ++view)
             {
-                const auto& layout = base->getModeLayout (mode);
+                const auto& layout = base->getViewLayout (view);
 
                 for (int column = 0; column < layout.getNumColumns(); ++column)
                 {
                     for (int part = 0; part < layout.getNumParts (column); ++part)
                     {
+                        // A part without a title (a picture, the EQ's graph with its band's row) has no title row to case.
                         CAPTURE (layout.getTitle (column, part));
-                        CHECK (isTitleCase (layout.getTitle (column, part)));
+                        CHECK ((layout.getTitle (column, part).isEmpty() || isTitleCase (layout.getTitle (column, part))));
 
+                        // A tab's text as given too; an untitled part's tab named by its content's title.
                         if (auto* tab = layout.getPartTab (column, part))
-                            CHECK (tab->getButtonText() == layout.getTitle (column, part)); // a tab's text as given too
+                            CHECK (tab->getButtonText()
+                                   == (layout.getTitle (column, part).isNotEmpty() ? layout.getTitle (column, part)
+                                                                                   : layout.getContent (column, part)->getTitle()));
                     }
                 }
             }
