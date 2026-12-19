@@ -6609,6 +6609,13 @@ TEST_CASE ("Performance gate: Select All on a song of 200 tracks of 10 clips loo
         auto* renders = phazite::getClipRenders (s.context);
         REQUIRE (renders != nullptr);
         renders->checkFailedAgain();
+
+        // And the versions' look at the track of each clip whose notes changed, which their tick makes as it asks what changed
+        // (model/versions/internal/VersionHistory.h: markHeard()), made now by the same ask: on CI's Clang Debug build
+        // (2026-12-19) the tick came due during the selection's message and was counted with it (4000 for 2000 clips).
+        auto* versions = phazite::getVersionHistory (s.context);
+        REQUIRE (versions != nullptr);
+        versions->getChanges();
         phazite::test::dispatchPendingMessages();
 
         Counts counts;

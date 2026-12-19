@@ -39,27 +39,6 @@ namespace
 using phazite::devices::Synth;
 using phazite::ui::SynthEditor;
 
-// The first page whose name holds the words; -1 where none does.
-int findPage (const phazite::ui::DeviceLayout& layout, const char* words)
-{
-    for (int page = 0; page < layout.getNumPages(); ++page)
-        if (layout.getPageName (page).contains (words))
-            return page;
-
-    return -1;
-}
-
-// Every page's name, for a failure's message.
-std::string getPageNames (const phazite::ui::DeviceLayout& layout)
-{
-    juce::StringArray names;
-
-    for (int page = 0; page < layout.getNumPages(); ++page)
-        names.add (layout.getPageName (page));
-
-    return names.joinIntoString (" | ").toStdString();
-}
-
 // The synth's Sound view's controls, in their order: the oscillators, the sub and the noise, the unison, the filter, and
 // the level.
 const std::vector<std::string> soundControls { "osc1Position",   "osc1Pitch",      "osc1Fine",     "osc1Warp",        "osc1WarpAmount",
