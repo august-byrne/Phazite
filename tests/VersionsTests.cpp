@@ -36,6 +36,7 @@
 #include "model/versions/internal/VersionHistory.h"
 #include "model/versions/internal/VersionStore.h"
 #include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/mixer/DevicesView.h"
 
@@ -310,9 +311,14 @@ TEST_CASE ("An effect's knob turned in the Devices view, then double-clicked bac
     Mouse mouse (view); // one for every knob, so that its clicks' times only go forward
 
     // The knobs that show, enabled, where the mouse reaches them (not scrolled away under the column's top): in what shows
-    // the device beside the column, or in the column.
-    const auto findKnobs = [&view] (bool beside)
+    // the device beside the column, or in the column. The displays' tick first, which shows a knob that does nothing now as
+    // still, under a cover the mouse doesn't reach through (ui/devices/ParameterControls.h): so that what is counted is as
+    // the values are now, not as a tick that came or didn't since the last change left it (Motion's Voice Phase and
+    // Spread, live only with more than one voice, counted after a turn of its Voices on a faster build).
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+    const auto findKnobs = [&view, &ticker] (bool beside)
     {
+        ticker->tickNow();
         std::vector<phazite::ui::Knob*> knobs;
         auto* body = view.getShownBody();
 

@@ -105,8 +105,8 @@ struct ParameterEntry
     // From what a parameter is made of (the device's enum, or a DeviceParameter), so that a list of them is a list of the enum's.
     template <typename Named>
         requires std::convertible_to<Named, devices::DeviceParameter>
-    ParameterEntry (Named named, juce::String nameShown = {}, std::optional<juce::String> helpThere = {})
-        : parameter (named),
+    ParameterEntry (Named which, juce::String nameShown = {}, std::optional<juce::String> helpThere = {})
+        : parameter (which),
           shownName (std::move (nameShown)),
           help (std::move (helpThere))
     {
