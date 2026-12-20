@@ -1540,6 +1540,58 @@ TEST_CASE ("A compact knob draws the device's own modulation in its one modulati
     CHECK (isRing (modulatorsAlone.getPixelAt (dotAt (0.8f).x, dotAt (0.8f).y)));
 }
 
+TEST_CASE ("A value strip draws the device's own modulation along its top and its modulators' along its foot, each with "
+           "its dot")
+{
+    // The Synth's oscillators' Pitch and Warp, strips its matrix moves.
+    juce::Component holder;
+    phazite::ui::ValueStrip strip ("Pitch", 0.5);
+    strip.setCanShowOwnModulation (true); // as the Synth marks every knob
+    strip.setRange (0.0, 1.0);
+    strip.setValue (0.0, juce::dontSendNotification);
+    holder.addAndMakeVisible (strip);
+    strip.setBounds (10, 10, 120, phazite::ui::valueStripHeight);
+    phazite::test::TestWindow window (holder, 140, 50);
+    const auto ring = phazite::ui::getPalette (strip).modulation;
+    const auto isRing = [&ring] (juce::Colour pixel)
+    {
+        return pixel.getAlpha() > 200 && std::abs (pixel.getHue() - ring.getHue()) < 0.02f
+               && pixel.getSaturation() > 0.5f * ring.getSaturation();
+    };
+
+    // Whether a line in the modulation colour runs a row from one proportion of the strip's line to another, and its dot.
+    const auto paint = [&strip] { return strip.createComponentSnapshot (strip.getLocalBounds()); };
+    const auto inset = phazite::ui::ValueStripTint::lineInset;
+    const auto xOf = [&] (float proportion)
+    { return juce::roundToInt (0.5f + inset + proportion * ((float) strip.getWidth() - 1.0f - 2.0f * inset)); };
+    const auto top = (int) (0.5f + inset), foot = (int) ((float) strip.getHeight() - 0.5f - inset); // the rows the lines cross
+    const auto isLine = [&] (const juce::Image& image, int y, float from, float to)
+    {
+        for (auto x = xOf (from) + 1; x < xOf (to); ++x)
+            if (! isRing (image.getPixelAt (x, y)))
+                return false;
+
+        return ! isRing (image.getPixelAt (xOf (to) + 4, y));
+    };
+
+    strip.setOwnModulation (phazite::ModulationRange { .low = 0.2f, .high = 0.6f, .now = 0.4f, .isOn = true });
+    const auto own = paint();
+    CHECK (isLine (own, top, 0.2f, 0.6f));
+    CHECK_FALSE (isRing (own.getPixelAt (xOf (0.4f), foot)));
+
+    // Both: each in its place.
+    strip.setModulation (phazite::ModulationRange { .low = 0.1f, .high = 0.3f, .now = 0.2f, .isOn = true });
+    const auto both = paint();
+    CHECK (isLine (both, top, 0.2f, 0.6f));
+    CHECK (isLine (both, foot, 0.1f, 0.3f));
+
+    // Without the device's own, its line goes.
+    strip.setOwnModulation (std::nullopt);
+    const auto modulatorsAlone = paint();
+    CHECK_FALSE (isRing (modulatorsAlone.getPixelAt (xOf (0.4f), top)));
+    CHECK (isLine (modulatorsAlone, foot, 0.1f, 0.3f));
+}
+
 TEST_CASE ("A knob's ring takes a drag where the ring is drawn, and its value's arc turns the knob, a compact knob's too, in "
            "every look")
 {

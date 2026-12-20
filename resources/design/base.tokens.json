@@ -146,14 +146,12 @@
         "fill": { "$type": "number", "$value": 0.16, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "TabTint": {
-        "$description": "What a click changes says how its control looks: a tab changes what you see, so every tab is drawn one way (paintTab()): its name or its icon bare, with no pill or box; the one in front with its name bright and a line on the side that faces what it shows (under the name for a row of tabs above their content; on the right edge for the activity bar, whose panel is to its right, and for a list of tabs down the side), in the text colour (a band's own colour; the accent for the view tab whose editor the time line's commands act on); the others muted; under the pointer, the hover wash behind the name, in a pill so tall, so far in from the tab's ends; ringed in the focus colour while it has the keyboard focus. Never the colour of something switched on: a tab switches nothing on. A view's tab is in body text, Medium, its name this far from its ends; a page's (a device editor's pages and parts, the FM editor's groups, the Multiband's bands, the catalogue's) in small text, its name so far from its ends, its veil so tall; the pages' More tab with its icon so big.",
+        "$description": "What a click changes says how its control looks: a tab changes what you see, so every tab is drawn one way (paintTab()): its name or its icon bare, with no pill or box; the one in front with its name bright and a line on the side that faces what it shows (under the name for a row of tabs above their content; on the right edge for the activity bar, whose panel is to its right, and for a list of tabs down the side), in the text colour (a band's own colour; the accent for the view tab whose editor the time line's commands act on); the others muted; under the pointer, the hover wash behind the name, in a pill so tall, so far in from the tab's ends; ringed in the focus colour while it has the keyboard focus. Never the colour of something switched on: a tab switches nothing on. A view's tab is in body text, Medium, its name this far from its ends; a page's (a device editor's pages and parts, the FM editor's groups, the Multiband's bands, the catalogue's) in small text, its name so far from its ends, its veil so tall.",
         "pillHeight": { "$type": "dimension", "$value": { "value": 24.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "pillInset": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "textInset": { "$type": "dimension", "$value": { "value": 10, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "pagePillHeight": { "$type": "dimension", "$value": { "value": 20.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "pageTextInset": { "$type": "dimension", "$value": { "value": 8, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
-        "pageMoreIcon": { "$type": "dimension", "$value": { "value": 14.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
-            "$description": "A pages' bar's More tab (ui/devices/DeviceLayout.h): its icon, so big" },
         "line": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
             "$description": "The line of the tab in front, on the side that faces what it shows: so thick, enough to read as a mark where a hairline reads as a border." },
         "lineLeast": { "$type": "dimension", "$value": { "value": 12.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
@@ -179,7 +177,7 @@
         "nameLeast": { "$type": "dimension", "$value": { "value": 48, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
     },
     "RowMenuButtonTint": {
-        "$description": "A row's button that names what is chosen and opens its menu (ui/components/ToolRow.h: RowMenuButton, the grid's, the piano roll's key and chord stamp): its menu's arrow, in a frame so big (ui::drawIconWithin()), so far from its text.",
+        "$description": "A row's button that names what is chosen and opens its menu (ui/components/ToolRow.h: RowMenuButton, the grid's, the piano roll's key and chord stamp; the synth's oscillator's table name, ui/devices/SynthEditor.cpp: TableName): its menu's arrow, in a frame so big (ui::drawIconWithin()), so far from its text. A device header's More (ui/devices/DeviceEditorBase.cpp: MoreButton) draws its fold's chevron in a frame as big, beside its word as a menu's arrow is.",
         "arrowSize": { "$type": "dimension", "$value": { "value": 12.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "arrowGap": { "$type": "dimension", "$value": { "value": 4, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
     },
@@ -638,11 +636,17 @@
         "dropWidth": { "$type": "dimension", "$value": { "value": 2.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "dropWash": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } }
     },
+    "StepButtonTint": {
+        "$description": "An arrow beside what it steps through (ui::StepButton, ui/components/StepButton.h: the FM synth's algorithm, the synth's oscillator's table): as tall as its row and so wide, its chevron an icon button's.",
+        "width": { "$type": "dimension", "$value": { "value": 20, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
+    },
     "ValueStripTint": {
-        "$description": "A value strip (ui::ValueStrip, a dense table's cell): its fill from its start, or from its middle for a value that goes both ways, to its value, in its device's colour as a knob's arc is, faint (an alpha), so that its value's text reads over it; and the lane along its foot that its modulation's range is drawn in, so tall, where a press drags the modulation's amount as one on a knob's ring does, the line drawn so far above the strip's bottom edge.",
+        "$description": "A value strip (ui::ValueStrip, a dense table's cell): its fill from its start, or from its middle for a value that goes both ways, to its value, in its device's colour as a knob's arc is, faint (an alpha), so that its value's text reads over it; and the lane along its foot that its modulation's range is drawn in, so tall, where a press drags the modulation's amount as one on a knob's ring does, the line drawn so far above the strip's bottom edge; the device's own modulation (the Synth's matrix), which no press drags, drawn the same along its top, so far below its top edge.",
         "fill": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } } },
         "lane": { "$type": "dimension", "$value": { "value": 6, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
-        "lineInset": { "$type": "dimension", "$value": { "value": 3, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
+        "lineInset": { "$type": "dimension", "$value": { "value": 3, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "widest": { "$type": "dimension", "$value": { "value": 120, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
+            "$description": "How wide a strip that carries its name in a row of unlike controls (the synth's oscillator's row) grows where the row has room, before the gaps between the row's controls take what is left: wide enough that its name and value read apart, and no wider, so that the row stays a row" }
     },
     "KnobLane": {
         "$description": "A knob's marks each in a lane of its own, which never touch (getKnobLanes(): ui::LookAndFeel draws the knob, ui::Knob its rings), from the middle out: the pointer, from this much of the inner disc's radius to so far short of its rim (and at least this much of it, but always pointerClear inside the device's own modulation's arc and its dot, shown or not, so that a knob looks the same when a route is added and the dot at the knob's value never covers its tip), so many arc widths thick and no thinner than this; on the inner disc's rim, the device's own modulation with its dot inside the disc. Only the knobs of a device that has its own modulation (the Synth) keep that lane, every knob of it, a fixed property its editor sets once, never from whether a route exists, so that a page's knobs all have pointers of one length: elsewhere nothing modulates a knob but Phazite's modulators, on the ring, and a lane kept for nothing would cost the pointer its length, so another device's knob's pointer runs from the same place to pointerRimShort short of the rim, and the rest is the same; the groove between the inner disc and the arc, so many arc widths less the arc's own, which the keyboard's focus lights; the track and value arcs, so thick a part of the knob's radius and no thinner than this; a clear gap so large a part of the radius and no smaller than this; outermost the modulation ring, whose dot reaches the knob's bounds, so far inside them, and no further. A drag from the middle of that gap outward takes the ring rather than the knob: where the ring is drawn. A compact knob, a square smaller than compactBelow, has room for only one ring that reads, and a pointer that still reads as a line at zero, where the value's arc is empty and the pointer alone says where the knob sits: its one modulation lane is the ring's, which the device's own modulation shares (drawn first, its modulators' over it, each with its dot), as where a ring is can't say whose it is at that size, and needn't: only the Synth's matrix Amount knobs carry the device's own modulation that small, and their row says they are the matrix's; its groove is the focus line alone, compactGroove; and its pointer runs from the centre to pointerRimShort short of the inner disc's rim. The gap, the arcs and the ring's drag zone are a larger knob's.",
@@ -872,15 +876,38 @@
         "sixteenthLabelSpacing": { "$type": "dimension", "$value": { "value": 64.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } } }
     },
     "WavetableTint": {
-        "$description": "How the synth's editor draws an oscillator's table (ui/devices/SynthEditor.h): its frames one behind another in the muted text color, the further back the higher and further right (by these parts of the drawing's height and width at the back), the frame it plays in the accent color, and where a sound dropped on it would go in a wash of the accent color (alphas); at most so many frames, and the drawing's height, at most and at least (pixels).",
-        "frames": { "$type": "number", "$value": 0.22, "$extensions": { "phazite": { "cpp": "float" } } },
-        "rise": { "$type": "number", "$value": 0.35, "$extensions": { "phazite": { "cpp": "float" } } },
-        "shift": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } },
-        "dropWash": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } },
-        "lineWidth": { "$type": "dimension", "$value": { "value": 1.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "$description": "How the synth's editor draws an oscillator's table (ui/devices/SynthEditor.h), on the inlay its other graphs are drawn in: a surface whose depth is the oscillator's position, its slices one behind another in the text colour, each the wave played at its position, evenly spaced from the first frame at the front to the last at the back, the further back the higher, further right and fainter; the frame it plays at its own place among them in the device's colour, over a wash down to its zero line, on a halo of the inlay's colour; where a sound dropped on it would go in a wash of the device's colour; the table's name in a strip across its top.",
+        "frontSlice": { "$type": "number", "$value": 0.42, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "The slices' alpha in the text colour: the front one's, fading evenly to the back one's, so that the front of the surface reads and the back stays a hint" },
+        "backSlice": { "$type": "number", "$value": 0.12, "$extensions": { "phazite": { "cpp": "float" } } },
+        "rise": { "$type": "number", "$value": 0.35, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "How much higher the back slice stands than the front one, as a part of the drawing's height under its name's strip; each slice's box is the rest of it (shift says how much further right)" },
+        "shift": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "The share of the drawing's width the depth's step to the right takes, front slice to back, where the slices fill the rest; where boxAspect narrows them (the dock's page), the step takes the width left instead, up to a slice's own width, as if seen from lower down" },
+        "boxAspect": { "$type": "number", "$value": 3.3, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "A slice's box at most so many times as wide as it is tall, the depth's step taking the width left (shift) and the surface in the middle of what it doesn't fill, so that a wave keeps the shape it has at a maximized window's dock" },
+        "leastSurface": { "$type": "number", "$value": 0.5, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "The least share of the drawing's width the surface may fill where boxAspect narrows its slices; where it would fill less (a third of the dock), the slices keep their share of the width (shift) and the wave is stretched instead, as a squiggle in the middle would read as nothing" },
+        "dropWash": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "The wash of the device's colour over the drawing while a sound dragged over it would land there (alpha)" },
+        "lineWidth": { "$type": "dimension", "$value": { "value": 1.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "A slice's line, and the line of the frame it plays, on its halo" },
         "playedWidth": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
-        "framesDrawn": { "$type": "number", "$value": 24, "$extensions": { "phazite": { "cpp": "int" } } },
-        "height": { "$type": "dimension", "$value": { "value": 120, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "haloWidth": { "$type": "dimension", "$value": { "value": 5.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "playedWash": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "The wash under the frame it plays, down to its zero line: the device's colour this opaque, a hint of where the wave's area lies" },
+        "sliceSpacing": { "$type": "dimension", "$value": { "value": 10, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
+            "$description": "How many slices it draws: one for so many pixels of the drawing's height, at least and at most so many, whatever the table's count of frames, evenly spaced in position with its first frame and its last" },
+        "leastSlices": { "$type": "number", "$value": 8, "$extensions": { "phazite": { "cpp": "int" } } },
+        "mostSlices": { "$type": "number", "$value": 24, "$extensions": { "phazite": { "cpp": "int" } } },
+        "nameHeight": { "$type": "dimension", "$value": { "value": 20, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
+            "$description": "The strip that holds the table's name between the arrows to the table before and the next: a pill inset in the drawing's top, Space::xs in from its sides and top, the slices starting as far again below it" },
+        "nameBand": { "$type": "number", "$value": 0.05, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "The name's strip's fill: the text colour this opaque over the inlay, a shade lighter than it" },
+        "nameCorner": { "$type": "dimension", "$value": { "value": 3.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "The name's strip's corners, rounder than nothing and less than the drawing's own (cornerRadius), as an inset pill's are" },
+        "height": { "$type": "dimension", "$value": { "value": 120, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
+            "$description": "The drawing's height wanted, its name's strip included: what the oscillator's part asks for over its controls; the drawing takes more where the room is taller, and less, down to minimumHeight, where it is shorter" },
         "minimumHeight": { "$type": "dimension", "$value": { "value": 40, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
     },
     "Porcelain": {

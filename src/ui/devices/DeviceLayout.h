@@ -1,30 +1,47 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // How a device's editor lays out its parts (docs/design.md, section 9): columns side by side, each a stack of parts, each
 // part a title over what it shows (a graph, controls, or both). Its width is the same at any height, so that a shorter dock
-// never makes it wider: given less height than a column's parts take, the column shows one part at a time, under tabs of
-// their titles (the one chosen stays chosen). A part whose height can shrink (a graph) gives way first, and one that can
-// grow takes what is left over. Given a width narrower than its columns side by side, as the dock or a window may give it,
-// its graphs narrow first, down to their least; narrower still, the columns wrap into rows, every part showing, where the
-// height there is takes them; where it doesn't, they show in pages, as many columns on each as fit side by side, one page at
-// a time under a bar of their names (the one chosen stays chosen), each part under its title still (the owner, 2026-11-06:
-// every block that works in its own way names itself), so that the editor fits the dock without scrolling. The bar shows the
-// pages' names that fit whole; the rest are in its More tab's menu, as a view's tools overflow into More (ToolRow.h). A part
-// whose controls wrap into more rows where its column is narrower than the part (Part::heightsAt: a third of the dock) is
-// as tall as that there, and its column goes under tabs where its stack no longer fits. A part that can be switched off
-// keeps its switch under tabs, in its tab. Titles are drawn as given, in Title Case; a part without one has no title's row,
-// and under tabs or on a page, where it shows alone, is named by the name it gives for that (Part::name), so that its tab
-// doesn't repeat what one of its controls says beside it; without one, by its content's title. Given a width
-// wider than its columns side by side, the columns that hold a part that takes width (a picture: Part::takesWidth) share
-// what is to spare; with none, it keeps its own width, at the left.
+// never makes it wider. A part whose height can shrink (a graph) gives way first, and one that can grow takes what is left
+// over. In the area it is given it takes the first of these that fits, so that it shows tabs only where nothing else shows
+// every part (the owner, 2026-12-19):
+// 1. every column as designed;
+// 2. a column too tall for the area showing its parts side by side, each under its title, in the width to spare beside the
+//    columns, as a column that spreads does (setSpreads()), the leftmost such column first;
+// 3. the parts in reading order (each column's from top to bottom, the columns from left to right) in rows across the area,
+//    each part at its own width under its title, a row as tall as its tallest part, a part that grows taking what height
+//    is left;
+// 4. that column's parts side by side again, narrowed: those whose controls wrap into more rows (Part::wrapsTo), each no
+//    narrower than its widest control and with every name whole;
+// 5. a column under tabs of its parts' titles (the one chosen stays chosen), or a column that spreads with its first part
+//    beside the others under tabs.
+// Given a width narrower than its columns side by side, as the dock or a window may give it, its graphs narrow first, down to
+// their least; narrower still, the columns wrap into rows, every part showing, where the height there is takes them; else the
+// parts in rows of reading order (3.); where neither fits, they show in pages, as many columns on each as fit side by side,
+// one page at a time under a bar of their names (the one chosen stays chosen), each part under its title still (the owner,
+// 2026-11-06: every block that works in its own way names itself), so that the editor fits the dock without scrolling. A page
+// never shows a column under tabs, so that no more than two rows of tabs show at once (the views' tabs and the pages' bar): a
+// column too tall for its page shows its parts side by side across it (2.), or else takes pages of its own: one with all of
+// them in rows across it where they fit so, at their own widths or else narrowed (4.), else each with as many of its parts
+// side by side as fit, in order, named by its column's name where one holds them all, else by its parts' names;
+// only a column with a part that doesn't fit a page even alone (a third of the dock) keeps its tabs there. The bar shows the
+// pages' names that fit whole, and the page shown always; the rest are in the menu of its More button at its end, as a view's
+// tools overflow into More (ToolRow.h). A part whose controls wrap into more rows where its column is narrower than the part
+// (Part::heightsAt: a third of the dock) is as tall as that there. Under tabs, the shown part's on/off switch stands at the
+// right end of the tabs' row, as a title's does at its title's, and a tab is the choice of a part alone. Titles are drawn as
+// given, in Title Case; a part without one has no title's row, and under tabs or on a page, where it shows alone, is named by
+// the name it gives for that (Part::name), so that its tab doesn't repeat what one of its controls says beside it; without
+// one, by its content's title. Given a width wider than its columns side by side, the columns that hold a part that takes
+// width (a picture: Part::takesWidth) share what is to spare; with none, it keeps its own width, at the left. The layout
+// chosen for an area is the same every time it is given that area.
 #pragma once
 
-#include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -33,6 +50,14 @@ namespace phazite::ui
 class DeviceLayout
 {
 public:
+    // What a part's content leaves free at the right of its last row, in its own bounds: the room, from its last control to
+    // its right edge, the row's height; and the cell of the room in the row's last column, under that column of the row above
+    // (the room itself where the row leaves no column free). Empty where it leaves none.
+    struct EndRoom
+    {
+        juce::Rectangle<int> room {}, cell {};
+    };
+
     struct Part
     {
         juce::String title {};                  // shown over it, or on its tab, as given: in Title Case ("Sub and Noise")
@@ -44,7 +69,8 @@ public:
         bool grows = false;                     // takes what the column has left over (a graph)
         int minimumWidth = 0;                   // the least width it narrows to (a graph's); 0 for one as wide always
         juce::Component* titleSwitch = nullptr; // what switches it on or off (a juce::Button: a PowerSwitch): at its title's right
-                                                // end, or under tabs at its tab's left, its title or tab faint while it is off
+                                                // end, or under tabs at their row's right end while it shows, its title or tab
+                                                // faint while it is off
 
         // At a width narrower than its own: the height it wants and its least there, where it wraps (controls in more rows,
         // at a third of the dock); none for one as tall at any width. Whole: the least at which it shows every name and value
@@ -62,15 +88,25 @@ public:
         // that width too.
         bool takesWidth = false;
 
-        // What picks what it shows, in its title's row after its title's words, up to its switch (an oscillator's table, a
-        // list): under tabs, in their row after them where it has this width beside their names whole, else in a row of a
-        // title's height over it, as its tab names it.
+        // What picks what it shows, in its title's row after its title's words, up to its switch (the Multiband's band tabs):
+        // under tabs, in their row after them where it has this width beside their names whole and the switch's room at
+        // the row's end, else in a row of a title's height over it, as its tab names it.
         juce::Component* titleControl = nullptr;
         int titleControlWidth = 0;
 
-        // Stands at its column's right end at its own width; at the others' foot where the column spreads (a synth's level,
-        // last as the sound goes).
+        // Stands at its column's right end at its own width; at the others' foot where it shares a row with them (a synth's
+        // level, last as the sound goes), at its top where it shows alone.
         bool standsAtEnd = false;
+
+        // Where it wraps narrower than its width (heightsAt, controls in more rows), the least width at which each of its
+        // controls still shows whole (a column of its widest): beside others in a column too tall, it narrows that far, where
+        // it fits the height so with every name whole; 0 for one kept at its width there.
+        int wrapsTo = 0;
+
+        // At a width and height, what its content leaves free at the right of its last row (EndRoom): where the part after it
+        // in a stack stands at the end (standsAtEnd) and fits that room, it stands there, in front of this part, in the cell's
+        // column, and this part takes the column's height. None for a part that leaves none.
+        std::function<EndRoom (int width, int height)> freeAtEnd = nullptr;
 
         // The same part, untitled, named where it shows alone (name) in a word a producer knows for what it holds (a picture's
         // "Graph", a part of the main knobs' "Sweep"), never a word one of its controls shows there, as its first control's
@@ -136,19 +172,21 @@ public:
     juce::String getPartName (int column, int part) const;
     bool isPartOff (int column, int part) const;
 
-    // Whether it shows its columns in pages now, how many, and the one it shows; and another one shown (its bar's click). A
-    // page is named by its columns: each by its name, or by what names its first part (getPartName()).
+    // Whether it shows its columns in pages now, how many, and the one it shows; and another one shown (its bar's click), which
+    // stays chosen as the room changes. A page is named by its columns: each by its name, or by what names its first part
+    // (getPartName()); a page of some of a column's parts by their names.
     bool usesPages() const noexcept { return pages.size() > 1; }
     int getNumPages() const noexcept { return (int) pages.size(); }
     int getShownPage() const noexcept { return shownPage; }
     juce::String getPageName (int page) const;
     void showPage (int);
 
-    // The pages' bar: each page's tab, and its More tab, which holds the pages whose tabs don't fit whole (nullptr while it
-    // shows no pages); how many pages have tabs of their own now, the first so many; and the More tab's menu: the others, by
-    // name, the one shown ticked. While one of them shows, the More tab reads as its name and is lit as a page's tab is.
+    // The pages' bar: each page's tab, and its More button at its end, which holds the pages whose tabs don't fit whole
+    // (nullptr while it shows no pages); how many pages have tabs of their own now, the first so many, and the page shown's
+    // besides, in place of the last before the button, where it is not among them; and the More button's menu: the pages
+    // whose tabs don't show, by name.
     juce::Button* getPageTab (int page) const;
-    juce::Button* getMoreTab() const noexcept;
+    juce::Button* getMorePagesButton() const noexcept;
     int getNumPagesInBar() const noexcept { return pagesInBar; }
     juce::PopupMenu getMorePagesMenu();
 
@@ -180,10 +218,10 @@ public:
     void setRows (std::vector<int> firstColumns);
 
     // Makes a column of several parts show as many of them side by side as the width it is given takes, never stacked: all of
-    // them, each under its title, where they fit at their own widths; else its first under its title beside the others under
-    // tabs, where those two fit; else all under tabs. It is as wide as its widest part and as tall as one under tabs, so that
-    // it takes no more room than a column of tabs, and spreads into what its view has to spare (a synth's envelopes and LFOs,
-    // the amp's beside the others).
+    // them, each under its title, where they fit at their own widths (the width to spare beside the other columns given to it
+    // first); else its first under its title beside the others under tabs, where those two fit; else all under tabs. It is as
+    // wide as its widest part and as tall as one under tabs, so that it takes no more room than a column of tabs, and spreads
+    // into what its view has to spare (a synth's envelopes and LFOs, the amp's beside the others).
     void setSpreads (int column);
 
     // A column whose parts may have notes (setPartNote()), declared before it is laid out: its tabs at their names' widths where
@@ -222,22 +260,82 @@ public:
     juce::Component* getTitleSwitch (int column, int part) const;
 
     static constexpr int titleHeight = 18, pageBarHeight = 22;
+    // Each part placed in the room another part's content leaves free (Part::freeAtEnd): its content, the content in front of
+    // which it stands, and that room, in the editor's bounds; the one place where two parts' contents overlap (for tests).
+    struct InCorner
+    {
+        const juce::Component* front = nullptr;
+        const juce::Component* host = nullptr;
+        juce::Rectangle<int> room {};
+    };
+
+    std::vector<InCorner> getPartsInCorners() const;
+
     static juce::FontOptions getTitleFont();   // a part's title as drawn, for what draws a title of its own (the drum pads' kit)
     static constexpr int columnGap = Space::m; // between columns, and between views side by side
 
 private:
     struct ColumnState;
 
+    // What a page shows of a column: its parts from one up to another (all of them, a whole column), and whether they show
+    // apart, side by side under their titles, on a page of their own (a column too tall for the page it would share); and
+    // where they show apart in rows across the page, the first part of each row after the first.
+    struct PagePiece
+    {
+        size_t column = 0, from = 0, to = 0;
+        bool apart = false;
+        std::vector<size_t> rowsFrom {};
+
+        bool operator== (const PagePiece&) const = default;
+    };
+
+    using Page = std::vector<PagePiece>;
+
+    // How a row of columns is placed in an area: each one's width; whether each shows its parts side by side under their
+    // titles (one too tall for the area, where the width to spare beside the columns takes them, or a page's piece apart);
+    // and whether one still doesn't fit, which shows under tabs.
+    struct RowPlan
+    {
+        std::vector<int> widths;
+        std::vector<bool> flat;
+        bool tabbed = false;
+    };
+
+    // What shares a width: each one's least width, its own, and whether it takes what is to spare.
+    struct WidthWanted
+    {
+        int least = 0, own = 0;
+        bool takes = false;
+    };
+
+    // A part in a row of the parts in reading order (placeFlowWhereFits()), and its width there.
+    struct FlowPart
+    {
+        size_t column = 0, part = 0;
+        int width = 0;
+    };
+
     juce::Component& editor;
     std::vector<Column> columns;
     std::vector<std::unique_ptr<ColumnState>> states;
-    std::vector<std::vector<size_t>> pages; // the columns on each page, while it shows pages; none otherwise
+    std::vector<Page> pages; // what each page shows, while it shows pages; none otherwise
     int shownPage = 0;
+    std::optional<std::pair<size_t, size_t>> chosenPart; // the column and the first part of the page chosen last, which stays chosen
     juce::OwnedArray<juce::Button> pageTabs;
-    std::unique_ptr<juce::Button> moreTab;
+    std::unique_ptr<juce::Button> moreButton;
     int pagesInBar = 0;
     juce::Rectangle<int> laidOut; // the area it was last laid out in
     bool laidOutAfterAnother = false;
+
+    // How narrow each part goes in a height (getNarrowestPartWidth()), each sought once while it is laid out.
+    struct NarrowestWidth
+    {
+        const Part* part = nullptr;
+        int height = 0, width = 0;
+    };
+
+    mutable std::vector<NarrowestWidth> narrowestKept;
+    mutable bool keepsNarrowest = false;
     std::vector<size_t> rowStarts; // the columns that start its rows (setRows()); none while its columns are side by side
 
     bool fitsSideBySide (int width) const; // its columns all in one row at that width
@@ -256,32 +354,66 @@ private:
     int getWidthOf (size_t column) const;
     int getMinimumWidthOf (size_t column) const;
     std::pair<int, int> getSpreadWidths (size_t column) const; // a column that spreads: the first apart, and all apart
-    // Narrowed to share the width, as wide as they are placed: none wider than what the width has left of it.
+    // Narrowed to share the width, as wide as they are placed: none wider than what the width has left of it. And the same
+    // for what each of a row wants, with what is to spare beyond their own widths to those that take width, or not.
     std::vector<int> getWidthsOf (const std::vector<size_t>& row, int width) const;
+    static std::vector<int> shareWidth (const std::vector<WidthWanted>&, int width, bool spareToTakers);
     // The columns in rows as wide, each as many as fit; as pages, each led by the pinned columns.
     std::vector<std::vector<size_t>> split (int width, bool asPages) const;
     bool spreads (size_t column) const;
     bool takesWidth (size_t column) const;
-    bool holdsInTabRow (size_t column, const Part&, int width) const; // its title's control beside its tabs (Part::titleControlWidth)
-    bool hasTabsAtNameWidths (size_t column, int width) const;        // under tabs: its tabs as wide as their names, not shared
-    void placeAgain (int column);
-    void placeNoteArea (
-        size_t column,
-        size_t
-            part); // where a note after its title goes, as the title is placed                                          // where it shows: placed again in the same area
+    // Under tabs from a part (those before it apart, where it spreads: placeSpread()): a part's title control beside its tabs
+    // (Part::titleControlWidth); its tabs as wide as their names, not shared; a part under them with a switch, at their row's
+    // end; their row's room but for that switch's; and which part is the first under them.
+    bool holdsInTabRow (size_t column, const Part&, int width, size_t from) const;
+    bool hasTabsAtNameWidths (size_t column, int width, size_t from) const;
+    bool hasSwitchUnderTabs (size_t column, size_t from) const;
+    int getTabRowRoom (size_t column, int width, size_t from) const;
+    size_t getFirstUnderTabs (size_t column, size_t from) const;
+    void placeAgain (int column);                                          // where it shows: placed again in the same area
+    void placeNoteArea (size_t column, size_t part);                       // where a note after its title goes, as the title is placed
     int getControlRowHeight (size_t column, const Part&, int width) const; // under tabs, the row over it for that control
+
+    // Whether a column would show its parts under tabs at that width and height; how wide its parts from one up to another are
+    // side by side, each at its own width, and at the least each narrows to in a height; the widths they share of a width so;
+    // and whether they fit a height so, each under its title (one alone at the width).
+    bool needsTabs (size_t column, int width, int height) const;
+    int getFlatWidth (size_t column, size_t from, size_t to) const;
+    int getNarrowestFlatWidth (size_t column, size_t from, size_t to, int height) const;
+    int getNarrowestPartWidth (const Part&, int height) const; // how narrow it goes in a height, kept while it is laid out
+    std::vector<int> getSideBySideWidths (size_t column, size_t from, size_t to, int width, int height) const;
+    bool fitsFlat (size_t column, size_t from, size_t to, int width, int height) const;
+    bool isWhole (const PagePiece&) const;
+    Page getWholePieces (const std::vector<size_t>& row) const;
+    RowPlan planRow (const Page& row, int width, int height, bool narrows = true) const; // narrows: a column's parts, to lie flat
+
+    // A column's parts in groups that each fit side by side in a page's room and height, in order, each at least its least
+    // width, or where it narrows, the least it narrows to there; none where one doesn't fit even alone. How tall those groups
+    // are as rows in the room, one under another, each under its titles; and how wide the widest is, at its parts' least
+    // widths in a height and their own.
+    std::vector<std::pair<size_t, size_t>> splitParts (size_t column, int room, int height, bool narrows) const;
+    int getRowsHeight (size_t column, const std::vector<std::pair<size_t, size_t>>& groups, int room, int height) const;
+    WidthWanted getRowsWidth (const PagePiece&, int height) const;
+    std::vector<Page> splitIntoPages (int width, int height) const; // the pages, no column under tabs on one where it can be helped
+    std::vector<std::vector<FlowPart>> getFlowRows (int width) const;
+    bool placeFlowWhereFits (juce::Rectangle<int>); // the parts in rows of reading order, where every part fits so
+
     void placeRow (const std::vector<size_t>& row, juce::Rectangle<int>,
                    bool underTitles = false); // underTitles: in setRows()' rows, untitled parts level with titled ones
+    void placePlanned (const Page& row, juce::Rectangle<int>, const RowPlan&, bool underTitles);
     void place (size_t column, juce::Rectangle<int>, bool leads);
     void placeStack (int column, juce::Rectangle<int>);
     void placeTabs (int column, juce::Rectangle<int>);
     void placeSpread (int column, juce::Rectangle<int>);
+    void placeFlat (int column, juce::Rectangle<int>, size_t from, size_t to); // those parts side by side, the others hidden
+    void placeInRows (int column, juce::Rectangle<int>, const PagePiece&);     // a piece's rows of parts, one under another
+    void placeSideBySide (size_t column, juce::Rectangle<int>, size_t from, size_t to, bool leads);
     void placeTitled (size_t column, size_t part, juce::Rectangle<int> title, juce::Rectangle<int> content);
     void placeTitleControl (const Part&, juce::Rectangle<int>& title) const;
     void hide (size_t column);
-    void hideSwitches (size_t column);
-    void putSwitchesInTabs (size_t column);
-    void setPages (std::vector<std::vector<size_t>>);
+    void hidePart (const Part&);
+    void setPages (std::vector<Page>);
+    int findPageShowing (size_t column, size_t part) const; // -1 where none does
     void renamePages(); // its pages' tabs named again, as their columns' names and parts' titles are now
     void placePageBar (juce::Rectangle<int>);
     void showMorePagesMenu();
@@ -292,11 +424,11 @@ private:
 // A tab of a bar along a device editor's top, a page tab (paintTab()): its name bare in small text, the one that shows bright
 // with its line under its name, a wash under the pointer. Never narrower than its name. The arrows move the keyboard focus
 // along its bar (onArrow), and Space clicks it, as Enter does. A layout's pages' bar has them, and an editor's header its
-// views' tabs and its More button. A bar's More tab (isMoreTab) shows its icon after its name, and opens a menu.
+// views' tabs.
 class PageTab : public juce::Button
 {
 public:
-    PageTab (const juce::String& name, bool isMoreTab);
+    explicit PageTab (const juce::String& name);
 
     std::function<void (int)> onArrow; // -1 left, 1 right
 
@@ -304,9 +436,5 @@ public:
 
     bool keyPressed (const juce::KeyPress&) override;
     void paintButton (juce::Graphics&, bool isMouseOver, bool isMouseDown) override;
-
-private:
-    bool more;
-    TintedIcon icon { Icon::moreActions }; // as a view's tools' More button (ToolRow.h)
 };
 } // namespace phazite::ui

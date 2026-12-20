@@ -879,9 +879,9 @@ TEST_CASE ("At a third of the dock Compress's pages' bar shows the Curve and the
     CHECK (layout.getPageName (0) == juce::String ("Curve"));
     CHECK (layout.getPageName (1) == juce::String ("Timing"));
 
-    // Both in the bar, neither in its More tab's menu: the mode's curve one click away, beside a name short enough for it.
+    // Both in the bar, neither in its More button's menu: the mode's curve one click away, beside a name short enough for it.
     CHECK (layout.getNumPagesInBar() == 2);
-    CHECK ((layout.getMoreTab() == nullptr || ! layout.getMoreTab()->isShowing()));
+    CHECK ((layout.getMorePagesButton() == nullptr || ! layout.getMorePagesButton()->isShowing()));
 
     layout.showPage (1);
     REQUIRE (layout.usesTabs (1));

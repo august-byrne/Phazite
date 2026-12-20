@@ -3,15 +3,17 @@
 // a sound dropped on a table, a drag through a table; its three views (Sound, Envelopes & LFOs, Matrix & Voice), at the
 // dock's size and at a maximized window's, side by side where they fit; the blocks it shares with the FM synth and the
 // Sampler, in one order; an LFO's rate or note by its Sync; the modulators no slot uses said so; its filter's dot and an
-// envelope as a note plays, and its pitch knob taking a value typed.
+// envelope as a note plays, and its pitch taking a value typed.
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
+#include "UndoCheck.h"
 #include "devices/fm/FmSynth.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
+#include "devices/wavetable/FactoryWavetables.h"
 #include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
@@ -98,6 +100,14 @@ juce::StringArray findShownSomewhere (phazite::ui::DeviceEditorBase& editor, con
     }
 
     return found;
+}
+
+// Where a control of the synth's shows, on the screen.
+juce::Rectangle<int> screenBoundsOf (const SynthEditor& editor, const char* id)
+{
+    auto* control = editor.findControlForTests (id);
+    REQUIRE (control != nullptr);
+    return control->getScreenBounds();
 }
 
 // The synth on a project's first track, and its editor in a window.
@@ -281,47 +291,64 @@ TEST_CASE ("The synth's editor has three views: Sound, Envelopes & LFOs, and Mat
     CHECK (screen.describeUndo() == juce::String ("Undo Change Sub Octave"));
 }
 
-TEST_CASE ("The synth's Sound view in the dock, 552 x 260: the oscillators' page, then the filter's, every control in it")
+TEST_CASE ("The synth's Sound view in the dock, 552 x 260: each oscillator's page, then the filter's, every control in it")
 {
     Screen screen;
     auto& editor = *screen.editor;
 
     // Sound can't show whole there: its controls take some 1,900 pixels of rows 64 high, and the dock has 3 such rows of
-    // 536. Its nearest: the two oscillators side by side, each table's name in its tabs' row, the sub and the noise and the
-    // unison under their tabs; then the filter, with the level beside its controls. Each page is named by its columns' own
-    // names, which no tab under them says: Source 1 and Source 2, then Tone.
+    // 536. Its nearest: each oscillator's page, the oscillator beside the sub and the noise or the unison, no tabs, its table's
+    // name in its drawing's top and its controls in one row under it; then the filter, with the level beside its controls. Each
+    // page is named by its column's own name: Source 1 and Source 2, then Tone.
     constexpr int dockWidth = 552, dockHeight = 260;
     REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
     editor.setSize (dockWidth, dockHeight);
     editor.showView (SynthEditor::soundView);
     CHECK_FALSE (editor.areViewsSideBySide());
     auto& layout = editor.getLayout();
-    REQUIRE (layout.getNumPages() == 2);
-    CHECK (layout.getPageName (0).startsWith ("Source 1"));
-    CHECK (layout.getPageName (0).endsWith ("Source 2"));
-    CHECK (layout.getPageName (1) == juce::String ("Tone"));
-
-    layout.showPage (0);
-    phazite::test::checkChildrenApart (editor);
+    REQUIRE (layout.getNumPages() == 3);
+    CHECK (layout.getPageName (0) == juce::String ("Source 1"));
+    CHECK (layout.getPageName (1) == juce::String ("Source 2"));
+    CHECK (layout.getPageName (2) == juce::String ("Tone"));
 
     for (int osc = 0; osc < SynthEditor::numOscillators; ++osc)
     {
         CAPTURE (osc);
-        CHECK (editor.getTableView (osc).isShowing());
+        layout.showPage (osc);
+        phazite::test::checkChildrenApart (editor);
+        CHECK_FALSE (layout.usesTabs (osc));
+        auto& view = editor.getTableView (osc);
+        CHECK (view.isShowing());
+        CHECK_FALSE (editor.getTableView (1 - osc).isShowing());
+        CHECK (view.getHeight() >= 100);
+        auto* beside = layout.getContent (osc, 1);
+        REQUIRE (beside != nullptr);
+        CHECK (beside->isShowing());
+        CHECK (beside->getScreenX() >= view.getScreenBounds().getRight()); // beside it, not under it
         auto& button = editor.getTableButton (osc);
         REQUIRE (button.isShowing());
-        auto* tab = layout.getPartTab (osc, 0);
-        REQUIRE (tab != nullptr);
-        CHECK (button.getScreenBounds().getCentreY() == tab->getScreenBounds().getCentreY()); // in the tabs' row
-        CHECK (button.getScreenBounds().getX() >= tab->getScreenBounds().getRight());
-        auto* textButton = dynamic_cast<juce::TextButton*> (&button);
-        REQUIRE (textButton != nullptr);
-        const auto font = button.getLookAndFeel().getTextButtonFont (*textButton, button.getHeight());
-        CHECK ((float) button.getWidth() > juce::GlyphArrangement::getStringWidth (font, button.getButtonText()));
+
+        // Its table's name in its drawing's top, between the arrows, whole.
+        const auto name = button.getScreenBounds(), drawing = view.getScreenBounds();
+        CHECK (drawing.contains (name));
+        CHECK (name.getY() < drawing.getY() + drawing.getHeight() / 4);
+        CHECK (name.getX() >= editor.getTableStep (osc, false).getScreenBounds().getRight());
+        CHECK (name.getRight() <= editor.getTableStep (osc, true).getScreenX());
+        CHECK ((float) button.getWidth()
+               > juce::GlyphArrangement::getStringWidth (juce::FontOptions (phazite::ui::TextSize::small), button.getButtonText()));
+
+        // Its controls in one row under it, the Level under the drawing's right end.
+        const auto prefix = "osc" + std::to_string (osc + 1);
+        const auto position = screenBoundsOf (editor, (prefix + "Position").c_str());
+        const auto level = screenBoundsOf (editor, (prefix + "Level").c_str());
+        CHECK (position.getY() == level.getY());
+        CHECK (position.getY() >= drawing.getBottom());
+        CHECK (level.getRight()
+               > drawing.getRight() - 2 * phazite::ui::ParameterControls::getCellWidth (phazite::ui::ParameterControls::Size::compact));
     }
 
     // The filter's page: the level beside the filter, no tabs, at the foot of the filter's controls.
-    layout.showPage (1);
+    layout.showPage (2);
     CHECK_FALSE (layout.usesTabs (2));
     CHECK (layout.showsTitled (2, 0));
     const auto boundsOf = [&editor] (const char* id)
@@ -346,18 +373,24 @@ TEST_CASE ("The synth's Sound view in the dock, 552 x 260: the oscillators' page
     }
 }
 
-TEST_CASE ("The synth's oscillator tabs stay where they are whichever part shows, its table's name beside them while it shows")
+TEST_CASE ("The synth's oscillator tabs stay where they are whichever part shows, its table's name in its drawing while it shows")
 {
     Screen screen;
     auto& editor = *screen.editor;
     editor.setSize (552, 260);
     editor.showView (SynthEditor::soundView);
     auto& layout = editor.getLayout();
+
+    // Laid out where an oscillator doesn't fit a page even alone, the one place its parts still show under tabs: the dock
+    // shows each oscillator's parts side by side.
+    layout.layOut ({ 0, 0, 552, 120 });
     layout.showPage (0);
+    REQUIRE (layout.usesTabs (0));
 
     for (int osc = 0; osc < SynthEditor::numOscillators; ++osc)
     {
         CAPTURE (osc);
+        layout.showPage (osc); // each oscillator's column on a page of its own
         auto* first = layout.getPartTab (osc, 0);
         auto* second = layout.getPartTab (osc, 1);
         REQUIRE (first != nullptr);
@@ -372,7 +405,7 @@ TEST_CASE ("The synth's oscillator tabs stay where they are whichever part shows
         CHECK (layout.getShownPart (osc) == 1);
         CHECK (first->getBounds() == firstBounds);
         CHECK (second->getBounds() == secondBounds);
-        CHECK_FALSE (editor.getTableButton (osc).isVisible());
+        CHECK_FALSE (editor.getTableButton (osc).isShowing());
 
         first->triggerClick();
         phazite::test::dispatchPendingMessages();
@@ -783,22 +816,22 @@ TEST_CASE ("The synth's unison shows its stack and drift with its other controls
     CHECK (stack->getText() == juce::String ("Off"));
 }
 
-TEST_CASE ("The synth's Sound view in a dock a third as wide shows a page for each oscillator and the filter, their tabs whole")
+TEST_CASE ("The synth's Sound view in a dock a third as wide shows a page for each oscillator's part and the filter's, the "
+           "page shown a whole tab")
 {
     Screen screen;
     auto& editor = *screen.editor;
     editor.setSize (552 / 3, 260);
     editor.showView (SynthEditor::soundView);
     auto& layout = editor.getLayout();
-    REQUIRE (layout.getNumPages() == 3);
-    CHECK (layout.getPageName (0) == juce::String ("Source 1"));
-    CHECK (layout.getPageName (1) == juce::String ("Source 2"));
-    CHECK (layout.getPageName (2) == juce::String ("Tone"));
-    CHECK (layout.getNumPagesInBar() == 3);
+    const juce::StringArray names { "Osc 1", "Sub and Noise", "Osc 2", "Unison", "Filter", "Output" };
+    REQUIRE (layout.getNumPages() == names.size());
 
     for (int page = 0; page < layout.getNumPages(); ++page)
     {
         CAPTURE (page);
+        CHECK (layout.getPageName (page) == names[page]);
+        layout.showPage (page);
         auto* tab = layout.getPageTab (page);
         REQUIRE (tab != nullptr);
         CHECK (tab->isShowing());
@@ -806,7 +839,7 @@ TEST_CASE ("The synth's Sound view in a dock a third as wide shows a page for ea
     }
 
     // Each oscillator's page shows its table and its controls.
-    layout.showPage (1);
+    layout.showPage (2);
     CHECK (editor.getTableView (1).isShowing());
     CHECK_FALSE (editor.getTableView (0).isShowing());
     CHECK (findShownSomewhere (editor, soundControls).size() == (int) soundControls.size());
@@ -924,36 +957,33 @@ TEST_CASE ("The synth's editor drags its filter's dot for the cutoff and resonan
     CHECK (editor.getEnvelope (0).getShownLevel() > 0.1f);
 }
 
-TEST_CASE ("The synth's pitch knob takes a value typed at its value, exactly, and drags in whole semitones")
+TEST_CASE ("The synth's pitch takes a value typed over it, exactly, and drags in whole semitones")
 {
-    // The owner, 2026-11-09: "this is very important for things like pitch where a tiny bit off is totally wrong".
+    // The owner, 2026-11-09: "this is very important for things like pitch where a tiny bit off is totally wrong". The Pitch
+    // is a strip over the Fine: a number typed while it has the keys (a click gives them) opens its field.
     Screen screen;
     auto& editor = *screen.editor;
     auto& s = screen.getSong();
-    auto* knob = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("osc2Pitch"));
-    REQUIRE (knob != nullptr);
-    auto* readout = dynamic_cast<juce::Label*> (knob->getValueReadout());
-    REQUIRE (readout != nullptr);
-    REQUIRE (readout->isShowing());
+    auto* strip = dynamic_cast<phazite::ui::ValueStrip*> (editor.findControlForTests ("osc2Pitch"));
+    REQUIRE (strip != nullptr);
+    REQUIRE (strip->isShowing());
     const auto pitch = [&screen] { return screen.getValue ("osc2Pitch"); };
 
-    // A click on its value, under it, opens the field there; "+7" and Enter set it to 7 semitones exactly, one undo step.
+    // A click gives it the keys; "7" and Enter set it to 7 semitones exactly, one undo step.
     phazite::test::Mouse mouse (editor);
-    mouse.click (editor.getLocalArea (readout, readout->getLocalBounds()).getCentre());
-    REQUIRE (knob->getValueField() != nullptr);
-
-    for (const auto typed : { '+', '7' })
-        screen.window->pressKey (juce::KeyPress (typed, {}, (juce::juce_wchar) typed));
-
+    const auto centre = editor.getLocalArea (strip, strip->getLocalBounds()).getCentre();
+    mouse.click (centre);
+    REQUIRE (strip->hasKeyboardFocus (false));
+    screen.window->pressKey (juce::KeyPress ('7', {}, '7'));
+    REQUIRE (strip->getValueField() != nullptr);
     screen.window->pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    phazite::test::dispatchPendingMessages();
     CHECK (juce::exactlyEqual (pitch(), 7.0f));
     CHECK (s.getHistory().getUndoName() == juce::String ("Change Osc 2 Pitch"));
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
-    CHECK (readout->getText() == juce::String ("+7 st"));
-    phazite::test::dispatchPendingMessages();
+    CHECK (strip->getShownText() == juce::String ("+7 st"));
 
     // Dragged, it stays on whole semitones.
-    const auto centre = editor.getLocalArea (knob, knob->getLocalBounds()).getCentre();
     mouse.pause();
     mouse.press (centre);
     mouse.dragTo (centre + juce::Point<int> (0, -7));
@@ -973,13 +1003,13 @@ TEST_CASE ("The synth's filter has its Character as two buttons after its Drive,
     CHECK (buttons->getButton (1).getButtonText() == juce::String ("Driven"));
     CHECK (buttons->getButton (0).getToggleState());
 
-    // After the Drive: right of it, in its row, each button wider than its word.
+    // After the Drive as the controls are read (right of it in its row where four go to a row, the dock's page; at the head
+    // of the next where three do, as narrow as the filter's column is beside the oscillators), each button wider than its
+    // word.
     const auto* drive = editor.findControlForTests ("drive");
     REQUIRE (drive != nullptr);
     REQUIRE (buttons->isShowing());
-    CHECK (buttons->getScreenBounds().getX() >= drive->getScreenBounds().getRight());
-    CHECK (buttons->getScreenBounds().getCentreY() > drive->getScreenBounds().getY());
-    CHECK (buttons->getScreenBounds().getCentreY() < drive->getScreenBounds().getBottom());
+    CHECK (isReadBefore (*drive, *buttons));
 
     for (int i = 0; i < buttons->getNumButtons(); ++i)
     {
@@ -1256,4 +1286,506 @@ TEST_CASE ("A wavetable oscillator's drawing refuses an SFZ instrument, from the
     CHECK_FALSE (files.isInterestedInFileDrag ({ instrument.getFullPathName() }));
     CHECK (target.isInterestedInDragSource (dragOf (sound, phazite::LibraryItem::Kind::sound)));
     CHECK (files.isInterestedInFileDrag ({ sound.getFullPathName() }));
+}
+
+TEST_CASE ("At a maximized window's 1192 x 398 each oscillator's drawing has room over its controls in one row, Sub and Noise "
+           "and the unison whole under them")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (1192, 398);
+    editor.showView (SynthEditor::soundView);
+    phazite::test::checkChildrenApart (editor);
+
+    for (int osc = 0; osc < SynthEditor::numOscillators; ++osc)
+    {
+        CAPTURE (osc);
+        const auto id = [osc] (const char* field) { return "osc" + std::to_string (osc + 1) + field; };
+        const auto boundsOf = [&editor, &id] (const char* field) { return screenBoundsOf (editor, id (field).c_str()); };
+        const auto drawing = editor.getTableView (osc).getScreenBounds();
+        CHECK (drawing.getWidth() >= 280);
+        CHECK (drawing.getHeight() >= 115);
+
+        // Under it, one row in their order: Position, Pitch over Fine, the Warp over its Amount, Level.
+        const auto position = boundsOf ("Position"), pitch = boundsOf ("Pitch"), fine = boundsOf ("Fine"), warp = boundsOf ("Warp"),
+                   amount = boundsOf ("WarpAmount"), level = boundsOf ("Level");
+        CHECK (position.getX() < pitch.getX());
+        CHECK (pitch.getX() < warp.getX());
+        CHECK (warp.getX() < level.getX());
+        CHECK (pitch.getBottom() <= fine.getY());
+        CHECK (fine.getX() == pitch.getX());
+        CHECK (warp.getBottom() <= amount.getY());
+        CHECK (amount.getX() < warp.getRight()); // the Warp's list over its Amount's strip, in one cell
+        CHECK (warp.getX() < amount.getRight());
+        CHECK (amount.getRight() <= level.getX());
+        CHECK (pitch.getRight() <= warp.getX());
+
+        for (const auto& bounds : { position, pitch, fine, warp, amount, level })
+        {
+            CHECK (bounds.getY() >= drawing.getBottom());
+            CHECK (bounds.getY() < position.getBottom()); // all in the knob's row
+            CHECK (bounds.getRight() <= drawing.getRight());
+        }
+
+        // The strips keep their names and values: each a strip with its own name on it.
+        for (const auto* field : { "Pitch", "Fine", "WarpAmount" })
+            CHECK (dynamic_cast<phazite::ui::ValueStrip*> (editor.findControlForTests (id (field))) != nullptr);
+    }
+
+    // Sub and Noise under Osc 1, and the unison under Osc 2, whole, inside the editor.
+    for (const auto* id : { "subLevel", "subOctave", "subShape", "noiseLevel", "unisonVoices", "unisonDetune", "unisonSpread",
+                            "unisonStack", "unisonDrift", "unisonPosition" })
+    {
+        CAPTURE (id);
+        auto* control = editor.findControlForTests (id);
+        REQUIRE (control != nullptr);
+        CHECK (control->isShowing());
+        CHECK (editor.getScreenBounds().contains (control->getScreenBounds()));
+    }
+}
+
+TEST_CASE ("At a maximized window's dock the synth's level sits beside the filter's last row, and its response takes the height")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (1192, 398);
+    editor.showView (SynthEditor::soundView);
+    phazite::test::checkChildrenApart (editor);
+    const auto boundsOf = [&editor] (const char* id) { return screenBoundsOf (editor, id); };
+
+    // The filter and the level don't fit side by side there: the level in front of the filter's part, level with its last row
+    // (the Character), past that row's controls, in its last column, under the Cutoff and the Drive; the response as
+    // tall as the column leaves it over the filter's controls, with no row of the level's under them.
+    const auto level = boundsOf ("level"), character = boundsOf ("filterCharacter"), resonance = boundsOf ("resonance");
+    const auto response = editor.getFilter().getScreenBounds();
+    CHECK (level.getX() >= character.getRight());
+    CHECK (std::abs (level.getCentreX() - boundsOf ("cutoff").getCentreX()) <= 1);
+    CHECK (std::abs (level.getCentreX() - boundsOf ("drive").getCentreX()) <= 1);
+    CHECK (level.getBottom() > character.getY());
+    CHECK (level.getY() < character.getBottom());
+    CHECK (level.getRight() <= response.getRight());
+    CHECK (level.getY() > resonance.getBottom());
+    CHECK (response.getHeight() >= 125);
+    CHECK (editor.getScreenBounds().contains (level));
+}
+
+TEST_CASE ("The synth's level, in front of its filter's part, stays whole with the filter off and keeps the keys over a layout")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (1192, 398);
+    editor.showView (SynthEditor::soundView);
+    auto* level = editor.findControlForTests ("level");
+    REQUIRE (level != nullptr);
+    REQUIRE (level->isShowing());
+
+    // The filter off: its part faint, the level, which sets the synth's output whatever the filter, not, nor any component
+    // that holds it, up to the editor; and not among the filter's controls.
+    {
+        const phazite::UndoStep step (screen.getSong(), "Filter Off");
+        phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, "filterOn" }, 0.0f);
+    }
+
+    phazite::test::runTimersUntil ([&editor] { return editor.getFilter().getParentComponent()->getAlpha() < 1.0f; });
+    CHECK (editor.getFilter().getParentComponent()->getAlpha() < 1.0f);
+
+    for (auto* holder = static_cast<juce::Component*> (level); holder != nullptr && holder != &editor;
+         holder = holder->getParentComponent())
+    {
+        CAPTURE (holder->getTitle().toStdString());
+        CHECK (holder->getAlpha() == doctest::Approx (1.0f));
+        CHECK (holder != editor.getFilter().getParentComponent());
+    }
+
+    phazite::test::checkChildrenApart (editor);
+
+    // With the keys, it keeps them as the editor is laid out again.
+    level->grabKeyboardFocus();
+    REQUIRE (level->hasKeyboardFocus (false));
+    editor.setSize (1200, 398);
+    CHECK (level->hasKeyboardFocus (false));
+    editor.setSize (1192, 398);
+    CHECK (level->hasKeyboardFocus (false));
+}
+
+TEST_CASE ("Where an oscillator is wider than its row of controls, its strips take the width to spare first")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.showView (SynthEditor::soundView);
+
+    // At a maximized window's dock each oscillator is about its row's width; in a larger window's (2560 by 1440) wider.
+    struct Row
+    {
+        juce::Rectangle<int> drawing, position, pitch, amount;
+    };
+
+    const auto rowAt = [&editor] (int width, int height, int osc)
+    {
+        editor.setSize (width, height);
+        phazite::test::checkChildrenApart (editor);
+        const auto id = [osc] (const char* field) { return "osc" + std::to_string (osc + 1) + field; };
+        return Row { editor.getTableView (osc).getScreenBounds(), screenBoundsOf (editor, id ("Position").c_str()),
+                     screenBoundsOf (editor, id ("Pitch").c_str()), screenBoundsOf (editor, id ("WarpAmount").c_str()) };
+    };
+
+    for (int osc = 0; osc < SynthEditor::numOscillators; ++osc)
+    {
+        CAPTURE (osc);
+        const auto narrow = rowAt (1192, 398, osc), wide = rowAt (1832, 560, osc);
+        REQUIRE (wide.drawing.getWidth() > narrow.drawing.getWidth());
+
+        // The strips wider, and the gap between the Position and the Pitch no wider, until the strips are their widest.
+        CHECK (wide.pitch.getWidth() > narrow.pitch.getWidth());
+        CHECK (wide.amount.getWidth() > narrow.amount.getWidth());
+        CHECK ((wide.pitch.getX() - wide.position.getRight() <= narrow.pitch.getX() - narrow.position.getRight()
+                || wide.pitch.getWidth() >= phazite::ui::ValueStripTint::widest));
+    }
+}
+
+TEST_CASE ("In a dock a third as wide an oscillator's controls go two over two, in their order")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (552 / 3, 260);
+    editor.showView (SynthEditor::soundView);
+    auto& layout = editor.getLayout();
+    REQUIRE (layout.getNumPages() == 6); // Osc 1's page first, then Sub and Noise's
+    layout.showPage (0);
+    phazite::test::checkChildrenApart (editor);
+    REQUIRE (editor.getTableView (0).isShowing());
+
+    const auto boundsOf = [&editor] (const char* id) { return screenBoundsOf (editor, id); };
+    const auto position = boundsOf ("osc1Position"), pitch = boundsOf ("osc1Pitch"), fine = boundsOf ("osc1Fine"),
+               warp = boundsOf ("osc1Warp"), amount = boundsOf ("osc1WarpAmount"), level = boundsOf ("osc1Level");
+
+    // Position beside Pitch over Fine; under them the Warp over its Amount beside Level.
+    CHECK (position.getRight() <= pitch.getX());
+    CHECK (pitch.getBottom() <= fine.getY());
+    CHECK (warp.getY() >= position.getBottom());
+    CHECK (warp.getBottom() <= amount.getY());
+    CHECK (amount.getRight() <= level.getX());
+    CHECK (level.getY() >= position.getBottom());
+    CHECK (level.getY() < amount.getBottom());
+
+    for (const auto& bounds : { position, pitch, fine, warp, amount, level })
+        CHECK (editor.getScreenBounds().contains (bounds));
+}
+
+TEST_CASE ("The arrows beside a table's name step through the factory tables, wrapping at both ends, each one undo step")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    const auto names = phazite::devices::getFactoryWavetableNames();
+    const auto first = phazite::toString (names.front()), last = phazite::toString (names.back());
+    REQUIRE (names.size() == 13);
+    REQUIRE (editor.getTableButton (0).getButtonText() == first);
+    phazite::test::UndoCheck undo (screen.song.context);
+    const auto click = [&editor] (bool forward)
+    {
+        editor.getTableStep (0, forward).triggerClick();
+        phazite::test::dispatchPendingMessages();
+    };
+
+    // From the first back: the last. From the last on: the first. Each named as the menu's choice is.
+    undo.check ("the table before the first", [&] { click (false); });
+    CHECK (editor.getTableButton (0).getButtonText() == last);
+    CHECK (screen.describeUndo() == "Undo Put " + last + " on Osc 1");
+    undo.check ("the table after the last", [&] { click (true); });
+    CHECK (editor.getTableButton (0).getButtonText() == first);
+    undo.check ("the table after the first", [&] { click (true); });
+    CHECK (editor.getTableButton (0).getButtonText() == phazite::toString (names[1]));
+    CHECK (editor.getTableButton (1).getButtonText() == first); // the other oscillator's stays
+
+    // From a sound file: on to the first, back to the last.
+    const auto sound = phazite::test::writeSound (screen.temp.folder.getChildFile ("Drops/Choir.wav"), 0.2);
+    REQUIRE (editor.dropFile (0, sound));
+    phazite::test::waitForAudioWork();
+    editor.refresh();
+    REQUIRE (editor.getTableButton (0).getButtonText() == juce::String ("Choir"));
+    undo.check ("the table after a file", [&] { click (true); });
+    CHECK (editor.getTableButton (0).getButtonText() == first);
+
+    phazite::undo (screen.getSong());
+    editor.refresh();
+    REQUIRE (editor.getTableButton (0).getButtonText() == juce::String ("Choir"));
+    undo.check ("the table before a file", [&] { click (false); });
+    CHECK (editor.getTableButton (0).getButtonText() == last);
+    undo.walkBackAndForth();
+}
+
+TEST_CASE ("A table's name and its arrows follow the oscillator's switch in the keys' focus, and Space and Enter click them")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (1192, 398);
+    editor.showView (SynthEditor::soundView);
+    const auto order = juce::KeyboardFocusTraverser().getAllComponents (&editor);
+    const auto indexOf = [&order] (const juce::Component* component)
+    { return (int) (std::find (order.begin(), order.end(), component) - order.begin()); };
+    auto* switch1 = editor.findControlForTests ("osc1On");
+    REQUIRE (switch1 != nullptr);
+    const auto at = indexOf (switch1);
+    REQUIRE (at < (int) order.size());
+    CHECK (indexOf (&editor.getTableStep (0, false)) > at);
+    CHECK (indexOf (&editor.getTableButton (0)) == indexOf (&editor.getTableStep (0, false)) + 1);
+    CHECK (indexOf (&editor.getTableStep (0, true)) == indexOf (&editor.getTableButton (0)) + 1);
+    CHECK (indexOf (editor.findControlForTests ("osc1Position")) > indexOf (&editor.getTableStep (0, true)));
+    CHECK (indexOf (editor.findControlForTests ("osc1Position")) < (int) order.size());
+
+    // Space on the next table's arrow, then Enter on the one before: on a table, and back.
+    const auto first = phazite::toString (phazite::devices::getFactoryWavetableNames().front());
+    editor.getTableStep (0, true).grabKeyboardFocus();
+    screen.window->pressKey (juce::KeyPress (juce::KeyPress::spaceKey));
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.getTableButton (0).getButtonText() != first);
+    editor.getTableStep (0, false).grabKeyboardFocus();
+    screen.window->pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.getTableButton (0).getButtonText() == first);
+}
+
+TEST_CASE ("A sound file's name shows in its oscillator's drawing, cut to its strip, with its whole name as the tooltip")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (552 / 3, 260); // a third of the dock, where Osc 2's page is narrower than the name
+    editor.showView (SynthEditor::soundView);
+    REQUIRE (editor.getLayout().getPageName (2) == juce::String ("Osc 2"));
+    editor.getLayout().showPage (2);
+    const juce::String longName ("A wavetable recorded through a very long chain of pedals");
+    const auto sound = phazite::test::writeSound (screen.temp.folder.getChildFile ("Drops/" + longName + ".wav"), 0.2);
+    REQUIRE (editor.dropFile (1, sound));
+    phazite::test::waitForAudioWork();
+    editor.refresh();
+
+    auto& button = editor.getTableButton (1);
+    REQUIRE (button.isShowing());
+    CHECK (button.getButtonText() == longName);
+    CHECK (button.getTooltip().contains (longName));
+    CHECK ((float) button.getWidth() < juce::GlyphArrangement::getStringWidth (juce::FontOptions (phazite::ui::TextSize::small), longName));
+    CHECK (button.getScreenX() >= editor.getTableStep (1, false).getScreenBounds().getRight());
+    CHECK (button.getScreenBounds().getRight() <= editor.getTableStep (1, true).getScreenX());
+
+    // A factory table's name: what the button does.
+    editor.stepTable (1, 1);
+    CHECK_FALSE (editor.getTableButton (1).getTooltip().contains (longName));
+}
+
+TEST_CASE ("A click on a table's name opens the table menu")
+{
+    const phazite::test::ScopedDisplay display; // JUCE places a menu on its display
+    Screen screen;
+    auto& button = screen.editor->getTableButton (0);
+    phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
+    CHECK (juce::PopupMenu::dismissAllActiveMenus()); // a menu was up
+    phazite::test::dispatchPendingMessages();
+}
+
+TEST_CASE ("A sound file named as a factory table says it is a file, and the name's arrows sit beside it, the three centred")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (1192, 398);
+    editor.showView (SynthEditor::soundView);
+    auto& button = editor.getTableButton (0);
+    const auto factory = button.getTooltip();
+    const auto basic = button.getButtonText();
+    REQUIRE (basic == juce::String ("Basic Shapes"));
+
+    // Beside the name, its arrows, the three in the middle of the drawing's strip.
+    const auto previous = editor.getTableStep (0, false).getBounds(), next = editor.getTableStep (0, true).getBounds();
+    CHECK (previous.getRight() == button.getX());
+    CHECK (next.getX() == button.getRight());
+    CHECK (std::abs (previous.getX() + next.getRight() - editor.getTableView (0).getWidth()) <= 2);
+    CHECK (previous.getX() > phazite::ui::Space::m); // not at the strip's end
+
+    // A file of the same name: the name stays, the tooltip says it is a file of the user's.
+    const auto sound = phazite::test::writeSound (screen.temp.folder.getChildFile ("Drops/" + basic + ".wav"), 0.2);
+    REQUIRE (editor.dropFile (0, sound));
+    phazite::test::waitForAudioWork();
+    editor.refresh();
+    CHECK (button.getButtonText() == basic);
+    CHECK (button.getTooltip() != factory);
+    CHECK (button.getTooltip().contains (basic));
+
+    // And back to the factory table: its own tooltip again.
+    phazite::undo (screen.getSong());
+    editor.refresh();
+    CHECK (button.getTooltip() == factory);
+}
+
+TEST_CASE ("An oscillator's drawing is a surface whose depth is its position: slices evenly spaced in it, each the wave played "
+           "there, the frame it plays at its own depth, on the inlay of the device's graphs")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.setSize (552, 260);
+    editor.showView (SynthEditor::soundView);
+    editor.getLayout().showPage (0);
+    REQUIRE (editor.getTableView (0).isShowing());
+
+    // Basic Shapes: four frames, a sine, a triangle, a saw and a square, as the synth reads them (Synth::place()): the two
+    // frames either side of a position mixed by how far it is between them, written out here.
+    const auto table = phazite::makeDeviceHandle (screen.getSong(), screen.synth).getWavetable (0);
+    REQUIRE (table != nullptr);
+    REQUIRE (table->getNumFrames() == 4);
+    const auto readDrawn = [] (std::span<const float> samples, float along)
+    { return samples[std::min (samples.size() - 1, (size_t) (along * (float) samples.size()))]; };
+    const auto expectedAt = [&] (float position, float along)
+    {
+        const auto frame = position * 3.0f;
+        const auto first = std::min ((int) frame, 3);
+        const auto morph = frame - (float) first;
+        const auto from = table->getFrameForDrawing (first), to = table->getFrameForDrawing (std::min (first + 1, 3));
+        return readDrawn (from, along) + morph * (readDrawn (to, along) - readDrawn (from, along));
+    };
+    const auto checkSlice = [&] (float position)
+    {
+        CAPTURE (position);
+        const auto values = editor.getSliceValuesAt (0, position);
+        REQUIRE (values.size() > 2);
+
+        for (size_t i = 0; i < values.size(); ++i)
+            CHECK (values[i] == doctest::Approx (expectedAt (position, (float) i / (float) (values.size() - 1))).epsilon (1.0e-5));
+    };
+
+    // Halfway: frames 1 and 2 mixed alike, unlike either.
+    checkSlice (0.5f);
+    const auto half = editor.getSliceValuesAt (0, 0.5f), triangle = editor.getSliceValuesAt (0, 1.0f / 3.0f);
+    CHECK (std::abs (half[half.size() / 8] - triangle[triangle.size() / 8]) > 0.01f);
+
+    // More slices than frames, evenly spaced from the first frame to the last, each the wave played at its position, its box
+    // a step further back and up than the one before.
+    const auto count = editor.getNumSlicesDrawn (0);
+    REQUIRE (count > table->getNumFrames());
+
+    for (int slice = 0; slice < count; ++slice)
+    {
+        CAPTURE (slice);
+        CHECK (editor.getSlicePosition (0, slice) == doctest::Approx ((float) slice / (float) (count - 1)));
+        checkSlice (editor.getSlicePosition (0, slice));
+
+        if (slice > 0)
+        {
+            const auto box = editor.getSliceBox (0, slice), before = editor.getSliceBox (0, slice - 1);
+            CHECK (box.getX() > before.getX());
+            CHECK (box.getY() < before.getY());
+            CHECK (box.getWidth() == doctest::Approx (before.getWidth()));
+            CHECK (box.getHeight() == doctest::Approx (before.getHeight()));
+        }
+    }
+
+    // The frame it plays at Position's depth: at a quarter of the table, a quarter of the way from the front slice's box to
+    // the back one's.
+    phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, "osc1Position" }, 0.25f);
+    auto* synth = phazite::makeDeviceHandle (screen.getSong(), screen.synth).getProcessor<Synth>();
+    REQUIRE (synth != nullptr);
+    synth->prepare (48000.0, 480);
+    std::vector<float> values;
+
+    for (const auto& parameter : Synth::info.parameters)
+        values.push_back (screen.getValue (parameter.id.data()));
+
+    juce::AudioBuffer<float> buffer (2, 480);
+    buffer.clear();
+    float* channels[] = { buffer.getWritePointer (0), buffer.getWritePointer (1) };
+    phazite::devices::ProcessContext block;
+    block.channels = channels;
+    block.numChannels = 2;
+    block.numSamples = buffer.getNumSamples();
+    block.parameters = values;
+    synth->process (block);
+    editor.refresh();
+    REQUIRE (synth->getPlayedPosition (0) == doctest::Approx (0.25f));
+    const auto front = editor.getSliceBox (0, 0), back = editor.getSliceBox (0, count - 1), played = editor.getPlayedBox (0);
+    CHECK (played.getX() == doctest::Approx (front.getX() + 0.25f * (back.getX() - front.getX())));
+    CHECK (played.getY() == doctest::Approx (front.getY() + 0.25f * (back.getY() - front.getY())));
+    CHECK (played.getWidth() == doctest::Approx (front.getWidth()));
+
+    // The dock's drawing is wider than a wave's shape leaves its slices: each is no wider than boxAspect times its height, and
+    // the depth's step to the right takes the width left, up to a slice's own width, the stack wider than a slice and in the
+    // middle of the drawing.
+    namespace WavetableTint = phazite::ui::WavetableTint;
+    const auto drawingWidth = (float) editor.getTableView (0).getWidth();
+    REQUIRE (front.getWidth() < drawingWidth * (1.0f - WavetableTint::shift));
+    CHECK (front.getWidth() <= front.getHeight() * WavetableTint::boxAspect + 0.01f);
+    CHECK (back.getRight() - front.getX() > front.getWidth() * (1.0f + WavetableTint::shift / (1.0f - WavetableTint::shift)));
+    CHECK (back.getX() - front.getX() <= front.getWidth() + 0.01f);
+    CHECK ((front.getX() + back.getRight()) / 2.0f == doctest::Approx (drawingWidth / 2.0f).epsilon (0.01));
+
+    // On the inlay the device's other graphs are drawn in (graph::paintBackground()): an empty corner, under the front
+    // slice's right end, is its colour.
+    auto& view = editor.getTableView (0);
+    const auto picture = view.createComponentSnapshot (view.getLocalBounds());
+    const auto pixel = picture.getPixelAt (view.getWidth() - phazite::ui::Space::s, view.getHeight() - phazite::ui::Space::s);
+    const auto inlay = phazite::ui::getPalette (view).background;
+    CHECK (std::abs ((int) pixel.getRed() - (int) inlay.getRed()) <= 2);
+    CHECK (std::abs ((int) pixel.getGreen() - (int) inlay.getGreen()) <= 2);
+    CHECK (std::abs ((int) pixel.getBlue() - (int) inlay.getBlue()) <= 2);
+
+    // At a third of the dock the surface fills at least leastSurface of the drawing's width, however it is placed.
+    editor.setSize (184, 272);
+    editor.getLayout().showPage (0);
+    REQUIRE (editor.getTableView (0).isShowing());
+    const auto stackWidth = [&]
+    {
+        const auto first = editor.getSliceBox (0, 0), last = editor.getSliceBox (0, editor.getNumSlicesDrawn (0) - 1);
+        return last.getRight() - first.getX();
+    };
+    CHECK (stackWidth() >= (float) editor.getTableView (0).getWidth() * WavetableTint::leastSurface);
+
+    // Where the cap would leave less than that (a drawing far wider than it is tall), the slices keep their share of the
+    // width and the step its share beside them.
+    editor.getTableView (0).setSize (600, 60);
+    const auto wideFront = editor.getSliceBox (0, 0), wideBack = editor.getSliceBox (0, editor.getNumSlicesDrawn (0) - 1);
+    CHECK (wideFront.getWidth() > wideFront.getHeight() * WavetableTint::boxAspect);
+    CHECK (stackWidth() >= 600.0f * WavetableTint::leastSurface);
+    CHECK ((wideBack.getX() - wideFront.getX()) / wideFront.getWidth()
+           == doctest::Approx (WavetableTint::shift / (1.0f - WavetableTint::shift)));
+}
+
+TEST_CASE ("An oscillator's drawing draws as many slices as its height takes, within its least and most, whatever its table")
+{
+    Screen screen;
+    auto& editor = *screen.editor;
+
+    // A table of many frames (the last factory table).
+    editor.stepTable (0, -1);
+    const auto table = phazite::makeDeviceHandle (screen.getSong(), screen.synth).getWavetable (0);
+    REQUIRE (table != nullptr);
+    REQUIRE (table->getNumFrames() >= phazite::ui::WavetableTint::mostSlices);
+    std::vector<int> counts;
+
+    for (const auto& [width, height] :
+         { std::pair { 552 / 3, 260 }, std::pair { 552, 260 }, std::pair { 1192, 398 }, std::pair { 1832, 560 }, std::pair { 1192, 1200 } })
+    {
+        CAPTURE (width);
+        CAPTURE (height);
+        editor.setSize (width, height);
+        editor.showView (SynthEditor::soundView);
+        auto& layout = editor.getLayout();
+
+        if (layout.usesPages())
+            layout.showPage (0);
+
+        const auto drawn = editor.getTableView (0).getHeight();
+        REQUIRE (editor.getTableView (0).isShowing());
+        CAPTURE (drawn);
+        const auto expected = std::clamp (drawn / phazite::ui::WavetableTint::sliceSpacing, phazite::ui::WavetableTint::leastSlices,
+                                          phazite::ui::WavetableTint::mostSlices);
+        CHECK (editor.getNumSlicesDrawn (0) == expected);
+        counts.push_back (editor.getNumSlicesDrawn (0));
+    }
+
+    // Fewer for a shorter drawing, more for a taller one, the most for the tallest.
+    CHECK (counts.front() < counts[2]);
+    CHECK (counts.back() == phazite::ui::WavetableTint::mostSlices);
+
+    // A table of fewer frames than that: as many slices, between its frames too.
+    editor.stepTable (0, 1);
+    const auto basic = phazite::makeDeviceHandle (screen.getSong(), screen.synth).getWavetable (0);
+    REQUIRE (basic != nullptr);
+    REQUIRE (basic->getNumFrames() < counts.back());
+    CHECK (editor.getNumSlicesDrawn (0) == counts.back());
 }

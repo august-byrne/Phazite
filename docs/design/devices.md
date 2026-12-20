@@ -184,10 +184,14 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   page's, and shows its title and tab faint while what it shows does nothing, as a part switched off does
   (`DeviceLayout::setPartFaint()`: the FM's selected operator's parts while it is off);
 - its parts are its Main view, and where it has more than fits the dock, a More view: the More button at the right of
-  the header row shows More in Main's place, lit while it shows, and Main again. A device with views of its own (named,
-  a synth's) has their tabs in the header instead. Where the width holds them at their own widths, views show side by
+  the header row shows More in Main's place, and Main again. It is a switch, drawn as a device's switches are and lit
+  while More shows, its word followed by a fold's chevron, pointing right while Main shows and down while More does, as
+  a folded row's: a tab would say there are two pages, and the button says there is more of the same. Space and Enter
+  press it, and a screen reader hears a toggle button, on while More shows. A device with views of its own (named, a
+  synth's) has their tabs in the header instead. Where the width holds them at their own widths, views show side by
   side with a line between: Main and More both, the More button then hidden, or as many named views as fit from the one
-  chosen, a click on a tab showing the group that holds it. A device with modes has each mode's Main and More;
+  chosen, a click on a tab showing the group that holds it, and no views' tabs while every view shows. A device with
+  modes has each mode's Main and More;
 - the header row, along the top, is a tab's height and a gap: the modes' choice or the views' tabs, then what the whole
   device is set by (`addHeaderChoice()`, `addHeaderSwitch()`: a switch as wide as its name, or as a width given, the
   Delay's Freeze a large knob's, to be hit while the song plays; a choice as pictures, `addHeaderPictures()`: the
@@ -202,8 +206,8 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   room, each whole, show as one list of their names in their place (the Synth's and the FM's views at a third of the
   dock), titled View for the views; a choice there shows the view as its tab's click does. A click on any of the
   header's lists leaves the keys where they were, as a tab's click does (Space still plays). An editor with none of these
-  has no header, and one with the More button alone has
-  none while its Main and More show side by side. The arrow keys move along its tabs, as along the pages' bar;
+  has no header, nor one whose views' tabs or More button alone it would hold while what they choose among all shows
+  side by side. The arrow keys move along its tabs, as along the pages' bar;
 - what the device puts out (its output's level, its latency) may be its corner: a column at the right, under the
   header, beside every view and mode, on every page, untitled, a line between, its width set aside first (the EQ keeps
   its Output and Phase at the right of its graph instead, as tall as it, so that the band's row has the whole width);
@@ -214,12 +218,25 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   group level with a titled one beside it; where the height doesn't take its rows, it shows them in pages;
 - a column may lead every page (a multiband's band), or do so only where the others fit beside it at their least
   widths and else take a page of its own (the Drum Sampler's pads at a third of the dock);
-- it is as wide at any height: a column whose parts do not fit the height shows one at a time, under tabs of their
-  titles; a part that can be switched off keeps its switch there, at its tab's left, where a click switches it (one
-  undo step, with its right-click menu as in its title) and a click beside it shows the part; a part that is off has
-  its title, or its tab's name, faint;
-- in a narrower space its graphs narrow first; narrower still, the columns wrap into rows where the height allows, or
-  else show in pages, as many columns on each as fit, under a bar of the pages' names. In the dock and wider no name, no
+- it is as wide at any height, and every part shows where the room takes it whole, before any goes under a tab: first
+  each column as it is designed; a column too tall for the height shows its parts side by side in the width the others
+  leave to spare, each under its title, the leftmost such column first; where one would still need tabs, every part in
+  rows in reading order across the width, each at its own width under its title, a row as tall as its tallest part, one
+  that grows taking the height left over; then that column's parts side by side again, narrowed, their controls in more
+  rows, never narrower than their widest control, where every name still shows whole; only where none of that holds
+  every part does a column show its parts one at a time, under tabs of their titles. The layout chosen for a size is the same every time, so that nothing flickers as
+  the editor is drawn again. A part that can be switched off keeps its switch under tabs too, at the right end of the
+  tabs' row, the shown part's alone, where a click switches it (one undo step, with its right-click menu as in its
+  title); no switch stands in a tab, where a click on it and a click beside it would do two things. A part that is off
+  has its title, or its tab's name, faint;
+- in a narrower space its graphs narrow first; narrower still, the columns wrap into rows where the height allows, then
+  the parts in rows of reading order, or else show in pages, as many columns on each as fit, under a bar of the pages'
+  names. A page never shows a column under tabs: a column that would becomes pages of its own, all of its parts on one
+  in rows where they fit so, else as many of its parts side by side on each as fit, named by the column's name where it
+  is whole, else by its parts' names (the Synth's Sound at the dock's width: Source 1, Source 2 and the Tone's pages),
+  so that the editor has two rows of tabs at most: the header's and one more. The one exception is a column with a part
+  that doesn't fit a page even alone, at a third of the dock: it keeps its tabs on its page rather than squeeze that
+  part. In the dock and wider no name, no
   value and no control's words are cut or squeezed (`tests/DeviceFrameTests.cpp` checks every editor, view, page and
   tab at the default dock and at a 1920 by 1080 window's, but for what other editors still squeeze there, which it
   lists). A part of controls narrower than its own width wraps them into more rows, each column at its controls' own
@@ -229,11 +246,11 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   last resort. In a column narrower than their knobs side by side (a third of the dock), a
   part that makes room for them (a part of knobs, a picture over its knobs, a row of the Sampler's) wraps them into
   more rows, and a column whose parts then no longer fit shows them under tabs; other parts narrow their controls only.
-  The bar shows whole the tabs that fit, never one cut short; the others are in a More tab at its end (three dots,
-  as a view's tools overflow into More), whose menu lists them by name, the page shown ticked. While one of those
-  shows, the More tab reads as its name and is lit as the shown page's tab is. The arrow keys move along the bar,
-  and Enter or Space chooses a tab or opens the menu;
-- a tab or a page chosen stays chosen;
+  The bar shows whole the tabs that fit, never one cut short; the others are in the menu of a More button at its right
+  end (three dots, as a view's tools overflow into More), which lists them by name. The page shown always has its tab,
+  lit: where it is one of those, its tab takes the place of the last before the button. The arrow keys move along the
+  bar, and Enter or Space chooses a tab or opens the menu;
+- a tab or a page chosen stays chosen, and comes back as the width brings its tabs back;
 - a device with modes (the Compressor's Compress, Duck and Transient, Motion's Chorus, Flanger and Phaser, Time's Half Speed, Stutter and Tape Stop) has its
   modes as a choice in its header, each a page of parts, and keeps its size from mode to mode.
 
@@ -254,26 +271,26 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   (`ParameterSource`). A grid under another of as many columns may stand each of its controls under one of that one's
   (`ParameterControls::alignColumnsWith()`: Motion's mode's own knobs under its sweep's, the Feedback under the Rate in
   every mode), where both show all their columns in a row.
-- **Value strips for a dense table** (`ParameterControls::Size::strip` and `namedStrip`, the control
-  `ui::ValueStrip` in `src/ui/components/Controls.h`). Where rows of like things compare at a glance (the Multiband's
-  bands), a number is a strip 24 px tall (`valueStripHeight`) with its value written on it and filled from its start
-  (or its middle, where it goes both ways) to its value, its modulation's range along its foot. It is a knob in all but
-  its look: it drags up or right for more, takes a number typed and the arrow keys, has the knob's menu, tooltip,
-  automation and modulation, and each gesture is one undo step. In a table (`strip`) each column is named once above
-  its first row and each row's head (its band's name) is at its left (`ParameterControls::setRowHeads()`); a choice
-  there is a list and a switch its button, a row tall. A strip that stands alone or in a row of unlike things
-  (`namedStrip`: the Multiband's Master row and its header's crossovers) has its name on it, at its left, the value at
-  its right. A cell is as wide as its strip's widest value and its name need, so that nothing is squeezed, and a table
-  wider than that keeps its columns at those widths, at its left. A strip shows modulation along its foot, where its
-  range and where it plays now are drawn, and has no ring for a modulator of the device's own, which no device with
-  strips has. A table narrower than its least shows a row at a time (`ParameterControls::showRowAlone()`): its controls
-  each named (a strip's name on it, a list's at its left) and wrapping into as many lines as they need, as tall as its
-  part's height takes (`getRowAloneHeightForWidth()`), the editor picking the row (the Multiband's tabs over it); where
-  the height doesn't take those lines, more controls to a line, a list's name left out first, and a strip's name, which
-  is never cut short, left out where it would be squeezed below 80 % (`ValueStrip::leastTextScale`). An
-  entry may leave its control unnamed (`ParameterEntry::withoutName()`) where its words say what it is (the Multiband's
-  Mode buttons). Where two parameters share a cell of a table (the FM's overview: an operator's ratio, or its frequency
-  while it is fixed), the column keeps its first row's name whichever shows there.
+- **Value strips for a dense table** (`ParameterControls::Size::strip` and `namedStrip`, the control `ui::ValueStrip` in
+  `src/ui/components/Controls.h`). Where rows of like things compare at a glance (the Multiband's bands), a number is a
+  strip 24 px tall (`valueStripHeight`) with its value written on it and filled from its start (or its middle, where it
+  goes both ways) to its value, its modulation's range along its foot. It is a knob in all but its look: it drags up or
+  right for more, takes a number typed and the arrow keys, has the knob's menu, tooltip, automation and modulation, and
+  each gesture is one undo step. In a table (`strip`) each column is named once above its first row and each row's head
+  (its band's name) is at its left (`ParameterControls::setRowHeads()`); a choice there is a list and a switch its
+  button, a row tall. A strip that stands alone or in a row of unlike things (`namedStrip`: the Multiband's Master row
+  and its header's crossovers) has its name on it, at its left, the value at its right. A cell is as wide as its strip's
+  widest value and its name need, so that nothing is squeezed, and a table wider than that keeps its columns at those
+  widths, at its left. A strip shows modulation along its foot, where its range and where it plays now are drawn, and
+  the device's own modulation (the Synth's matrix on its oscillators' Pitch and Warp) along its top, which no press
+  drags. A table narrower than its least shows a row at a time (`ParameterControls::showRowAlone()`): its controls each
+  named (a strip's name on it, a list's at its left) and wrapping into as many lines as they need, as tall as its part's
+  height takes (`getRowAloneHeightForWidth()`), the editor picking the row (the Multiband's tabs over it); where the
+  height doesn't take those lines, more controls to a line, a list's name left out first, and a strip's name, which is
+  never cut short, left out where it would be squeezed below 80 % (`ValueStrip::leastTextScale`). An entry may leave its
+  control unnamed (`ParameterEntry::withoutName()`) where its words say what it is (the Multiband's Mode buttons). Where
+  two parameters share a cell of a table (the FM's overview: an operator's ratio, or its frequency while it is fixed),
+  the column keeps its first row's name whichever shows there.
 - **A control that does nothing as the device is set shows faint and still** (`ParameterEntry::doingSomethingWhile()`:
   a test of the device's values): its name and value faint too, it takes no drag, click, wheel or key (nor a click on
   its value, which would type one), its right-click menu (Automate, Modulate) still opens and its tooltip still shows; it
@@ -380,13 +397,16 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   have one), Cutoff, Resonance and Key; **Envelope**, its picture, then Attack, Decay, Sustain and Release, then its
   curves named in full (Attack Curve, Decay Curve, Release Curve); **LFO**, its wave, then Shape, Rate and its note
   sharing one cell where it has Sync (Sync choosing which shows), Sync, and Depth where it has one; **Voice**: Mode
-  (Poly or Mono), Glide, Glide Mode as buttons, Bend. A block's list that picks what it shows (the Synth's oscillator's
-  table) is in its title row, and under tabs in the tabs' row after them where they fit whole beside it
+  (Poly or Mono), Glide, Glide Mode as buttons, Bend. A part's control that picks what it shows (the Multiband's band
+  tabs) is in its title row, and under tabs in the tabs' row after them where they fit whole beside it
   (`DeviceLayout::Part::titleControl`); such tabs keep their names' widths whichever part shows, so that they don't move as
   they are clicked. A column of such blocks may spread (`DeviceLayout::setSpreads()`): side by side where they fit, else
   the first beside the others under tabs, else one over another where they fit so, else all under tabs; a block that stands
-  at the end (`Part::standsAtEnd`, the Synth's Level) sits at the others' foot, beside a picture's controls, or at the
-  right end under them. A block in a column that takes notes (`DeviceLayout::setTakesNotes()`) may say a word after its
+  at the end (`Part::standsAtEnd`, the Synth's Level) sits at the others' foot, beside a picture's controls; one over
+  another, in front of the block before it, beside its last row of controls under the column of the row above, where that
+  row leaves it the room (`Part::freeAtEnd`), the block before taking the column's height, its picture growing, and its
+  switch off leaving it whole; else at the right end under it;
+  alone in its row, at its top. A block in a column that takes notes (`DeviceLayout::setTakesNotes()`) may say a word after its
   title, faint, such as the Synth's "not used" (`DeviceLayout::setPartNote()`); under tabs, its tab's name faint and the
   word in the tabs' row after them while it shows, where there is room, the tabs at their names' widths from the start.
 - **The Devices view makes nothing while it can't be seen** (its tab not chosen, the editor dock hidden): the selected
@@ -410,7 +430,8 @@ the editor's, or a redesign waiting in the backlog.
    knob of it, marked once by its editor whether a slot moves it or not, so that a knob looks the same when a route is
    added and a page's pointers are all one length; every other device's knobs have none, and their pointers reach
    nearer the rim.
-5. **A part that can be off has its switch in its title, or its tab, and nowhere else** (`DeviceLayout::Part::titleSwitch`).
+5. **A part that can be off has its switch in its title, or under tabs at the end of their row, and nowhere else**
+   (`DeviceLayout::Part::titleSwitch`).
    Its tooltip is its parameter's help where that says what the switch does (the FM's Filter Envelope On), else that it
    switches the part.
 6. **A choice shows by its count:** two to six options whose buttons fit three cells are buttons (`ChoiceButtons`),
@@ -687,7 +708,8 @@ a crash, and their windows with the keys that work over them, are in [plugin-hos
   and a heading over each list said what the tracks and the lines show already.
 - Modulators' editors pop out over the window rather than open in line, so that they do not squeeze the devices and
   the knobs they move stay in view.
-- Every built-in editor fits the default panel, with one level of tabs or pages at most.
+- Every built-in editor fits the default panel, with two rows of tabs at most: the header's modes or views, and one row of a
+  column's tabs or of pages.
 - Every part of an editor that works in its own way has a title.
 - The engine applies Mix, to Phazite's own effects and to plug-ins alike, as a linear crossfade.
 - Lines in pictures bend by handles, not by the wheel, which scrolls the view under it.

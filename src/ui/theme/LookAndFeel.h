@@ -230,6 +230,10 @@ public:
                                bool isDown) override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
 
+    // The words' font a text button of a height has (getTextButtonFont(), but for a part of the transport's display), for a
+    // button that draws its words itself as one does.
+    static juce::Font getButtonFont (int buttonHeight);
+
     // A text button's text, on as many lines as its height holds (one, on a button of the usual height), squeezed a little
     // where that makes it fit (JUCE's way, to 70 % of its width) and else cut short with an ellipsis; JUCE's own breaks it onto
     // two lines that a short button cuts through ("→ Reverb" on a mixer's send). A switch that is on in its ink (switchedOnInk),

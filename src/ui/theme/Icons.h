@@ -27,6 +27,8 @@ enum class Icon
     folded,      // pointing right: folded
     collapseAll, // two chevrons folding onto a line: every row made a thin one (two chevrons pointing together read as an x)
     expandAll,   // unfolding from it: every row at its full height
+    stepBack,    // a chevron pointing left: a step to the one before (ui::StepButton)
+    stepForward, // pointing right: a step to the next
     // The playlist's tools
     smartTool,
     draw,

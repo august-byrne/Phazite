@@ -474,9 +474,11 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
 
 juce::Font LookAndFeel::getTextButtonFont (juce::TextButton& button, int buttonHeight)
 {
-    if (isDisplayPart (button))
-        return getDisplayFont();
+    return isDisplayPart (button) ? getDisplayFont() : getButtonFont (buttonHeight);
+}
 
+juce::Font LookAndFeel::getButtonFont (int buttonHeight)
+{
     // The body size where the button's height holds it on one line inside the margins drawButtonText() leaves above and below,
     // else the small size (getTextSizeFor()).
     const auto margins = 2 * juce::jmin (4, juce::roundToInt ((float) buttonHeight * 0.3f));

@@ -7,6 +7,7 @@
 #include "model/base/Utf8.h"
 #include "text/Text.h"
 #include "ui/components/Controls.h"
+#include "ui/components/StepButton.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
@@ -510,8 +511,8 @@ public:
     void resized() override
     {
         auto row = getLocalBounds().removeFromTop (stepHeight);
-        previous.setBounds (row.removeFromLeft (stepHeight));
-        next.setBounds (row.removeFromRight (stepHeight));
+        previous.setBounds (row.removeFromLeft (StepButtonTint::width));
+        next.setBounds (row.removeFromRight (StepButtonTint::width));
     }
 
     void paint (juce::Graphics& g) override
@@ -519,7 +520,7 @@ public:
         const auto& p = getPalette (*this);
         const auto chosen = getChosen();
         auto area = getLocalBounds().toFloat();
-        const auto title = area.removeFromTop ((float) stepHeight).reduced ((float) stepHeight, 0.0f);
+        const auto title = area.removeFromTop ((float) stepHeight).reduced ((float) StepButtonTint::width, 0.0f);
 
         g.setFont (juce::FontOptions (TextSize::small));
         g.setColour (isMouseOver (true) && ! previous.isMouseOver() && ! next.isMouseOver() ? p.textBright : p.text);
@@ -617,48 +618,14 @@ public:
     void focusLost (FocusChangeType) override { repaint(); }
 
 private:
-    // An arrow beside the algorithm's name, which steps to the one before or after it.
-    class StepButton : public juce::Button
-    {
-    public:
-        explicit StepButton (bool forward)
-            : juce::Button (forward ? words::fmEditor::texts::nextAlgorithm : words::fmEditor::texts::previousAlgorithm),
-              right (forward)
-        {
-            setButtonIntent (*this, ButtonIntent::act);
-            setTitle (getName());
-            setTooltip (forward ? words::fmEditor::tooltips::playsTheNextAlgorithm : words::fmEditor::tooltips::playsTheAlgorithmBefore);
-        }
-
-        void paintButton (juce::Graphics& g, bool over, bool down) override
-        {
-            const auto& p = getPalette (*this);
-            const auto area = getLocalBounds().toFloat();
-
-            if (over || down)
-            {
-                g.setColour (p.hover);
-                g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
-            }
-
-            const auto centre = area.getCentre();
-            const auto size = 3.5f;
-            juce::Path chevron;
-            chevron.startNewSubPath (centre.x + (right ? -size * 0.5f : size * 0.5f), centre.y - size);
-            chevron.lineTo (centre.x + (right ? size * 0.5f : -size * 0.5f), centre.y);
-            chevron.lineTo (centre.x + (right ? -size * 0.5f : size * 0.5f), centre.y + size);
-            g.setColour (over ? p.textBright : p.text);
-            g.strokePath (chevron, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        }
-
-    private:
-        const bool right;
-    };
-
     FmEditor& editor;
     ParameterHandle algorithm;
     std::vector<ParameterHandle> parameters;
-    StepButton previous { false }, next { true };
+    // The arrows beside the algorithm's name, which step to the one before or after it.
+    StepButton previous { words::fmEditor::texts::previousAlgorithm, StepButton::Direction::back,
+                          words::fmEditor::tooltips::playsTheAlgorithmBefore };
+    StepButton next { words::fmEditor::texts::nextAlgorithm, StepButton::Direction::forward,
+                      words::fmEditor::tooltips::playsTheNextAlgorithm };
     std::unique_ptr<FmSynth::Drawing> drawing;
     static constexpr int shownHalves = 32;        // the harmonics shown, in halves, up to the 16th
     static constexpr float spectrumRange = 48.0f; // decibels under the loudest

@@ -336,10 +336,11 @@ TEST_CASE ("Over a wavetable oscillator's table the pointer grabs it and the fra
     CHECK (view.getMouseCursor() == Cursor (Cursor::DraggingHandCursor));
     CHECK_FALSE (getChangedArea (before, snapshot (view)).isEmpty());
 
-    // Off it, onto the button that names its table: as it was.
+    // Off the frames, onto the name of its table along its top: the frames as they were, the name's button alone lit.
     auto& button = editor.getTableButton (0);
     phazite::test::Mouse (button).moveTo (button.getLocalBounds().getCentre());
-    CHECK (getChangedArea (before, snapshot (view)).isEmpty());
+    const auto changed = getChangedArea (before, snapshot (view));
+    CHECK ((changed.isEmpty() || view.getLocalArea (&button, button.getLocalBounds()).contains (changed)));
 }
 
 TEST_CASE ("Over the drum sampler's sound the nearest handle lights up and moves sideways; over its map, the pads a click shows")

@@ -51,6 +51,10 @@ namespace
                 return "fold-vertical.svg";
             case Icon::expandAll:
                 return "unfold-vertical.svg";
+            case Icon::stepBack:
+                return "chevron-left.svg";
+            case Icon::stepForward:
+                return "chevron-right.svg";
             case Icon::smartTool:
                 return "mouse-pointer-2.svg";
             case Icon::draw:

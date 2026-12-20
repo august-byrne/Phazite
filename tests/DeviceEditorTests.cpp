@@ -41,9 +41,12 @@
 #include "ui/devices/DeviceLayout.h"
 #include "ui/devices/DeviceTint.h"
 #include "ui/devices/ParameterControls.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <type_traits>
@@ -540,7 +543,7 @@ TEST_CASE ("An editor's page and part tabs are bare names: the one in front with
         tab.giveAwayKeyboardFocus();
     };
 
-    SUBCASE ("A layout's pages, too many for its bar, and its More tab")
+    SUBCASE ("A layout's pages, too many for its bar")
     {
         using phazite::ui::DeviceLayout;
         juce::Component editor;
@@ -557,9 +560,12 @@ TEST_CASE ("An editor's page and part tabs are bare names: the one in front with
         REQUIRE (layout.usesPages());
         REQUIRE (layout.getNumPagesInBar() > 0);
         checkTab (*layout.getPageTab (0));
-        REQUIRE (layout.getMoreTab() != nullptr);
-        REQUIRE (layout.getMoreTab()->isVisible());
-        checkTab (*layout.getMoreTab());
+
+        // The rest in the menu of a button at the bar's end, as a view's tools' More button: no tab.
+        REQUIRE (layout.getMorePagesButton() != nullptr);
+        CHECK (layout.getMorePagesButton()->isVisible());
+        CHECK (dynamic_cast<phazite::ui::IconButton*> (layout.getMorePagesButton()) != nullptr);
+        CHECK (phazite::ui::getButtonRole (*layout.getMorePagesButton()) != phazite::ui::ButtonRole::tab);
     }
 
     SUBCASE ("The saturator's parts under tabs")
@@ -836,7 +842,7 @@ TEST_CASE ("A pinned column leads every page of a device's layout, without namin
     CHECK (second.getX() > picker.getRight());
 }
 
-TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other pages in its More tab's menu, the one shown ticked")
+TEST_CASE ("A layout's pages' bar shows whole the tabs that fit and the page shown, lit, and the other pages in its More button's menu")
 {
     // The tabs once shrank to the room left, down to nothing: in a narrow dock a page's name was cut, and the last ones vanished.
     const phazite::test::ScopedDisplay display; // JUCE places a menu on its display
@@ -858,12 +864,14 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
     REQUIRE (inBar >= 1);
     REQUIRE (inBar < 5);
 
-    // Each tab in the bar whole, as wide as its name at least; the others hidden; the More tab after them, in the bar.
+    // Each tab in the bar whole, as wide as its name at least; the others hidden; the More button at the bar's right end, as a
+    // view's tools' More button is named.
     const auto font = juce::Font (juce::FontOptions (phazite::ui::TextSize::small));
-    auto* more = layout.getMoreTab();
+    auto* more = layout.getMorePagesButton();
     REQUIRE (more != nullptr);
     CHECK (more->isVisible());
-    CHECK (more->getTitle() == "More Pages");
+    CHECK (more->getTitle() == "More");
+    CHECK (more->getRight() == 220);
     CHECK_FALSE (more->getToggleState());
 
     for (int page = 0; page < 5; ++page)
@@ -873,6 +881,7 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
         REQUIRE (tab != nullptr);
         CHECK (tab->isVisible() == (page < inBar));
         CHECK (tab->getTitle() == names[page]);
+        CHECK (tab->getToggleState() == (page == 0));
 
         if (page < inBar)
         {
@@ -881,9 +890,7 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
         }
     }
 
-    CHECK (more->getRight() <= 220);
-
-    // Its menu: the hidden pages in order, none ticked while a page of the bar shows.
+    // Its menu: the hidden pages in order, none ticked.
     const auto describe = [&layout]
     {
         juce::StringArray items;
@@ -902,7 +909,8 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
 
     CHECK (describe() == hidden);
 
-    // Choosing the last shows its parts; the More tab reads as its name, lit, and its menu ticks it.
+    // Choosing the last shows its parts; its tab shows, lit, before the button, in the place of the last tab before it, and
+    // the menu holds the pages whose tabs don't show.
     auto menu = layout.getMorePagesMenu();
     juce::PopupMenu::MenuItemIterator last (menu);
     const juce::PopupMenu::Item* chosen = nullptr;
@@ -916,28 +924,51 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
     CHECK (layout.getShownPage() == 4);
     CHECK (contents[4]->isVisible());
     CHECK_FALSE (contents[0]->isVisible());
-    CHECK (more->getButtonText() == "Echo Part");
-    CHECK (more->getToggleState());
-    CHECK (more->getTitle().contains ("Echo Part"));
-    CHECK (more->getRight() <= 220);
-    CHECK (describe().contains ("Echo Part (ticked)"));
+    auto* echo = layout.getPageTab (4);
+    CHECK (echo->isVisible());
+    CHECK (echo->getToggleState());
+    CHECK (echo->getRight() <= more->getX());
+    CHECK (more->getRight() == 220);
+    CHECK_FALSE (more->getToggleState());
+    const auto inBarNow = layout.getNumPagesInBar();
+    CHECK (inBarNow <= inBar);
+    hidden.clearQuick();
 
-    // The keyboard reaches every page: the arrows along the bar to the More tab, whose menu Space shows.
-    const auto press = [] (juce::Component& tab, int key) { return tab.keyPressed (juce::KeyPress (key)); };
-    auto* first = layout.getPageTab (0);
-    first->grabKeyboardFocus();
-    REQUIRE (first->hasKeyboardFocus (false));
-
-    for (int page = 1; page < layout.getNumPagesInBar(); ++page)
+    for (int page = 0; page < 4; ++page)
     {
-        CHECK (press (*layout.getPageTab (page - 1), juce::KeyPress::rightKey));
-        CHECK (layout.getPageTab (page)->hasKeyboardFocus (false));
+        CAPTURE (page);
+        CHECK (layout.getPageTab (page)->isVisible() == (page < inBarNow));
+        CHECK_FALSE (layout.getPageTab (page)->getToggleState());
+
+        if (page < inBarNow)
+            CHECK (layout.getPageTab (page)->getRight() <= echo->getX());
+        else
+            hidden.add (names[page]);
     }
 
-    press (*layout.getPageTab (layout.getNumPagesInBar() - 1), juce::KeyPress::rightKey);
-    CHECK (more->hasKeyboardFocus (false));
+    CHECK (describe() == hidden);
+
+    // The keyboard reaches every page: the arrows along the bar's tabs, the one shown among them, to the More button, whose
+    // menu Space shows.
+    const auto press = [] (juce::Component& tab, int key) { return tab.keyPressed (juce::KeyPress (key)); };
+    std::vector<juce::Button*> bar;
+
+    for (int page = 0; page < 5; ++page)
+        if (layout.getPageTab (page)->isVisible())
+            bar.push_back (layout.getPageTab (page));
+
+    bar.push_back (more);
+    bar.front()->grabKeyboardFocus();
+    REQUIRE (bar.front()->hasKeyboardFocus (false));
+
+    for (size_t n = 1; n < bar.size(); ++n)
+    {
+        CHECK (press (*bar[n - 1], juce::KeyPress::rightKey));
+        CHECK (bar[n]->hasKeyboardFocus (false));
+    }
+
     press (*more, juce::KeyPress::leftKey);
-    CHECK (layout.getPageTab (layout.getNumPagesInBar() - 1)->hasKeyboardFocus (false));
+    CHECK (echo->hasKeyboardFocus (false));
     more->grabKeyboardFocus();
     REQUIRE (juce::Component::getCurrentlyModalComponent() == nullptr);
     CHECK (press (*more, juce::KeyPress::spaceKey));
@@ -949,26 +980,28 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
     juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();
 
-    // A page of the bar shown by its tab: the More tab is its icon alone again.
+    // A page of the bar shown by its tab: the last page's tab hidden again, the leading tabs as before.
     layout.getPageTab (0)->triggerClick();
     phazite::test::dispatchPendingMessages();
     CHECK (layout.getShownPage() == 0);
-    CHECK (more->getButtonText().isEmpty());
-    CHECK_FALSE (more->getToggleState());
+    CHECK (layout.getNumPagesInBar() == inBar);
+    CHECK_FALSE (echo->isVisible());
 
-    // With room for every tab, no More tab.
+    // With room for every tab, no More button.
     juce::Component wideEditor, a, b;
     DeviceLayout wide (wideEditor, { { { .title = "A", .content = &a, .width = 200, .height = 120, .minimumHeight = 120 } },
                                      { { .title = "B", .content = &b, .width = 200, .height = 120, .minimumHeight = 120 } } });
     wide.layOut ({ 0, 0, 300, 240 });
     REQUIRE (wide.getNumPages() == 2);
     CHECK (wide.getNumPagesInBar() == 2);
-    CHECK_FALSE (wide.getMoreTab()->isVisible());
+    CHECK_FALSE (wide.getMorePagesButton()->isVisible());
     CHECK (wide.getPageTab (1)->isVisible());
 }
 
-TEST_CASE ("A part's switch shows in its tab where its column shows its parts under tabs, and switches it there, one undo step")
+TEST_CASE ("A part's switch shows at the end of its tabs' row where its column shows its parts under tabs, the shown part's alone, "
+           "and switches it there, one undo step")
 {
+    // It once stood inside its tab, where a click beside it showed the part and one on it switched it: two actions in a tab.
     using phazite::devices::Saturator;
     phazite::test::TestSong song;
     auto& s = *phazite::findSong (song.context);
@@ -986,40 +1019,47 @@ TEST_CASE ("A part's switch shows in its tab where its column shows its parts un
     phazite::test::checkChildrenApart (*editor);
 
     auto* tab = layout.getPartTab (column, band);
+    auto* otherTab = layout.getPartTab (column, quality);
     auto* partSwitch = base->findControlForTests ("band");
     REQUIRE (tab != nullptr);
+    REQUIRE (otherTab != nullptr);
     REQUIRE (partSwitch != nullptr);
-    CHECK (partSwitch->getParentComponent() == tab);
+    layout.showPart (column, band);
+    CHECK (partSwitch->getParentComponent() == editor.get());
     CHECK (partSwitch->isShowing());
-    CHECK (partSwitch->getX() < tab->getWidth() / 2); // at its left
     CHECK (partSwitch->getTitle() == "Band");
     CHECK (phazite::ui::ParameterMenuClicks::getMenuOf (*partSwitch).getNumItems() > 0); // a right-click's menu: Automate, Modulate
 
+    // At the row's right end, in no tab; the tabs before it.
+    const auto switchBounds = partSwitch->getBounds();
+    CHECK_FALSE (switchBounds.intersects (tab->getBounds()));
+    CHECK_FALSE (switchBounds.intersects (otherTab->getBounds()));
+    CHECK (switchBounds.getCentreY() == tab->getBounds().getCentreY());
+    CHECK (std::max (tab->getRight(), otherTab->getRight()) <= switchBounds.getX());
+
     // A click on the switch switches the Band, one undo step, and leaves the part shown as it was.
-    layout.showPart (column, quality);
     const phazite::ParameterRef parameter { saturator, "band" };
     const auto before = phazite::getValueSetByHand (s, parameter);
     s.getHistory().clear();
     phazite::test::Mouse (*partSwitch).click (partSwitch->getLocalBounds().getCentre());
     CHECK (phazite::getValueSetByHand (s, parameter) != doctest::Approx (before));
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Band"));
-    CHECK (layout.getShownPart (column) == quality);
+    CHECK (layout.getShownPart (column) == band);
 
-    // Off, its tab's name is faint, as its title would be.
+    // Off, its tab's name is faint, as its title would be, while another part shows, whose own switch (none) shows instead.
     if (phazite::getValueSetByHand (s, parameter) > 0.5f)
         phazite::test::Mouse (*partSwitch).click (partSwitch->getLocalBounds().getCentre());
 
     CHECK (phazite::getValueSetByHand (s, parameter) < 0.5f);
     CHECK (layout.isPartOff (column, band));
     CHECK_FALSE (layout.isPartOff (column, quality));
-
-    // A click beside it shows the part, and switches nothing.
     const auto value = phazite::getValueSetByHand (s, parameter);
-    phazite::test::Mouse (*tab).click ({ tab->getWidth() - 4, tab->getHeight() / 2 });
-    CHECK (layout.getShownPart (column) == band);
+    phazite::test::Mouse (*otherTab).click (otherTab->getLocalBounds().getCentre());
+    CHECK (layout.getShownPart (column) == quality);
+    CHECK_FALSE (partSwitch->isVisible());
     CHECK (phazite::getValueSetByHand (s, parameter) == doctest::Approx (value));
 
-    // Tall enough for its parts stacked: the switch back at its title's right end.
+    // Tall enough for its parts stacked: the switch at its title's right end.
     editor->setSize (base->getWidthForHeight (0), base->getHeightForWidth (base->getWidthForHeight (0)));
     CHECK_FALSE (layout.usesTabs (column));
     CHECK (partSwitch->getParentComponent() == editor.get());

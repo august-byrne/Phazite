@@ -868,19 +868,30 @@ void ValueStrip::paint (juce::Graphics& g)
     g.setColour (findColour (juce::Slider::rotarySliderFillColourId, true).withMultipliedAlpha (ValueStripTint::fill * shown));
     g.fillPath (fill);
 
-    // Its modulation's range along its foot, and while on a dot where the value is now; switched off, faint.
-    const auto& range = getModulation();
-
-    if (range.has_value())
+    // A modulation's range as a line across it at a height, and while on a dot where the value is now.
+    const auto line = box.reduced (ValueStripTint::lineInset, 0.0f);
+    const auto xOf = [&line] (float proportion) { return line.getX() + juce::jlimit (0.0f, 1.0f, proportion) * line.getWidth(); };
+    const auto drawRange = [&g, &xOf] (const ModulationRange& range, float y)
     {
-        const auto line = box.reduced (ValueStripTint::lineInset, 0.0f);
-        const auto y = box.getBottom() - ValueStripTint::lineInset;
-        const auto xOf = [&line] (float proportion) { return line.getX() + juce::jlimit (0.0f, 1.0f, proportion) * line.getWidth(); };
-        g.setColour (p.modulation.withMultipliedAlpha (range->isOn ? 1.0f : ModulationRing::offAlpha));
-        g.drawLine (xOf (range->low), y, xOf (range->high), y, ModulationRing::width);
+        g.drawLine (xOf (range.low), y, xOf (range.high), y, ModulationRing::width);
 
-        if (range->isOn)
-            g.fillEllipse (juce::Rectangle<float> (ModulationRing::dotSize, ModulationRing::dotSize).withCentre ({ xOf (range->now), y }));
+        if (range.isOn)
+            g.fillEllipse (juce::Rectangle<float> (ModulationRing::dotSize, ModulationRing::dotSize).withCentre ({ xOf (range.now), y }));
+    };
+
+    // The device's own modulation (the Synth's matrix) along its top, solid: where it is says whose it is, as on a knob,
+    // whose inner rim holds it.
+    if (const auto& own = getOwnModulation(); own.has_value())
+    {
+        g.setColour (p.modulation);
+        drawRange (*own, box.getY() + ValueStripTint::lineInset);
+    }
+
+    // Its modulators' range along its foot, where a press drags it; switched off, faint.
+    if (const auto& range = getModulation(); range.has_value())
+    {
+        g.setColour (p.modulation.withMultipliedAlpha (range->isOn ? 1.0f : ModulationRing::offAlpha));
+        drawRange (*range, box.getBottom() - ValueStripTint::lineInset);
     }
 
     // Its border: lit while it has the keyboard's focus or a modulator it could take is held over it, a modulator dragged

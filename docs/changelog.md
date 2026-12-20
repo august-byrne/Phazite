@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX60.
+hand checks DUX1 to DUX65.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -94,6 +94,16 @@ hand checks DUX1 to DUX60.
   punch-ins share one, and a control that joined another's gesture goes on in a step of its own once that one ends (the
   wheel on a knob past a curve's run of arrow presses).
 - **Phazite opens maximized** the first time it starts, and a window closed maximized on another screen opens there.
+- **Fewer tabs, and none used as a switch:** More is a button lit while it shows, with a fold's chevron; a part's
+  on/off switch stands at the end of its tabs' row, never in a tab; the pages bar's overflow is a "…" button, the page
+  shown always a lit tab; the views' tabs go where every view shows; a column too tall for its room shows its parts side
+  by side or in rows before it shows tabs, and on a page a column takes pages of its own instead of tabs, so that from
+  the dock up no editor shows more than two rows of tabs; the Level stands beside the Synth's Filter's last row, its
+  response taking the height.
+- **The Synth's oscillators:** each as wide as its one row of controls (Position, Pitch over Fine, Warp over its
+  amount, Level), its table drawn larger as a surface of slices on the graphs' dark inlay, the depth its position, each
+  slice the wave it plays there and the one it plays lit; the table's name inside the drawing between arrows that step
+  through the factory tables; the FM's algorithm arrows the same button.
 
 ## The UI round of 2026-12-16 and 17
 

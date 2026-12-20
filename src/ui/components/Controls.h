@@ -228,7 +228,7 @@ private:
 // Shift), back to where it started with a double-click, stepped by the arrow keys, a value typed over it, and its menu on a
 // right-click (ParameterAttachment). Its modulation's range is a line along its foot, where a press drags the modulation's
 // amount, as a knob's ring does, and a modulator held over it lights its border. The device's own modulation
-// (setOwnModulation()) isn't drawn: no device that shows strips has its own.
+// (setOwnModulation(), the Synth's matrix on its oscillators' Pitch and Warp) is a line along its top.
 //
 // What it draws of its value (its text and its fill's shape) is made as the value, its caption, its size or the theme
 // changes, never as it paints; where its text function is set after its value (ParameterAttachment), refreshValue() makes

@@ -26,6 +26,7 @@
 #include "ui/devices/DeviceLayout.h"
 #include "ui/devices/EqEditor.h"
 #include "ui/devices/ParameterControls.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-devices.h>
@@ -51,6 +52,17 @@ using phazite::ui::Knob;
 using phazite::ui::ParameterControls;
 using phazite::ui::ParameterEntry;
 using phazite::ui::ParameterSwitch;
+
+// A menu's items' words, each with " (ticked)" after it where it is ticked.
+juce::StringArray describeMenu (const juce::PopupMenu& menu)
+{
+    juce::StringArray items;
+
+    for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
+        items.add (item.getItem().text + (item.getItem().isTicked ? " (ticked)" : ""));
+
+    return items;
+}
 
 // A song outside a project with a device of a type on its track, open in a context of its own, whose session plays it.
 struct SongWithDevice
@@ -289,10 +301,6 @@ juce::StringArray findNamesShownAlone (DeviceEditorBase& editor, std::set<const 
                 if (layoutTabs.insert (tab).second && tab->isShowing())
                     addPage (*tab);
 
-        if (auto* more = layout.getMoreTab())
-            if (layoutTabs.insert (more).second && more->isShowing())
-                addPage (*more);
-
         for (int column = 0; column < layout.getNumColumns(); ++column)
             for (int part = 0; part < layout.getNumParts (column); ++part)
                 if (auto* tab = layout.getPartTab (column, part))
@@ -395,7 +403,7 @@ TEST_CASE ("Where a part shows alone, on a page or a tab, at a third of the dock
     std::map<std::string, juce::StringArray> repeated;
     auto namesSeen = 0;
 
-    // The names said beside a part's tab on purpose, each another control's word for the thing that part is:
+    // The names said beside a part's tab or page on purpose, each another control's word for the thing that part is:
     // - On the Multiband's Band page, a band's Sidechain switch, which sends that band's detector to the sidechain, beside
     //   the tab of the Sidechain part, which holds the sidechain's own settings. Both are the owner's word for one idea,
     //   which the page shows together; neither is renamed.
@@ -403,9 +411,9 @@ TEST_CASE ("Where a part shows alone, on a page or a tab, at a third of the dock
     //   and Fine): the list names what the LFO moves by that part's name.
     // - A slot of the Synth's matrix, showing the source it starts on, Envelope 2, beside that envelope's own tab: the slot
     //   names its source by the envelope's name.
-    const std::pair<juce::String, juce::String> exceptions[] = { { "Multiband", "tab Sidechain (said beside it)" },
-                                                                 { "Sampler", "tab Pitch (said beside it)" },
-                                                                 { "Synth", "tab Envelope 2 (said beside it)" } };
+    const std::pair<juce::String, juce::String> exceptions[] = { { "Multiband", "Sidechain (said beside it)" },
+                                                                 { "Sampler", "Pitch (said beside it)" },
+                                                                 { "Synth", "Envelope 2 (said beside it)" } };
     std::set<juce::String> exceptionsSeen;
 
     for (const auto* info : phazite::getOwnDevices())
@@ -436,11 +444,12 @@ TEST_CASE ("Where a part shows alone, on a page or a tab, at a third of the dock
                               auto names = findRepeatedNames (*base);
 
                               for (const auto& exception : exceptions)
-                                  if (phazite::toString (info->name) == exception.first && names.contains (exception.second))
-                                  {
-                                      names.removeString (exception.second);
-                                      exceptionsSeen.insert (exception.first + ": " + exception.second);
-                                  }
+                                  for (const auto* where : { "tab ", "page " })
+                                      if (phazite::toString (info->name) == exception.first && names.contains (where + exception.second))
+                                      {
+                                          names.removeString (where + exception.second);
+                                          exceptionsSeen.insert (exception.first + ": " + exception.second);
+                                      }
 
                               repeated[key].mergeArray (names, true);
                           });
@@ -459,8 +468,8 @@ TEST_CASE ("Where a part shows alone, on a page or a tab, at a third of the dock
     }
 }
 
-TEST_CASE ("At a third of the dock, each editor's pages and tabs show the names given for them: a column's own name on a page "
-           "that holds tabs, an untitled part's name for what it holds, never its first control's")
+TEST_CASE ("At a third of the dock, each editor's pages and tabs show the names given for them: a column's own name on its "
+           "page, a part's on a page of its own, an untitled part's name for what it holds, never its first control's")
 {
     phazite::ui::LookAndFeel lookAndFeel;
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
@@ -474,24 +483,23 @@ TEST_CASE ("At a third of the dock, each editor's pages and tabs show the names 
 
     // clang-format off
     const Names devicesNames[] = {
-        { "Motion", { "page Graph", "page Controls", "tab Sweep", "tab Tone" }, { "Rate", "Feedback", "Chorus copies", "Character" } },
-        { "Reverb", { "page Tail", "page Controls", "tab Space", "tab Tone" }, { "Character", "Damping", "Source" } },
-        { "Delay", { "page Echoes", "page Controls", "tab Repeats", "tab Options" }, { "Time", "Feedback" } },
-        { "Compressor", { "page Curve", "page Timing", "page History", "page Dynamics", "tab History", "tab Controls", "tab Shape", "tab Detector" },
+        { "Motion", { "page Graph", "page Sweep", "page Tone" }, { "Rate", "Feedback", "Chorus copies", "Character" } },
+        { "Reverb", { "page Tail", "page Space", "page Tone" }, { "Character", "Damping", "Source" } },
+        { "Delay", { "page Echoes", "page Repeats", "page Options" }, { "Time", "Feedback" } },
+        { "Compressor", { "page Curve", "page History", "page Controls", "page Shape", "page Detector", "tab History", "tab Controls" },
           { "Threshold", "Attack" } },
-        { "Stereo", { "page Image", "page Widening", "page Gain", "tab Sides", "tab Bass" }, { "Width", "Level", "Output" } },
-        { "Synth", { "page Source 1", "page Source 2", "page Tone", "tab Osc 1", "tab Sub and Noise", "tab Osc 2", "tab Unison",
-                     "tab Filter", "tab Output" }, {} },
-        { "FM", { "page Tracking", "page Pitch Envelope", "page Global", "tab Voice", "tab Output" }, {} },
-        { "Multiband", { "page Dynamics", "page Graphs", "tab Band", "tab Sidechain", "tab Compression", "tab Monitor" }, {} },
-        { "Sampler", { "page Global", "page Modulation", "tab Pitch", "tab Voice", "tab Filter Envelope", "tab LFO" }, {} },
+        { "Stereo", { "page Image", "page Sides", "page Bass", "page Gain" }, { "Width", "Level", "Output" } },
+        { "Synth", { "page Osc 1", "page Sub and Noise", "page Osc 2", "page Unison", "page Filter", "page Output", "tab Amp",
+                     "tab Envelope 2", "page Matrix", "page Voice" }, {} },
+        { "FM", { "page Tracking", "page Pitch Envelope", "page Voice", "page Output" }, {} },
+        { "Multiband", { "page Band", "page Sidechain", "page Compression", "page Monitor" }, {} },
+        { "Sampler", { "page Pitch", "page Voice", "page Filter Envelope", "page LFO" }, {} },
         { "Time", { "page Graph", "page Controls" }, { "Time", "Loop", "Slice", "Stop", "Note" } },
         { "Saturator", { "page Curve", "page Saturation", "page Options" }, { "Drive", "Level", "Character", "Output" } },
         { "Filter", { "page Response", "page Shape", "page Saturation" }, { "Cutoff", "Slope", "Drive" } },
         { "Age", { "page Deck", "page Machine", "page Artifacts" }, { "Wow", "Hiss" } },
         { "Vocoder", { "page Bands", "page Controls" }, { "Character", "Formant" } },
-        { "Drum Sampler", { "page Pad", "page Tone", "page Options", "tab Sound", "tab Envelope", "tab Playback", "tab Filter",
-                            "tab Output", "tab Layers" },
+        { "Drum Sampler", { "page Pad", "page Sound", "page Envelope", "page Playback", "page Filter", "page Output", "page Layers" },
           { "Start", "Tune", "Kit Level" } },
     };
     // clang-format on
@@ -827,8 +835,8 @@ TEST_CASE ("A choice shows by its count: a few short options as buttons, many nu
     CHECK (grid.getPreferredHeight() == ParameterControls::getCellHeight (ParameterControls::Size::compact));
 }
 
-TEST_CASE ("Main and More: one at a time under a header with a More button, lit while More shows; side by side where they fit, "
-           "the button hidden")
+TEST_CASE ("Main and More: one at a time under a header with a More button, a switch lit while More shows, a toggle button on "
+           "then to a screen reader, pressed by a click, Space or Enter; side by side where they fit, the button hidden")
 {
     SongWithDevice eq (Equalizer::typeID);
     TestEditor editor (eq.getDevice(), TestEditor::Kind::mainAndMore, false);
@@ -861,6 +869,34 @@ TEST_CASE ("Main and More: one at a time under a header with a More button, lit 
     phazite::test::dispatchPendingMessages();
     CHECK (editor.isViewShown (0));
     CHECK_FALSE (more->getToggleState());
+
+    // A switch, not a tab: a toggle button to a screen reader, on exactly while More shows; drawn as a device's switch is.
+    CHECK (phazite::ui::getButtonRole (*more) != phazite::ui::ButtonRole::tab);
+    CHECK (phazite::ui::getButtonIntent (*more) == phazite::ui::ButtonIntent::toggle);
+    const auto handler = static_cast<juce::Component&> (*more).createAccessibilityHandler(); // public as a component's
+    REQUIRE (handler != nullptr);
+    CHECK (handler->getRole() == juce::AccessibilityRole::toggleButton);
+    CHECK (handler->getCurrentState().isCheckable());
+    CHECK_FALSE (handler->getCurrentState().isChecked());
+    CHECK (more->getTitle() == "More");
+
+    // A click with the mouse, then Space and Enter from the keyboard, each show the other view; the state follows.
+    phazite::test::Mouse (*more).click (more->getLocalBounds().getCentre());
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.isViewShown (1));
+    CHECK (handler->getCurrentState().isChecked());
+    CHECK (static_cast<juce::Component&> (*more).keyPressed (juce::KeyPress (juce::KeyPress::spaceKey))); // public as a component's
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.isViewShown (0));
+    CHECK_FALSE (handler->getCurrentState().isChecked());
+    CHECK (static_cast<juce::Component&> (*more).keyPressed (juce::KeyPress (juce::KeyPress::returnKey))); // public as a component's
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.isViewShown (1));
+    CHECK (more->getToggleState());
+    CHECK (handler->getCurrentState().isChecked());
+    more->triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (editor.isViewShown (0));
 
     // Wide enough for both at their own widths: side by side, Main first, and no More button; nor its header's row, which
     // holds nothing else, so that the views start where the header did.
@@ -1210,18 +1246,52 @@ TEST_CASE ("An untitled part shown alone is named by the name it gives for that,
     CHECK (layout.getPartName (1, 0) == "Sweep");
     CHECK (layout.getPartName (1, 1) == "Output");
 
-    // Narrow and short: a page each, named by their first parts, the second's parts under tabs named by theirs.
+    // Narrow and short: a page each, the second column's parts each a page of its own, as it would show under tabs on its
+    // page, named by their parts' names.
     layout.layOut ({ 0, 0, 200, 200 });
     REQUIRE (layout.usesPages());
-    REQUIRE (layout.getNumPages() == 2);
+    REQUIRE (layout.getNumPages() == 3);
     CHECK (layout.getPageName (0) == "Picture of it");
     CHECK (layout.getPageName (1) == "Sweep");
-    layout.showPage (1);
+    CHECK (layout.getPageName (2) == "Output");
+    layout.showPage (2);
+    CHECK_FALSE (layout.usesTabs (1));
+    CHECK (level.isVisible());
+    CHECK_FALSE (knobs.isVisible());
+
+    // Wide and short: side by side, the second's parts under tabs named by theirs, the part chosen still shown.
+    layout.layOut ({ 0, 0, 440, 150 });
+    CHECK_FALSE (layout.usesPages());
     REQUIRE (layout.usesTabs (1));
     REQUIRE (layout.getPartTab (1, 0) != nullptr);
     REQUIRE (layout.getPartTab (1, 1) != nullptr);
     CHECK (layout.getPartTab (1, 0)->getButtonText() == "Sweep");
     CHECK (layout.getPartTab (1, 1)->getButtonText() == "Output");
+    CHECK (layout.getShownPart (1) == 1);
+    CHECK (level.isVisible());
+    CHECK_FALSE (knobs.isVisible());
+
+    // And the other way: a part shown in its tab, its page shown as the column splits into pages, and back.
+    layout.showPart (1, 0);
+    layout.layOut ({ 0, 0, 200, 200 });
+    REQUIRE (layout.getNumPages() == 3);
+    CHECK (layout.getShownPage() == 1);
+    CHECK (knobs.isVisible());
+    CHECK_FALSE (level.isVisible());
+    layout.layOut ({ 0, 0, 440, 150 });
+    CHECK (layout.getShownPart (1) == 0);
+    layout.showPart (1, 1);
+    layout.layOut ({ 0, 0, 200, 200 });
+    CHECK (layout.getShownPage() == 2);
+    CHECK (level.isVisible());
+    CHECK_FALSE (knobs.isVisible());
+
+    // Narrow and taller: a page each column, the second's named by its first part, the page of the part chosen shown.
+    layout.layOut ({ 0, 0, 200, 260 });
+    REQUIRE (layout.getNumPages() == 2);
+    CHECK (layout.getPageName (1) == "Sweep");
+    CHECK (layout.getShownPage() == 1);
+    CHECK_FALSE (layout.usesTabs (1));
 
     // The column named for all it holds: its page says that at once, to a screen reader and in its tooltip too, as wide as
     // the new name, and its tabs still their parts' names.
@@ -1237,19 +1307,23 @@ TEST_CASE ("An untitled part shown alone is named by the name it gives for that,
     CHECK (pageTab->getWidth() == pageTab->getIdealWidth());
     CHECK (layout.getPartTab (1, 0)->getButtonText() == "Sweep");
 
-    // A name too long for the bar beside the first page's: the page shown goes into the More tab, which reads as it.
+    // A name too long for the bar beside the first page's: the page shown keeps its tab, lit, before the More button at the
+    // bar's end, whose menu holds the first page.
     const juce::String longName ("Everything That Shapes the Sweep and the Output");
     layout.setColumnName (1, longName);
-    CHECK_FALSE (pageTab->isVisible());
-    REQUIRE (layout.getMoreTab() != nullptr);
-    CHECK (layout.getMoreTab()->isVisible());
-    CHECK (layout.getMoreTab()->getButtonText() == longName);
-    CHECK (layout.getMoreTab()->getTitle() == juce::String (layoutWords::morePagesShowing (longName)));
+    CHECK (pageTab->isVisible());
+    CHECK (pageTab->getToggleState());
+    CHECK_FALSE (layout.getPageTab (0)->isVisible());
+    REQUIRE (layout.getMorePagesButton() != nullptr);
+    CHECK (layout.getMorePagesButton()->isVisible());
+    CHECK (pageTab->getRight() <= layout.getMorePagesButton()->getX());
+    CHECK (layout.getMorePagesButton()->getRight() == 200);
+    CHECK (describeMenu (layout.getMorePagesMenu()) == juce::StringArray { "Picture of it" });
 
-    // Short again: back in the bar, the More tab gone.
+    // Short again: back in the bar, the More button gone.
     layout.setColumnName (1, "Controls");
     CHECK (layout.getNumPagesInBar() == 2);
-    CHECK_FALSE (layout.getMoreTab()->isVisible());
+    CHECK_FALSE (layout.getMorePagesButton()->isVisible());
     CHECK (pageTab->isVisible());
     CHECK (pageTab->getWidth() == pageTab->getIdealWidth());
 }
@@ -1447,4 +1521,517 @@ TEST_CASE ("The EQ's editor in the default dock: its graph most of the width, th
     CHECK (inEditor (*output).getBottom() <= inEditor (editor.getDynamicSwitch()).getY());
     CHECK (phazite::test::findCutControls (editor).joinIntoString (", ") == juce::String());
     phazite::test::checkChildrenApart (editor);
+}
+
+TEST_CASE ("Every editor shows two rows of tabs at most in every view, page and mode, from the dock's size to a wide window's, "
+           "and no views' tabs while every view shows")
+{
+    // The Synth's Sound at the dock's size once showed the views' tabs, the pages' bar and an oscillator's tabs: three rows.
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+    // The rows of the frame's tabs that show, by where they stand in the editor: the modes', the views', the pages' bars and
+    // the columns' tabs (not an editor's own tabs in its parts, a band's).
+    const auto countTabRows = [] (DeviceEditorBase& editor)
+    {
+        std::set<int> rows;
+        const auto add = [&rows, &editor] (const juce::Component* component)
+        {
+            if (component != nullptr && component->isShowing())
+                rows.insert (editor.getLocalArea (component->getParentComponent(), component->getBounds()).getCentreY());
+        };
+
+        add (editor.getModeTabs());
+
+        for (int view = 0; view < editor.getNumViews(); ++view)
+        {
+            add (editor.getViewTab (view));
+            const auto& layout = editor.getViewLayout (view);
+
+            for (int page = 0; page < layout.getNumPages(); ++page)
+                add (layout.getPageTab (page));
+
+            for (int column = 0; column < layout.getNumColumns(); ++column)
+                for (int part = 0; part < layout.getNumParts (column); ++part)
+                    add (layout.getPartTab (column, part));
+        }
+
+        return (int) rows.size();
+    };
+
+    auto allShownSeen = 0;
+
+    for (const auto* info : phazite::getOwnDevices())
+    {
+        SongWithDevice song (std::string (info->typeID).c_str());
+        auto editor = phazite::ui::createDeviceEditor (song.getDevice());
+        REQUIRE (editor != nullptr);
+        auto* base = dynamic_cast<DeviceEditorBase*> (editor.get());
+
+        if (base == nullptr)
+        {
+            editor = nullptr;
+            continue;
+        }
+
+        for (const auto& [width, height] : { std::pair { 552, 272 }, std::pair { 1192, 398 }, std::pair { 1832, 560 } })
+        {
+            CAPTURE (phazite::toString (info->name).toStdString());
+            CAPTURE (width);
+            phazite::test::TestWindow window (*editor, width, std::max (height, base->getMinimumHeightAtWidth (width)));
+
+            forEveryView (*base,
+                          [&]
+                          {
+                              CHECK (countTabRows (*base) <= 2);
+
+                              // Every view showing: none of their tabs.
+                              auto allShown = base->getNumViews() > 1 && base->getViewTab (0) != nullptr;
+
+                              for (int view = 0; view < base->getNumViews(); ++view)
+                                  allShown = allShown && base->isViewShown (view);
+
+                              if (allShown)
+                              {
+                                  ++allShownSeen;
+
+                                  for (int view = 0; view < base->getNumViews(); ++view)
+                                      CHECK_FALSE (base->getViewTab (view)->isShowing());
+                              }
+                          });
+        }
+
+        editor = nullptr; // before its song
+    }
+
+    CHECK (allShownSeen > 0); // the Synth's at a wide window's size
+}
+
+TEST_CASE ("A column too tall for the height shows its parts side by side in the width to spare, else every part in rows of "
+           "reading order, else its parts narrowed side by side, and under tabs only where none fits; the same layout for the "
+           "same size, the part chosen kept")
+{
+    using phazite::ui::DeviceLayout;
+    juce::Component editor;
+    juce::OwnedArray<juce::Component> contents;
+    const auto part = [&contents] (const char* title, int width, int height)
+    {
+        return DeviceLayout::Part { .title = title,
+                                    .content = contents.add (new juce::Component()),
+                                    .width = width,
+                                    .height = height,
+                                    .minimumHeight = height };
+    };
+
+    SUBCASE ("Beside the columns, in the width they leave to spare")
+    {
+        DeviceLayout layout (editor, { { part ("Alpha", 200, 120) }, { part ("Bravo", 100, 100), part ("Charlie", 100, 100) } });
+        phazite::test::TestWindow window (editor, 500, 140);
+        layout.layOut ({ 0, 0, 500, 140 }); // the second column stacked: 236 tall
+        CHECK_FALSE (layout.usesTabs (1));
+        CHECK (layout.getPartTab (1, 0)->isVisible() == false);
+        CHECK (contents[1]->isVisible());
+        CHECK (contents[2]->isVisible());
+        CHECK (contents[1]->getY() == contents[2]->getY());
+        CHECK (contents[2]->getX() > contents[1]->getRight());
+        CHECK (contents[1]->getX() > contents[0]->getRight());
+        CHECK (contents[2]->getRight() <= 500);
+    }
+
+    SUBCASE ("Narrowed, their controls in more rows, where neither their own widths nor rows fit; never narrower than they wrap "
+             "to whole, on a page of their own too")
+    {
+        // A part of controls 200 wide in one row 60 tall, in two rows from 100 wide, a column of its widest control.
+        const auto wrapping = [&part] (const char* title)
+        {
+            auto made = part (title, 200, 60);
+            made.heightsAt = [] (int width) -> DeviceLayout::Part::Heights
+            {
+                const auto height = width >= 200 ? 60 : 120;
+                return { .height = height, .minimum = height, .whole = height };
+            };
+            made.wrapsTo = 100;
+            return made;
+        };
+
+        DeviceLayout layout (editor, { { part ("Alpha", 200, 60) }, { wrapping ("Bravo"), wrapping ("Charlie") } });
+        phazite::test::TestWindow window (editor, 450, 140);
+
+        // Stacked 164 tall, side by side 412 wide beside Alpha, in rows 164 tall: narrowed, 138 tall each.
+        layout.layOut ({ 0, 0, 450, 140 });
+        CHECK_FALSE (layout.usesTabs (1));
+        CHECK_FALSE (layout.usesPages());
+        CHECK (contents[1]->isVisible());
+        CHECK (contents[2]->isVisible());
+        CHECK (contents[1]->getY() == contents[2]->getY());
+        CHECK (contents[1]->getX() > contents[0]->getRight());
+        CHECK (contents[2]->getX() > contents[1]->getRight());
+        CHECK (contents[1]->getWidth() >= 100);
+        CHECK (contents[2]->getWidth() >= 100);
+        CHECK (contents[2]->getRight() <= 450);
+        CHECK (contents[1]->getHeight() >= 120);
+
+        // Too narrow for two of them at 100 beside Alpha: pages, the second with both of them narrowed side by side (under
+        // the pages' bar, 144 tall).
+        layout.layOut ({ 0, 0, 400, 170 });
+        REQUIRE (layout.usesPages());
+        CHECK (layout.getNumPages() == 2);
+        layout.showPage (1);
+        CHECK_FALSE (layout.usesTabs (1));
+        CHECK (contents[1]->isVisible());
+        CHECK (contents[2]->isVisible());
+        CHECK (contents[1]->getY() == contents[2]->getY());
+        CHECK (contents[1]->getWidth() >= 100);
+        CHECK (contents[2]->getWidth() >= 100);
+
+        // Too narrow for both at 100 on a page: a page each, at its own width.
+        layout.layOut ({ 0, 0, 205, 170 });
+        REQUIRE (layout.usesPages());
+        CHECK (layout.getNumPages() == 3);
+        layout.showPage (2);
+        CHECK_FALSE (contents[1]->isVisible());
+        CHECK (contents[2]->getWidth() == 200);
+    }
+
+    // Two columns side by side, the second too tall and too wide to lie flat beside the first.
+    DeviceLayout layout (editor,
+                         { { part ("Alpha", 200, 60) }, { part ("Bravo", 200, 60), part ("Charlie", 200, 60), part ("Delta", 200, 60) } });
+    phazite::test::TestWindow window (editor, 420, 170);
+
+    SUBCASE ("In rows of reading order where only they fit")
+    {
+        layout.layOut ({ 0, 0, 420, 170 });
+        CHECK_FALSE (layout.usesTabs (1));
+        CHECK_FALSE (layout.usesPages());
+
+        for (auto* content : contents)
+            CHECK (content->isVisible());
+
+        CHECK (contents[0]->getY() == contents[1]->getY()); // Alpha beside Bravo
+        CHECK (contents[1]->getX() > contents[0]->getRight());
+        CHECK (contents[2]->getY() == contents[3]->getY()); // then Charlie beside Delta
+        CHECK (contents[2]->getY() > contents[0]->getBottom());
+        CHECK (contents[2]->getX() == contents[0]->getX());
+    }
+
+    SUBCASE ("Under tabs where nothing else fits, the part chosen kept as the tabs go and come back")
+    {
+        layout.layOut ({ 0, 0, 420, 100 });
+        REQUIRE (layout.usesTabs (1));
+        layout.showPart (1, 2);
+        CHECK (contents[3]->isVisible());
+        CHECK_FALSE (contents[1]->isVisible());
+
+        layout.layOut ({ 0, 0, 420, 170 });
+        CHECK_FALSE (layout.usesTabs (1));
+        CHECK (contents[1]->isVisible());
+
+        layout.layOut ({ 0, 0, 420, 100 });
+        REQUIRE (layout.usesTabs (1));
+        CHECK (layout.getShownPart (1) == 2);
+        CHECK (contents[3]->isVisible());
+        CHECK_FALSE (contents[1]->isVisible());
+        CHECK (layout.getPartTab (1, 2)->getToggleState());
+    }
+
+    SUBCASE ("The same layout every time for the same size, whatever came before")
+    {
+        // What shows where, and which tabs: a layout drawn again must not change, or it flickers.
+        const auto describe = [&layout, &contents]
+        {
+            juce::StringArray placed;
+
+            for (auto* content : contents)
+                placed.add (content->isVisible() ? content->getBounds().toString() : "hidden");
+
+            for (int p = 0; p < layout.getNumParts (1); ++p)
+                placed.add (layout.getPartTab (1, p)->isVisible() ? layout.getPartTab (1, p)->getBounds().toString() : "no tab");
+
+            return placed.joinIntoString ("; ");
+        };
+
+        for (const auto& area : { juce::Rectangle<int> (0, 0, 420, 170), juce::Rectangle<int> (0, 0, 420, 100),
+                                  juce::Rectangle<int> (0, 0, 220, 170), juce::Rectangle<int> (0, 0, 700, 300) })
+        {
+            CAPTURE (area.toString());
+            layout.layOut (area);
+            const auto first = describe();
+            layout.layOut (area);
+            CHECK (describe() == first);
+            layout.layOut ({ 0, 0, 300, 120 });
+            layout.layOut (area);
+            CHECK (describe() == first);
+        }
+    }
+}
+
+TEST_CASE ("On a page, a column that would show under tabs shows its parts on pages of their own instead, as many side by side "
+           "on each as fit, named by them; a page's More button's menu lists the pages whose tabs don't show")
+{
+    using phazite::ui::DeviceLayout;
+    juce::Component editor;
+    juce::OwnedArray<juce::Component> contents;
+    const auto part = [&contents] (const char* title, int width, int height)
+    {
+        return DeviceLayout::Part { .title = title,
+                                    .content = contents.add (new juce::Component()),
+                                    .width = width,
+                                    .height = height,
+                                    .minimumHeight = height };
+    };
+
+    DeviceLayout layout (
+        editor, { { part ("Alpha", 240, 100) }, { part ("Bravo", 110, 100), part ("Charlie", 110, 100), part ("Delta", 110, 100) } });
+    phazite::test::TestWindow window (editor, 240, 150);
+    layout.layOut ({ 0, 0, 240, 150 });
+    REQUIRE (layout.usesPages());
+    CHECK (layout.getNumPages() == 3);
+    CHECK (layout.getPageName (0) == "Alpha");
+    CHECK (layout.getPageName (1) == juce::String ("Bravo") + phazite::text::ui::devices::deviceLayout::pageNamesSeparator + "Charlie");
+    CHECK (layout.getPageName (2) == "Delta");
+
+    for (int page = 0; page < layout.getNumPages(); ++page)
+    {
+        CAPTURE (page);
+        layout.showPage (page);
+        CHECK_FALSE (layout.usesTabs (1));
+
+        for (int p = 0; p < layout.getNumParts (1); ++p)
+            CHECK_FALSE (layout.getPartTab (1, p)->isVisible());
+    }
+
+    layout.showPage (1);
+    CHECK (contents[1]->isVisible());
+    CHECK (contents[2]->isVisible());
+    CHECK_FALSE (contents[3]->isVisible());
+    CHECK (contents[1]->getY() == contents[2]->getY());
+
+    // Too narrow for every page's tab: the page shown is a lit tab, the rest in the button's menu.
+    layout.showPage (2);
+    layout.layOut ({ 0, 0, 120, 150 });
+    REQUIRE (layout.usesPages());
+    auto* more = layout.getMorePagesButton();
+    REQUIRE (more != nullptr);
+    const auto shown = layout.getShownPage();
+    CHECK (layout.getPageName (shown) == "Delta");
+    CHECK (layout.getPageTab (shown)->isVisible());
+    CHECK (layout.getPageTab (shown)->getToggleState());
+
+    REQUIRE (more->isVisible());
+    juce::StringArray hidden;
+
+    for (int page = 0; page < layout.getNumPages(); ++page)
+    {
+        CHECK ((page == shown || layout.getPageTab (page)->isVisible() == (page < layout.getNumPagesInBar())));
+
+        if (! layout.getPageTab (page)->isVisible())
+            hidden.add (layout.getPageName (page));
+    }
+
+    CHECK_FALSE (hidden.isEmpty());
+    CHECK (describeMenu (layout.getMorePagesMenu()) == hidden);
+}
+
+TEST_CASE ("Under tabs, no switch stands in a tab: the shown part's switch alone shows, at the right end of the tabs' row")
+{
+    using phazite::ui::DeviceLayout;
+    juce::Component editor;
+    juce::OwnedArray<juce::Component> contents;
+    juce::OwnedArray<juce::TextButton> switches;
+    std::vector<DeviceLayout::Part> parts;
+
+    for (const auto* title : { "Alpha", "Bravo", "Charlie" })
+    {
+        auto* partSwitch = switches.add (new juce::TextButton());
+        partSwitch->setClickingTogglesState (true);
+        parts.push_back ({ .title = title,
+                           .content = contents.add (new juce::Component()),
+                           .width = 200,
+                           .height = 100,
+                           .minimumHeight = 100,
+                           .titleSwitch = partSwitch });
+    }
+
+    DeviceLayout layout (editor, { parts });
+    phazite::test::TestWindow window (editor, 200, 140);
+    layout.layOut ({ 0, 0, 200, 140 });
+    REQUIRE (layout.usesTabs (0));
+
+    for (int shown = 0; shown < 3; ++shown)
+    {
+        CAPTURE (shown);
+        layout.showPart (0, shown);
+
+        for (int p = 0; p < 3; ++p)
+        {
+            CAPTURE (p);
+            auto* partSwitch = switches[p];
+            CHECK (partSwitch->getParentComponent() == &editor);
+            CHECK (partSwitch->isVisible() == (p == shown));
+
+            for (int t = 0; t < 3; ++t)
+                if (partSwitch->isVisible() && layout.getPartTab (0, t)->isVisible())
+                    CHECK_FALSE (partSwitch->getBounds().intersects (layout.getPartTab (0, t)->getBounds()));
+        }
+
+        const auto& shownSwitch = *switches[shown];
+        CHECK (shownSwitch.getRight() <= 200);
+        CHECK (shownSwitch.getBounds().getCentreY() == layout.getPartTab (0, 0)->getBounds().getCentreY());
+        CHECK (shownSwitch.getX() >= layout.getPartTab (0, 2)->getRight());
+    }
+
+    // Off, its tab says so, faint, while another part shows.
+    switches[1]->setToggleState (false, juce::sendNotificationSync);
+    switches[0]->setToggleState (true, juce::sendNotificationSync);
+    CHECK (layout.isPartOff (0, 1));
+    CHECK_FALSE (layout.isPartOff (0, 0));
+}
+
+TEST_CASE ("In a stack, a part that stands at the end stands in the room the part before it leaves at its last row's right, in "
+           "front of it, in the column of the cell it gives; the part before taking the column's height")
+{
+    using phazite::ui::DeviceLayout;
+
+    // The room's width and height, and the cell's left and width in it, as the part before declares them; where it stands
+    // then, left of the part's content's right edge (none where it doesn't fit there).
+    struct Case
+    {
+        int roomWidth, roomHeight, cellX, cellWidth, fromRight;
+    };
+
+    for (const auto& c : { Case { 100, 60, 200, 80, 90 },  // centred under the cell's column
+                           Case { 100, 60, 260, 40, 60 },  // the cell's centre too far right: kept inside the room
+                           Case { 100, 70, 0, 0, 80 },     // no cell: centred in the room
+                           Case { 30, 60, 270, 30, 0 },    // too narrow
+                           Case { 100, 40, 200, 80, 0 } }) // too short
+    {
+        CAPTURE (c.roomWidth);
+        CAPTURE (c.roomHeight);
+        CAPTURE (c.cellX);
+        juce::Component editor, controls, level;
+        DeviceLayout::Part part { .title = "Alpha",
+                                  .content = &controls,
+                                  .width = 300,
+                                  .height = 150,
+                                  .minimumHeight = 100,
+                                  .grows = true };
+
+        // None where shorter (more rows).
+        part.freeAtEnd = [c] (int width, int height) -> DeviceLayout::EndRoom
+        {
+            if (height < 250)
+                return {};
+
+            const juce::Rectangle<int> room (width - c.roomWidth, height - c.roomHeight, c.roomWidth, c.roomHeight);
+            return { room, juce::Rectangle<int> (c.cellX, room.getY(), c.cellWidth, room.getHeight()) };
+        };
+
+        DeviceLayout::Part end { .content = &level, .width = 60, .height = 60, .minimumHeight = 60 };
+        end.standsAtEnd = true;
+        DeviceLayout layout (editor, { { part, end.withName ("Output") } });
+        editor.setSize (300, 300);
+        layout.layOut ({ 0, 0, 300, 300 });
+        REQUIRE_FALSE (layout.usesTabs (0));
+        REQUIRE (controls.isVisible());
+        REQUIRE (level.isVisible());
+
+        // A child of the editor, as every part is, whether or not it stands in the room.
+        CHECK (level.getParentComponent() == &editor);
+        phazite::test::checkChildrenApart (editor, layout.getPartsInCorners());
+
+        if (c.fromRight > 0)
+        {
+            // In the room, in front of the part before it; that part down to the column's foot.
+            const auto corners = layout.getPartsInCorners();
+            REQUIRE (corners.size() == 1);
+            CHECK (corners.front().front == &level);
+            CHECK (corners.front().host == &controls);
+            const auto room =
+                juce::Rectangle<int> (controls.getRight() - c.roomWidth, controls.getBottom() - c.roomHeight, c.roomWidth, c.roomHeight);
+            CHECK (corners.front().room == room);
+            CHECK (controls.getBottom() == 300);
+            CHECK (level.getBounds()
+                   == juce::Rectangle<int> (60, 60).withCentre (room.getCentre()).withX (controls.getRight() - c.fromRight));
+            CHECK (editor.getIndexOfChildComponent (&level) > editor.getIndexOfChildComponent (&controls));
+
+            // Laid out again where its last row has no room: under that part, and no part in another's room.
+            layout.layOut ({ 0, 0, 300, 300 });
+            CHECK (layout.getPartsInCorners().size() == 1);
+            layout.layOut ({ 0, 0, 300, 240 });
+            CHECK (layout.getPartsInCorners().empty());
+            CHECK (level.getY() >= controls.getBottom());
+            phazite::test::checkChildrenApart (editor, layout.getPartsInCorners());
+        }
+        else
+        {
+            // Its last row has no room for it: under that part, at the column's right end, at its own width.
+            CHECK (layout.getPartsInCorners().empty());
+            CHECK (level.getY() >= controls.getBottom());
+            CHECK (level.getRight() == 300);
+            CHECK (level.getWidth() == 60);
+        }
+    }
+}
+
+TEST_CASE ("Under tabs, a part's title control sits in the tabs' row where it has room there, else on a row of its own, and "
+           "never over its switch")
+{
+    using phazite::ui::DeviceLayout;
+
+    // A control that fits beside the tabs at their names' widths and the switch, and one too wide for that.
+    for (const auto controlWidth : { 80, 240 })
+    {
+        CAPTURE (controlWidth);
+        juce::Component editor, control;
+        juce::OwnedArray<juce::Component> contents;
+        juce::OwnedArray<juce::TextButton> switches;
+        std::vector<DeviceLayout::Part> parts;
+
+        for (const auto* title : { "Alpha", "Bravo", "Charlie" })
+        {
+            auto* partSwitch = switches.add (new juce::TextButton());
+            partSwitch->setClickingTogglesState (true);
+            parts.push_back ({ .title = title,
+                               .content = contents.add (new juce::Component()),
+                               .width = 300,
+                               .height = 100,
+                               .minimumHeight = 100,
+                               .titleSwitch = partSwitch });
+        }
+
+        parts.front().titleControl = &control;
+        parts.front().titleControlWidth = controlWidth;
+        DeviceLayout layout (editor, { parts });
+        phazite::test::TestWindow window (editor, 300, 200);
+        layout.layOut ({ 0, 0, 300, 200 });
+        REQUIRE (layout.usesTabs (0));
+        layout.showPart (0, 0);
+        REQUIRE (control.isVisible());
+        REQUIRE (switches[0]->isVisible());
+        const auto tabs = layout.getPartTab (0, 0)->getBounds().getUnion (layout.getPartTab (0, 2)->getBounds());
+
+        CHECK_FALSE (control.getBounds().intersects (switches[0]->getBounds()));
+        CHECK_FALSE (control.getBounds().intersects (tabs));
+        CHECK (control.getRight() <= 300);
+        CHECK_FALSE (contents[0]->getBounds().intersects (control.getBounds()));
+
+        if (controlWidth == 80)
+        {
+            // Room: in the tabs' row, after them, before the switch.
+            CHECK (control.getBounds().getCentreY() == tabs.getCentreY());
+            CHECK (control.getX() >= tabs.getRight());
+            CHECK (control.getRight() <= switches[0]->getX());
+        }
+        else
+        {
+            // None: on a row of its own, under the tabs, over its part.
+            CHECK (control.getY() >= tabs.getBottom());
+            CHECK (control.getBottom() <= contents[0]->getY());
+        }
+
+        // Another part shown: the control hidden with its part.
+        layout.showPart (0, 1);
+        CHECK_FALSE (control.isVisible());
+    }
 }

@@ -2,21 +2,26 @@
 #include "SynthEditor.h"
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "ParameterControls.h"
 #include "devices/core/Values.h"
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/FactoryWavetables.h"
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
 #include "model/devices/SamplerInstrumentModel.h"
+#include "ui/components/StepButton.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"
+#include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -31,14 +36,266 @@ namespace
 {
     using devices::Synth;
 
-    constexpr int pointsPerWave = 72;               // where each frame's wave is drawn through
+    constexpr int pointsPerWave = 72;               // where each slice's wave is drawn through
     constexpr int playedPoints = 4 * pointsPerWave; // and the one it plays, through its warp (sync's repeats among them)
+
+    // A table's drawing: its name's strip a pill inset in its top, Space::xs in from its sides and top, and the slices under
+    // it from as far again below it.
+    juce::Rectangle<int> getNameStrip (juce::Rectangle<int> drawing)
+    {
+        return drawing.reduced (Space::xs).removeFromTop (WavetableTint::nameHeight);
+    }
+
+    constexpr int surfaceTop = Space::xs + WavetableTint::nameHeight + Space::xs;
 
     juce::String getOscillatorName (int osc)
     {
         return words::synthEditor::oscillators::name (osc + 1);
     }
 
+    // An oscillator's table's name with the menu's chevron after it, which opens the menu of the tables: a sound file's name cut
+    // with an ellipsis where it is wider than the room it has. Space clicks it, as Enter does.
+    class TableName : public juce::Button
+    {
+    public:
+        explicit TableName (const juce::String& oscillator)
+            : juce::Button (words::synthEditor::oscillators::wavetableChoice (oscillator))
+        {
+            setButtonIntent (*this, ButtonIntent::open); // a menu of the tables
+            setTitle (getName());
+        }
+
+        // Its name, and its tooltip: what it does, or a sound file's whole name, which the button may cut.
+        void show (const juce::String& name, bool isFile)
+        {
+            setButtonText (name);
+            setTooltip (isFile ? juce::String (words::synthEditor::tooltips::tableFile (name))
+                               : juce::String (words::synthEditor::tooltips::choosesTheTableThis));
+        }
+
+        // As wide as its name and its chevron, between margins.
+        int getIdealWidth() const
+        {
+            return juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (getFont(), getButtonText()))) + 2 * Space::xs
+                   + (int) RowMenuButtonTint::arrowGap + (int) RowMenuButtonTint::arrowSize;
+        }
+
+        bool keyPressed (const juce::KeyPress& key) override
+        {
+            if (key.isKeyCode (juce::KeyPress::spaceKey))
+            {
+                triggerClick();
+                return true;
+            }
+
+            return juce::Button::keyPressed (key);
+        }
+
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto& p = getPalette (*this);
+            const auto area = getLocalBounds().toFloat();
+
+            if (over || down)
+            {
+                g.setColour (p.hover);
+                g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
+            }
+
+            if (isDrawnFocused (*this))
+            {
+                g.setColour (p.focus);
+                g.drawRoundedRectangle (area.reduced (0.5f), getShapeCorner (*this, cornerRadius), 1.0f);
+            }
+
+            auto inside = area.reduced ((float) Space::xs, 0.0f);
+            const auto colour = over ? p.textBright : p.text;
+            chevron.draw (g, inside.removeFromRight (RowMenuButtonTint::arrowSize), colour);
+            inside.removeFromRight ((float) RowMenuButtonTint::arrowGap);
+            g.setColour (colour);
+            g.setFont (getFont());
+            g.drawText (getButtonText(), inside, juce::Justification::centred, true);
+        }
+
+    private:
+        TintedIcon chevron { Icon::expanded };
+
+        static juce::Font getFont() { return juce::Font (juce::FontOptions (TextSize::small)); }
+    };
+
+    // An oscillator's part: its table's drawing over its controls in one row, in their order (the Position knob; Pitch over Fine,
+    // strips that carry their names; the Warp's list over its amount's strip, named Warp, as the list's words say what it
+    // is; the Level knob), or where the part is narrower than that row (a third of the dock), two over two in the same order.
+    // The drawing takes the height left over.
+    class OscillatorContent : public juce::Component
+    {
+    public:
+        OscillatorContent (juce::Component& table, std::array<ParameterControls*, 4> controls)
+            : picture (table),
+              cells (controls)
+        {
+            addAndMakeVisible (picture);
+
+            for (size_t cell = 0; cell < cells.size(); ++cell)
+            {
+                if (! isKnob (cell))
+                    cells[cell]->spreadStrips(); // its strips as wide as the cell placeRow() gives them
+
+                addAndMakeVisible (*cells[cell]);
+            }
+        }
+
+        // The cells side by side, each at its own width (each holds the gap after it).
+        int getRowWidth() const { return widthOf (0) + widthOf (1) + widthOf (2) + widthOf (3); }
+
+        // A row is as tall as a knob with its name and value; two over two, two rows, one on the other as a grid's are.
+        static int getRowHeight() { return ParameterControls::getCellHeight (ParameterControls::Size::compact); }
+        int getControlsHeightAt (int width) const { return (width >= getRowWidth() ? 1 : 2) * getRowHeight(); }
+
+        // Whether its controls are in one row now.
+        bool isInOneRow() const { return getWidth() >= getRowWidth(); }
+
+        void resized() override
+        {
+            auto area = getLocalBounds();
+            auto controls = area.removeFromBottom (getControlsHeightAt (getWidth()));
+            area.removeFromBottom (Space::xs);
+            picture.setBounds (area);
+
+            if (isInOneRow())
+            {
+                placeRow (controls, { 0, 1, 2, 3 });
+                return;
+            }
+
+            placeRow (controls.removeFromTop (getRowHeight()), { 0, 1 });
+            placeRow (controls, { 2, 3 });
+        }
+
+    private:
+        juce::Component& picture;                // the editor's
+        std::array<ParameterControls*, 4> cells; // the editor's: Position, Pitch and Fine, Warp and Amount, Level
+
+        int widthOf (size_t cell) const { return cells[cell]->getPreferredWidth(); }
+        static bool isKnob (size_t cell) { return cell == 0 || cell == 3; }
+
+        // The widest a cell grows to: a knob's its own, a strip's ValueStripTint::widest with its gap (or its own, if wider).
+        int widestOf (size_t cell) const
+        {
+            return isKnob (cell) ? widthOf (cell) : std::max (widthOf (cell), ValueStripTint::widest + Space::xs);
+        }
+
+        // Cells side by side, each as tall as it is, in the row's middle. Where the row has width to spare, the strips' cells
+        // take it first, alike, each up to its widest, and the gaps between the cells what is left, alike, so that the row
+        // spans the drawing; where the row is narrower than they are, the strips' cells narrowed alike, the knobs' whole.
+        void placeRow (juce::Rectangle<int> row, std::initializer_list<size_t> which)
+        {
+            std::array<int, 4> widths {};
+            auto used = 0, numStrips = 0;
+
+            for (const auto cell : which)
+            {
+                widths[cell] = widthOf (cell);
+                used += widths[cell];
+                numStrips += isKnob (cell) ? 0 : 1;
+            }
+
+            // Short: the strips narrowed alike. Spare: a pixel at a time to each strip in turn that is short of its widest.
+            if (const auto shortBy = used - row.getWidth(); shortBy > 0 && numStrips > 0)
+            {
+                auto narrowed = 0;
+
+                for (const auto cell : which)
+                    if (! isKnob (cell))
+                        widths[cell] -= shortBy / numStrips + (narrowed++ < shortBy % numStrips ? 1 : 0);
+
+                used = row.getWidth();
+            }
+
+            for (auto grew = true; grew && used < row.getWidth();)
+            {
+                grew = false;
+
+                for (const auto cell : which)
+                    if (used < row.getWidth() && widths[cell] < widestOf (cell))
+                    {
+                        ++widths[cell];
+                        ++used;
+                        grew = true;
+                    }
+            }
+
+            const auto spare = std::max (0, row.getWidth() - used);
+            const auto numGaps = (int) which.size() - 1;
+            auto spread = 0;
+
+            for (const auto cell : which)
+            {
+                const auto width = widths[cell];
+                cells[cell]->setBounds (row.removeFromLeft (width).withSizeKeepingCentre (width, cells[cell]->getPreferredHeight()));
+
+                if (spare > 0 && spread < numGaps)
+                    row.removeFromLeft (spare / numGaps + (spread++ < spare % numGaps ? 1 : 0));
+            }
+        }
+    };
+
+    // The filter's part: its response over its controls, four to a row where they fit whole (the dock's page); narrower (at a
+    // maximized window's dock, where the filter's column is as narrow as the oscillators' rows let it be, and at a third of
+    // the dock where it is tall enough), in as many columns as fit whole, in more rows, the response lower, down to its least,
+    // so that no name or control is squeezed; where the height doesn't hold those rows (a third of the default dock), in as
+    // many columns as their knobs fit, narrowed.
+    class FilterContent : public juce::Component
+    {
+    public:
+        FilterContent (juce::Component& response, ParameterControls& filterControls)
+            : picture (response),
+              controls (filterControls)
+        {
+            controls.wrapWhereNarrow();
+            addAndMakeVisible (picture);
+            addAndMakeVisible (controls);
+        }
+
+        // The response's height, as the FM synth's and the Sampler's filters draw theirs (SynthEditorBase::makeFilterPart()),
+        // wanted and least, over the controls' rows at a width: in whole columns where it is that tall, else narrowed.
+        static constexpr int pictureHeight = 70, pictureMinimumHeight = 40;
+
+        DeviceLayout::Part::Heights getHeightsAt (int width) const
+        {
+            return { .height = pictureHeight + Space::xs + controls.getPreferredHeightForWidth (width),
+                     .minimum = pictureMinimumHeight + Space::xs + controls.getHeightForWidth (width) };
+        }
+
+        // At a width and height, what its controls' last row, at its foot, leaves free at its right (the level's room).
+        DeviceLayout::EndRoom getRoomAtEnd (int width, int height) const
+        {
+            const auto controlsHeight = getControlsHeightAt (width, height);
+            const auto room = controls.getRoomAtEnd (width, controlsHeight);
+            const auto offset = juce::Point<int> (0, height - controlsHeight);
+            return { room.room + offset, room.cell + offset };
+        }
+
+        void resized() override
+        {
+            auto area = getLocalBounds();
+            controls.setBounds (area.removeFromBottom (getControlsHeightAt (getWidth(), getHeight())));
+            area.removeFromBottom (Space::xs);
+            picture.setBounds (area);
+        }
+
+    private:
+        juce::Component& picture;    // the editor's
+        ParameterControls& controls; // the editor's
+
+        // Its controls' rows at a width and height: in whole columns where the response keeps its least over them, else
+        // narrowed.
+        int getControlsHeightAt (int width, int height) const
+        {
+            const auto whole = controls.getPreferredHeightForWidth (width);
+            return height - Space::xs - whole >= pictureMinimumHeight ? whole : controls.getHeightForWidth (width);
+        }
+    };
 } // namespace
 
 //==============================================================================
@@ -51,30 +308,56 @@ public:
     TableView (SynthEditor& e, int index, ParameterHandle positionHandle)
         : editor (e),
           osc (index),
-          position (std::move (positionHandle))
+          position (std::move (positionHandle)),
+          name (getOscillatorName (index)),
+          previous (words::synthEditor::oscillators::previousTable (getOscillatorName (index)), StepButton::Direction::back,
+                    words::synthEditor::tooltips::playsTheTableBefore),
+          next (words::synthEditor::oscillators::nextTable (getOscillatorName (index)), StepButton::Direction::forward,
+                words::synthEditor::tooltips::playsTheNextTable)
     {
         setTitle (words::synthEditor::oscillators::wavetable (getOscillatorName (osc)));
         setTooltip (words::synthEditor::tooltips::dragRightOrUp);
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
         drag.onCancelled = [this] { repaint(); };
 
-        // All of it: the position, by a drag alone (no double-click or menu of the grammar's, which its knob has). Under the
-        // pointer, what a drag moves lights up: the frame it plays.
+        // All of it under its name's strip: the position, by a drag alone (no double-click or menu of the grammar's, which its
+        // knob has). Under the pointer, what a drag moves lights up: the frame it plays.
         drag.makeHandles = []
         {
-            return std::vector<graph::Handle> {
-                { .shape = graph::Handle::Shape::area, .cursor = juce::MouseCursor::DraggingHandCursor, .revertsOnDoubleClick = false }
-            };
+            return std::vector<graph::Handle> { { .shape = graph::Handle::Shape::area,
+                                                  .up = { (float) surfaceTop, graph::Handle::everywhere.getEnd() },
+                                                  .cursor = juce::MouseCursor::DraggingHandCursor,
+                                                  .revertsOnDoubleClick = false } };
         };
+
+        // Along its top: the table's name, which opens the menu of the tables under it, between arrows that step through the
+        // factory tables.
+        name.onClick = [this] { editor.getTableMenu (osc).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&name)); };
+        previous.onClick = [this] { editor.stepTable (osc, -1); };
+        next.onClick = [this] { editor.stepTable (osc, 1); };
+
+        for (auto* button : std::initializer_list<juce::Button*> { &previous, &name, &next })
+            addAndMakeVisible (button);
     }
 
-    void setTable (std::shared_ptr<const devices::Wavetable> newTable, const juce::String& name)
+    juce::Button& getNameButton() noexcept { return name; }
+    juce::Button& getStep (bool forward) noexcept { return forward ? next : previous; }
+
+    // The table it draws, and its name: a factory table's, or a sound file's.
+    void setTable (std::shared_ptr<const devices::Wavetable> newTable, const juce::String& tableName, bool isFile)
     {
+        if (tableName != name.getButtonText() || isFile != nameIsFile)
+        {
+            nameIsFile = isFile;
+            name.show (tableName, isFile);
+            setDescription (tableName);
+            placeStrip();
+        }
+
         if (newTable == table)
             return;
 
         table = std::move (newTable);
-        setDescription (name);
         rebuild();
         repaint();
     }
@@ -94,11 +377,18 @@ public:
     }
 
     float getPlayedPosition() const noexcept { return played; }
-    int getNumFramesDrawn() const noexcept { return (int) frames.size(); }
+    int getNumSlicesDrawn() const noexcept { return (int) slices.size(); }
+
+    // The slices drawn, from the front: each one's position in the table (0 to 1), its box, and the wave it draws there, the
+    // oscillator's at that position (readSlice()); and the box the frame it plays is drawn in.
+    float getSlicePosition (int slice) const { return positions[(size_t) slice]; }
+    juce::Rectangle<float> getSliceBox (int slice) const { return placeSlice (positions[(size_t) slice]); }
+    std::vector<float> getSliceValuesAt (float place) const { return readSlice (place); }
+    juce::Rectangle<float> getPlayedBox() const { return placeSlice (std::clamp (played, 0.0f, 1.0f)); }
 
     // The frame it plays as the oscillator reads it, at playedPoints + 1 places across its cycle, from its start to its end:
     // through its warp at its amount (Synth::readWarped(), the synth's own mapping), each place read from the frames drawn
-    // as makeWave() reads them. FM and ring modulation, which depend on the other oscillator's sound, the frame as it is.
+    // as readSlice() reads them. FM and ring modulation, which depend on the other oscillator's sound, the frame as it is.
     std::vector<float> getPlayedWave() const
     {
         std::vector<float> wave;
@@ -127,55 +417,75 @@ public:
         if (warp != Synth::Warp::fm && warp != Synth::Warp::ringMod)
             return {};
 
-        const auto name = Synth::info.parameters[(size_t) Synth::getParameter (osc, Synth::oscWarp)].choices[(size_t) warp];
-        return phazite::toString (name);
+        const auto warpName = Synth::info.parameters[(size_t) Synth::getParameter (osc, Synth::oscWarp)].choices[(size_t) warp];
+        return phazite::toString (warpName);
     }
 
     void paint (juce::Graphics& g) override
     {
         const auto& palette = getPalette (*this);
         const auto area = getLocalBounds().toFloat();
-        g.setColour (palette.surfaceRaised);
-        g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
-
-        if (dropping)
-        {
-            g.setColour (palette.accent.withAlpha (WavetableTint::dropWash));
-            g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
-        }
+        graph::paintBackground (g, palette, getLook (*this), area); // the inlay the device's other graphs are drawn in
 
         g.setColour (dropping ? palette.accent : palette.border);
         g.drawRoundedRectangle (area.reduced (0.5f), getShapeCorner (*this, cornerRadius), 1.0f);
 
-        // The frames, the back ones first, so that those in front cover them.
+        // Its name's strip, a pill a shade lighter than the inlay, inset in its top, over which no slice runs.
+        g.setColour (palette.text.withAlpha (WavetableTint::nameBand));
+        g.fillRoundedRectangle (getNameStrip (getLocalBounds()).toFloat(), getShapeCorner (*this, WavetableTint::nameCorner));
+
+        // The slices, the back ones first, so that those in front cover them, each fainter the further back it is.
         const auto alpha = on ? 1.0f : GraphTint::partOff;
-        g.setColour (palette.textMuted.withAlpha (WavetableTint::frames * alpha));
 
-        for (auto frame = frames.rbegin(); frame != frames.rend(); ++frame)
-            g.strokePath (*frame, juce::PathStrokeType (WavetableTint::lineWidth));
+        for (auto k = slices.size(); k-- > 0;)
+        {
+            g.setColour (palette.text.withAlpha (
+                (WavetableTint::frontSlice + positions[k] * (WavetableTint::backSlice - WavetableTint::frontSlice)) * alpha));
+            g.strokePath (slices[k], juce::PathStrokeType (WavetableTint::lineWidth));
+        }
 
-        // The one it plays, as its warp reads it, which a drag moves: ringed in the text colour under the pointer and while
-        // dragged.
+        // The one it plays, at its own place in the stack, as its warp reads it, which a drag moves, over a wash down to its
+        // zero line, on a halo of the inlay's colour that parts it from the slices behind: ringed in the text colour instead
+        // under the pointer and while dragged.
         if (table != nullptr)
         {
-            const auto wave = makePath (getPlayedWave(), getFrameBox (std::clamp (played, 0.0f, 1.0f)));
-
-            if (drag.getLit().has_value())
-            {
-                g.setColour (palette.text.withAlpha (alpha));
-                g.strokePath (wave, juce::PathStrokeType (WavetableTint::playedWidth + 2.0f * GraphTint::litGap,
-                                                          juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            }
+            const auto box = getPlayedBox();
+            const auto wave = makePath (getPlayedWave(), box);
+            auto wash = wave;
+            wash.lineTo (box.getRight(), box.getCentreY());
+            wash.lineTo (box.getX(), box.getCentreY());
+            wash.closeSubPath();
+            g.setColour (getDeviceTint (*this).withAlpha (WavetableTint::playedWash * alpha));
+            g.fillPath (wash);
+            const auto lit = drag.getLit().has_value();
+            g.setColour (lit ? palette.text.withAlpha (alpha) : palette.background);
+            g.strokePath (wave,
+                          juce::PathStrokeType (lit ? WavetableTint::playedWidth + 2.0f * GraphTint::litGap : WavetableTint::haloWidth,
+                                                juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
             g.setColour (getDeviceTint (*this).withAlpha (alpha));
             g.strokePath (wave, juce::PathStrokeType (WavetableTint::playedWidth));
         }
 
         if (const auto readout = getReadout(); readout.isNotEmpty())
-            graph::paintReadout (g, getPalette (*this), area.reduced ((float) Space::xs), readout, juce::Justification::topLeft);
+            graph::paintReadout (g, getPalette (*this), area.withTrimmedTop ((float) surfaceTop).reduced ((float) Space::xs), readout,
+                                 juce::Justification::topLeft);
+
+        // Where a sound dropped on it would go: a wash over everything.
+        if (dropping)
+        {
+            g.setColour (palette.accent.withAlpha (WavetableTint::dropWash));
+            g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
+        }
     }
 
-    void resized() override { rebuild(); }
+    // The strip: the name between its arrows, the three in the middle as one, the name as wide as it is, and cut where the
+    // strip is narrower than the three.
+    void resized() override
+    {
+        placeStrip();
+        rebuild();
+    }
 
     // A drag across it moves the oscillator's position: the width of the drawing, right or up, is the whole table.
     // From the position set by hand, not where its modulation plays it now (graph::HandleDrag).
@@ -231,9 +541,13 @@ private:
     SynthEditor& editor;
     const int osc;
     ParameterHandle position;
+    TableName name;
+    bool nameIsFile = false; // whether the name shown is a sound file's, whose tooltip says so
+    StepButton previous, next;
     graph::HandleDrag drag { *this }; // after the handle it moves
     std::shared_ptr<const devices::Wavetable> table;
-    std::vector<juce::Path> frames; // those drawn, from the front
+    std::vector<juce::Path> slices; // those drawn, from the front
+    std::vector<float> positions;   // and each one's position in the table, from 0 (its first frame, at the front) to 1
     float played = 0.0f;
     Synth::Warp warp = Synth::Warp::none;
     float warpAmount = 0.0f;
@@ -264,60 +578,92 @@ private:
         return wave;
     }
 
+    void placeStrip()
+    {
+        auto strip = getNameStrip (getLocalBounds());
+        const auto nameWidth = std::min (name.getIdealWidth(), std::max (0, strip.getWidth() - 2 * StepButtonTint::width));
+        strip = strip.withSizeKeepingCentre (nameWidth + 2 * StepButtonTint::width, strip.getHeight());
+        previous.setBounds (strip.removeFromLeft (StepButtonTint::width));
+        next.setBounds (strip.removeFromRight (StepButtonTint::width));
+        name.setBounds (strip);
+    }
+
     void setDropping (bool now)
     {
         dropping = now;
         repaint();
     }
 
-    // Where a frame is drawn: the first at the front, at the bottom left, and the last at the back, at the top right.
-    juce::Rectangle<float> getFrameBox (float depth) const
+    // Where a slice at a position (0 to 1) is drawn, under its name's strip: the first at the front, at the bottom left, and
+    // the last at the back, at the top right, all of one size. Where the drawing is wider than its height keeps a wave's shape
+    // (the dock's page), the slices are no wider than WavetableTint::boxAspect times their height and the depth's step to the
+    // right takes the width left, up to a slice's own width, as if seen from lower down; the surface in the middle of what it
+    // doesn't fill. Where that would leave the surface less than WavetableTint::leastSurface of the width (a third of the
+    // dock), the slices take their usual share instead.
+    juce::Rectangle<float> placeSlice (float depth) const
     {
-        const auto area = getLocalBounds().toFloat().reduced ((float) Space::s);
-        const auto width = area.getWidth() * (1.0f - WavetableTint::shift);
+        const auto area = getLocalBounds()
+                              .toFloat()
+                              .withTrimmedTop ((float) surfaceTop)
+                              .withTrimmedBottom ((float) Space::xs)
+                              .reduced ((float) Space::s, 0.0f);
         const auto height = area.getHeight() * (1.0f - WavetableTint::rise);
-        return { area.getX() + depth * WavetableTint::shift * area.getWidth(),
-                 area.getY() + (1.0f - depth) * WavetableTint::rise * area.getHeight(), width, height };
+        auto width = std::min (area.getWidth() * (1.0f - WavetableTint::shift), height * WavetableTint::boxAspect);
+        auto shift = std::min (area.getWidth() - width, width);
+
+        if (width + shift < area.getWidth() * WavetableTint::leastSurface)
+        {
+            width = area.getWidth() * (1.0f - WavetableTint::shift);
+            shift = area.getWidth() * WavetableTint::shift;
+        }
+
+        const auto left = area.getCentreX() - (width + shift) / 2.0f;
+        return { left + depth * shift, area.getY() + (1.0f - depth) * WavetableTint::rise * area.getHeight(), width, height };
     }
 
-    // A frame's wave, or a mix of two, across a box.
-    static juce::Path makeWave (std::span<const float> from, std::span<const float> to, float morph, juce::Rectangle<float> box)
+    // The wave the oscillator plays at a position in its table (0 to 1), at pointsPerWave + 1 places across its cycle: as
+    // Synth::place() reads it, the two frames either side of it mixed by how far it is between them.
+    std::vector<float> readSlice (float place) const
     {
-        juce::Path wave;
+        std::vector<float> values;
+
+        if (table == nullptr)
+            return values;
+
+        const auto lastFrame = table->getNumFrames() - 1;
+        const auto frame = std::clamp (place, 0.0f, 1.0f) * (float) lastFrame;
+        const auto firstFrame = std::min ((int) frame, lastFrame);
+        const auto from = table->getFrameForDrawing (firstFrame), to = table->getFrameForDrawing (std::min (firstFrame + 1, lastFrame));
+        const auto morph = frame - (float) firstFrame;
+        values.reserve ((size_t) pointsPerWave + 1);
 
         for (int i = 0; i <= pointsPerWave; ++i)
         {
             const auto along = (float) i / (float) pointsPerWave;
-            const auto read = [along] (std::span<const float> samples)
-            { return samples.empty() ? 0.0f : samples[std::min (samples.size() - 1, (size_t) (along * (float) samples.size()))]; };
-            const auto value = read (from) + morph * (read (to) - read (from));
-            const juce::Point<float> point (box.getX() + along * box.getWidth(), box.getCentreY() - 0.45f * value * box.getHeight());
-
-            if (i == 0)
-                wave.startNewSubPath (point);
-            else
-                wave.lineTo (point);
+            values.push_back (readDrawn (from, along) + morph * (readDrawn (to, along) - readDrawn (from, along)));
         }
 
-        return wave;
+        return values;
     }
 
+    // The slices drawn, as many as its height takes (one for each WavetableTint::sliceSpacing, within its least and most),
+    // evenly spaced in position from the table's first frame to its last, whatever its count of frames: a surface whose
+    // depth is the position, each slice the wave played there, as one with a few frames morphs between them.
     void rebuild()
     {
-        frames.clear();
+        slices.clear();
+        positions.clear();
 
         if (table == nullptr || getWidth() <= 0)
             return;
 
-        const auto total = table->getNumFrames();
-        const auto shown = std::min (total, WavetableTint::framesDrawn);
+        const auto shown = std::clamp (getHeight() / WavetableTint::sliceSpacing, WavetableTint::leastSlices, WavetableTint::mostSlices);
 
         for (int k = 0; k < shown; ++k)
         {
-            const auto frame = shown > 1 ? juce::roundToInt ((double) k * (total - 1) / (shown - 1)) : 0;
-            const auto depth = total > 1 ? (float) frame / (float) (total - 1) : 0.0f;
-            const auto samples = table->getFrameForDrawing (frame);
-            frames.push_back (makeWave (samples, samples, 0.0f, getFrameBox (depth)));
+            const auto place = (float) k / (float) (shown - 1);
+            slices.push_back (makePath (readSlice (place), placeSlice (place)));
+            positions.push_back (place);
         }
     }
 };
@@ -424,21 +770,6 @@ private:
     }
 };
 
-namespace
-{
-    // As wide as the factory tables' longest name in a table's button, so that each reads whole beside the tabs.
-    int getTableButtonWidth (juce::TextButton& button)
-    {
-        const auto font = button.getLookAndFeel().getTextButtonFont (button, DeviceLayout::titleHeight);
-        auto widest = 0.0f;
-
-        for (const auto& name : devices::getFactoryWavetableNames())
-            widest = std::max (widest, juce::GlyphArrangement::getStringWidth (font, phazite::toString (name)));
-
-        return juce::roundToInt (std::ceil (widest)) + 2 * Space::m;
-    }
-} // namespace
-
 //==============================================================================
 SynthEditor::SynthEditor (const DeviceHandle& handle)
     : SynthEditorBase (handle),
@@ -450,9 +781,10 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
         return synth != nullptr ? &synth->getShown() : nullptr;
     };
 
-    // Sound, in the order the sound goes. The oscillators: each its table, the list of its name in its title's row beside its
-    // switch, then its controls.
+    // Sound, in the order the sound goes. The oscillators: each its table, its name in a strip along the drawing's top, over a
+    // row of its controls, its switch in its title's row.
     std::vector<DeviceLayout::Part> oscillatorParts;
+    auto oscillatorWidth = 0;
 
     for (int osc = 0; osc < numOscillators; ++osc)
     {
@@ -460,29 +792,42 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
             keep (std::make_unique<TableView> (*this, osc, getParameterOf (device, Synth::getParameter (osc, Synth::oscPosition))));
         views[(size_t) osc] = &table;
 
-        auto& button = keep (std::make_unique<juce::TextButton>());
-        setButtonIntent (button, ButtonIntent::open); // a menu of the tables
-        button.setTitle (words::synthEditor::oscillators::wavetableChoice (getOscillatorName (osc)));
-        button.setTooltip (words::synthEditor::tooltips::choosesTheTableThis);
-        button.onClick = [this, osc, &button]
-        { getTableMenu (osc).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&button)); };
-        tableButtons[(size_t) osc] = &button;
-
         const auto field = [osc] (Synth::OscillatorField f) { return Synth::getParameter (osc, f); };
-        auto part = makePicturePart (getOscillatorName (osc), table, WavetableTint::height, WavetableTint::minimumHeight,
-                                     { { field (Synth::oscPosition), words::synthEditor::texts::position },
-                                       { field (Synth::oscPitch), words::synthEditor::texts::pitch },
-                                       { field (Synth::oscFine), words::synthEditor::texts::fine },
-                                       { field (Synth::oscWarp), words::synthEditor::texts::warp },
-                                       { field (Synth::oscWarpAmount), words::synthEditor::texts::amount },
-                                       { field (Synth::oscLevel), words::synthEditor::texts::level } },
-                                     3);
-        part.titleSwitch = &makePartSwitch (field (Synth::oscOn), *part.content);
-        part.titleControl = &button;
-        part.titleControlWidth = getTableButtonWidth (button);
+        const auto name = getOscillatorName (osc);
+        using Size = ParameterControls::Size;
+        auto& content = keep (std::make_unique<OscillatorContent> (
+            table, std::array<ParameterControls*, 4> {
+                       &makeControls ({ { field (Synth::oscPosition), words::synthEditor::texts::position } }, 1, Size::compact, name),
+                       &makeControls ({ { field (Synth::oscPitch), words::synthEditor::texts::pitch },
+                                        { field (Synth::oscFine), words::synthEditor::texts::fine } },
+                                      1, Size::namedStrip, name),
+                       &makeControls ({ ParameterEntry (field (Synth::oscWarp), words::synthEditor::texts::warp).withoutName(),
+                                        { field (Synth::oscWarpAmount), words::synthEditor::texts::warp } },
+                                      1, Size::namedStrip, name),
+                       &makeControls ({ { field (Synth::oscLevel), words::synthEditor::texts::level } }, 1, Size::compact, name) }));
+        content.setTitle (name);
+
+        // As wide as its row of controls, two over two only where the frame gives it less (a third of the dock); the drawing
+        // as tall as given (shrinking to its least, growing with what the column has to spare) over them, and taking what
+        // width its view has to spare.
+        const auto heightsAt = [&content] (int width) -> DeviceLayout::Part::Heights
+        {
+            const auto below = Space::xs + content.getControlsHeightAt (width);
+            return { .height = WavetableTint::height + below, .minimum = WavetableTint::minimumHeight + below };
+        };
+        oscillatorWidth = content.getRowWidth();
+        const auto own = heightsAt (oscillatorWidth);
+        DeviceLayout::Part part { .title = name,
+                                  .content = &content,
+                                  .width = oscillatorWidth,
+                                  .height = own.height,
+                                  .minimumHeight = own.minimum,
+                                  .grows = true,
+                                  .heightsAt = heightsAt,
+                                  .takesWidth = true };
+        part.titleSwitch = &makePartSwitch (field (Synth::oscOn), content);
         oscillatorParts.push_back (part);
     }
-
     // The sub, an octave or two under the note, and the noise.
     const auto subAndNoise =
         makeControlsPart (words::synthEditor::texts::subAndNoise,
@@ -527,7 +872,24 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
             return values.size() > (size_t) Synth::quality && Synth::isDriven (values) ? juce::String (words::synthEditor::texts::driven)
                                                                                        : juce::String();
         });
-    const auto filterPart = makeFilterPart (filterParameters, filterView);
+    // Narrower than its controls' four to a row, a gap narrower than an oscillator, so that at a maximized window's dock
+    // (1192 by 398) the oscillators, each its row of controls wide, and it fit beside Envelopes & LFOs: its controls in three
+    // whole columns there, and its response lower.
+    auto& filterContent = keep (
+        std::make_unique<FilterContent> (filterView, makeControls (getFilterControls (filterParameters), 4,
+                                                                   ParameterControls::Size::compact, words::synthParts::texts::filter)));
+    const auto filterHeights = filterContent.getHeightsAt (oscillatorWidth - Space::s);
+    DeviceLayout::Part filterPart { .title = words::synthParts::texts::filter,
+                                    .content = &filterContent,
+                                    .width = oscillatorWidth - Space::s,
+                                    .height = filterHeights.height,
+                                    .minimumHeight = filterHeights.minimum,
+                                    .grows = true,
+                                    .heightsAt = [&filterContent] (int width) { return filterContent.getHeightsAt (width); },
+                                    .takesWidth = true,
+                                    .freeAtEnd = [&filterContent] (int width, int height)
+                                    { return filterContent.getRoomAtEnd (width, height); } };
+    filterPart.titleSwitch = &makePartSwitch (Synth::filterOn, filterContent);
 
     // Its level, last: a knob alone, untitled, as its name says what it is, at the right end of its column; under a tab (a
     // third of the dock), the Output names it.
@@ -626,20 +988,73 @@ juce::Component& SynthEditor::getTableView (int osc) const
 
 juce::Button& SynthEditor::getTableButton (int osc) const
 {
-    return *tableButtons[(size_t) std::clamp (osc, 0, numOscillators - 1)];
+    return views[(size_t) std::clamp (osc, 0, numOscillators - 1)]->getNameButton();
+}
+
+juce::Button& SynthEditor::getTableStep (int osc, bool forward) const
+{
+    return views[(size_t) std::clamp (osc, 0, numOscillators - 1)]->getStep (forward);
+}
+
+int SynthEditor::getNumSlicesDrawn (int osc) const
+{
+    return views[(size_t) std::clamp (osc, 0, numOscillators - 1)]->getNumSlicesDrawn();
+}
+
+float SynthEditor::getSlicePosition (int osc, int slice) const
+{
+    return views[(size_t) std::clamp (osc, 0, numOscillators - 1)]->getSlicePosition (slice);
+}
+
+juce::Rectangle<float> SynthEditor::getSliceBox (int osc, int slice) const
+{
+    return views[(size_t) std::clamp (osc, 0, numOscillators - 1)]->getSliceBox (slice);
+}
+
+std::vector<float> SynthEditor::getSliceValuesAt (int osc, float position) const
+{
+    return views[(size_t) std::clamp (osc, 0, numOscillators - 1)]->getSliceValuesAt (position);
+}
+
+juce::Rectangle<float> SynthEditor::getPlayedBox (int osc) const
+{
+    return views[(size_t) std::clamp (osc, 0, numOscillators - 1)]->getPlayedBox();
+}
+
+std::optional<int> SynthEditor::findFactoryTable (int osc) const
+{
+    if (device.hasWavetableFile (osc))
+        return std::nullopt;
+
+    const auto current = device.getWavetableName (osc);
+    const auto names = devices::getFactoryWavetableNames();
+
+    for (int index = 0; index < (int) names.size(); ++index)
+        if (phazite::toString (names[(size_t) index]) == current)
+            return index;
+
+    return std::nullopt;
+}
+
+void SynthEditor::stepTable (int osc, int steps)
+{
+    const auto count = (int) devices::getFactoryWavetableNames().size();
+    const auto current = findFactoryTable (osc);
+    const auto index = current.has_value() ? ((*current + steps) % count + count) % count : (steps > 0 ? 0 : count - 1);
+    device.setFactoryWavetable (osc, index);
+    refresh();
 }
 
 juce::PopupMenu SynthEditor::getTableMenu (int osc)
 {
     juce::PopupMenu menu;
-    const auto current = device.getWavetableName (osc);
-    const auto fromFile = device.hasWavetableFile (osc);
+    const auto playing = findFactoryTable (osc);
     const juce::Component::SafePointer<SynthEditor> safe (this);
 
     // A sound file of the user's, ticked while it plays.
-    if (fromFile)
+    if (device.hasWavetableFile (osc))
     {
-        menu.addItem (current, false, true, nullptr);
+        menu.addItem (device.getWavetableName (osc), false, true, nullptr);
         menu.addSeparator();
     }
 
@@ -647,8 +1062,7 @@ juce::PopupMenu SynthEditor::getTableMenu (int osc)
 
     for (int index = 0; index < (int) names.size(); ++index)
     {
-        const auto name = phazite::toString (names[(size_t) index]);
-        menu.addItem (name, true, ! fromFile && name == current,
+        menu.addItem (phazite::toString (names[(size_t) index]), true, playing == index,
                       [safe, osc, index]
                       {
                           if (safe != nullptr)
@@ -696,9 +1110,7 @@ void SynthEditor::refresh()
 
     for (int osc = 0; osc < numOscillators; ++osc)
     {
-        const auto name = device.getWavetableName (osc);
-        tableButtons[(size_t) osc]->setButtonText (name);
-        views[(size_t) osc]->setTable (device.getWavetable (osc), name);
+        views[(size_t) osc]->setTable (device.getWavetable (osc), device.getWavetableName (osc), device.hasWavetableFile (osc));
 
         const auto on = devices::isOn (getParameterOf (device, Synth::getParameter (osc, Synth::oscOn)).getValue());
         const auto position = synth != nullptr ? synth->getPlayedPosition (osc)

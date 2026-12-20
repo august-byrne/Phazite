@@ -787,6 +787,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/audio-lines.svg
         resources/icons/lucide/check.svg
         resources/icons/lucide/chevron-down.svg
+        resources/icons/lucide/chevron-left.svg
         resources/icons/lucide/chevron-right.svg
         resources/icons/lucide/circle.svg
         resources/icons/lucide/clipboard-list.svg
@@ -1148,6 +1149,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/SectionHeader.cpp
     src/ui/components/SectionHeader.h
     src/ui/components/SightWatcher.h
+    src/ui/components/StepButton.cpp
+    src/ui/components/StepButton.h
     src/ui/components/ToolRow.cpp
     src/ui/components/ToolRow.h
     src/ui/components/TrackSwitch.cpp

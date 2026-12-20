@@ -7,6 +7,7 @@
 #pragma once
 
 #include "TestHelpers.h"
+#include "ui/devices/DeviceLayout.h"
 
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -118,8 +119,11 @@ juce::Array<ComponentType*> findAll (juce::Component& root)
     return found;
 }
 
-// Checks that a component's visible children are inside it and don't overlap.
+// Checks that a component's visible children are inside it and don't overlap, but for a device editor's part placed in the
+// room another part leaves (DeviceLayout::getPartsInCorners()), in front of it and inside that room; or but for the parts
+// placed so in a layout of the component's own.
 void checkChildrenApart (juce::Component&);
+void checkChildrenApart (juce::Component&, const std::vector<phazite::ui::DeviceLayout::InCorner>&);
 
 // How well a small mark (a switch's light out) reads where it sits: the most contrast (WCAG's ratio) of any pixel of its bounds
 // against the pixel at their left edge, the surface behind, its holder clear at rest. Painted at twice the size of `root`, which

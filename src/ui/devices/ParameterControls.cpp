@@ -978,6 +978,14 @@ void ParameterControls::wrapWhereNarrow (bool shouldWrap)
         resized();
 }
 
+void ParameterControls::spreadStrips (bool shouldSpread)
+{
+    jassert (! shouldSpread || size == Size::namedStrip); // a table's columns stay at their names' widths
+
+    if (std::exchange (stripsSpread, shouldSpread) != shouldSpread)
+        resized();
+}
+
 void ParameterControls::alignColumnsWith (const ParameterControls& above)
 {
     jassert (&above != this && above.alignedWith != this && ! isStrips()); // a grid of cells under another's
@@ -1022,8 +1030,8 @@ std::vector<int> ParameterControls::getWidthsAt (int width, int numColumns) cons
     const auto wanted = std::accumulate (widths.begin(), widths.end(), 0);
 
     // Spread across the width given, if wider than the grid; a table of strips keeps its columns' own widths, at the left,
-    // the width to spare its owner's (a picture's).
-    if (width >= wanted && isStrips())
+    // the width to spare its owner's (a picture's), unless it spreads (spreadStrips()).
+    if (width >= wanted && isStrips() && ! stripsSpread)
         return widths;
 
     // Under another grid (alignColumnsWith()), as its columns spread, where both show all their columns in one row there and
@@ -1124,6 +1132,58 @@ int ParameterControls::getPreferredHeightForWidth (int width) const
 int ParameterControls::getHeightWhereWrapped (int width) const
 {
     return getHeightForWidth (width, true);
+}
+
+int ParameterControls::getColumnsShownAt (int width, int height) const
+{
+    // As many columns as fit whole where it has the height for them, else as many as their knobs fit.
+    const auto whole = getWholeColumnsAt (width, wraps);
+    return height >= getRowsHeight (whole) ? whole : getColumnsAt (width, wraps);
+}
+
+DeviceLayout::EndRoom ParameterControls::getRoomAtEnd (int width, int height) const
+{
+    if (rowAlone.has_value() || controls.empty())
+        return {};
+
+    // As resized() places the rows.
+    const auto inner = width - rowHeadWidth;
+    const auto numColumns = std::max (1, getColumnsShownAt (inner, height));
+    const auto widths = getWidthsAt (inner, numColumns);
+    const auto lastRow = (int) ((controls.size() - 1) / (size_t) numColumns);
+    const auto inLastRow = (controls.size() - 1) % (size_t) numColumns + 1;
+    const auto rowHeight = getRowHeight();
+    const auto top = getNamesHeight() + lastRow * (rowHeight + (isStrips() ? Space::xs : 0));
+    auto used = rowHeadWidth;
+
+    for (size_t c = 0; c < inLastRow && c < widths.size(); ++c)
+        used += widths[c];
+
+    if (used >= width)
+        return {};
+
+    // The cell of the last column, where the row leaves it free; else none but the room.
+    const juce::Rectangle<int> room (used, top, width - used, rowHeight);
+
+    if (inLastRow >= widths.size())
+        return { room, room };
+
+    auto lastX = rowHeadWidth;
+
+    for (size_t c = 0; c + 1 < widths.size(); ++c)
+        lastX += widths[c];
+
+    return { room, juce::Rectangle<int> (lastX, top, widths.back(), rowHeight).getIntersection (room) };
+}
+
+int ParameterControls::getNarrowestWholeWidth() const
+{
+    auto widest = 0;
+
+    for (const auto& control : controls)
+        widest = std::max (widest, getWidthOf (*control));
+
+    return widest;
 }
 
 void ParameterControls::placeControl (Control& control, juce::Rectangle<int> cell)
@@ -1365,11 +1425,9 @@ void ParameterControls::resized()
     }
 
     const auto rowHeight = getRowHeight();
-    // As many columns as fit whole where it has the height for them, else as many as their knobs fit. A table's rows under
-    // its names, a gap between each two, each named at its left.
+    // A table's rows under its names, a gap between each two, each named at its left.
     const auto width = getWidth() - rowHeadWidth;
-    const auto whole = getWholeColumnsAt (width, wraps);
-    const auto numColumns = getHeight() >= getRowsHeight (whole) ? whole : getColumnsAt (width, wraps);
+    const auto numColumns = getColumnsShownAt (width, getHeight());
     const auto widths = getWidthsAt (width, numColumns);
     const auto top = getNamesHeight();
     const auto rowStep = rowHeight + (isStrips() ? Space::xs : 0);

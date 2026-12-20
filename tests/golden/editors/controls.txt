@@ -9,10 +9,10 @@
 column 1 (named: Source 1)
   part: Osc 1 [Osc 1 On | osc1On | part switch | own tooltip]
     Position | osc1Position | knob
-    Pitch | osc1Pitch | knob
-    Fine | osc1Fine | knob
-    Warp | osc1Warp | list
-    Amount | osc1WarpAmount | knob
+    Pitch | osc1Pitch | strip
+    Fine | osc1Fine | strip
+    Osc 1 Warp | osc1Warp | list
+    Warp | osc1WarpAmount | strip
     Level | osc1Level | knob
   part: Sub and Noise
     Sub | subLevel | knob
@@ -22,10 +22,10 @@ column 1 (named: Source 1)
 column 2 (named: Source 2)
   part: Osc 2 [Osc 2 On | osc2On | part switch | own tooltip]
     Position | osc2Position | knob
-    Pitch | osc2Pitch | knob
-    Fine | osc2Fine | knob
-    Warp | osc2Warp | list
-    Amount | osc2WarpAmount | knob
+    Pitch | osc2Pitch | strip
+    Fine | osc2Fine | strip
+    Osc 2 Warp | osc2Warp | list
+    Warp | osc2WarpAmount | strip
     Level | osc2Level | knob
   part: Unison
     Voices | unisonVoices | knob

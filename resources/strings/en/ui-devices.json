@@ -138,9 +138,6 @@
     },
     "shows_note": "A page's or a part's tab. {{name}} is its name.",
     "shows": "Shows {{name}}",
-    "morePages_note": "The tab of the pages whose tabs don't fit; while one of those shows, {{page}} is its name.",
-    "morePages": "More Pages",
-    "morePagesShowing": "More Pages: {{page}}",
     "pageNamesSeparator_note": "Between the names of a page's parts, where the page is named after them (\"Pitch · Voice\").",
     "pageNamesSeparator": " · "
   },
@@ -1103,6 +1100,9 @@
     "tooltips": {
       "dragRightOrUp": "Drag right or up to move through the table, left or down to go back; drop a sound on it to make that the table",
       "choosesTheTableThis": "Chooses the table this oscillator plays: one that comes with Phazite, or a sound file of yours",
+      "playsTheNextTable": "Plays the next table that comes with Phazite",
+      "playsTheTableBefore": "Plays the table before, of those that come with Phazite",
+      "tableFile": "{{name}}: a sound file of yours. Click for the tables that come with Phazite, or another file",
       "notUsed": "No slot of the matrix uses it: it changes nothing until one does"
     },
     "titles": {
@@ -1114,7 +1114,6 @@
       "fine": "Fine",
       "level": "Level",
       "warp": "Warp",
-      "amount": "Amount",
       "subAndNoise": "Sub and Noise",
       "sub": "Sub",
       "octave": "Octave",
@@ -1155,7 +1154,9 @@
       "name": "Osc {{number}}",
       "wavetable": "{{oscillator}} Wavetable",
       "wavetableChoice": "{{oscillator}} Wavetable Choice",
-      "chooseFile": "Choose a wavetable for {{oscillator}}"
+      "chooseFile": "Choose a wavetable for {{oscillator}}",
+      "nextTable": "{{oscillator}}: next table",
+      "previousTable": "{{oscillator}}: previous table"
     },
     "modSlots_note": "A slot of the modulation matrix, by its number from 1.",
     "modSlots": {

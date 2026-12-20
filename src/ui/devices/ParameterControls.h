@@ -31,6 +31,7 @@
 #include "model/devices/DeviceHandle.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/devices/DeviceLayout.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -185,14 +186,26 @@ public:
     // part that is as tall as that at the width it is given (DeviceLayout::Part::heightsAt). Placed again where that changes.
     void wrapWhereNarrow (bool shouldWrap = true);
 
+    // Makes a grid of strips that stands in a row of unlike controls (the Synth's oscillator's) spread its columns across a
+    // width wider than its own, as a grid of knobs does, its strips as wide as their columns; else (as it starts) a grid of
+    // strips keeps its columns at their own widths, at its left, as a table does.
+    void spreadStrips (bool shouldSpread = true);
+
     // Its height at a width: its own, or taller where that width wraps it into more rows (wrapWhereNarrow()), as many columns
     // as their knobs fit; and the height it would rather have there, in as many columns as fit at their own widths, so that
     // no name or control is squeezed. Given that height, it takes those columns.
     int getHeightForWidth (int width) const;
     int getPreferredHeightForWidth (int width) const;
 
-    // Its height at a width where it wraps (as wrapWhereNarrow() makes it), whether or not it does now.
+    // Its height at a width where it wraps (as wrapWhereNarrow() makes it), whether or not it does now; and the least width
+    // at which it wraps with every control whole, a column of its widest.
     int getHeightWhereWrapped (int width) const;
+    int getNarrowestWholeWidth() const;
+
+    // At a width and a height, what its last row leaves free at its right, past its last control's cell, in its own bounds:
+    // the room to its right edge, the row's height, and the cell of its last column there, under that column of the row above,
+    // where a part that stands at the end (DeviceLayout::Part::standsAtEnd, a synth's level) may stand.
+    DeviceLayout::EndRoom getRoomAtEnd (int width, int height) const;
 
     // For a grid under another of as many columns in a part's column, given the same width (Motion's own knobs under its
     // sweep's): where each shows all its columns in one row and each of its columns fits the other's spread there, its columns
@@ -264,7 +277,7 @@ private:
     std::optional<int> rowAlone;
     const ParameterControls* alignedWith = nullptr; // alignColumnsWith()
     int preferredWidth = 0, preferredHeight = 0;
-    bool wraps = false, hasKnobs = false, refreshedByOwner = false;
+    bool wraps = false, hasKnobs = false, refreshedByOwner = false, stripsSpread = false;
     std::vector<ParameterHandle> allParameters; // every one of the device's, where a control has a test to read them for
     std::vector<float> values;
 
@@ -289,6 +302,7 @@ private:
     int getHeightForWidth (int width, bool wrapping) const;
     int getRowsHeight (int numColumns) const;
     std::vector<int> getWidthsAt (int width, int numColumns) const; // each column's, narrowed or spread to the width
+    int getColumnsShownAt (int width, int height) const;            // as resized() takes: whole where the height holds them, else narrowed
     void tick() override
     {
         if (! refreshedByOwner)

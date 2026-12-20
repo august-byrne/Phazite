@@ -3,16 +3,17 @@
 // each a DeviceLayout (columns of parts, titled or not, that stack, or show one at a time under tabs, so that the editor is as
 // wide at any height), the controls of their parameters (ParameterControls), named by the device's enum, and the device's
 // colour (DeviceTint), which their knobs and graphs take. A device shows its Main view, and where it has more controls than
-// fit there, a More view (a button at the header's right lit while it shows); or a mode's own Main (and More) for a device
+// fit there, a More view (the More button at the header's right: a switch, lit while the More shows, its word followed by a
+// fold's chevron, right while the Main shows and down while the More does); or a mode's own Main (and More) for a device
 // with modes (the compressor's Compress and Duck); or views of its own, named, under tabs (a synth's). Where the width takes
 // them, views show side by side, a line between them: Main and More both (the More button then hidden), or as many named
-// views as fit from the one chosen, their tabs all lit. The header row along the top holds the modes or the views' tabs (one
-// list of them where they don't fit), then what the whole device is set by (a choice as buttons, a switch as a button, a
-// picker), and the More button; a device with none of them has none, and one with the More button alone has none while its
-// Main and More show side by side. What it puts out (an output's level, its latency) may be its corner at the right, under the
-// header, beside every view and mode, on every page, a line between. A device's mix and its switch are its row's in the Devices
-// view's column, not its editor's: a window of its own shows the editor, and the row keeps them. What its sidechain listens to
-// is its editor's to choose (SidechainMenus.h).
+// views as fit from the one chosen, their tabs all lit, and no tabs while every view shows. The header row along the top
+// holds the modes or the views' tabs (one list of them where they don't fit), then what the whole device is set by (a choice
+// as buttons, a switch as a button, a picker), and the More button; a device with none of them has none, nor one whose
+// views' tabs or More button alone it would hold while what they choose among all shows side by side. What it puts out (an
+// output's level, its latency) may be its corner at the right, under the header, beside every view and mode, on every page,
+// a line between. A device's mix and its switch are its row's in the Devices view's column, not its editor's: a window of its
+// own shows the editor, and the row keeps them. What its sidechain listens to is its editor's to choose (SidechainMenus.h).
 #pragma once
 
 #include "DeviceEditors.h"
@@ -87,8 +88,9 @@ public:
     void showViewOnClick (int view, std::optional<ClickPress> press);
     bool areViewsHoldingPresses() const;
 
-    // The header's row along its top (nullptr where it has none; hidden where nothing in it shows); its More button (nullptr for a device without a More view);
-    // its corner (nullptr for one without).
+    // The header's row along its top (nullptr where it has none; hidden where nothing in it shows); its More button, a toggle
+    // button to screen readers, on while the More shows (nullptr for a device without a More view); its corner (nullptr for
+    // one without).
     juce::Component* getHeader() const noexcept;
 
     // What shows of the header's items now (the views' tabs or their list, a choice's buttons or its list, a switch, an editor's
@@ -264,11 +266,12 @@ private:
     std::vector<int> getCandidates() const; // the views that may show now: the mode's, or all of them
     std::vector<int> getGroupAt (int width) const;
     Header& getOrMakeHeader();
-    bool showsHeaderAt (int width) const;      // its header's row, at a width of the whole editor: not where nothing in it shows
-    juce::Rectangle<int> getViewsArea() const; // inside its margins, under the header, beside the corner
-    int getHeaderHeightAt (int width) const;   // its rows in the mode that takes most, for the editor's sizes
-    int getShownHeaderHeight() const;          // its rows in the mode shown, at its width: the views lie under them
-    int getCornerWidth() const;                // with the gap before it
+    bool showsHeaderAt (int width) const;          // its header's row, at a width of the whole editor: not where nothing in it shows
+    bool showsEveryViewAt (int headerWidth) const; // its named views all side by side, at its header's width: no tabs for them
+    juce::Rectangle<int> getViewsArea() const;     // inside its margins, under the header, beside the corner
+    int getHeaderHeightAt (int width) const;       // its rows in the mode that takes most, for the editor's sizes
+    int getShownHeaderHeight() const;              // its rows in the mode shown, at its width: the views lie under them
+    int getCornerWidth() const;                    // with the gap before it
     int getAllSideBySideWidth() const;
 };
 } // namespace phazite::ui

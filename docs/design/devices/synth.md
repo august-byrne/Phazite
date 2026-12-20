@@ -18,7 +18,10 @@ under each heading. What an oscillator plays, its table, is not a parameter: see
 
 ### Osc 1 and Osc 2
 
-In the editor: Position, Pitch, Fine, Warp (a list), Amount, Level; the table's list and the switch are in the part's title row.
+In the editor: the table's drawing, its name in a strip along its top, over one row of Position, Pitch over Fine, the
+Warp's list over its Amount's strip (named Warp there, as the list's words say what it is), and Level; the switch is in
+the part's title row. Where the row has room to spare, the strips take it first, each up to 120 pixels
+(`ValueStripTint::widest`), and the gaps between the controls what is left.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -425,8 +428,8 @@ Three views, built on the frame every device editor shares ([devices.md](../devi
 
 - **Sound**, in the order the sound goes: Osc 1 over Sub and Noise, Osc 2 over Unison, and the Filter with the Level,
   last at the bottom right: beside the Filter's controls where the width takes both, else under them at their right end.
-  Each oscillator's title row holds its table's list and its switch; its tabs keep their names' widths whichever part
-  shows, so a second click on the same spot shows the same part.
+  Each oscillator's title row holds its switch; its tabs stay where they are whichever part shows, so a second click on
+  the same spot shows the same part.
 - **Envelopes & LFOs**: Amp, Envelope 2, Envelope 3, LFO 1 and LFO 2. All five side by side where the view is wide
   enough; else Amp under its title beside the others under tabs; else all five under tabs. A view shown beside others
   takes what it needs of their spare width first, to show more of them. Envelope 2, Envelope 3 and each LFO say "not
@@ -438,23 +441,43 @@ Three views, built on the frame every device editor shares ([devices.md](../devi
 
 Where the views fit side by side they show together: in a maximized window on a 1920 by 1080 screen (a dock of 1192 by
 398), Sound whole beside Envelopes & LFOs; a click on Matrix & Voice shows it with Envelopes & LFOs beside it. In the
-default dock (552 by 260), each view alone. Sound can't show whole there: its controls take some 1,900 pixels of rows
-64 high, the dock 3 such rows of 536, before titles and pictures. Its nearest is two pages: the oscillators side by side,
-each with Sub and Noise or Unison under a tab and its table's list in its tabs' row; then the Filter with the Level beside
-its controls. At 1192 Level can't be beside them while Envelopes & LFOs is beside Sound (the two views at their own
-widths and the Level's column need more than the dock's 1,192), so it is under them at their right end. Narrower still, a page for each oscillator and one for the
-Filter.
+default dock (552 by 260), each view alone. Sound can't show whole there: its controls take some 1,900 pixels of rows 64
+high, the dock 3 such rows of 536, before titles and pictures. Its nearest is three pages, Source 1, Source 2 and
+Tone, with no tabs in them: each oscillator beside Sub and Noise or Unison, its drawing taking the page's height over
+its row of controls (two oscillators' rows don't fit side by side in 536); then the Filter with the Level beside its
+controls. At 1192 the oscillators' columns are their rows of controls wide (about 290 each, the drawing 290 by 122 with
+its name's strip) and the Filter's a gap narrower (about 282), its controls in three whole columns there, so that Sound
+fits beside Envelopes & LFOs; the Level stands in the room the Filter's last row leaves, beside Character under Cutoff
+and Drive, and the response takes the column's height (about 145). Narrower still (a third of the dock), a page for
+each of Osc 1, Sub and Noise, Osc 2, Unison, the Filter and the Output, an oscillator's controls two over two in the
+same order.
 
-- **Each oscillator** draws its table as its frames one behind another, with the frame the newest note plays lit in
-  the device's colour, moving as modulation moves it. Dragging across the drawing, right or up, moves the position:
-  the drawing's width is the whole table. A button above it names the table and opens a menu of the factory tables
-  and Load Wavetable File.... A sound dropped on the drawing, from the browser or the file manager, becomes the
-  table. An oscillator that is off is drawn faint. The frame it plays is drawn as the oscillator reads it, through its
-  Warp at its amount (sync's repeats, a bent cycle, a narrowed pulse, the mirror), by the synth's own mapping
-  (`Synth::readWarped()`): at the knob's amount, or while a note plays at the amount the synth's own modulation moves it
-  to (the newest note's, which the synth shows once a block). FM and ring modulation, which depend on the other
-  oscillator's sound, draw the frame as it is, with the warp's name in the corner. It repaints only when what it draws
-  moved.
+- **Each oscillator** draws its table as a surface whose depth is the oscillator's position, on the dark inlay the
+  device's other graphs are drawn in: slices one behind another, as many as the drawing's height takes (one for each 10
+  pixels, 8 at least and 24 at most), evenly spaced in position from the table's first frame at the front, bottom left,
+  to its last at the back, top right, each slice the wave the oscillator plays at that position (the two frames either
+  side of it mixed by how far it is between them, as the synth reads them), so that a table of four frames reads as one
+  shape morphing into the next, and a moment of the cycle lines up through the stack. Each slice's box is 70 % of the
+  drawing's width, and the back one stands 30 % of the width further right and 35 % of the height higher than the front
+  one. In a drawing wider than that (the dock's page) a slice is no wider than 3.3 times its height, so that a wave
+  keeps its shape, and the depth's step to the right takes the width left, up to a slice's own width, the same surface
+  seen from lower down, in the middle of what it doesn't fill, unless that would leave the surface less than half the
+  drawing's width (a third of the dock), where the slices keep their share. The further back a slice, the fainter. The
+  frame the newest note plays is drawn at its own place in the stack, between the slices, in the device's colour over a
+  faint wash down to its zero line and on a halo of the inlay's colour, moving through the stack as the position or its
+  modulation moves. Dragging across the drawing, right or up, moves the position: the drawing's width is the whole
+  table. A strip along its top names the table: a click on the name opens a menu of the factory tables and Load
+  Wavetable File..., and the arrows beside it (the three centred together, the FM synth's algorithm's arrows the same
+  control) step to the factory table before or after it, wrapping at both ends, each step one undo step (from a sound
+  file, the right arrow goes to the first factory table and the left to the last). A sound file's name is cut to the
+  strip with an ellipsis, its whole name in the tooltip, which says it is a file of the user's even where it is named as
+  a factory table. The name and its arrows come after the oscillator's switch in the keys' order, Space or Enter
+  clicking them. A sound dropped on the drawing, from the browser or the file manager, becomes the table. An oscillator
+  that is off is drawn faint. The frame it plays is drawn as the oscillator reads it, through its Warp at its amount
+  (sync's repeats, a bent cycle, a narrowed pulse, the mirror), by the synth's own mapping (`Synth::readWarped()`): at
+  the knob's amount, or while a note plays at the amount the synth's own modulation moves it to (the newest note's,
+  which the synth shows once a block). FM and ring modulation, which depend on the other oscillator's sound, draw the
+  frame as it is, with the warp's name in the corner. It repaints only when what it draws moved.
 - **Filter** draws the filter's response, which follows the newest note's cutoff as its slots move it, Driven's for a
   quiet sound with the word "Driven" in its readout. A dot sits at the cutoff, as high as the resonance: dragging it sets
   both, as one undo step. The Character's two buttons, Clean and Driven, follow the Drive.
@@ -462,17 +485,18 @@ Filter.
   sub's and the noise's levels, Cutoff, Resonance, Level, Unison Detune, and the slots' own amounts; Pitch moves both
   oscillators' Pitch knobs; Pan has no knob) shows a ring on its inner disc's rim, in the modulation colour, inside its
   value's arc, where a track's modulators draw theirs outside it, so that where it is says whose it is (a slot's Amount
-  knob, smaller than 32 pixels, has one ring lane, outside its arcs, which the two share), over the range
-  the slots on it move it: the sum of the slots, each by its amount over its source's range (the envelopes, velocity,
-  the mod wheel and Random from 0 to 1, the LFOs and Drift from -1 to 1, the note across the keys), a slot's amount
-  itself as far as the slots on it can move it (held within -100 % to 100 %, as the synth holds it). While a note plays,
-  a dot shows where the newest note plays the Cutoff, each oscillator's Position and Warp Amount, which the synth shows;
-  the other targets have the ring alone. The Cutoff's ring is then about the cutoff the newest note's key tracking and
-  velocity make of the knob's, which hold still for the note (the synth shows it beside the cutoff it plays), so that
-  the dot sits in it at any key: what is heard. It works the rings out again only when a slot, a knob it reads or what
-  the synth shows moved. The knobs of a device that has its own modulation (the Synth) keep the inner lane, every
-  knob of it, whether a slot moves it or not, so that a knob looks the same when a route is added and a page's
-  pointers are all one length; every other device's knobs have none, and their pointers reach nearer the rim.
+  knob, smaller than 32 pixels, has one ring lane, outside its arcs, which the two share; the oscillators' Pitch and
+  Warp, strips, draw it as a line along their top, a track's modulators' along their foot), over the range the slots on
+  it move it: the sum of the slots, each by its amount over its source's range (the envelopes, velocity, the mod wheel
+  and Random from 0 to 1, the LFOs and Drift from -1 to 1, the note across the keys), a slot's amount itself as far as
+  the slots on it can move it (held within -100 % to 100 %, as the synth holds it). While a note plays, a dot shows
+  where the newest note plays the Cutoff, each oscillator's Position and Warp Amount, which the synth shows; the other
+  targets have the ring alone. The Cutoff's ring is then about the cutoff the newest note's key tracking and velocity
+  make of the knob's, which hold still for the note (the synth shows it beside the cutoff it plays), so that the dot
+  sits in it at any key: what is heard. It works the rings out again only when a slot, a knob it reads or what the synth
+  shows moved. The knobs of a device that has its own modulation (the Synth) keep the inner lane, every knob of it,
+  whether a slot moves it or not, so that a knob looks the same when a route is added and a page's pointers are all one
+  length; every other device's knobs have none, and their pointers reach nearer the rim.
 - **Amp, Envelope 2 and Envelope 3** draw their envelopes with a line at the newest note's level. The peak drags
   sideways for the attack, the corner where the decay ends sideways for the decay and up or down for the sustain, the end
   sideways for the release. A hollow handle in the middle of each stage that rises or falls drags up or down to bend it.

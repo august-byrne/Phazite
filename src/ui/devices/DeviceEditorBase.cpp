@@ -5,7 +5,10 @@
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/PowerSwitch.h"
+#include "ui/theme/ButtonRole.h"
+#include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -109,7 +112,9 @@ DeviceLayout::Part DeviceEditorBase::makeControlsPart (const juce::String& title
              {
                  const auto whole = made.getPreferredHeightForWidth (width);
                  return { .height = whole, .minimum = made.getHeightForWidth (width), .whole = whole };
-             } };
+             },
+             .wrapsTo = made.getNarrowestWholeWidth(),
+             .freeAtEnd = [&made] (int width, int height) { return made.getRoomAtEnd (width, height); } };
 }
 
 namespace
@@ -372,6 +377,87 @@ namespace
 
         int width = 0;
     };
+
+    // The header's More: a switch, drawn as a device's switches are, lit while the More shows; its word followed by a fold's
+    // chevron, pointing right while the Main shows and down while the More does. A toggle button to screen readers, on while
+    // the More shows; Space and Enter press it, the arrows move along the header (onArrow).
+    class MoreButton : public juce::ToggleButton
+    {
+    public:
+        MoreButton()
+            : juce::ToggleButton (juce::String (words::deviceEditorBase::more))
+        {
+            setTitle (getButtonText());
+            setButtonIntent (*this, ButtonIntent::toggle);
+            setClickingTogglesState (false); // lit while the More shows, which the editor sets
+            setToggleable (true);
+            setTooltip (words::deviceEditorBase::tooltips::moreShowsTheRest);
+            setWantsKeyboardFocus (true);
+            setMouseClickGrabsKeyboardFocus (false); // a click leaves the keys where they were: Space still plays
+        }
+
+        std::function<void (int)> onArrow;
+
+        // Its word and its chevron, a narrow gap before the word and after the chevron, and none between them beyond the room
+        // the chevron's drawing has inside its frame, so that the button and its gap leave the header's first row as much as
+        // they can (the multiband's first crossover beside it at a third of the dock).
+        int getIdealWidth() const
+        {
+            const auto words = juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (getFont(), getButtonText())));
+            return Space::xs + words + juce::roundToInt (RowMenuButtonTint::arrowSize) + Space::xs;
+        }
+
+        bool keyPressed (const juce::KeyPress& key) override
+        {
+            if (key.isKeyCode (juce::KeyPress::leftKey) || key.isKeyCode (juce::KeyPress::rightKey))
+            {
+                if (onArrow != nullptr)
+                    onArrow (key.isKeyCode (juce::KeyPress::leftKey) ? -1 : 1);
+
+                return true;
+            }
+
+            if (key.isKeyCode (juce::KeyPress::spaceKey) || key.isKeyCode (juce::KeyPress::returnKey))
+            {
+                triggerClick();
+                return true;
+            }
+
+            return juce::ToggleButton::keyPressed (key);
+        }
+
+        void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
+        {
+            const auto on = getToggleState();
+            getLookAndFeel().drawButtonBackground (g, *this,
+                                                   findColour (on ? juce::TextButton::buttonOnColourId : juce::TextButton::buttonColourId),
+                                                   isMouseOver, isMouseDown);
+
+            // In a switch's ink, as a device's switch writes its name (LookAndFeel::drawButtonText()).
+            const auto ink = isDrawnAsSwitch (*this) ? getLitInk (getLook (*this), getPalette (*this),
+                                                                  { .kind = LitKind::switchedOn, .intent = getButtonIntent (*this) })
+                                                     : findColour (juce::TextButton::textColourOffId);
+            const auto colour = ink.withMultipliedAlpha (isEnabled() ? 1.0f : ButtonTint::disabledAlpha);
+            const auto font = getFont();
+            const auto words = (float) std::ceil (juce::GlyphArrangement::getStringWidth (font, getButtonText()));
+            const auto content = words + RowMenuButtonTint::arrowSize;
+            const auto inside = getLocalBounds().toFloat().reduced ((float) Space::xs, 0.0f);
+            auto area = inside.withSizeKeepingCentre (std::min (content, inside.getWidth()), inside.getHeight());
+
+            g.setFont (font);
+            g.setColour (colour);
+            const auto arrow = area.removeFromRight (RowMenuButtonTint::arrowSize)
+                                   .withSizeKeepingCentre (RowMenuButtonTint::arrowSize, RowMenuButtonTint::arrowSize);
+            g.drawText (getButtonText(), area, juce::Justification::centredLeft, true);
+            (on ? expanded : folded).draw (g, arrow, colour);
+        }
+
+    private:
+        TintedIcon folded { Icon::folded }, expanded { Icon::expanded };
+
+        // The words' font a text button as tall as the header's rows has, as its neighbours there.
+        static juce::Font getFont() { return LookAndFeel::getButtonFont (ChoiceTabs::height); }
+    };
 } // namespace
 
 //==============================================================================
@@ -395,7 +481,8 @@ public:
     ViewsList* viewsList = nullptr; // the views where their tabs don't fit beside the More button
     std::vector<Item> items;
     std::vector<std::unique_ptr<juce::Component>> owned;
-    std::unique_ptr<PageTab> more;
+    std::unique_ptr<MoreButton> more;
+    std::function<bool (int width)> viewTabsShowAt; // whether the views' tabs show at a width: not while every view shows
     int shownMode = 0;
 
     static constexpr int rowStep = ChoiceTabs::height + Space::xs;
@@ -433,13 +520,11 @@ public:
             modesList->setVisible (isPlaced (modesList));
         }
 
-        if (viewsList != nullptr)
-        {
-            for (auto* tab : viewTabs)
-                tab->setVisible (isPlaced (tab));
+        for (auto* tab : viewTabs)
+            tab->setVisible (isPlaced (tab));
 
+        if (viewsList != nullptr)
             viewsList->setVisible (isPlaced (viewsList));
-        }
 
         for (const auto& item : items)
         {
@@ -508,8 +593,8 @@ private:
             rowEmpty = false;
         }
 
-        // The views' tabs, each whole, where they all fit; else their list in their place.
-        if (! viewTabs.empty())
+        // The views' tabs, each whole, where they all fit; else their list in their place; neither while every view shows.
+        if (! viewTabs.empty() && (viewTabsShowAt == nullptr || viewTabsShowAt (width)))
         {
             auto tabsWidth = -Space::xs;
 
@@ -545,6 +630,13 @@ private:
             // list does, keeping one row; otherwise to a row of its own, which is wider. Anything else that doesn't fit after
             // what is before it goes to a row more.
             const auto besideMore = row == 0 && rowEmpty && area.getWidth() < width;
+
+            // Closer to the More button (Space::xs) only where that alone keeps it in the first row (the Multiband's first
+            // crossover at a third of the dock), as a row more would take its height from what the editor shows.
+            if (const auto leastOfItem = item.list != nullptr ? std::min (item.least, item.list->width) : item.least;
+                besideMore && area.getWidth() < leastOfItem && area.getWidth() + Space::m - Space::xs >= leastOfItem)
+                area.setRight (area.getRight() + Space::m - Space::xs);
+
             const auto asList =
                 item.list != nullptr
                 && (item.least > width || (besideMore && item.least > area.getWidth() && item.list->width <= area.getWidth()));
@@ -810,7 +902,7 @@ void DeviceEditorBase::finishLayout()
 
         for (size_t i = 0; i < views.size(); ++i)
         {
-            auto tab = std::make_unique<PageTab> (views[i].name, false);
+            auto tab = std::make_unique<PageTab> (views[i].name);
             tab->setClickingTogglesState (false); // lit while its view shows
             tab->onClick = [this, i] { chooseView ((int) i); };
             tab->onArrow = [this, t = tab.get()] (int step) { header->moveFocus (*t, step); };
@@ -829,14 +921,13 @@ void DeviceEditorBase::finishLayout()
         head.viewsList = list.get();
         head.addChildComponent (*list);
         head.owned.push_back (std::move (list));
+        head.viewTabsShowAt = [this] (int width) { return ! showsEveryViewAt (width); };
     }
 
     if (std::any_of (views.begin(), views.end(), [] (const View& view) { return view.more; }))
     {
         auto& head = getOrMakeHeader();
-        head.more = std::make_unique<PageTab> (juce::String (words::deviceEditorBase::more), false);
-        head.more->setClickingTogglesState (false); // lit while the More view shows
-        head.more->setTooltip (words::deviceEditorBase::tooltips::moreShowsTheRest);
+        head.more = std::make_unique<MoreButton>();
         head.more->onClick = [this]
         {
             const auto showingMore = views[(size_t) shownView].more;
@@ -1079,12 +1170,20 @@ bool DeviceEditorBase::showsHeaderAt (int width) const
     if (header == nullptr)
         return false;
 
-    // Its modes, its views' tabs or what the whole device is set by, always; the More button alone, while the Main and the
-    // More don't fit side by side, which hides it.
-    if (header->modes != nullptr || ! header->viewTabs.empty() || ! header->items.empty())
+    // Its modes or what the whole device is set by, always; its views' tabs while a view is hidden; the More button alone,
+    // while the Main and the More don't fit side by side, which hides it.
+    if (header->modes != nullptr || ! header->items.empty())
         return true;
 
+    if (! header->viewTabs.empty())
+        return ! showsEveryViewAt (width - 2 * margin);
+
     return header->more != nullptr && getGroupAt (width - 2 * margin - getCornerWidth()).size() == 1;
+}
+
+bool DeviceEditorBase::showsEveryViewAt (int headerWidth) const
+{
+    return hasNamedViews && getGroupAt (headerWidth - getCornerWidth()).size() == views.size();
 }
 
 int DeviceEditorBase::getHeaderHeightAt (int width) const

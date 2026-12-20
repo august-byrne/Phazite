@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "UiTestHelpers.h"
+#include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceLayout.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Materials.h"
@@ -383,8 +384,45 @@ LitLightReading readLitLight (juce::Component& root, juce::Component& lamp)
 
 void checkChildrenApart (juce::Component& parent)
 {
+    std::vector<phazite::ui::DeviceLayout::InCorner> inCorners;
+
+    if (const auto* editor = dynamic_cast<const phazite::ui::DeviceEditorBase*> (&parent))
+    {
+        for (int v = 0; v < editor->getNumViews(); ++v)
+            for (const auto& inCorner : editor->getViewLayout (v).getPartsInCorners())
+                inCorners.push_back (inCorner);
+
+        if (const auto* corner = editor->getCorner())
+            for (const auto& inCorner : corner->getPartsInCorners())
+                inCorners.push_back (inCorner);
+    }
+
+    checkChildrenApart (parent, inCorners);
+}
+
+void checkChildrenApart (juce::Component& parent, const std::vector<phazite::ui::DeviceLayout::InCorner>& inCorners)
+{
     CAPTURE (parent.getTitle().toStdString());
     juce::Array<juce::Component*> shown;
+
+    // A part placed in the room another leaves: the one pair that may overlap, where the one in front lies inside the room the
+    // other declares and is drawn after it.
+    const auto inItsCorner = [&parent, &inCorners] (const juce::Component& a, const juce::Component& b)
+    {
+        for (const auto& inCorner : inCorners)
+        {
+            const auto* front = &a == inCorner.host ? &b : &a;
+
+            if ((&a == inCorner.host || &b == inCorner.host) && front == inCorner.front)
+            {
+                CHECK (inCorner.room.contains (front->getBounds()));
+                CHECK (parent.getIndexOfChildComponent (front) > parent.getIndexOfChildComponent (inCorner.host));
+                return true;
+            }
+        }
+
+        return false;
+    };
 
     for (auto* child : parent.getChildren())
         if (child->isVisible() && ! child->getBounds().isEmpty())
@@ -398,7 +436,9 @@ void checkChildrenApart (juce::Component& parent)
         for (int j = i + 1; j < shown.size(); ++j)
         {
             CAPTURE (shown[j]->getTitle().toStdString());
-            CHECK_FALSE (shown[i]->getBounds().intersects (shown[j]->getBounds()));
+
+            if (! inItsCorner (*shown[i], *shown[j]))
+                CHECK_FALSE (shown[i]->getBounds().intersects (shown[j]->getBounds()));
         }
     }
 }

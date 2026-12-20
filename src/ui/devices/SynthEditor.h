@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The synth's editor (devices/synth/Synth.h; roadmap step 2.13), in three views under tabs in its header, as many side by side
-// as its width takes. Sound, in the order the sound goes: its oscillators, each showing its table as its frames one behind
-// another, as Serum and Ableton Live's Wavetable draw theirs, the frame it plays lit as the newest note moves through the
-// table; in its title's row a list of the table's name opens a menu of the factory tables and Load Wavetable File..., a sound
+// as its width takes. Sound, in the order the sound goes: its oscillators, each showing its table as a surface whose depth is
+// the position, its slices one behind another, each the wave played there, as Serum and Ableton Live's Wavetable draw theirs,
+// fainter the further back, the frame it plays lit over a wash as the newest note moves through the table, over a row of its
+// controls; in a strip along the drawing's top the table's name
+// opens a menu of the factory tables and Load Wavetable File..., between arrows that step through the factory tables, a sound
 // dropped on the drawing (from the browser or Explorer) becomes the table, and a drag across it moves the oscillator's
 // position (the grabbing hand over it, the frame it plays ringed); the frame it plays is drawn as its warp reads it. Under
 // them the sub and noise and the unison; then its filter's response, which follows the newest note, with the cutoff a dot to
@@ -20,6 +22,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace phazite::ui
@@ -41,10 +44,25 @@ public:
     std::vector<float> getPlayedWave (int osc) const;
     juce::String getTableReadout (int osc) const;
 
-    // The list in an oscillator's title's row that names its table, and the menu it opens: the factory tables, the one
-    // playing ticked, then Load Wavetable File....
+    // The name of an oscillator's table in the strip along its drawing's top, and the menu it opens: the factory tables, the
+    // one playing ticked, then Load Wavetable File....
     juce::Button& getTableButton (int osc) const;
     juce::PopupMenu getTableMenu (int osc);
+
+    // The arrows beside the strip's name; and the factory table so many steps after the one an oscillator plays (before it, for a
+    // step back), wrapping at both ends, as one undo step named as the menu's choice is: from a sound file, the first factory
+    // table forward and the last back.
+    juce::Button& getTableStep (int osc, bool forward) const;
+    void stepTable (int osc, int steps);
+
+    // An oscillator's drawing, for tests: how many slices it draws, one behind another; each one's position in the table (0 to
+    // 1) and its box in the drawing; the wave it draws at a position, at as many places across its cycle; and the box the
+    // frame it plays is drawn in.
+    int getNumSlicesDrawn (int osc) const;
+    float getSlicePosition (int osc, int slice) const;
+    juce::Rectangle<float> getSliceBox (int osc, int slice) const;
+    std::vector<float> getSliceValuesAt (int osc, float position) const;
+    juce::Rectangle<float> getPlayedBox (int osc) const;
 
     // Puts a sound file on an oscillator as its table; returns whether it did.
     bool dropFile (int osc, const juce::File&);
@@ -71,12 +89,12 @@ private:
     class Matrix;
 
     std::array<TableView*, numOscillators> views {};
-    std::array<juce::TextButton*, numOscillators> tableButtons {};
     FilterView* filter = nullptr;
     std::array<EnvelopeView*, 3> envelopes {};
     std::unique_ptr<juce::FileChooser> chooser;
 
     void chooseFile (int osc);
+    std::optional<int> findFactoryTable (int osc) const; // the factory table an oscillator plays, by its place; none for a file
     void tick() override { refresh(); }
 
     // Each knob a slot of the matrix can move: a ring on its inner disc's rim for the range the slots on it move it over, each
