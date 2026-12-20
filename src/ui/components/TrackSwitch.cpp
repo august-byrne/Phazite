@@ -28,14 +28,72 @@ namespace
 
         return words::trackSwitch::tooltips::playing;
     }
+
+    juce::String describeState (const MuteSolo& state)
+    {
+        if (state.muted)
+            return state.soloed ? words::trackSwitch::states::mutedAndSoloed : words::trackSwitch::states::muted;
+
+        if (state.soloed)
+            return words::trackSwitch::states::soloed;
+
+        return state.silencedBySolo ? words::trackSwitch::states::silencedBySolo : words::trackSwitch::states::playing;
+    }
 } // namespace
 
-TrackSwitch::TrackSwitch (ProjectContext& projectContext)
-    : juce::Button (words::trackSwitch::muteAndSolo),
-      context (projectContext)
+MuteSoloSwitch::MuteSoloSwitch (const juce::String& name)
+    : juce::Button (name)
 {
     setButtonIntent (*this, ButtonIntent::toggle);
     setMouseClickGrabsKeyboardFocus (false);
+}
+
+void MuteSoloSwitch::setGround (std::optional<juce::Colour> colour)
+{
+    if (colour != ground)
+    {
+        ground = colour;
+        repaint();
+    }
+}
+
+void MuteSoloSwitch::show (std::optional<MuteSolo> state, const juce::String& title, const juce::String& tooltip)
+{
+    if (state == shown && title == getTitle() && tooltip == getTooltip())
+        return;
+
+    shown = state;
+    setEnabled (shown.has_value());
+    setTitle (title); // what screen readers say
+    setTooltip (tooltip);
+    repaint();
+}
+
+void MuteSoloSwitch::clicked (const juce::ModifierKeys& mods)
+{
+    if (! shown.has_value())
+        return;
+
+    // A click (or Space while it has the keyboard focus) mutes; a right-click solos, alone or, with Ctrl, along with others.
+    if (! mods.isPopupMenu())
+        toggleMute();
+    else
+        toggleSolo (! mods.isCommandDown());
+
+    update();
+}
+
+void MuteSoloSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
+{
+    if (shown.has_value())
+        paintMuteSoloLight (g, *this, symbol, *shown, isHighlighted, isDown, ground);
+}
+
+//==============================================================================
+TrackSwitch::TrackSwitch (ProjectContext& projectContext)
+    : MuteSoloSwitch (words::trackSwitch::muteAndSolo),
+      context (projectContext)
+{
     update();
 }
 
@@ -49,62 +107,28 @@ void TrackSwitch::update()
 {
     const auto state = track.isValid() ? getMuteSolo (context, track) : std::nullopt;
 
-    if (state == shown && getTitle().isNotEmpty())
-        return;
-
-    shown = state;
-    setEnabled (shown.has_value());
-    setTitle (shown.has_value() ? juce::String (words::trackSwitch::titled (getStateText()))
-                                : juce::String (words::trackSwitch::muteAndSolo)); // what screen readers say
-    setTooltip (shown.has_value() ? describeSwitch (*shown) : juce::String());
-    repaint();
-}
-
-void TrackSwitch::setGround (std::optional<juce::Colour> colour)
-{
-    if (colour != ground)
-    {
-        ground = colour;
-        repaint();
-    }
+    if (state.has_value())
+        show (state, words::trackSwitch::titled (describeState (*state)), describeSwitch (*state));
+    else
+        show (std::nullopt, words::trackSwitch::muteAndSolo, {});
 }
 
 juce::String TrackSwitch::getStateText() const
 {
-    if (! shown.has_value())
-        return {};
-
-    if (shown->muted)
-        return shown->soloed ? words::trackSwitch::states::mutedAndSoloed : words::trackSwitch::states::muted;
-
-    if (shown->soloed)
-        return words::trackSwitch::states::soloed;
-
-    return shown->silencedBySolo ? words::trackSwitch::states::silencedBySolo : words::trackSwitch::states::playing;
+    return getShown().has_value() ? describeState (*getShown()) : juce::String();
 }
 
-void TrackSwitch::clicked (const juce::ModifierKeys& mods)
+void TrackSwitch::toggleMute()
 {
-    if (! shown.has_value())
-        return;
+    phazite::toggleMute (context, track);
+}
 
-    // A click (or Space while it has the keyboard focus) mutes; a right-click solos, alone or, with Ctrl, along with others.
-    if (! mods.isPopupMenu())
-        toggleMute (context, track);
-    else if (mods.isCommandDown())
-        toggleSolo (context, track);
+void TrackSwitch::toggleSolo (bool alone)
+{
+    if (alone)
+        phazite::toggleSoloAlone (context, track);
     else
-        toggleSoloAlone (context, track);
-
-    update();
-}
-
-void TrackSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
-{
-    if (! shown.has_value())
-        return;
-
-    paintMuteSoloLight (g, *this, symbol, *shown, isHighlighted, isDown, ground);
+        phazite::toggleSolo (context, track);
 }
 
 void paintMuteSoloLight (juce::Graphics& g, const juce::Component& component, TintedIcon& symbol, const MuteSolo& state, bool isHighlighted,

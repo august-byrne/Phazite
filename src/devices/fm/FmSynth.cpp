@@ -201,7 +201,7 @@ namespace
                                      .scale = Scale::logarithmic });
         made.set (FmSynth::resonance, makePercent ("resonance", words::parameters::resonance, 0.1f));
         made.set (FmSynth::filterSlope,
-                  makeChoice ("filterSlope", words::parameters::filterSlope, dsp::filterSlopeNames, dsp::filterSlopeIDs, 1.0f));
+                  asScale (makeChoice ("filterSlope", words::parameters::filterSlope, dsp::filterSlopeNames, dsp::filterSlopeIDs, 1.0f)));
 
         // The filter's envelope as the Synth's Envelope 2 is and its velocity as the sampler's, but for an amount of none at
         // first: the filter stays where its cutoff is until its envelope is turned up.

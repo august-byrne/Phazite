@@ -76,6 +76,14 @@ void DeviceEditorBase::addControl (devices::DeviceParameter parameter, juce::Com
     ownControls.emplace_back (parameter.getIndex(), &control);
 }
 
+void DeviceEditorBase::setControlParameters (juce::Component& control, const std::vector<devices::DeviceParameter>& parameters)
+{
+    std::erase_if (ownControls, [&control] (const auto& own) { return own.second == &control; });
+
+    for (const auto parameter : parameters)
+        addControl (parameter, control);
+}
+
 ParameterControls& DeviceEditorBase::makeControls (const std::vector<ParameterEntry>& parameters, int columns, ParameterControls::Size size,
                                                    const juce::String& dropFromNames)
 {
@@ -129,9 +137,17 @@ namespace
               DisplayTicker::Display (static_cast<juce::Component&> (*this)),
               part (&content)
         {
+            attachment.onSwitched = [this] { showState(); }; // as it switches, not at a right-click, which shows its menu
+            setParameter (device, parameter);
+        }
+
+        void setParameter (const DeviceHandle& device, devices::DeviceParameter parameter)
+        {
+            setName (getParameterName (device, parameter));
+            setTitle (getName());
             setTooltip (getHelp (device, parameter));
             attachment.setParameter (getParameterOf (device, parameter));
-            attachment.onSwitched = [this] { showState(); }; // as it switches, not at a right-click, which shows its menu
+            attachment.update();
             showState();
         }
 
@@ -254,6 +270,18 @@ juce::Component& DeviceEditorBase::makePartSwitch (devices::DeviceParameter para
     auto& made = keep (std::make_unique<PartSwitch> (device, parameter, partContent));
     addControl (parameter, made);
     return made;
+}
+
+void DeviceEditorBase::setPartSwitchParameter (juce::Component& partSwitch, devices::DeviceParameter parameter)
+{
+    auto* made = dynamic_cast<PartSwitch*> (&partSwitch);
+    jassert (made != nullptr); // makePartSwitch() made it
+
+    if (made == nullptr)
+        return;
+
+    made->setParameter (device, parameter);
+    setControlParameters (partSwitch, { parameter });
 }
 
 DeviceLayout::Part DeviceEditorBase::makePicturePart (const juce::String& title, juce::Component& picture, int pictureHeight,

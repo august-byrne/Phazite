@@ -42,6 +42,7 @@
 #include <cmath>
 #include <set>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -111,8 +112,9 @@ juce::String idOf (int parameter)
     return { id.data(), id.size() };
 }
 
-// What Main's table holds: the low, mid and high bands' Solo, Mode, Input, Attack, Release and Output, then the Master's Input,
-// Ceiling and Output and Band Mix; and the header's low cut and crossovers, and the picture's slopes.
+// What Main's table holds (besides the bands' keys, getBandKey()): the low, mid and high bands' Mode, Input, Attack,
+// Release and Output, then the Master's Input, Ceiling and Output and Band Mix; and the header's low cut and
+// crossovers, and the picture's slopes.
 std::vector<juce::String> getTableIDs (int band)
 {
     std::vector<juce::String> ids;
@@ -124,8 +126,6 @@ std::vector<juce::String> getTableIDs (int band)
 
         return ids;
     }
-
-    ids.push_back (idOf (Multiband::getSoloParameter (band)));
 
     for (const auto field : { Multiband::mode, Multiband::pre, Multiband::attack, Multiband::release, Multiband::post })
         ids.push_back (idOf (Multiband::getBandParameter (band, field)));
@@ -139,8 +139,6 @@ std::vector<juce::String> getMainIDs()
 
     for (int band = Multiband::low; band <= Multiband::high; ++band)
     {
-        ids.push_back (idOf (Multiband::getSoloParameter (band)));
-
         for (const auto field : { Multiband::mode, Multiband::pre, Multiband::attack, Multiband::release, Multiband::post })
             ids.push_back (idOf (Multiband::getBandParameter (band, field)));
     }
@@ -398,9 +396,14 @@ TEST_CASE ("In the default dock the multiband's Main shows whole: its bands' pic
         CAPTURE (band);
         const auto head = editor.getLocalArea (&editor.getBandRowButton ((int) row), editor.getBandRowButton ((int) row).getLocalBounds());
         CHECK (head.getY() >= graphBounds.getBottom());
-        CHECK (head.getRight() <= boundsOf (editor, band + "Solo").getX());
-        const std::array<juce::String, 6> columns { band + "Solo",   band + "Mode",    band + "Pre",
-                                                    band + "Attack", band + "Release", band + "Post" };
+        CHECK (head.getRight() <= boundsOf (editor, band + "Mode").getX());
+
+        // Its key at the head's left, Space::xs clear of its name.
+        auto& key = editor.getBandKey ((int) row);
+        const auto keyBounds = editor.getLocalArea (&key, key.getLocalBounds());
+        CHECK (keyBounds.getRight() + phazite::ui::Space::xs <= head.getX());
+        CHECK (keyBounds.getCentreY() == head.getCentreY());
+        const std::array<juce::String, 5> columns { band + "Mode", band + "Pre", band + "Attack", band + "Release", band + "Post" };
 
         for (size_t i = 0; i + 1 < columns.size(); ++i)
         {
@@ -739,7 +742,7 @@ TEST_CASE ("At a third of the dock the multiband's table shows a band at a time 
                                                  }
                                              }
 
-                                             const auto first = getTableIDs (band)[band == Multiband::master ? 0 : 2];
+                                             const auto first = getTableIDs (band)[band == Multiband::master ? 0 : 1];
                                              auto* strip =
                                                  dynamic_cast<phazite::ui::ValueStrip*> (editor.findControlForTests (first.toStdString()));
                                              REQUIRE (strip != nullptr);
@@ -786,18 +789,18 @@ TEST_CASE ("A band's Mode is a list in the multiband's Main and four buttons in 
     phazite::ui::ChoiceButtons* buttons = nullptr;
 
     for (auto* box : phazite::test::findAll<juce::ComboBox> (editor))
-        if (box->isShowing() && box->getNumItems() == 4 && box->getTitle().startsWith ("Low"))
+        if (box->isShowing() && box->getNumItems() == 3 && box->getTitle().startsWith ("Low"))
             list = box;
 
     for (auto* group : phazite::test::findAll<phazite::ui::ChoiceButtons> (editor))
-        if (group->isShowing() && group->getNumButtons() == 4)
+        if (group->isShowing() && group->getNumButtons() == 3)
             buttons = group;
 
     REQUIRE (list != nullptr);
     REQUIRE (buttons != nullptr);
-    const std::array<const char*, 4> names { "On", "No Compression", "Mute", "Bypass" };
+    const std::array<const char*, 3> names { "On", "No Compression", "Bypass" };
 
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 3; ++i)
     {
         CHECK (list->getItemText (i) == juce::String (names[(size_t) i]));
         CHECK (buttons->getButton (i).getButtonText() == juce::String (names[(size_t) i]));
@@ -805,25 +808,25 @@ TEST_CASE ("A band's Mode is a list in the multiband's Main and four buttons in 
     }
 
     // The low band's Bypass joins it to the mid band, which works on it.
-    CHECK (buttons->getButton (3).getTooltip().contains ("joins the mid band"));
+    CHECK (buttons->getButton (2).getTooltip().contains ("joins the mid band"));
 
-    // Mute by its button: the low band's mode, one undo step, which the list shows.
-    click (buttons->getButton (2));
-    CHECK (song.valueOf ("lowMode") == doctest::Approx (2.0f));
+    // No Compression by its button: the low band's mode, one undo step, which the list shows.
+    click (buttons->getButton (1));
+    CHECK (song.valueOf ("lowMode") == doctest::Approx (1.0f));
     CHECK (song.describeUndo() == juce::String ("Undo Change Low Mode"));
     editor.refresh();
-    CHECK (list->getSelectedItemIndex() == 2);
+    CHECK (list->getSelectedItemIndex() == 1);
     CHECK (song.valueOf ("midMode") == doctest::Approx (0.0f));
 
     // Bypass from the list: the same parameter, its button lit.
-    list->setSelectedItemIndex (3, juce::sendNotificationSync);
-    CHECK (song.valueOf ("lowMode") == doctest::Approx (3.0f));
+    list->setSelectedItemIndex (2, juce::sendNotificationSync);
+    CHECK (song.valueOf ("lowMode") == doctest::Approx (2.0f));
     CHECK (song.describeUndo() == juce::String ("Undo Change Low Mode"));
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
-    CHECK (buttons->getButton (3).getToggleState());
-    CHECK_FALSE (buttons->getButton (2).getToggleState());
+    CHECK (buttons->getButton (2).getToggleState());
+    CHECK_FALSE (buttons->getButton (1).getToggleState());
     phazite::undo (*song.song);
-    CHECK (song.valueOf ("lowMode") == doctest::Approx (2.0f));
+    CHECK (song.valueOf ("lowMode") == doctest::Approx (1.0f));
 }
 
 TEST_CASE ("A value strip shows its value and title, drags, takes a value typed and the arrow keys, each one undo step")
@@ -1443,7 +1446,7 @@ TEST_CASE ("The master's Hears Mid sits on Listen's row, faint and still while t
     CHECK (listeners()
            == juce::String ("No band hears it yet: turn on a band's Sidechain, beside its mode\nThe master hears the mid band"));
 
-    for (const auto mode : { Multiband::Mode::compressionOff, Multiband::Mode::muted, Multiband::Mode::off })
+    for (const auto mode : { Multiband::Mode::compressionOff, Multiband::Mode::off })
     {
         song.getDevice().getParameter ("masterMode").setValue ((float) mode);
         check (false);
@@ -1612,4 +1615,183 @@ TEST_CASE ("The multiband's picture draws how far each band's compressor turns i
     auto loud = window.paintEverything();
     CHECK (pixelBelowLevel (loud, 60.0) != pixelBelowLevel (quiet, 60.0));
     CHECK (pixelBelowLevel (loud, 10000.0) == pixelBelowLevel (quiet, 10000.0));
+}
+
+TEST_CASE ("A multiband band's key, as a chain's: a click mutes the band, a right-click solos it alone, Ctrl+right-click with the "
+           "others, each one undo step")
+{
+    Song song;
+    MultibandEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    const auto tick = [] { juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); };
+
+    auto& low = editor.getBandKey (Multiband::low);
+    auto& high = editor.getBandKey (Multiband::high);
+    REQUIRE (low.isShowing());
+    CHECK (low.getTitle().contains ("Low"));
+    const auto right = juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier);
+    phazite::test::Mouse lowMouse (low), highMouse (high);
+    const auto middle = low.getLocalBounds().getCentre();
+
+    // The bands' picture: a band that doesn't sound (muted, or silenced by another's solo) drawn faint, its colour weaker
+    // under its level.
+    auto& graph = editor.getBandsGraph();
+    const auto strengthUnder = [&] (double frequency)
+    {
+        editor.refresh();
+        auto image = window.paintEverything();
+        const auto at =
+            window.getLocalPoint (&graph, juce::Point<float> (editor.getBandsX (frequency), editor.getBandsY (0.0f) + 6.0f)).roundToInt();
+        return image.getPixelAt (at.x, at.y).getSaturation();
+    };
+    const auto lowSounding = strengthUnder (60.0), midSounding = strengthUnder (1000.0), highSounding = strengthUnder (10000.0);
+
+    // A click mutes, again plays.
+    lowMouse.click (middle);
+    CHECK (song.valueOf ("lowMute") == doctest::Approx (1.0f));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Low Mute"));
+    CHECK (strengthUnder (60.0) < lowSounding);
+    CHECK (strengthUnder (1000.0) == doctest::Approx (midSounding));
+    lowMouse.click (middle);
+    CHECK (song.valueOf ("lowMute") == doctest::Approx (0.0f));
+    CHECK (strengthUnder (60.0) == doctest::Approx (lowSounding));
+
+    // A right-click solos alone; Ctrl+right-click adds; a right-click on the one soloed alone ends the solos.
+    highMouse.click (middle, right);
+    CHECK (song.valueOf ("highSolo") == doctest::Approx (1.0f));
+    CHECK (strengthUnder (60.0) < lowSounding);
+    CHECK (strengthUnder (1000.0) < midSounding);
+    CHECK (strengthUnder (10000.0) == doctest::Approx (highSounding));
+    lowMouse.click (middle, right.withFlags (juce::ModifierKeys::commandModifier));
+    CHECK (song.valueOf ("lowSolo") == doctest::Approx (1.0f));
+    CHECK (song.valueOf ("highSolo") == doctest::Approx (1.0f));
+    CHECK (song.valueOf ("midSolo") == doctest::Approx (0.0f));
+    tick();
+    CHECK (editor.getBandKey (Multiband::mid).getTooltip().isNotEmpty());
+    lowMouse.click (middle, right);
+    CHECK (song.valueOf ("lowSolo") == doctest::Approx (1.0f));
+    CHECK (song.valueOf ("highSolo") == doctest::Approx (0.0f));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Low Solo"));
+    lowMouse.click (middle, right);
+    CHECK (song.valueOf ("lowSolo") == doctest::Approx (0.0f));
+
+    // Each was one step: the Undos walk back to the low band soloed with the high one.
+    phazite::undo (*song.song);
+    phazite::undo (*song.song);
+    CHECK (song.valueOf ("lowSolo") == doctest::Approx (1.0f));
+    CHECK (song.valueOf ("highSolo") == doctest::Approx (1.0f));
+}
+
+// The submenus of a menu, each by its name and its first item's text (a parameter's menu's header, its name).
+std::vector<std::pair<juce::String, juce::String>> getSubmenus (const juce::PopupMenu& menu)
+{
+    std::vector<std::pair<juce::String, juce::String>> found;
+
+    for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
+        if (const auto* submenu = item.getItem().subMenu.get(); submenu != nullptr)
+        {
+            juce::PopupMenu::MenuItemIterator first (*submenu);
+            found.emplace_back (item.getItem().text, first.next() ? first.getItem().text : juce::String());
+        }
+
+    return found;
+}
+
+TEST_CASE ("A right-click on a multiband band's name, in its head and in its tab at a third of the dock, shows its key's Mute "
+           "and Solo menus; the master's has none")
+{
+    Song song;
+    MultibandEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    using Submenus = std::vector<std::pair<juce::String, juce::String>>;
+    const auto lowMenus = Submenus { { "Mute", "Low Mute" }, { "Solo", "Low Solo" } };
+    CHECK (getSubmenus (phazite::ui::ParameterMenuClicks::getMenuOf (editor.getBandRowButton (Multiband::low))) == lowMenus);
+    CHECK (getSubmenus (phazite::ui::ParameterMenuClicks::getMenuOf (editor.getBandRowButton (Multiband::master))).empty());
+
+    // Each submenu is the parameter's own menu: Automate among its items.
+    const auto menu = phazite::ui::ParameterMenuClicks::getMenuOf (editor.getBandRowButton (Multiband::high));
+    auto automates = 0;
+
+    for (juce::PopupMenu::MenuItemIterator item (menu, true); item.next();)
+        automates += item.getItem().text == "Automate" ? 1 : 0;
+
+    CHECK (automates == 2);
+
+    // A right-click on the name shows the menu and leaves More as it was.
+    const auto before = editor.getSelectedBand();
+    auto& other = editor.getBandRowButton (before == Multiband::mid ? Multiband::high : Multiband::mid);
+    phazite::test::Mouse (other).click (other.getLocalBounds().getCentre(), juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier));
+    CHECK (editor.getSelectedBand() == before);
+    juce::PopupMenu::dismissAllActiveMenus();
+
+    editor.setSize (dockWidth / 3, thirdHeight);
+    REQUIRE (editor.getTableTab (Multiband::mid).isShowing());
+    CHECK (getSubmenus (phazite::ui::ParameterMenuClicks::getMenuOf (editor.getTableTab (Multiband::mid)))
+           == Submenus { { "Mute", "Mid Mute" }, { "Solo", "Mid Solo" } });
+}
+
+TEST_CASE ("A multiband band's key counts solos as they are heard: the mid band on Bypass soloed silences the others; a low band "
+           "on Bypass, which the mid band plays, has its key faint and still and its solo silencing none")
+{
+    Song song;
+    MultibandEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    auto device = song.getDevice();
+    const auto tick = [] { juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); };
+    const auto silenced = [&] (int band)
+    { return editor.getBandKey (band).getTooltip().startsWith ("Silent while other bands are soloed"); };
+    auto& graph = editor.getBandsGraph();
+    const auto strengthUnder = [&] (double frequency)
+    {
+        editor.refresh();
+        auto image = window.paintEverything();
+        const auto at =
+            window.getLocalPoint (&graph, juce::Point<float> (editor.getBandsX (frequency), editor.getBandsY (0.0f) + 6.0f)).roundToInt();
+        return image.getPixelAt (at.x, at.y).getSaturation();
+    };
+    const auto lowSounding = strengthUnder (60.0), highSounding = strengthUnder (10000.0);
+
+    // The mid band on Bypass, soloed: the low and high bands' keys show them silent by its solo, and the picture draws them
+    // faint.
+    device.getParameter ("midMode").setValue ((float) Multiband::Mode::off);
+    device.getParameter ("midSolo").setValue (1.0f);
+    tick();
+    CHECK (silenced (Multiband::low));
+    CHECK (silenced (Multiband::high));
+    CHECK (editor.getBandKey (Multiband::mid).getAlpha() == doctest::Approx (1.0f));
+    CHECK (strengthUnder (60.0) < lowSounding);
+    CHECK (strengthUnder (10000.0) < highSounding);
+
+    // The low band on Bypass: its key faint and still, saying why; a click and a right-click on it change nothing.
+    device.getParameter ("midSolo").setValue (0.0f);
+    device.getParameter ("midMode").setValue ((float) Multiband::Mode::on);
+    device.getParameter ("lowMode").setValue ((float) Multiband::Mode::off);
+    tick();
+    auto& low = editor.getBandKey (Multiband::low);
+    CHECK (low.getAlpha() < 1.0f);
+    CHECK (! low.getWantsKeyboardFocus());
+    CHECK (low.getTooltip().contains ("mid band"));
+    const auto undoBefore = song.describeUndo();
+    phazite::test::Mouse lowMouse (low);
+    const auto middle = low.getLocalBounds().getCentre();
+    lowMouse.click (middle);
+    lowMouse.click (middle, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier));
+    CHECK (song.valueOf ("lowMute") == doctest::Approx (0.0f));
+    CHECK (song.valueOf ("lowSolo") == doctest::Approx (0.0f));
+    CHECK (song.describeUndo() == undoBefore);
+
+    // Its solo, kept from before or automated, silences no band, in the keys and the picture.
+    device.getParameter ("lowSolo").setValue (1.0f);
+    tick();
+    CHECK (! silenced (Multiband::mid));
+    CHECK (! silenced (Multiband::high));
+    CHECK (strengthUnder (10000.0) == doctest::Approx (highSounding));
+
+    // Its Mode back On: its key plays again, and its solo, kept, silences the others.
+    device.getParameter ("lowMode").setValue ((float) Multiband::Mode::on);
+    tick();
+    CHECK (low.getAlpha() == doctest::Approx (1.0f));
+    CHECK (low.getWantsKeyboardFocus());
+    CHECK (silenced (Multiband::mid));
+    CHECK (silenced (Multiband::high));
 }

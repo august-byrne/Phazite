@@ -7,8 +7,10 @@
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/delay/Delay.h"
+#include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/motion/Motion.h"
+#include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Utf8.h"
 #include "model/commands/internal/Undo.h"
@@ -43,8 +45,10 @@
 namespace
 {
 using phazite::devices::Delay;
+using phazite::devices::DrumSampler;
 using phazite::devices::Equalizer;
 using phazite::devices::Motion;
+using phazite::devices::Synth;
 using phazite::ui::ChoiceButtons;
 using phazite::ui::DeviceEditorBase;
 using phazite::ui::DeviceLayout;
@@ -756,8 +760,8 @@ TEST_CASE ("Where an editor's views' tabs don't fit its header, they show as one
     CHECK (listed.contains ("FM"));
 }
 
-TEST_CASE ("A choice shows by its count: a few short options as buttons, many numbers as a stepped knob, else a list; a switch a "
-           "button with its name")
+TEST_CASE ("A choice shows by what it is: a scale as buttons for two or three steps and a stepped knob for more, other words as "
+           "buttons where they fit, else a list; a switch a button with its name")
 {
     phazite::ui::LookAndFeel lookAndFeel;
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
@@ -782,19 +786,29 @@ TEST_CASE ("A choice shows by its count: a few short options as buttons, many nu
     // Six shapes: too long to fit as buttons in three cells, a list as wide as its longest.
     CHECK (dynamic_cast<juce::ComboBox*> (grid.findControl (band (Equalizer::type))) != nullptr);
 
-    // Four slopes, each a number of the same unit: four buttons, the unit left off, which their titles keep.
-    auto* slope = dynamic_cast<ChoiceButtons*> (grid.findControl (band (Equalizer::slope)));
+    // Four slopes, a scale of four steps (its description says so): a knob that steps through them, a step an arrow key and
+    // a notch of the wheel, each one undo step, and its help under the pointer.
+    CHECK (Equalizer::info.parameters[(size_t) band (Equalizer::slope)].choicesAreAScale);
+    auto* slope = dynamic_cast<Knob*> (grid.findControl (band (Equalizer::slope)));
     REQUIRE (slope != nullptr);
-    REQUIRE (slope->getNumButtons() == 4);
-    CHECK (slope->getButton (0).getButtonText() == juce::String ("12"));
-    CHECK (slope->getButton (3).getButtonText() == juce::String ("48"));
-    CHECK (slope->getButton (3).getTitle() == juce::String ("Band 1 Slope: 48 dB/oct"));
-    CHECK (slope->getHeight() == phazite::ui::controlHeight);
+    CHECK (slope->getInterval() == doctest::Approx (1.0));
+    CHECK (slope->getMaximum() == doctest::Approx (3.0));
+    CHECK (slope->getTitle() == juce::String ("Band 1 Slope"));
+    CHECK (slope->getTooltip().isNotEmpty());
+    const auto slopeBefore = eq.valueOf ("band1Slope");
+    slope->keyPressed (juce::KeyPress (slopeBefore < 3.0f ? juce::KeyPress::upKey : juce::KeyPress::downKey));
+    const auto slopeStepped = eq.valueOf ("band1Slope");
+    CHECK (std::abs (slopeStepped - slopeBefore) == doctest::Approx (1.0f));
+    phazite::test::Mouse wheel (*slope);
+    wheel.wheel (slope->getLocalBounds().getCentre(), slopeStepped < 3.0f ? 0.25f : -0.25f);
+    const auto slopeWheeled = eq.valueOf ("band1Slope");
+    CHECK (std::abs (slopeWheeled - slopeStepped) == doctest::Approx (1.0f));
+    CHECK (slopeWheeled == std::round (slopeWheeled));
 
     // Five placements, words that don't fit three cells side by side: a list.
     CHECK (dynamic_cast<juce::ComboBox*> (grid.findControl (band (Equalizer::placement))) != nullptr);
 
-    // The names drawn: the knob's and the lists' and the slope's under them, none for the switch; a value for the knob alone.
+    // The names drawn: the knobs' and the lists' under them, none for the switch; a value for each knob.
     juce::StringArray texts;
 
     for (auto* label : phazite::test::findAll<juce::Label> (grid))
@@ -805,23 +819,33 @@ TEST_CASE ("A choice shows by its count: a few short options as buttons, many nu
     CHECK (texts.contains ("Band 1 Type"));
     CHECK (texts.contains ("Band 1 Frequency"));
     CHECK_FALSE (texts.contains ("Band 1 On"));
-    CHECK (texts.size() == 5); // four names and the frequency's value
+    CHECK (texts.size() == 6); // four names and the slope's and the frequency's values
     CHECK (findSqueezed (grid).isEmpty());
 
-    // An entry may ask for another way: the slopes as a list, the shapes as a knob that steps through them, the placements
-    // as buttons.
+    // An entry may ask for another way: the slopes as a list, the placements as buttons.
     ParameterControls asked (eq.getDevice(),
                              { ParameterEntry (band (Equalizer::slope)).showAs (ParameterEntry::Shown::list),
-                               ParameterEntry (band (Equalizer::type)).showAs (ParameterEntry::Shown::steppedKnob),
                                ParameterEntry (band (Equalizer::placement)).showAs (ParameterEntry::Shown::buttons) },
                              3);
     CHECK (dynamic_cast<juce::ComboBox*> (asked.findControl (band (Equalizer::slope))) != nullptr);
-    auto* typeKnob = dynamic_cast<Knob*> (asked.findControl (band (Equalizer::type)));
-    REQUIRE (typeKnob != nullptr);
-    CHECK (typeKnob->getInterval() == doctest::Approx (1.0));
     CHECK (dynamic_cast<ChoiceButtons*> (asked.findControl (band (Equalizer::placement))) != nullptr);
 
-    // Eight numbers (Motion's voices): a knob that steps through them; three modes too long for three cells: a list.
+    // A scale of two steps (the Synth's filter slopes): two buttons; two words that fit (the Drum Sampler's Trigger and
+    // Gate): two buttons; Motion's eight voices, a scale: a knob that steps through them; three modes too long for three
+    // cells: a list.
+    SongWithDevice synth (Synth::typeID);
+    ParameterControls slopes (synth.getDevice(), { ParameterEntry (Synth::filterSlope) }, 3);
+    auto* slopeButtons = dynamic_cast<ChoiceButtons*> (slopes.findControl (Synth::filterSlope));
+    REQUIRE (slopeButtons != nullptr);
+    CHECK (slopeButtons->getNumButtons() == 2);
+    SongWithDevice drums (DrumSampler::typeID);
+    const auto padMode = DrumSampler::getParameterIndex (36, DrumSampler::mode);
+    ParameterControls modes (drums.getDevice(), { ParameterEntry (padMode) }, 3);
+    auto* modeButtons = dynamic_cast<ChoiceButtons*> (modes.findControl (padMode));
+    REQUIRE (modeButtons != nullptr);
+    CHECK (modeButtons->getButton (0).getButtonText() == juce::String ("Trigger"));
+    CHECK (modeButtons->getButton (1).getButtonText() == juce::String ("Gate"));
+
     SongWithDevice motion (Motion::typeID);
     ParameterControls voices (motion.getDevice(), { ParameterEntry (Motion::voices), ParameterEntry (Motion::mode) }, 2);
     auto* voicesKnob = dynamic_cast<Knob*> (voices.findControl (Motion::voices));
@@ -830,7 +854,8 @@ TEST_CASE ("A choice shows by its count: a few short options as buttons, many nu
     CHECK (dynamic_cast<juce::ComboBox*> (voices.findControl (Motion::mode)) != nullptr);
 
     // A grid of no knobs is in short rows: a control and its name's line.
-    ParameterControls noKnobs (eq.getDevice(), { ParameterEntry (band (Equalizer::slope)), ParameterEntry (band (Equalizer::type)) }, 2);
+    ParameterControls noKnobs (eq.getDevice(), { ParameterEntry (band (Equalizer::placement)), ParameterEntry (band (Equalizer::type)) },
+                               2);
     CHECK (noKnobs.getPreferredHeight() == ParameterControls::getShortRowHeight());
     CHECK (grid.getPreferredHeight() == ParameterControls::getCellHeight (ParameterControls::Size::compact));
 }

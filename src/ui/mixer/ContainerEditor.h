@@ -16,6 +16,7 @@
 
 #include "model/mixer/ContainerModel.h"
 #include "ui/components/Controls.h"
+#include "ui/components/TrackSwitch.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/theme/Icons.h"
 
@@ -35,24 +36,20 @@ class CommandBridge;
 
 // A container's chain's one switch for mute and solo, as a track's (TrackSwitch.h): a click mutes it, a right-click solos
 // it alone (and again unsolos it), Ctrl+right-click solos it along with the others soloed. Neither is an undo step.
-class ChainSwitch : public juce::Button
+class ChainSwitch : public MuteSoloSwitch
 {
 public:
     explicit ChainSwitch (ProjectContext&);
 
     void setChain (DeviceID);
-    void update(); // shows the chain's mute and solo as they are now
-
-    void clicked (const juce::ModifierKeys&) override;
-    void paintButton (juce::Graphics&, bool isHighlighted, bool isDown) override;
+    void update() override; // shows the chain's mute and solo as they are now
 
 private:
     ProjectContext& context;
     DeviceID chain;
-    std::optional<MuteSolo> shown;
-    TintedIcon symbol { Icon::power };
 
-    using juce::Button::clicked;
+    void toggleMute() override;
+    void toggleSolo (bool alone) override;
 };
 
 // A chain's menu, as its card shows it: Rename (rename(), which edits its name where it shows), Duplicate, Move Left and

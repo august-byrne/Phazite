@@ -9,6 +9,9 @@
     "lmhDelay": "Look-Ahead",
     "lmhMix": "Band Mix",
     "midDrivesMaster": "Master Hears Mid",
+    "lowMute": "Low Mute",
+    "midMute": "Mid Mute",
+    "highMute": "High Mute",
     "lowSolo": "Low Solo",
     "midSolo": "Mid Solo",
     "highSolo": "High Solo",
@@ -27,7 +30,6 @@
   "modes": {
     "on": "On",
     "noCompression": "No Compression",
-    "mute": "Mute",
     "bypass": "Bypass"
   },
   "detections": {

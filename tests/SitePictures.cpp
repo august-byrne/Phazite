@@ -428,8 +428,8 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
 // its modes, its Main and More, pages and tabs, and in the states its own choices and groups show (the sampler's modes, the
 // FM synth's views and another operator selected, the multiband's bands), as an example song plays through it, in the
 // Devices view with the window at three sizes and at a third of the default dock's width, and in a window of its own; and
-// each kind of modulator's editor, as its chip pops it out. In the dark theme alone. Run them from a build in the repository
-// with
+// each kind of modulator's editor, as its chip pops it out. In the dark theme, or the light where PHAZITE_DEVICE_PICTURES_MODE
+// says light, in the look PHAZITE_SITE_PICTURES_LOOK names. Run them from a build in the repository with
 //   phazite_tests.exe --test-suite=device-pictures --no-skip
 // with PHAZITE_DEVICE_PICTURES naming the folder for them (a folder for each device, its pictures numbered, and views.txt
 // saying what each shows), and PHAZITE_DEVICE_PICTURES_ONLY, where set, the devices to paint by name, separated by commas
@@ -731,7 +731,7 @@ TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through
            * doctest::skip())
 {
     Look look;
-    look.show (themes[0]);
+    look.show (themes[juce::SystemStats::getEnvironmentVariable ("PHAZITE_DEVICE_PICTURES_MODE", {}) == "light" ? 1 : 0]);
     juce::StringArray painted;
 
     // Each as the first example song that has it sets it, playing where its track plays.

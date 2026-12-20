@@ -590,7 +590,6 @@ DelayEditor::DelayEditor (const DeviceHandle& handle)
     : DeviceEditorBase (handle)
 {
     using Size = ParameterControls::Size;
-    using Shown = ParameterEntry::Shown;
     const auto synced = [] (const std::vector<float>& values) { return devices::isOn (values[(size_t) Delay::sync]); };
     const auto unlinked = [] (const std::vector<float>& values) { return ! devices::isOn (values[(size_t) Delay::link]); };
 
@@ -611,21 +610,17 @@ DelayEditor::DelayEditor (const DeviceHandle& handle)
     // and the modulation and the Duck, untitled, as they need no name over them. Where each shows alone (a third of the
     // dock), the Repeats and the Options name them, under tabs on a page the Controls names.
     const auto times =
-        makeControlsPart (
-            {},
-            { ParameterEntry (Delay::time).swapsWith (ParameterEntry (Delay::note).showAs (Shown::steppedKnob), synced), Delay::feedback },
-            2, Size::large)
+        makeControlsPart ({}, { ParameterEntry (Delay::time).swapsWith (ParameterEntry (Delay::note), synced), Delay::feedback }, 2,
+                          Size::large)
             .withName (words::delayEditor::parts::repeats);
-    const auto rest =
-        makeControlsPart (
-            {},
-            { Delay::sync, Delay::link,
-              ParameterEntry (Delay::timeRight)
-                  .doingSomethingWhile (unlinked)
-                  .swapsWith (ParameterEntry (Delay::noteRight).showAs (Shown::steppedKnob).doingSomethingWhile (unlinked), synced),
-              Delay::modRate, Delay::modDepth, Delay::duck },
-            3)
-            .withName (words::delayEditor::parts::options);
+    const auto rest = makeControlsPart ({},
+                                        { Delay::sync, Delay::link,
+                                          ParameterEntry (Delay::timeRight)
+                                              .doingSomethingWhile (unlinked)
+                                              .swapsWith (ParameterEntry (Delay::noteRight).doingSomethingWhile (unlinked), synced),
+                                          Delay::modRate, Delay::modDepth, Delay::duck },
+                                        3)
+                          .withName (words::delayEditor::parts::options);
 
     // The echoes as tall as the controls beside them (a part's gap between those), untitled, as their readout names them.
     const DeviceLayout::Part echoesPart { .title = {},

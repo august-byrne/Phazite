@@ -6,11 +6,7 @@
   "chokeGroups": {
     "off": "Off"
   },
-  "modes": {
-    "gate": "Gate"
-  },
   "filterTypes": {
-    "off": "Off",
     "lowPass": "Low Pass",
     "highPass": "High Pass",
     "bandPass": "Band Pass"
@@ -36,6 +32,7 @@
     "mode": "Mode",
     "sweep": "Sweep",
     "sweepTime": "Sweep Time",
+    "filterOn": "Filter On",
     "filter": "Filter",
     "cutoff": "Cutoff",
     "resonance": "Resonance",

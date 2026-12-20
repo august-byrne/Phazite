@@ -969,15 +969,14 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
 
     // The unison: how many copies, a stepped knob, how far apart in pitch and across the stereo field; then where they stack,
     // how far each wanders, and how far apart in the table.
-    const auto unison = makeControlsPart (
-        words::synthEditor::texts::unison,
-        { ParameterEntry (Synth::unisonVoices, words::synthEditor::texts::voices).showAs (ParameterEntry::Shown::steppedKnob),
-          { Synth::unisonDetune, words::synthEditor::texts::detune },
-          { Synth::unisonSpread, words::synthEditor::texts::spread },
-          { Synth::unisonStack, words::synthEditor::texts::stack },
-          { Synth::unisonDrift, words::synthEditor::texts::drift },
-          { Synth::unisonPosition, words::synthEditor::texts::position } },
-        3);
+    const auto unison = makeControlsPart (words::synthEditor::texts::unison,
+                                          { ParameterEntry (Synth::unisonVoices, words::synthEditor::texts::voices),
+                                            { Synth::unisonDetune, words::synthEditor::texts::detune },
+                                            { Synth::unisonSpread, words::synthEditor::texts::spread },
+                                            { Synth::unisonStack, words::synthEditor::texts::stack },
+                                            { Synth::unisonDrift, words::synthEditor::texts::drift },
+                                            { Synth::unisonPosition, words::synthEditor::texts::position } },
+                                          3);
 
     // The filter: its response, then its controls, the drive and the character after them, which drives the types a slope
     // shapes and leaves the others clean.

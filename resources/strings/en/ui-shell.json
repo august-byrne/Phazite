@@ -436,7 +436,6 @@
       "stemsAFileFor": "Stems: a file for each channel",
       "wav": "WAV",
       "flacLosslessSmaller": "FLAC (lossless, smaller)",
-      "offAsItPlays": "Off: as it plays",
       "normalize": "Normalize"
     },
     "tooltips": {

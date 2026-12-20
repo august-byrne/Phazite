@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "EqEditor.h"
+#include "DeviceLayout.h"
 #include "DeviceTint.h"
 #include "ParameterControls.h"
 #include "devices/core/Values.h"
@@ -8,6 +9,7 @@
 #include "model/base/Utf8.h"
 #include "text/Text.h"
 #include "ui/theme/ButtonRole.h"
+#include "ui/theme/KeptText.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
@@ -868,6 +870,11 @@ private:
     int shownType = (int) Eq::BandType::bell;
 };
 
+juce::Button& EqEditor::getBandSwitch() const
+{
+    return *bandSwitch;
+}
+
 juce::Button& EqEditor::getBandTab (int band) const
 {
     return *bandTabs[band];
@@ -994,6 +1001,59 @@ private:
 };
 
 //==============================================================================
+// The selected band's title, at the head of its row: its key, which switches the band in or out of the sound as a part's
+// switch does its part (DeviceEditorBase::makePartSwitch(): the row's controls faint while it is off), Space::xs clear of the
+// band's name, drawn as a part's title is (DeviceLayout::getTitleFont()), faint while the band is off.
+class EqEditor::BandTitle : public juce::Component
+{
+public:
+    explicit BandTitle (juce::Button& bandKey)
+        : key (bandKey)
+    {
+        addAndMakeVisible (key);
+    }
+
+    void setBand (int band)
+    {
+        name.setText (juce::String (words::eqEditor::bands::name (band + 1)));
+        repaint();
+    }
+
+    // As wide as its key and the widest band's name.
+    static int getPreferredWidth()
+    {
+        auto widest = 0.0f;
+
+        for (int band = 0; band < Eq::numBands; ++band)
+            widest = std::max (widest, juce::GlyphArrangement::getStringWidth (DeviceLayout::getTitleFont(),
+                                                                               juce::String (words::eqEditor::bands::name (band + 1))));
+
+        return keyWidth + Space::xs + (int) std::ceil (widest);
+    }
+
+    static int getKeyWidth() noexcept { return keyWidth; } // its key alone, where the row has no room for its name
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto nameArea = getLocalBounds().withTrimmedLeft (keyWidth + Space::xs);
+
+        if (nameArea.isEmpty())
+            return;
+
+        g.setColour (getPalette (*this).text.withMultipliedAlpha (key.getToggleState() ? 1.0f : SwitchTint::partOff));
+        name.draw (g, nameArea, juce::Justification::centredLeft, true);
+    }
+
+    void resized() override { key.setBounds (getLocalBounds().removeFromLeft (keyWidth)); }
+
+    juce::Button& key;
+
+private:
+    static constexpr int keyWidth = SwitchTint::trackHitSize;
+    KeptText name { juce::Font (DeviceLayout::getTitleFont()), {} };
+};
+
+//==============================================================================
 // The EQ's one part: the band tabs along its top, the graph under them with the corner at its right, as tall as they are, a
 // line between; and under both, across the whole width, the selected band's row. Where the graph at its least and the corner
 // don't fit side by side, the graph takes the whole width and the corner is a row of its own under it, over the band's row.
@@ -1008,15 +1068,19 @@ public:
         for (auto* tab : editor.bandTabs)
             addAndMakeVisible (tab);
 
-        addAndMakeVisible (*editor.choices);
-        addAndMakeVisible (*editor.knobs);
-        addAndMakeVisible (*editor.dynamicSwitch);
-        addChildComponent (*editor.dynamics);
+        // The band's row: its controls in one component, which its key shows faint while the band is off, under its title.
+        addAndMakeVisible (*editor.bandRow);
+        editor.bandRow->setInterceptsMouseClicks (false, true);
+        editor.bandRow->addAndMakeVisible (*editor.choices);
+        editor.bandRow->addAndMakeVisible (*editor.knobs);
+        editor.bandRow->addAndMakeVisible (*editor.dynamicSwitch);
+        editor.bandRow->addChildComponent (*editor.dynamics);
+        addAndMakeVisible (*editor.bandTitle);
         addAndMakeVisible (*editor.corner);
     }
 
-    // How the band's row lies at a width: in one row, its choices beside its knobs; else its choices over its knobs, and the
-    // Dynamic's knobs, while they show, beside those or in a row of their own; and how tall it is.
+    // How the band's row lies at a width: in one row, its title and choices beside its knobs; else those over its knobs, and
+    // the Dynamic's knobs, while they show, beside those or in a row of their own; and how tall it is.
     struct Rows
     {
         bool one = false, dynamicOwnRow = false;
@@ -1028,7 +1092,7 @@ public:
         const auto knobRow = ParameterControls::getCellHeight (ParameterControls::Size::compact);
         const auto knobsWidth = editor.knobs->getPreferredWidth() + getSwitchWidth();
         const auto dynamicWidth = dynamicShown ? editor.dynamics->getPreferredWidth() : 0;
-        const auto rowWidth = editor.choices->getPreferredWidth() + Space::m + knobsWidth;
+        const auto rowWidth = getHeadWidth() + Space::m + knobsWidth;
 
         if (rowWidth + dynamicWidth <= width)
             return { true, false, knobRow };
@@ -1047,8 +1111,8 @@ public:
     // keeps its height as they come and go, the graph at least as tall as the corner beside it needs.
     int getPreferredWidth() const
     {
-        return std::max (graphWidth + getCornerWidth(), editor.choices->getPreferredWidth() + Space::m + editor.knobs->getPreferredWidth()
-                                                            + getSwitchWidth() + editor.dynamics->getPreferredWidth());
+        return std::max (graphWidth + getCornerWidth(), getHeadWidth() + Space::m + editor.knobs->getPreferredWidth() + getSwitchWidth()
+                                                            + editor.dynamics->getPreferredWidth());
     }
 
     DeviceLayout::Part::Heights getHeightsAt (int width) const
@@ -1062,6 +1126,7 @@ public:
     }
 
     int getSwitchWidth() const { return editor.dynamicSwitch->getBestWidthForHeight (controlHeight) + Space::s; }
+    int getHeadWidth() const { return BandTitle::getPreferredWidth() + Space::m + editor.choices->getPreferredWidth(); } // title, choices
     int getCornerWidth() const { return editor.corner->getPreferredWidth() + DeviceLayout::columnGap; }
     bool isCornerUnder (int width) const { return width < GraphTint::minimumWidth + getCornerWidth(); }
 
@@ -1110,33 +1175,49 @@ public:
         area.removeFromTop (Space::xs);
         editor.graph->setBounds (area);
 
+        // The row's controls in its own component, which covers the row (the title in front of it, at its head); each placed
+        // where it lies in the panel.
+        editor.bandRow->setBounds (row);
+        const auto origin = row.getPosition();
+        const auto place = [origin] (juce::Component& component, juce::Rectangle<int> where) { component.setBounds (where - origin); };
+
         const auto knobRow = ParameterControls::getCellHeight (ParameterControls::Size::compact);
         const auto controlTop = (compactKnobSize - controlHeight) / 2; // a list's and a switch's beside the knobs, as a grid's
-        const auto choicesWidth = std::min (row.getWidth(), editor.choices->getPreferredWidth());
+        auto headLine = row;
         auto knobLine = row;
 
         if (rows.one)
         {
             knobLine = row.removeFromTop (knobRow);
-            editor.choices->setBounds (
-                knobLine.removeFromLeft (choicesWidth).withTrimmedTop (controlTop).withHeight (ParameterControls::getShortRowHeight()));
+            headLine = knobLine.removeFromLeft (std::min (knobLine.getWidth(), getHeadWidth()))
+                           .withTrimmedTop (controlTop)
+                           .withHeight (ParameterControls::getShortRowHeight());
             knobLine.removeFromLeft (Space::m);
         }
         else
         {
-            editor.choices->setBounds (row.removeFromTop (ParameterControls::getShortRowHeight()).withWidth (choicesWidth));
+            headLine = row.removeFromTop (ParameterControls::getShortRowHeight());
             knobLine = row.removeFromTop (knobRow);
         }
 
-        editor.knobs->setBounds (knobLine.removeFromLeft (std::min (knobLine.getWidth(), editor.knobs->getPreferredWidth())));
-        editor.dynamicSwitch->setBounds (knobLine.removeFromLeft (std::min (knobLine.getWidth(), getSwitchWidth()))
-                                             .withTrimmedRight (Space::s)
-                                             .withTrimmedTop (controlTop)
-                                             .withHeight (controlHeight));
+        // The title on the line of the choices' boxes, their names under them; its key alone where the line has no room for
+        // the band's name too (a third of the dock), the tab over the graph saying which band it is.
+        const auto named = headLine.getWidth() >= getHeadWidth();
+        editor.bandTitle->setBounds (
+            headLine.removeFromLeft (std::min (headLine.getWidth(), named ? BandTitle::getPreferredWidth() : BandTitle::getKeyWidth()))
+                .withHeight (controlHeight));
+        headLine.removeFromLeft (named ? Space::m : Space::s);
+        place (*editor.choices, headLine.withWidth (std::min (headLine.getWidth(), editor.choices->getPreferredWidth())));
+
+        place (*editor.knobs, knobLine.removeFromLeft (std::min (knobLine.getWidth(), editor.knobs->getPreferredWidth())));
+        place (*editor.dynamicSwitch, knobLine.removeFromLeft (std::min (knobLine.getWidth(), getSwitchWidth()))
+                                          .withTrimmedRight (Space::s)
+                                          .withTrimmedTop (controlTop)
+                                          .withHeight (controlHeight));
         const auto dynamicLine = rows.dynamicOwnRow ? row : knobLine;
         editor.dynamics->setVisible (dynamicShown);
-        editor.dynamics->setBounds (
-            dynamicLine.withWidth (std::min (dynamicLine.getWidth(), editor.dynamics->getPreferredWidth())).withHeight (knobRow));
+        place (*editor.dynamics,
+               dynamicLine.withWidth (std::min (dynamicLine.getWidth(), editor.dynamics->getPreferredWidth())).withHeight (knobRow));
     }
 
 private:
@@ -1171,20 +1252,27 @@ EqEditor::EqEditor (const DeviceHandle& handle)
     using Shown = ParameterEntry::Shown;
 
     // A cut's Slope in its Gain's cell, a stepped knob; the Gain faint and still for a notch, which has none.
-    choices = &makeControls ({ ParameterEntry (indexOf (selectedBand, Eq::on), bandName),
-                               ParameterEntry (indexOf (selectedBand, Eq::type)).showAs (Shown::list),
+    choices = &makeControls ({ ParameterEntry (indexOf (selectedBand, Eq::type)).showAs (Shown::list),
                                ParameterEntry (indexOf (selectedBand, Eq::placement)).showAs (Shown::list) },
-                             3, ParameterControls::Size::compact, bandName);
+                             2, ParameterControls::Size::compact, bandName);
     knobs = &makeControls ({ ParameterEntry (indexOf (selectedBand, Eq::frequency)),
                              ParameterEntry (indexOf (selectedBand, Eq::gain))
                                  .doingSomethingWhile (selectedHasGain)
-                                 .swapsWith (ParameterEntry (indexOf (selectedBand, Eq::slope)).showAs (Shown::steppedKnob), selectedIsCut),
+                                 .swapsWith (ParameterEntry (indexOf (selectedBand, Eq::slope)), selectedIsCut),
                              ParameterEntry (indexOf (selectedBand, Eq::q)) },
                            3, ParameterControls::Size::compact, bandName);
     dynamics = &makeControls (
         { ParameterEntry (indexOf (selectedBand, Eq::dynamic), words::eqEditor::texts::amount).doingSomethingWhile (selectedHasGain),
           ParameterEntry (indexOf (selectedBand, Eq::threshold)).doingSomethingWhile (selectedHasGain) },
         2, ParameterControls::Size::compact, bandName);
+
+    // The band's key, at its title (S1 of the switch audit, the owner, 2026-12-20): a band is a thing with controls of its own,
+    // switched in or out of the sound; its tab dims with it, and its dot's menu turns it on or off too.
+    auto& row = keep (std::make_unique<juce::Component>());
+    bandRow = &row;
+    bandSwitch = dynamic_cast<juce::Button*> (&makePartSwitch (indexOf (selectedBand, Eq::on), row));
+    jassert (bandSwitch != nullptr); // a PowerSwitch
+    bandTitle = &keep (std::make_unique<BandTitle> (*bandSwitch));
 
     dynamicSwitch = std::make_unique<DynamicSwitch>();
     setButtonIntent (*dynamicSwitch, ButtonIntent::toggle);
@@ -1368,9 +1456,10 @@ void EqEditor::selectBand (int band)
     selectedBand = juce::jlimit (0, Eq::numBands - 1, band);
     bandTabs[selectedBand]->setToggleState (true, juce::dontSendNotification);
 
-    // The row's controls change the band's parameters, its switch named after it.
-    choices->showParameters (device, getBandParameters ({ Eq::on, Eq::type, Eq::placement }),
-                             { juce::String (words::eqEditor::bands::name (selectedBand + 1)) });
+    // The row's controls change the band's parameters, its key and title the band's.
+    setPartSwitchParameter (*bandSwitch, indexOf (selectedBand, Eq::on));
+    bandTitle->setBand (selectedBand);
+    choices->showParameters (device, getBandParameters ({ Eq::type, Eq::placement }));
     knobs->showParameters (device, getBandParameters ({ Eq::frequency, Eq::gain, Eq::q }), {},
                            { std::nullopt, indexOf (selectedBand, Eq::slope), std::nullopt });
     dynamics->showParameters (device, getBandParameters ({ Eq::dynamic, Eq::threshold }));
@@ -1421,6 +1510,9 @@ void EqEditor::refresh()
         const BandValues shown (values, band);
         bandTabs[band]->setShape (shown.on, shown.type, shown.gain < 0.0f);
     }
+
+    if (std::exchange (titleShowsOn, BandValues (values, selectedBand).on) != titleShowsOn)
+        bandTitle->repaint(); // its name faint while the band is off
 
     // The Dynamic switch, lit while the band's Dynamic isn't 0, faint and still for a shape without a gain; and its knobs with
     // it, as the row makes room for them or not.

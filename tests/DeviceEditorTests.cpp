@@ -12,6 +12,7 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
+#include "devices/age/Age.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/saturation/Saturator.h"
@@ -189,7 +190,7 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
     REQUIRE (base != nullptr);
 
     // A control for each parameter but the mix (its row's in the Devices view), as an editor shows it: a knob, a choice's
-    // buttons or its list, a switch for one that is on or off, titled with its name.
+    // buttons or its list (a scale's stepped knob), a switch for one that is on or off, titled with its name.
     for (const auto& parameter : Equalizer::info.parameters)
     {
         CAPTURE (std::string (parameter.id));
@@ -205,18 +206,19 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
         CHECK (control->getTitle() == phazite::toString (parameter.name));
 
         if (parameter.unit == phazite::devices::Unit::choice)
-            CHECK ((dynamic_cast<juce::ComboBox*> (control) != nullptr || dynamic_cast<phazite::ui::ChoiceButtons*> (control) != nullptr));
+            CHECK ((dynamic_cast<juce::ComboBox*> (control) != nullptr || dynamic_cast<phazite::ui::ChoiceButtons*> (control) != nullptr
+                    || (parameter.choicesAreAScale && dynamic_cast<phazite::ui::Knob*> (control) != nullptr)));
         else if (parameter.unit == phazite::devices::Unit::toggle)
             CHECK (dynamic_cast<phazite::ui::ParameterSwitch*> (control) != nullptr);
         else
             CHECK (dynamic_cast<phazite::ui::Knob*> (control) != nullptr);
     }
 
-    // A choice of a few short options is its buttons, the slopes' numbers without their unit; of more, or longer, its list.
-    auto* slope = dynamic_cast<phazite::ui::ChoiceButtons*> (base->findControlForTests ("band1Slope"));
+    // A scale of four steps (the slopes) is a knob that steps through them; a choice of words too many or too long for
+    // buttons, its list.
+    auto* slope = dynamic_cast<phazite::ui::Knob*> (base->findControlForTests ("band1Slope"));
     REQUIRE (slope != nullptr);
-    CHECK (slope->getNumButtons() == 4);
-    CHECK (slope->getButton (1).getButtonText() == "24");
+    CHECK (slope->getInterval() == doctest::Approx (1.0));
     CHECK (dynamic_cast<juce::ComboBox*> (base->findControlForTests ("band1Type")) != nullptr);
     CHECK (dynamic_cast<juce::ComboBox*> (base->findControlForTests ("band1Placement")) != nullptr);
 
@@ -1002,32 +1004,54 @@ TEST_CASE ("A part's switch shows at the end of its tabs' row where its column s
            "and switches it there, one undo step")
 {
     // It once stood inside its tab, where a click beside it showed the part and one on it switched it: two actions in a tab.
-    using phazite::devices::Saturator;
+    using phazite::devices::Age;
     phazite::test::TestSong song;
     auto& s = *phazite::findSong (song.context);
-    const auto saturator = song.addEffect (song.firstTrack, Saturator::typeID);
-    auto editor = phazite::ui::createDeviceEditor (phazite::getDeviceHandle (song.context, saturator));
+    const auto age = song.addEffect (song.firstTrack, Age::typeID);
+    auto editor = phazite::ui::createDeviceEditor (phazite::getDeviceHandle (song.context, age));
     auto* base = dynamic_cast<phazite::ui::DeviceEditorBase*> (editor.get());
     REQUIRE (base != nullptr);
 
-    // As short as it goes: its Band and Quality under tabs.
+    // As short as it goes: a column's parts under tabs, the first with a switch at its title and another beside it.
     phazite::test::TestWindow window (*editor, base->getWidthForHeight (0), base->getMinimumHeight());
     auto& layout = base->getLayout();
-    constexpr int column = 2, band = 0, quality = 1;
-    REQUIRE (layout.getTitle (column, band) == "Band");
-    REQUIRE (layout.usesTabs (column));
+    auto column = -1, band = -1, quality = -1;
+
+    for (int c = 0; c < layout.getNumColumns() && column < 0; ++c)
+        if (layout.usesTabs (c) && layout.getNumParts (c) > 1)
+            for (int p = 0; p < layout.getNumParts (c) && column < 0; ++p)
+                if (layout.getTitleSwitch (c, p) != nullptr)
+                {
+                    column = c;
+                    band = p;
+                    quality = p == 0 ? 1 : 0;
+                }
+
+    REQUIRE (column >= 0);
     phazite::test::checkChildrenApart (*editor);
 
     auto* tab = layout.getPartTab (column, band);
     auto* otherTab = layout.getPartTab (column, quality);
-    auto* partSwitch = base->findControlForTests ("band");
+    auto* partSwitch = layout.getTitleSwitch (column, band);
     REQUIRE (tab != nullptr);
     REQUIRE (otherTab != nullptr);
-    REQUIRE (partSwitch != nullptr);
+
+    // The parameter it switches, by the control the editor finds for it.
+    std::string_view switchedID;
+    juce::String switchedName;
+
+    for (const auto& parameter : Age::info.parameters)
+        if (base->findControlForTests (parameter.id) == partSwitch)
+        {
+            switchedID = parameter.id;
+            switchedName = phazite::toString (parameter.name);
+        }
+
+    REQUIRE (! switchedID.empty());
     layout.showPart (column, band);
     CHECK (partSwitch->getParentComponent() == editor.get());
     CHECK (partSwitch->isShowing());
-    CHECK (partSwitch->getTitle() == "Band");
+    CHECK (partSwitch->getTitle() == switchedName);
     CHECK (phazite::ui::ParameterMenuClicks::getMenuOf (*partSwitch).getNumItems() > 0); // a right-click's menu: Automate, Modulate
 
     // At the row's right end, in no tab; the tabs before it.
@@ -1037,16 +1061,16 @@ TEST_CASE ("A part's switch shows at the end of its tabs' row where its column s
     CHECK (switchBounds.getCentreY() == tab->getBounds().getCentreY());
     CHECK (std::max (tab->getRight(), otherTab->getRight()) <= switchBounds.getX());
 
-    // A click on the switch switches the Band, one undo step, and leaves the part shown as it was.
-    const phazite::ParameterRef parameter { saturator, "band" };
+    // A click on the switch switches its part, one undo step, and leaves the part shown as it was.
+    const phazite::ParameterRef parameter { age, phazite::toString (switchedID) };
     const auto before = phazite::getValueSetByHand (s, parameter);
     s.getHistory().clear();
     phazite::test::Mouse (*partSwitch).click (partSwitch->getLocalBounds().getCentre());
     CHECK (phazite::getValueSetByHand (s, parameter) != doctest::Approx (before));
-    CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Band"));
+    CHECK (phazite::describeUndo (&s) == "Undo Change " + switchedName);
     CHECK (layout.getShownPart (column) == band);
 
-    // Off, its tab's name is faint, as its title would be, while another part shows, whose own switch (none) shows instead.
+    // Off, its tab's name is faint, as its title would be, while another part shows, whose own switch shows instead.
     if (phazite::getValueSetByHand (s, parameter) > 0.5f)
         phazite::test::Mouse (*partSwitch).click (partSwitch->getLocalBounds().getCentre());
 

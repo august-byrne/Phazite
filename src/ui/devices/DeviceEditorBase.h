@@ -148,13 +148,20 @@ protected:
     DeviceLayout::Part makeControlsPart (const juce::String& title, const std::vector<ParameterEntry>& parameters, int columns,
                                          ParameterControls::Size = ParameterControls::Size::compact);
 
-    // A control the editor places itself (a knob in a graph), so that findControl() finds it too.
+    // A control the editor places itself (a knob in a graph), so that findControl() finds it too; and one moved to other
+    // parameters, which findControl() then finds it by in place of those it was found by (a drum pad's key, as the
+    // selected pad changes).
     void addControl (devices::DeviceParameter, juce::Component&);
+    void setControlParameters (juce::Component&, const std::vector<devices::DeviceParameter>&);
 
     // A part's on/off switch, for its title's row (DeviceLayout::Part::titleSwitch): a PowerSwitch attached to the parameter
     // that switches the part, which shows the part's content faint while it is off, as Serum greys a section that is off.
     // findControl() finds it by the parameter.
     juce::Component& makePartSwitch (devices::DeviceParameter, juce::Component& partContent);
+
+    // Moves a part's switch that makePartSwitch() made to another parameter, which it then switches and findControl() finds
+    // it by: the selected drum pad's, as the pad changes.
+    void setPartSwitchParameter (juce::Component& partSwitch, devices::DeviceParameter);
 
     // A part showing a picture over its controls: the picture as tall as given (shrinking to its least, growing with what the
     // column has to spare), the controls under it at their own size; it takes what width its view has to spare.

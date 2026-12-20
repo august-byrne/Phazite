@@ -956,9 +956,15 @@ TEST_CASE ("The export window exports with the choices it shows, and keeps them"
     CHECK (w.panel.getFile() == w.file);
     CHECK_FALSE (w.panel.getShowButton().isVisible());
 
-    // As it plays, until loudness is normalized.
+    // As it plays, until its Normalize box is ticked.
+    auto& normalize = w.panel.getNormalizeBox();
+    CHECK (dynamic_cast<juce::ToggleButton*> (&normalize) != nullptr);
+    CHECK (normalize.getButtonText() == juce::String ("Normalize"));
+    CHECK_FALSE (normalize.getToggleState());
     CHECK_FALSE (w.panel.getTargetField().isEnabled());
-    w.panel.getLoudnessBox().setSelectedId (2, juce::sendNotificationSync);
+    w.click (normalize);
+    CHECK (normalize.getToggleState());
+    CHECK (w.panel.getSettings().loudnessTarget.has_value());
     CHECK (w.panel.getTargetField().isEnabled());
     CHECK (w.panel.getCeilingField().isEnabled());
     CHECK (w.panel.getTargetField().getTextFromValue (w.panel.getTargetField().getValue()) == "-14.0 LUFS");
@@ -1025,10 +1031,10 @@ TEST_CASE ("The export window asks before it replaces a file it didn't export")
 TEST_CASE ("The export window exports stems into a folder next to the song's file, never normalized")
 {
     ExportWindow w;
-    w.panel.getLoudnessBox().setSelectedId (2, juce::sendNotificationSync); // normalizing, for the song
+    w.click (w.panel.getNormalizeBox()); // normalizing, for the song
     w.panel.getWhatBox().setSelectedId (2, juce::sendNotificationSync);
     CHECK (w.panel.isExportingStems());
-    CHECK_FALSE (w.panel.getLoudnessBox().isEnabled());
+    CHECK_FALSE (w.panel.getNormalizeBox().isEnabled());
     CHECK_FALSE (w.panel.getTargetField().isEnabled());
     CHECK_FALSE (w.panel.getSettings().loudnessTarget.has_value());
     CHECK (w.panel.getAbout().contains (phazite::getTrackName (*w.sine.song, phazite::getTrackIDs (*w.sine.song)[0])));
@@ -1054,7 +1060,7 @@ TEST_CASE ("The export window exports stems into a folder next to the song's fil
     CHECK (w.settings.get (phazite::Settings::exportStems));
     CHECK (w.settings.get (phazite::Settings::exportNormalize));
     w.panel.getWhatBox().setSelectedId (1, juce::sendNotificationSync);
-    CHECK (w.panel.getLoudnessBox().isEnabled());
+    CHECK (w.panel.getNormalizeBox().isEnabled());
     CHECK (w.panel.getSettings().loudnessTarget.has_value());
     CHECK (w.panel.getDestination() == w.file);
 }

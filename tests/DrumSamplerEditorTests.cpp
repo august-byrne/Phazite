@@ -23,10 +23,15 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/presets/PresetModel.h"
 #include "model/project/internal/ProjectContext.h"
+#include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
+#include "ui/components/PowerSwitch.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DrumSamplerEditor.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/theme/DesignTokens.h"
 
+#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -139,7 +144,7 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     CHECK (editor.findControlForTests ("pad36Level") == nullptr);
     REQUIRE (editor.findControlForTests ("pad38Level") != nullptr);
     CHECK (editor.findControlForTests ("pad38Cutoff") != nullptr);
-    CHECK (editor.findControlForTests ("pad38Solo") != nullptr);
+    CHECK (editor.findControlForTests ("pad38FilterOn") != nullptr); // its filter's switch, moved to it
     CHECK (editor.findControlForTests ("output") != nullptr);
 
     auto* level = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("pad38Level"));
@@ -149,12 +154,57 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     CHECK (phazite::getValueSetByHand (s, phazite::ParameterRef { id, "pad38Level" }) == doctest::Approx (-12.0f));
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pad 38 Level"));
 
-    // Muted, it shows M, faint, and plays nothing.
-    auto* mute = dynamic_cast<juce::Button*> (editor.findControlForTests ("pad38Mute"));
-    REQUIRE (mute != nullptr);
-    phazite::test::Mouse muteMouse (*mute);
-    muteMouse.click (mute->getLocalBounds().getCentre());
-    CHECK (phazite::getValueSetByHand (s, phazite::ParameterRef { id, "pad38Mute" }) == doctest::Approx (1.0f));
+    // Its key, at the left of its name: a click mutes it, as one undo step, and a click plays it again.
+    const auto valueOf = [&s, id] (const char* parameter)
+    { return phazite::getValueSetByHand (s, phazite::ParameterRef { id, parameter }); };
+    auto& key = editor.getPadSwitch();
+    REQUIRE (key.isShowing());
+    CHECK (key.getTitle().contains ("38"));
+    phazite::test::Mouse keyMouse (key);
+    const auto middle = key.getLocalBounds().getCentre();
+    keyMouse.click (middle);
+    CHECK (valueOf ("pad38Mute") == doctest::Approx (1.0f));
+    CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pad 38 Mute"));
+    keyMouse.click (middle);
+    CHECK (valueOf ("pad38Mute") == doctest::Approx (0.0f));
+
+    // A right-click solos it alone, one undo step, and again takes the solo off; Ctrl+right-click adds it to the pads soloed.
+    const auto right = juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier);
+    keyMouse.click (middle, right);
+    CHECK (valueOf ("pad38Solo") == doctest::Approx (1.0f));
+    editor.selectPad (36);
+    phazite::test::Mouse kickMouse (editor.getPadSwitch());
+    kickMouse.click (middle, right.withFlags (juce::ModifierKeys::commandModifier));
+    CHECK (valueOf ("pad36Solo") == doctest::Approx (1.0f));
+    CHECK (valueOf ("pad38Solo") == doctest::Approx (1.0f));
+    kickMouse.click (middle, right); // alone: the snare's solo off
+    CHECK (valueOf ("pad36Solo") == doctest::Approx (1.0f));
+    CHECK (valueOf ("pad38Solo") == doctest::Approx (0.0f));
+    CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pad 36 Solo"));
+    kickMouse.click (middle, right); // on alone already: every solo off
+    CHECK (valueOf ("pad36Solo") == doctest::Approx (0.0f));
+    editor.selectPad (38);
+
+    // A right-click on its name, beside the key, shows its mute's and its solo's parameter menus, to automate or
+    // MIDI-learn them; it follows the pad selected.
+    const auto submenuHeaders = [&editor]
+    {
+        juce::StringArray found;
+        const auto menu = phazite::ui::ParameterMenuClicks::getMenuOf (editor.getPadName());
+
+        for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
+            if (const auto* submenu = item.getItem().subMenu.get(); submenu != nullptr)
+            {
+                juce::PopupMenu::MenuItemIterator first (*submenu);
+                found.add (item.getItem().text + ": " + (first.next() ? first.getItem().text : juce::String()));
+            }
+
+        return found;
+    };
+    CHECK (submenuHeaders() == juce::StringArray { "Mute: Pad 38 Mute", "Solo: Pad 38 Solo" });
+    editor.selectPad (36);
+    CHECK (submenuHeaders() == juce::StringArray { "Mute: Pad 36 Mute", "Solo: Pad 36 Solo" });
+    editor.selectPad (38);
 
     // A sound dropped on a pad plays there, named after its file.
     const auto file = elsewhere.folder.getChildFile ("Shaker.wav");
@@ -498,15 +548,47 @@ TEST_CASE ("The drum sampler's Main shows the pads and the selected pad's whole 
     phazite::test::checkChildrenApart (editor);
     CHECK (phazite::test::findCutOnEveryPage (editor, layout).joinIntoString (", ") == juce::String());
 
+    // The sample mode's Trigger over its Gate in a knob's cell, Pan's beside it, each as tall as a button; a click on Gate
+    // chooses it, a named step.
+    {
+        auto* mode = editor.findControlForTests ("pad36Mode");
+        auto* pan = editor.findControlForTests ("pad36Pan");
+        REQUIRE (mode != nullptr);
+        REQUIRE (pan != nullptr);
+        juce::Array<juce::Button*> buttons;
+
+        for (auto* child : mode->getChildren())
+            if (auto* button = dynamic_cast<juce::Button*> (child))
+                buttons.add (button);
+
+        REQUIRE (buttons.size() == 2);
+        CHECK (buttons[0]->getButtonText() == juce::String ("Trigger"));
+        CHECK (buttons[1]->getButtonText() == juce::String ("Gate"));
+        CHECK (buttons[0]->getX() == buttons[1]->getX());
+        CHECK (buttons[1]->getY() == buttons[0]->getBottom());
+        CHECK (buttons[0]->getHeight() == phazite::ui::controlHeight);
+        CHECK (buttons[1]->getHeight() == phazite::ui::controlHeight);
+        const auto modeArea = editor.getLocalArea (mode, mode->getLocalBounds());
+        const auto panArea = editor.getLocalArea (pan, pan->getLocalBounds());
+        CHECK (modeArea.getY() == panArea.getY());
+        CHECK (modeArea.getX() >= panArea.getRight());
+        CHECK (buttons[0]->getToggleState());
+        phazite::test::Mouse gateMouse (*buttons[1]);
+        gateMouse.click (buttons[1]->getLocalBounds().getCentre());
+        phazite::test::dispatchPendingMessages();
+        CHECK (buttons[1]->getToggleState());
+        CHECK_FALSE (buttons[0]->getToggleState());
+        CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pad 36 Mode"));
+    }
+
     // Wider and taller, More beside Main: the filter, the sweep, the layers, the pad's own settings with Own Track, the kit's
     // level.
     window.setSize (1192, 398);
     editor.setSize (1192, 398);
     CHECK (editor.areViewsSideBySide());
 
-    for (const auto* parameterID :
-         { "pad36Start", "pad36Choke", "pad36Filter", "pad36Cutoff", "pad36VelocityToCutoff", "pad36Sweep", "pad36SweepTime",
-           "pad36LayerMode", "pad36Velocity", "pad36CutItself", "pad36Mute", "pad36Solo", "output" })
+    for (const auto* parameterID : { "pad36Start", "pad36Choke", "pad36Filter", "pad36Cutoff", "pad36VelocityToCutoff", "pad36Sweep",
+                                     "pad36SweepTime", "pad36LayerMode", "pad36Velocity", "pad36CutItself", "pad36FilterOn", "output" })
     {
         CAPTURE (parameterID);
         CHECK (showing (parameterID));
@@ -662,7 +744,7 @@ TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, an
     CHECK (getShownPad (editor, 36).getDescription() == juce::String ("Kick"));
 }
 
-TEST_CASE ("A drum pad's Cutoff and Resonance are faint while its filter is Off, and again after the Undo of a type chosen")
+TEST_CASE ("A drum pad's filter is switched at its part's title, its controls faint while it is off, and again after the Undo")
 {
     phazite::test::TestSong song;
     auto& s = *phazite::findSong (song.context);
@@ -674,33 +756,47 @@ TEST_CASE ("A drum pad's Cutoff and Resonance are faint while its filter is Off,
     editor.setSize (1192, 398);
     editor.refresh();
 
-    auto* grid = dynamic_cast<phazite::ui::ParameterControls*> (editor.findControlForTests ("pad36Cutoff")->getParentComponent());
-    REQUIRE (grid != nullptr);
-    const auto cutoff = DrumSampler::getParameterIndex (36, Field::cutoff),
-               resonance = DrumSampler::getParameterIndex (36, Field::resonance);
-    const auto type = DrumSampler::getParameterIndex (36, Field::filter);
-    CHECK (grid->isStill (cutoff));
-    CHECK (grid->isStill (resonance));
-    CHECK_FALSE (grid->isStill (type));
+    // How faint a control is drawn: its alpha and every parent's up to the editor.
+    const auto shownAlpha = [&editor] (const char* parameter)
+    {
+        auto alpha = 1.0f;
 
-    phazite::test::setValueAsControl (s, phazite::ParameterRef { id, "pad36Filter" }, 1.0f); // Low Pass
-    editor.refresh();
-    CHECK_FALSE (grid->isStill (cutoff));
-    CHECK_FALSE (grid->isStill (resonance));
+        for (auto* c = editor.findControlForTests (parameter); c != nullptr && c != &editor; c = c->getParentComponent())
+            alpha *= c->getAlpha();
+
+        return alpha;
+    };
+
+    // Its Type has no Off: the switch, a PowerSwitch at the Filter part's title, takes the filter out of the sound.
+    const auto& typeInfo = DrumSampler::info.parameters[(size_t) DrumSampler::getParameterIndex (36, Field::filter)];
+    CHECK (std::find (typeInfo.choiceIDs.begin(), typeInfo.choiceIDs.end(), "Off") == typeInfo.choiceIDs.end());
+    auto* filterSwitch = dynamic_cast<phazite::ui::PowerSwitch*> (editor.findControlForTests ("pad36FilterOn"));
+    REQUIRE (filterSwitch != nullptr);
+    CHECK_FALSE (filterSwitch->getToggleState());
+    CHECK (shownAlpha ("pad36Cutoff") < 1.0f);
+    CHECK (shownAlpha ("pad36Filter") < 1.0f);
+
+    phazite::test::Mouse mouse (*filterSwitch);
+    mouse.click (filterSwitch->getLocalBounds().getCentre());
+    CHECK (phazite::getValueSetByHand (s, phazite::ParameterRef { id, "pad36FilterOn" }) == doctest::Approx (1.0f));
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+    CHECK (filterSwitch->getToggleState());
+    CHECK (shownAlpha ("pad36Cutoff") == 1.0f);
 
     phazite::undo (s);
-    editor.refresh();
-    CHECK (grid->isStill (cutoff));
-    CHECK (grid->isStill (resonance));
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+    CHECK_FALSE (filterSwitch->getToggleState());
+    CHECK (shownAlpha ("pad36Cutoff") < 1.0f);
 
-    // Another pad's: its own type, read as it is selected, before the next tick, so that no frame shows the pad before's.
-    phazite::test::setValueAsControl (s, phazite::ParameterRef { id, "pad38Filter" }, 2.0f); // High Pass
-    editor.refresh();
-    CHECK (grid->isStill (cutoff)); // pad 36's, still Off
+    // Another pad's: the switch moves to it as it is selected, showing its own, so that no frame shows the pad before's.
+    phazite::test::setValueAsControl (s, phazite::ParameterRef { id, "pad38FilterOn" }, 1.0f);
     editor.selectPad (38);
-    CHECK_FALSE (grid->isStill (DrumSampler::getParameterIndex (38, Field::cutoff)));
+    CHECK (editor.findControlForTests ("pad38FilterOn") == filterSwitch);
+    CHECK (editor.findControlForTests ("pad36FilterOn") == nullptr);
+    CHECK (filterSwitch->getToggleState());
+    CHECK (shownAlpha ("pad38Cutoff") == 1.0f);
     editor.selectPad (36);
-    CHECK (grid->isStill (cutoff));
+    CHECK_FALSE (filterSwitch->getToggleState());
 }
 
 TEST_CASE ("The drum sampler's kit is named in the header on every page and while More shows, and its level is the Kit Level")

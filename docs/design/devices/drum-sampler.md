@@ -22,7 +22,7 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 | Pad N Attack | 0 to 200 ms | 0 ms | A fade in from silence. |
 | Pad N Hold | 0 ms to 10 s | 10 s | How long it stays at full level after the attack. At its longest, 10 s, the whole sound plays. |
 | Pad N Decay | 1 ms to 5 s | 200 ms | The time it takes to fall to silence (-60 dB) after the hold, or, gated, after the note's end. |
-| Pad N Mode | One-Shot, Gate | One-Shot | One-Shot plays on however short the note; Gate starts the decay at the note's end. The editor's label is Sample Mode. |
+| Pad N Mode | Trigger, Gate | Trigger | Trigger plays on however short the note; Gate starts the decay at the note's end. |
 
 ### Pad
 
@@ -33,8 +33,8 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 | Pad N Velocity | 0 to 100 % | 100 % | How much a softer hit turns the pad down: at 0 % not at all, at 100 % as the velocity says. The editor's label is Pad Velocity. |
 | Pad N Choke | Off, 1 to 8 | Off (1 for pads 42, 44 and 46) | Its choke group: a hit on a pad stops the other pads in its group. |
 | Pad N Cut Itself | Off, On | Off | A new hit stops what the pad still plays of its earlier hits, fading it over 10 ms, as an MPC pad set to Mono or FL Studio's Cut Itself does: for an 808's boom, whose hits shouldn't pile up. Off, they ring on under each other, as a ride or a crash should. |
-| Pad N Mute | Off, On | Off | A muted pad plays nothing, and fades out if it rings. |
-| Pad N Solo | Off, On | Off | While any pad is soloed, only the soloed pads play. |
+| Pad N Mute | Off, On | Off | A muted pad plays nothing, and fades out if it rings. The pad's key: a click. |
+| Pad N Solo | Off, On | Off | While any pad is soloed, only the soloed pads play. The pad's key: a right-click. |
 
 ### Pitch
 
@@ -56,7 +56,8 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Pad N Filter | Off, Low Pass, High Pass, Band Pass | Off | The pad's filter. The editor's label is Type. |
+| Pad N Filter On | Off, On | Off | Whether the pad goes through its filter; off, its sound passes as it is. The Filter part's switch. |
+| Pad N Filter | Low Pass, High Pass, Band Pass | Low Pass | The pad's filter. The editor's label is Type. |
 | Pad N Cutoff | 20 Hz to 20 kHz | 1 kHz | The filter's frequency. |
 | Pad N Resonance | 0 to 100 % | 0 % | How much the filter rings at its cutoff. |
 | Pad N Velocity to Cutoff | 0 to 48 semitones | 0 semitones | How far a hit at velocity 0 closes the filter; a harder hit closes it less. The editor's label is Filter Velocity. |
@@ -144,19 +145,24 @@ shows the pads on a page of their own and the pad's panel on another.
   at its top; Enter on a pad that has the keys plays it at 80 %, and a right-click as the button goes up. Either selects
   it; the panel beside the pads and More show the selected pad. A sound dropped on a pad from the browser or the
   system's file manager plays there.
-- **The pad's panel**: its note and name with Reverse, Swap and Reset; its sound drawn as it plays (reversed, from its
+- **The pad's panel**: its key, its note and name with Reverse, Swap and Reset. The key is the pad's mute and solo,
+  as a track's: a click mutes the pad, a right-click solos it alone, Ctrl+right-click adds it to the pads soloed; a
+  right-click on the pad's name beside it shows Mute and Solo, each that parameter's menu (Automate, MIDI Learn,
+  Modulate), as the key's own right-click solos. It is on the selected pad's row, not on each pad: the pads are small, a click and a right-click on one already play and
+  select it, and each shows M and S in its corner; its sound drawn as it plays (reversed, from its
   end) with its envelope over it and a line where it is as it plays. Its start, and the ends of its attack, hold and
   decay, are handles dragged sideways, each drag one undo step. Under the drawing two rows: Start, Attack, Hold, Decay
-  and Choke; then Tune, Fine, Level, Pan and Sample Mode (One-Shot or Gate, a list). Where the dock is a third as wide,
-  the pads are a page and the panel another, its sound and its two rows under tabs, the name its sound's alone where
+  and Choke; then Tune, Fine, Level, Pan and the sample mode: Trigger over Gate in a knob's cell, unnamed (their words
+  say what they are), as Ableton's Simpler stacks them, since across they would make the default dock page. Where the
+  dock is a third as wide, the pads are a page and the panel another, its sound and its two rows under tabs, the name its sound's alone where
   the pad's note doesn't fit beside the buttons.
-- **More**: the pad's **Filter**, the block the instruments share, its Type a list, with Cutoff and Resonance faint
-  while it is Off, and Filter Velocity; its **Sweep** (Sweep, Sweep Time); the **Kit Level**, the sampler's output that
+- **More**: the pad's **Filter**, the block the instruments share, its switch in its title (its controls faint while it
+  is off), its Type a list, and Filter Velocity; its **Sweep** (Sweep, Sweep Time); the **Kit Level**, the sampler's output that
   every pad goes through but one on a track of its own, a knob alone at the right end of the filter's column, untitled
   as its name says what it is (a title over a single knob would say it twice); its **Layers**: Layer Mode, and for each
   layer its number and what it plays, or "Empty" as the pad's panel says of a pad with no sound (short enough to show whole
   at a third of the dock), with its level and a Clear button (a sound dropped on a layer replaces what it plays, as its
-  tooltip says); and the **Pad**: Pad Velocity, Cut Itself, Mute and Solo, with **Own Track** under them, lit
+  tooltip says); and the **Pad**: Pad Velocity and Cut Itself, with **Own Track** under them, lit
   while the selected pad plays on a track of its own.
 
 Swap tries sounds from the [browser](../browser.md) on the selected pad in place.

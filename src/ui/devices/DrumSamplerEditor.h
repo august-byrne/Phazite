@@ -72,6 +72,14 @@ public:
     // sampler's), which a click gives it, or takes away, bringing the pad back to the sampler's track, each as one undo step.
     juce::Button& getOwnTrackButton() noexcept;
 
+    // The selected pad's key for mute and solo, at the left of its name's row (ParameterMuteSolo.h): a click mutes the pad, a
+    // right-click solos it alone, Ctrl+right-click along with the pads soloed already.
+    juce::Button& getPadSwitch() noexcept;
+
+    // The selected pad's name, beside its key: a right-click shows its mute's and its solo's parameter menus (Mute and Solo),
+    // to automate them or MIDI-learn them, as the key's own right-click solos.
+    juce::Component& getPadName() noexcept;
+
     // The selected pad's sound, drawn; and where it draws the handle of its start, of its attack's end, of its hold's end
     // or of its decay's end (one of those fields), in its own coordinates.
     juce::Component& getWaveform() const;
@@ -108,6 +116,8 @@ private:
     SoundPart* soundPart = nullptr;
     LayersPart* layersPart = nullptr;
     OwnTrackPart* ownTrackPart = nullptr;
+    juce::Component* filterSwitch = nullptr;        // the filter part's, which switches the selected pad's filter
+    std::vector<devices::DeviceParameter> padSolos; // every pad's solo, in the pads' order
 
     // The kit the header names (-1 for none), its words, and each pad's layers' names as shown (getShownName()), worked out
     // again only as what the pads play changes: the sounds the sampler plays, or a move of the song's history (where nothing

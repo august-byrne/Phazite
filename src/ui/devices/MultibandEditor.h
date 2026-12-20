@@ -13,8 +13,8 @@
 //   value strips, in the order the sound goes, each column named once above them; then the Master's row, its Input,
 //   Ceiling and Output, and Band Mix, each strip with its name on it. Narrower than its columns (a third of the dock), the
 //   table shows a band at a time under the band tabs, each strip named.
-// - More: the band opened, picked by the tabs in its title's row (Low, Mid, High, Master): its Mode as four buttons (On, No
-//   Compression, Mute, Bypass; a list where they don't fit) and its Sidechain over the rest of its controls in the order
+// - More: the band opened, picked by the tabs in its title's row (Low, Mid, High, Master): its Mode as three buttons (On, No
+//   Compression, Bypass; a list where they don't fit) and its Sidechain over the rest of its controls in the order
 //   the sound goes, what Main's table shows of it there alone (the master's Attack and Release, and the three bands'
 //   Look-Ahead; Drive beside the Ceiling it drives into); the Sidechain part (the key's picker, its cuts, Listen and the
 //   master's Hears Mid, its compressor's other key); the band's curve, as Maximus's envelope editor draws and
@@ -64,6 +64,10 @@ public:
     // that shows a band at a time (a third of the dock).
     juce::Button& getBandButton (int band);
     juce::Button& getBandRowButton (int band);
+
+    // A band's key, left of its name in Main's table (the master has none): a click mutes the band, a right-click solos it,
+    // as a chain's key does (ParameterMuteSolo).
+    juce::Button& getBandKey (int band);
     juce::Button& getTableTab (int band);
 
     // The selected band's curve.

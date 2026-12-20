@@ -75,14 +75,14 @@ column 1
   part: LFO 1
     Shape | lfo1Shape | list
     Rate | lfo1Rate | knob
-    Note | lfo1Division | list
+    Note | lfo1Division | knob
     Sync | lfo1Sync | button
     Retrigger | lfo1Retrigger | button
     Fade In | lfo1FadeIn | knob
   part: LFO 2
     Shape | lfo2Shape | list
     Rate | lfo2Rate | knob
-    Note | lfo2Division | list
+    Note | lfo2Division | knob
     Sync | lfo2Sync | button
     Retrigger | lfo2Retrigger | button
     Fade In | lfo2FadeIn | knob
@@ -339,7 +339,7 @@ column 2
     Slice By | sliceBy | list
     Sensitivity | sensitivity | knob
     Slice By | sliceBy | list
-    Division | sliceDivision | list
+    Division | sliceDivision | knob
     Slice By | sliceBy | list
     Slices | sliceCount | knob
     Slice By | sliceBy | list
@@ -432,6 +432,7 @@ column 1 (named: Pads)
   part: (untitled: Pads)
 column 2 (named: Pad)
   part: (untitled: Sound)
+    Mute and solo | pad36Mute | picture | own tooltip
   part: (untitled: Envelope)
     Start | pad36Start | knob
     Attack | pad36Attack | knob
@@ -443,10 +444,10 @@ column 2 (named: Pad)
     Fine | pad36Fine | knob
     Level | pad36Level | knob
     Pan | pad36Pan | knob
-    Sample Mode | pad36Mode | list
+    Pad 36 Mode | pad36Mode | buttons
 -- More
 column 1 (named: Tone)
-  part: Filter
+  part: Filter [Pad 36 Filter On | pad36FilterOn | part switch | own tooltip]
     Type | pad36Filter | list
     Cutoff | pad36Cutoff | knob
     Resonance | pad36Resonance | knob
@@ -466,12 +467,9 @@ column 2 (named: Options)
   part: Pad
     Pad Velocity | pad36Velocity | knob
     Cut Itself | pad36CutItself | button
-    Mute | pad36Mute | button
-    Solo | pad36Solo | button
 == EQ (phaziteEq)
 column 1
   part: (untitled: Bands)
-    Band 3 | band3On | button
     Type | band3Type | list
     Placement | band3Placement | list
     Frequency | band3Frequency | knob
@@ -480,6 +478,7 @@ column 1
     Q | band3Q | knob
     Amount | band3Dynamic | knob
     Threshold | band3Threshold | knob
+    Band 3 On | band3On | part switch | own tooltip
     Output | output | knob
     Phase | phase | buttons | own tooltip
 == Filter (phaziteFilter)
@@ -558,24 +557,24 @@ column 1
     Low Slope | lowSlope | buttons | own tooltip
     High Slope | highSlope | buttons | own tooltip
   part: (untitled: Controls)
-    Solo | lowSolo | button | help here
     Mode | lowMode | list
     Input | lowPre | strip
     Attack | lowAttack | strip
     Release | lowRelease | strip
     Output | lowPost | strip
-    Solo | midSolo | button | help here
     Mid Mode | midMode | list
     Mid Input | midPre | strip
     Mid Attack | midAttack | strip
     Mid Release | midRelease | strip
     Mid Output | midPost | strip
-    Solo | highSolo | button | help here
     High Mode | highMode | list
     High Input | highPre | strip
     High Attack | highAttack | strip
     High Release | highRelease | strip
     High Output | highPost | strip
+    Mute and solo | lowMute | picture | own tooltip
+    Mute and solo | midMute | picture | own tooltip
+    Mute and solo | highMute | picture | own tooltip
     Input | masterPre | strip
     Ceiling | masterCeiling | strip
     Output | masterPost | strip
@@ -658,7 +657,8 @@ column 2 (named: Saturation)
     Color | colour | knob
     Tone | tone | knob
 column 3 (named: Options)
-  part: Band [Band | band | part switch | own tooltip]
+  part: (untitled: Range)
+    Band | band | button
     Low Cut | bandLow | knob
     High Cut | bandHigh | knob | help
   part: (untitled: Gain)
@@ -874,16 +874,16 @@ column 1
   part: (untitled: Graph)
 column 2
   part: (untitled: Controls)
-    Loop | loop | list | help
-    Speed | speed | buttons | help
+    Loop | loop | knob | help
+    Speed | speed | knob | help
     Smooth | smooth | knob | help
 -- mode 2: Stutter
 column 1
   part: (untitled: Graph)
 column 2
   part: (untitled: Controls)
-    Slice | slice | list | help
-    Every | every | list | help
+    Slice | slice | knob | help
+    Every | every | knob | help
     Gate | gate | knob | help
     Pitch | pitch | knob | help
     Smooth | smooth | knob | help
@@ -910,7 +910,7 @@ column 2
 -- More
 column 1
   part: Range
-    Bands | bands | list
+    Bands | bands | knob
     Low | lowFrequency | knob
     High | highFrequency | knob
     Band Width | bandWidth | knob

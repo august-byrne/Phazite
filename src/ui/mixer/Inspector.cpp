@@ -17,6 +17,7 @@
 #include "model/transport/TransportModel.h"
 #include "ui/components/Controls.h"
 #include "ui/components/ParameterText.h"
+#include "ui/components/PowerSwitch.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/components/ValueText.h"
 #include "ui/components/ViewTitle.h"
@@ -860,10 +861,11 @@ namespace
                                          + juce::String (semitones, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."));
             };
 
-            setButtonIntent (mutedToggle, ButtonIntent::toggle);
-            mutedToggle.setTitle (words::inspector::titles::muted);
-            mutedToggle.setTooltip (words::inspector::tooltips::aMutedClipDoesnt);
-            mutedToggle.onClick = [this] { toggleClipsMuted (context, clips); };
+            // Their key in the title, as a track's: lit, they play (the owner, 2026-12-20).
+            playsKey.setClickingTogglesState (false); // it shows what the song holds
+            playsKey.setTooltip (words::inspector::tooltips::playsTheClipsOr);
+            playsKey.onClick = [this] { invokeOnClips ("edit.mute"); }; // Mute, one undo step, as the playlist's
+            title.addAction (playsKey);
             setButtonIntent (makeUniqueButton, ButtonIntent::act);
             makeUniqueButton.setTooltip (words::inspector::tooltips::makesTheClipsCopies);
             makeUniqueButton.onClick = [this] { invokeOnClips ("clip.makeUnique"); };
@@ -895,7 +897,6 @@ namespace
             addRow (words::inspector::rows::track, &trackLabel);
             addRow (words::inspector::rows::starts, &startField);
             addRow (words::inspector::rows::length, &lengthField);
-            addRow (words::inspector::rows::muted, &mutedToggle);
             addRow (words::inspector::rows::alias, &aliasLabel);
             addRow ({}, &makeUniqueButton);
             addRow (words::inspector::rows::gain, &gainField);
@@ -991,8 +992,8 @@ namespace
             showRange (pitchField, pitches);
             setRowVisible (gainField, allAudio);
             setRowVisible (pitchField, allAudio);
-            mutedToggle.setToggleState (std::all_of (infos.begin(), infos.end(), [] (const ClipInfo& info) { return info.muted; }),
-                                        juce::dontSendNotification);
+            playsKey.setToggleState (! std::all_of (infos.begin(), infos.end(), [] (const ClipInfo& info) { return info.muted; }),
+                                     juce::dontSendNotification);
 
             const auto linked = std::any_of (infos.begin(), infos.end(), [] (const ClipInfo& info) { return info.linked; });
             aliasLabel.setText (linked ? words::inspector::clips::aliasYes : words::inspector::clips::aliasNo, juce::dontSendNotification);
@@ -1067,7 +1068,7 @@ namespace
                                0.5,     words::inspector::texts::changeClipGain };
         MultiField pitchField { context, words::inspector::texts::pitch,          -maxClipPitch, maxClipPitch,
                                 1.0,     words::inspector::texts::changeClipPitch };
-        juce::ToggleButton mutedToggle;
+        PowerSwitch playsKey { words::inspector::titles::plays };
         juce::TextButton makeUniqueButton { words::inspector::texts::makeUnique };
         juce::ComboBox shapeBox;
         juce::TextEditor nameEditor;
@@ -1120,17 +1121,17 @@ namespace
             setUp (channelField, NoteProperty::channel, words::inspector::texts::theNotesMidiChannel);
             channelField.format = [] (double channel) { return juce::String ((int) std::lround (channel)); };
 
-            setButtonIntent (mutedToggle, ButtonIntent::toggle);
-            mutedToggle.setTitle (words::inspector::titles::muted);
-            mutedToggle.setTooltip (words::inspector::tooltips::aMutedNoteDoesnt);
-            mutedToggle.onClick = [this] { commands.invoke ("edit.mute"); }; // the selected notes, which these are
+            // Their key in the title, as a clip's.
+            playsKey.setClickingTogglesState (false); // it shows what the song holds
+            playsKey.setTooltip (words::inspector::tooltips::playsTheNotesOr);
+            playsKey.onClick = [this] { commands.invoke ("edit.mute"); }; // the selected notes, which these are
+            title.addAction (playsKey);
 
             addRow (words::inspector::rows::starts, &startField);
             addRow (words::inspector::rows::length, &lengthField);
             addRow (words::inspector::rows::pitch, &pitchField);
             addRow (words::inspector::rows::velocity, &velocityField);
             addRow (words::inspector::rows::channel, &channelField);
-            addRow (words::inspector::rows::muted, &mutedToggle);
             addRow (words::inspector::rows::clip, &clipLabel);
             refresh();
         }
@@ -1182,8 +1183,8 @@ namespace
             const auto [firstChannel, lastChannel] = range ([] (const NoteData& note) { return (double) note.channel; });
             channelField.show (firstChannel, lastChannel);
 
-            mutedToggle.setToggleState (std::all_of (shown.begin(), shown.end(), [] (const NoteData& note) { return note.muted; }),
-                                        juce::dontSendNotification);
+            playsKey.setToggleState (! std::all_of (shown.begin(), shown.end(), [] (const NoteData& note) { return note.muted; }),
+                                     juce::dontSendNotification);
 
             title.setText (shown.size() == 1 ? getPitchName (shown.front().pitch)
                                              : juce::String (words::inspector::notes::noteCount (shown.size())));
@@ -1206,7 +1207,7 @@ namespace
         MultiField pitchField { context, words::inspector::texts::pitch, 0.0, 127.0, 1.0, words::inspector::texts::transposeNotes };
         MultiField velocityField { context, words::inspector::texts::velocity, 1.0, 127.0, 1.0, words::inspector::texts::changeVelocity };
         MultiField channelField { context, words::inspector::texts::channel, 1.0, 16.0, 1.0, words::inspector::texts::changeChannel };
-        juce::ToggleButton mutedToggle;
+        PowerSwitch playsKey { words::inspector::titles::plays };
         juce::Label clipLabel;
     };
 

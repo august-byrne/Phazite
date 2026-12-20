@@ -1212,6 +1212,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/MultibandEditor.h
     src/ui/devices/ParameterControls.cpp
     src/ui/devices/ParameterControls.h
+    src/ui/devices/ParameterMuteSolo.cpp
+    src/ui/devices/ParameterMuteSolo.h
     src/ui/devices/ReverbEditor.cpp
     src/ui/devices/ReverbEditor.h
     src/ui/devices/SamplerEditor.cpp

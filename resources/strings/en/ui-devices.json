@@ -178,7 +178,6 @@
       "attack": "Attack",
       "hold": "Hold",
       "decay": "Decay",
-      "sampleMode": "Sample Mode",
       "pads": "Pads",
       "sound": "Sound",
       "level": "Level",
@@ -186,8 +185,6 @@
       "padVelocity": "Pad Velocity",
       "choke": "Choke",
       "cutItself": "Cut Itself",
-      "mute": "Mute",
-      "solo": "Solo",
       "pitch": "Pitch",
       "tune": "Tune",
       "fine": "Fine",
@@ -347,7 +344,6 @@
     "titles": {
       "eqCurve": "EQ curve",
       "bandOn": "Band On",
-      "bandShape": "Band Shape",
       "slope": "Slope",
       "placement": "Placement",
       "latency": "Latency"
@@ -643,16 +639,14 @@
       "sidechainTheBandsCompressor": "Sidechain: the band's compressor hears the sidechain, through its cuts, in place of the band, so that it ducks under another track (with no track picked, under what comes in)",
       "theBandIsOn": "The band is on",
       "theBandsCompressorIs": "The band's compressor is off; its gains, saturation and stereo still work",
-      "theBandIsSilent": "The band is silent",
-      "theMidBandIsSilent": "The band is silent, and with it a low or high band set to Bypass, which joins it",
       "theBandPassesAs": "The band passes as it comes in",
       "theMidBandPasses": "The band passes as it comes in, untouched by its width, gains and compressor, and with it a low or high band set to Bypass",
       "theBandIsOff": "The band joins the mid band, which covers its room and works on it with its own settings: compressed by the mid band's curve while the mid band is on",
+      "playedInTheMidBand": "Played in the mid band",
+      "theKeyDoesNothingOnBypass": "On Bypass, the band's room plays in the mid band, so its mute and solo change nothing heard. They apply again once its Mode is On or No Compression",
       "hearsMid": "Hears Mid",
       "hearsMidTheMasters": "Hears Mid: the master's compressor hears the mid band in place of what it plays, to duck, gate or de-ess the whole sound by its mids, and the low and high bands don't compress meanwhile. It does nothing while the master's mode isn't On, nor while the master's Sidechain is on, when its compressor hears the key",
       "theMasterHearsTheMid": "The master hears the mid band",
-      "solo": "Solo",
-      "soloOnlyTheSoloed": "Solo: only the soloed bands play, and the master band after them",
       "input": "Input",
       "width": "Width",
       "drive": "Drive",
@@ -1046,7 +1040,8 @@
       "amount": "Amount",
       "timbre": "Timbre",
       "options": "Options",
-      "gain": "Gain"
+      "gain": "Gain",
+      "range": "Range"
     }
   },
   "sidechainMenus": {
@@ -1318,5 +1313,36 @@
       "bands": "Bands",
       "controls": "Controls"
     }
+  },
+  "parameterMuteSolo": {
+    "pads": {
+      "silencedBySolo": "Silent while other pads are soloed",
+      "tooltips": {
+        "mutedAndSoloed": "Muted and soloed: silent until it is unmuted. Click to unmute the pad, or right-click to unsolo it",
+        "muted": "Muted. Click to play the pad again, or right-click to solo it",
+        "soloed": "Soloed: only the soloed pads play. Right-click to unsolo it; select another pad and Ctrl+right-click its key to solo that one too",
+        "silencedBySolo": "Silent while other pads are soloed. Right-click to solo this pad instead, Ctrl+right-click to solo it too, or click to mute it",
+        "playing": "Playing. Click to mute this pad, or right-click to solo it (Ctrl+right-click solos it along with others)"
+      },
+      "name": "Pad {{number}}"
+    },
+    "bands": {
+      "silencedBySolo": "Silent while other bands are soloed",
+      "tooltips": {
+        "mutedAndSoloed": "Muted and soloed: silent until it is unmuted. Click to unmute the band, or right-click to unsolo it",
+        "muted": "Muted. Click to play the band again, or right-click to solo it",
+        "soloed": "Soloed: only the soloed bands play. Right-click to unsolo it; Ctrl+right-click another band's key to solo that one too",
+        "silencedBySolo": "Silent while other bands are soloed. Right-click to solo this band instead, Ctrl+right-click to solo it too, or click to mute it",
+        "playing": "Playing. Click to mute this band, or right-click to solo it (Ctrl+right-click solos it along with others)"
+      }
+    },
+    "menu_note": "The submenus of the menu a right-click on the name beside a pad's or a band's key shows: each its mute's or its solo's parameter menu.",
+    "menu": {
+      "mute": "Mute",
+      "solo": "Solo"
+    },
+    "titled_note": "A pad's or a band's key's title as screen readers read it: {{name}} is what it switches (\"Pad 38\", \"Low\"), {{state}} one of the switch's states.",
+    "titled": "{{name}} mute and solo: {{state}}",
+    "untitled": "{{name}} mute and solo"
   }
 }

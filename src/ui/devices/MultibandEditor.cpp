@@ -2,6 +2,8 @@
 #include "MultibandEditor.h"
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "ParameterControls.h"
+#include "ParameterMuteSolo.h"
 #include "SidechainMenus.h"
 #include "devices/core/Values.h"
 #include "devices/dynamics/Multiband.h"
@@ -17,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -83,7 +86,6 @@ namespace
     {
         namespace texts = words::multibandEditor::texts;
         return { texts::theBandIsOn, texts::theBandsCompressorIs,
-                 band == Multiband::mid ? texts::theMidBandIsSilent : texts::theBandIsSilent,
                  band == Multiband::mid      ? texts::theMidBandPasses
                  : band == Multiband::master ? texts::theBandPassesAs
                                              : texts::theBandIsOff };
@@ -577,18 +579,18 @@ public:
             g.fillRect (area.withRight (cutX));
         }
 
-        // Each band as high as its level, in its colour, the band shown stronger and one that doesn't sound (muted, off, or
-        // soloed out) faint; its top, which a drag moves, lit under the pointer, as wide as a lit line in the text colour.
+        // Each band as high as its level, in its colour, the band shown stronger and one that doesn't sound (muted,
+        // off, or soloed out, by the solos of the bands that play alone: every one but a low or high band on Bypass)
+        // faint; its top, which a drag moves, lit under the pointer, as wide as a lit line in the text colour.
         auto soloed = false;
 
         for (int band = Multiband::low; band <= Multiband::high; ++band)
-            soloed = soloed || (devices::isOn (valueOf (Multiband::getSoloParameter (band))) && ! isOff (band));
+            soloed = soloed || (devices::isOn (valueOf (Multiband::getSoloParameter (band))) && (band == Multiband::mid || ! isOff (band)));
 
         for (int band = Multiband::low; band <= Multiband::high; ++band)
         {
             const auto [left, right] = getSpan (band);
-            const auto mode = devices::choice<Multiband::Mode> (valueOf (Multiband::getBandParameter (band, Multiband::mode)));
-            const auto silent = mode == Multiband::Mode::muted || isOff (band)
+            const auto silent = devices::isOn (valueOf (Multiband::getMuteParameter (band))) || isOff (band)
                                 || (soloed && ! devices::isOn (valueOf (Multiband::getSoloParameter (band))));
             const auto top = yForLevel (valueOf (Multiband::getBandParameter (band, Multiband::post)));
             const auto colour = getBandColour (band);
@@ -1067,23 +1069,82 @@ public:
           tabs (editor)
     {
         setTitle (words::multibandEditor::titles::controls);
-        auto headWidth = 0;
+        auto nameWidth = 0;
+        const auto solos = std::vector<devices::DeviceParameter> { Multiband::getSoloParameter (Multiband::low),
+                                                                   Multiband::getSoloParameter (Multiband::mid),
+                                                                   Multiband::getSoloParameter (Multiband::high) };
+
+        // A low or high band on Bypass plays nothing alone, its room played by the mid band: its key does nothing heard, and
+        // its solo silences no other band. The mid band plays its own sound in every mode.
+        auto modes = std::make_shared<std::array<ParameterHandle, 3>>();
+
+        for (int band = Multiband::low; band <= Multiband::high; ++band)
+            (*modes)[(size_t) band] = getParameterOf (editor.device, Multiband::getBandParameter (band, Multiband::mode));
+
+        const auto playsAlone = [modes] (size_t band)
+        { return band == (size_t) Multiband::mid || devices::choice<Multiband::Mode> ((*modes)[band].getValue()) != Multiband::Mode::off; };
 
         for (int band = 0; band < Multiband::numBands; ++band)
         {
             auto& head = heads[(size_t) band];
-            makeBandButton (head, band);
-            head.setClickingTogglesState (false);
-            head.onClick = [this, &editor, band] { editor.openBand (band, headPresses.press); };
-            head.addMouseListener (&headPresses, false);
-            headWidth = std::max (headWidth, head.getBestWidthForHeight (valueStripHeight));
+            makeBandButton (head.name, band);
+            head.name.setClickingTogglesState (false);
+            head.name.onClick = [this, &editor, band]
+            {
+                if (band != Multiband::master && headMenus[(size_t) band]->isMenuClick())
+                    return; // a right-click showed its key's Mute and Solo
+
+                editor.openBand (band, headPresses.press);
+            };
+            head.name.addMouseListener (&headPresses, false);
+            nameWidth = std::max (nameWidth, head.name.getBestWidthForHeight (valueStripHeight));
+
+            // The low, mid and high bands' keys, in their heads and, shown a band at a time, after the band tabs.
+            if (band != Multiband::master)
+            {
+                for (auto* place : { &head.key, &aloneKeys[(size_t) band] })
+                {
+                    *place = std::make_unique<ParameterMuteSolo> (editor.device, ParameterMuteSolo::Kind::band);
+                    (*place)->setParameters (Multiband::getMuteParameter (band), Multiband::getSoloParameter (band), solos,
+                                             juce::String (bandNames[band]));
+                    (*place)->setPlaysAlone (playsAlone, words::multibandEditor::texts::playedInTheMidBand,
+                                             words::multibandEditor::texts::theKeyDoesNothingOnBypass);
+                }
+
+                head.addAndMakeVisible (*head.key);
+                addChildComponent (*aloneKeys[(size_t) band]);
+            }
         }
 
+        // A right-click on a band's name, in its head and in its tab over the table, shows its key's Mute and Solo menus, to
+        // automate or MIDI-learn them, as the key's own right-click solos (a right-click on a tab picks its band too).
+        for (int band = Multiband::low; band <= Multiband::high; ++band)
+        {
+            const auto b = (size_t) band;
+            headMenus[b] =
+                std::make_unique<ParameterMenuClicks> (heads[b].name, [key = heads[b].key.get()] { return key->getParametersMenu(); });
+            tabMenus[b] =
+                std::make_unique<ParameterMenuClicks> (tabs.getTab (band), [key = aloneKeys[b].get()] { return key->getParametersMenu(); });
+        }
+
+        const auto headWidth = BandHead::keyWidth + Space::xs + nameWidth;
         bands.setRowHeads ({ &heads[Multiband::low], &heads[Multiband::mid], &heads[Multiband::high] }, headWidth);
         master.setRowHeads ({ &heads[Multiband::master] }, headWidth);
         addAndMakeVisible (bands);
         addAndMakeVisible (master);
         addChildComponent (tabs);
+    }
+
+    // The keys showing their bands' mute and solo as they are now.
+    void updateKeys()
+    {
+        for (auto& head : heads)
+            if (head.key != nullptr)
+                head.key->update();
+
+        for (auto& key : aloneKeys)
+            if (key != nullptr && key->isVisible())
+                key->update();
     }
 
     int getPreferredWidth() const { return std::max (bands.getPreferredWidth(), master.getPreferredWidth()); }
@@ -1109,13 +1170,15 @@ public:
         shown = band;
 
         for (int b = 0; b < Multiband::numBands; ++b)
-            heads[(size_t) b].setToggleState (b == band, juce::dontSendNotification);
+            heads[(size_t) b].name.setToggleState (b == band, juce::dontSendNotification);
 
         tabs.showSelected (band);
         resized();
     }
 
-    juce::Button& getHead (int band) { return heads[(size_t) band]; }
+    juce::Button& getHead (int band) { return heads[(size_t) band].name; }
+    MuteSoloSwitch* getKey (int band) { return heads[(size_t) band].key.get(); }
+    MuteSoloSwitch* getAloneKey (int band) { return band <= Multiband::high ? aloneKeys[(size_t) band].get() : nullptr; }
     juce::Button& getTab (int band) { return tabs.getTab (band); }
 
     void resized() override
@@ -1124,10 +1187,24 @@ public:
         const auto alone = area.getWidth() < getPreferredWidth();
         tabs.setVisible (alone);
 
+        for (size_t band = 0; band < aloneKeys.size(); ++band)
+            if (aloneKeys[band] != nullptr)
+                aloneKeys[band]->setVisible (alone && (int) band == shown);
+
         if (alone)
         {
-            tabs.setBounds (
-                area.removeFromTop (DeviceLayout::titleHeight).withWidth (std::min (area.getWidth(), tabs.getPreferredWidth())));
+            // The tabs, and after them the shown band's key, a gap between.
+            auto tabRow = area.removeFromTop (DeviceLayout::titleHeight);
+            const auto hasKey = shown != Multiband::master;
+            const auto keyRoom = hasKey ? BandHead::keyWidth + Space::xs : 0;
+            tabs.setBounds (tabRow.removeFromLeft (std::min (tabRow.getWidth() - keyRoom, tabs.getPreferredWidth())));
+
+            if (hasKey)
+            {
+                tabRow.removeFromLeft (Space::xs);
+                aloneKeys[(size_t) shown]->setBounds (tabRow.removeFromLeft (BandHead::keyWidth));
+            }
+
             area.removeFromTop (Space::xs);
             const auto isMaster = shown == Multiband::master;
             bands.setVisible (! isMaster);
@@ -1161,15 +1238,40 @@ private:
         void mouseUp (const juce::MouseEvent&) override { press.reset(); }
     };
 
+    // A row's head: the band's key for mute and solo (none for the master, whose name lines up with theirs), then its name.
+    struct BandHead : public juce::Component
+    {
+        static constexpr int keyWidth = SwitchTint::trackHitSize;
+
+        BandHead() { addAndMakeVisible (name); }
+
+        void resized() override
+        {
+            auto area = getLocalBounds();
+            const auto keyArea = area.removeFromLeft (keyWidth);
+
+            if (key != nullptr)
+                key->setBounds (keyArea);
+
+            area.removeFromLeft (Space::xs);
+            name.setBounds (area);
+        }
+
+        juce::TextButton name;
+        std::unique_ptr<ParameterMuteSolo> key;
+    };
+
     ParameterControls &bands, &master;
     HeadPresses headPresses; // before the heads, which it listens to
-    std::array<juce::TextButton, Multiband::numBands> heads;
+    std::array<BandHead, Multiband::numBands> heads;
+    std::array<std::unique_ptr<ParameterMuteSolo>, Multiband::high + 1> aloneKeys;
     BandTabs tabs;
     int shown = Multiband::master;
+    std::array<std::unique_ptr<ParameterMenuClicks>, Multiband::high + 1> headMenus, tabMenus; // over the names, after them
 };
 
 //==============================================================================
-// More's band, as its tabs pick it: its mode as four buttons (a list where they don't fit), over every one of its controls
+// More's band, as its tabs pick it: its mode as three buttons (a list where they don't fit), over every one of its controls
 // in the order the sound goes, each band's the frame's own grids (ParameterControls), only the open band's showing.
 class MultibandEditor::BandDetail : public juce::Component
 {
@@ -1318,15 +1420,14 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         *this, makeSlope (Multiband::lowSlope, words::multibandEditor::slopes::low12, words::multibandEditor::slopes::low24),
         makeSlope (Multiband::highSlope, words::multibandEditor::slopes::high12, words::multibandEditor::slopes::high24)));
 
-    // The table: the low, mid and high bands' rows, in the order the sound goes, each column named once above them (a switch
-    // on its button); the Mode a list there, its four names too long for a column. A band's Drive is More's, beside the
-    // Ceiling it drives into: with it, the table is wider than the default dock.
+    // The table: the low, mid and high bands' rows, in the order the sound goes, each headed by its key for mute and
+    // solo and its name, each column named once above them; the Mode a list there, its names too long for a column. A
+    // band's Drive is More's, beside the Ceiling it drives into: with it, the table is wider than the default dock.
     std::vector<ParameterEntry> rows;
 
     for (int band = Multiband::low; band <= Multiband::high; ++band)
     {
         const auto field = [band] (Multiband::BandField f) { return Multiband::getBandParameter (band, f); };
-        rows.push_back ({ Multiband::getSoloParameter (band), texts::solo, juce::String (texts::soloOnlyTheSoloed) });
         rows.push_back (ParameterEntry (field (Multiband::mode), texts::mode).showAs (Shown::list));
         rows.push_back ({ field (Multiband::pre), texts::input });
         rows.push_back ({ field (Multiband::attack), texts::attack });
@@ -1334,7 +1435,7 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         rows.push_back ({ field (Multiband::post), texts::output });
     }
 
-    auto& bandRows = makeControls (rows, 6, Size::strip);
+    auto& bandRows = makeControls (rows, 5, Size::strip);
     const auto masterField = [] (Multiband::BandField f) { return Multiband::getBandParameter (Multiband::master, f); };
     // The Master's row, with how much of the low, mid and high bands goes on (Band Mix).
     auto& masterRow = makeControls ({ { masterField (Multiband::pre), texts::input },
@@ -1344,7 +1445,14 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
                                     4, Size::namedStrip);
     table = &keep (std::make_unique<BandsTable> (*this, bandRows, masterRow));
 
-    // More: the band, picked by its tabs; its mode's four buttons, each with what it does, and its Sidechain, over the rest of
+    // The low, mid and high bands' keys, found by their mutes and solos.
+    for (int band = Multiband::low; band <= Multiband::high; ++band)
+    {
+        setControlParameters (*table->getKey (band), { Multiband::getMuteParameter (band), Multiband::getSoloParameter (band) });
+        setControlParameters (*table->getAloneKey (band), { Multiband::getMuteParameter (band), Multiband::getSoloParameter (band) });
+    }
+
+    // More: the band, picked by its tabs; its mode's three buttons, each with what it does, and its Sidechain, over the rest of
     // its controls in the order the sound goes: the stereo width, what the compressor hears and how it moves (the master's
     // attack and release among them, which Main hasn't), and its saturation, Drive beside the Ceiling it drives into. What
     // Main's table shows of a band is there alone, one place for each parameter, so that Main and More fit side by side.
@@ -1357,7 +1465,7 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         const auto field = [band] (Multiband::BandField f) { return Multiband::getBandParameter (band, f); };
         const auto isMaster = band == Multiband::master;
 
-        // Its mode, its four buttons' words saying what it is (a name would read as the title of the row under it), beside
+        // Its mode, its three buttons' words saying what it is (a name would read as the title of the row under it), beside
         // whether its compressor hears the key (Sidechain). Where the buttons don't fit (a third of the dock), the mode as a
         // list, named, with Sidechain under it.
         const std::vector<ParameterEntry> modeRow {
@@ -1394,8 +1502,8 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         }
 
         bandControls.push_back ({ field (Multiband::release2), texts::slowRelease });
-        bandControls.push_back (ParameterEntry (field (Multiband::curve), texts::curve).showAs (Shown::steppedKnob));
-        bandControls.push_back (ParameterEntry (field (Multiband::releaseCurve), texts::releaseCurve).showAs (Shown::steppedKnob));
+        bandControls.push_back (ParameterEntry (field (Multiband::curve), texts::curve));
+        bandControls.push_back (ParameterEntry (field (Multiband::releaseCurve), texts::releaseCurve));
         bandControls.push_back ({ field (Multiband::saturation), texts::drive });
 
         if (! isMaster)
@@ -1584,6 +1692,12 @@ juce::Button& MultibandEditor::getBandRowButton (int band)
     return table->getHead (band);
 }
 
+juce::Button& MultibandEditor::getBandKey (int band)
+{
+    jassert (band >= Multiband::low && band <= Multiband::high); // the master has none
+    return *table->getKey (band);
+}
+
 DynamicsCurve& MultibandEditor::getCurve() const noexcept
 {
     return curvePart->curve;
@@ -1668,6 +1782,7 @@ void MultibandEditor::refresh()
 {
     ui::readValues (parameters, values);
     refreshControls (values);
+    table->updateKeys();
     bandsGraph->valuesRead();
     curvePart->curve.valuesRead();
 

@@ -84,7 +84,8 @@ namespace
             .defaultValue = 0.0f,
             .unit = Unit::choice,
             .choices = qualities,
-            .choiceIDs = qualities } },
+            .choiceIDs = qualities,
+            .choicesAreAScale = true } },
         { Saturator::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 1.0f, .unit = Unit::percent } },
     });
 

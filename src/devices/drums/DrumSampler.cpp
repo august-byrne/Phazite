@@ -27,47 +27,31 @@ namespace
 
     constexpr std::string_view chokeGroups[] = { words::chokeGroups::off, "1", "2", "3", "4", "5", "6", "7", "8" };
     constexpr std::string_view chokeGroupIDs[] = { "Off", "1", "2", "3", "4", "5", "6", "7", "8" }; // the names saved in projects
-    constexpr std::string_view modes[] = { ::phazite::text::devices::sampler::modes::oneShot, words::modes::gate };
-    constexpr std::string_view modeIDs[] = { "One Shot", "Gate" }; // the names saved in projects
-    constexpr std::string_view filterTypes[] = { words::filterTypes::off, words::filterTypes::lowPass, words::filterTypes::highPass,
-                                                 words::filterTypes::bandPass };
-    constexpr std::string_view filterTypeIDs[] = { "Off", "Low Pass", "High Pass", "Band Pass" }; // the names saved in projects
+    // The sampler's words for the same choice (devices/sampler/Sampler.h: Playback).
+    namespace playbacks = ::phazite::text::devices::sampler::playbacks;
+    constexpr std::string_view modes[] = { playbacks::trigger, playbacks::gate };
+    constexpr std::string_view modeIDs[] = { "Trigger", "Gate" }; // the names saved in projects
+    constexpr std::string_view filterTypes[] = { words::filterTypes::lowPass, words::filterTypes::highPass, words::filterTypes::bandPass };
+    constexpr std::string_view filterTypeIDs[] = { "Low Pass", "High Pass", "Band Pass" }; // the names saved in projects
     constexpr std::string_view layerModes[] = { words::layerModes::stack, words::layerModes::velocity, words::layerModes::roundRobin,
                                                 words::layerModes::random };
     constexpr std::string_view layerModeIDs[] = { "Stack", "Velocity", "Round Robin", "Random" }; // the names saved in projects
 
     // Each field's ID and name, after its pad's note: saved in projects ("pad36Level") and shown ("Pad 36 Level").
-    constexpr std::string_view fieldIDs[] = {
-        "Level",     "Pan",         "Tune",        "Fine",        "Start",       "Reverse",  "Attack",           "Hold",  "Decay", "Mode",
-        "Sweep",     "SweepTime",   "Filter",      "Cutoff",      "Resonance",   "Velocity", "VelocityToCutoff", "Choke", "Mute",  "Solo",
-        "LayerMode", "Layer1Level", "Layer2Level", "Layer3Level", "Layer4Level", "CutItself"
-    };
-    constexpr std::string_view fieldNames[] = { words::fields::level,
-                                                words::fields::pan,
-                                                words::fields::tune,
-                                                words::fields::fine,
-                                                words::fields::start,
-                                                words::fields::reverse,
-                                                words::fields::attack,
-                                                words::fields::hold,
-                                                words::fields::decay,
-                                                words::fields::mode,
-                                                words::fields::sweep,
-                                                words::fields::sweepTime,
-                                                words::fields::filter,
-                                                words::fields::cutoff,
-                                                words::fields::resonance,
-                                                words::fields::velocity,
-                                                words::fields::velocityToCutoff,
-                                                words::fields::choke,
-                                                words::fields::mute,
-                                                words::fields::solo,
-                                                words::fields::layerMode,
-                                                words::fields::layer1Level,
-                                                words::fields::layer2Level,
-                                                words::fields::layer3Level,
-                                                words::fields::layer4Level,
-                                                words::fields::cutItself };
+    constexpr std::string_view fieldIDs[] = { "Level",       "Pan",         "Tune",     "Fine",      "Start",       "Reverse",
+                                              "Attack",      "Hold",        "Decay",    "Mode",      "Sweep",       "SweepTime",
+                                              "FilterOn",    "Filter",      "Cutoff",   "Resonance", "Velocity",    "VelocityToCutoff",
+                                              "Choke",       "Mute",        "Solo",     "LayerMode", "Layer1Level", "Layer2Level",
+                                              "Layer3Level", "Layer4Level", "CutItself" };
+    constexpr std::string_view fieldNames[] = { words::fields::level,       words::fields::pan,         words::fields::tune,
+                                                words::fields::fine,        words::fields::start,       words::fields::reverse,
+                                                words::fields::attack,      words::fields::hold,        words::fields::decay,
+                                                words::fields::mode,        words::fields::sweep,       words::fields::sweepTime,
+                                                words::fields::filterOn,    words::fields::filter,      words::fields::cutoff,
+                                                words::fields::resonance,   words::fields::velocity,    words::fields::velocityToCutoff,
+                                                words::fields::choke,       words::fields::mute,        words::fields::solo,
+                                                words::fields::layerMode,   words::fields::layer1Level, words::fields::layer2Level,
+                                                words::fields::layer3Level, words::fields::layer4Level, words::fields::cutItself };
     static_assert (std::size (fieldIDs) == fieldsPerPad && std::size (fieldNames) == fieldsPerPad);
 
     constexpr auto ids = makePartTexts<numPads> ("pad", 0, "", fieldIDs);
@@ -117,7 +101,8 @@ namespace
             set (Field::sweep, { .minimum = -48.0f, .maximum = 48.0f, .defaultValue = 0.0f, .unit = Unit::semitones });
             set (Field::sweepTime,
                  { .minimum = 1.0f, .maximum = 2000.0f, .defaultValue = 50.0f, .unit = Unit::milliseconds, .midpoint = 100.0f });
-            set (Field::filter, { .maximum = 3.0f, .unit = Unit::choice, .choices = filterTypes, .choiceIDs = filterTypeIDs });
+            set (Field::filterOn, { .maximum = 1.0f, .unit = Unit::toggle });
+            set (Field::filter, { .maximum = 2.0f, .unit = Unit::choice, .choices = filterTypes, .choiceIDs = filterTypeIDs });
             set (Field::cutoff,
                  { .minimum = 20.0f, .maximum = 20000.0f, .defaultValue = 1000.0f, .unit = Unit::hertz, .scale = Scale::logarithmic });
             set (Field::resonance, { .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent });
@@ -424,7 +409,7 @@ void DrumSampler::startVoice (int pad, int layer, const Sound& sound, float hitV
     voice.pitchOffset = at (Field::sweep);
     voice.pitchFall = std::exp (-1.0 / std::max (1.0, (double) at (Field::sweepTime) * 0.001 * sampleRate));
 
-    voice.filterType = FilterType::off;
+    voice.filtering = false;
     voice.filters = {};
     applyValues (voice, values);
     voices.stamp (voice);
@@ -443,15 +428,17 @@ void DrumSampler::applyValues (Voice& voice, std::span<const float> values)
 
     // Its filter, its cutoff closed by as many semitones as velocity takes off it; a filter switched on as it plays starts
     // from silence.
+    const auto filtering = isOn (values, getParameterIndex (voice.pad, Field::filterOn));
     const auto type = choice<FilterType> (values, getParameterIndex (voice.pad, Field::filter), (int) FilterType::bandPass + 1);
 
-    if (type != voice.filterType)
+    if (filtering != voice.filtering || type != voice.filterType)
     {
+        voice.filtering = filtering;
         voice.filterType = type;
         voice.filters = {};
     }
 
-    if (type == FilterType::off)
+    if (! filtering)
         return;
 
     const auto closed = (double) at (Field::velocityToCutoff) * (1.0 - voice.velocity);
@@ -574,7 +561,7 @@ void DrumSampler::render (float* left, float* right, int numSamples, std::span<c
             }
 
             // Its filter (dsp/Filters.h), each side through its own.
-            if (voice.filterType != FilterType::off)
+            if (voice.filtering)
             {
                 const auto throughFilter = [&voice] (float in, size_t side)
                 {

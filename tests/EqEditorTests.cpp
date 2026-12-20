@@ -16,6 +16,7 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/PowerSwitch.h"
 #include "ui/components/WheelBurst.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/EqEditor.h"
@@ -1025,4 +1026,66 @@ TEST_CASE ("The EQ's band tabs fit in one row in the default dock, each its numb
     const auto footRows = phazite::ui::Space::xs;
     CHECK (countInk (foot, foot.getHeight() - footRows, all) > 0);
     CHECK (countInk (before, before.getHeight() - footRows, all) == 0);
+}
+
+TEST_CASE ("An EQ band's key heads its row: a click takes the band out of the sound, its row and tab faint, and its Undo brings it back")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto eq = addEq (song);
+    s.getHistory().clear();
+    phazite::ui::EqEditor editor ((phazite::makeDeviceHandle (s, eq)));
+    phazite::test::TestWindow window (editor, 552, 268); // the default dock
+    editor.selectBand (2);
+
+    // The key, a PowerSwitch, at the head of the band's row, under the graph, left of the band's Type, lit while it is on.
+    auto& key = editor.getBandSwitch();
+    REQUIRE (dynamic_cast<phazite::ui::PowerSwitch*> (&key) != nullptr);
+    REQUIRE (key.isShowing());
+    CHECK (key.getTitle() == juce::String ("Band 3 On"));
+    CHECK (key.getToggleState() == (valueOf (s, eq, "band3On") > 0.5f));
+    const auto keyBounds = editor.getLocalArea (&key, key.getLocalBounds());
+    auto* type = findControl<juce::ComboBox> (editor, "Band 3 Type");
+    REQUIRE (type != nullptr);
+    CHECK (keyBounds.getRight() + phazite::ui::Space::xs < editor.getLocalArea (type, type->getLocalBounds()).getX());
+    CHECK (keyBounds.getY() >= editor.getLocalArea (&editor.getGraph(), editor.getGraph().getLocalBounds()).getBottom());
+    CHECK (phazite::test::findCutControls (editor).isEmpty());
+    phazite::test::checkChildrenApart (editor);
+
+    // How faint a control is drawn: its alpha and every parent's up to the editor.
+    const auto shownAlpha = [&editor] (juce::Component& control)
+    {
+        auto alpha = 1.0f;
+
+        for (auto* c = &control; c != nullptr && c != &editor; c = c->getParentComponent())
+            alpha *= c->getAlpha();
+
+        return alpha;
+    };
+
+    // Off by a click, one undo step: the curve's band out, its tab and its row faint; Undo brings it back.
+    REQUIRE (key.getToggleState());
+    phazite::test::Mouse mouse (key);
+    mouse.click (key.getLocalBounds().getCentre());
+    CHECK (valueOf (s, eq, "band3On") == doctest::Approx (0.0f));
+    CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Band 3 On"));
+    editor.refresh();
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+    CHECK_FALSE (key.getToggleState());
+    CHECK_FALSE (editor.isBandTabOn (2));
+    CHECK (shownAlpha (*type) < 1.0f);
+    CHECK (shownAlpha (key) == 1.0f); // the key itself stays whole, to be clicked again
+
+    phazite::undo (s);
+    editor.refresh();
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+    CHECK (key.getToggleState());
+    CHECK (editor.isBandTabOn (2));
+    CHECK (shownAlpha (*type) == 1.0f);
+
+    // Another band selected: the same key, now that band's.
+    setValue (song, eq, "band5On", 0.0f);
+    editor.selectBand (4);
+    CHECK (key.getTitle() == juce::String ("Band 5 On"));
+    CHECK_FALSE (key.getToggleState());
 }

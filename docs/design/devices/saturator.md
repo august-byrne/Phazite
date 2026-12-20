@@ -173,8 +173,10 @@ the curve left straight, the sound at 50 % is the sound at 100 %, to 60 dB under
     lights up and its corner names the Drive, which nothing else on the picture repeats. It takes the width the dock has
     to spare.
   - **Drive**, as a large knob, and under it **Color** and **Tone**, untitled: their knobs say what they are.
-  - **Band:** its switch at the right end of the part's title, as a synth's parts have theirs; while it is off the part
-    shows faint. A picture of the spectrum of what comes in, pale, and of what goes out, in the device's colour, with
+  - **Range**, untitled (the name it shows alone by, which Band, its button's, can't be): a button named Band beside
+    the Low Cut and High Cut, lit while the band is on, as the Sampler's Loop is:
+    Band is an option of the curve, not a stage with controls of its own, so it takes no power key; while it is off
+    the Low Cut and High Cut are faint and still. Over them a picture of the spectrum of what comes in, pale, and of what goes out, in the device's colour, with
     the band lit between the Low Cut and the High Cut as it plays; its two edges drag sideways from where they are
     drawn, the nearer one lit under the pointer and named in the picture's corner, each drag one undo step that Escape
     takes back. The High Cut stays an octave above the Low Cut: a drag of the High Cut stops there, and a drag of the

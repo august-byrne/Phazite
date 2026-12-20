@@ -234,10 +234,24 @@ TEST_CASE ("The multiband's bands: muted, off (the mid band taking its room) and
 {
     auto values = getDefaults();
 
-    // Muting the low band takes the bass away, and leaves the middle.
-    set (values, "lowMode", (float) Multiband::Mode::muted);
+    // Muting the low band by its key takes the bass away, and leaves the middle and the highs as they were.
+    set (values, "lowMute", 1.0f);
     CHECK (levelOut (values, 50.0, -20.0f) < -45.0f);
     CHECK (levelOut (values, 1000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+    CHECK (levelOut (values, 12000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+
+    // Muting the mid band takes the middle away; the bass and the highs stay.
+    values = getDefaults();
+    set (values, "midMute", 1.0f);
+    CHECK (levelOut (values, 1000.0, -20.0f) < -45.0f);
+    CHECK (levelOut (values, 50.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+    CHECK (levelOut (values, 12000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+
+    // A muted band is silent while another is soloed too, and soloing it doesn't bring it back: mute wins, as on a track.
+    values = getDefaults();
+    set (values, "highMute", 1.0f);
+    set (values, "highSolo", 1.0f);
+    CHECK (levelOut (values, 12000.0, -20.0f) < -45.0f);
 
     // With the low band off, the mid band covers the bass: its pre gain raises it.
     values = getDefaults();
@@ -251,6 +265,27 @@ TEST_CASE ("The multiband's bands: muted, off (the mid band taking its room) and
     set (values, "highSolo", 1.0f);
     CHECK (levelOut (values, 50.0, -20.0f) < -45.0f);
     CHECK (levelOut (values, 12000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+
+    // The mid band on Bypass plays its own sound, so its solo counts as any band's: the bass and the highs go.
+    values = getDefaults();
+    set (values, "midMode", (float) Multiband::Mode::off);
+    set (values, "midSolo", 1.0f);
+    CHECK (levelOut (values, 50.0, -20.0f) < -45.0f);
+    CHECK (levelOut (values, 12000.0, -20.0f) < -45.0f);
+    CHECK (levelOut (values, 1000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+
+    // A low band on Bypass with the mid band muted: the mid band, which plays its room, takes the bass away with it.
+    values = getDefaults();
+    set (values, "lowMode", (float) Multiband::Mode::off);
+    set (values, "midMute", 1.0f);
+    CHECK (levelOut (values, 50.0, -20.0f) < -45.0f);
+
+    // A low band on Bypass has no room of its own (the mid band plays it), so its solo silences nothing.
+    values = getDefaults();
+    set (values, "lowMode", (float) Multiband::Mode::off);
+    set (values, "lowSolo", 1.0f);
+    for (const auto frequency : { 50.0, 1000.0, 12000.0 })
+        CHECK (levelOut (values, frequency, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
 }
 
 TEST_CASE ("The multiband's Band Mix, its master band driven by the mid band, its saturation and stereo separation")
@@ -313,22 +348,12 @@ TEST_CASE ("The low and high bands stop compressing for Hears Mid only while the
     CHECK (levelOut (values, 12000.0, -10.0f) == doctest::Approx (-10.0f).epsilon (0.05));
 
     // While the master's mode isn't On, its compressor hears nothing, and the low and high bands compress as without it.
-    for (const auto mode : { Multiband::Mode::compressionOff, Multiband::Mode::muted, Multiband::Mode::off })
+    for (const auto mode : { Multiband::Mode::compressionOff, Multiband::Mode::off })
     {
         CAPTURE ((int) mode);
         set (values, "masterMode", (float) mode);
-        const auto bass = levelOut (values, 50.0, -10.0f), high = levelOut (values, 12000.0, -10.0f);
-
-        if (mode == Multiband::Mode::muted)
-        {
-            CHECK (bass < -60.0f); // the master silent
-            CHECK (high < -60.0f);
-        }
-        else
-        {
-            CHECK (bass < -25.0f);
-            CHECK (high < -25.0f);
-        }
+        CHECK (levelOut (values, 50.0, -10.0f) < -25.0f);
+        CHECK (levelOut (values, 12000.0, -10.0f) < -25.0f);
     }
 
     // While the master's Sidechain is on, its compressor hears the key, not the mid band: the low and high bands compress.

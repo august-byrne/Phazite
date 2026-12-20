@@ -142,12 +142,13 @@ The inspector on the right shows the properties of what is selected, a name and 
 |---|---|
 | Nothing | The song's tempo, time signature, key and length |
 | A track | Its name, colour, volume, pan, mute and solo, output, instrument, effects, automation mode and sends |
-| Clips | Name, start, length, mute and fades; for audio clips also gain and pitch |
-| Notes | Start, length, pitch, velocity, MIDI channel and mute |
+| Clips | Name, start, length and fades; for audio clips also gain and pitch |
+| Notes | Start, length, pitch, velocity and MIDI channel |
 | Automation points | The parameter, place, value and bend |
 | A section | Name, colour, place and length |
 
-Values are fields: drag, scroll or type in them. With several notes, clips or points selected, a value that differs
+Selected clips or notes have a key in the inspector's title, lit while they play, as a track's is: a click mutes them,
+and again plays them. It has no solo. Values are fields: drag, scroll or type in them. With several notes, clips or points selected, a value that differs
 among them shows its range ("64 to 100"). Dragged or scrolled, each changes by as much; typed, each takes the value you
 typed.
 

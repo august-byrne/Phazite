@@ -4,6 +4,7 @@
 #include "internal/Devices.h"
 #include "internal/DrumKit.h"
 #include "internal/ParameterHandle.h"
+#include "internal/Parameters.h"
 #include "internal/ReverbSound.h"
 #include "internal/SamplerInstruments.h"
 #include "internal/SamplerSound.h"
@@ -21,6 +22,7 @@
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteText/model-devices.h>
+#include <algorithm>
 
 namespace phazite
 {
@@ -95,6 +97,25 @@ ParameterHandle DeviceHandle::getParameter (std::string_view id, const juce::Str
         return makeParameterHandle (*song, { impl->id, phazite::toString (id) }, undoName);
 
     return {};
+}
+
+void DeviceHandle::switchOnAlone (std::string_view id, const std::vector<std::string_view>& among) const
+{
+    auto* song = songOf (impl);
+
+    if (song == nullptr)
+        return;
+
+    const auto refOf = [this] (std::string_view each) { return ParameterRef { impl->id, phazite::toString (each) }; };
+    const auto isOnNow = [song, &refOf] (std::string_view each) { return getValueSetByHand (*song, refOf (each)) >= 0.5f; };
+    const auto alone =
+        isOnNow (id) && std::none_of (among.begin(), among.end(), [&] (std::string_view other) { return other != id && isOnNow (other); });
+
+    const UndoStep step (*song, getChangeName (*song, refOf (id)));
+
+    for (const auto each : among)
+        if (const auto value = ! alone && each == id ? 1.0f : 0.0f; isOnNow (each) != (value > 0.5f))
+            setValueSetByHand (*song, refOf (each), value);
 }
 
 SidechainChoice DeviceHandle::getSidechainSource() const

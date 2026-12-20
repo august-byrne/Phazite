@@ -277,11 +277,14 @@ void addDrumFiltersSong (TestSong& song)
     song.setTempo (120.0);
     const auto track = song.firstTrack;
     const auto drums = song.setInstrument (track, DrumSampler::typeID);
+    song.setParameter (drums, "pad36FilterOn", 1.0f);
     song.setParameter (drums, "pad36Filter", (float) DrumSampler::FilterType::lowPass);
     song.setParameter (drums, "pad36Cutoff", 150.0f);
     song.setParameter (drums, "pad36Resonance", 0.6f);
+    song.setParameter (drums, "pad38FilterOn", 1.0f);
     song.setParameter (drums, "pad38Filter", (float) DrumSampler::FilterType::highPass);
     song.setParameter (drums, "pad38Cutoff", 2000.0f);
+    song.setParameter (drums, "pad42FilterOn", 1.0f);
     song.setParameter (drums, "pad42Filter", (float) DrumSampler::FilterType::bandPass);
     song.setParameter (drums, "pad42Cutoff", 8000.0f);
     song.setParameter (drums, "pad42VelocityToCutoff", 36.0f);

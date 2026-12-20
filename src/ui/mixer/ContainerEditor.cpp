@@ -67,64 +67,47 @@ namespace
 
 //==============================================================================
 ChainSwitch::ChainSwitch (ProjectContext& projectContext)
-    : juce::Button (words::containerEditor::muteAndSolo),
+    : MuteSoloSwitch (words::containerEditor::muteAndSolo),
       context (projectContext)
 {
-    setButtonIntent (*this, ButtonIntent::toggle);
-    setMouseClickGrabsKeyboardFocus (false);
 }
 
 void ChainSwitch::setChain (DeviceID id)
 {
     chain = id;
-    shown.reset();
-    setTitle ({});
     update();
 }
 
 void ChainSwitch::update()
 {
     const auto info = getChain (context, chain);
-    const auto state =
-        info.has_value() ? std::optional (MuteSolo { info->muted, info->soloed, ! info->heard && ! info->muted }) : std::nullopt;
 
-    if (state == shown && getTitle().isNotEmpty())
+    if (! info.has_value())
+    {
+        show (std::nullopt, words::containerEditor::muteAndSolo, {});
         return;
+    }
 
-    shown = state;
-    setEnabled (shown.has_value());
-
+    const MuteSolo state { info->muted, info->soloed, ! info->heard && ! info->muted };
     namespace states = words::containerEditor::states;
-    const auto stateText = ! shown.has_value()     ? juce::String()
-                           : shown->muted          ? juce::String (shown->soloed ? states::mutedAndSoloed : states::muted)
-                           : shown->soloed         ? juce::String (states::soloed)
-                           : shown->silencedBySolo ? juce::String (states::silencedBySolo)
-                                                   : juce::String (states::playing);
-    setTitle (::phazite::text::ui::components::trackSwitch::titled (stateText)); // what screen readers say
-    setTooltip (shown.has_value() ? describeSwitch (*shown) : juce::String());
-    repaint();
+    const auto stateText = state.muted            ? juce::String (state.soloed ? states::mutedAndSoloed : states::muted)
+                           : state.soloed         ? juce::String (states::soloed)
+                           : state.silencedBySolo ? juce::String (states::silencedBySolo)
+                                                  : juce::String (states::playing);
+    show (state, ::phazite::text::ui::components::trackSwitch::titled (stateText), describeSwitch (state));
 }
 
-void ChainSwitch::clicked (const juce::ModifierKeys& mods)
+void ChainSwitch::toggleMute()
 {
-    if (! shown.has_value())
-        return;
+    toggleChainMute (context, chain);
+}
 
-    // A click (or Space while it has the keyboard focus) mutes; a right-click solos, alone or, with Ctrl, along with others.
-    if (! mods.isPopupMenu())
-        toggleChainMute (context, chain);
-    else if (mods.isCommandDown())
-        toggleChainSolo (context, chain);
-    else
+void ChainSwitch::toggleSolo (bool alone)
+{
+    if (alone)
         toggleChainSoloAlone (context, chain);
-
-    update();
-}
-
-void ChainSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
-{
-    if (shown.has_value())
-        paintMuteSoloLight (g, *this, symbol, *shown, isHighlighted, isDown);
+    else
+        toggleChainSolo (context, chain);
 }
 
 //==============================================================================

@@ -453,7 +453,6 @@ private:
 TimeEditor::TimeEditor (const DeviceHandle& handle)
     : DeviceEditorBase (handle)
 {
-    using Shown = ParameterEntry::Shown;
     picture = &keep (std::make_unique<Picture> (device));
 
     // Engage, in the header in every mode, as wide as a large knob's cell, to hit while the song plays.
@@ -480,12 +479,11 @@ TimeEditor::TimeEditor (const DeviceHandle& handle)
         makeControlsPart ({}, { Time::loop, Time::speed, Time::smooth }, 3).withName (words::timeEditor::parts::controls);
     const auto stutter = makeControlsPart ({}, { Time::slice, Time::every, Time::gate, Time::pitch, Time::smooth }, 3)
                              .withName (words::timeEditor::parts::controls);
-    const auto tapeStop =
-        makeControlsPart ({},
-                          { ParameterEntry (Time::stop).swapsWith (ParameterEntry (Time::stopNote).showAs (Shown::steppedKnob), synced),
-                            Time::stopSync, Time::start, Time::curve },
-                          2)
-            .withName (words::timeEditor::parts::controls);
+    const auto tapeStop = makeControlsPart ({},
+                                            { ParameterEntry (Time::stop).swapsWith (ParameterEntry (Time::stopNote), synced),
+                                              Time::stopSync, Time::start, Time::curve },
+                                            2)
+                              .withName (words::timeEditor::parts::controls);
 
     setModes (Time::mode, { { { picturePart }, { halfSpeed } }, { { picturePart }, { stutter } }, { { picturePart }, { tapeStop } } },
               modeTips);

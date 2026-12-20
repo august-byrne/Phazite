@@ -35,6 +35,11 @@ public:
     // The parameter with that ID; its changes are undo steps named "Change" and its name, or undoName.
     ParameterHandle getParameter (std::string_view id, const juce::String& undoName = {}) const;
 
+    // A toggle switched on alone among its kind (a drum pad's solo among the pads', a Multiband band's among the bands'), the
+    // others off; or, where it was the one on, every one off: one undo step, named as a change of it is. The toggle is among
+    // those named, by their IDs.
+    void switchOnAlone (std::string_view id, const std::vector<std::string_view>& among) const;
+
     // The track its sidechain listens to, or none.
     SidechainChoice getSidechainSource() const;
 

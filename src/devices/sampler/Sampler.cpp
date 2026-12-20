@@ -126,8 +126,8 @@ namespace
         { Sampler::fadeOut, makeTime ("fadeOut", words::parameters::fadeOut, 0.0f, 10.0f, 1000.0f, 50.0f) },
         { Sampler::sliceBy, makeChoice ("sliceBy", words::parameters::sliceBy, sliceMethods, sliceMethodIDs, 0.0f) },
         { Sampler::sensitivity, makePercent ("sensitivity", words::parameters::sensitivity, 0.5f) },
-        { Sampler::sliceDivision, makeChoice ("sliceDivision", words::parameters::sliceDivision, dsp::noteValueNames, dsp::noteValueIDs,
-                                              2.0f) }, // a sixteenth note
+        { Sampler::sliceDivision, asScale (makeChoice ("sliceDivision", words::parameters::sliceDivision, dsp::noteValueNames,
+                                                       dsp::noteValueIDs, 2.0f)) }, // a sixteenth note
         { Sampler::sliceCount,
           { .id = "sliceCount",
             .name = words::parameters::sliceCount,
@@ -160,7 +160,7 @@ namespace
             .scale = Scale::logarithmic } },
         { Sampler::resonance, makePercent ("resonance", words::parameters::resonance, 0.15f) },
         { Sampler::filterSlope,
-          makeChoice ("filterSlope", words::parameters::filterSlope, dsp::filterSlopeNames, dsp::filterSlopeIDs, 0.0f) },
+          asScale (makeChoice ("filterSlope", words::parameters::filterSlope, dsp::filterSlopeNames, dsp::filterSlopeIDs, 0.0f)) },
         { Sampler::keyTracking, makePercent ("keyTracking", words::parameters::keyTracking, 0.5f) },
         { Sampler::filterVelocity, makePercent ("filterVelocity", words::parameters::filterVelocity, 0.0f) },
         { Sampler::filterEnvelope,

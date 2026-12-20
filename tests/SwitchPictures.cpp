@@ -8,15 +8,21 @@
 // picture <look>-<mode>-<1x|2x>.png, and manifest.txt saying what each shows.
 #include "AppScreen.h"
 #include "GoldenFiles.h"
+#include "UiTestHelpers.h"
 #include "devices/fm/FmSynth.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/modulation/ModulationModel.h"
+#include "model/notes/NotesModel.h"
 #include "ui/components/ArmButton.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/components/TrackSwitch.h"
+#include "ui/devices/DrumSamplerEditor.h"
+#include "ui/devices/EqEditor.h"
 #include "ui/devices/FmEditor.h"
 #include "ui/devices/ModulatorEditor.h"
+#include "ui/devices/MultibandEditor.h"
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/ContainerEditor.h"
 #include "ui/mixer/DeviceSlots.h"
@@ -364,6 +370,18 @@ TEST_CASE ("Pictures of the on/off switch in every place it shows" * doctest::te
     // A track with the FM, for its operators' rows.
     const auto keysFm = addNamedTrack (song, "Keys FM");
     const auto fm = addDevice (song, keysFm, "FM", context);
+    // Tracks with an EQ, a Drum Sampler and a Multiband, for the keys of an EQ's band, a drum pad and a Multiband's band.
+    const auto tone = addNamedTrack (song, "Tone");
+    const auto toneEq = addDevice (song, tone, "EQ", context);
+    const auto drums = addNamedTrack (song, "Drums");
+    const auto drumSampler = addDevice (song, drums, "Drum Sampler", context);
+    const auto bands = addNamedTrack (song, "Bands");
+    const auto multiband = addDevice (song, bands, "Multiband", context);
+    // A clip on Lead with two notes, for the inspector's key of a clip and of notes.
+    const auto clip = phazite::addMidiClipAt (context, lead, phazite::BeatPosition());
+    const auto c4 = phazite::addNote (context, clip, 60, phazite::BeatPosition(), phazite::BeatDuration::fromBeats (1.0), 100);
+    const auto e4 =
+        phazite::addNote (context, clip, 64, phazite::BeatPosition::fromBeats (1.0), phazite::BeatDuration::fromBeats (1.0), 100);
     dispatchPendingMessages();
     phazite::setDeviceOn (context, reverb, false);
     phazite::setDeviceOn (context, compressor, false);
@@ -411,6 +429,14 @@ TEST_CASE ("Pictures of the on/off switch in every place it shows" * doctest::te
         "  part-off: the Stereo's editor round its Bass part, switched off (its controls faint), the parts beside it without switches.");
     manifest.add ("  fm-operators: the FM's editor's Overview, its four operators' rows, each with its switch at its head's left, all on.");
     manifest.add ("  modulator: two LFOs' editors' title rows side by side, the first on, the second off.");
+    manifest.add ("  eq-band: the EQ's editor, its selected band's row with its key at the head (Band 3, on), then Band 3 off: its");
+    manifest.add ("    tab, dot, name and controls faint.");
+    manifest.add ("  drum-pad-key: the Drum Sampler's editor, the selected pad's (36) key for mute and solo at its name row's left:");
+    manifest.add ("    playing, muted, then soloed.");
+    manifest.add ("  multiband-band-key: the Multiband's editor, each band's key for mute and solo at its head's left: all playing,");
+    manifest.add ("    then Mid muted and High soloed (so Low and Mid are silenced by the solo).");
+    manifest.add ("  inspector-clip: the inspector with a MIDI clip selected, its Plays key in the title: playing, then muted.");
+    manifest.add ("  inspector-notes: the inspector with two notes selected, its Plays key in the title: playing, then muted.");
     manifest.add (
         "  states: a device's switch off and on, as large as a track's (24 px) and in a part's title row (18 px), at rest, under the");
     manifest.add (
@@ -660,9 +686,178 @@ TEST_CASE ("Pictures of the on/off switch in every place it shows" * doctest::te
                     write ("fm-operators", look, mode, scale, snapshot (getAreaOf (screen.window, { overview }), scale));
             }
 
+            // The EQ's selected band's row: on, then off.
+            {
+                context.getSongSelection().selectOnly (tone);
+                dispatchPendingMessages();
+                screen.showInDevicesView (toneEq);
+                auto* eqEditor = findAll<phazite::ui::EqEditor> (screen.shell).getFirst();
+                REQUIRE (eqEditor != nullptr);
+                REQUIRE (eqEditor->isShowing());
+                juce::Component::unfocusAllComponents();
+                settle (50);
+                std::vector<juce::Image> pictures[2];
+
+                for (int off = 0; off < 2; ++off)
+                {
+                    auto& key = eqEditor->getBandSwitch();
+
+                    if (off == 1)
+                    {
+                        Mouse (key).click (key.getLocalBounds().getCentre());
+                        dispatchPendingMessages();
+                        juce::Component::unfocusAllComponents();
+                        Mouse (screen.window).moveTo ({ -100, -100 });
+                        settle (400); // the fade of what the key switched out
+                    }
+
+                    for (int each = 0; each < 2; ++each)
+                        pictures[each].push_back (snapshot (getAreaOf (screen.window, { eqEditor }), each == 0 ? 1.0f : 2.0f));
+                }
+
+                auto& key = eqEditor->getBandSwitch();
+                Mouse (key).click (key.getLocalBounds().getCentre());
+                dispatchPendingMessages();
+
+                for (int each = 0; each < 2; ++each)
+                    write ("eq-band", look, mode, each == 0 ? 1.0f : 2.0f, join (pictures[each], background));
+            }
+
+            // The drum pad's key: playing, muted, soloed.
+            {
+                context.getSongSelection().selectOnly (drums);
+                dispatchPendingMessages();
+                screen.showInDevicesView (drumSampler);
+                auto* drumEditor = findAll<phazite::ui::DrumSamplerEditor> (screen.shell).getFirst();
+                REQUIRE (drumEditor != nullptr);
+                REQUIRE (drumEditor->isShowing());
+                juce::Component::unfocusAllComponents();
+                settle (50);
+                std::vector<juce::Image> pictures[2];
+                auto& key = drumEditor->getPadSwitch();
+
+                for (int state = 0; state < 3; ++state)
+                {
+                    if (state == 1)
+                        Mouse (key).click (key.getLocalBounds().getCentre());
+                    else if (state == 2)
+                    {
+                        Mouse (key).click (key.getLocalBounds().getCentre()); // playing again
+                        Mouse (key).click (key.getLocalBounds().getCentre(), juce::ModifierKeys::rightButtonModifier);
+                    }
+
+                    dispatchPendingMessages();
+                    juce::Component::unfocusAllComponents();
+                    Mouse (screen.window).moveTo ({ -100, -100 });
+                    settle (50);
+
+                    for (int each = 0; each < 2; ++each)
+                        pictures[each].push_back (snapshot (getAreaOf (screen.window, { drumEditor }), each == 0 ? 1.0f : 2.0f));
+                }
+
+                Mouse (key).click (key.getLocalBounds().getCentre(), juce::ModifierKeys::rightButtonModifier);
+                dispatchPendingMessages();
+
+                for (int each = 0; each < 2; ++each)
+                    write ("drum-pad-key", look, mode, each == 0 ? 1.0f : 2.0f, join (pictures[each], background));
+            }
+
+            // The Multiband's bands' keys: all playing, then Mid muted and High soloed.
+            {
+                context.getSongSelection().selectOnly (bands);
+                dispatchPendingMessages();
+                screen.showInDevicesView (multiband);
+                auto* multibandEditor = findAll<phazite::ui::MultibandEditor> (screen.shell).getFirst();
+                REQUIRE (multibandEditor != nullptr);
+                REQUIRE (multibandEditor->isShowing());
+                juce::Component::unfocusAllComponents();
+                settle (50);
+                std::vector<juce::Image> pictures[2];
+
+                for (int state = 0; state < 2; ++state)
+                {
+                    if (state == 1)
+                    {
+                        auto& mid = multibandEditor->getBandKey (1);
+                        auto& high = multibandEditor->getBandKey (2);
+                        Mouse (mid).click (mid.getLocalBounds().getCentre());
+                        Mouse (high).click (high.getLocalBounds().getCentre(), juce::ModifierKeys::rightButtonModifier);
+                        dispatchPendingMessages();
+                        juce::Component::unfocusAllComponents();
+                        Mouse (screen.window).moveTo ({ -100, -100 });
+                        settle (50);
+                    }
+
+                    for (int each = 0; each < 2; ++each)
+                        pictures[each].push_back (snapshot (getAreaOf (screen.window, { multibandEditor }), each == 0 ? 1.0f : 2.0f));
+                }
+
+                auto& mid = multibandEditor->getBandKey (1);
+                auto& high = multibandEditor->getBandKey (2);
+                Mouse (mid).click (mid.getLocalBounds().getCentre());
+                Mouse (high).click (high.getLocalBounds().getCentre(), juce::ModifierKeys::rightButtonModifier);
+                dispatchPendingMessages();
+
+                for (int each = 0; each < 2; ++each)
+                    write ("multiband-band-key", look, mode, each == 0 ? 1.0f : 2.0f, join (pictures[each], background));
+            }
+
             context.getSongSelection().selectOnly (lead);
             dispatchPendingMessages();
             screen.showView<phazite::ui::Playlist> ("view.playlist");
+
+            // The inspector with the clip, then with its notes: playing, then muted.
+            for (const auto* place : { "inspector-clip", "inspector-notes" })
+            {
+                const auto notes = juce::String (place) == "inspector-notes";
+                auto& selection = context.getSongSelection();
+
+                if (notes)
+                {
+                    selection.setNoteClips ({ clip });
+                    selection.selectNotes ({ c4, e4 });
+                }
+                else
+                {
+                    selection.selectOnly (clip);
+                }
+
+                dispatchPendingMessages();
+                auto& shown = screen.showView<phazite::ui::Inspector> ("view.toggleInspector");
+                juce::Component::unfocusAllComponents();
+                settle (50);
+                std::vector<juce::Image> pictures[2];
+
+                for (int muted = 0; muted < 2; ++muted)
+                {
+                    auto* plays = dynamic_cast<juce::Button*> (findComponentWithTitle (shown, "Plays"));
+                    REQUIRE (plays != nullptr);
+
+                    if (muted == 1)
+                    {
+                        Mouse (*plays).click (plays->getLocalBounds().getCentre());
+                        dispatchPendingMessages();
+                        juce::Component::unfocusAllComponents();
+                        Mouse (screen.window).moveTo ({ -100, -100 });
+                        settle (50);
+                    }
+
+                    for (int each = 0; each < 2; ++each)
+                        pictures[each].push_back (snapshot (getAreaOf (screen.window, { &shown }), each == 0 ? 1.0f : 2.0f));
+                }
+
+                auto* plays = dynamic_cast<juce::Button*> (findComponentWithTitle (shown, "Plays"));
+                REQUIRE (plays != nullptr);
+                Mouse (*plays).click (plays->getLocalBounds().getCentre());
+                dispatchPendingMessages();
+                REQUIRE (screen.registry.invoke ("view.toggleInspector")); // hidden again
+
+                for (int each = 0; each < 2; ++each)
+                    write (place, look, mode, each == 0 ? 1.0f : 2.0f, join (pictures[each], background));
+            }
+
+            context.getSongSelection().selectOnly (lead);
+            dispatchPendingMessages();
 
             // The modulators' title rows, and the states sheet.
             auto* firstPower = findSwitches (modulators.first).getFirst();

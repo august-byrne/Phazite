@@ -211,6 +211,19 @@ juce::String getShownName (const juce::String& name, const juce::String& partTit
 }
 
 //==============================================================================
+namespace
+{
+    // Whether every option's first word is a number, so that the buttons can show the numbers alone ("12", "24" for "12
+    // dB/oct" and "24 dB/oct"), the unit said once by the control's name and help.
+    bool areAllNumbers (const std::vector<juce::String>& texts)
+    {
+        // not user text: the characters a number is written with
+        return ! texts.empty()
+               && std::all_of (texts.begin(), texts.end(), [] (const juce::String& text)
+                               { return text.isNotEmpty() && text.containsAnyOf ("0123456789") && text.containsOnly ("0123456789.-+"); });
+    }
+} // namespace
+
 std::vector<juce::String> getOptionTexts (const devices::ParameterInfo& parameter)
 {
     std::vector<juce::String> texts, numbers;
@@ -232,14 +245,6 @@ std::vector<juce::String> getOptionTexts (const devices::ParameterInfo& paramete
     }
 
     return sameUnit && ! numbers.empty() && areAllNumbers (numbers) ? numbers : texts;
-}
-
-bool areAllNumbers (const std::vector<juce::String>& texts)
-{
-    // not user text: the characters a number is written with
-    return ! texts.empty()
-           && std::all_of (texts.begin(), texts.end(), [] (const juce::String& text)
-                           { return text.isNotEmpty() && text.containsAnyOf ("0123456789") && text.containsOnly ("0123456789.-+"); });
 }
 
 namespace
@@ -333,8 +338,9 @@ struct ParameterControls::Control
     std::unique_ptr<ParameterSwitch> toggle;
     std::unique_ptr<ParameterAttachment> knobAttachment;
     std::unique_ptr<ChoiceAttachment> boxAttachment;
-    int ownWidth = 0; // its cell's least
-    int nameLeft = 0; // what its name takes at its left, where a row of strips carries names
+    int ownWidth = 0;     // its cell's least
+    int nameLeft = 0;     // what its name takes at its left, where a row of strips carries names
+    bool stacked = false; // buttons one over the other in a knob's cell (ParameterEntry::Shown::buttonsDown)
 
     // In a table of strips, with its row shown alone (showRowAlone()): its column's name, on it (a strip's caption) or at its
     // left (sideName, a list's or buttons'), and what its cell then takes.
@@ -467,8 +473,9 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
     const auto knob = getKnobWidth();
     const auto gap = getGap();
 
-    // A choice by its count: two to six options whose buttons fit in three cells as buttons, more numbers as a stepped knob,
-    // the rest as a list.
+    // A choice by its count: a scale (ParameterInfo::choicesAreAScale) as buttons where its options are two or three and
+    // fit, else as a stepped knob; any other choice as buttons where its options are two to six and fit in three cells, else
+    // as a list.
     auto kind = parameter.unit == devices::Unit::toggle ? Control::Kind::toggle : Control::Kind::knob;
     const auto texts = parameter.unit == devices::Unit::choice
                            ? (entry.buttonTexts.empty() ? getOptionTexts (parameter) : entry.buttonTexts)
@@ -480,13 +487,11 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
         {
             case ParameterEntry::Shown::buttons:
             case ParameterEntry::Shown::buttonsByText:
+            case ParameterEntry::Shown::buttonsDown:
                 kind = Control::Kind::buttons;
                 break;
             case ParameterEntry::Shown::list:
                 kind = Control::Kind::list;
-                break;
-            case ParameterEntry::Shown::steppedKnob:
-                kind = Control::Kind::knob;
                 break;
             case ParameterEntry::Shown::byCount:
             {
@@ -496,20 +501,27 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
                 for (const auto& text : texts)
                     widest = std::max (widest, getTextWidth (juce::Font (juce::FontOptions (TextSize::body)), text));
 
-                kind = count >= 2 && count <= 6 && count * (widest + 2 * Space::s) <= 3 * getCellWidth (size) ? Control::Kind::buttons
-                       : count > 6 && areAllNumbers (texts)                                                   ? Control::Kind::knob
-                                                                                                              : Control::Kind::list;
+                const auto fits = count * (widest + 2 * Space::s) <= 3 * getCellWidth (size);
+
+                if (parameter.choicesAreAScale)
+                    kind = count <= 3 && fits ? Control::Kind::buttons : Control::Kind::knob;
+                else
+                    kind = count >= 2 && count <= 6 && fits ? Control::Kind::buttons : Control::Kind::list;
+
                 break;
             }
         }
     }
 
     control->kind = kind;
+    control->stacked = kind == Control::Kind::buttons && entry.shown == ParameterEntry::Shown::buttonsDown;
+    jassert (! control->stacked || ((size == Size::compact || size == Size::large) && texts.size() == 2));
 
     // Its name over nothing for a switch, whose button carries it; else in the line under the control. In a table of strips,
     // over its column for its first row's alone; a strip that carries its name, on it, and a list or buttons, left of them.
     const auto namedOnStrip = size == Size::namedStrip && kind == Control::Kind::knob;
-    const auto hasNameLine = entry.named && kind != Control::Kind::toggle && ! namedOnStrip && (size != Size::strip || namedAbove);
+    const auto hasNameLine =
+        entry.named && kind != Control::Kind::toggle && ! control->stacked && ! namedOnStrip && (size != Size::strip || namedAbove);
     const auto nameWidth = hasNameLine ? getTextWidth (getNameFont(), shownName) + Space::xs : 0;
     const auto nameLeft = size == Size::namedStrip ? nameWidth : 0; // what a name left of its control takes of the cell
 
@@ -579,7 +591,8 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
             control->buttons = std::make_unique<ChoiceButtons> (device, entry.parameter,
                                                                 entry.shown == ParameterEntry::Shown::buttonsByText
                                                                     ? ChoiceButtons::Direction::acrossByText
-                                                                    : ChoiceButtons::Direction::across,
+                                                                : control->stacked ? ChoiceButtons::Direction::down
+                                                                                   : ChoiceButtons::Direction::across,
                                                                 entry.tooltips, texts, entry.picture);
 
             if (entry.tooltips.empty())
@@ -1223,6 +1236,9 @@ void ParameterControls::placeControl (Control& control, juce::Rectangle<int> cel
 
     if (control.kind == Control::Kind::knob)
         control.knob->setBounds (top.withSizeKeepingCentre (knob, knob));
+    else if (control.stacked) // from the knobs' top, as tall as its buttons, in what the cell has
+        control.getComponent()->setBounds (top.getX() + (top.getWidth() - drawn) / 2, top.getY(), drawn,
+                                           std::min (control.buttons->getPreferredHeight(), top.getHeight() + cell.getHeight()));
     else
         control.getComponent()->setBounds (top.withSizeKeepingCentre (drawn, controlHeight));
 
@@ -1625,7 +1641,7 @@ int ChoiceButtons::getCompactWidth() const
     }
 
     // The margins a button's text keeps at each side (LookAndFeel::drawButtonText()), at most Space::s.
-    return (widest + 2 * Space::s) * buttons.size();
+    return (widest + 2 * Space::s) * (direction == Direction::down ? 1 : buttons.size());
 }
 
 void ChoiceButtons::showParameter (const DeviceHandle& device, devices::DeviceParameter choiceParameter)

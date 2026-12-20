@@ -434,9 +434,9 @@ the editor's, or a redesign waiting in the backlog.
    (`DeviceLayout::Part::titleSwitch`).
    Its tooltip is its parameter's help where that says what the switch does (the FM's Filter Envelope On), else that it
    switches the part.
-6. **A choice shows by its count:** two to six options whose buttons fit three cells are buttons (`ChoiceButtons`),
-   more options that are all numbers a stepped knob, any other a list as wide as its longest option; a switch is a
-   button with its name. A mode that changes the whole page is a choice in the header (`DeviceEditorBase::setModes()`),
+6. **A choice shows by what it is**, by the questions in [window.md](window.md), "One on/off switch": a scale is
+   marked in its description (`ParameterInfo::choicesAreAScale`), and the frame picks its control by its count
+   (`ParameterEntry::Shown::byCount`, `ChoiceButtons`, a stepped `Knob` or a list). A mode that changes the whole page is a choice in the header (`DeviceEditorBase::setModes()`),
    and what the whole device is set by is in the header too.
 
 Each device's page says what its own editor shows and what can be dragged there.
@@ -465,7 +465,7 @@ parameters' IDs.
 The Multiband's other names say what they do: Band Mix (LMH Mix), Slow Release (Release 2, the release that slows into
 the gain), Release Curve (Rel Curve, as the Compressor's) and Hears Mid (Mid Drives: the master's compressor hears the
 mid band). The FM's Pitch part is Pitch Envelope, an operator's Phase its Start Phase and its Key its Key Scale; the
-Drum Sampler's Modes are Sample Mode and Layer Mode; the Vocoder's band width is Band Width and its Bright Brightness.
+Drum Sampler's Layer Mode says which mode it is (its sample mode needs no name: Trigger and Gate say it); the Vocoder's band width is Band Width and its Bright Brightness.
 A shortened word is written in full where its cell has room at the dock's size (the Multiband's crossovers are Low/Mid
 and Mid/High, after the bands they part); the Limiter's meters are named Input, Reduction and Output in full; the filters' Key (the Synth's, the Sampler's and the FM's) waits for the
 cells that fit their names, as do the envelopes' A, D and R Curves.

@@ -1098,7 +1098,7 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
     pitchField.setTooltip (words::tooltips::pitch);
     fineField.setTooltip (words::tooltips::fine);
     tempoField.setTooltip (words::tooltips::tempo);
-    setButtonIntent (reverseButton, ButtonIntent::act);
+    setButtonIntent (reverseButton, ButtonIntent::toggle); // lit while the clip plays backwards, as every option is
     reverseButton.setTooltip (words::tooltips::reverse);
     setButtonIntent (followButton, ButtonIntent::toggle);
     followButton.setTooltip (words::tooltips::followTempo);

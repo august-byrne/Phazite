@@ -1338,6 +1338,18 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
     return menu;
 }
 
+juce::PopupMenu makeParametersMenu (const std::vector<std::pair<juce::String, ParameterHandle*>>& parameters, juce::Component& control)
+{
+    juce::PopupMenu menu;
+
+    for (const auto& [name, handle] : parameters)
+        if (handle != nullptr)
+            if (auto submenu = makeParameterMenu (*handle, control); submenu.getNumItems() > 0)
+                menu.addSubMenu (name, submenu);
+
+    return menu;
+}
+
 void ParameterAttachment::setParameter (ParameterHandle newHandle)
 {
     if (handle.refersToSameParameter (newHandle))
@@ -1441,9 +1453,14 @@ namespace
 } // namespace
 
 ParameterMenuClicks::ParameterMenuClicks (juce::Component& c, ParameterHandle& h)
+    : ParameterMenuClicks (c, [&c, &h] { return makeParameterMenu (h, c); })
+{
+}
+
+ParameterMenuClicks::ParameterMenuClicks (juce::Component& c, std::function<juce::PopupMenu()> menu)
     : control (c),
       listenedTo (&c),
-      handle (h)
+      makeMenu (std::move (menu))
 {
     control.addMouseListener (this, true);
     getMenuClicks().push_back (this);

@@ -244,7 +244,8 @@ the Output knob and the Phase as two buttons, Min and Lin (their titles Minimum 
 and under them the latency in milliseconds while the EQ plays Linear ("85 ms"), as the EQ reports it: the EQ keeps
 these beside its graph rather than in the frame's corner down the whole height, so that the band's row has the whole
 width; where the part is too narrow for the graph at its least and these side by side (a third of the dock), the graph
-takes the whole width and these are a row under it. Under both, the selected band's row: its On switch, named "Band 3"; its Type and its Placement, lists; knobs for
+takes the whole width and these are a row under it. Under both, the selected band's row: at its head its title, the band's key (lit, the band is in the sound; its row's
+controls faint while it is off, as its tab is) `Space::xs` from its name ("Band 3"); its Type and its Placement, lists; knobs for
 Frequency, Gain and Q, where for a cut the Gain's cell shows its Slope instead, a knob that steps through 12, 24, 36 and
 48 dB an octave, and a notch's Gain is faint and still, as it has none; and the Dynamic switch, lit while the band is
 dynamic, which a click makes dynamic (its Dynamic at -6 dB, as Make Dynamic in the dot's menu does) or puts back to 0

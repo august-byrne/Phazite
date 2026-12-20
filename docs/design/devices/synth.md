@@ -508,8 +508,8 @@ same order.
   sideways for the release. A hollow handle in the middle of each stage that rises or falls drags up or down to bend it.
   A double-click puts a point or a curve back. Shift drags in fine steps.
 - **LFO 1 and LFO 2** draw one cycle with a dot where the LFO is (the newest note's, for one that retriggers). The
-  wheel over the picture turns its rate, or its division while Sync is on. Rate and Note share one cell, Sync choosing
-  which shows.
+  wheel over the picture turns its rate, or its division while Sync is on. Rate and Note, a stepped knob through the note values,
+  share one cell, Sync choosing which shows.
 - **Matrix** is a row for each slot: two lists and a knob. In a slot's list of targets its own amount is shown but can't
   be chosen.
 

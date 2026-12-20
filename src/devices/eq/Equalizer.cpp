@@ -83,9 +83,13 @@ namespace
                  { .minimum = 20.0f, .maximum = 20000.0f, .defaultValue = d.frequency, .unit = Unit::hertz, .scale = Scale::logarithmic });
             set (Equalizer::gain, { .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels });
             set (Equalizer::q, { .minimum = 0.1f, .maximum = 18.0f, .defaultValue = d.q, .midpoint = 1.0f });
-            set (
-                Equalizer::slope,
-                { .minimum = 0.0f, .maximum = 3.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = slopes, .choiceIDs = slopeIDs });
+            set (Equalizer::slope, { .minimum = 0.0f,
+                                     .maximum = 3.0f,
+                                     .defaultValue = 1.0f,
+                                     .unit = Unit::choice,
+                                     .choices = slopes,
+                                     .choiceIDs = slopeIDs,
+                                     .choicesAreAScale = true });
             set (Equalizer::placement, { .minimum = 0.0f,
                                          .maximum = 4.0f,
                                          .defaultValue = (float) Equalizer::Placement::stereo,

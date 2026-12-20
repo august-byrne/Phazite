@@ -96,8 +96,9 @@ struct ParameterEntry
         byCount,       // as ParameterControls says: buttons, a stepped knob or a list
         buttons,       // its options as buttons across (ChoiceButtons)
         list,          // a list
-        steppedKnob,   // a knob that steps through its options
         buttonsByText, // its options as buttons across, each as wide as its text (ChoiceButtons::Direction::acrossByText)
+        buttonsDown,   // two options one over the other in a knob's cell, unnamed, each word saying what it is, where a row of
+                       // knobs has no room for them across (the Drum Sampler's Trigger and Gate)
     };
 
     // The device's values, in its description's order (readValues()), which the device's enum indexes.
@@ -169,9 +170,8 @@ struct ParameterEntry
 };
 
 // The texts a choice's buttons show: each option's name, or where every one is a number and the same unit after it ("12
-// dB/oct"), the number alone. And whether they are all numbers (a stepped knob's, where they are more than six).
+// dB/oct"), the number alone.
 std::vector<juce::String> getOptionTexts (const devices::ParameterInfo&);
-bool areAllNumbers (const std::vector<juce::String>&);
 
 class ParameterControls : public juce::Component,
                           private DisplayTicker::Display

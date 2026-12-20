@@ -190,9 +190,9 @@ std::string describeParameters (std::span<const phazite::devices::ParameterInfo>
         described += std::to_string (i) + " id=" + std::string (p.id) + " name=\"" + std::string (p.name)
                      + "\" unit=" + getUnitName (p.unit) + " min=" + writeExactly (p.minimum) + " max=" + writeExactly (p.maximum)
                      + " default=" + writeExactly (p.defaultValue) + " midpoint=" + (p.midpoint ? writeExactly (*p.midpoint) : "-")
-                     + " step=" + (p.step ? writeExactly (*p.step) : "-")
-                     + " scale=" + (p.scale == phazite::devices::Scale::logarithmic ? "logarithmic" : "linear")
-                     + " choices=" + writeTexts (p.choices) + " choiceIDs=" + writeSavedNames (p.choices, p.choiceIDs);
+                     + " step=" + (p.step ? writeExactly (*p.step) : "-") + " scale="
+                     + (p.scale == phazite::devices::Scale::logarithmic ? "logarithmic" : "linear") + " choices=" + writeTexts (p.choices)
+                     + " choiceIDs=" + writeSavedNames (p.choices, p.choiceIDs) + (p.choicesAreAScale ? " aScale=yes" : "");
 
         if (findByID != nullptr)
             described += " foundAt=" + std::to_string (findByID (p.id));

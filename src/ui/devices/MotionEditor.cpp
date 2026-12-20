@@ -626,10 +626,7 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
     const auto severalVoices = [] (const std::vector<float>& shown) { return devices::choice<int> (shown, Motion::voices) > 0; };
     using Shown = ParameterEntry::Shown;
     const auto rate = [&synced]
-    {
-        return ParameterEntry (Motion::rate)
-            .swapsWith (ParameterEntry (Motion::division, words::motionEditor::texts::note).showAs (Shown::steppedKnob), synced);
-    };
+    { return ParameterEntry (Motion::rate).swapsWith (ParameterEntry (Motion::division, words::motionEditor::texts::note), synced); };
     const auto picturePart = [] (juce::Component* picture)
     {
         return DeviceLayout::Part { .name = words::motionEditor::parts::graph,
@@ -660,18 +657,16 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
                                               2)
                                 .withName (words::motionEditor::parts::voices);
 
-    setModes (
-        Motion::mode,
-        { { .main = { { picturePart (chorus) },
-                      sweepAndOwn (Motion::delay, { Motion::feedback, ParameterEntry (Motion::voices).showAs (Shown::steppedKnob),
-                                                    Motion::shimmer, Motion::highCut }) },
-            .more = { { voicesMore }, { space } } },
-          { .main = { { picturePart (flanger) }, sweepAndOwn (Motion::delay, { Motion::feedback }) }, .more = { { space } } },
-          { .main = { { picturePart (phaser) },
-                      sweepAndOwn (Motion::frequency,
-                                   { Motion::feedback, ParameterEntry (Motion::notches).showAs (Shown::steppedKnob), Motion::spacing }) },
-            .more = { { space } } } },
-        modeTips);
+    setModes (Motion::mode,
+              { { .main = { { picturePart (chorus) },
+                            sweepAndOwn (Motion::delay,
+                                         { Motion::feedback, ParameterEntry (Motion::voices), Motion::shimmer, Motion::highCut }) },
+                  .more = { { voicesMore }, { space } } },
+                { .main = { { picturePart (flanger) }, sweepAndOwn (Motion::delay, { Motion::feedback }) }, .more = { { space } } },
+                { .main = { { picturePart (phaser) },
+                            sweepAndOwn (Motion::frequency, { Motion::feedback, ParameterEntry (Motion::notches), Motion::spacing }) },
+                  .more = { { space } } } },
+              modeTips);
 
     for (const auto* sweep : sweeps)
         nameColumnOf (*sweep, words::motionEditor::parts::controls);

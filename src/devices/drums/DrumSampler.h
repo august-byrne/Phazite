@@ -57,10 +57,11 @@ public:
         attack,    // ms: in from silence
         hold,      // ms at full level after the attack; at its longest, the whole sound
         decay,     // ms from full level to silence, after the hold (or, gated, after the note's end)
-        mode,      // One Shot or Gate
+        mode,      // Trigger (it plays its whole length) or Gate (it decays from the note's end)
         sweep,     // semitones above (or below) its pitch that it starts at, sweeping back to it as a synthesized drum does
         sweepTime, // ms: how fast it sweeps back, the sweep's time constant
-        filter,    // Off, Low Pass, High Pass or Band Pass
+        filterOn,  // its filter switched in
+        filter,    // Low Pass, High Pass or Band Pass
         cutoff,
         resonance,
         velocity,         // how much a softer hit turns it down, from 0 (not at all) to 1 (as the velocity says)
@@ -76,7 +77,7 @@ public:
         cutItself // a new hit stops what it still plays of its earlier ones, as an MPC pad set to Mono or FL Studio's Cut Itself
     };
 
-    static constexpr int fieldsPerPad = 26;
+    static constexpr int fieldsPerPad = 27;
     static constexpr DeviceParameter getParameterIndex (int pad, Field field) noexcept
     {
         return DeviceParameter::atIndex (pad * fieldsPerPad + (int) field);
@@ -91,13 +92,12 @@ public:
 
     enum class Mode
     {
-        oneShot,
+        trigger,
         gate
     };
 
     enum class FilterType
     {
-        off,
         lowPass,
         highPass,
         bandPass
@@ -176,7 +176,8 @@ private:
         double pitchOffset = 0.0, pitchFall = 1.0; // semitones it is bent by, and what that is multiplied by each sample
 
         // Its filter (dsp/Filters.h): its coefficients, and each side's.
-        FilterType filterType = FilterType::off;
+        bool filtering = false; // its pad's filter switched in, of this type
+        FilterType filterType = FilterType::lowPass;
         dsp::FilterCoefficients coefficients;
         std::array<dsp::Filter, 2> filters;
         std::uint64_t started = 0;

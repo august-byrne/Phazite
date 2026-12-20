@@ -94,10 +94,11 @@ controls only, untitled, whole at the default dock (552 by 260) and at 1192 by 3
 
 - **Half Speed:** a loop across, how far into its sound it has read up: the sound as it comes a faint diagonal, the
   loop read at its Speed a line under it, Smooth's fade shaded at its start. A dot at the fade's end, as high as the
-  Speed: sideways for Smooth, up or down for the Speed (to the nearest of its four). Then Loop, Speed and Smooth.
+  Speed: sideways for Smooth, up or down for the Speed (to the nearest of its four). Then Loop and Speed, stepped knobs
+  as every scale of four steps or more is, and Smooth.
 - **Stutter:** one repeat across, the share of it the Gate sounds lit with its fades, and the repeats of a stretch as
-  steps up or down to the Pitch. A dot at the Gate's end, as high as the Pitch. Then Slice, Every, Gate, Pitch and
-  Smooth.
+  steps up or down to the Pitch. A dot at the Gate's end, as high as the Pitch. Then Slice and Every, stepped knobs,
+  Gate, Pitch and Smooth.
 - **Tape Stop:** the speed falling along the Curve over the Stop, and the start rising past the sound's speed and back.
   A dot half way through the stop: sideways for the Stop (the note value while Sync is on), up or down for the Curve.
   Then the Stop, whose cell shows the Note in its place while Sync is on (as the Delay's Time and Note), and Sync

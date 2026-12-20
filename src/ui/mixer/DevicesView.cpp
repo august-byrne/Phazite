@@ -101,7 +101,7 @@ namespace
               context (c),
               id (d)
         {
-            setButtonIntent (*this, ButtonIntent::open);
+            setButtonIntent (*this, ButtonIntent::toggle); // lit while its window opens, as every option is
             setClickingTogglesState (false);
             showOpening (false);
             onClick = [this]
@@ -541,7 +541,7 @@ struct DevicesView::Slot : public juce::Component,
         else if (device.popsOut)
         {
             windowButton = std::make_unique<IconButton> (words::devicesView::texts::openInAWindow, Icon::detach);
-            setButtonIntent (*windowButton, ButtonIntent::open);
+            setButtonIntent (*windowButton, ButtonIntent::toggle); // lit while its window is open, as every option is
             windowButton->setClickingTogglesState (false);
             windowButton->onClick = [this] { view.popOut (shown); };
         }
@@ -1084,6 +1084,7 @@ struct DevicesView::ContainerFrame : public juce::Component,
         else if (device->popsOut)
         {
             windowButton = std::make_unique<IconButton> (words::devicesView::texts::openInAWindow, Icon::detach);
+            setButtonIntent (*windowButton, ButtonIntent::toggle); // lit while its window is open, as every option is
             windowButton->setClickingTogglesState (false);
             windowButton->setToggleState (device->windowOpen, juce::dontSendNotification);
             windowButton->setTooltip (device->windowOpen ? words::devicesView::tooltips::itIsInIts

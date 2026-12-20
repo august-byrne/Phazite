@@ -545,7 +545,14 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   modulator, an EQ band, a part of an instrument (which dims while it is off). The key is 15 pixels where its switch is
   24, the arm's light beside a track's with a pixel round it (13 in a part's title row, a mixer slot and an FM
   operator's row, its corners scaled with it, so that it stays a rounded square), `Space::xs` clear of what is round
-  it, while the whole switch takes clicks. A choice between modes stays a choice (above).
+  it, while the whole switch takes clicks. It switches a thing, a stage or a source with controls of its own, in or out
+  of the sound; a mode, or what has no controls of its own, is an option: a button that says its name in a device, a
+  tick box in a form, a lit icon in a toolbar (the owner, 2026-12-20). A right-click solos only among what plays side by
+  side: tracks, a container's chains, drum pads and the Multiband's bands, never oscillators, operators or EQ bands; a
+  clip's or a note's key, in the inspector's title, has no solo. A choice between modes stays a choice, and Off stays in
+  one where it is the choice's zero. How a choice shows is the first of four questions answered yes: two options, one of
+  them off, is a switch; options that each have a picture are picture buttons; a scale is buttons for two or three steps
+  where they fit, else a stepped knob; any other words are buttons where they fit, else a list.
 - **Scroll bars over what they scroll:** the playlist's and the piano roll's rows have a thin, see-through scroll bar
   over their right edge, shown only while there is more than fits and while the pointer is over the editor; it fades
   out 1.5 seconds after the pointer leaves. An editor that scrolls itself does not show it. Faded out, it still takes

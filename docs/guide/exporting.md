@@ -16,7 +16,7 @@ export, if you'd like a walk through it.
 | Format | **WAV**, or **FLAC (lossless, smaller)** |
 | Sample rate | 44.1, 48, 88.2 or 96 kHz |
 | Bit depth | **16-bit, dithered**, **24-bit**, or **32-bit float** (WAV only) |
-| Loudness | **Off: as it plays**, or **Normalize** to a **Target** and a **Ceiling** (the song only) |
+| Loudness | As it plays, or with **Normalize** ticked to a **Target** and a **Ceiling** (the song only) |
 
 Phazite remembers your choices for the next export.
 

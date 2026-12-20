@@ -6,14 +6,19 @@
 #include "AppScreen.h"
 #include "UiTestHelpers.h"
 #include "devices/fm/FmSynth.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TrackColours.h"
+#include "model/devices/internal/DeviceHandle.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/modulation/ModulationModel.h"
 #include "ui/components/ArmButton.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/components/TrackSwitch.h"
+#include "ui/devices/DrumSamplerEditor.h"
+#include "ui/devices/EqEditor.h"
 #include "ui/devices/FmEditor.h"
 #include "ui/devices/ModulatorEditor.h"
+#include "ui/devices/MultibandEditor.h"
 #include "ui/mixer/ContainerEditor.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/Inspector.h"
@@ -25,6 +30,7 @@
 #include "ui/theme/TrackHue.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 #include <string>
@@ -53,8 +59,8 @@ phazite::DeviceID addDevice (phazite::Song& song, phazite::TrackID track, const 
 
 bool isSwitch (const juce::Component& c)
 {
-    return dynamic_cast<const ui::PowerSwitch*> (&c) != nullptr || dynamic_cast<const ui::TrackSwitch*> (&c) != nullptr
-           || dynamic_cast<const ui::ChainSwitch*> (&c) != nullptr;
+    // A track's, a chain's, a drum pad's and a Multiband band's keys for mute and solo are each a MuteSoloSwitch.
+    return dynamic_cast<const ui::PowerSwitch*> (&c) != nullptr || dynamic_cast<const ui::MuteSoloSwitch*> (&c) != nullptr;
 }
 
 // Whatever a user reads or clicks: a button, a knob, a field, a list, a label.
@@ -67,8 +73,9 @@ bool isControl (const juce::Component& c)
 
 // Each switch showing under root (the whole window if none): its key no larger than SwitchTint::key and no smaller than
 // SwitchTint::leastKey (or its bounds), inside its bounds; Space::xs inside the component that holds it (its row); and
-// Space::xs clear of every other control showing in the window. Returns how many it checked.
-int checkSwitchKeys (juce::Component& window, juce::Component* root = nullptr)
+// Space::xs clear of every other control showing in the window. Returns how many it checked. A key that stands in a line
+// its holder doesn't draw (the Multiband's tabs over its table) is checked inside the row given instead.
+int checkSwitchKeys (juce::Component& window, juce::Component* root = nullptr, juce::Component* rowGiven = nullptr)
 {
     auto checked = 0;
     std::vector<juce::Component*> controls;
@@ -83,7 +90,7 @@ int checkSwitchKeys (juce::Component& window, juce::Component* root = nullptr)
             continue;
 
         CAPTURE (s->getTitle().toStdString());
-        auto* row = s->getParentComponent();
+        auto* row = rowGiven != nullptr ? rowGiven : s->getParentComponent();
         REQUIRE (row != nullptr);
         const auto key = ui::getSwitchKey (s->getLocalBounds());
         CHECK (s->getLocalBounds().contains (key));
@@ -204,6 +211,12 @@ TEST_CASE ("Every switch's key lies inside its row with Space::xs round it, clea
     const auto bus = phazite::addTrackAtEnd (song, false, nullptr);
     const auto eq = addDevice (song, bus, "EQ", context);
     const auto compressor = addDevice (song, bus, "Compressor", context);
+    const auto tone = phazite::addTrackAtEnd (song, false, nullptr);
+    const auto toneEq = addDevice (song, tone, "EQ", context);
+    const auto drums = phazite::addTrackAtEnd (song, false, nullptr);
+    const auto drumSampler = addDevice (song, drums, "Drum Sampler", context);
+    const auto bands = phazite::addTrackAtEnd (song, false, nullptr);
+    const auto multiband = addDevice (song, bands, "Multiband", context);
     dispatchPendingMessages();
     phazite::setDeviceOn (context, reverb, false);
     const auto container = phazite::groupIntoContainer (context, { eq, compressor });
@@ -220,6 +233,16 @@ TEST_CASE ("Every switch's key lies inside its row with Space::xs round it, clea
     screen.showView<ui::MixerView> ("view.mixer");
     screen.showView<ui::Inspector> ("view.toggleInspector");
     CHECK (checkSwitchKeys (screen.window) >= 3 + 2 + 1);
+
+    // The inspector's key of a clip, in its title.
+    const auto clip = phazite::addMidiClipAt (context, lead, phazite::BeatPosition());
+    context.getSongSelection().selectOnly (clip);
+    dispatchPendingMessages();
+    auto* clipKey = findComponentWithTitle (screen.shell, "Plays"); // not user text: the key's title, as the inspector shows it
+    REQUIRE (clipKey != nullptr);
+    REQUIRE (clipKey->isShowing());
+    CHECK (checkSwitchKeys (screen.window, clipKey) == 1);
+    context.getSongSelection().selectOnly (lead);
     REQUIRE (screen.registry.invoke ("view.toggleInspector"));
     dispatchPendingMessages();
 
@@ -261,6 +284,83 @@ TEST_CASE ("Every switch's key lies inside its row with Space::xs round it, clea
     screen.showInDevicesView (container);
     REQUIRE (findAll<ui::ContainerEditor> (screen.shell).getFirst() != nullptr);
     CHECK (checkSwitchKeys (screen.window) >= 1 + 2);
+
+    // An EQ's band's row, its key at its head; a drum pad's key at its name row's left; each Multiband band's at its head's.
+    context.getSongSelection().selectOnly (tone);
+    dispatchPendingMessages();
+    screen.showInDevicesView (toneEq);
+    auto* eqEditor = findAll<ui::EqEditor> (screen.shell).getFirst();
+    REQUIRE (eqEditor != nullptr);
+    REQUIRE (eqEditor->getBandSwitch().isShowing());
+    CHECK (checkSwitchKeys (screen.window, &eqEditor->getBandSwitch()) == 1);
+
+    context.getSongSelection().selectOnly (drums);
+    dispatchPendingMessages();
+    screen.showInDevicesView (drumSampler);
+    auto* drumEditor = findAll<ui::DrumSamplerEditor> (screen.shell).getFirst();
+    REQUIRE (drumEditor != nullptr);
+    REQUIRE (drumEditor->getPadSwitch().isShowing());
+    CHECK (checkSwitchKeys (screen.window, &drumEditor->getPadSwitch()) == 1);
+
+    context.getSongSelection().selectOnly (bands);
+    dispatchPendingMessages();
+    screen.showInDevicesView (multiband);
+    auto* multibandEditor = findAll<ui::MultibandEditor> (screen.shell).getFirst();
+    REQUIRE (multibandEditor != nullptr);
+
+    for (int band = 0; band < 3; ++band)
+    {
+        CAPTURE (band);
+        REQUIRE (multibandEditor->getBandKey (band).isShowing());
+        CHECK (checkSwitchKeys (screen.window, &multibandEditor->getBandKey (band)) == 1);
+    }
+
+    // At a third of the dock: the Multiband's shown band's key after the band tabs over its table, each band in turn; the
+    // EQ's title shrunk to its key, its band's name left out. And the drum Filter part's switch, after another pad is
+    // selected, whose filter it switches then.
+    constexpr int thirdWidth = 552 / 3, thirdHeight = 272;
+    {
+        ui::MultibandEditor narrow (phazite::makeDeviceHandle (song, multiband));
+        TestWindow window (narrow, thirdWidth, thirdHeight);
+
+        for (int band = 0; band < 3; ++band)
+        {
+            CAPTURE (band);
+            narrow.selectBand (band);
+            auto* aloneKey = narrow.findControlForTests (std::array { "lowMute", "midMute", "highMute" }[(size_t) band]);
+            REQUIRE (aloneKey != nullptr);
+            REQUIRE (aloneKey->isShowing());
+            CHECK (aloneKey != &narrow.getBandKey (band)); // the one after the tabs, not the table's
+
+            // In the tabs' line, which the table draws no edge of (the gap between the editor's parts above it), centred on
+            // it; inside the editor and clear of the tabs.
+            auto& tab = narrow.getTableTab (band);
+            CHECK (narrow.getLocalArea (aloneKey, aloneKey->getLocalBounds()).getCentreY()
+                   == narrow.getLocalArea (&tab, tab.getLocalBounds()).getCentreY());
+            CHECK (checkSwitchKeys (window, aloneKey, &narrow) == 1);
+        }
+    }
+    {
+        ui::EqEditor inDock (phazite::makeDeviceHandle (song, toneEq));
+        TestWindow dockWindow (inDock, 552, 260);
+        const auto wideTitle = inDock.getBandSwitch().getParentComponent()->getWidth();
+        ui::EqEditor narrow (phazite::makeDeviceHandle (song, toneEq));
+        TestWindow window (narrow, thirdWidth, thirdHeight);
+        REQUIRE (narrow.getBandSwitch().isShowing());
+        CHECK (narrow.getBandSwitch().getParentComponent()->getWidth() < wideTitle);
+        CHECK (checkSwitchKeys (window, &narrow.getBandSwitch()) == 1);
+    }
+    {
+        // Main and More side by side, as a device's own window shows them.
+        ui::DrumSamplerEditor drumsEditor (phazite::makeDeviceHandle (song, drumSampler));
+        TestWindow window (drumsEditor, 1192, 398);
+        drumsEditor.selectPad (38);
+        auto* filterSwitch = drumsEditor.findControlForTests ("pad38FilterOn");
+        REQUIRE (filterSwitch != nullptr);
+        CHECK (drumsEditor.findControlForTests ("pad36FilterOn") == nullptr);
+        REQUIRE (filterSwitch->isShowing());
+        CHECK (checkSwitchKeys (window, filterSwitch) == 1);
+    }
 
     // A modulator's title row.
     ui::ModulatorEditor editor (context, lfo);

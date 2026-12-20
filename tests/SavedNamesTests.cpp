@@ -118,10 +118,8 @@ bool isRenamedOnPurpose (const OwnedParameter& owned, std::string_view saved, st
         { "modulator", "rateType", "1/64 T", "1/64T" },  { "modulator", "rateType", "1/64 D", "1/64D" },
         // The synth's modulation target: a voice's level; Volume is a track's fader alone.
         { "phaziteSynth", "mod*Target", "Volume", "Level" },
-        // The drum sampler's pads' mode, spelled as the sampler's.
-        { "phaziteDrums", "pad*Mode", "One Shot", "One-Shot" },
         // The multiband's bands' modes, named by what each does to the band.
-        { "phaziteMultiband", "*Mode", "Comp Off", "No Compression" }, { "phaziteMultiband", "*Mode", "Muted", "Mute" },
+        { "phaziteMultiband", "*Mode", "Comp Off", "No Compression" },
         { "phaziteMultiband", "*Mode", "Off", "Bypass" },
     };
     // clang-format on

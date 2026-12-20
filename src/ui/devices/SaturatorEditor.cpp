@@ -678,23 +678,27 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
         makeControlsPart ({}, { Saturator::drive }, 1, ParameterControls::Size::large).withName (words::saturatorEditor::parts::amount);
     const auto colour = makeControlsPart ({}, { Saturator::colour, Saturator::tone }, 2).withName (words::saturatorEditor::parts::timbre);
 
-    // The Band, switched at its title's right end, faint while it is off.
+    // The Band: an option, a named lit button as the Sampler's Loop is, since it changes which frequencies the saturation works
+    // on and takes no stage out; its cuts faint and still while it is off.
     auto& view = keep (std::make_unique<BandView> (device));
     bandView = &view;
-    auto& edges = makeControls (
-        { { Saturator::bandLow, words::saturatorEditor::texts::lowCut }, { Saturator::bandHigh, words::saturatorEditor::texts::highCut } },
-        2);
+    const auto banded = [] (const std::vector<float>& shown) { return devices::isOn (shown, Saturator::band); };
+    auto& edges =
+        makeControls ({ { Saturator::band, words::saturatorEditor::texts::band },
+                        ParameterEntry (Saturator::bandLow, words::saturatorEditor::texts::lowCut).doingSomethingWhile (banded),
+                        ParameterEntry (Saturator::bandHigh, words::saturatorEditor::texts::highCut).doingSomethingWhile (banded) },
+                      3);
 
     auto& part = keep (std::make_unique<BandPart> (view, edges));
     bandPart = &part;
     constexpr int pictureHeight = 90, pictureLeast = 40;
-    DeviceLayout::Part band { .title = words::saturatorEditor::texts::band,
-                              .content = &part,
-                              .width = part.getPreferredWidth(),
-                              .height = pictureHeight + Space::xs + part.getControlsHeight(),
-                              .minimumHeight = pictureLeast + Space::xs + part.getControlsHeight(),
-                              .grows = true };
-    band.titleSwitch = &makePartSwitch (Saturator::band, part);
+    const DeviceLayout::Part band { .title = {},
+                                    .name = words::saturatorEditor::parts::range, // not Band, its button's name
+                                    .content = &part,
+                                    .width = part.getPreferredWidth(),
+                                    .height = pictureHeight + Space::xs + part.getControlsHeight(),
+                                    .minimumHeight = pictureLeast + Space::xs + part.getControlsHeight(),
+                                    .grows = true };
 
     auto output = makeControlsPart ({}, { Saturator::output, Saturator::autoGain }, 2).withName (words::saturatorEditor::parts::gain);
     output.standsAtEnd = true;

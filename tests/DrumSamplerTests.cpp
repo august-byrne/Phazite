@@ -198,7 +198,7 @@ TEST_CASE ("The drum sampler's description holds together, a pad on every note, 
     REQUIRE (devices::isValid (DrumSampler::info));
     CHECK (DrumSampler::info.kind == devices::DeviceKind::instrument);
     CHECK (DrumSampler::info.parameters.size() == (size_t) DrumSampler::outputParameter + 1);
-    CHECK (DrumSampler::info.parameters.size() == 128 * 26 + 1);
+    CHECK (DrumSampler::info.parameters.size() == 128 * 27 + 1);
     CHECK (DrumSampler::info.parameters[(size_t) DrumSampler::getParameterIndex (36, DrumSampler::level)].id == "pad36Level");
     CHECK (DrumSampler::info.parameters[(size_t) DrumSampler::getParameterIndex (127, DrumSampler::sweepTime)].name
            == "Pad 127 Sweep Time");
@@ -379,7 +379,7 @@ TEST_CASE ("A gated drum pad decays from its note's end; a one-shot plays on")
     };
 
     CHECK (tailOf (DrumSampler::Mode::gate) <= (size_t) (4800 + 0.02 * testRate) + testBlockSize);
-    CHECK (tailOf (DrumSampler::Mode::oneShot) == 24000);
+    CHECK (tailOf (DrumSampler::Mode::trigger) == 24000);
 
     // Every note let go at once, as Stop and a jump let them go, without a note-off of its own: the gated pad decays there
     // too (it rang on to its sound's end); a one-shot plays on.
@@ -396,7 +396,7 @@ TEST_CASE ("A gated drum pad decays from its note's end; a one-shot plays on")
     };
 
     CHECK (afterAllOff (DrumSampler::Mode::gate) <= (size_t) (4800 + 0.02 * testRate) + testBlockSize);
-    CHECK (afterAllOff (DrumSampler::Mode::oneShot) == 24000);
+    CHECK (afterAllOff (DrumSampler::Mode::trigger) == 24000);
 }
 
 TEST_CASE ("A drum pad plays from its start, reversed from its end, through its attack, swept to its pitch and filtered")
@@ -457,12 +457,13 @@ TEST_CASE ("A drum pad plays from its start, reversed from its end, through its 
     CHECK (sineCrossings (-12.0f) < 7);
 
     // Filtered: a low-pass at 200 Hz takes most of a 5 kHz sine away, a high-pass at 10 kHz most of a 200 Hz one, and a
-    // band-pass keeps its middle as it is.
-    const auto filtered =
-        [] (DrumSampler::FilterType type, float cutoff, double frequency, float velocity, float toCutoff, float resonance = 0.0f)
+    // band-pass keeps its middle as it is; with its switch off, none of them.
+    const auto filtered = [] (std::optional<DrumSampler::FilterType> type, float cutoff, double frequency, float velocity, float toCutoff,
+                              float resonance = 0.0f)
     {
         auto through = getDefaults();
-        set (through, pad, DrumSampler::filter, (float) type);
+        set (through, pad, DrumSampler::filterOn, type.has_value() ? 1.0f : 0.0f);
+        set (through, pad, DrumSampler::filter, (float) type.value_or (DrumSampler::FilterType::lowPass));
         set (through, pad, DrumSampler::cutoff, cutoff);
         set (through, pad, DrumSampler::resonance, resonance);
         set (through, pad, DrumSampler::velocity, 0.0f);
@@ -474,7 +475,7 @@ TEST_CASE ("A drum pad plays from its start, reversed from its end, through its 
     };
 
     using Type = DrumSampler::FilterType;
-    CHECK (filtered (Type::off, 200.0f, 5000.0, 1.0f, 0.0f) == doctest::Approx (0.5f).epsilon (0.01));
+    CHECK (filtered (std::nullopt, 200.0f, 5000.0, 1.0f, 0.0f) == doctest::Approx (0.5f).epsilon (0.01));
     CHECK (filtered (Type::lowPass, 200.0f, 5000.0, 1.0f, 0.0f) < 0.01f);
     CHECK (filtered (Type::highPass, 10000.0f, 200.0, 1.0f, 0.0f) < 0.01f);
     CHECK (filtered (Type::bandPass, 1000.0f, 1000.0, 1.0f, 0.0f, 0.5f) == doctest::Approx (0.5f).epsilon (0.02));
@@ -484,6 +485,39 @@ TEST_CASE ("A drum pad plays from its start, reversed from its end, through its 
     // three octaves down, little of it.
     CHECK (filtered (Type::lowPass, 5000.0f, 2000.0, 1.0f, 48.0f) > 0.35f);
     CHECK (filtered (Type::lowPass, 5000.0f, 2000.0, 0.1f, 48.0f) < 0.05f);
+}
+
+TEST_CASE ("A drum pad's filter switched off plays its sound exactly as it comes, whatever its type and cutoff are set to")
+{
+    // The switch off is the filter out of the sound: the samples the same, to the last bit, as a pad whose filter was never
+    // set, at any type and cutoff; on, a low-pass at 200 Hz changes them.
+    constexpr int pad = 36;
+    const auto played = [] (std::optional<float> on, DrumSampler::FilterType type, float cutoff)
+    {
+        auto values = getDefaults();
+
+        if (on.has_value())
+        {
+            set (values, pad, DrumSampler::filterOn, *on);
+            set (values, pad, DrumSampler::filter, (float) type);
+            set (values, pad, DrumSampler::cutoff, cutoff);
+            set (values, pad, DrumSampler::resonance, 0.7f);
+        }
+
+        DrumSampler sampler;
+        sampler.prepare (testRate, testBlockSize);
+        sampler.setSound (pad, makeSine (3000.0, 0.5, testRate));
+        return play (sampler, values, 12000, { noteOn (0, pad) }).left;
+    };
+
+    const auto untouched = played (std::nullopt, DrumSampler::FilterType::lowPass, 0.0f);
+    CHECK (DrumSampler::info.parameters[(size_t) DrumSampler::getParameterIndex (pad, DrumSampler::filterOn)].defaultValue == 0.0f);
+
+    for (const auto type : { DrumSampler::FilterType::lowPass, DrumSampler::FilterType::highPass, DrumSampler::FilterType::bandPass })
+        for (const auto cutoff : { 100.0f, 2000.0f, 15000.0f })
+            CHECK (played (0.0f, type, cutoff) == untouched);
+
+    CHECK (played (1.0f, DrumSampler::FilterType::lowPass, 200.0f) != untouched);
 }
 
 TEST_CASE ("A drum pad muted plays nothing, a soloed one leaves only the soloed playing, and a pad's level follows its value as it "
@@ -737,7 +771,8 @@ TEST_CASE ("Automation's menus list a drum sampler's parameters under their pads
         return std::optional<phazite::AutomationTarget>();
     };
 
-    // The default kit's sixteen pads, each its 25 parameters, named without their pads, under them; and the output.
+    // The default kit's sixteen pads, each its parameters (DrumSampler::fieldsPerPad), named without their pads, under
+    // them; and the output.
     auto all = targets();
     CHECK (all.size() == 16 * DrumSampler::fieldsPerPad + 1);
     const auto kickLevel = groupOf (all, "pad36Level");
@@ -1151,7 +1186,7 @@ TEST_CASE ("A pad tuned down plays the silence inside its sound through, as a re
     }
 
     auto values = getDefaults();
-    set (values, 60, DrumSampler::mode, 0.0f); // One Shot
+    set (values, 60, DrumSampler::mode, 0.0f); // Trigger
     set (values, 60, DrumSampler::hold, DrumSampler::wholeSound);
     set (values, 60, DrumSampler::tune, -24.0f);
 

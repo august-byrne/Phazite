@@ -48,7 +48,8 @@ namespace
             .defaultValue = 1.0f,
             .unit = Unit::choice,
             .choices = dsp::filterSlopeNames,
-            .choiceIDs = dsp::filterSlopeIDs } },
+            .choiceIDs = dsp::filterSlopeIDs,
+            .choicesAreAScale = true } },
         { FilterEffect::character,
           { .id = "character",
             .name = words::parameters::character,
@@ -66,7 +67,8 @@ namespace
             .defaultValue = 0.0f,
             .unit = Unit::choice,
             .choices = qualities,
-            .choiceIDs = qualities } },
+            .choiceIDs = qualities,
+            .choicesAreAScale = true } },
         { FilterEffect::mix, { .id = mixParameterID, .name = words::parameters::mix, .defaultValue = 1.0f, .unit = Unit::percent } },
     });
 

@@ -376,18 +376,25 @@ void setPrimary (juce::TextButton&, bool primary);
 // its owner's).
 juce::PopupMenu makeParameterMenu (ParameterHandle&, juce::Component& control, std::function<void()> typeValue = nullptr);
 
+// Several parameters' menus in one, each a submenu (makeParameterMenu()) under the name given, for a control that switches
+// them all (a pad's key, for its mute and its solo); a parameter that is gone left out. The handles live as long as the
+// control, as makeParameterMenu() asks.
+juce::PopupMenu makeParametersMenu (const std::vector<std::pair<juce::String, ParameterHandle*>>&, juce::Component& control);
+
 // Shows a parameter's menu at a right-click on a switch, a list or a choice's buttons or tabs (the control given, or any
 // of its children), as a knob's right-click shows it; the right-click then does nothing else. A juce::Button clicks on any
 // button, so its owner asks isMenuClick() in its onClick and leaves the switch or the choice as it was; a left click, and
-// Space or Enter, do what they did. A list (a juce::ComboBox) opens its own popup on a left click only.
+// Space or Enter, do what they did. A list (a juce::ComboBox) opens its own popup on a left click only. Or, made with a menu
+// of its own, that menu: several parameters' (makeParametersMenu()), over a name that stands for them.
 class ParameterMenuClicks : private juce::MouseListener
 {
 public:
-    ParameterMenuClicks (juce::Component& control, ParameterHandle&); // both outlive this
+    ParameterMenuClicks (juce::Component& control, ParameterHandle&);                          // both outlive this
+    ParameterMenuClicks (juce::Component& control, std::function<juce::PopupMenu()> makeMenu); // the control outlives this
     ~ParameterMenuClicks() override;
 
     bool isMenuClick() const noexcept { return menuPress; } // whether the press now is a right-click, which showed the menu
-    juce::PopupMenu getMenu() { return makeParameterMenu (handle, control); }
+    juce::PopupMenu getMenu() { return makeMenu(); }
 
     // The menu a right-click on a control shows, from the control or the nearest of its parents that shows one: empty for
     // none. For the tests, which read it as a right-click shows it.
@@ -396,7 +403,7 @@ public:
 private:
     juce::Component& control;
     juce::Component::SafePointer<juce::Component> listenedTo;
-    ParameterHandle& handle;
+    std::function<juce::PopupMenu()> makeMenu;
     bool menuPress = false;
 
     void mouseDown (const juce::MouseEvent&) override;

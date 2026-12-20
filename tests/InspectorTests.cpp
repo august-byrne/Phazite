@@ -9,6 +9,7 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/SongSelection.h"
 #include "model/arrangement/internal/Clips.h"
+#include "model/arrangement/internal/Selection.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/Schema.h"
@@ -208,12 +209,26 @@ TEST_CASE ("A selected clip shows its place, length and whether it plays; a sect
     CHECK (screen.shows ("No"));                                                                       // not an alias
     CHECK_FALSE (phazite::test::findComponentWithTitle (screen.inspector, "Fade shape")->isVisible()); // MIDI clips don't fade
 
-    // Its mute switch.
-    auto* muted = phazite::test::findComponentWithTitle (screen.inspector, "Muted");
-    REQUIRE (muted != nullptr);
-    phazite::test::Mouse mouse (*muted);
-    mouse.click (muted->getLocalBounds().getCentre());
+    // Its key in the title, lit as it plays: a click mutes it through Mute, one undo step, and the key goes out; Undo plays it
+    // again.
+    phazite::addSelectionCommands (screen.registry, getSelection (screen.context), getRangeSelection (screen.context), &screen.context);
+    auto* plays = dynamic_cast<juce::Button*> (phazite::test::findComponentWithTitle (screen.inspector, "Plays"));
+    REQUIRE (plays != nullptr);
+    CHECK (plays->findParentComponentOfClass<phazite::ui::ViewTitle>() != nullptr);
+    CHECK (plays->getToggleState());
+    {
+        phazite::test::UndoCheck undo (*screen.song);
+        undo.check ("Mute the clip in the inspector",
+                    [&]
+                    {
+                        phazite::test::Mouse mouse (*plays);
+                        mouse.click (plays->getLocalBounds().getCentre());
+                    });
+        CHECK (undo.getNumSteps() == 1);
+    }
     CHECK (phazite::getClip (screen.context, clip)->muted);
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (plays->getToggleState());
     phazite::test::checkChildrenApart (screen.inspector);
 
     // Its name: none of its own, so the field is empty over its track's; one typed is its own, which the playlist shows over
@@ -1071,4 +1086,42 @@ TEST_CASE ("While a field of the inspector's page has the keys, other items of i
     phazite::test::dispatchPendingMessages();
     CHECK (screen.inspector.getShown() == juce::String ("Clip"));
     CHECK (countMade (shown, screen.inspector) == 0);
+}
+
+TEST_CASE ("Selected notes have the key in the inspector's title, lit while they play: a click mutes them as one undo step")
+{
+    Screen screen;
+    using phazite::BeatDuration;
+    const auto clip = phazite::addMidiClipAt (screen.context, screen.track (0), BeatPosition());
+    const auto c4 = phazite::addNote (screen.context, clip, 60, BeatPosition(), BeatDuration::fromBeats (1.0), 64);
+    const auto e4 = phazite::addNote (screen.context, clip, 64, BeatPosition::fromBeats (1.0), BeatDuration::fromBeats (0.5), 100);
+    screen.song->getHistory().clear();
+    auto& selection = screen.context.getSongSelection();
+    selection.setNoteClips ({ clip });
+    selection.selectNotes ({ c4, e4 });
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.inspector.getShown() == juce::String ("Notes"));
+    phazite::addSelectionCommands (screen.registry, getSelection (screen.context), getRangeSelection (screen.context), &screen.context);
+
+    auto* plays = dynamic_cast<juce::Button*> (phazite::test::findComponentWithTitle (screen.inspector, "Plays"));
+    REQUIRE (plays != nullptr);
+    CHECK (plays->findParentComponentOfClass<phazite::ui::ViewTitle>() != nullptr);
+    CHECK (plays->getToggleState());
+    CHECK (phazite::test::findComponentWithTitle (screen.inspector, "Muted") == nullptr); // no row of its own
+
+    {
+        phazite::test::UndoCheck undo (*screen.song);
+        undo.check ("Mute the notes in the inspector",
+                    [&]
+                    {
+                        phazite::test::Mouse mouse (*plays);
+                        mouse.click (plays->getLocalBounds().getCentre());
+                    });
+        CHECK (undo.getNumSteps() == 1);
+    }
+
+    CHECK (phazite::getNote (screen.context, c4)->muted);
+    CHECK (phazite::getNote (screen.context, e4)->muted);
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (plays->getToggleState());
 }

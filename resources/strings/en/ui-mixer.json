@@ -277,11 +277,11 @@
       "name": "Name",
       "automationMode": "Automation mode",
       "output": "Output",
-      "muted": "Muted",
       "fadeShape": "Fade shape",
       "key": "Key",
       "inspector": "Inspector",
-      "properties": "Properties"
+      "properties": "Properties",
+      "plays": "Plays"
     },
     "tooltips": {
       "theTracksNameType": "The track's name: type another and press Enter",
@@ -291,17 +291,17 @@
       "whereTheSoundGoes": "Where the sound goes: to the master, which you hear; into a bus, which the track goes into as a folder; or into another track, which adds it to its own sound before its effects. Click to choose",
       "showsTheInstrumentIn": "Shows the instrument in the Devices tab",
       "addsAnInstrumentWhich": "Adds an instrument, which plays the track's notes",
-      "aMutedClipDoesnt": "A muted clip doesn't play",
       "makesTheClipsCopies": "Makes the clips copies of their own, so that changing them no longer changes the clips they were aliases of",
       "aNameThePlaylist": "A name the playlist shows over the clips, with their aliases. Leave it empty and each is called after its track, which shows no name over it",
       "howTheClipsFades": "How the clips' fades in and out curve",
-      "aMutedNoteDoesnt": "A muted note doesn't play",
       "whereThePointsAre": "Where the points are: drag, scroll or type a bar and a beat (5.3)",
       "thePointsValueDrag": "The points' value: drag or scroll to move them all, or type one for all of them",
       "howTheLineAfter": "How the line after each point bends: 0% is straight, up to 100% either way",
       "theSectionsNameType": "The section's name: type another and press Enter",
       "theSectionsColorBehind": "The section's color, behind the tracks. Click for another",
-      "theSongsKeyThe": "The song's key: the chord lane's chords are in it and move with it, and the chord progressions play in it. Click for another"
+      "theSongsKeyThe": "The song's key: the chord lane's chords are in it and move with it, and the chord progressions play in it. Click for another",
+      "playsTheClipsOr": "Lit, the clips play. Click to mute them, or to play them again",
+      "playsTheNotesOr": "Lit, the notes play. Click to mute them, or to play them again"
     },
     "rows": {
       "name": "Name",
@@ -319,7 +319,6 @@
       "track": "Track",
       "starts": "Starts",
       "length": "Length",
-      "muted": "Muted",
       "alias": "Alias",
       "gain": "Gain",
       "pitch": "Pitch",

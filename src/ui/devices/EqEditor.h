@@ -52,6 +52,10 @@ public:
     // A band's tab, in one row over the graph: its number and its shape's curve, in its colour, which shows its controls; and
     // whether it shows the band on (faint while it is off).
     juce::Button& getBandTab (int band) const;
+
+    // The selected band's key, at its title at the head of its row: lit, the band is in the sound (its On); its row's
+    // controls faint while it is off.
+    juce::Button& getBandSwitch() const;
     bool isBandTabOn (int band) const;
 
     // Where a band's dot is, in the graph's coordinates; and, for a dynamic band, where the handle that drags its Dynamic is
@@ -110,6 +114,7 @@ public:
 private:
     class Graph;
     class BandTab;
+    class BandTitle;
     class Panel;
     class Corner;
     class DynamicSwitch;
@@ -121,7 +126,11 @@ private:
 
     std::unique_ptr<Graph> graph;
     juce::OwnedArray<BandTab> bandTabs;
-    ParameterControls* choices = nullptr;  // the band's switch, shape, slope and placement
+    juce::Component* bandRow = nullptr;    // the selected band's controls, under its key's part switch
+    juce::Button* bandSwitch = nullptr;    // its key, at its title
+    BandTitle* bandTitle = nullptr;        // its key and name, at the head of its row
+    bool titleShowsOn = true;              // whether the title last drew the band on
+    ParameterControls* choices = nullptr;  // the band's shape and placement
     ParameterControls* knobs = nullptr;    // its frequency, gain and Q
     ParameterControls* dynamics = nullptr; // its Dynamic's amount and threshold
     std::unique_ptr<DynamicSwitch> dynamicSwitch;
