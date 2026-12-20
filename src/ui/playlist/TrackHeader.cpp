@@ -274,8 +274,9 @@ void TrackHeader::updateColours()
     nameLabel.setColour (juce::Label::textColourId, ink);
     inputLabel.setColour (juce::Label::textColourId,
                           isRecordingOnto (context, row.id) ? getPalette (*this).danger : ink.withAlpha (inputAlpha));
-    // The arm's sign and a muted track's light while off: in the ink too, muted, as they read on every track colour.
-    muteSolo.setMarkInk (ink);
+    // The arm's sign in the ink too, muted, as it reads on every track colour; the switch takes what is under it, for its
+    // symbol's ink and its lit key's fill.
+    muteSolo.setGround (background);
     arm.setMarkInk (ink);
     peak.setFillColour (getTrackHue (row.colour, *this));
     repaint();

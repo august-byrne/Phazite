@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TrackSwitch.h"
+#include "PowerSwitch.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
-#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-components.h>
 
@@ -60,11 +60,11 @@ void TrackSwitch::update()
     repaint();
 }
 
-void TrackSwitch::setMarkInk (std::optional<juce::Colour> ink)
+void TrackSwitch::setGround (std::optional<juce::Colour> colour)
 {
-    if (ink != markInk)
+    if (colour != ground)
     {
-        markInk = ink;
+        ground = colour;
         repaint();
     }
 }
@@ -101,33 +101,22 @@ void TrackSwitch::clicked (const juce::ModifierKeys& mods)
 
 void TrackSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
 {
-    if (shown.has_value())
-        paintMuteSoloLight (g, *this, *shown, isHighlighted, isDown, markInk);
+    if (! shown.has_value())
+        return;
+
+    paintMuteSoloLight (g, *this, symbol, *shown, isHighlighted, isDown, ground);
 }
 
-void paintMuteSoloLight (juce::Graphics& g, const juce::Component& component, const MuteSolo& state, bool isHighlighted, bool isDown,
-                         std::optional<juce::Colour> markInk)
+void paintMuteSoloLight (juce::Graphics& g, const juce::Component& component, TintedIcon& symbol, const MuteSolo& state, bool isHighlighted,
+                         bool isDown, std::optional<juce::Colour> ground)
 {
-    const auto& p = getPalette (component);
-    const auto bounds = component.getLocalBounds().toFloat();
-
-    // A lamp (ui/theme/Materials.h), a mark of the header, as large as the arm's beside it (getLampLight()). Muted: the light
-    // out, a hollow ring in the colour of the arm's sign beside it (the ink of the surface it sits on, muted: Materials.h).
-    // Otherwise lit, a disc: faint while others' solos silence it, in the solo colour while it is soloed, with a ring around
-    // it. Outlined in the focus colour while it has the keyboard, as a key is.
-    drawLamp (g, getLook (component), p,
-              { .holder = { .enabled = component.isEnabled(),
-                            .over = isHighlighted,
-                            .down = isDown,
-                            .on = ! state.muted,
-                            .focused = isDrawnFocused (component) },
-                .holderShape = MaterialShape::rounded (bounds, cornerRadius),
-                .light = getLampLight (bounds),
-                .bounds = bounds,
-                .colour = state.soloed ? p.soloed : p.playing.withMultipliedAlpha (state.silencedBySolo ? SwitchTint::silenced : 1.0f),
-                .lit = ! state.muted,
-                .hot = isHighlighted,
-                .markInk = markInk,
-                .halo = state.soloed ? std::optional (p.soloed) : std::nullopt });
+    paintPowerSymbol (g, component, symbol,
+                      { .lit = ! state.muted,
+                        .light = state.soloed ? SwitchLight::soloed : SwitchLight::on,
+                        .lightAlpha = state.silencedBySolo && ! state.soloed ? SwitchTint::silenced : 1.0f,
+                        .ringed = state.soloed,
+                        .ground = ground,
+                        .over = isHighlighted,
+                        .down = isDown });
 }
 } // namespace phazite::ui

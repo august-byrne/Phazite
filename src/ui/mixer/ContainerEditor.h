@@ -17,6 +17,7 @@
 #include "model/mixer/ContainerModel.h"
 #include "ui/components/Controls.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/theme/Icons.h"
 
 #include <functional>
 #include <memory>
@@ -49,6 +50,7 @@ private:
     ProjectContext& context;
     DeviceID chain;
     std::optional<MuteSolo> shown;
+    TintedIcon symbol { Icon::power };
 
     using juce::Button::clicked;
 };

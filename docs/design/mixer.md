@@ -110,18 +110,22 @@ sides, as a balance.
 
 ## Mute and solo
 
-One small switch, a light, in a track's playlist header, its mixer strip and the inspector.
+One small switch in a track's playlist header, its mixer strip and the inspector, drawn as every on/off switch is: the
+power symbol on a small key (the owner, 2026-12-20; [window.md](window.md), "One on/off switch").
 
 | Gesture | Does |
 | --- | --- |
-| Click | Mutes the track (the light goes out to a hollow ring); again plays it |
+| Click | Mutes the track (its key goes out); again plays it |
 | Right-click | Solos the track alone; again ends the solo |
 | Ctrl+right-click | Solos it along with the tracks soloed already |
 
-- Lit green, the track plays. A soloed track's light is ringed, in the solo colour. A track that other tracks' solos
-  silence shows its light faint. Shape tells the states apart as well as colour: filled, hollow, ringed, faint. A lit
-  light is a disc of its colour alone in the dark mode; in the light mode it keeps a pixel's edge in its own deeper hue,
-  as the playing green and the soloed yellow read under 3:1 alone on a selected header's wash and a selected strip's.
+- Lit green, the track plays. A soloed track's key is lit in the solo colour and ringed in it, so that soloed differs
+  from playing by more than hue (green and yellow are the pair deuteranopes confuse); muted and soloed, the key is out
+  and ringed. A track that other tracks' solos silence shows its key out and its symbol faint. On and off differ in
+  brightness, not by hue alone, so that "is this track muted?" reads for those who see red and green alike; nothing on
+  a key glows, and the playing green is calmed, so that a column of tracks all playing reads calm and the one muted
+  stands out as a gap. The solo colour, the rare exception, keeps its full strength, as warning signs do. The colours'
+  rule and the key's size are [window.md](window.md)'s, "One on/off switch".
 - Mute silences the track's output only, fading over 5 ms: its sends before the fader go on, its sends after the
   fader are silent with it, and its instrument and effects play on underneath, as in Ableton Live and most DAWs, so
   that a note it holds, a reverb's tail and a delay's echoes are heard at once when it is heard again. A muted track

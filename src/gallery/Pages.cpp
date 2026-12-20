@@ -585,7 +585,7 @@ namespace
         { ui::Icon::returnTrack, "returnTrack" }, { ui::Icon::favorite, "favorite" }, { ui::Icon::recent, "recent" },
         { ui::Icon::sound, "sound" }, { ui::Icon::midi, "midi" }, { ui::Icon::instrument, "instrument" },
         { ui::Icon::effect, "effect" }, { ui::Icon::preview, "preview" }, { ui::Icon::download, "download" },
-        { ui::Icon::close, "close" }, { ui::Icon::frozen, "frozen" }, { ui::Icon::lowLatency, "lowLatency" },
+        { ui::Icon::close, "close" }, { ui::Icon::frozen, "frozen" }, { ui::Icon::lowLatency, "lowLatency" }, { ui::Icon::power, "power" },
         { ui::Icon::alias, "alias" }, { ui::Icon::normalize, "normalize" }, { ui::Icon::reverse, "reverse" },
         { ui::Icon::ghost, "ghost" }, { ui::Icon::volume, "volume" }, { ui::Icon::maximizePanel, "maximizePanel" },
         { ui::Icon::restorePanels, "restorePanels" },
@@ -796,7 +796,7 @@ namespace
             // disabled.
             for (const auto ground : { Ground::trackHeader, Ground::mixerStrip })
             {
-                const auto size = ground == Ground::trackHeader ? ui::SwitchTint::trackHitSize : ui::SwitchTint::size;
+                const auto size = ui::SwitchTint::trackHitSize; // a header's and a strip's name row's, as tall
                 const juce::String where = ground == Ground::trackHeader ? "on a track's header" : "on a mixer strip";
                 addButtonRow ({ .name = "Arm, " + where + " (on: armed): toggle",
                                 .make = [ground] { return std::unique_ptr<juce::Button> (std::make_unique<ArmLamp> (ground)); },

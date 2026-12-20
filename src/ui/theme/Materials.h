@@ -336,25 +336,17 @@ void drawFieldEdge (juce::Graphics&, Look, const Palette&, const FieldSpec&);
 void drawField (juce::Graphics&, Look, const Palette&, const FieldSpec&);
 
 //==============================================================================
-// The lamp: a switch's light (a track's mute, a device's power, a track's arm), one family in every look, every light one size
-// in a place (getLampLight()). Classic: the holder's wash under the pointer, the focus outline around it; out, a ring (the
-// arm's, the record sign: a ring with a dot); lit, a disc as large as the ring in its colour, with no edge in the dark mode and
-// in the light edged a pixel inside it in its own hue, deeper (SwitchTint::litEdge), never in another colour; and the solo's
-// halo. Every lamp's mark out (the arm's sign, a track's, a chain's or a device's light out) is one rule: ButtonTint::markEdge
-// wide, in the ink of the surface it sits on at TrackTint::markInk (a track header's ink, else the text colour), the full ink
-// under the pointer, so that it reads at least 3:1 on a header's wash and a washed strip alike. Porcelain: its holder veiled
-// under the pointer as an etched mark is, its light as Classic's. Slate: its holder veiled as an engraved mark is, its light
-// and marks as Classic's; lit in an opaque colour at full strength, a glow of its colour round it (a picture, in the dark),
-// which fades out inside its bounds.
-enum class LampSign
-{
-    light, // out: a hollow ring
-    record // out: the record sign, a ring with a dot, one colour; lit: a disc, as every light
-};
-
+// The lamp: the arm's light (ui/components/ArmButton.h), as large as a track's switch's key beside it (getLampLight();
+// PowerSwitch.h: getSwitchKey()). Classic: the holder's wash under the pointer, the focus outline around it; out, the record
+// sign, a ring with a dot, ButtonTint::markEdge wide, in the ink of the surface it sits on at TrackTint::markInk (a track
+// header's ink, else the text colour), the full ink under the pointer, so that it reads at least 3:1 on a header's wash and a
+// washed strip alike; lit, a disc as large as the ring in its colour, with no edge in the dark mode and in the light edged a
+// pixel inside it in its own hue, deeper (SwitchTint::litEdge), never in another colour. Porcelain: its holder veiled under
+// the pointer as an etched mark is, its light as Classic's. Slate: its holder veiled as an engraved mark is, its light and
+// marks as Classic's; lit in an opaque colour at full strength, a glow of its colour round it (a picture, in the dark), which
+// fades out inside its bounds.
 struct LampSpec
 {
-    LampSign sign = LampSign::light;
     MaterialState holder {};          // the wash's state (over and down as the place counts them)
     MaterialShape holderShape {};     // the wash's outline
     juce::Rectangle<float> light {};  // the light's own circle
@@ -364,15 +356,60 @@ struct LampSpec
     bool hot = false;                       // out: its ring brighter (under the pointer)
     std::optional<juce::Colour> markInk {}; // the surface's ink (a track header's), else the text colour: out, its mark in it
     float alpha = 1.0f;                     // of the ring, the edge and the light
-    std::optional<juce::Colour> halo {};    // a ring around it (soloed)
 };
 
-// A switch's light (LampSpec::light): a circle in the middle of its bounds, SwitchTint::light of their smaller side (and of no
-// more than SwitchTint::trackHitSize), so that a track's arm, its mute and solo and a device's power are one size wherever
-// they are given one size.
+// The arm's light (LampSpec::light): a circle in the middle of its bounds, SwitchTint::light of their smaller side (and of no
+// more than SwitchTint::trackHitSize), so that it and a switch's key given bounds as large are a pair (getSwitchKey()).
 juce::Rectangle<float> getLampLight (juce::Rectangle<float> bounds);
 
 void drawLamp (juce::Graphics&, Look, const Palette&, const LampSpec&);
+
+//==============================================================================
+// The key of an on/off switch (ui/components/PowerSwitch.h), its symbol drawn by the place over it: the look's key for a small
+// toggle at rest (Classic a clear key in its border, Porcelain a tile, Slate a stone key); lit, its face filled in its colour
+// made deep enough to differ from the key at rest by brightness, not by hue alone (getSwitchLitFill()), and nothing that glows,
+// so that a column of lit keys reads calm and the one out stands out as a gap: Classic edged in that colour, Porcelain's tile
+// filled, Slate's stone filled with the light along its top arris still on it. Under the pointer the look's wash or veil over
+// it; the focus outline while it is drawn with the keyboard's focus. Its corners the look's for a key SwitchTint::key large,
+// scaled with its size, so that a smaller key is the same rounded square and never a dot.
+
+// What a switch's key is lit as: on (a device on, a track playing), in the playing colour, the state many keys share at once,
+// calmed; soloed, in the solo colour, the rare exception, at its full strength.
+enum class SwitchLight
+{
+    on,
+    soloed
+};
+
+struct SwitchKeySpec
+{
+    MaterialState state {};                // over, down, enabled, focused; alpha of all of it (a disabled switch's)
+    MaterialShape shape {};                // its outline
+    juce::Rectangle<float> bounds {};      // what it may draw in: the component's bounds
+    std::optional<SwitchLight> lit {};     // lit, as on or soloed (getSwitchLitFill())
+    std::optional<juce::Colour> ground {}; // what it sits on where that is a tint of its own (getSwitchLitFill())
+    bool ringed = false;                   // ringed in the soloed fill, lit or out (a soloed track's)
+    juce::Point<float> origin {};          // its component's top left in its window (getWindowOrigin())
+    float focusOut = 0.0f;                 // its focus outline's gap outside the key (and outside a soloed key's ring)
+};
+
+// What a switch's key lit is filled with: its colour (the palette's playing or soloed), opaque, read against the look's key at
+// rest on the surface, on the raised surface and on ground where it sits on a tint of its own (a selected track header's
+// wash), each SwitchTint::litContrast (3:1 with room, for those who see red and green alike as for anyone). On: less saturated
+// (SwitchTint::litSaturation; not in high contrast, which fills what is on in full); in the dark mode then taken toward that
+// key's face as far as it still reads so, the calmest that does; in the light taken toward black until it reads and a white
+// symbol reads SwitchTint::litInkContrast on it. Soloed: at its full saturation, taken toward white in the dark mode or toward
+// black in the light only as far as it must read; where nothing between reads, black or white, whichever reads better. A soloed
+// track's ring is drawn in its fill. Worked out once for a look, a palette's colours and a ground, and kept (a few dozen, on the
+// message thread), so that painting a switch allocates nothing and searches nothing.
+juce::Colour getSwitchLitFill (Look, const Palette&, SwitchLight, std::optional<juce::Colour> ground = std::nullopt);
+
+// The symbol on a switch's key lit: soloed, black, as yellow takes dark ink (a warning sign's); on, white in the light mode
+// (on the fill deepened for it), in the dark black or white, whichever reads better on the fill; each where it reads
+// SwitchTint::litInkContrast on the fill (a soloed fill deepened on a track's wash can take white), else whichever reads better.
+juce::Colour getSwitchLitInk (Look, const Palette&, SwitchLight, std::optional<juce::Colour> ground = std::nullopt);
+
+void drawSwitchKey (juce::Graphics&, Look, const Palette&, const SwitchKeySpec&);
 
 //==============================================================================
 // The corner of a shape a device's editor paints itself (a graph's well and its ranges, a pad, a meter, a badge, a box), which

@@ -185,13 +185,12 @@ void paintArmLamp (juce::Graphics& g, const juce::Component& component, bool arm
     const auto& p = getPalette (component);
     const auto bounds = component.getLocalBounds().toFloat();
 
-    // A lamp (ui/theme/Materials.h), as large as the track's switch beside it (getLampLight()). Lit: a red disc, as record
-    // buttons are; off: its ring with a dot inside, the record sign, so that it isn't the hollow ring of a muted track's light
-    // beside it (TrackSwitch.h), in the same colour: the ink of the surface it sits on, muted (Materials.h). Outlined in the focus
-    // colour while it has the keyboard, as a key is.
+    // A lamp (ui/theme/Materials.h), a pair with the track's switch beside it in bounds as large: the switch's key is this
+    // light with a pixel round it (getLampLight(); PowerSwitch.h: getSwitchKey()). Lit: a red disc, as record buttons are; off:
+    // its ring with a dot inside, the record sign, in the ink of the surface it sits on, muted (Materials.h), as the switch's
+    // symbol out is. Outlined in the focus colour while it has the keyboard, as a key is.
     drawLamp (g, getLook (component), p,
-              { .sign = LampSign::record,
-                .holder = { .enabled = component.isEnabled(),
+              { .holder = { .enabled = component.isEnabled(),
                             .over = isHighlighted,
                             .down = isDown,
                             .on = armed,

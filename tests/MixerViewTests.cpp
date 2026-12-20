@@ -1264,7 +1264,7 @@ TEST_CASE ("When a send makes a loop of another's, the mixer takes that strip's 
     setSong (context, nullptr);
 }
 
-TEST_CASE ("A mixer strip's marks while off, the arm's sign, a muted light's ring and a device's power switch, read at least 3:1 "
+TEST_CASE ("A mixer strip's marks while off, the arm's sign, a muted switch's symbol and a device's power switch, read at least 3:1 "
            "at rest, selected and shown below, dark and light")
 {
     // Drawn in the text colour, muted (TrackTint::markInk), as a track header's are in its ink: the strip's accent wash pulled
@@ -1343,12 +1343,12 @@ TEST_CASE ("A mixer strip's marks while off, the arm's sign, a muted light's rin
     }
 }
 
-TEST_CASE ("A mixer strip's lit lights, playing, soloed and armed, and a device's power switch on, read at least 3:1 at rest, "
+TEST_CASE ("A mixer strip's lit switches, playing or soloed and a device's on, and its lit arm read at least 3:1 at rest, "
            "selected and shown below, in every look, dark and light")
 {
-    // As a track header's (tests/PlaylistTests.cpp): a disc in its colour, with no edge in the dark mode; in the light edged a
-    // pixel inside it in its own deeper hue (SwitchTint::litEdge), as the soloed yellow reads under 3:1 alone on a selected
-    // strip's accent wash. Measured on the light's own pixels (readLitLight()).
+    // As a track header's (tests/PlaylistTests.cpp): a switch's key filled in its colour (ui::getSwitchLitFill()), the arm's
+    // light a disc, in the light mode edged a pixel inside it in its own deeper hue (SwitchTint::litEdge). Measured on their
+    // own pixels (readLitLight()).
     phazite::ui::LookAndFeel lookAndFeel;
     MixerScreen screen;
     auto& song = *screen.song;

@@ -772,8 +772,11 @@ public:
 
     juce::Button& getButton() noexcept { return button; }
 
+    // Its switch, as wide as its smallest key with Space::xs round it, as every switch's key has; and its badge.
+    static constexpr int switchWidth = SwitchTint::leastKey + 2 * Space::xs;
+
     // Its switch and its badge alone; and with what it does beside them, as wide as the longest that says in any algorithm.
-    static int getNarrowWidth() { return SwitchTint::size + Space::xs + badgeWidth + Space::xs; }
+    static int getNarrowWidth() { return switchWidth + badgeWidth + Space::xs; }
 
     static int getWideWidth()
     {
@@ -813,8 +816,9 @@ public:
     void resized() override
     {
         auto area = getLocalBounds();
-        powerSwitch->setBounds (area.removeFromLeft (SwitchTint::size).withSizeKeepingCentre (SwitchTint::size, SwitchTint::size));
-        area.removeFromLeft (Space::xs);
+        // Square, as tall as its row takes, its key Space::xs from the row's edge and from the badge.
+        const auto side = std::min (switchWidth, area.getHeight());
+        powerSwitch->setBounds (area.removeFromLeft (switchWidth).withSizeKeepingCentre (side, side));
         button.setBounds (area);
     }
 

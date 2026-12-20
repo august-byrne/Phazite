@@ -11,6 +11,7 @@
 #include "ui/shell/PanelLayout.h"
 #include "ui/shell/StatusItem.h"
 #include "ui/shell/TransportDisplay.h"
+#include "ui/theme/Icons.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -55,7 +56,7 @@ private:
 
 // A track's switch for mute and solo (ui/components/TrackSwitch.h) as it shows a state, drawn by the window's painter,
 // ui::paintMuteSoloLight(): muted while its toggle state is on (a click mutes it, as the window's does). On a track's
-// header, its mark in the header's ink, as TrackHeader::updateColours() gives it.
+// header, on the header's tint, as TrackHeader::updateColours() gives it.
 class MuteSoloLight final : public juce::Button
 {
 public:
@@ -66,6 +67,7 @@ public:
 private:
     const MuteSolo shown;
     const Ground ground;
+    ui::TintedIcon symbol { ui::Icon::power };
 };
 
 // A track's arm switch (ui/components/ArmButton.h), drawn by the window's painter, ui::paintArmLamp(): armed while its

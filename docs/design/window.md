@@ -482,16 +482,14 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   pills keep. Its numbers are tokens in `base.tokens.json`'s `Porcelain` group, its colours in its two theme files.
 - **Marks:** a tick box and a radio share one edge (1 px, `checkboxBorder`; the text colour under the pointer, the
   focus colour with the keyboard's focus) and one fill; a chosen radio shows by its dot, a ticked box by its tick, and a
-  disabled one is the whole control at half its alpha. The lamps (a track's arm, its mute and solo, a device's power
-  switch) are one family of round lights, one size where they sit together (the arm's ring's, 55 % of the switch's
-  size: the owner, 2026-12-16, as they looked unrelated beside each other). Off, a ring 1 px in the ink of what it sits
-  on, at 70 %: the header's ink on a track's header, else the text colour, so that it reads at least 3:1 on a header's
-  surface and its washes and on a selected strip, where a fixed grey read 1.7:1; the arm's with the record sign's dot
-  inside. On, a disc as large in its colour (armed red, playing green, soloed yellow with its ring outside), never on
-  an edge of another colour (it sat on a black or white edge before). In the dark mode the disc has no edge at all (the
-  owner, 2026-12-17: no border on a lit light): on neutral headers every lit colour reads 3:1 alone. In the light mode
-  it keeps an edge a pixel inside in its own hue, deeper, as the playing green and the soloed yellow read under 3:1
-  alone on a selected header's wash and a selected strip's (`tests/PlaylistTests.cpp`, `tests/MixerViewTests.cpp`).
+  disabled one is the whole control at half its alpha. The lamp is a track's arm, a round light as large as the light
+  inside the track's switch beside it (55 % of the switch's size), so that the two read as a pair (the owner,
+  2026-12-16, as they looked unrelated beside each other). Off, a ring 1 px with the record sign's dot inside, in the ink
+  of what it sits on, at 70 %: the header's ink on a track's header, else the text colour, so that it reads at least 3:1
+  on a header's surface and its washes and on a selected strip, where a fixed grey read 1.7:1. Armed, a red disc as
+  large, never on an edge of another colour (it sat on a black or white edge before). In the dark mode the disc has no
+  edge at all (the owner, 2026-12-17: no border on a lit light); in the light mode it keeps an edge a pixel inside in
+  its own hue, deeper, which holds its outline on the pale washes of a selected header and a selected strip.
 - **Words:** the text the window shows goes in the strings table (`resources/strings/`, in i18next's JSON format; moved
   area by area, as the status above says), one file an area, made into C++ as Phazite builds, so that a writer changes a
   text in one place and a sentence stays whole for a translator. Only English is written; the table is built so that
@@ -538,9 +536,16 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   outline. A button's text stays on one line where the button is one line tall: squeezed a little, else cut short
   with an ellipsis.
 - **Spacing:** a 4-pixel grid, standard control heights and consistent padding.
-- **One on/off switch:** whatever switches on and off has the track's switch, a round light filled green when on and a
-  hollow ring when off: an effect, a modulator, an EQ band, a part of an instrument (which dims while it is off). A
-  choice between modes stays a choice (above).
+- **One on/off switch:** whatever switches on and off has the track's switch, the power symbol on a small key (the
+  owner, 2026-12-20): a key, as every other toggle in each look, says it can be clicked, and the power symbol says on and
+  off, as Logic's and Cubase's device switches do. On, the key is filled in the playing green made deep enough to read
+  3:1 from it off and from what it sits on, a track's wash too, its symbol white in the light themes and dark in the
+  dark; a track's soloed key is filled in the solo colour at its full saturation, never desaturated, with the darker of
+  black and white that reads 4.5:1 on it. Off, the look's key at rest with the symbol in the surface's ink: an effect, a
+  modulator, an EQ band, a part of an instrument (which dims while it is off). The key is 15 pixels where its switch is
+  24, the arm's light beside a track's with a pixel round it (13 in a part's title row, a mixer slot and an FM
+  operator's row, its corners scaled with it, so that it stays a rounded square), `Space::xs` clear of what is round
+  it, while the whole switch takes clicks. A choice between modes stays a choice (above).
 - **Scroll bars over what they scroll:** the playlist's and the piano roll's rows have a thin, see-through scroll bar
   over their right edge, shown only while there is more than fits and while the pointer is over the editor; it fades
   out 1.5 seconds after the pointer leaves. An editor that scrolls itself does not show it. Faded out, it still takes

@@ -56,6 +56,7 @@ enum class Icon
     close,      // closes something
     frozen,     // a frozen track: it plays a file of its sound
     lowLatency, // the Low Latency switch: a lightning bolt
+    power,      // an on/off switch drawn as a power symbol, as Logic and Cubase draw a device's (ui/components/PowerSwitch.h)
     alias,      // a clip that is an alias of others in the playlist: a link
     normalize,  // an audio clip's gain set so that its loudest peak plays at the level Normalize sets: an arrow up to a line
     reverse,    // an audio clip played backwards: two arrowheads pointing back
@@ -123,10 +124,21 @@ public:
     explicit TintedIcon (Icon);
     void draw (juce::Graphics&, juce::Rectangle<float> area, juce::Colour, IconFit = IconFit::frame);
 
+    // Drawn by its frame as a picture made for its icon, size, colour, the window's scale and where it starts within a pixel
+    // of the window (origin: its component's top left in its window, getWindowOrigin()), placed on the window's whole pixels:
+    // the same pixels wherever a move by whole pixels puts it, which its lines drawn where they go aren't (JUCE strokes them
+    // there). The pictures are kept for every icon drawn so, a few dozen, shared, so that one is made once for each kind,
+    // not for each switch or at each frame. Message thread. JUCE workaround 77 (docs/juce-workarounds.md)
+    void drawOnPixels (juce::Graphics&, juce::Rectangle<float> area, juce::Colour, juce::Point<float> origin);
+
 private:
+    Icon icon;
     std::unique_ptr<juce::Drawable> drawable;
     juce::Colour colour { madeIconColour }; // the color the drawing is in now
 };
+
+// For tests: how many pictures TintedIcon::drawOnPixels() has made since the program started.
+int getIconPicturesMade();
 
 //==============================================================================
 // A button that shows an icon, with its text beside it if it has any, in the theme's colors.

@@ -154,7 +154,9 @@ namespace
         void resized() override
         {
             auto area = getLocalBounds();
-            trackSwitch.setBounds (area.removeFromLeft (SwitchTint::size).withSizeKeepingCentre (SwitchTint::size, SwitchTint::size));
+            // As large to click as a track header's where the row is as tall, its key in the middle (getSwitchKey()).
+            const auto switchSize = juce::jmin (SwitchTint::trackHitSize, area.getHeight());
+            trackSwitch.setBounds (area.removeFromLeft (switchSize).withSizeKeepingCentre (switchSize, switchSize));
             state.setBounds (area);
         }
 

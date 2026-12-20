@@ -125,16 +125,17 @@ juce::Array<ComponentType*> findAll (juce::Component& root)
 void checkChildrenApart (juce::Component&);
 void checkChildrenApart (juce::Component&, const std::vector<phazite::ui::DeviceLayout::InCorner>&);
 
-// How well a small mark (a switch's light out) reads where it sits: the most contrast (WCAG's ratio) of any pixel of its bounds
-// against the pixel at their left edge, the surface behind, its holder clear at rest. Painted at twice the size of `root`, which
-// holds it, where a 1 px ring covers whole pixels.
+// How well a small mark (a switch's symbol or the arm's sign, out) reads where it sits: the most contrast (WCAG's ratio) of any
+// pixel of its bounds against the pixel at their left edge, the surface behind, its holder clear at rest. Painted at twice the
+// size of `root`, which holds it, where a 1 px ring covers whole pixels.
 double getMarkContrast (juce::Component& root, juce::Component& mark);
 
-// How well a switch's lit light reads where it sits (WCAG 2.2, 1.4.11), by its own pixels: of the pixels whose middles lie
-// inside its disc (ui::getLampLight() of the switch's bounds), how many reach 3:1 against the pixel at the switch's left edge,
+// How well a lit switch (an arm's light, a switch's key) reads where it sits (WCAG 2.2, 1.4.11), by its own pixels: of the
+// pixels whose middles lie inside the disc in its middle (ui::getLampLight() of the switch's bounds: the arm's light, and
+// inside a switch's key), how many reach 3:1 against the pixel at the switch's left edge,
 // the surface behind it, and how many must: half its circumference's, as many as an edge a pixel wide round half of it (as
 // tests/MaterialsTests.cpp counts half an outline), so that neither one soft pixel nor a ring outside the disc (a soloed
-// light's) carries it. Painted at twice the size of `root`, which holds it.
+// key's) carries it. Painted at twice the size of `root`, which holds it.
 struct LitLightReading
 {
     int readable = 0, needed = 0;

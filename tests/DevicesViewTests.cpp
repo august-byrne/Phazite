@@ -452,7 +452,8 @@ TEST_CASE ("Effects Ctrl- or Shift-clicked are selected together and drawn so, i
 
     // The EQ, selected from the column, washed there; Ctrl takes it out, and none is.
     std::vector<int> unselectedInStrip;
-    const auto washed = slotInStrip (0).getWidth() * slotInStrip (0).getHeight() / 4; // a quarter of a slot, at the least
+    // A fifth of a slot, at the least: its name, its switch's key and its meter cover much of the rest.
+    const auto washed = slotInStrip (0).getWidth() * slotInStrip (0).getHeight() / 5;
     const auto eqWashed = countAccentPixels (slotInStrip (0));
     clickInStrip (0, juce::ModifierKeys::commandModifier);
     REQUIRE (selection.getDevices().empty());
@@ -746,8 +747,8 @@ TEST_CASE ("The Devices view draws no bar of its channel's colour, and its devic
            "their editor's header, in every look, dark and light")
 {
     // Whose devices these are, the lower panel's tab row names (ui/shell/Panels.h: TrackTag), where a bar of the colour ran
-    // down the column's left. Each switch that is on is a lit light, with no edge in the dark mode (SwitchTint::litEdge),
-    // measured on its own pixels (readLitLight()).
+    // down the column's left. Each switch that is on is its key lit in its colour (ui::getSwitchLitFill()), measured on its
+    // own pixels (readLitLight()).
     phazite::ui::LookAndFeel lookAndFeel;
     Screen screen;
     screen.window.setLookAndFeel (&lookAndFeel);

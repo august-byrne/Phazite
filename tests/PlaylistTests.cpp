@@ -4114,8 +4114,8 @@ TEST_CASE ("A section clicked clears the time range selected in the frame of the
     CHECK (countChanged (shown, screen.window.paintEverything (juce::SoftwareImageType()), shown.getBounds()) == 0);
 }
 
-TEST_CASE ("A track header's marks while off, the arm's sign and a muted light's ring, read at least 3:1 on its header in every "
-           "track colour, at rest, selected and shown below, dark and light")
+TEST_CASE ("A track header's marks while off, the arm's sign and a muted switch's symbol, read at least 3:1 on its header in "
+           "every track colour, at rest, selected and shown below, dark and light")
 {
     // Drawn in the header's ink, muted (TrackTint::markInk): a fixed grey read 1.7:1 on a dark blue header, and none can read
     // on every tint, as a bright one turns the header's ink dark.
@@ -4124,7 +4124,7 @@ TEST_CASE ("A track header's marks while off, the arm's sign and a muted light's
     screen.window.setLookAndFeel (&lookAndFeel);
     const juce::ScopeGuard noLook { [&screen] { screen.window.setLookAndFeel (nullptr); } };
 
-    // Every track muted, the light out; the second and third with an instrument, so that their record signs show, one of them
+    // Every track muted, its switch's key out; the second and third with an instrument, so that their record signs show, one of them
     // off (MIDI keyboards arm one track that plays an instrument).
     for (const auto& type : phazite::getDeviceTypes (screen.context))
         if (type.description.fileOrIdentifier == "phaziteSynth")
@@ -4184,14 +4184,14 @@ TEST_CASE ("A track header's marks while off, the arm's sign and a muted light's
     }
 }
 
-TEST_CASE ("A track header's lit lights, playing, soloed and armed, read at least 3:1 on its header in every track colour, at rest, "
-           "selected and shown below, in every look, dark and light")
+TEST_CASE ("A track header's lit switch, playing or soloed, and its lit arm read at least 3:1 on its header in every track "
+           "colour, at rest, selected and shown below, in every look, dark and light")
 {
-    // A lit light is a disc in its colour: in the dark mode alone, as every lit colour reads 3:1 on the surface and every
-    // wash; in the light edged a pixel inside it in its own hue, deeper (SwitchTint::litEdge), as the playing green and the
-    // soloed yellow read under 3:1 alone on a selected header's wash. Measured on its own painted pixels (WCAG 2.2, 1.4.11):
-    // enough of its disc reads 3:1 on the header beside it (readLitLight()), so that a soft pixel or a soloed light's ring
-    // can't carry it.
+    // A lit switch is its key filled in its colour, made to read SwitchTint::litContrast on the key at rest and on what it
+    // sits on, a selected header's wash too (ui::getSwitchLitFill(), TrackSwitch::setGround()); a lit arm a disc in its
+    // colour, in the light mode edged a pixel inside it in its own deeper hue (SwitchTint::litEdge). Measured on their own
+    // painted pixels (WCAG 2.2, 1.4.11): enough of the disc in the middle reads 3:1 on the header beside it (readLitLight()),
+    // so that a soft pixel or a soloed key's ring can't carry it.
     phazite::ui::LookAndFeel lookAndFeel;
     PlaylistScreen screen;
     screen.window.setLookAndFeel (&lookAndFeel);

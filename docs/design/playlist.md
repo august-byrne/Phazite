@@ -181,7 +181,8 @@ blue on a strip washed in the accent) has one, paler. A selected track's header 
 inset from the column's edges with the look's corners; the track whose devices the lower panel shows, when it isn't
 selected, half that wash. Neither is outlined: an outline means the keyboard's focus. The name and every mark on the
 header read against what is under them, the surface or the wash. The arm switch is the record sign while off, a ring
-with a dot inside, and a red dot while armed, so that it isn't the hollow ring of a muted track's light beside it.
+with a dot inside, and a red dot while armed; the switch for mute and solo beside it is the power symbol on a key, the
+two a pair on one line, apart ([window.md](window.md), "One on/off switch", has its size).
 
 | Gesture or command | Does |
 | --- | --- |

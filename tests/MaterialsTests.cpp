@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -433,8 +434,8 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
     // Arm and mute and solo take the keyboard's focus (WCAG 2.2, 2.4.7), and so does the Add track row: each painted
     // by the window's own painter (ui::paintArmLamp(), ui::paintMuteSoloLight(), ui::paintAddTrackRow()) with the focus
     // and without, in a window, compared as the on/off test compares (half the pixels round it differ by 3:1), and its
-    // sign the same in both: a lamp's light (a soloed lamp's with its ring, the sign nearest its edge, at the strip's size), the
-    // row's words in its middle. Slate's glows left out, as there. Each is
+    // sign the same in both: the arm's light, a switch's power symbol on its key (a soloed one's at the strip's size), the row's
+    // words in its middle. Slate's glows left out, as there. Each is
     // painted on the plate; the window's lamps sit on a track header's tint and a strip's raised surface too, which the
     // gallery's Focused column shows (hand check TH22).
     struct Focusable
@@ -447,19 +448,20 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
 
     constexpr auto lamp = SwitchTint::trackHitSize;
     const auto light = (float) lamp * SwitchTint::light;
+    // A switch's sign: its power symbol's frame on its key (getSwitchKey()), at a track's size (a header's and a strip's).
+    const auto symbol = (float) getSwitchKey ({ lamp, lamp }).getWidth() - 2.0f * SwitchTint::symbolInset;
+    TintedIcon power { Icon::power }; // the switch's symbol, which a switch keeps
     const std::vector<Focusable> focusables {
         { "arm", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
           { paintArmLamp (g, button, false, over, down, std::nullopt); }, light },
         { "arm, armed", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
           { paintArmLamp (g, button, true, over, down, std::nullopt); }, light },
-        { "mute and solo", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
-          { paintMuteSoloLight (g, button, phazite::MuteSolo {}, over, down, std::nullopt); }, light },
-        { "mute and solo, muted", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
-          { paintMuteSoloLight (g, button, phazite::MuteSolo { .muted = true }, over, down, std::nullopt); }, light },
-        { "mute and solo, soloed", SwitchTint::size, SwitchTint::size,
-          [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
-          { paintMuteSoloLight (g, button, phazite::MuteSolo { .soloed = true }, over, down, std::nullopt); },
-          (float) SwitchTint::size * SwitchTint::light + 2.0f * (SwitchTint::ringGap + SwitchTint::ring) },
+        { "mute and solo", lamp, lamp, [&power] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
+          { paintMuteSoloLight (g, button, power, phazite::MuteSolo {}, over, down); }, symbol },
+        { "mute and solo, muted", lamp, lamp, [&power] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
+          { paintMuteSoloLight (g, button, power, phazite::MuteSolo { .muted = true }, over, down); }, symbol },
+        { "mute and solo, soloed", lamp, lamp, [&power] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
+          { paintMuteSoloLight (g, button, power, phazite::MuteSolo { .soloed = true }, over, down); }, symbol },
         { "the Add track row", Space::xl * 6, TrackHeight::standard,
           [] (juce::Graphics& g, const juce::Button& button, bool over, bool down) { paintAddTrackRow (g, button, over, down); } },
     };
@@ -1643,12 +1645,14 @@ TEST_CASE ("A track's mark drawn as rounded rectangles cut at its area paints wh
     }
 }
 
-TEST_CASE ("A track's arm and its mute and solo light are one size, out and lit, and a lit light has no edge in another colour")
+TEST_CASE ("A track's arm and its mute and solo switch's key are a pair, out and lit, and neither lit has an edge in another colour")
 {
     // The owner (2026-12-16): the switch for mute and solo was smaller than the arm beside it, and lit on an edge of the
-    // background colour, black in the dark. Each painted at a track header's size and at a strip's on a track header's tint:
-    // the box of what each paints the same, and no pixel of a lit one in the background's colour. Slate's glows left out:
-    // what reaches past the light is its glow.
+    // background colour, black in the dark; and (2026-12-20) its key drawn as large as it takes clicks overshadowed the arm.
+    // Each painted at a track's size (a header's, a strip's) and at a smaller switch's on a track header's tint: the box of
+    // what the switch paints the same out and lit, its key (getSwitchKey()), the arm's light inside it with no more than a
+    // pixel round it, both in the middle; and no pixel of the lit arm, nor of the lit key's edge, in the background's colour.
+    // Slate's glows left out: what reaches past the light is its glow.
     const GlowsLeftOut noGlows;
 
     for (const auto theme : stateThemes)
@@ -1701,27 +1705,50 @@ TEST_CASE ("A track's arm and its mute and solo light are one size, out and lit,
                                             { paintArmLamp (g, b, false, o, d, std::nullopt); });
             const auto armed = paintClear ([] (juce::Graphics& g, const juce::Button& b, bool o, bool d)
                                            { paintArmLamp (g, b, true, o, d, std::nullopt); });
-            const auto playing = paintClear ([] (juce::Graphics& g, const juce::Button& b, bool o, bool d)
-                                             { paintMuteSoloLight (g, b, phazite::MuteSolo {}, o, d, std::nullopt); });
-            const auto muted = paintClear ([] (juce::Graphics& g, const juce::Button& b, bool o, bool d)
-                                           { paintMuteSoloLight (g, b, phazite::MuteSolo { .muted = true }, o, d, std::nullopt); });
+            TintedIcon power { Icon::power }; // the switch's symbol, which a switch keeps
+            const auto playing = paintClear ([&power] (juce::Graphics& g, const juce::Button& b, bool o, bool d)
+                                             { paintMuteSoloLight (g, b, power, phazite::MuteSolo {}, o, d); });
+            const auto muted = paintClear ([&power] (juce::Graphics& g, const juce::Button& b, bool o, bool d)
+                                           { paintMuteSoloLight (g, b, power, phazite::MuteSolo { .muted = true }, o, d); });
 
+            const auto key = getSwitchKey ({ size, size });
+            CAPTURE (key.toString());
+            CAPTURE (box (playing).toString());
+            CAPTURE (box (muted).toString());
             CHECK (! box (armed).isEmpty());
             CHECK (box (armOut) == box (armed));
-            CHECK (box (playing) == box (armed));
-            CHECK (box (muted) == box (armed));
+            // The key, and a pixel under it where the look's key casts a shadow (Porcelain's light tile, Slate's stone).
+            const auto isKey = [&key] (juce::Rectangle<int> painted)
+            { return painted == key || painted == key.withHeight (key.getHeight() + 1); };
+            CHECK (isKey (box (playing)));
+            CHECK (isKey (box (muted)));
+            CHECK (key.contains (box (armed)));
+            CHECK (key.getWidth() - box (armed).getWidth() <= 2 * (int) SwitchTint::edge + 1);
+            CHECK (std::abs (key.getCentreX() - box (armed).getCentreX()) <= 1);
+            CHECK (std::abs (key.getCentreY() - box (armed).getCentreY()) <= 1);
 
-            for (const auto* lit : { &armed, &playing })
-                for (int y = 0; y < size; ++y)
-                    for (int x = 0; x < size; ++x)
-                    {
-                        const auto pixel = lit->getPixelAt (x, y);
-                        const auto nearBackground = std::abs (pixel.getRed() - p.background.getRed())
-                                                        + std::abs (pixel.getGreen() - p.background.getGreen())
-                                                        + std::abs (pixel.getBlue() - p.background.getBlue())
-                                                    < 24;
-                        CHECK_FALSE ((nearBackground && pixel != header));
-                    }
+            const auto isNearBackground = [&p] (juce::Colour pixel)
+            {
+                return std::abs (pixel.getRed() - p.background.getRed()) + std::abs (pixel.getGreen() - p.background.getGreen())
+                           + std::abs (pixel.getBlue() - p.background.getBlue())
+                       < 24;
+            };
+
+            for (int y = 0; y < size; ++y)
+                for (int x = 0; x < size; ++x)
+                {
+                    const auto pixel = armed.getPixelAt (x, y);
+                    CHECK_FALSE ((isNearBackground (pixel) && pixel != header));
+                }
+
+            // The lit key's edge: its outermost pixels, but for its rounded corners'.
+            for (int i = key.getX() + (int) cornerRadius; i < key.getRight() - (int) cornerRadius; ++i)
+                for (const auto& at : { juce::Point (i, key.getY()), juce::Point (i, key.getBottom() - 1), juce::Point (key.getX(), i),
+                                        juce::Point (key.getRight() - 1, i) })
+                {
+                    const auto pixel = playing.getPixelAt (at.x, at.y);
+                    CHECK_FALSE ((isNearBackground (pixel) && pixel != header));
+                }
         }
     }
 }
@@ -1766,4 +1793,150 @@ TEST_CASE ("A plate within a panel's card nests its corners in the card's: the c
     CHECK (getNestedCorner (Look::slate, 2.0f)
            == doctest::Approx (std::max (Slate::plateCorner - 2.0f, getShapeCorner (Look::slate, cornerRadius))));
     CHECK (getNestedCorner (Look::slate, Slate::plateCorner) == doctest::Approx (getShapeCorner (Look::slate, cornerRadius)));
+}
+
+TEST_CASE ("A switch's key draws the same pixels moved by whole pixels, across 512 pixels down and along, in every look, dark "
+           "and light, off, on, soloed and focused, at 100%, 150% and 200%; and its symbol's pictures are made once a kind")
+{
+    // The playlist's rows scrolled by whole pixels drew a key's corner otherwise as it crossed 512 pixels down the window
+    // (2026-12-20, tests/ScrollingFrameTests.cpp): JUCE's rounded rectangle, moved where it is drawn before it is flattened,
+    // rounds by where it is. Each key, its symbol, its edges, its ring and its focus outline painted by the software renderer
+    // with its component at whole-pixel places from 400 to 1100 pixels down and from 400 to 680 along (each scale's 512 and
+    // more between), each the first moved there, to the pixel: at 100 % and 200 % a pixel apart, at 150 % two (three of the
+    // screen's), the least move that lands on its whole pixels there. JUCE workaround 77 (docs/juce-workarounds.md)
+    struct PaintedKey : juce::Component
+    {
+        PowerSymbolState state;
+        TintedIcon symbol { Icon::power };
+
+        void paint (juce::Graphics& g) override { paintPowerSymbol (g, *this, symbol, state); }
+    };
+
+    struct State
+    {
+        const char* name;
+        PowerSymbolState state;
+        bool focused;
+    };
+
+    // not user text in the block below: the states' names, for the test's messages alone
+    const State states[] { { "off", {}, false },
+                           { "on", { .lit = true }, false },
+                           { "soloed", { .lit = true, .light = SwitchLight::soloed, .ringed = true }, false },
+                           { "focused", {}, true } };
+
+    // The places, so many pixels apart (7 at whole scales; 14 at 150 %, even, so that each lands on whole pixels there).
+    const auto getPlaces = [] (int apart)
+    {
+        std::vector<juce::Point<int>> places;
+
+        for (int y = 400; y <= 1100; y += apart)
+            places.push_back ({ 20, y });
+
+        for (int x = 400; x <= 680; x += apart)
+            places.push_back ({ x, 40 });
+
+        return places;
+    };
+
+    juce::Image image (juce::Image::ARGB, 2 * 720, 2 * 1140, true, juce::SoftwareImageType());
+    const auto sameAs = [] (const juce::Image& a, const juce::Image& b)
+    {
+        const juce::Image::BitmapData first (a, juce::Image::BitmapData::readOnly), second (b, juce::Image::BitmapData::readOnly);
+
+        for (int y = 0; y < a.getHeight(); ++y)
+            if (std::memcmp (first.getLinePointer (y), second.getLinePointer (y), (size_t) (a.getWidth() * first.pixelStride)) != 0)
+                return false;
+
+        return true;
+    };
+
+    for (const auto theme : stateThemes)
+    {
+        CAPTURE (getThemeName (theme));
+        LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        const auto background = lookAndFeel.getPalette().surface;
+        juce::Component parent;
+        parent.setLookAndFeel (&lookAndFeel);
+        parent.setSize (720, 1140);
+        PaintedKey key;
+        key.setSize (SwitchTint::trackHitSize, SwitchTint::trackHitSize);
+        parent.addAndMakeVisible (key);
+
+        const auto paintAt = [&] (juce::Point<int> place, float scale)
+        {
+            key.setTopLeftPosition (place);
+            const auto area = (key.getBounds().expanded (4).toFloat() * scale).getSmallestIntegerContainer();
+
+            {
+                juce::Graphics g (image);
+                g.reduceClipRegion (area);
+                g.fillAll (background);
+                g.addTransform (juce::AffineTransform::scale (scale));
+                parent.paintEntireComponent (g, false);
+            }
+
+            return image.getClippedImage (area).createCopy();
+        };
+
+        for (const auto& state : states)
+        {
+            CAPTURE (std::string (state.name));
+            key.state = state.state;
+
+            if (state.focused)
+                setShownFocused (key);
+
+            for (const auto scale : { 1.0f, 1.5f, 2.0f })
+            {
+                CAPTURE (scale);
+                juce::Image first;
+                auto moved = 0;
+
+                for (const auto place : getPlaces (juce::exactlyEqual (scale, 1.5f) ? 14 : 7))
+                {
+                    const auto painted = paintAt (place, scale);
+
+                    if (! first.isValid())
+                    {
+                        first = painted;
+                    }
+                    else if (! sameAs (first, painted) && moved++ == 0)
+                    {
+                        juce::Point<int> pixel { -1, -1 };
+
+                        for (int y = 0; y < first.getHeight() && pixel.x < 0; ++y)
+                            for (int x = 0; x < first.getWidth(); ++x)
+                                if (first.getPixelAt (x, y) != painted.getPixelAt (x, y))
+                                {
+                                    pixel = { x, y };
+                                    break;
+                                }
+
+                        MESSAGE ("first drawn otherwise at " << place.toString() << ", its pixel " << pixel.toString() << " of "
+                                                             << painted.getWidth() << " x " << painted.getHeight());
+                    }
+                }
+
+                CHECK (moved == 0);
+            }
+
+            // Scrolled a pixel at a time at 150 %, its symbol starts at one of two places within a pixel of the screen: once
+            // a picture is kept for each, scrolling on makes none (a review, 2026-12-20: one kept by each switch was made
+            // again at nearly every frame).
+            for (int y = 600; y < 612; ++y)
+                paintAt ({ 20, y }, 1.5f);
+
+            const auto made = getIconPicturesMade();
+
+            for (int y = 612; y < 640; ++y)
+                paintAt ({ 20, y }, 1.5f);
+
+            CHECK (getIconPicturesMade() == made);
+        }
+
+        parent.removeAllChildren();
+        parent.setLookAndFeel (nullptr);
+    }
 }

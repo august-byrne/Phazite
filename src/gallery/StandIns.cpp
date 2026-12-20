@@ -121,7 +121,8 @@ void MuteSoloLight::paintButton (juce::Graphics& g, bool isHighlighted, bool isD
 {
     auto state = shown;
     state.muted = getToggleState();
-    ui::paintMuteSoloLight (g, *this, state, isHighlighted, isDown, getMarkInk (ground, *this));
+    ui::paintMuteSoloLight (g, *this, symbol, state, isHighlighted, isDown,
+                            ground == Ground::trackHeader ? std::optional (getGroundColour (ground, *this)) : std::nullopt);
 }
 
 //==============================================================================

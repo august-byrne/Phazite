@@ -29,16 +29,16 @@ using namespace strip;
 
 namespace
 {
-    constexpr int cardWidth = 184, cardGap = Space::s, cardPadding = Space::s; // a chain's card
-    constexpr int cardHeaderHeight = 24, switchSize = 20, menuButtonSize = 20; // its switch, name and menu's button
-    constexpr int partHeight = 16;                                             // what part of the sound it plays
-    constexpr int titleHeight = 14, chainKnobSize = 32, knobRowHeight = 36;    // its knobs, each under its title
-    constexpr int rangeHeight = 22, rangeLabelWidth = 56;                      // an instrument container's chain's keys and velocities
-    constexpr int separatorHeight = Space::s + 1;                              // a line between its parts and its devices
-    constexpr int lineHeight = 24, lineGap = 2;                                // a device's line
-    constexpr int mixSize = 20;                                                // an effect's mix, a small knob at its line's end
-    constexpr int splitLabelWidth = 40, splitWidth = 180, addWidth = 96;       // the split's choice, and + Chain
-    constexpr float silentAlpha = 0.55f;                                       // a chain that isn't heard, muted or soloed out
+    constexpr int cardWidth = 184, cardGap = Space::s, cardPadding = Space::s;                       // a chain's card
+    constexpr int cardHeaderHeight = 24, switchSize = SwitchTint::trackHitSize, menuButtonSize = 20; // its switch, name and menu's button
+    constexpr int partHeight = 16;                                                                   // what part of the sound it plays
+    constexpr int titleHeight = 14, chainKnobSize = 32, knobRowHeight = 36;                          // its knobs, each under its title
+    constexpr int rangeHeight = 22, rangeLabelWidth = 56;                // an instrument container's chain's keys and velocities
+    constexpr int separatorHeight = Space::s + 1;                        // a line between its parts and its devices
+    constexpr int lineHeight = 24, lineGap = 2;                          // a device's line
+    constexpr int mixSize = 20;                                          // an effect's mix, a small knob at its line's end
+    constexpr int splitLabelWidth = 40, splitWidth = 180, addWidth = 96; // the split's choice, and + Chain
+    constexpr float silentAlpha = 0.55f;                                 // a chain that isn't heard, muted or soloed out
 
     constexpr devices::ParameterInfo keyInfo { .id = "key",
                                                .name = words::containerEditor::key,
@@ -124,7 +124,7 @@ void ChainSwitch::clicked (const juce::ModifierKeys& mods)
 void ChainSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
 {
     if (shown.has_value())
-        paintMuteSoloLight (g, *this, *shown, isHighlighted, isDown);
+        paintMuteSoloLight (g, *this, symbol, *shown, isHighlighted, isDown);
 }
 
 //==============================================================================
@@ -400,8 +400,9 @@ struct ContainerEditor::DeviceLine : public juce::Component
     {
         auto line = getLocalBounds().reduced (Space::xs, 2);
 
+        // The switch as large to click as the line is tall, its key in the middle (PowerSwitch.h: getSwitchKey()).
         if (power.isVisible())
-            power.setBounds (line.removeFromLeft (line.getHeight()));
+            power.setBounds (line.removeFromLeft (getHeight()).withSizeKeepingCentre (getHeight(), getHeight()));
 
         if (! mixKnob.isEmpty())
         {

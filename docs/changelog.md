@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX66.
+hand checks DUX1 to DUX69.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -107,6 +107,10 @@ hand checks DUX1 to DUX66.
 - **The Synth's Sub and Noise:** Sub's shape as four wave pictures beside its Octave, the two levels in one column;
   Noise gets Color, from dark (a low-pass down to 300 Hz) through white (exactly the noise before) to bright (a
   high-pass up to 4 kHz), half the level it takes made up and as loud at every Quality, and a target of the matrix.
+- **The on/off switch as the power symbol on a key:** every on/off switch, a track's mute and solo too, is a small key
+  with the power symbol, filled in the playing green while on, deep enough to read 3:1 from it off in brightness, and
+  soloed in the solo colour with a ring round it; on a track as large as the arm's light beside it, `Space::xs` clear of
+  what is round it everywhere, while the whole switch takes clicks.
 
 ## The UI round of 2026-12-16 and 17
 

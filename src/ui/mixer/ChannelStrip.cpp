@@ -422,8 +422,11 @@ void ChannelStrip::resized()
     // a track that records audio, and mute and solo.
     auto header = area.removeFromTop (headerHeight - markRoom);
     auto nameRow = header.removeFromTop (controlHeight - 4);
-    const auto placeSwitch = [&nameRow] (juce::Component& c)
-    { c.setBounds (nameRow.removeFromRight (SwitchTint::size).withSizeKeepingCentre (SwitchTint::size, SwitchTint::size)); };
+    // Each as large to click as a track header's (WCAG 2.2's target size) where the row is as tall, its key and the arm's light
+    // a pair in the middle (PowerSwitch.h: getSwitchKey()).
+    const auto switchSize = juce::jmin (SwitchTint::trackHitSize, nameRow.getHeight());
+    const auto placeSwitch = [&nameRow, switchSize] (juce::Component& c)
+    { c.setBounds (nameRow.removeFromRight (switchSize).withSizeKeepingCentre (switchSize, switchSize)); };
     placeSwitch (muteSolo);
     arm.setVisible (arm.isShown());
 

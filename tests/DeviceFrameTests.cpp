@@ -329,7 +329,7 @@ juce::StringArray findRepeatedNames (DeviceEditorBase& editor)
     const auto alone = findNamesShownAlone (editor, layoutTabs);
 
     // Every other word it shows, each with what shows it: its labels' and the words on its buttons (a list's chosen option by
-    // its label; a switch drawn as a light, a PowerSwitch, shows none).
+    // its label; an on/off switch, a PowerSwitch, shows a symbol and no word).
     std::vector<std::pair<juce::String, const juce::Component*>> said;
 
     for (auto* label : phazite::test::findAll<juce::Label> (editor))

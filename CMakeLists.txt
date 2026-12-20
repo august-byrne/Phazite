@@ -829,6 +829,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/piano.svg
         resources/icons/lucide/play.svg
         resources/icons/lucide/plus.svg
+        resources/icons/lucide/power.svg
         resources/icons/lucide/redo-2.svg
         resources/icons/lucide/repeat.svg
         resources/icons/lucide/rewind.svg
@@ -1982,6 +1983,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/StretchTests.cpp
         tests/StringsGeneratorTests.cpp
         tests/SwapTests.cpp
+        tests/SwitchPictures.cpp
+        tests/SwitchPlacementTests.cpp
         tests/SynthEditorTests.cpp
         tests/SynthModelTests.cpp
         tests/SynthTests.cpp

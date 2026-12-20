@@ -60,16 +60,17 @@ Selecting a channel outlines the channels it feeds and those that feed it, throu
 
 ## Mute and solo
 
-Each track has one small switch, a light, for both mute and solo: in its playlist header, its mixer strip and the
-inspector.
+Each track has one small switch, the power symbol on a key, for both mute and solo: in its playlist header, its mixer
+strip and the inspector.
 
 | Gesture | Does |
 |---|---|
-| Click | Mutes the track (the light goes out to a hollow ring); again to hear it |
+| Click | Mutes the track (its key goes out); again to hear it |
 | Right-click | Solos the track alone; again to end the solo |
 | **Ctrl**+right-click | Solos it along with the tracks soloed already |
 
-A soloed track's light is ringed; a track that other tracks' solos silence shows its light faint. A solo never changes
+A playing track's key is lit green; a soloed track's is lit yellow and ringed; a track that other tracks' solos silence
+shows its key out and its symbol faint. A solo never changes
 the mute switches, soloing a folder solos its tracks, and returns stay audible while a track that sends to them is
 soloed. A track that plays into another goes with it as a bus's track goes with its bus, and muting the one it plays
 into silences both. Soloing a track keeps the tracks it plays into heard, but only as they carry its sound: solo Lead,

@@ -683,8 +683,9 @@ struct DevicesView::Slot : public juce::Component,
         auto line = area.removeFromTop (slotHeight).reduced (Space::xs, 2);
         nameButton.setToggleState (isShownBeside(), juce::dontSendNotification);
 
+        // The switch as large to click as the slot is tall, its key in the middle (PowerSwitch.h: getSwitchKey()).
         if (power.isVisible())
-            power.setBounds (line.removeFromLeft (line.getHeight()));
+            power.setBounds (line.removeFromLeft (slotHeight).withSizeKeepingCentre (slotHeight, slotHeight));
         else
             kindIconArea = line.removeFromLeft (line.getHeight()).reduced (Space::xs / 2);
 
