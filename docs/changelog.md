@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX65.
+hand checks DUX1 to DUX66.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -102,8 +102,11 @@ hand checks DUX1 to DUX65.
   response taking the height.
 - **The Synth's oscillators:** each as wide as its one row of controls (Position, Pitch over Fine, Warp over its
   amount, Level), its table drawn larger as a surface of slices on the graphs' dark inlay, the depth its position, each
-  slice the wave it plays there and the one it plays lit; the table's name inside the drawing between arrows that step
-  through the factory tables; the FM's algorithm arrows the same button.
+  slice the wave it plays there and the one it plays lit; the table's name centred in a strip inside the drawing, with
+  arrows at its ends that step through the factory tables; the FM's algorithm arrows the same button.
+- **The Synth's Sub and Noise:** Sub's shape as four wave pictures beside its Octave, the two levels in one column;
+  Noise gets Color, from dark (a low-pass down to 300 Hz) through white (exactly the noise before) to bright (a
+  high-pass up to 4 kHz), half the level it takes made up and as loud at every Quality, and a target of the matrix.
 
 ## The UI round of 2026-12-16 and 17
 

@@ -1521,13 +1521,14 @@ TEST_SUITE ("realtime-audit")
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
-    TEST_CASE ("Real-time audit: MIDI into Phazite's synth, notes overlapping, with noise and its LFO")
+    TEST_CASE ("Real-time audit: MIDI into Phazite's synth, notes overlapping, with dark noise and its LFO")
     {
         using phazite::devices::Synth;
         TestSong song;
         const auto track = song.firstTrack;
         const auto synth = song.setInstrument (track, Synth::typeID);
         song.setParameter (synth, "noiseLevel", 0.2f);
+        song.setParameter (synth, "noiseColor", -0.4f); // through its low-pass
         song.setParameter (synth, "mod2Source", (float) Synth::ModSource::lfo1);
         song.setParameter (synth, "mod2Target", (float) Synth::ModTarget::cutoff);
         song.setParameter (synth, "mod2Amount", 0.5f);
@@ -1542,7 +1543,7 @@ TEST_SUITE ("realtime-audit")
             phazite::test::addMidiNote (getSong (song), clip, 36 + i, at (i * 0.125), lasting (1.0), 100);
 
         const auto m = playAndMeasure (song);
-        report ("MIDI into Phazite's synth, notes overlapping, with noise and its LFO", m);
+        report ("MIDI into Phazite's synth, notes overlapping, with dark noise and its LFO", m);
         CHECK (m.peakLevel > 0.01f);
         checkSteadyPlaybackDoesNotAllocate (m);
     }
@@ -1585,6 +1586,7 @@ TEST_SUITE ("realtime-audit")
         set ("osc2WarpAmount", 0.3f);
         set ("subLevel", 0.3f);
         set ("noiseLevel", 0.1f);
+        set ("noiseColor", 0.5f); // through its high-pass
         set ("drive", 6.0f);
         set ("mod2Source", (float) Synth::ModSource::envelope3);
         set ("mod2Target", (float) Synth::ModTarget::osc1Position);

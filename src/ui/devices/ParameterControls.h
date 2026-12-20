@@ -121,6 +121,17 @@ struct ParameterEntry
         return *this;
     }
 
+    // Its options as buttons across, each drawn as a picture (ChoiceButtons::Picture: a wave's shape, as the FM synth's
+    // operators' waves are) in place of its name, which its title keeps, with a tooltip each.
+    ParameterEntry& showAsPictures (std::function<juce::Path (int option, juce::Rectangle<float> box)> drawn,
+                                    std::vector<juce::String> optionTooltips)
+    {
+        shown = Shown::buttons;
+        picture = std::move (drawn);
+        tooltips = std::move (optionTooltips);
+        return *this;
+    }
+
     // Shown without a name, where its own words say what it is (a choice's buttons: On, Mute, Bypass) and a name would read
     // as the title of what is next to it.
     ParameterEntry& withoutName()
@@ -150,6 +161,8 @@ struct ParameterEntry
     Shown shown = Shown::byCount;
     bool named = true;
     std::vector<juce::String> buttonTexts;
+    std::function<juce::Path (int option, juce::Rectangle<float> box)> picture; // its buttons' pictures, where they are
+    std::vector<juce::String> tooltips;                                         // and each option's tooltip
     Test doesSomething;
     std::shared_ptr<const ParameterEntry> other;
     Test showsOther;

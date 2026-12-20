@@ -580,8 +580,11 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
                                                                 entry.shown == ParameterEntry::Shown::buttonsByText
                                                                     ? ChoiceButtons::Direction::acrossByText
                                                                     : ChoiceButtons::Direction::across,
-                                                                std::vector<juce::String>(), texts);
-            setTooltips (*control->buttons, help);
+                                                                entry.tooltips, texts, entry.picture);
+
+            if (entry.tooltips.empty())
+                setTooltips (*control->buttons, help);
+
             addAndMakeVisible (*control->buttons);
             control->ownWidth = size == Size::namedStrip ? nameLeft + control->buttons->getCompactWidth() + gap
                                                          : std::max (control->buttons->getCompactWidth() + gap, nameWidth);
@@ -1491,7 +1494,8 @@ namespace
     const auto pictureBox = juce::Rectangle<float> (0.0f, 0.0f, (float) Space::xl, TextSize::small);
 
     // An option of a choice drawn as a picture: its chip as the look paints a choice's option (LookAndFeel), the picture
-    // centred on it in the colour the option's name would take.
+    // centred on it in the colour the option's name would take, made smaller where the button is narrower than the picture
+    // and a margin on each side, so that no picture leaves its button.
     class PictureOption : public juce::TextButton
     {
     public:
@@ -1510,8 +1514,17 @@ namespace
                                               { .kind = LitKind::chosen, .intent = getButtonIntent (*this), .ink = getChoiceChip (p).ink })
                                  : findColour (juce::TextButton::textColourOffId);
             g.setColour (ink.withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
-            g.strokePath (picture (option, pictureBox.withCentre (getLocalBounds().toFloat().getCentre())),
+            g.strokePath (picture (option, getPictureBox()),
                           juce::PathStrokeType (iconLineWeight, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+        // Where the picture is drawn: its box, or within the button less a margin on each side, in its proportions.
+        juce::Rectangle<float> getPictureBox() const
+        {
+            const auto room = getLocalBounds().toFloat().reduced ((float) Space::xs);
+            const auto scale = std::min ({ 1.0f, room.getWidth() / pictureBox.getWidth(), room.getHeight() / pictureBox.getHeight() });
+            return pictureBox.withSize (pictureBox.getWidth() * std::max (0.0f, scale), pictureBox.getHeight() * std::max (0.0f, scale))
+                .withCentre (getLocalBounds().toFloat().getCentre());
         }
 
     private:

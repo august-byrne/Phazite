@@ -820,8 +820,9 @@ The device editors on one frame, and the words they use ([changelog](changelog.m
 | DUX61 | Open the Sampler in the dock and click More, then press Space; tab to it with a screen reader | More lights with its chevron down, Space returns to Main (chevron right); the screen reader says a toggle button, on while More shows | |
 | DUX62 | Make the lower panel's Devices view narrow until a device's pages bar overflows; choose a page from the "…" menu | The page shown stays a lit tab; the menu lists only the pages whose tabs don't show | |
 | DUX63 | Look at every device in the dock, then at a 1920 x 1080 and a 2560 x 1440 window | No device shows more than two rows of tabs; a part's switch never sits in a tab; where every Synth view shows, no views' tabs | |
-| DUX64 | In the Synth, step through the tables with the arrows beside Osc 1's table name while a note plays; click the name; drop a sound file on the drawing | Each table plays as it shows, wrapping at both ends; the name opens the menu; a file's name shows, shortened, with Undo putting the table back | |
+| DUX64 | In the Synth, step through the tables with the arrows at the ends of Osc 1's table strip while a note plays; click the strip between them; drop a sound file on the drawing | Each table plays as it shows, wrapping at both ends; the name opens the menu; a file's name shows, shortened, with Undo putting the table back | |
 | DUX65 | Turn Osc 1's Position while a note plays, at the dock, a 1920 x 1080 window and a 2560 x 1440 window | The drawing reads as one surface, the lit slice moving front to back with Position as the sound morphs; the Filter's response tall beside its controls at 1920 x 1080 | |
+| DUX66 | In the Synth, raise Noise and turn its Color from -100 % to +100 % while a note plays; then raise Sub and click each of its four shapes | The hiss darkens toward a rumble and brightens toward a thin hiss, with no click at 0 and its level barely changing; each shape plays its wave, its picture lit | |
 
 ## Performance on other machines
 

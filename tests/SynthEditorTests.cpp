@@ -43,12 +43,12 @@ using phazite::ui::SynthEditor;
 
 // The synth's Sound view's controls, in their order: the oscillators, the sub and the noise, the unison, the filter, and
 // the level.
-const std::vector<std::string> soundControls { "osc1Position",   "osc1Pitch",      "osc1Fine",     "osc1Warp",        "osc1WarpAmount",
-                                               "osc1Level",      "osc2Position",   "osc2Pitch",    "osc2Fine",        "osc2Warp",
-                                               "osc2WarpAmount", "osc2Level",      "subLevel",     "subOctave",       "subShape",
-                                               "noiseLevel",     "unisonVoices",   "unisonDetune", "unisonSpread",    "unisonStack",
-                                               "unisonDrift",    "unisonPosition", "filterType",   "filterSlope",     "cutoff",
-                                               "resonance",      "keyTracking",    "drive",        "filterCharacter", "level" };
+const std::vector<std::string> soundControls {
+    "osc1Position", "osc1Pitch",    "osc1Fine",       "osc1Warp",     "osc1WarpAmount", "osc1Level",       "osc2Position",   "osc2Pitch",
+    "osc2Fine",     "osc2Warp",     "osc2WarpAmount", "osc2Level",    "subLevel",       "subOctave",       "subShape",       "noiseLevel",
+    "noiseColor",   "unisonVoices", "unisonDetune",   "unisonSpread", "unisonStack",    "unisonDrift",     "unisonPosition", "filterType",
+    "filterSlope",  "cutoff",       "resonance",      "keyTracking",  "drive",          "filterCharacter", "level"
+};
 
 // Whether one control is before another as a grid of them is read: in a row above it, or in its row, left of it.
 bool isReadBefore (const juce::Component& first, const juce::Component& second)
@@ -1333,7 +1333,7 @@ TEST_CASE ("At a maximized window's 1192 x 398 each oscillator's drawing has roo
     }
 
     // Sub and Noise under Osc 1, and the unison under Osc 2, whole, inside the editor.
-    for (const auto* id : { "subLevel", "subOctave", "subShape", "noiseLevel", "unisonVoices", "unisonDetune", "unisonSpread",
+    for (const auto* id : { "subLevel", "subOctave", "subShape", "noiseLevel", "noiseColor", "unisonVoices", "unisonDetune", "unisonSpread",
                             "unisonStack", "unisonDrift", "unisonPosition" })
     {
         CAPTURE (id);
@@ -1582,7 +1582,8 @@ TEST_CASE ("A click on a table's name opens the table menu")
     phazite::test::dispatchPendingMessages();
 }
 
-TEST_CASE ("A sound file named as a factory table says it is a file, and the name's arrows sit beside it, the three centred")
+TEST_CASE ("A sound file named as a factory table says it is a file, and the strip's arrows stand at its ends, the name's button "
+           "the whole strip between them")
 {
     Screen screen;
     auto& editor = *screen.editor;
@@ -1593,12 +1594,22 @@ TEST_CASE ("A sound file named as a factory table says it is a file, and the nam
     const auto basic = button.getButtonText();
     REQUIRE (basic == juce::String ("Basic Shapes"));
 
-    // Beside the name, its arrows, the three in the middle of the drawing's strip.
+    // The arrows at the ends of the strip, a pill Space::s in from the drawing's sides and top; the name's button all of the
+    // strip between them, so that a press anywhere on the pill between the arrows lands on it, and the strip centred.
     const auto previous = editor.getTableStep (0, false).getBounds(), next = editor.getTableStep (0, true).getBounds();
-    CHECK (previous.getRight() == button.getX());
-    CHECK (next.getX() == button.getRight());
-    CHECK (std::abs (previous.getX() + next.getRight() - editor.getTableView (0).getWidth()) <= 2);
-    CHECK (previous.getX() > phazite::ui::Space::m); // not at the strip's end
+    const auto width = editor.getTableView (0).getWidth();
+    CHECK (previous.getX() == phazite::ui::Space::s);
+    CHECK (previous.getY() == phazite::ui::Space::s);
+    CHECK (next.getRight() == width - phazite::ui::Space::s);
+    CHECK (button.getX() == previous.getRight());
+    CHECK (button.getRight() == next.getX());
+    CHECK (button.getY() == previous.getY());
+    CHECK (button.getHeight() == previous.getHeight());
+    CHECK (std::abs (button.getX() + button.getRight() - width) <= 1);
+    auto& view = editor.getTableView (0);
+
+    for (const auto x : { previous.getRight() + 1, button.getBounds().getCentreX(), next.getX() - 2 })
+        CHECK (view.getComponentAt (x, button.getBounds().getCentreY()) == &button);
 
     // A file of the same name: the name stays, the tooltip says it is a file of the user's.
     const auto sound = phazite::test::writeSound (screen.temp.folder.getChildFile ("Drops/" + basic + ".wav"), 0.2);
@@ -1788,4 +1799,90 @@ TEST_CASE ("An oscillator's drawing draws as many slices as its height takes, wi
     REQUIRE (basic != nullptr);
     REQUIRE (basic->getNumFrames() < counts.back());
     CHECK (editor.getNumSlicesDrawn (0) == counts.back());
+}
+
+TEST_CASE ("The synth's Sub and Noise: the two levels in one column, Color on Noise's line after it, Shape after Octave or under "
+           "it, and the shape buttons whole inside the part at every size")
+{
+    // At the dock (552), beside Osc 1 on its page, Shape wraps under Octave, after the levels' column; at a maximized window's
+    // dock (1192) and a larger screen's (1832), each row on one line; at a third of the dock (184), on its own page, Shape on
+    // a line of its own under the sub's level, from the part's left edge, as it doesn't fit after the levels' column.
+    struct Size
+    {
+        int width, height, page; // the page that shows the part, where there are pages
+    };
+
+    const auto leastButton = phazite::ui::Space::xl + 2 * phazite::ui::Space::xs; // a picture's width and a margin each side
+
+    for (const auto& [width, height, page] : { Size { 552, 272, 0 }, Size { 1192, 398, -1 }, Size { 1832, 560, -1 }, Size { 184, 272, 1 } })
+    {
+        CAPTURE (width);
+        Screen screen;
+        auto& editor = *screen.editor;
+        editor.setSize (width, height);
+        editor.showView (SynthEditor::soundView);
+
+        if (page >= 0)
+            editor.getLayout().showPage (page);
+
+        const auto bounds = [&editor] (const char* id)
+        {
+            auto* control = editor.findControlForTests (id);
+            REQUIRE (control != nullptr);
+            REQUIRE (control->isShowing());
+            return control->getScreenBounds();
+        };
+        const auto sub = bounds ("subLevel"), octave = bounds ("subOctave"), shape = bounds ("subShape"), noise = bounds ("noiseLevel"),
+                   colour = bounds ("noiseColor");
+
+        // The part: the innermost of the Shape's parents that holds the sub's level too.
+        auto* shapeButtons = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("subShape"));
+        REQUIRE (shapeButtons != nullptr);
+        const juce::Component* part = shapeButtons->getParentComponent();
+
+        while (part != nullptr && ! part->isParentOf (editor.findControlForTests ("subLevel")))
+            part = part->getParentComponent();
+
+        REQUIRE (part != nullptr);
+        const auto partBounds = part->getScreenBounds();
+
+        CHECK (sub.getX() == noise.getX());
+        CHECK (noise.getY() >= sub.getBottom());
+        CHECK (colour.getY() == noise.getY());
+        CHECK (colour.getX() >= noise.getRight());
+        CHECK (octave.getY() == sub.getY());
+        CHECK (octave.getX() >= sub.getRight());
+
+        if (width == 552)
+        {
+            CHECK (shape.getY() >= octave.getBottom());
+            CHECK (shape.getX() == octave.getX());
+        }
+        else if (width == 184)
+        {
+            // Its cell at the part's left edge, where the sub's level's cell starts.
+            CHECK (shapeButtons->getParentComponent()->getScreenX()
+                   == editor.findControlForTests ("subLevel")->getParentComponent()->getScreenX());
+            CHECK (shape.getX() < sub.getRight());
+            CHECK (shape.getY() >= sub.getBottom());
+            CHECK (noise.getY() >= shape.getBottom());
+        }
+        else
+        {
+            CHECK (shape.getY() == octave.getY());
+            CHECK (shape.getX() >= octave.getRight());
+        }
+
+        // Each shape button at least its picture and a margin each side, inside the part.
+        const auto buttons = phazite::test::findAll<juce::Button> (*shapeButtons);
+        REQUIRE (buttons.size() == 4);
+
+        for (auto* button : buttons)
+        {
+            const auto at = button->getScreenBounds();
+            CAPTURE (at.toString());
+            CHECK (at.getWidth() >= leastButton);
+            CHECK (partBounds.contains (at));
+        }
+    }
 }

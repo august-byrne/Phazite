@@ -49,9 +49,9 @@ public:
     juce::Button& getTableButton (int osc) const;
     juce::PopupMenu getTableMenu (int osc);
 
-    // The arrows beside the strip's name; and the factory table so many steps after the one an oscillator plays (before it, for a
-    // step back), wrapping at both ends, as one undo step named as the menu's choice is: from a sound file, the first factory
-    // table forward and the last back.
+    // The arrows at the ends of the strip that names the table; and the factory table so many steps after the one an
+    // oscillator plays (before it, for a step back), wrapping at both ends, as one undo step named as the menu's choice is:
+    // from a sound file, the first factory table forward and the last back.
     juce::Button& getTableStep (int osc, bool forward) const;
     void stepTable (int osc, int steps);
 

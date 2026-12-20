@@ -3,6 +3,7 @@
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
 #include "ParameterControls.h"
+#include "WavePicture.h"
 #include "devices/core/Values.h"
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/FactoryWavetables.h"
@@ -39,14 +40,14 @@ namespace
     constexpr int pointsPerWave = 72;               // where each slice's wave is drawn through
     constexpr int playedPoints = 4 * pointsPerWave; // and the one it plays, through its warp (sync's repeats among them)
 
-    // A table's drawing: its name's strip a pill inset in its top, Space::xs in from its sides and top, and the slices under
+    // A table's drawing: its name's strip a pill inset in its top, Space::s in from its sides and top, and the slices under
     // it from as far again below it.
     juce::Rectangle<int> getNameStrip (juce::Rectangle<int> drawing)
     {
-        return drawing.reduced (Space::xs).removeFromTop (WavetableTint::nameHeight);
+        return drawing.reduced (Space::s).removeFromTop (WavetableTint::nameHeight);
     }
 
-    constexpr int surfaceTop = Space::xs + WavetableTint::nameHeight + Space::xs;
+    constexpr int surfaceTop = Space::s + WavetableTint::nameHeight + Space::s;
 
     juce::String getOscillatorName (int osc)
     {
@@ -54,7 +55,9 @@ namespace
     }
 
     // An oscillator's table's name with the menu's chevron after it, which opens the menu of the tables: a sound file's name cut
-    // with an ellipsis where it is wider than the room it has. Space clicks it, as Enter does.
+    // with an ellipsis where it is wider than the room it has. It takes the whole strip between the arrows, so that a click
+    // anywhere on the pill between them opens the menu, and draws its name, its hover and its focus centred in it, as wide as
+    // the name. Space clicks it, as Enter does.
     class TableName : public juce::Button
     {
     public:
@@ -94,7 +97,8 @@ namespace
         void paintButton (juce::Graphics& g, bool over, bool down) override
         {
             const auto& p = getPalette (*this);
-            const auto area = getLocalBounds().toFloat();
+            const auto bounds = getLocalBounds().toFloat();
+            const auto area = bounds.withSizeKeepingCentre (std::min ((float) getIdealWidth(), bounds.getWidth()), bounds.getHeight());
 
             if (over || down)
             {
@@ -237,6 +241,115 @@ namespace
                 if (spare > 0 && spread < numGaps)
                     row.removeFromLeft (spare / numGaps + (spread++ < spare % numGaps ? 1 : 0));
             }
+        }
+    };
+
+    // The sub and the noise, a row each: the two levels in one column at the left, so that the eye reads the mix down one
+    // line, and after each its other controls in their order, the sub's Octave and Shape, the noise's Color. Where a row's
+    // controls don't fit beside its level in one line (beside Osc 1 on the dock's page), they wrap in order, each line after
+    // the levels' column; where one is wider than the room after that column (the Shape's four pictures at a third of the
+    // dock), it takes a line of its own under the level, from the part's left edge, whole.
+    class SubAndNoiseContent : public juce::Component
+    {
+    public:
+        // The sub's level, Octave and Shape; the noise's level and Color.
+        explicit SubAndNoiseContent (std::array<ParameterControls*, 5> controls)
+            : cells (controls)
+        {
+            for (auto* cell : cells)
+                addAndMakeVisible (*cell);
+        }
+
+        // Each row in one line; and the least width each control is still whole at, the Shape under the sub's level if it
+        // must be.
+        int getOneLineWidth() const { return levelWidth() + std::max (widthOf (octave) + widthOf (shape), widthOf (colour)); }
+        int getWrappedWidth() const { return std::max (levelWidth() + std::max (widthOf (octave), widthOf (colour)), widthOf (shape)); }
+
+        int getHeightAt (int width) const
+        {
+            auto height = 0;
+
+            for (const auto& row : rows)
+                height += placeRow (row, { 0, height, width, 0 }, false);
+
+            return height;
+        }
+
+        void resized() override
+        {
+            auto top = 0;
+
+            for (const auto& row : rows)
+                top += placeRow (row, { 0, top, getWidth(), 0 }, true);
+        }
+
+    private:
+        enum Cell : size_t
+        {
+            subLevel,
+            octave,
+            shape,
+            noiseLevel,
+            colour
+        };
+
+        struct Row
+        {
+            Cell level;
+            std::vector<Cell> others;
+        };
+
+        const std::array<ParameterControls*, 5> cells; // the editor's
+        const std::vector<Row> rows { { subLevel, { octave, shape } }, { noiseLevel, { colour } } };
+
+        int widthOf (Cell cell) const { return cells[cell]->getPreferredWidth(); }
+        int heightOf (Cell cell) const { return cells[cell]->getPreferredHeight(); }
+        int levelWidth() const { return std::max (widthOf (subLevel), widthOf (noiseLevel)); }
+
+        // A row at the top of the area, its level at the left and the others after it in lines, each as wide as it is; one
+        // wider than the room after the levels' column on a line of its own under the level, from the area's left edge (no
+        // wider than the area). Returns its height, and places its controls if asked.
+        int placeRow (const Row& row, juce::Rectangle<int> area, bool place) const
+        {
+            const auto left = area.getX() + levelWidth();
+            const auto room = std::max (0, area.getRight() - left);
+            auto x = left, lineTop = area.getY(), lineHeight = 0;
+
+            for (const auto cell : row.others)
+            {
+                const auto width = widthOf (cell);
+
+                if (width > room)
+                {
+                    lineTop = std::max (lineTop + lineHeight, area.getY() + heightOf (row.level));
+
+                    if (place)
+                        cells[cell]->setBounds (area.getX(), lineTop, std::min (width, area.getWidth()), heightOf (cell));
+
+                    lineTop += heightOf (cell);
+                    lineHeight = 0;
+                    x = left;
+                    continue;
+                }
+
+                if (x > left && x + width > left + room)
+                {
+                    lineTop += lineHeight;
+                    lineHeight = 0;
+                    x = left;
+                }
+
+                if (place)
+                    cells[cell]->setBounds (x, lineTop, width, heightOf (cell));
+
+                x += width;
+                lineHeight = std::max (lineHeight, heightOf (cell));
+            }
+
+            if (place)
+                cells[row.level]->setBounds (area.getX(), area.getY(), widthOf (row.level), heightOf (row.level));
+
+            return std::max (heightOf (row.level), lineTop + lineHeight - area.getY());
         }
     };
 
@@ -581,8 +694,6 @@ private:
     void placeStrip()
     {
         auto strip = getNameStrip (getLocalBounds());
-        const auto nameWidth = std::min (name.getIdealWidth(), std::max (0, strip.getWidth() - 2 * StepButtonTint::width));
-        strip = strip.withSizeKeepingCentre (nameWidth + 2 * StepButtonTint::width, strip.getHeight());
         previous.setBounds (strip.removeFromLeft (StepButtonTint::width));
         next.setBounds (strip.removeFromRight (StepButtonTint::width));
         name.setBounds (strip);
@@ -828,16 +939,33 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
         part.titleSwitch = &makePartSwitch (field (Synth::oscOn), content);
         oscillatorParts.push_back (part);
     }
-    // The sub, an octave or two under the note, and the noise.
-    const auto subAndNoise =
-        makeControlsPart (words::synthEditor::texts::subAndNoise,
-                          { { Synth::subLevel, words::synthEditor::texts::sub },
-                            ParameterEntry (Synth::subOctave, words::synthEditor::texts::octave)
-                                .showAs (ParameterEntry::Shown::buttons,
-                                         { words::synthEditor::texts::oneOctaveDown, words::synthEditor::texts::twoOctavesDown }),
-                            { Synth::subShape, words::synthEditor::texts::shape },
-                            { Synth::noiseLevel, words::synthEditor::texts::noise } },
-                          2);
+    // The sub, an octave or two under the note, and the noise: the sub's level, its octave's two buttons and its shapes as
+    // pictures of their waves; under them the noise's level and its colour.
+    const juce::String subAndNoiseTitle = words::synthEditor::texts::subAndNoise;
+    const auto one = [this, &subAndNoiseTitle] (ParameterEntry entry) -> ParameterControls*
+    { return &makeControls ({ std::move (entry) }, 1, ParameterControls::Size::compact, subAndNoiseTitle); };
+    auto& subAndNoiseContent = keep (std::make_unique<SubAndNoiseContent> (std::array<ParameterControls*, 5> {
+        one ({ Synth::subLevel, words::synthEditor::texts::sub }),
+        one (ParameterEntry (Synth::subOctave, words::synthEditor::texts::octave)
+                 .showAs (ParameterEntry::Shown::buttons,
+                          { words::synthEditor::texts::oneOctaveDown, words::synthEditor::texts::twoOctavesDown })),
+        one (ParameterEntry (Synth::subShape, words::synthEditor::texts::shape)
+                 .showAsPictures (makeWavePicture, { words::synthEditor::tooltips::subSine, words::synthEditor::tooltips::subTriangle,
+                                                     words::synthEditor::tooltips::subSaw, words::synthEditor::tooltips::subSquare })),
+        one ({ Synth::noiseLevel, words::synthEditor::texts::noise }), one ({ Synth::noiseColor, words::synthEditor::texts::color }) }));
+    subAndNoiseContent.setTitle (subAndNoiseTitle);
+    const auto subAndNoiseHeights = [&subAndNoiseContent] (int width) -> DeviceLayout::Part::Heights
+    {
+        const auto height = subAndNoiseContent.getHeightAt (width);
+        return { .height = height, .minimum = height };
+    };
+    const DeviceLayout::Part subAndNoise { .title = subAndNoiseTitle,
+                                           .content = &subAndNoiseContent,
+                                           .width = subAndNoiseContent.getOneLineWidth(),
+                                           .height = subAndNoiseContent.getHeightAt (subAndNoiseContent.getOneLineWidth()),
+                                           .minimumHeight = subAndNoiseContent.getHeightAt (subAndNoiseContent.getOneLineWidth()),
+                                           .heightsAt = subAndNoiseHeights,
+                                           .wrapsTo = subAndNoiseContent.getWrappedWidth() };
 
     // The unison: how many copies, a stepped knob, how far apart in pitch and across the stereo field; then where they stack,
     // how far each wanders, and how far apart in the table.
@@ -1196,6 +1324,7 @@ namespace
         { Synth::ModTarget::osc2Level, Synth::getParameter (1, Synth::oscLevel), Moves::plainly },
         { Synth::ModTarget::subLevel, Synth::subLevel, Moves::plainly },
         { Synth::ModTarget::noiseLevel, Synth::noiseLevel, Moves::plainly },
+        { Synth::ModTarget::noiseColor, Synth::noiseColor, Moves::plainly },
         { Synth::ModTarget::cutoff, Synth::cutoff, Moves::cutoff },
         { Synth::ModTarget::resonance, Synth::resonance, Moves::plainly },
         { Synth::ModTarget::volume, Synth::level, Moves::volume },

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "FmEditor.h"
 #include "DeviceTint.h"
+#include "WavePicture.h"
 #include "devices/core/Values.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/fm/FmSynth.h"
@@ -358,32 +359,6 @@ namespace
         }
 
         return boxes;
-    }
-
-    // A wave's picture, one cycle across the box: an operator's wave as its option shows it.
-    juce::Path makeWavePicture (int option, juce::Rectangle<float> box)
-    {
-        const auto shape = (FmSynth::Wave) option;
-        juce::Path line;
-
-        for (int i = 0; i <= 24; ++i)
-        {
-            const auto place = (float) i / 24.0f;
-            const auto value = shape == FmSynth::Wave::sine       ? std::sin (juce::MathConstants<float>::twoPi * place)
-                               : shape == FmSynth::Wave::triangle ? (place < 0.25f   ? 4.0f * place
-                                                                     : place < 0.75f ? 2.0f - 4.0f * place
-                                                                                     : 4.0f * place - 4.0f)
-                               : shape == FmSynth::Wave::saw      ? (i == 24 ? -1.0f : 1.0f - 2.0f * place)
-                                                                  : (place < 0.5f ? 1.0f : -1.0f);
-            const juce::Point<float> at { box.getX() + place * box.getWidth(), box.getCentreY() - value * box.getHeight() * 0.5f };
-
-            if (i == 0)
-                line.startNewSubPath (at);
-            else
-                line.lineTo (at);
-        }
-
-        return line;
     }
 
     // While a parameter (a switch) is on, as the device's values say.

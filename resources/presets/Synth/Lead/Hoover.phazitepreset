@@ -23,6 +23,7 @@
       "subOctave": "-2 Octaves",
       "subShape": "Square",
       "noiseLevel": 0.0,
+      "noiseColor": 0.0,
       "unisonVoices": "3",
       "unisonDetune": 22.0,
       "unisonSpread": 0.8,

@@ -17,8 +17,9 @@ column 1 (named: Source 1)
   part: Sub and Noise
     Sub | subLevel | knob
     Octave | subOctave | buttons
-    Shape | subShape | list
+    Shape | subShape | buttons | own tooltip
     Noise | noiseLevel | knob
+    Color | noiseColor | knob | help
 column 2 (named: Source 2)
   part: Osc 2 [Osc 2 On | osc2On | part switch | own tooltip]
     Position | osc2Position | knob

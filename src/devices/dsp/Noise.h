@@ -35,8 +35,12 @@ public:
             ++stages;
 
         gain = (float) std::sqrt (rate / referenceRate); // exactly 1 at 48 kHz and its multiples
+        madeRate = rate;
         restart();
     }
+
+    // The rate it is made at, before its half-bands raise it to the one it was prepared for: the band its power lies in.
+    double getMadeRate() const noexcept { return madeRate; }
 
     void setSeed (std::uint32_t seed) noexcept
     {
@@ -63,6 +67,7 @@ private:
     Random random;
     int stages = 0;
     float gain = 1.0f;
+    double madeRate = 48000.0;
     std::array<Oversampler2x, maxStages> raisers;
     std::array<float, (size_t) (1 << maxStages)> made {};
     int ready = 0, taken = 0;

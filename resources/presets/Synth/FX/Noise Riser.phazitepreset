@@ -23,6 +23,7 @@
       "subOctave": "-1 Octave",
       "subShape": "Sine",
       "noiseLevel": 0.8,
+      "noiseColor": 0.0,
       "unisonVoices": "5",
       "unisonDetune": 40.0,
       "unisonSpread": 1.0,

@@ -1235,6 +1235,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/TunerEditor.h
     src/ui/devices/VocoderEditor.cpp
     src/ui/devices/VocoderEditor.h
+    src/ui/devices/WavePicture.cpp
+    src/ui/devices/WavePicture.h
     src/ui/input/CommandBridge.cpp
     src/ui/input/CommandBridge.h
     src/ui/input/CommandUI.cpp

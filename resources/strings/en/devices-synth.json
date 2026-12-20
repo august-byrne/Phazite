@@ -19,6 +19,7 @@
     "subOctave": "Sub Octave",
     "subShape": "Sub Shape",
     "noiseLevel": "Noise Level",
+    "noiseColor": "Noise Color",
     "unisonVoices": "Unison Voices",
     "unisonDetune": "Unison Detune",
     "unisonSpread": "Unison Spread",
@@ -159,6 +160,7 @@
     "pitch": "Pitch",
     "subLevel": "Sub Level",
     "noiseLevel": "Noise Level",
+    "noiseColor": "Noise Color",
     "cutoff": "Cutoff",
     "resonance": "Resonance",
     "volume": "Level",
@@ -190,6 +192,7 @@
     "driven": "Driven"
   },
   "help": {
+    "noiseColor": "Darker below 0, toward red and brown noise, as a low-pass takes its top away; brighter above, toward blue noise, as a high-pass takes its bottom away; white at 0",
     "phase": "Reset starts every oscillator at the start of its wave at each note, so that a note sounds the same every time; Free lets the oscillators run on from where they were",
     "filterCharacter": "Clean keeps the filter linear, the drive saturating what goes into it; Driven pushes the sound into the filter's loop, where its resonance saturates and sings at the top of the Resonance (low-pass, high-pass, band-pass and notch; the other types play Clean)"
   }

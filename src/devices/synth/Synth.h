@@ -79,6 +79,7 @@ public:
         subOctave,
         subShape,
         noiseLevel,
+        noiseColor, // from -1 (dark: red noise) through 0 (white) to 1 (bright: blue), filterNoise()
         unisonVoices,
         unisonDetune,
         unisonSpread,
@@ -286,6 +287,7 @@ public:
         pitch, // both oscillators and the sub
         subLevel,
         noiseLevel,
+        noiseColor,
         cutoff,
         resonance,
         volume,
@@ -466,6 +468,26 @@ private:
     // (devices/core/Glide.h). A line that starts with a note jumps to its first value.
     using Line = LineGlide;
 
+    // Noise Color's filter on a voice's noise: one first-order section (trapezoidal, as the filter's), whose low-pass output is
+    // mixed with what goes in, dry times what goes in and wet times the low-pass: a low-pass (dry 0) below 0, a high-pass
+    // (wet the minus of dry) above, its cutoff moving with the colour, the level made up for half of what it takes away; then
+    // a second section that takes away what lies under 20 Hz, where a low-pass's dark noise would wander as an offset; at
+    // 0, dry 1 and wet 0, and then not run, so that white noise is the samples it always was. Its numbers glide across each
+    // control step as the gains do.
+    struct NoiseColour
+    {
+        Line cut, dry, wet;                // the section's share of the way to what goes in each sample (g / (1 + g)), and the mix
+        float held = 0.0f, blocked = 0.0f; // the sections' states
+
+        // Whether it changes the noise: white while the mix is all dry from here to its lines' ends (a line from 1 to
+        // itself is 1 throughout, however isMoving() counts it), whatever the cut.
+        bool isRunning() const noexcept
+        {
+            return ! (juce::exactlyEqual (dry.now(), 1.0f) && juce::exactlyEqual (dry.to, 1.0f) && juce::exactlyEqual (wet.now(), 0.0f)
+                      && juce::exactlyEqual (wet.to, 0.0f));
+        }
+    };
+
     // The filter's sections, for the low-pass, the high-pass, the band-pass and the notch at 12 and 24 dB, gliding across each
     // control step: each section's two numbers, g (the tangent that sets its frequency) and its damping k, in straight lines
     // as a Line goes, and each sample's coefficients worked out from them (a1 = 1 / (1 + g (g + k)), a2 = g a1, a3 = g a2, the
@@ -619,6 +641,7 @@ private:
         float fade = 1.0f, fadeStep = 0.0f;           // fading out: taken for another note, or cut as playback stopped
         int age = 0;                                  // the samples since its note began (up to a limit)
         Line subGain, noiseGain, gainLeft, gainRight; // gliding to what each control step works out
+        NoiseColour noiseColour;                      // the noise's filter, for Noise Color
         Line subIncrement;                            // of the sub's phase each sample, gliding as the readers' do
         float driveGain = 1.0f;
         float cutoffNow = 0.0f;    // its filter's frequency, as it was last set
@@ -676,6 +699,8 @@ private:
     // Worked out from seconds as it is prepared, so that it keeps at any rate: how far the drive fades in a sample as
     // it comes on or off, and how far a change of Character crossfades.
     float driveFadeStep = 1.0f / 32.0f, drivenFadeStep = 1.0f / 441.0f;
+    float noiseBlockShare = 0.0f; // NoiseColour's second section's g / (1 + g), at 20 Hz
+    double noiseRate = 48000.0;   // the rate the voices' noise is made at (dsp::Noise::getMadeRate())
 
     // The unison voices' pitch ratios, as the last control step worked them out (setOscillators()), with what they come
     // from: the detune, the unison's places and its stack. The same for every voice while nothing modulates the detune.
@@ -776,6 +801,7 @@ private:
     static void placeReaders (OscillatorRun&, const VoiceStep&, const std::array<int, maxStackSteps>& mipLevels, bool wasOn,
                               const Wavetable* wasTable) noexcept;
     void setSubAndNoise (Voice&, const VoiceStep&);
+    void filterNoise (Voice&, std::array<float, controlStep>& noises, int length) noexcept;
     void setFilter (Voice&, const VoiceStep&);
     void setDrivenLoop (Voice&, const VoiceStep&, double frequency, float filterResonance, bool wasFiltering);
     static void playOscillators (Voice&, int length, std::array<float, controlStep>& lefts,

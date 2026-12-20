@@ -1103,7 +1103,11 @@
       "playsTheNextTable": "Plays the next table that comes with Phazite",
       "playsTheTableBefore": "Plays the table before, of those that come with Phazite",
       "tableFile": "{{name}}: a sound file of yours. Click for the tables that come with Phazite, or another file",
-      "notUsed": "No slot of the matrix uses it: it changes nothing until one does"
+      "notUsed": "No slot of the matrix uses it: it changes nothing until one does",
+      "subSine": "Sine: a round, pure weight under the note, felt more than heard",
+      "subTriangle": "Triangle: a little brighter than the sine, still soft",
+      "subSaw": "Saw: every harmonic, a sub that a small speaker still plays",
+      "subSquare": "Square: odd harmonics only, hollow and reedy"
     },
     "titles": {
       "modulationMatrix": "Modulation matrix"
@@ -1119,6 +1123,7 @@
       "octave": "Octave",
       "shape": "Shape",
       "noise": "Noise",
+      "color": "Color",
       "unison": "Unison",
       "voices": "Voices",
       "detune": "Detune",
