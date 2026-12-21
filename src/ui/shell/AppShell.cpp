@@ -200,6 +200,14 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
         for (auto* area : layout.getAreas())
             area->refreshTrackTagSoon();
     };
+
+    // Another device's editor shows, or none: its header in the tab row of the area that shows the Devices view.
+    devices.onHeaderChanged = [this]
+    {
+        for (auto* area : layout.getAreas())
+            if (area->getShownTab() == View::devices)
+                area->refreshTools();
+    };
     devices.onShowPresets = [this] (DeviceID device, const juce::String& name, juce::Component& target)
     { browser.showDevicePresetMenu (device, name, target); };
 

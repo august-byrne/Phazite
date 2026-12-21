@@ -13,7 +13,8 @@
 // views' tabs or More button alone it would hold while what they choose among all shows side by side. What it puts out (an
 // output's level, its latency) may be its corner at the right, under the header, beside every view and mode, on every page,
 // a line between. A device's mix and its switch are its row's in the Devices view's column, not its editor's: a window of its
-// own shows the editor, and the row keeps them. What its sidechain listens to is its editor's to choose (SidechainMenus.h).
+// own shows the editor, and the row keeps them. What its sidechain listens to is its editor's to choose (SidechainMenus.h). In
+// the Devices view the header is in the panel's tab row instead, over the editor (moveHeaderToRow()).
 #pragma once
 
 #include "DeviceEditors.h"
@@ -21,6 +22,7 @@
 #include "ParameterControls.h"
 #include "devices/core/DeviceParameter.h"
 #include "model/devices/DeviceHandle.h"
+#include "ui/components/ToolRow.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -88,6 +90,17 @@ public:
     std::vector<std::pair<juce::Component*, int>> getShownHeaderItems() const;
     juce::Button* getMoreButton() const noexcept;
     const DeviceLayout* getCorner() const noexcept { return cornerLayout.get(); }
+
+    // Its header as a row of its panel's tab row (the Devices view's, ui/shell/Panels.h), in place of its own: the same
+    // controls, drawn as they are here, in one row, which never takes a second. Where the row is too narrow, the views' tabs
+    // become their list first, then each choice its list and each picker its least; then the least needed go, one at a time,
+    // into the row's More menu (ToolRow), each as items that do what it does (a choice's options, the chosen one ticked; a
+    // switch, ticked while on; a picker, its menu; the More button, ticked while the More shows; a value, an item that shows
+    // it beside the menu's button); then the modes become their list; and only where even the lists can't be whole, the
+    // views and the modes go into the menu too. The editor keeps the row and shows no header of its own from then on, its
+    // parts taking that height; its own window's editor keeps its header. nullptr for an editor with no header.
+    ToolRow* moveHeaderToRow();
+    ToolRow* getHeaderRow() const noexcept { return headerRow.get(); }
 
     int getMinimumHeight() const override;
     int getWidthForHeight (int) const override;
@@ -268,6 +281,8 @@ private:
     std::vector<ParameterControls*> controls;
     std::vector<std::pair<int, juce::Component*>> ownControls; // by their parameters' places
     std::unique_ptr<Header> header;
+    std::unique_ptr<ToolRow> headerRow; // its header, moved into its panel's tab row (moveHeaderToRow())
+    bool moreShows = false;             // whether the More button belongs in the header now
     std::unique_ptr<DeviceLayout> cornerLayout;
     ChoiceTabs* modeTabs = nullptr;
     int shownMode = 0, shownView = 0;
@@ -284,6 +299,12 @@ private:
     std::vector<int> getCandidates() const;              // the views that may show now: the mode's, or all of them
     std::vector<int> getGroupAt (int width) const;
     Header& getOrMakeHeader();
+    void showValueBeside (devices::DeviceParameter); // a value of its header row's More menu, beside the More button
+    void closeValueBeside();                         // that value's box, at once: with the editor, or another value shown
+
+    // The box showValueBeside() opened, while it is open: closed with the editor, so that nothing edits a device no longer
+    // shown (Undo by a key, another project opened), as the app closes its menus when another project opens.
+    juce::Component::SafePointer<juce::CallOutBox> valueBeside;
     bool showsHeaderAt (int width) const;          // its header's row, at a width of the whole editor: not where nothing in it shows
     bool showsEveryViewAt (int headerWidth) const; // its named views all side by side, at its header's width: no tabs for them
     juce::Rectangle<int> getViewsArea() const;     // inside its margins, under the header, beside the corner

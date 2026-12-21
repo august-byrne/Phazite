@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX101.
+hand checks DUX1 to DUX102.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -138,6 +138,11 @@ hand checks DUX1 to DUX101.
 - **Every on/off switch at its row's right end** (2026-12-21), after the name, a list's switches in one column: the
   Devices view's effects (an instrument's icon in that place), a container's devices and chain cards, a modulator's
   title, an EQ band's, a drum pad's name row, the Multiband's bands, the FM's operators and the inspector's track row.
+- **The device's controls in the lower panel's tab row** (2026-12-21): in the Devices view the shown device's modes,
+  views, settings and More sit in the tab row, right of a line that carries the chain column's edge up through it, with
+  a mark on it beside the device shown, and its editor takes the row the header had; the track's name stands at the
+  row's right end; a narrow row turns its views and choices into lists before anything goes into "…", and nothing is
+  drawn cut.
 
 ## The UI round of 2026-12-16 and 17
 

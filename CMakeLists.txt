@@ -1746,6 +1746,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/DeviceConformanceTests.cpp
         tests/DeviceEditorTests.cpp
         tests/DeviceFrameTests.cpp
+        tests/DeviceHeaderRowTests.cpp
         tests/DeviceInfoTests.cpp
         tests/DeviceListsTests.cpp
         tests/DeviceReadersTests.cpp

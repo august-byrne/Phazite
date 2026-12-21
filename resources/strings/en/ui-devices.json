@@ -113,7 +113,11 @@
     "more_note": "The button at the right of a device editor's top row that shows the device's other controls.",
     "more": "More",
     "view_note": "The list of a device editor's views, in its top row where their tabs don't fit side by side.",
-    "view": "View"
+    "view": "View",
+    "viewsOf_note": "What a screen reader hears of a device's views' tabs in the Devices view's tab row. {{device}} is the device's name (\"Synth\").",
+    "viewsOf": "{{device}}'s views",
+    "valueOf_note": "An item of the More menu (…) at the end of the Devices view's tab row, for a value of the device's header that has no room in the row (a crossover's frequency): it opens the value beside the menu, to drag or type. {{name}} is the value's name (\"Low Cut\").",
+    "valueOf": "{{name}}…"
   },
   "deviceEditors": {
     "parameter_note": "A part of a plug-in's editor that shows some of its parameters, by their numbers from 1: one, or {{first}} to {{last}}.",

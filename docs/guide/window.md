@@ -102,7 +102,7 @@ Screen, the interface's size and Alt+F4 still work.
 
 The centre has two rows of tabs. By default the upper panel shows the song as the **Playlist** or the **Mixer**, and
 the lower panel shows what is selected: the clip editor, and the track's instrument and effects in the **Devices** tab.
-The lower panel shows one track, the same in both tabs: its tab row names it after the tabs, and it is lit in the
+The lower panel shows one track, the same in both tabs: its tab row names it at the right end, and it is lit in the
 playlist and the mixer.
 
 The clip editor follows the selection. Its tab is called **Piano roll** while it shows MIDI clips and **Audio clip**
@@ -130,9 +130,12 @@ Lower Panel** (or **Move to the Upper Panel**) and **Reset View Places**, which 
 **View > Reset View Places** does the same. Phazite remembers where each view is.
 
 **Each editor's tools** are in its tab row, right of the tabs after a thin line: the tools, **Snap**, the grid and
-**Follow Playback**. Where the row is too narrow, the ones needed least go into a More menu (…) at its end. The tab that
-shows has its name bright with a line under it, in the accent colour on the tab of the editor you used last: the
-zoom, grid and tool commands act on that editor.
+**Follow Playback**. In the **Devices** tab the row holds the shown device's own controls instead: its modes, its views
+and its main settings, each over the part of the device it changes. The line down the right of the device list runs up
+through the row, between the tabs and those controls, with a short mark on it beside the device that shows. Where the
+row is too narrow, the track's name goes first, then a device's views and choices show as lists, and then the controls
+needed least go into a More menu (…) at its end, where each still does what it did. The tab that shows has its name bright with a line under it, in
+the accent colour on the tab of the editor you used last: the zoom, grid and tool commands act on that editor.
 
 ## The inspector
 

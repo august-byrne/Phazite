@@ -125,7 +125,10 @@ header in the playlist and its strip in the mixer are lit, and the column's edge
 ### The column
 
 Down the left, a narrow column holds the channel's whole chain, then its modulators and macros, and scrolls when it
-holds more than fits.
+holds more than fits. It is never narrower than the panel's tabs, which stand over it: its right edge's line runs on
+up through the tab row to the top of the panel, with the shown device's header right of it
+([window.md](window.md), "Tools and settings in the tab row"). Beside the line of the device that shows, on the
+column's edge, a 2-pixel mark in the text colour faces the editor.
 
 - **The instrument** first, on a track: one line, its name and, where an effect's switch is, its icon. A track without
   one has a button there that chooses one, in the warning colour while its notes make no sound. A folder, a return and
@@ -193,8 +196,9 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   side with a line between: Main and More both, the More button then hidden, or as many named views as fit from the one
   chosen, a click on a tab showing the group that holds it, and no views' tabs while every view shows. A device with
   modes has each mode's Main and More;
-- the header row, along the top, is a tab's height and a gap: the modes' choice or the views' tabs, then what the whole
-  device is set by (`addHeaderChoice()`, `addHeaderSwitch()`: a switch as wide as its name, or as a width given, the
+- the header row, along the top of the device's own window and in the Devices view in the panel's tab row instead, over
+  the editor, which then gives its parts that height ([window.md](window.md)), is a tab's height and a gap: the modes'
+  choice or the views' tabs, then what the whole device is set by (`addHeaderChoice()`, `addHeaderSwitch()`: a switch as wide as its name, or as a width given, the
   Delay's Freeze a large knob's, to be hit while the song plays; or a component of the editor's own, `addToHeader()`),
   in every mode's header or in one mode's alone (the Compressor's characters in Compress's, its picker
   in Duck's), the More button at its right. Where those items don't fit beside the modes, each at its least width, the
@@ -206,7 +210,13 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   dock), titled View for the views; a choice there shows the view as its tab's click does. A click on any of the
   header's lists leaves the keys where they were, as a tab's click does (Space still plays). An editor with none of these
   has no header, nor one whose views' tabs or More button alone it would hold while what they choose among all shows
-  side by side. The arrow keys move along its tabs, as along the pages' bar;
+  side by side. In the tab row the header is always one row, and narrows in the order [window.md](window.md) gives: the
+  views' tabs become their View list, a choice with a list (`addHeaderChoice()`) its list and a value's strip its least;
+  then the least needed of the other items go into the row's More menu (…) one at a time, a choice as its options with
+  the one chosen ticked, a switch as an item ticked while on, a picker as its menu, a value (the Multiband's crossovers,
+  the Tuner's Reference) as its name, which opens the value as a strip beside the menu, the More button as an item
+  ticked while More shows; then the modes become their list, and only where even the lists can't be whole do the views
+  and the modes go into the menu too, as submenus. Nothing is drawn cut. The arrow keys move along its tabs, as along the pages' bar;
 - a choice whose options are pictures without names (the Filter's types, the Saturator's shapes, Motion's Sine and
   Triangle) sits on the
   display that draws what it changes, not in the header, where nothing would say what it changes (`GraphChoice`; the

@@ -266,12 +266,33 @@ the row is too narrow, the least needed go into a More menu (…) at its end, ea
 does. At the first window size with every panel showing, the playlist's row shows whole, and the piano roll's leaves
 the More menu the Select and Zoom tools, which Ctrl+drag and the wheel do too.
 
-Right after the tabs, before that gap, an area that shows one track's content (the clip editor's track, the Devices
-view's channel) names it: the track's colour mark, as tall as the text, as its header has it, and its name in the muted
-text (the owner, 2026-12-17: a bar of the colour down the Devices view's column was the only sign of whose devices
-showed). The name is cut short with "…" where the row is narrow and goes before any tool does; nothing shows while no
-track's content does, and the master has its name without a mark. The piano roll's corner names the clips and their
-bar, and with no clip "No clip": the tab row names the track once.
+At the row's right end, just before the corner's buttons, an area that shows one track's content (the clip editor's
+track, the Devices view's channel) names it: the track's colour mark, as tall as the text, as its header has it, and
+its name in the muted text (the owner, 2026-12-17: a bar of the colour down the Devices view's column was the only sign
+of whose devices showed; 2026-12-21: right after the tabs it seemed to own the tools after it). The name is cut short
+with "…" where the row is narrow and goes before any tool does; nothing shows while no track's content does, and the
+master has its name without a mark. The piano roll's corner names the clips and their bar, and with no clip "No clip":
+the tab row names the track once.
+
+In the Devices view the tab row holds the shown device's header ([devices.md](devices.md), "Fitting the panel"):
+its modes, its views' tabs, what the whole device is set by and its More button, drawn as in the editor, which then has
+no header row of its own and gives its parts that height. The chain column's line runs on up through the row to the
+top of the panel's card, one line from top to foot: the tabs stand left of it, over the column, which is never
+narrower than they are, and the header's controls right of it, from the editor's content's left edge, each over the
+editor it changes (the owner chose this, 2026-12-21; macOS draws a toolbar's sections over a split view's panes the
+same way). No hairline follows the tabs there. On the line, beside the device's line in the column whose editor shows,
+a 2-pixel mark as tall as that line's card faces the editor, in the text colour, as a list of tabs down a column marks
+the one in front; it goes while no device shows. A device with no header (the EQ, the Filter, the Limiter, a plug-in)
+leaves the row empty after the line. Where the row is narrow, in this one order: the track's name goes first; then the
+views' tabs become their View list; then a choice's buttons become its list and a value's strip narrows to its least;
+then the least needed of the controls go into the row's More menu (…) one at a time, each as items that do what it does
+(a value as its name, which opens it beside the menu to drag or type, since a number in the row without its name says
+nothing); then the modes become their list; and only where even the lists can't be whole do the views and then the
+modes go into the menu as well, as a submenu each, rather than be drawn cut. Room left over goes back to what narrowed,
+the last first, a list becoming its buttons again only where they fit whole; the drum kit's name takes what is left.
+Nothing is ever drawn cut short or without width, and the header never takes a second row. As the header widens or
+narrows (another mode chosen), the row is laid out again, so the track's name gives way before anything leaves. Tab
+goes to the header's controls before the editor's.
 
 The tabs are names, bare, so that they don't look like the tools: the tab that shows has its name bright with a line
 under it, the others quieter. The line is in the accent colour on the tab of the editor used last, which the time

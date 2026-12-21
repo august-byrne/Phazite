@@ -661,21 +661,48 @@ TimelineEditor* ViewArea::getEditor (View tab) const
     }
 }
 
+juce::Component* ViewArea::getToolsOf (View tab) const
+{
+    if (tab == View::devices)
+        return views.devices.getHeaderRow();
+
+    auto* editor = getEditor (tab);
+    return editor != nullptr ? &editor->getToolRow() : nullptr;
+}
+
+DevicesView* ViewArea::getShownDevices() const
+{
+    return getShownTab() == View::devices && isParentOf (&views.devices) ? &views.devices : nullptr;
+}
+
 void ViewArea::refreshTools()
 {
-    // The shown view's controls come here from wherever they were (the view's last area, or the other editor of the clip
-    // editor's tab), and the controls of a view no longer shown here go.
+    // The shown view's controls come here from wherever they were (the view's last area, the other editor of the clip
+    // editor's tab, the Devices view's device shown before), and the controls of a view no longer shown here go.
     const auto shown = getShownTab();
-    auto* editor = shown.has_value() ? getEditor (*shown) : nullptr;
-    juce::Component* header = editor != nullptr ? &editor->getToolRow() : nullptr;
+    auto* header = shown.has_value() ? getToolsOf (*shown) : nullptr;
 
     if (shownTools != nullptr && shownTools != header && shownTools->getParentComponent() == this)
+    {
+        if (auto* row = dynamic_cast<ToolRow*> (shownTools.getComponent()))
+            row->onIdealWidthChanged = nullptr;
+
         removeChildComponent (shownTools);
+    }
 
     shownTools = header;
 
     if (header != nullptr && header->getParentComponent() != this)
         addAndMakeVisible (header);
+
+    // As its controls' widths change (a device's mode switched, its More shown, an editor's grid named otherwise), the row is
+    // laid out again with the track's name beside it, which gives way first and comes back where there is room.
+    if (auto* row = dynamic_cast<ToolRow*> (header))
+        row->onIdealWidthChanged = [safe = juce::Component::SafePointer<ViewArea> (this)]
+        {
+            if (safe != nullptr)
+                safe->resized();
+        };
 
     markEditorInUse();
     resized();
@@ -824,24 +851,61 @@ void ViewArea::popupMenuClickOnTab (int index, const juce::String&)
 
 void ViewArea::resized()
 {
+    // Laid out once more where laying it out changed what it lays out (the Devices view's column, widened under the tabs, moved
+    // the editor and so its header; a tool row's ideal width changed with its editor's), rather than within itself.
+    if (layingOut)
+    {
+        layOutAgain = true;
+        return;
+    }
+
+    const juce::ScopedValueSetter<bool> busy (layingOut, true);
+
+    for (int round = 0; round < 3; ++round)
+    {
+        layOutAgain = false;
+        layOut();
+
+        if (! layOutAgain)
+            break;
+    }
+}
+
+void ViewArea::layOut()
+{
     juce::TabbedComponent::resized();
     leaveCorner (*this, cornerButtons); // the lower row's maximize, own window and hide, in its right area
 
-    // The tabs as wide as they need; after them, the track whose content the shown tab shows; then, after a gap, a hairline and
-    // another gap, the shown view's controls in the rest of the row up to the corner, the tabs leaving room for the controls'
-    // More button at least. The track's name takes only what the controls leave of their whole width, cut short, and goes
-    // where too little is left for its mark and a few letters, before the controls give any of theirs up.
+    // The tabs as wide as they need, leaving room for the controls' More button at least. After them, a gap with a hairline in
+    // its middle, then the shown view's controls; in the Devices view, the column's line instead, which runs on up through the
+    // row (the column at least as wide as the tabs over it), and the shown editor's header from the editor's content's left
+    // edge. At the row's right end, before the corner's buttons with a gap before them, the track whose content the shown tab
+    // shows: it takes only what the controls leave of their whole width, cut short, and goes where too little is left for its
+    // mark and a few letters, before the controls give any of theirs up. The controls run on to the track's name, or where
+    // there is none, to the corner.
     auto& bar = getTabbedButtonBar();
     const auto row = bar.getBounds();
     const auto hasTools = shownTools != nullptr && shownTools->getParentComponent() == this;
     const auto* tools = hasTools ? dynamic_cast<const ToolRow*> (shownTools.getComponent()) : nullptr;
     const auto tabsWidth =
         std::min (getTabsLength(), std::max (0, row.getWidth() - (hasTools ? ToolRowTint::fromTabs + ToolRowTint::button : 0)));
-    auto rest = row.withTrimmedLeft (tabsWidth);
+    const auto tabsRight = row.getX() + tabsWidth;
+    auto toolsLeft = tabsRight + ToolRowTint::fromTabs;
 
-    const auto toolsWidth = hasTools ? ToolRowTint::fromTabs + (tools != nullptr ? tools->getIdealWidth() : ToolRowTint::button) : 0;
+    if (auto* devices = getShownDevices())
+    {
+        const auto origin = getLocalPoint (devices, juce::Point<int>());
+        devices->setLeastColumnWidth (tabsRight + Space::xs - origin.x);
+
+        if (const auto left = devices->getHeaderLeft())
+            toolsLeft = origin.x + std::max (devices->getColumnWidth(), *left);
+    }
+
+    const auto toolsWidth = hasTools ? (tools != nullptr ? tools->getIdealWidth() : ToolRowTint::button) : 0;
+    const auto cornerLeft = getWidth() - (cornerButtons > 0 ? Shell::getPanelCornerWidth (cornerButtons) : 0);
+    const auto tagRight = cornerLeft - ToolRowTint::fromTabs;
     const auto tagIdeal = trackTag.getIdealWidth();
-    const auto tagWidth = std::min (tagIdeal, rest.getWidth() - ToolRowTint::fromTabs - toolsWidth);
+    const auto tagWidth = std::min (tagIdeal, tagRight - ToolRowTint::fromTabs - (hasTools ? toolsLeft + toolsWidth : tabsRight));
     const auto tagShows = trackTag.getShown().has_value() && tagWidth >= std::min (tagIdeal, ToolRowTint::nameLeast);
     trackTag.setVisible (tagShows);
 
@@ -849,20 +913,20 @@ void ViewArea::resized()
         bar.setBounds (row.withWidth (tabsWidth));
 
     if (tagShows)
-    {
-        trackTag.setBounds (rest.withTrimmedLeft (ToolRowTint::fromTabs).withWidth (tagWidth));
-        rest = rest.withTrimmedLeft (ToolRowTint::fromTabs + tagWidth);
-    }
+        trackTag.setBounds (tagRight - tagWidth, row.getY(), tagWidth, row.getHeight());
 
     if (hasTools)
-        shownTools->setBounds (rest.withTrimmedLeft (ToolRowTint::fromTabs));
+    {
+        const auto toolsRight = tagShows ? trackTag.getX() - ToolRowTint::fromTabs : row.getRight();
+        shownTools->setBounds (std::min (toolsLeft, toolsRight), row.getY(), std::max (0, toolsRight - toolsLeft), row.getHeight());
+    }
 
-    // The tools run on to the card's top right corner where no corner buttons come after them: the one at their end, as the
-    // row fills, takes a corner concentric with the card's.
+    // The tools run on to the card's top right corner where nothing comes after them (no corner buttons, no track's name): the
+    // one at their end, as the row fills, takes a corner concentric with the card's.
     if (auto* toolRow = hasTools ? dynamic_cast<ToolRow*> (shownTools.getComponent()) : nullptr)
-        toolRow->setCardCorner (
-            cornerButtons == 0 ? std::optional (juce::Point<float> ((float) (getWidth() - toolRow->getRight()), (float) toolRow->getY()))
-                               : std::nullopt);
+        toolRow->setCardCorner (cornerButtons == 0 && ! tagShows ? std::optional (juce::Point<float> (
+                                                                       (float) (getWidth() - toolRow->getRight()), (float) toolRow->getY()))
+                                                                 : std::nullopt);
 
     // The area is a panel's card (PanelCards), and its first tab's wash and focus ring sit in the card's top left corner, so
     // far in as the bar's place and a view tab's pill leave them (LookAndFeel::drawViewTab()): their corners concentric with
@@ -883,15 +947,25 @@ void ViewArea::resized()
 
 juce::Rectangle<int> ViewArea::getToolsDivider() const
 {
-    if (shownTools == nullptr || shownTools->getParentComponent() != this || ! shownTools->isVisible())
+    if (shownTools == nullptr || shownTools->getParentComponent() != this || ! shownTools->isVisible() || getShownDevices() != nullptr)
         return {};
 
-    // In the middle of the room between the last tab (or the track it names) and the first control.
+    // In the middle of the room between the last tab and the first control.
     const auto row = getTabbedButtonBar().getBounds();
-    const auto right = trackTag.isVisible() ? trackTag.getRight() : row.getRight();
-    const auto x = right + (ToolRowTint::fromTabs - ToolRowTint::divider) / 2;
+    const auto x = row.getRight() + (ToolRowTint::fromTabs - ToolRowTint::divider) / 2;
     return { x, row.getY() + ToolRowTint::dividerInset, ToolRowTint::divider,
              std::max (0, row.getHeight() - 2 * ToolRowTint::dividerInset) };
+}
+
+juce::Rectangle<int> ViewArea::getColumnLine() const
+{
+    auto* devices = getShownDevices();
+
+    if (devices == nullptr)
+        return {};
+
+    const auto line = getLocalArea (devices, devices->getColumnLine());
+    return { line.getX(), 0, line.getWidth(), std::max (0, line.getY()) };
 }
 
 void ViewArea::paint (juce::Graphics& g)
@@ -906,6 +980,10 @@ void ViewArea::paint (juce::Graphics& g)
         g.setColour (getPalette (*this).border);
         g.fillRect (divider);
     }
+
+    // The Devices view's column's line, through the tab row, as the view draws it below (ui/theme/Materials.h).
+    if (const auto line = getColumnLine(); ! line.isEmpty())
+        drawPlate (g, getLook (*this), getPalette (*this), { .kind = PlateKind::column, .area = line.toFloat(), .divider = line });
 
     // None of its views applies to what is selected (the clip editor alone here, and a folder, a return or the master
     // selected): a word in their place.

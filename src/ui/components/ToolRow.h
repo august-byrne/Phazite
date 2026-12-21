@@ -4,7 +4,10 @@
 // too narrow, the least needed of them go, one at a time, into the More button at its end, whose menu offers each in its
 // place, as VS Code's editor actions overflow into More Actions and Microsoft's command bars keep their most important
 // commands in sight: nothing drops off its edge. The More button also offers what the row's owner always has there (the
-// piano roll's notes menu); with that, it always shows. The controls are the owner's; the row only places them.
+// piano roll's notes menu); with that, it always shows. Before any control leaves, those that can narrow do (a device's
+// views' tabs, then its choices, become their lists), and the room left after goes back to them; a device's modes and
+// views leave last, and the More button keeps its room while it has something to offer. The controls are the owner's; the
+// row only places them.
 #pragma once
 
 #include "ui/theme/Icons.h"
@@ -49,6 +52,8 @@ class ToolRow : public juce::Component
 public:
     ToolRow();
 
+    static constexpr int narrowsFirst = 0, narrowsNext = 1, narrowsLast = 2;
+
     struct Item
     {
         juce::Component* control = nullptr;
@@ -57,6 +62,22 @@ public:
         int priority = 0;                                    // the least needed (lowest) leaves the row first
         int gapBefore = 0;                                   // room between it and the control before it in the row
         std::function<bool()> isWanted {};                   // whether it belongs in the row now at all; always, if unset
+
+        // Where it can narrow, the least it narrows to (a device's views' tabs, as their list; a choice's buttons, as their
+        // list), and when: narrowsFirst and narrowsNext before anything leaves the row, in that order (the views, then the
+        // choices and pickers), narrowsLast only once all else that can leave has left (a device's modes). Unset, it keeps
+        // its width. Once laid out, the room left over goes back to what narrowed, up to its own width, the last to narrow
+        // first; and what is left after that to the one that fills (a drum kit's name). One that narrows by changing its form
+        // (buttons into their list) gets its whole width back or none, as a part of it would show nothing more.
+        std::function<int()> getLeastWidth {};
+        int narrows = narrowsFirst;
+        bool narrowsWhole = false;
+        bool fills = false;
+
+        // One that leavesLast goes into the More menu only once all else has left and all has narrowed (a device's modes and
+        // views, which go only where even their lists can't be whole in the row). One with no form in the menu (addToMenu
+        // unset) never leaves; where it can't be whole it is cut short.
+        bool leavesLast = false;
     };
 
     // Adds a control at the row's end; the row shows it and places it.
@@ -68,8 +89,15 @@ public:
     // Lays the row out again, after a control's width, or whether it is wanted, changed.
     void update();
 
-    // Whether a control shows in the row now, rather than in the More menu (for tests).
+    // Told once the row's ideal width changed (a device's mode switched, its More shown), so that its area lays out again:
+    // the track's name beside it gives way, or comes back.
+    std::function<void()> onIdealWidthChanged;
+
+    // Whether a control shows in the row now; whether it is in the More menu instead, wanted but without room; whether it is
+    // cut short (for tests).
     bool isInRow (const juce::Component&) const;
+    bool isInMoreMenu (const juce::Component&) const;
+    bool isCutShort (const juce::Component&) const; // in the row, but narrower than it narrows to: never, while it has a menu form
     juce::Button& getMoreButton() noexcept { return moreButton; }
     juce::PopupMenu getMoreMenu() const; // what the More button shows now: what doesn't fit, then the owner's own
 
@@ -87,10 +115,11 @@ public:
 
 private:
     std::vector<Item> items;
-    std::vector<bool> inRow; // each item's, as laid out last
+    std::vector<bool> inRow, cutShort; // each item's, as laid out last
     std::function<void (juce::PopupMenu&)> moreItems;
     IconButton moreButton;
     std::optional<juce::Point<float>> cardCorner; // setCardCorner()'s
+    int lastIdealWidth = -1;                      // as onIdealWidthChanged was told last
 
     bool isWanted (size_t index) const;
     void showMoreMenu();

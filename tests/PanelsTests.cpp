@@ -417,11 +417,13 @@ TEST_CASE ("A view area's tabs look like tabs and its tools like tools: a hairli
     CHECK (upper.getToolsDivider().isEmpty());
 }
 
-TEST_CASE ("The lower panel's tab row names the track whose devices or clip it shows, after its tabs, with its mark; nothing "
+TEST_CASE ("The lower panel's tab row names the track whose devices or clip it shows, at its right end, with its mark; nothing "
            "where no track's content shows")
 {
     // The owner, 2026-12-17: where a bar of the colour down the Devices view's column was the only sign of whose devices
-    // showed, the tab row says it by name, as a header has it: the track's mark, then its name in the muted text.
+    // showed, the tab row says it by name, as a header has it: the track's mark, then its name in the muted text. At the
+    // row's right end, before the corner's buttons (the owner, 2026-12-21: right after the tabs it seemed to own the tools
+    // after it).
     phazite::test::AppScreen screen;
     screen.session.openAtStartup();
     phazite::test::dispatchPendingMessages();
@@ -436,7 +438,7 @@ TEST_CASE ("The lower panel's tab row names the track whose devices or clip it s
     auto& upper = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::song)).getArea (0);
     auto& lower = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0);
 
-    // The Devices tab: after the tabs, the track's name and colour, inside the row and clear of the corner's buttons.
+    // The Devices tab: the track's name and colour at the row's right end, a gap before the corner's buttons.
     lower.showTab (View::devices);
     auto& tag = lower.getTrackTag();
     REQUIRE (tag.getShown().has_value());
@@ -444,7 +446,9 @@ TEST_CASE ("The lower panel's tab row names the track whose devices or clip it s
     CHECK (tag.getShown()->colour == std::optional (phazite::TrackColourKey::vermilion));
     CHECK (tag.isVisible());
     CHECK (tag.getX() >= lower.getTabbedButtonBar().getRight() + phazite::ui::ToolRowTint::fromTabs);
-    CHECK (tag.getRight() <= lower.getWidth() - phazite::ui::Shell::getPanelCornerWidth (phazite::ui::Shell::panelCornerButtons));
+    CHECK (tag.getRight()
+           == lower.getWidth() - phazite::ui::Shell::getPanelCornerWidth (phazite::ui::Shell::panelCornerButtons)
+                  - phazite::ui::ToolRowTint::fromTabs);
     CHECK (tag.getTitle().contains ("Bass line"));
 
     // It paints its mark in the track's colour and its name.
@@ -472,7 +476,11 @@ TEST_CASE ("The lower panel's tab row names the track whose devices or clip it s
     REQUIRE (tools != nullptr);
 
     if (tag.isVisible())
+    {
         CHECK (tools->getIdealWidth() <= tools->getWidth());
+        CHECK (tools->getX() >= lower.getTabbedButtonBar().getRight() + phazite::ui::ToolRowTint::fromTabs);
+        CHECK (tools->getRight() <= tag.getX() - phazite::ui::ToolRowTint::fromTabs);
+    }
     else
         CHECK (tools->getIdealWidth() > tools->getWidth() - phazite::ui::ToolRowTint::nameLeast - phazite::ui::ToolRowTint::fromTabs);
 

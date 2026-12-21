@@ -151,8 +151,8 @@ in LUFS, and the true peak. **Reset** starts the integrated loudness and the tru
 ## The Devices view
 
 The lower panel's **Devices** tab (**F6**) shows the selected track's devices, or those of the track whose clip the clip
-editor shows: the lower panel shows one track in both its tabs. The panel's tab row names the track after its tabs, with
-its colour; the track is lit in the playlist and the mixer too, also while you have one of its devices or clips selected
+editor shows: the lower panel shows one track in both its tabs. The panel's tab row names the track at its right end,
+with its colour; the track is lit in the playlist and the mixer too, also while you have one of its devices or clips selected
 instead.
 
 - **A column down the left** holds the track's whole chain. First its instrument, or **+ Instrument** (**Choose
@@ -160,7 +160,8 @@ instead.
   one under another, in the order the sound goes through them, each with its name, its **Mix** and its switch, then
   **+ Effect**.
 - **Beside the column** the device you clicked takes the rest of the panel: one of Phazite's own devices shows its
-  editor; a plug-in shows knobs for its main parameters, and its own interface opens in its window. Its **Presets**
+  editor, with its modes, views and main settings in the panel's tab row above it; a plug-in shows knobs for its main
+  parameters, and its own interface opens in its window. Its **Presets**
   button and its window's button are under its line in the column.
 - **Modulators and macros** are chips under the devices, under a line with their name, with **+ Modulator** to add one
   ([Automation](automation.md#modulators-and-macros)). The column scrolls when it holds more than fits.

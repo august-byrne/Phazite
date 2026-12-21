@@ -44,9 +44,11 @@
 #include "ui/mixer/Inspector.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/Playlist.h"
+#include "ui/shell/Panels.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
+#include <optional>
 #include <vector>
 
 namespace
@@ -182,8 +184,8 @@ struct Stage
                  scale);
     }
 
-    // The same into a file, of a component in the window or of another window's.
-    void writeTo (const juce::File& file, juce::Component& painted, float scale)
+    // The same into a file, of a component in the window or of another window's, or of a part of it.
+    void writeTo (const juce::File& file, juce::Component& painted, float scale, std::optional<juce::Rectangle<int>> part = std::nullopt)
     {
         Mouse (screen.window).moveTo ({ -100, -100 });
         phazite::EngineContext::AudioOutput output;
@@ -198,7 +200,7 @@ struct Stage
         settle (300);
         screen.window.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0);
 
-        const auto picture = painted.createComponentSnapshot (painted.getLocalBounds(), true, scale);
+        const auto picture = painted.createComponentSnapshot (part.value_or (painted.getLocalBounds()), true, scale);
         file.deleteFile();
         juce::FileOutputStream stream (file);
         REQUIRE (stream.openedOk());
@@ -208,11 +210,25 @@ struct Stage
         MESSAGE (wrote.toStdString());
     }
 
-    // A device's editor, as the Devices view shows it in the lower panel.
+    // A device's editor, as the Devices view shows it in the lower panel: from the chain column's line rightwards, its header
+    // in the panel's tab row over it (no panel's tabs, no column), so that the picture is about the device.
     void writeDevice (const juce::String& typeName, phazite::DeviceID device)
     {
-        auto& view = screen.showInDevicesView (device);
-        write ("device-" + typeName.toLowerCase().replaceCharacter (' ', '-'), view.getShownBody(), 2.0f);
+        auto& area = getViewAreaOf (screen.showInDevicesView (device));
+        const juce::File folder (juce::SystemStats::getEnvironmentVariable ("PHAZITE_SITE_PICTURES", {}));
+        REQUIRE_MESSAGE (folder.isDirectory(), "set PHAZITE_SITE_PICTURES to the folder for the pictures, phazite-site's src/pictures");
+        const auto line = area.getColumnLine();
+        REQUIRE_FALSE (line.isEmpty());
+        writeTo (folder.getChildFile ("device-" + typeName.toLowerCase().replaceCharacter (' ', '-') + look.ending + ".png"), area, 2.0f,
+                 area.getLocalBounds().withLeft (line.getX()));
+    }
+
+    // The lower panel's area that shows the Devices view: its tabs, the column, the line, the header row and the editor.
+    static phazite::ui::ViewArea& getViewAreaOf (juce::Component& view)
+    {
+        auto* area = view.findParentComponentOfClass<phazite::ui::ViewArea>();
+        REQUIRE (area != nullptr);
+        return *area;
     }
 
     const Look& look;
@@ -699,7 +715,8 @@ void writeDeviceViews (Stage& stage, const juce::String& typeName, phazite::Devi
         auto& view = stage.screen.showInDevicesView (device);
         REQUIRE (view.getShownBody() != nullptr);
         auto& body = *view.getShownBody();
-        pictures.writeEveryView ("window " + juce::String (size.x) + " x " + juce::String (size.y), body, findEditorIn (body), states);
+        pictures.writeEveryView ("window " + juce::String (size.x) + " x " + juce::String (size.y), Stage::getViewAreaOf (view),
+                                 findEditorIn (body), states);
     }
 
     stage.screen.window.setSize (1280, 800);

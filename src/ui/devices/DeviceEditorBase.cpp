@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceEditorBase.h"
 #include "DeviceTint.h"
+#include "SidechainMenus.h"
 #include "model/base/Utf8.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <numeric>
 #include <utility>
 
@@ -33,7 +35,10 @@ DeviceEditorBase::DeviceEditorBase (const DeviceHandle& d)
     applyDeviceTint (*this, device);
 }
 
-DeviceEditorBase::~DeviceEditorBase() = default;
+DeviceEditorBase::~DeviceEditorBase()
+{
+    closeValueBeside();
+}
 
 juce::Component* DeviceEditorBase::findControl (devices::DeviceParameter parameter) const
 {
@@ -481,6 +486,187 @@ namespace
         // The words' font a text button as tall as the header's rows has, as its neighbours there.
         static juce::Font getFont() { return LookAndFeel::getButtonFont (ChoiceTabs::height); }
     };
+
+    //==============================================================================
+    // In a header moved to a row of a panel's tabs (moveHeaderToRow()): tabs side by side (the views', a gap between them; the
+    // modes' choice), or their list where the row gives them less room than they take. Named as a group where a name is given
+    // ("Synth's views").
+    class TabsOrList : public juce::Component
+    {
+    public:
+        TabsOrList (std::vector<juce::Component*> tabsShown, std::function<int (const juce::Component&)> widthOf, int gapBetween,
+                    juce::Component* listOfThem, int listWidthToUse)
+            : tabs (std::move (tabsShown)),
+              getTabWidth (std::move (widthOf)),
+              gap (gapBetween),
+              list (listOfThem),
+              listWidth (listWidthToUse)
+        {
+            for (auto* tab : tabs)
+                addAndMakeVisible (tab);
+
+            if (list != nullptr)
+                addChildComponent (list);
+        }
+
+        int getTabsWidth() const
+        {
+            auto width = 0;
+
+            for (const auto* tab : tabs)
+                width += (width > 0 ? gap : 0) + getTabWidth (*tab);
+
+            return width;
+        }
+
+        int getLeastWidth() const { return list != nullptr ? std::min (listWidth, getTabsWidth()) : getTabsWidth(); }
+
+        void resized() override
+        {
+            const auto asList = list != nullptr && getWidth() < getTabsWidth();
+            auto area = getLocalBounds();
+
+            for (auto* tab : tabs)
+            {
+                tab->setVisible (! asList);
+
+                if (! asList)
+                {
+                    tab->setBounds (area.removeFromLeft (std::min (getTabWidth (*tab), area.getWidth())));
+                    area.removeFromLeft (gap);
+                }
+            }
+
+            if (list != nullptr)
+            {
+                list->setVisible (asList);
+                list->setBounds (getLocalBounds().withWidth (std::min (listWidth, getWidth())));
+            }
+        }
+
+        std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+        {
+            return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::group);
+        }
+
+    private:
+        const std::vector<juce::Component*> tabs;
+        const std::function<int (const juce::Component&)> getTabWidth;
+        const int gap;
+        juce::Component* const list;
+        const int listWidth;
+    };
+
+    // A value of the header that went into its row's More menu, shown beside the More button (showValueBeside()): a strip
+    // that carries its name, worked as in the row.
+    class ValueBox : public juce::Component,
+                     private DisplayTicker::Display
+    {
+    public:
+        ValueBox (const DeviceHandle& device, devices::DeviceParameter parameter, const devices::ParameterInfo& info,
+                  juce::Component& editorOfIt)
+            : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
+              editor (&editorOfIt),
+              strip (phazite::toString (info.name), info.defaultValue)
+        {
+            strip.setCaption (phazite::toString (info.name));
+            showAsParameter (strip, info);
+            attachment.setParameter (getParameterOf (device, parameter));
+            strip.refreshValue();
+            addAndMakeVisible (strip);
+            setSize (strip.getPreferredWidth(), ParameterControls::getCellHeight (ParameterControls::Size::strip));
+        }
+
+        void resized() override { strip.setBounds (getLocalBounds()); }
+
+    private:
+        juce::Component::SafePointer<juce::Component> editor; // whose header's value it is
+        ValueStrip strip;
+        ParameterAttachment attachment { strip };
+
+        void tick() override
+        {
+            // Its editor hidden without its being closed (another tab shown by a key): it closes too.
+            if (editor == nullptr || ! editor->isShowing())
+            {
+                if (auto* box = findParentComponentOfClass<juce::CallOutBox>(); box != nullptr && box->isVisible())
+                {
+                    box->setVisible (false);
+                    box->dismiss();
+                }
+
+                return;
+            }
+
+            attachment.update();
+        }
+    };
+
+    // A control of the header as the items of a menu, for a row's More menu where it doesn't fit (moveHeaderToRow()), each
+    // doing what a click on it does: a choice's options under its name, the one chosen ticked; a switch, ticked while on; a
+    // picker of what a sidechain listens to, its menu under its name. None for a control with no such form (a number to drag
+    // or type, a name shown), which moveHeaderToRow() gives one.
+    std::function<void (juce::PopupMenu&)> makeChoiceMenuForm (ChoiceButtons& choice, const juce::String& name)
+    {
+        return [safe = juce::Component::SafePointer<ChoiceButtons> (&choice), name] (juce::PopupMenu& menu)
+        {
+            if (safe == nullptr)
+                return;
+
+            juce::PopupMenu options;
+
+            for (int i = 0; i < safe->getNumButtons(); ++i)
+            {
+                // By the word it shows ("Tape"), its name being under the choice's ("Character"); by its title where it shows
+                // none.
+                auto& option = safe->getButton (i);
+                const auto shown = option.getButtonText().trim();
+                options.addItem (shown.isNotEmpty() ? shown : option.getTitle(), option.isEnabled(), option.getToggleState(),
+                                 [button = juce::Component::SafePointer<juce::Button> (&option)]
+                                 {
+                                     if (button != nullptr)
+                                         button->triggerClick();
+                                 });
+            }
+
+            menu.addSubMenu (name, options, safe->isEnabled());
+        };
+    }
+
+    std::function<void (juce::PopupMenu&)> makeSwitchMenuForm (juce::Button& toggle, const juce::String& name)
+    {
+        return [safe = juce::Component::SafePointer<juce::Button> (&toggle), name] (juce::PopupMenu& menu)
+        {
+            if (safe != nullptr)
+                menu.addItem (name, safe->isEnabled(), safe->getToggleState(),
+                              [safe]
+                              {
+                                  if (safe != nullptr)
+                                      safe->triggerClick();
+                              });
+        };
+    }
+
+    std::function<void (juce::PopupMenu&)> findMenuForm (juce::Component& control)
+    {
+        auto* picker = dynamic_cast<SidechainButton*> (&control);
+
+        for (auto* child : control.getChildren())
+            if (picker == nullptr)
+                picker = dynamic_cast<SidechainButton*> (child);
+
+        if (picker != nullptr)
+            return [safe = juce::Component::SafePointer<SidechainButton> (picker)] (juce::PopupMenu& menu)
+            {
+                if (safe != nullptr)
+                    menu.addSubMenu (safe->getTitle(), safe->getMenu(), safe->isEnabled());
+            };
+
+        if (auto* toggle = dynamic_cast<juce::Button*> (&control); toggle != nullptr && toggle->getClickingTogglesState())
+            return makeSwitchMenuForm (*toggle, toggle->getButtonText());
+
+        return {};
+    }
 } // namespace
 
 //==============================================================================
@@ -494,8 +680,10 @@ public:
     struct Item
     {
         juce::Component* component = nullptr;
-        int width = 0, least = 0, mode = allModes; // its width, the least it narrows to; in every mode's header, or one's alone
-        HeaderList* list = nullptr;                // a choice's list, where its buttons don't fit a row by themselves
+        int width = 0, least = 0, mode = allModes;           // its width, the least it narrows to; in every mode's header, or one's alone
+        HeaderList* list = nullptr;                          // a choice's list, where its buttons don't fit a row by themselves
+        std::function<void (juce::PopupMenu&)> addToMenu {}; // what it is in a row's More menu (none: it stays in the row)
+        int priority = 0;                                    // in a row, the least needed (lowest) goes into its More menu first
     };
 
     ChoiceTabs* modes = nullptr;
@@ -732,7 +920,8 @@ void DeviceEditorBase::addHeaderChoice (devices::DeviceParameter parameter, cons
     auto& made = *buttons;
     addControl (parameter, made);
     auto list = std::make_unique<HeaderList> (device, parameter, *info);
-    head.items.push_back ({ &made, made.getCompactWidth(), made.getCompactWidth(), onlyInMode, list.get() });
+    head.items.push_back ({ &made, made.getCompactWidth(), made.getCompactWidth(), onlyInMode, list.get(),
+                            makeChoiceMenuForm (made, phazite::toString (info->name)) });
     head.addAndMakeVisible (made);
     head.addChildComponent (*list);
     head.owned.push_back (std::move (buttons));
@@ -756,7 +945,10 @@ void DeviceEditorBase::addHeaderSwitch (devices::DeviceParameter parameter, cons
     auto& made = *toggle;
     addControl (parameter, made);
     const auto width = std::max (made.getPreferredWidth(), atLeastWidth);
-    head.items.push_back ({ &made, width, width, allModes });
+
+    // One made wide to be hit while the song plays (the Delay's Freeze) stays in a row longest.
+    head.items.push_back (
+        { &made, width, width, allModes, nullptr, makeSwitchMenuForm (made, made.getButtonText()), atLeastWidth > 0 ? 1 : 0 });
     head.addAndMakeVisible (made);
     head.owned.push_back (std::move (toggle));
 }
@@ -764,7 +956,7 @@ void DeviceEditorBase::addHeaderSwitch (devices::DeviceParameter parameter, cons
 void DeviceEditorBase::addToHeader (juce::Component& component, int width, int leastWidth, int onlyInMode)
 {
     auto& head = getOrMakeHeader();
-    head.items.push_back ({ &component, width, std::min (leastWidth, width), onlyInMode });
+    head.items.push_back ({ &component, width, std::min (leastWidth, width), onlyInMode, nullptr, findMenuForm (component) });
     head.addAndMakeVisible (component);
 }
 
@@ -1158,7 +1350,8 @@ std::vector<int> DeviceEditorBase::getGroupAt (int width) const
 
 bool DeviceEditorBase::showsHeaderAt (int width) const
 {
-    if (header == nullptr)
+    // Moved to a row of its panel's tabs, it takes nothing of the editor's height.
+    if (header == nullptr || headerRow != nullptr)
         return false;
 
     // Its modes or what the whole device is set by, always; its views' tabs while a view is hidden; the More button alone,
@@ -1384,14 +1577,232 @@ void DeviceEditorBase::resized()
             const auto candidates = getCandidates();
             const auto hasMore =
                 std::any_of (candidates.begin(), candidates.end(), [this] (int view) { return views[(size_t) view].more; });
-            header->more->setVisible (hasMore && shownGroup.size() == 1);
+            moreShows = hasMore && shownGroup.size() == 1;
             header->more->setToggleState (views[(size_t) shownView].more, juce::dontSendNotification);
+
+            if (headerRow == nullptr)
+                header->more->setVisible (moreShows);
         }
 
         header->shownMode = shownMode;
+
+        // In its panel's tab row, the row shows what belongs there now (the mode's own, the views' tabs while a view is hidden).
+        if (headerRow != nullptr)
+        {
+            headerRow->update();
+            return;
+        }
+
         header->setVisible (showsHeaderAt (getWidth()));
         header->setBounds (getLocalBounds().reduced (margin, marginY).removeFromTop (getShownHeaderHeight() - Space::xs));
         header->resized();
     }
+}
+
+ToolRow* DeviceEditorBase::moveHeaderToRow()
+{
+    if (header == nullptr || headerRow != nullptr)
+        return headerRow.get();
+
+    // Its controls in the row's order: the modes' choice, the views' tabs, what the whole device is set by (a control in
+    // several modes' headers once, wanted in each of them), and the More button. Where the row narrows, the views' tabs
+    // become their list first, then the choices theirs and the pickers their least; then the least needed go into the row's
+    // More menu, each as items that do what it does; then the modes become their list; and only where even the lists can't
+    // be whole, the views and then the modes go into the menu too, rather than drawn cut.
+    headerRow = std::make_unique<ToolRow>();
+    auto& row = *headerRow;
+    auto& head = *header;
+    head.setVisible (false);
+    auto gap = 0; // before the next control: none before the first
+
+    // The tabs of a choice (the modes', the views'), as a submenu of their names, the one in front ticked.
+    const auto makeTabsMenuForm = [] (std::vector<juce::Button*> tabs, const juce::String& name, std::function<bool (int)> isChosen)
+    {
+        std::vector<juce::Component::SafePointer<juce::Button>> safe (tabs.begin(), tabs.end());
+        return [safe, name, isChosen] (juce::PopupMenu& menu)
+        {
+            juce::PopupMenu options;
+
+            for (size_t i = 0; i < safe.size(); ++i)
+                if (auto* tab = safe[i].getComponent())
+                    options.addItem (tab->getButtonText(), tab->isEnabled(), isChosen ((int) i),
+                                     [button = safe[i]]
+                                     {
+                                         if (button != nullptr)
+                                             button->triggerClick();
+                                     });
+
+            menu.addSubMenu (name, options);
+        };
+    };
+
+    if (head.modes != nullptr)
+    {
+        auto& modesBar = keep (std::make_unique<TabsOrList> (
+            std::vector<juce::Component*> { head.modes },
+            [] (const juce::Component& tabs) { return static_cast<const ChoiceTabs&> (tabs).getIdealWidth(); }, 0, head.modesList,
+            head.modesList != nullptr ? head.modesList->width : 0));
+        const auto name = head.modesList != nullptr ? head.modesList->getTitle() : head.modes->getTitle();
+        modesBar.setTitle (name);
+        std::vector<juce::Button*> tabs;
+
+        for (int i = 0; i < head.modes->getNumTabs(); ++i)
+            tabs.push_back (&head.modes->getTab (i));
+
+        row.add ({ .control = &modesBar,
+                   .getWidth = [&modesBar] { return modesBar.getTabsWidth(); },
+                   .addToMenu = makeTabsMenuForm (tabs, name, [modes = juce::Component::SafePointer<ChoiceTabs> (head.modes)] (int option)
+                                                  { return modes != nullptr && modes->getChosen() == option; }),
+                   .priority = 3,
+                   .getLeastWidth = [&modesBar] { return modesBar.getLeastWidth(); },
+                   .narrows = ToolRow::narrowsLast,
+                   .narrowsWhole = true,
+                   .leavesLast = true });
+        gap = Space::m;
+    }
+
+    if (! head.viewTabs.empty())
+    {
+        std::vector<juce::Component*> tabs (head.viewTabs.begin(), head.viewTabs.end());
+        auto& viewsBar = keep (std::make_unique<TabsOrList> (
+            tabs, [] (const juce::Component& tab) { return static_cast<const PageTab&> (tab).getIdealWidth(); }, Space::xs, head.viewsList,
+            head.viewsList != nullptr ? head.viewsList->width : 0));
+        viewsBar.setTitle (juce::String (words::deviceEditorBase::viewsOf (getTitle())));
+        row.add ({ .control = &viewsBar,
+                   .getWidth = [&viewsBar] { return viewsBar.getTabsWidth(); },
+                   .addToMenu = makeTabsMenuForm (std::vector<juce::Button*> (head.viewTabs.begin(), head.viewTabs.end()),
+                                                  juce::String (words::deviceEditorBase::view),
+                                                  [safe = juce::Component::SafePointer<DeviceEditorBase> (this)] (int view)
+                                                  { return safe != nullptr && safe->isViewShown (view); }),
+                   .priority = 2,
+                   .gapBefore = gap,
+                   .isWanted = [this] { return ! showsEveryViewAt (getWidth() - 2 * margin); },
+                   .getLeastWidth = [&viewsBar] { return viewsBar.getLeastWidth(); },
+                   .narrowsWhole = true,
+                   .leavesLast = true });
+        gap = Space::s;
+    }
+
+    // A control with no form of its own in a menu: one that sets a value (the Multiband's crossovers, the Tuner's Reference)
+    // as an item that opens the value as a strip beside the More button, to drag or type, since a number in the row without its
+    // name says nothing, and in the menu its name stays with it; one that only shows something (the drum kit's name), as
+    // that, which nothing chooses.
+    const auto makeOwnMenuForm = [this] (juce::Component& control) -> std::function<void (juce::PopupMenu&)>
+    {
+        const auto* info = device.getInfo();
+
+        for (size_t i = 0; info != nullptr && i < info->parameters.size(); ++i)
+        {
+            const auto parameter = devices::DeviceParameter::atIndex ((int) i);
+
+            if (auto* found = findControl (parameter); found != nullptr && (found == &control || control.isParentOf (found)))
+                return [safe = juce::Component::SafePointer<DeviceEditorBase> (this), parameter,
+                        name = phazite::toString (info->parameters[i].name)] (juce::PopupMenu& menu)
+                {
+                    menu.addItem (juce::String (words::deviceEditorBase::valueOf (name)),
+                                  [safe, parameter]
+                                  {
+                                      if (safe != nullptr)
+                                          safe->showValueBeside (parameter);
+                                  });
+                };
+        }
+
+        return [safe = juce::Component::SafePointer<juce::Component> (&control)] (juce::PopupMenu& menu)
+        {
+            if (safe != nullptr && safe->getTitle().isNotEmpty())
+                menu.addItem (safe->getTitle(), false, false, nullptr);
+        };
+    };
+
+    for (size_t i = 0; i < head.items.size(); ++i)
+    {
+        const auto& item = head.items[i];
+        const auto seenBefore = std::any_of (head.items.begin(), head.items.begin() + (std::ptrdiff_t) i,
+                                             [&item] (const Header::Item& before) { return before.component == item.component; });
+
+        if (seenBefore)
+            continue;
+
+        std::vector<int> modes;
+
+        for (const auto& each : head.items)
+            if (each.component == item.component)
+                modes.push_back (each.mode);
+
+        // A choice with a list stands in the row as its buttons or its list, whichever fits. One that takes the room the
+        // header leaves (the Drum Sampler's kit's name) is as wide as its least, and fills what the row has spare.
+        auto* control = item.component;
+        auto width = item.width, least = item.least;
+        const auto fills = item.width == std::numeric_limits<int>::max();
+
+        if (fills)
+            width = least;
+
+        if (item.list != nullptr)
+        {
+            auto& choice = keep (std::make_unique<TabsOrList> (
+                std::vector<juce::Component*> { item.component }, [width] (const juce::Component&) { return width; }, 0, item.list,
+                item.list->width));
+            choice.setTitle (item.list->getTitle());
+            control = &choice;
+            least = choice.getLeastWidth();
+        }
+
+        row.add (
+            { .control = control,
+              .getWidth = [width] { return width; },
+              .addToMenu = item.addToMenu != nullptr ? item.addToMenu : makeOwnMenuForm (*item.component),
+              .priority = item.priority,
+              .gapBefore = gap,
+              .isWanted = [this, modes]
+              { return std::any_of (modes.begin(), modes.end(), [this] (int mode) { return mode == allModes || mode == shownMode; }); },
+              .getLeastWidth = [least] { return least; },
+              .narrows = ToolRow::narrowsNext,
+              .narrowsWhole = item.list != nullptr,
+              .fills = fills });
+        gap = Space::s;
+    }
+
+    // The More button goes after what the whole device is set by, as a switch ticked while the More shows.
+    if (head.more != nullptr)
+        row.add ({ .control = head.more.get(),
+                   .getWidth = [more = head.more.get()] { return more->getIdealWidth(); },
+                   .addToMenu = makeSwitchMenuForm (*head.more, head.more->getButtonText()),
+                   .priority = 2,
+                   .gapBefore = Space::m,
+                   .isWanted = [this] { return moreShows; } });
+
+    resized();
+    return headerRow.get();
+}
+
+void DeviceEditorBase::showValueBeside (devices::DeviceParameter parameter)
+{
+    // A value of the header that went into its row's More menu, as a strip that carries its name, beside the More button:
+    // dragged, typed and stepped as it is in the row, until a click elsewhere closes it.
+    const auto* info = findParameterInfo (device, parameter);
+
+    if (info == nullptr || headerRow == nullptr)
+        return;
+
+    closeValueBeside();
+    auto box = std::make_unique<ValueBox> (device, parameter, *info, *this);
+    auto& more = headerRow->getMoreButton();
+    valueBeside = &juce::CallOutBox::launchAsynchronously (
+        std::move (box), more.isShowing() ? more.getScreenBounds() : headerRow->getScreenBounds(), nullptr);
+}
+
+void DeviceEditorBase::closeValueBeside()
+{
+    // Hidden at once, and deleted by JUCE a message later (CallOutBox::dismiss()), not here: what closes it may be running
+    // inside it (a key typed in its strip).
+    if (auto* box = valueBeside.getComponent())
+    {
+        box->setVisible (false);
+        box->dismiss();
+    }
+
+    valueBeside = nullptr;
 }
 } // namespace phazite::ui
