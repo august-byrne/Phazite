@@ -165,6 +165,57 @@ juce::Path makeCurve (juce::Rectangle<float> area, const std::function<float (fl
     return curve;
 }
 
+juce::Rectangle<float> getFoldBand (const FrequencyAxis& axis, double fold)
+{
+    if (fold <= 0.0 || fold >= axis.high)
+        return {};
+
+    return axis.area.withLeft (std::max (axis.area.getX(), axis.xFor (fold)));
+}
+
+juce::Point<float> placeOnCurve (juce::Rectangle<float> area, float x, float curveY, float radius)
+{
+    const auto top = area.getY() + radius, bottom = std::max (top, area.getBottom() - radius);
+    return { x, juce::jlimit (top, bottom, std::isfinite (curveY) ? curveY : bottom) };
+}
+
+void paintFoldBand (juce::Graphics& g, const Palette& p, const FrequencyAxis& axis, double fold, juce::Colour tint)
+{
+    const auto band = getFoldBand (axis, fold);
+
+    if (band.isEmpty())
+        return;
+
+    g.setColour (tint.withAlpha (GraphTint::foldWash));
+    g.fillRect (band);
+
+    // Lines slanting back toward the cutoff, from the band's foot up to its left: what is above folds back below.
+    {
+        const juce::Graphics::ScopedSaveState state (g);
+        g.reduceClipRegion (band.toNearestInt());
+        g.setColour (tint.withAlpha (GraphTint::foldHatch));
+
+        for (auto x = band.getX(); x < band.getRight() + band.getHeight(); x += GraphTint::foldHatchStep)
+            g.drawLine (x, band.getBottom(), x - band.getHeight(), band.getY(), GraphTint::guideWidth);
+    }
+
+    // Its edge, at the cutoff; and what it is, along its foot over the frequencies' numbers, where the band holds the words.
+    g.setColour (tint.withAlpha (GraphTint::marker));
+    g.drawVerticalLine (juce::roundToInt (band.getX()), band.getY(), band.getBottom());
+
+    const juce::String said (words::deviceGraph::foldsBack);
+    const auto font = juce::Font (juce::FontOptions (TextSize::small));
+    const auto width = juce::GlyphArrangement::getStringWidth (font, said);
+    const auto row = getFrequencyNumbersRow (axis).translated (0.0f, -(TextSize::small + numberInset));
+
+    if (width + 2.0f * (float) Space::xs <= band.getWidth() && row.getY() > band.getY())
+    {
+        g.setColour (p.textMuted);
+        g.setFont (font);
+        g.drawText (said, row.withLeft (band.getX() + (float) Space::xs).withWidth (width + 1.0f), juce::Justification::centredLeft, false);
+    }
+}
+
 namespace
 {
     // A filter's response as a small curve in a box: a high-pass's rise from the bottom to a flat top, a low-pass's fall, a

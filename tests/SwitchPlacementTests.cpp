@@ -323,6 +323,10 @@ TEST_CASE ("Every switch's key lies inside its row with Space::xs round it, clea
         ui::MultibandEditor narrow (phazite::makeDeviceHandle (song, multiband));
         TestWindow window (narrow, thirdWidth, thirdHeight);
 
+        // The table's page, after the curve's and Monitor's.
+        for (int page = 0; page < narrow.getLayout().getNumPages() && ! narrow.getTableTab (0).isShowing(); ++page)
+            narrow.getLayout().showPage (page);
+
         for (int band = 0; band < 3; ++band)
         {
             CAPTURE (band);

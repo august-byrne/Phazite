@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX88.
+hand checks DUX1 to DUX98.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -116,10 +116,18 @@ hand checks DUX1 to DUX88.
   and a Multiband band's Mute and Solo one key each (click mutes, right-click solos), a clip's or notes' Muted a key in
   the inspector's title, the Saturator's Band a button over Listen, Export's Loudness a Normalize tick box. A choice
   whose options each have a fixed picture of their sound shows the pictures, as buttons where they fit (the LFOs' shapes
-  in the dock, Motion's in its header, the EQ's types in a wider dock) and else as a list that draws each picture before
+  in the dock, the EQ's types in a wider dock) and else as a list that draws each picture before
   its name (the instruments' filter types, the modulator's waves, a clip's fade shapes); a scale of four or more steps
   is a stepped knob (the LFO's Note, Time's Loop, Speed, Slice and Every, the Vocoder's Bands, the Sampler's slice
   Division); the Drum Sampler's Sample Mode is Trigger and Gate.
+- **The owner's notes on the pictures** (2026-12-21): a choice of pictures without names sits on the display it changes,
+  not in the header (the Filter's types on its response, the Saturator's shapes on its curve, Motion's waves at its LFO
+  strip's left end); the Saturator's curve stays over its wave at every size and the Band's spectrum takes the width;
+  the Multiband's Main is the band's compression curve and Monitor, square at the left in the default dock with the band
+  tabs, that band's row and Monitor beside it, its crossovers in More, and a band's name selects it where it is; every
+  filter graph's dot sits on its curve at the cutoff, Sample & Hold draws the hold's response up to its cutoff and the
+  band above it that folds back, and the Filter's spectra are named In and Out; the Vocoder draws its bands at rest; the
+  Synth's wavetable name floats over its drawing, which the filter's response lines up with.
 
 ## The UI round of 2026-12-16 and 17
 

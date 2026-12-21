@@ -122,14 +122,23 @@ struct MultimodeCoefficients
 // The coefficients for some settings at a sample rate. Real-time safe.
 MultimodeCoefficients makeMultimode (const FilterSettings&, double sampleRate);
 
-// The gain (not in decibels) at a frequency, for an editor's curve and tests. Sample & Hold isn't a linear filter: it
-// reports 1.
+// The gain (not in decibels) at a frequency, for an editor's curve and tests. Sample & Hold's is what a sine below its fold
+// (getFoldFrequency()) comes out at, at its own frequency; above the fold, its gain at the fold (what is there folds back
+// below it, to other frequencies: an editor draws that band apart).
 double getMagnitude (const MultimodeCoefficients&, double frequency, double sampleRate);
 
 // Whether a mode is a linear filter, with one response: all but Sample & Hold. And that response at a frequency, as a complex
-// gain (1 for Sample & Hold), for what a dry copy mixed with it gives (the Filter device's curve at its Mix).
+// gain, for what a dry copy mixed with it gives (the Filter device's curve at its Mix). Sample & Hold's has the magnitude
+// getMagnitude() says, below its fold: the feedback's recursion at the hold's rate, its peak at the fold rising with the
+// Resonance, (1 + a) / (1 + a e^-jw) with w = 2 pi f / the hold's rate and a the feedback (1 at 0 Hz, (1 + a) / (1 - a) at the
+// fold, 12 dB at the most Resonance), times the hold's own droop toward the fold, sin (pi f N / rate) / (N sin (pi f / rate))
+// for a hold of N samples (a zero-order hold's, on the samples); its phase isn't what a dry copy meets, as it isn't linear.
 bool hasResponse (FilterMode) noexcept;
 std::complex<double> getResponse (const MultimodeCoefficients&, double frequency, double sampleRate);
+
+// Sample & Hold's fold: half its hold's rate, its cutoff (up to half the sample rate), above which what comes in folds back
+// below it. 0 for every other mode.
+double getFoldFrequency (const MultimodeCoefficients&, double sampleRate) noexcept;
 
 //==============================================================================
 // The Driven character of low-pass, high-pass, band-pass and notch (roadmap step S6.6), which the Filter device and the Synth

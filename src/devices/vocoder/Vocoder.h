@@ -71,6 +71,18 @@ public:
     static double getBandFrequency (std::span<const float> parameters, int band);
     static double getCarrierBandFrequency (std::span<const float> parameters, int band, double sampleRate);
 
+    // A band's response where it plays the carrier: its two band-pass sections, alike and as wide as Band Width makes them,
+    // designed once, for its editor, which draws each band at rest a pixel at a time, and tests. getMagnitude() gives its
+    // gain at a frequency (1 at its centre).
+    struct BandShape
+    {
+        dsp::FilterCoefficients section {};
+
+        double getMagnitude (double frequency, double sampleRate) const;
+    };
+
+    static BandShape getBandShape (std::span<const float> parameters, int band, double sampleRate);
+
     // What it shows as it plays, once a block (devices/core/LiveValue.h): the voice's level in each band (a gain, 0 for a
     // band it doesn't have), how loud the carrier is (a gain, before its bands), and how much of a consonant it hears now
     // (0 to 1).

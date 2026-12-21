@@ -194,20 +194,27 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   modes has each mode's Main and More;
 - the header row, along the top, is a tab's height and a gap: the modes' choice or the views' tabs, then what the whole
   device is set by (`addHeaderChoice()`, `addHeaderSwitch()`: a switch as wide as its name, or as a width given, the
-  Delay's Freeze a large knob's, to be hit while the song plays; a choice as pictures, `addHeaderPictures()`: the
-  Filter's types, each its response's small curve, named in its tooltip; or a component of the editor's own,
-  `addToHeader()`), in every mode's header or in one mode's alone (the Compressor's characters in Compress's, its picker
+  Delay's Freeze a large knob's, to be hit while the song plays; or a component of the editor's own, `addToHeader()`),
+  in every mode's header or in one mode's alone (the Compressor's characters in Compress's, its picker
   in Duck's), the More button at its right. Where those items don't fit beside the modes, each at its least width, the
   header takes a row more under the first (and a third if need be), and a choice whose buttons don't fit a row by
-  themselves shows as a list of its options' names (the Filter's types, the Compressor's characters at a third of the
+  themselves shows as a list of its options' names (the Compressor's characters at a third of the
   dock). The first item beside the More button's room, with nothing before it, shows as a list there where its buttons
-  don't fit there and the list does (the Saturator's shapes below the dock's width), and takes a row of its own only
-  where the list doesn't fit either. The modes' tabs and the views' tabs that don't all fit beside the More button's
+  don't fit there and the list does, and takes a row of its own only where the list doesn't fit either. The modes' tabs and the views' tabs that don't all fit beside the More button's
   room, each whole, show as one list of their names in their place (the Synth's and the FM's views at a third of the
   dock), titled View for the views; a choice there shows the view as its tab's click does. A click on any of the
   header's lists leaves the keys where they were, as a tab's click does (Space still plays). An editor with none of these
   has no header, nor one whose views' tabs or More button alone it would hold while what they choose among all shows
   side by side. The arrow keys move along its tabs, as along the pages' bar;
+- a choice whose options are pictures without names (the Filter's types, the Saturator's shapes, Motion's Sine and
+  Triangle) sits on the
+  display that draws what it changes, not in the header, where nothing would say what it changes (`GraphChoice`; the
+  owner, 2026-12-20): inside the display's frame, at its top left (at the left end of a strip, Motion's LFO), `Space::xs`
+  from its edges, as the Multiband's slopes sit in its graph, its options the chips a header's choice shows, each named
+  in its tooltip. The display draws clear of them and names the option chosen beside them where it has room (the
+  Saturator's curve: the drive instead while the pointer is over it). Where the display is too narrow for every picture
+  whole, it is a list of the options' names, each with its picture. A choice of pictures that changes nothing a display
+  draws is named, as any control is;
 - what the device puts out (its output's level, its latency) may be its corner: a column at the right, under the
   header, beside every view and mode, on every page, untitled, a line between, its width set aside first (the EQ keeps
   its Output and Phase at the right of its graph instead, as tall as it, so that the band's row has the whole width);

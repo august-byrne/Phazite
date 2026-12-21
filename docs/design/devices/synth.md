@@ -457,7 +457,9 @@ its row of controls (two oscillators' rows don't fit side by side in 536); then 
 controls. At 1192 the oscillators' columns are their rows of controls wide (about 290 each, the drawing 290 by 122 with
 its name's strip) and the Filter's a gap narrower (about 282), its controls in three whole columns there, so that Sound
 fits beside Envelopes & LFOs; the Level stands in the room the Filter's last row leaves, beside Character under Cutoff
-and Drive, and the response takes the column's height (about 145). Narrower still (a third of the dock), a page for
+and Drive, and the response is as tall as the oscillators' drawings, top and bottom on one line across the row (122 at
+1192, 312 at a 2560 window's 1832), its controls where they were and the room under it their air. In the Synth's own
+window, whose rows put the Filter's controls higher, the response keeps the height the frame gives it. Narrower still (a third of the dock), a page for
 each of Osc 1, Sub and Noise, Osc 2, Unison, the Filter and the Output, an oscillator's controls two over two in the
 same order.
 
@@ -467,16 +469,17 @@ same order.
   to its last at the back, top right, each slice the wave the oscillator plays at that position (the two frames either
   side of it mixed by how far it is between them, as the synth reads them), so that a table of four frames reads as one
   shape morphing into the next, and a moment of the cycle lines up through the stack. Each slice's box is 70 % of the
-  drawing's width, and the back one stands 30 % of the width further right and 35 % of the height higher than the front
-  one. In a drawing wider than that (the dock's page) a slice is no wider than 3.3 times its height, so that a wave
+  drawing's width, and the back one stands 30 % of the width further right and 25 % of the height the slices span
+  higher than the front one: the stack runs from the drawing's foot (4 pixels above it) up to the back slice's highest
+  peak, 4 pixels under the name's strip, so that the frame played is whole at any position, the back one included. In a drawing wider than that (the dock's page) a slice is no wider than 3.3 times its height, so that a wave
   keeps its shape, and the depth's step to the right takes the width left, up to a slice's own width, the same surface
   seen from lower down, in the middle of what it doesn't fill, unless that would leave the surface less than half the
   drawing's width (a third of the dock), where the slices keep their share. The further back a slice, the fainter. The
   frame the newest note plays is drawn at its own place in the stack, between the slices, in the device's colour over a
   faint wash down to its zero line and on a halo of the inlay's colour, moving through the stack as the position or its
   modulation moves. Dragging across the drawing, right or up, moves the position: the drawing's width is the whole
-  table. A strip along its top, a lighter pill 8 pixels in from the drawing's sides and top, the slices starting as far
-  below it, names the table: a click on the name opens a menu of the factory tables and Load Wavetable File..., and the
+  table. A strip along its top, a lighter pill 8 pixels in from the drawing's sides and top, floating over the slices
+  (whose boxes pass under it; the waves in them stay below it), names the table: a click on the name opens a menu of the factory tables and Load Wavetable File..., and the
   arrows at the strip's ends (the name centred between them; the FM synth's algorithm's arrows the same control) step to
   the factory table before or after it, wrapping at both ends, each step one undo step (from a sound file, the right
   arrow goes to the first factory table and the left to the last). A sound file's name is cut to the strip with an
@@ -489,8 +492,10 @@ same order.
   once a block). FM and ring modulation, which depend on the other oscillator's sound, draw the frame as it is, with the
   warp's name in the corner. It repaints only when what it draws moved.
 - **Filter** draws the filter's response, which follows the newest note's cutoff as its slots move it, Driven's for a
-  quiet sound with the word "Driven" in its readout. A dot sits at the cutoff, as high as the resonance: dragging it sets
-  both, as one undo step. The Character's two buttons, Clean and Driven, follow the Drive.
+  quiet sound with the word "Driven" in its readout; Sample & Hold's as the Filter device draws it, the hold's response up
+  to its cutoff and the band that folds back above it shaded. A dot sits on the curve at the cutoff, as high as the curve
+  is there, kept inside the picture: a drag from anywhere on it moves the cutoff sideways and the resonance up and down,
+  as one undo step, with every graph's grammar (Shift, Escape, a double-click for both defaults). The Character's two buttons, Clean and Driven, follow the Drive.
 - **The matrix on the knobs.** Each knob a slot can move (the oscillators' Position, Warp Amount, Pitch and Level, the
   sub's and the noise's levels, Noise Color, Cutoff, Resonance, Level, Unison Detune, and the slots' own amounts; Pitch
   moves both oscillators' Pitch knobs; Pan has no knob) shows a ring on its inner disc's rim, in the modulation colour,

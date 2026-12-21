@@ -1799,6 +1799,15 @@ int ChoiceButtons::getCompactWidth() const
     return (widest + 2 * Space::s) * (direction == Direction::down ? 1 : buttons.size());
 }
 
+int ChoiceButtons::getLeastWidth() const
+{
+    if (! pictures)
+        return getCompactWidth();
+
+    // Each picture whole within the margin a picture button keeps at each side (PictureOption's).
+    return ((int) std::ceil (pictureBox.getWidth()) + 2 * Space::xs) * (direction == Direction::down ? 1 : buttons.size());
+}
+
 void ChoiceButtons::showParameter (const DeviceHandle& device, devices::DeviceParameter choiceParameter)
 {
     parameter = getParameterOf (device, choiceParameter);

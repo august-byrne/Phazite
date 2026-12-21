@@ -422,6 +422,9 @@ public:
     int getPreferredHeight() const;
     int getCompactWidth() const;
 
+    // The least it shows at: with pictures, each whole inside the margin a picture button keeps; else its compact width.
+    int getLeastWidth() const;
+
     // Picks another choice of the device, of as many options, its buttons titled after it.
     void showParameter (const DeviceHandle&, devices::DeviceParameter);
 

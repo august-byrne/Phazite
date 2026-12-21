@@ -1074,6 +1074,41 @@ TEST_CASE ("Sample and hold keeps the sound at twice the cutoff's rate, folding 
     CHECK (open[100] == doctest::Approx (0.5f * (float) std::sin (twoPi * 5000.0 * 100 / testRate)));
 }
 
+TEST_CASE ("Sample and hold's drawn response is what a sine below its fold comes out at, within a decibel")
+{
+    // A sine through the hold, its level at its own frequency once settled (what folds back lands elsewhere), against the
+    // response its editors draw: the feedback's peak at the cutoff, rising with the Resonance, times the hold's droop.
+    for (const auto cutoff : { 700.0, 1500.0, 3000.0 })
+    {
+        for (const auto resonance : { 0.0f, 0.5f, 1.0f })
+        {
+            const auto coefficients = makeType (dsp::FilterMode::sampleAndHold, cutoff, resonance);
+            CHECK (dsp::getFoldFrequency (coefficients, testRate) == doctest::Approx (cutoff).epsilon (0.001));
+            CHECK_FALSE (dsp::hasResponse (dsp::FilterMode::sampleAndHold)); // no response a dry copy can be mixed with
+
+            for (const auto share : { 0.2, 0.5, 0.8, 0.95 })
+            {
+                const auto frequency = share * cutoff;
+                INFO (cutoff << " Hz, resonance " << resonance << ", at " << frequency << " Hz");
+                auto hold = makeMultimodeFilter (coefficients);
+                std::vector<float> out;
+
+                for (int i = 0; i < 48000; ++i)
+                    out.push_back (hold.process ((float) std::sin (twoPi * frequency * i / testRate)));
+
+                const auto heard = toDecibels (measureAmplitudeAt (out, 4800, 48000, frequency));
+                const auto drawn = toDecibels (dsp::getMagnitude (coefficients, frequency, testRate));
+                CHECK (std::abs (heard - drawn) < 1.0);
+            }
+        }
+    }
+
+    // Above the fold its curve stops (editors draw the band apart): the magnitude there is the fold's.
+    const auto coefficients = makeType (dsp::FilterMode::sampleAndHold, 1000.0, 0.5f);
+    CHECK (dsp::getMagnitude (coefficients, 5000.0, testRate) == doctest::Approx (dsp::getMagnitude (coefficients, 1000.0, testRate)));
+    CHECK (dsp::getFoldFrequency (makeType (dsp::FilterMode::lowPass, 1000.0, 0.5f), testRate) == 0.0);
+}
+
 TEST_CASE ("Phazite's combs, vowel, phaser and sample and hold stay steady at their most resonance, swept on loud noise")
 {
     using dsp::FilterMode;

@@ -114,45 +114,32 @@ a parameter and is not saved.
 
 ## Its editor
 
-On the shared frame, as a Main and a More (see [Devices](../devices.md), "Device editors"): Main compares the bands at
-a glance, as Ableton's Multiband Dynamics shows them in rows; More opens one band whole, as FL Studio's Maximus does.
-Main shows whole in the default dock; at 1192 by 398 (the dock of a 1920 by 1080 window) and wider, More shows beside
-it.
+On the shared frame, as a Main and a More (see [Devices](../devices.md), "Device editors"): Main shows the selected
+band's curve and Monitor, the device's most important pictures, over a table that compares the bands at a glance, as
+Ableton's Multiband Dynamics shows them in rows; More opens one band whole, as FL Studio's Maximus does, with the bands
+across the spectrum at its right end. Main shows whole in the default dock; at 1192 by 398 (the dock of a 1920 by 1080
+window) and wider, More shows beside it, so that the curve and Monitor are at the left and the bands' picture at the right
+end. Why (the owner, 2026-12-20, on the pictures of the round before, where the bands' picture took Main's width and the
+curve and Monitor were squeezed into a column at More's right end): "The most important graphs of the multi[band] are the
+ones currently on the right. Those should be on the left instead and the frequency cutoff graph should be on the right,
+or under more if there is no space. It also doesn't need to expand much. Prioritize the compressor graph and the monitor
+graph."
 
 **The header**, on every view: the low cut and the two crossovers as value strips named Low Cut, Low/Mid and
-Mid/High, the values the picture's edges drag.
+Mid/High, the values the picture's edges drag. So Main, without the picture, still sets them at every size.
 
-**Main.** The bands' picture over their table. The picture draws the three bands across the spectrum, each in its colour
-and as high as its level (its Output), how far its compressor turns it down now hanging from its level (and up from it,
-in its colour, where it turns it up), the spectrum of what the Multiband plays over them, and each crossover's slope (12
-or 24 dB) to pick in a top corner. Drag a crossover or the low cut's edge left or right; drag a band up or down for its
-level, from where it was; click a band to select it (its row lights in the table, and More shows it); double-click any
-of them to put it back to its default. What a drag would take lights up under the pointer, the pointer shows which way
-it moves, and the hint bar says what it does.
-
-The table has a row for each of the low, mid and high bands, in the order the sound goes: the band's name (a click
-opens it in More; the second click of a double-click lands on nothing in the More it shows) with its key at its left,
-which mutes the band with a click and solos it with a right-click (Ctrl+right-click with the bands soloed already), as
-a chain's key does, while a right-click on the band's name, here or on its tab at a third of the dock, shows Mute and
-Solo, each that parameter's menu (Automate, MIDI Learn, Modulate); its Mode as a
-list, and its Input, Attack, Release and Output as value strips, each column named once above the rows. Under them the
-Master's row: its Input, Ceiling and Output, and Band Mix, each strip with its name on it. A level dragged in the
-picture and its Output strip are the same parameter. The table is as wide as its columns, at the left, and the picture
-takes the width it leaves. A band's Drive is in More, beside the Ceiling it drives into: with it, the table is wider
-than the default dock. Where the dock is narrower than the table (a third of it, say), the table shows one band at a
-time, picked by tabs over it (Low, Mid, High, Master) with the shown band's key after them, its controls each named and wrapping into as many lines as they
-need, under a picture lower than it is elsewhere. Where the dock is too low even for those lines, they take more
-controls each, and a strip whose name no longer fits shows its value alone (its tooltip names it).
-
-**More.** The band opened, picked by the tabs Low, Mid, High and Master in its title's row (More shows alone in the
-default dock, so it has its own picker; a band's name in Main opens it too, and a click in the picture selects it): its
-Mode as three buttons (On, No Compression, Bypass, unnamed, their words saying what they are; where they don't fit,
-as at a third of the dock, a list named Mode) and its Sidechain, over the rest of its controls in the order the sound
-goes: Width, Detection (Peak or RMS), for the master Look-Ahead (the low, mid and high bands', one time for all three,
-which its help says), Hold, the master's Attack and Release, Slow Release, the Curve and Release Curve as stepped knobs,
-Drive, and the low, mid and high bands' Ceiling. What Main's table shows of a band is there alone, one place for each
-parameter (the Mode, a list there and buttons here, is the one exception), so that More fits the default dock in two
-rows beside the band's curve, on one page, and beside Main at 1192 by 398. Beside the band:
+**Main.** The selected band's curve and Monitor side by side, over the table, taking the height the table leaves: the curve
+square over its tools, as wide as that height makes it, and Monitor the rest of the width. Where the dock is taller or
+wider they grow first. Where that leaves the curve less than 150 pixels square, as in the default dock, the table can't
+stand under them, nor beside them at its whole width (about 480): there the curve stands at the left, square, as tall as
+Main less its tools' row (about 200 pixels in the default dock), and at its right, in the width it leaves, the table a
+band at a time under the band tabs, with the band's key after them, over Monitor, whose Traces and Speed move into its
+title's row so that its plot takes the height the band's row leaves (about 90 to 100 pixels). One band shows in all
+three, the selected one, which the band tabs set as a band's name does. Why: with the whole table under them, the curve
+was 68 to 80 pixels, its axis labels on its line, and Monitor's plot 50 to 62, too small to come first as the owner
+asked (above). It is a rule of
+what the whole table would leave, not a size, so a taller dock shows the whole table again. Where the dock is narrower
+than the table (a third of it, say), Main shows in pages, the curve's and Monitor's first, then the table's.
 
 - **Compression**: the band's curve, lit up to the level the band's compressor hears, over its tools. It is edited as the
   [Compressor](compressor.md)'s is (the same component): points drag, with Shift to keep them level and Ctrl to keep
@@ -165,13 +152,49 @@ rows beside the band's curve, on one page, and beside Main at 1192 by 398. Besid
   +12 dB). Its Traces menu picks what shows: In, Band In, Out, Heard (the key, in its track's colour and named, while
   the band's Sidechain is on), Gain, All Gains and Input/Output Gains. Each column is drawn across the time it covers,
   so a late refresh draws as wide as it lasted.
+
+The whole table has a row for each of the low, mid and high bands, in the order the sound goes: the band's name (a click selects
+the band in place: its curve and Monitor, its row and More's tab follow, so that the pictures shown first stay in view, and
+More stays a click away on its button) with
+its key at its left, which mutes the band with a click and solos it with a right-click (Ctrl+right-click with the bands soloed already), as
+a chain's key does, while a right-click on the band's name, here or on its tab at a third of the dock, shows Mute and
+Solo, each that parameter's menu (Automate, MIDI Learn, Modulate); its Mode as a
+list, and its Input, Attack, Release and Output as value strips, each column named once above the rows. Under them the
+Master's row: its Input, Ceiling and Output, and Band Mix, each strip with its name on it. A level dragged in the
+bands' picture and its Output strip are the same parameter. The table is as wide as its columns, at the left. A band's
+Drive is in More, beside the Ceiling it drives into: with it, the table is wider
+than the default dock. Where the dock is narrower than the table (beside the curve in the default dock, or a third of
+it), the table shows one band at a time, picked by tabs over it (Low, Mid, High, Master) with the shown band's key after them, its controls each named and wrapping into as many lines as they
+need. Where the dock is too low even for those lines, they take more
+controls each, and a strip whose name no longer fits shows its value alone (its tooltip names it).
+
+**More.** The band selected, picked by the tabs Low, Mid, High and Master in its title's row (More shows alone in the
+default dock, so it has its own picker; a band's name in Main selects it too, and a click in the bands' picture): its
+Mode as three buttons (On, No Compression, Bypass, unnamed, their words saying what they are; where they don't fit,
+as at a third of the dock, a list named Mode) and its Sidechain, over the rest of its controls in the order the sound
+goes: Width, Detection (Peak or RMS), for the master Look-Ahead (the low, mid and high bands', one time for all three,
+which its help says), Hold, the master's Attack and Release, Slow Release, the Curve and Release Curve as stepped knobs,
+Drive, and the low, mid and high bands' Ceiling. What Main's table shows of a band is there alone, one place for each
+parameter (the Mode, a list there and buttons here, is the one exception), so that More fits the default dock in two
+rows beside the bands' picture, on one page, and beside Main at 1192 by 398. Under the band, the Sidechain part (under
+tabs where the dock is too low for both), and at the right end the bands' picture.
+
 - **Sidechain**: the picker of the track the key comes from, the key's Low Cut and High Cut, Listen with the master's
   Hears Mid on its row (the master's compressor's other key, the mid band: in the master's tab it would make the band too
-  wide to stand beside its curve in the default dock), and a line saying which bands hear the key, with one under it while
-  the master hears the mid band.
+  wide to stand beside the bands' picture in the default dock), and a line saying which bands hear the key, with one
+  under it while the master hears the mid band.
+- **The bands' picture** draws the three bands across the spectrum, each in its colour and as high as its level (its
+  Output), how far its compressor turns it down now hanging from its level (and up from it, in its colour, where it turns
+  it up), the spectrum of what the Multiband plays over them, and each crossover's slope (12 or 24 dB) to pick in a top
+  corner. Drag a crossover or the low cut's edge left or right; drag a band up or down for its level, from where it was;
+  click a band to select it (its row lights in the table, and its curve and Monitor show it); double-click any of them
+  to put it back to its default. What a drag would take lights up under the pointer, the pointer shows which way it
+  moves, and the hint bar says what it does. It is as wide as its slopes and three bands read (240 pixels, narrowing to
+  160 to stand beside the band in the default dock, narrower than the other graphs go), and takes none of the width to
+  spare (the owner: "It also doesn't need to expand much").
 
 Where the dock is too low for them all, the parts of a column show under tabs, and where it is too narrow, in pages.
-Which band is open, Monitor's traces and speed, Freeze, Snap and Listen belong to the editor for the session, not to
+Which band is selected, Monitor's traces and speed, Freeze, Snap and Listen belong to the editor for the session, not to
 the project. Each edit of a parameter is one undo step.
 
 ## Limits

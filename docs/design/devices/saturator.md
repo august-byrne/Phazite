@@ -161,21 +161,24 @@ the curve left straight, the sound at 50 % is the sound at 100 %, to 60 dB under
 
 ## Its editor
 
-- **Its header:** the six shapes, each a button drawn with its curve, whose tooltip names the shape and says how it
-  sounds ("Fold: folds the tops back: a synthetic edge"); then More. Where they don't fit beside More, they show as a
-  list there, so that the header keeps one row.
+- **Its header:** More alone.
 - **Main**, whole in the default dock, with no pages or tabs:
   - **Saturation:** the curve the sound is driven into, as it plays (lopsided with Color, in steps with Crush), lit as
-    far as the sound reaches into it, so that turning the Drive up shows the sound pushing into the bend; beside it the
+    far as the sound reaches into it, so that turning the Drive up shows the sound pushing into the bend; under it the
     wave coming in, pale, and going out, in the device's colour, held still on the wave's start, so that the rounded or
-    folded tops show, marked "In" and "Out" in its corner. Where the picture is taller than it is wide, the wave shows
-    under the curve. A drag up or down on the curve turns the Drive, as one undo step; under the pointer the whole curve
-    lights up and its corner names the Drive, which nothing else on the picture repeats. It takes the width the dock has
-    to spare.
+    folded tops show, marked "In" and "Out" in its corner. The curve is over the wave at every size, each half the
+    picture's height, and the picture is about the default dock's width wherever the dock is wider: the two read best
+    stacked and gain nothing by growing (the owner, 2026-12-20). The six shapes are on the curve, at its top left inside
+    its frame, each a button drawn with its curve, whose tooltip names the shape and says how it sounds ("Fold: folds the
+    tops back: a synthetic edge"), the curve plotted under their row and the shape chosen named beside them; where the
+    curve is too narrow for the six whole (a third of the dock), they are a list of the shapes' names, each with its
+    curve. A drag up or down on the curve turns the Drive, as one undo step; under the pointer the whole curve lights up
+    and the place beside the shapes names the Drive, which nothing else on the picture repeats.
   - **Drive**, as a large knob, and under it **Color** and **Tone**, untitled: their knobs say what they are.
   - **Range**, untitled (the name it shows alone by, which Band, its button's, can't be): a button named Band over
     Listen, at the right of the Low Cut and High Cut, lit while the band is on, as the Sampler's Loop is: Band and
-    Listen are the band's two options, and the part keeps the width it had with Listen alone. Band is an option of the
+    Listen are the band's two options. The part takes the width the dock has to spare, its spectrum growing, its knobs
+    and Band over Listen keeping their places at its foot. Band is an option of the
     curve, not a stage with controls of its own, so it takes no power key; while it is off the Low Cut and High Cut are
     faint and still. Over them a picture of the spectrum of what comes in, pale, and of what goes out, in the device's
     colour, with the band lit between the Low Cut and the High Cut as it plays; its two edges drag sideways from where

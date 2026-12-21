@@ -159,9 +159,7 @@ feedback to detune the notches, and it can't run away.
 
 ## Its editor
 
-Its header holds the three modes, each with a tooltip that says what it is, then the LFO's **Shape** (Sine or Triangle,
-each a picture of its sweep, drawn from the LFO's own shape, with a tooltip that says how it sweeps; a list with the
-pictures where the header has no room for them), then More. A click on a mode sets the Mode as one undo step and shows its
+Its header holds the three modes, each with a tooltip that says what it is, then More. A click on a mode sets the Mode as one undo step and shows its
 controls, and a Mode set elsewhere (an undo, automation) shows them as the editor refreshes. The editor keeps its size
 from mode to mode.
 
@@ -186,7 +184,10 @@ Voices (the Chorus's alone) and Stereo.
 Each picture shows the response of what Motion plays, the mode's effect mixed with the sound at the Mix set (so that it
 moves when the Mix does), the left side's lit and the right side's fainter, over the spectrum of what Motion plays,
 with what comes in faint behind, and under it the LFO: one cycle of the sweep with a dot for each side's copy (its rate
-is the Rate knob's). Each reads Motion's values through the same mapping to its engine's that plays them.
+is the Rate knob's). The LFO's **Shape** (Sine or Triangle) is at the left end of that strip, inside its frame, in every
+mode and at every size: two buttons, each a picture of its sweep drawn from the LFO's own shape, with a tooltip that says
+how it sweeps, the strip's cycle drawn after them, so that the shape picked is beside the sweep it changes (the owner,
+2026-12-20). Each reads Motion's values through the same mapping to its engine's that plays them.
 
 - **Chorus:** the comb that the copies make with the sound now, sliding as the copies sweep. Under it is a strip of
   the delay in milliseconds, drawn as a tape's heads: how far the sweep reaches and where each copy lags now, each

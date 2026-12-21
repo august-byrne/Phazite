@@ -15,6 +15,7 @@
 #include "devices/fm/FmSynth.h"
 #include "devices/motion/Motion.h"
 #include "devices/sampler/Sampler.h"
+#include "devices/saturation/Saturator.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/PlaylistValues.h"
@@ -30,6 +31,7 @@
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceGraph.h"
 #include "ui/devices/DeviceLayout.h"
+#include "ui/devices/GraphChoice.h"
 #include "ui/devices/ModulatorEditor.h"
 #include "ui/devices/ParameterControls.h"
 #include "ui/devices/WavePicture.h"
@@ -463,27 +465,41 @@ TEST_CASE ("Every choice of a device's editor shown by pictures shows its button
                             });
         }
 
-        // A header's pictures: at a third of the dock, the Filter's nine as the list with them, which shows its option's
-        // name whole; Motion's two still buttons, or that list.
-        if (typeID == phazite::devices::FilterEffect::typeID || typeID == phazite::devices::Motion::typeID)
+        // A choice on the display that draws what it changes (the Filter's types, the Saturator's shapes, Motion's waves): at a
+        // third of the dock, in every view it shows in, its buttons or its list with the pictures; the Filter's nine as that
+        // list, which shows its option's name whole.
         {
             phazite::test::TestWindow window (*editor, 184, base->getMinimumHeightAtWidth (184));
-            auto shownLists = 0, shownButtons = 0;
+            auto shownChoices = 0;
 
-            for (auto* list : phazite::test::findAll<PictureList> (*base->getHeader()))
-                if (list->isShowing() && list->getOptionPictures() != nullptr)
-                {
-                    ++shownLists;
-                    CHECK (list->getWidth() >= PictureList::getWidthFor ({ list->getText() }, true));
-                }
+            forEveryViewOf (*base,
+                            [&]
+                            {
+                                for (auto* choice : phazite::test::findAll<phazite::ui::GraphChoice> (*base))
+                                {
+                                    if (! choice->isShowing())
+                                        continue;
 
-            for (auto* buttons : phazite::test::findAll<phazite::ui::ChoiceButtons> (*base->getHeader()))
-                shownButtons += buttons->isShowing() ? 1 : 0;
+                                    ++shownChoices;
+                                    CAPTURE (choice->getTitle());
+                                    auto& list = dynamic_cast<PictureList&> (choice->getList());
 
-            CHECK (shownLists + shownButtons >= 1);
+                                    if (choice->showsButtons())
+                                        CHECK (choice->getButtons().isShowing());
+                                    else
+                                        CHECK ((list.isShowing() && list.getOptionPictures() != nullptr));
 
-            if (typeID == phazite::devices::FilterEffect::typeID)
-                CHECK (shownLists == 1);
+                                    if (typeID == phazite::devices::FilterEffect::typeID)
+                                    {
+                                        CHECK_FALSE (choice->showsButtons());
+                                        CHECK (list.getWidth() >= PictureList::getWidthFor ({ list.getText() }, true));
+                                    }
+                                }
+                            });
+
+            if (typeID == phazite::devices::FilterEffect::typeID || typeID == phazite::devices::Motion::typeID
+                || typeID == phazite::devices::Saturator::typeID)
+                CHECK (shownChoices >= 1);
         }
 
         editor = nullptr; // before its song
@@ -574,7 +590,8 @@ TEST_CASE ("The inspector's fade Shape draws each option by the curve its comman
     const auto heightAt = [] (const juce::Path& picture, float x)
     {
         for (juce::PathFlatteningIterator segment (picture); segment.next();)
-            if (std::min (segment.x1, segment.x2) <= x && x <= std::max (segment.x1, segment.x2) && segment.x1 != segment.x2)
+            if (std::min (segment.x1, segment.x2) <= x && x <= std::max (segment.x1, segment.x2)
+                && ! juce::exactlyEqual (segment.x1, segment.x2))
                 return segment.y1 + (x - segment.x1) / (segment.x2 - segment.x1) * (segment.y2 - segment.y1);
 
         return std::numeric_limits<float>::quiet_NaN();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Filter's, the saturator's, Age's, the delay's, Stereo's and the vocoder's editors
 // (src/ui/devices/): a control for each parameter but the mix (the header's), what their pictures show, and the drags on
-// them, each one undo step; the Filter's types along its header, and what does nothing as it is set shown faint. Motion's
+// them, each one undo step; the Filter's types on its response, and what does nothing as it is set shown faint. Motion's
 // editor is in MotionTests.cpp.
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
@@ -36,6 +36,7 @@
 #include "ui/devices/DeviceGraph.h"
 #include "ui/devices/DeviceWindowContent.h"
 #include "ui/devices/FilterEditor.h"
+#include "ui/devices/GraphChoice.h"
 #include "ui/devices/ParameterControls.h"
 #include "ui/devices/SaturatorEditor.h"
 #include "ui/devices/SidechainMenus.h"
@@ -43,6 +44,7 @@
 #include "ui/devices/VocoderEditor.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <cstdlib>
 #include <functional>
 #include <optional>
 #include <set>
@@ -85,6 +87,13 @@ void checkEveryParameterButMixHasAControl (const phazite::ui::DeviceEditorBase& 
         CHECK ((editor.findControlForTests (parameter.id) != nullptr) == (parameter.id != phazite::devices::mixParameterID));
     }
 }
+
+// The area the Filter's curve is drawn in: inside its frame's pixel, under the row its types sit on at its top.
+juce::Rectangle<float> getFilterCurveArea (const juce::Component& graph)
+{
+    return graph.getLocalBounds().toFloat().reduced (1.0f).withTrimmedTop (
+        (float) (phazite::ui::Space::xs + phazite::ui::GraphChoice::rowHeight));
+}
 } // namespace
 
 TEST_CASE ("The Filter's editor has a control for each parameter but the mix, and its dot drags the cutoff and resonance as one undo step")
@@ -102,9 +111,10 @@ TEST_CASE ("The Filter's editor has a control for each parameter but the mix, an
     auto& graph = editor.getGraph();
     phazite::test::Mouse mouse (graph);
     const auto middle = graph.getLocalBounds().getCentre();
-    mouse.press (editor.getDotPosition().roundToInt());
+    const auto pressed = editor.getDotPosition().roundToInt();
+    mouse.press (pressed);
     mouse.dragTo (middle);
-    mouse.dragTo (middle - juce::Point<int> (0, graph.getHeight() / 4));
+    mouse.dragTo ({ middle.x, pressed.y - juce::roundToInt (0.6f * getFilterCurveArea (graph).getHeight()) });
     mouse.release();
     CHECK (song.valueOf ("cutoff") < 2000.0f);
     CHECK (song.valueOf ("cutoff") > 200.0f);
@@ -119,40 +129,54 @@ TEST_CASE ("The Filter's editor has a control for each parameter but the mix, an
     CHECK (song.valueOf ("drive") > 0.5f);
 }
 
-TEST_CASE ("The Filter's graph runs from 20 Hz to 20 kHz evenly by octaves across, and the resonance from none to all up it")
+TEST_CASE ("The Filter's graph runs from 20 Hz to 20 kHz evenly by octaves across, and a drag moves the resonance from none to all up it")
 {
-    // The axes as the graph says it draws them, apart from its own code: its curve inside its edge's pixel, 20 Hz at the
-    // left, 20 kHz at the right, each octave as wide as the next; the resonance from 0 at the bottom to 1 at the top.
+    // The axes as the graph says it draws them, apart from its own code: its curve inside its edge's pixel and under its
+    // types, 20 Hz at the left, 20 kHz at the right, each octave as wide as the next; a drag up moves the resonance from 0 at
+    // the bottom to 1 at the top, though the dot rides the curve.
     Song song (FilterEffect::typeID);
     phazite::ui::FilterEditor editor (song.getDevice());
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
     auto& graph = editor.getGraph();
-    const auto area = graph.getLocalBounds().toFloat().reduced (1.0f);
+    const auto area = getFilterCurveArea (graph);
     const auto frequencyAt = [area] (int x) { return 20.0 * std::pow (1000.0, ((double) x - area.getX()) / area.getWidth()); };
     const auto resonanceAt = [area] (int y) { return (area.getBottom() - (double) y) / area.getHeight(); };
 
-    // A drag of the dot toward the pixel nearest 1 kHz at half the resonance, and one nearest 100 Hz near the top: each moves
-    // the dot as far as the pointer went (from where the dot was: known bug 116), and lands on the values where it is drawn.
-    // A press away from the dot moves nothing.
+    // A drag from the dot by as far as 1 kHz at half the resonance is from where the values put it, and one to 100 Hz near
+    // the top: each moves the values as far as the pointer went (from where they were: known bug 116), and lands on the
+    // values there. A press away from the dot moves nothing.
     for (const auto& [hz, resonance] : { std::pair (1000.0, 0.5), std::pair (100.0, 0.9) })
     {
         CAPTURE (hz);
-        const juce::Point<int> target (juce::roundToInt (area.getX() + std::log (hz / 20.0) / std::log (1000.0) * area.getWidth()),
-                                       juce::roundToInt (area.getBottom() - resonance * area.getHeight()));
+        const juce::Point<float> wanted ((float) (area.getX() + std::log (hz / 20.0) / std::log (1000.0) * area.getWidth()),
+                                         (float) (area.getBottom() - resonance * area.getHeight()));
         phazite::test::Mouse mouse (graph);
-        const auto dot = editor.getDotPosition();
-        const auto pressed = dot.roundToInt();
+        const juce::Point<float> before (
+            (float) (area.getX() + std::log (song.valueOf ("cutoff") / 20.0) / std::log (1000.0) * area.getWidth()),
+            area.getBottom() - song.valueOf ("resonance") * area.getHeight());
+        const auto pressed = editor.getDotPosition().roundToInt();
+        const auto target = pressed + (wanted - before).roundToInt();
         mouse.press (pressed);
         mouse.dragTo (target);
         mouse.release();
         mouse.pause();
-        const auto landed = dot + (target - pressed).toFloat();
+        ticker.tickNow();
+        const auto landed = before + (target - pressed).toFloat();
 
         CHECK (song.valueOf ("cutoff")
                == doctest::Approx (20.0 * std::pow (1000.0, (landed.x - area.getX()) / area.getWidth())).epsilon (0.002));
         CHECK (song.valueOf ("cutoff") == doctest::Approx (hz).epsilon (0.03)); // a pixel is under 3 % of a frequency
+        CHECK (song.valueOf ("resonance") == doctest::Approx (resonance).epsilon (0.03));
         CHECK (song.valueOf ("resonance") == doctest::Approx ((area.getBottom() - landed.y) / area.getHeight()).epsilon (0.002));
-        CHECK (editor.getDotPosition().getDistanceFrom (landed) < 0.05f);
+        // The dot at the cutoff, on the curve there.
+        const phazite::ui::graph::LevelAxis levels { area, -48.0f, 24.0f };
+        CHECK (editor.getDotPosition().x == doctest::Approx (landed.x).epsilon (0.002));
+        CHECK (editor.getDotPosition().y
+               == doctest::Approx (juce::jlimit (area.getY() + phazite::ui::GraphTint::dotRadius,
+                                                 area.getBottom() - phazite::ui::GraphTint::dotRadius,
+                                                 levels.yFor (editor.getCurveDecibels (song.valueOf ("cutoff")))))
+                      .epsilon (0.002));
 
         // Pressed away from it, and let go: nothing moves (since S6.9 a press beside the dot no longer puts it there).
         const juce::Point<int> away (juce::roundToInt (area.getX() + area.getWidth() * 0.2f),
@@ -238,12 +262,15 @@ TEST_CASE ("The Filter's curve is what is heard at its Mix: the cut filled in un
     CHECK_FALSE (editor.getReadout().contains ("Mix"));
 }
 
-TEST_CASE ("The Filter's types are pictures along its header: a click picks one as one undo step, and a type set elsewhere is lit")
+TEST_CASE ("The Filter's types sit on its response at its top left, its readout after them: buttons where they fit whole, a click "
+           "picking one as one undo step; else their list with pictures")
 {
     Song song (FilterEffect::typeID);
     phazite::ui::FilterEditor editor (song.getDevice());
-    phazite::test::TestWindow window (editor, 552, 260);
+    phazite::test::TestWindow window (editor, 1192, 398);
     auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    auto& graph = editor.getGraph();
+    auto& types = editor.getTypeChoice();
     const auto numTypes = (int) std::size (phazite::devices::dsp::filterModeIDs);
     const auto checkLit = [&] (int type)
     {
@@ -254,13 +281,47 @@ TEST_CASE ("The Filter's types are pictures along its header: a click picks one 
         }
     };
 
-    // Each in the header, named in its tooltip and its title, drawn rather than written; Low Pass lit at first.
+    // Inside the response's frame, Space::xs from its top and left edges; the readout after them on their row or under it,
+    // and the curve (with its dot) under them: nothing under the pictures.
+    const auto checkPlaced = [&]
+    {
+        ticker.tickNow();
+        const auto frame = graph.getLocalBounds().reduced (1);
+        const auto shown = graph.getLocalArea (&types, types.getLocalBounds());
+        CHECK (graph.isParentOf (&types));
+        CHECK (types.isShowing());
+        CHECK (shown.getX() == frame.getX() + phazite::ui::Space::xs);
+        CHECK (shown.getY() == frame.getY() + phazite::ui::Space::xs);
+        CHECK (shown.getRight() <= frame.getRight() - phazite::ui::Space::xs);
+        for (const auto& words : { editor.getReadoutBox(), editor.getLegendBox() })
+        {
+            if (words.isEmpty())
+                continue;
+
+            CHECK_FALSE (words.intersects (shown.toFloat()));
+            CHECK ((words.getX() >= (float) shown.getRight() || words.getY() >= (float) shown.getBottom()));
+            CHECK (words.getRight() <= (float) frame.getRight());
+        }
+
+        CHECK_FALSE (editor.getReadoutBox().intersects (editor.getLegendBox()));
+        CHECK (editor.getDotPosition().y - phazite::ui::GraphTint::dotRadius >= (float) shown.getBottom());
+    };
+
+    // Wide, the nine buttons, each named in its tooltip and its title, drawn rather than written; Low Pass lit at first.
+    REQUIRE (graph.getWidth() - 2 - 2 * phazite::ui::Space::xs >= types.getButtonsWidth());
+    checkPlaced();
+    CHECK (types.showsButtons());
+    CHECK_FALSE (editor.getReadoutBox().isEmpty());
+    CHECK_FALSE (editor.getLegendBox().isEmpty());
+    CHECK (editor.getReadoutBox().getY() < (float) graph.getLocalArea (&types, types.getLocalBounds()).getBottom()); // on their row
+
     for (int type = 0; type < numTypes; ++type)
     {
         CAPTURE (type);
         auto& button = editor.getTypeButton (type);
         CHECK (button.isShowing());
-        CHECK (editor.getHeader()->isParentOf (&button));
+        CHECK (graph.isParentOf (&button));
+        CHECK ((editor.getHeader() == nullptr || ! editor.getHeader()->isParentOf (&button)));
         const auto name = phazite::toString (FilterEffect::info.parameters[FilterEffect::filterType].choices[(size_t) type]);
         CHECK (button.getTooltip() == name);
         CHECK (button.getTitle().contains (name));
@@ -276,6 +337,7 @@ TEST_CASE ("The Filter's types are pictures along its header: a click picks one 
     CHECK (song.describeUndo() == juce::String ("Undo Change Type"));
     ticker.tickNow();
     checkLit ((int) phazite::devices::dsp::FilterMode::combPlus);
+    CHECK (editor.getReadout().startsWith ("Comb +"));
 
     // Undone, Low Pass lit again; the Phaser set elsewhere (automation, a preset), the Phaser lit.
     phazite::undo (*song.song);
@@ -285,6 +347,34 @@ TEST_CASE ("The Filter's types are pictures along its header: a click picks one 
     type.setValue ((float) phazite::devices::dsp::FilterMode::phaser);
     ticker.tickNow();
     checkLit ((int) phazite::devices::dsp::FilterMode::phaser);
+
+    // At the default dock, and at a third of it: the buttons where the response's row has room for each picture whole (at
+    // their own width, or narrower down to their least: GraphChoice), else the list, as wide as its names or the room,
+    // showing the type set; placed the same.
+    for (const auto& size : { juce::Point<int> (552, 260), juce::Point<int> (552 / 3, 272) })
+    {
+        CAPTURE (size.x);
+        editor.setSize (size.x, size.y);
+
+        for (int page = 0; page < editor.getLayout().getNumPages() && ! graph.isShowing(); ++page)
+            editor.getLayout().showPage (page);
+
+        REQUIRE (graph.isShowing());
+        checkPlaced();
+
+        if (size.x == 552)
+            CHECK_FALSE (editor.getReadoutBox().isEmpty()); // under the list, at least
+
+        const auto room = graph.getWidth() - 2 - 2 * phazite::ui::Space::xs;
+        CHECK (types.showsButtons() == (room >= types.getLeastButtonsWidth()));
+
+        if (! types.showsButtons())
+        {
+            CHECK (types.getList().isShowing());
+            CHECK (types.getWidth() == std::min (types.getListWidth(), room));
+            CHECK (types.getList().getSelectedItemIndex() == (int) phazite::devices::dsp::FilterMode::phaser);
+        }
+    }
 }
 
 TEST_CASE ("The Filter's editor shows whole at 552 by 260, its response first, taking the width; wider, the response wider")
@@ -401,11 +491,12 @@ TEST_CASE ("What does nothing as the Filter is set shows faint and still, its me
     set ("character", 1.0f);
     check (true, true, true);
 
-    // A comb (a click on its picture, one undo step): no Slope, no Driven filter, so it plays Clean undriven.
+    // A comb (picked in the types' list on the response, which the default dock's graph shows rather than the nine
+    // pictures: one undo step): no Slope, no Driven filter, so it plays Clean undriven.
     song.song->getHistory().clear();
-    auto& comb = editor.getTypeButton ((int) phazite::devices::dsp::FilterMode::combPlus);
-    mouse.pause();
-    mouse.click (editor.getLocalArea (&comb, comb.getLocalBounds()).getCentre());
+    auto& types = editor.getTypeChoice();
+    REQUIRE_FALSE (types.showsButtons());
+    types.getList().setSelectedItemIndex ((int) phazite::devices::dsp::FilterMode::combPlus, juce::sendNotificationSync);
     REQUIRE (song.valueOf ("filterType") == doctest::Approx ((float) phazite::devices::dsp::FilterMode::combPlus));
     check (false, false, false);
 
@@ -446,7 +537,7 @@ TEST_CASE ("The wheel over the Filter's response turns its Drive, which its read
     CHECK_FALSE (window.takeRepaintedArea().isEmpty());
 }
 
-TEST_CASE ("The saturator's editor picks its shape with pictures of their curves in its header, and a drag up the curve turns the "
+TEST_CASE ("The saturator's editor picks its shape with pictures of their curves on its curve, and a drag up the curve turns the "
            "drive")
 {
     Song song (Saturator::typeID);
@@ -458,14 +549,18 @@ TEST_CASE ("The saturator's editor picks its shape with pictures of their curves
     checkEveryParameterButMixHasAControl (editor, Saturator::info);
     phazite::test::checkChildrenApart (editor);
 
-    // Each shape in the header, drawn rather than written, its tooltip saying how it sounds; Soft lit at first.
+    // Each shape on the curve, inside its frame, drawn rather than written, its tooltip saying how it sounds; Soft lit at
+    // first; none in the header.
+    const auto frame = editor.getCurveFrame();
     for (int shape = 0; shape < 6; ++shape)
     {
         CAPTURE (shape);
         auto& button = editor.getShapeButton (shape);
         const auto name = phazite::toString (Saturator::info.parameters[Saturator::shape].choices[(size_t) shape]);
         CHECK (button.isShowing());
-        CHECK (editor.getHeader()->isParentOf (&button));
+        CHECK (editor.getCurve().isParentOf (&button));
+        CHECK_FALSE (editor.getHeader()->isParentOf (&button));
+        CHECK (frame.contains (editor.getCurve().getLocalArea (&button, button.getLocalBounds()).toFloat()));
         CHECK (button.getButtonText().isEmpty());
         CHECK (button.getTitle().contains (name));
         CHECK (button.getTooltip().startsWith (name + ": "));
@@ -481,6 +576,14 @@ TEST_CASE ("The saturator's editor picks its shape with pictures of their curves
     CHECK (song.describeUndo() == juce::String ("Undo Change Shape"));
     CHECK (editor.getShapeButton (4).getToggleState());
     CHECK_FALSE (editor.getShapeButton (0).getToggleState());
+
+    // Return on a shape picks it, as one undo step too.
+    CHECK (editor.getShapeButton (2).getWantsKeyboardFocus());
+    static_cast<juce::Component&> (editor.getShapeButton (2)).keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    phazite::test::dispatchPendingMessages();
+    CHECK (song.valueOf ("shape") == doctest::Approx (2.0f));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Shape"));
+    CHECK (editor.getShapeButton (2).getToggleState());
 
     // A drag up the curve turns the drive up.
     auto& curve = editor.getCurve();
@@ -1477,8 +1580,8 @@ TEST_CASE ("Stereo's fan opens by its Width, closes to a line with Mono, leans w
     CHECK_FALSE (window.takeRepaintedArea().isEmpty());
 }
 
-TEST_CASE ("The Saturator's Main shows whole at 552 by 260, its curve first, taking the width, then Drive over Colour and Tone, "
-           "then the Band with Output and Auto Gain under it; Main and More side by side at 1192 by 398")
+TEST_CASE ("The Saturator's Main shows whole at 552 by 260, its curve over its wave first, then Drive over Colour and Tone, then the "
+           "Band, taking the width, with Output and Auto Gain under it; Main and More side by side at 1192 by 398 and 1832 by 560")
 {
     Song song (Saturator::typeID);
     phazite::ui::SaturatorEditor editor (song.getDevice());
@@ -1507,7 +1610,15 @@ TEST_CASE ("The Saturator's Main shows whole at 552 by 260, its curve first, tak
         CHECK (curve.isShowing());
         CHECK (curve.getWidth() >= phazite::ui::GraphTint::minimumWidth);
 
-        // The shapes in the header; the rest of Main to the right of the curve, the Band on this first screen with its
+        // The curve over the wave, as wide, each half the picture's height.
+        const auto curveFrame = editor.getCurveFrame(), waveFrame = editor.getWaveFrame();
+        CHECK (waveFrame.getY() > curveFrame.getBottom());
+        CHECK (waveFrame.getX() == doctest::Approx (curveFrame.getX()));
+        CHECK (waveFrame.getWidth() == doctest::Approx (curveFrame.getWidth()));
+        CHECK (waveFrame.getHeight() == doctest::Approx (curveFrame.getHeight()));
+        CHECK (waveFrame.getBottom() == doctest::Approx ((float) curve.getHeight()));
+
+        // The shapes on the curve; the rest of Main to the right of the curve, the Band on this first screen with its
         // picture, its edges and Listen.
         CHECK (editor.getShapeButton (0).isShowing());
         CHECK (editor.getBandView().isShowing());
@@ -1537,17 +1648,37 @@ TEST_CASE ("The Saturator's Main shows whole at 552 by 260, its curve first, tak
     CHECK_FALSE (shows ("quality"));
     REQUIRE (editor.getMoreButton() != nullptr);
     CHECK (editor.getMoreButton()->isShowing());
-    const auto narrow = curve.getWidth();
+    const auto narrowBand = editor.getBandView().getWidth();
+    std::optional<int> wideCurve;
 
-    editor.setSize (1192, 398);
-    check();
-    CHECK (editor.areViewsSideBySide());
-    CHECK_FALSE (editor.getMoreButton()->isShowing());
-    REQUIRE (shows ("quality"));
-    auto* quality = dynamic_cast<const phazite::ui::ChoiceButtons*> (editor.findControlForTests ("quality"));
-    REQUIRE (quality != nullptr);
-    CHECK (quality->getNumButtons() == 3);
-    CHECK (curve.getWidth() > narrow);
+    // Band over Listen at the cuts' right, as far from the High Cut wherever the Band is wider.
+    const auto listenPlace = [&]
+    {
+        const auto highCut = boundsOf (*editor.findControlForTests ("bandHigh"));
+        return boundsOf (editor.getListenButton()).getX() - highCut.getRight();
+    };
+    const auto narrowListen = listenPlace();
+
+    // Wider, the Band takes the width; the curve and the wave keep one width, whatever the size.
+    for (const auto size : { juce::Point<int> { 1192, 398 }, juce::Point<int> { 1832, 560 } })
+    {
+        CAPTURE (size.toString());
+        editor.setSize (size.x, size.y);
+        check();
+        CHECK (editor.areViewsSideBySide());
+        CHECK_FALSE (editor.getMoreButton()->isShowing());
+        REQUIRE (shows ("quality"));
+        auto* quality = dynamic_cast<const phazite::ui::ChoiceButtons*> (editor.findControlForTests ("quality"));
+        REQUIRE (quality != nullptr);
+        CHECK (quality->getNumButtons() == 3);
+        CHECK (editor.getBandView().getWidth() > narrowBand + 100);
+        CHECK (listenPlace() == narrowListen);
+        CHECK (std::abs (boundsOf (*editor.findControlForTests ("band")).getCentreX() - boundsOf (editor.getListenButton()).getCentreX())
+               <= 1);
+        CHECK (curve.getWidth() < editor.getBandView().getWidth());
+        CHECK (curve.getWidth() == wideCurve.value_or (curve.getWidth()));
+        wideCurve = curve.getWidth();
+    }
 }
 
 TEST_CASE ("The Delay's Character shows as its two buttons beside More at a third of the dock")
@@ -1579,43 +1710,74 @@ TEST_CASE ("The Delay's Character shows as its two buttons beside More at a thir
         CHECK_FALSE (list->isShowing());
 }
 
-TEST_CASE ("The Saturator's shapes are a list beside More where their pictures don't fit there, keeping the header to one row")
+TEST_CASE ("The Saturator's shapes sit on its curve at every size, as pictures where they fit across it, else as a list, and none in "
+           "the header")
 {
     Song song (Saturator::typeID);
     phazite::ui::SaturatorEditor editor (song.getDevice());
-    phazite::test::TestWindow window (editor, 552, 260);
+    phazite::test::TestWindow window (editor, 1832, 560);
+    auto& shapes = editor.getShapes();
+    auto& list = shapes.getList();
+    auto value = 0.0f;
 
-    // From a third of the dock to where the pictures fit beside More: one row, the shapes' list in it, beside More.
-    for (const auto width : { 184, 264, 280, 296 })
+    // A third of the dock, narrower, the dock, a maximized window's dock at 1920 and at 2560 wide, and its own window.
+    for (const auto size : { juce::Point<int> { 184, 272 }, juce::Point<int> { 264, 260 }, juce::Point<int> { 552, 260 },
+                             juce::Point<int> { 1192, 398 }, juce::Point<int> { 1832, 560 }, juce::Point<int> { 702, 276 } })
     {
-        CAPTURE (width);
-        editor.setSize (width, 260);
+        CAPTURE (size.toString());
+        editor.setSize (size.x, size.y);
         auto* header = editor.getHeader();
         REQUIRE (header != nullptr);
         CHECK (header->getHeight() < 2 * phazite::ui::ChoiceTabs::height);
-        CHECK_FALSE (editor.getShapeButton (0).isShowing());
-        REQUIRE (editor.getMoreButton() != nullptr);
-        CHECK (editor.getMoreButton()->isShowing());
-        auto shown = 0;
+        CHECK_FALSE (header->isParentOf (&shapes));
 
-        for (auto* list : phazite::test::findAll<juce::ComboBox> (*header))
-            if (list->isShowing())
-            {
-                ++shown;
-                CHECK (list->getBottom() <= phazite::ui::ChoiceTabs::height);
-                CHECK (list->getRight() < editor.getMoreButton()->getX());
-            }
+        for (auto* headerList : phazite::test::findAll<juce::ComboBox> (*header))
+            CHECK_FALSE (headerList->isShowing());
 
-        CHECK (shown == 1);
+        // On the curve's page, inside its frame at its top left, the curve plotted under them.
+        CHECK (editor.getCurve().isShowing());
+        REQUIRE (shapes.isShowing());
+        const auto frame = editor.getCurveFrame();
+        CHECK (frame.reduced ((float) phazite::ui::Space::xs).contains (shapes.getBounds().toFloat()));
+        CHECK (shapes.getX() == juce::roundToInt (frame.getX()) + phazite::ui::Space::xs);
+        CHECK (shapes.getY() == juce::roundToInt (frame.getY()) + phazite::ui::Space::xs);
+        CHECK (shapes.getHeight() == phazite::ui::GraphChoice::rowHeight);
         CHECK (phazite::test::findCutControls (editor).isEmpty());
+
+        // Its pictures where the curve holds them whole, else its list.
+        const auto room = juce::roundToInt (frame.getWidth()) - 2 * phazite::ui::Space::xs;
+        CHECK (shapes.showsButtons() == (room >= shapes.getLeastButtonsWidth()));
+        CHECK (list.isShowing() == ! shapes.showsButtons());
+
+        // Either picks, as one undo step.
+        value = value < 1.0f ? 3.0f : 0.0f;
+
+        if (shapes.showsButtons())
+        {
+            auto& button = editor.getShapeButton ((int) value);
+            phazite::test::Mouse mouse (button);
+            mouse.click (button.getLocalBounds().getCentre());
+        }
+        else
+        {
+            CHECK (list.getTitle() == "Shape");
+            list.setSelectedItemIndex ((int) value, juce::sendNotificationSync);
+        }
+
+        CHECK (song.valueOf ("shape") == doctest::Approx (value));
+        CHECK (song.describeUndo() == juce::String ("Undo Change Shape"));
     }
 
-    // At the dock's width, the pictures beside More, in one row too.
-    editor.setSize (552, 260);
-    CHECK (editor.getShapeButton (0).isShowing());
-    CHECK (editor.getHeader()->getHeight() < 2 * phazite::ui::ChoiceTabs::height);
-}
+    // At a third of the dock, the list; at the dock's size and wider, the pictures.
+    editor.setSize (184, 272);
+    CHECK_FALSE (shapes.showsButtons());
 
+    for (const auto size : { juce::Point<int> { 552, 260 }, juce::Point<int> { 1192, 398 }, juce::Point<int> { 1832, 560 } })
+    {
+        editor.setSize (size.x, size.y);
+        CHECK (shapes.showsButtons());
+    }
+}
 TEST_CASE ("The Saturator's curve and band name what they drag only while the pointer is over them, as their knobs say it otherwise")
 {
     Song song (Saturator::typeID);
@@ -1714,6 +1876,101 @@ TEST_CASE ("The vocoder's editor says what its carrier is, and a drag across its
     mouse.release();
     CHECK (std::abs (song.valueOf ("formant") - 12.0f * std::log2 (std::pow (100.0f, 2.0f / 15.0f))) < 0.8f);
     CHECK (song.describeUndo() == juce::String ("Undo Change Formant"));
+}
+
+TEST_CASE ("The vocoder's bands show at rest where Bands, Low, High and Band Width put them, and light up only while a voice sounds")
+{
+    using phazite::devices::Vocoder;
+    Song song (Vocoder::typeID);
+    const auto device = song.getDevice();
+    auto* vocoder = device.getProcessor<Vocoder>();
+    REQUIRE (vocoder != nullptr);
+    vocoder->prepare (48000.0, 4800);
+    phazite::ui::VocoderEditor editor (device);
+    phazite::test::TestWindow window (editor, 552, 260);
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    ticker.tickNow();
+
+    std::vector<float> values;
+
+    for (const auto& parameter : Vocoder::info.parameters)
+        values.push_back (parameter.defaultValue);
+
+    // Each band drawn, under where its column stands, its peak at the band's centre; none lit, in silence.
+    const auto checkBands = [&]
+    {
+        ticker.tickNow();
+        const auto count = Vocoder::getNumBands (values);
+        REQUIRE ((int) editor.getBandShapes().size() == count);
+        auto pixels = 0;
+
+        for (int band = 0; band < count; ++band)
+        {
+            CAPTURE (band);
+            const auto shape = editor.getBandShapes()[(size_t) band].getBounds();
+            const auto column = editor.getColumnPosition (band);
+            CHECK (shape.getX() < column.x);
+            CHECK (shape.getRight() > column.x);
+            CHECK (std::abs (shape.getBottom() - column.y) < 1.0f);
+            CHECK (std::abs (Vocoder::getBandShape (values, band, 48000.0)
+                                 .getMagnitude (Vocoder::getCarrierBandFrequency (values, band, 48000.0), 48000.0)
+                             - 1.0)
+                   < 0.01);
+            pixels += juce::roundToInt (shape.getWidth()) + 1;
+        }
+
+        // Each band's sections designed once, and its level worked out once a pixel it covers, foot to foot.
+        CHECK (editor.getBandWork().sections == count);
+        CHECK (editor.getBandWork().levels == pixels);
+    };
+
+    const auto set = [&] (int parameter, float value)
+    {
+        values[(size_t) parameter] = value;
+        auto handle = device.getParameter (Vocoder::info.parameters[(size_t) parameter].id);
+        handle.setValue (value);
+    };
+
+    checkBands();
+    CHECK (editor.getShownLevel (0) == 0.0f);
+    const auto wide = editor.getBandShapes()[4].getBounds().getWidth();
+
+    // Narrower bands draw narrower; 24 from 200 Hz to 5 kHz, 24 where those put them.
+    set (Vocoder::bandWidth, 0.3f);
+    checkBands();
+    CHECK (editor.getBandShapes()[4].getBounds().getWidth() < 0.7f * wide);
+    set (Vocoder::bands, 3.0f); // 24
+    set (Vocoder::lowFrequency, 200.0f);
+    set (Vocoder::highFrequency, 5000.0f);
+    checkBands();
+    CHECK (Vocoder::getNumBands (values) == 24);
+    CHECK (editor.getBandShapes().front().getBounds().getCentreX() == doctest::Approx (editor.getColumnPosition (0).x).epsilon (0.05));
+
+    // A voice at 1 kHz: the bands near it light up, those far from it don't.
+    juce::AudioBuffer<float> buffer (2, 4800);
+
+    for (int i = 0; i < 4800; ++i)
+        for (int channel = 0; channel < 2; ++channel)
+            buffer.setSample (channel, i, 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 1000.0 * i / 48000.0));
+
+    float* channels[] = { buffer.getWritePointer (0), buffer.getWritePointer (1) };
+    phazite::devices::ProcessContext block;
+    block.channels = channels;
+    block.numChannels = 2;
+    block.numSamples = 4800;
+    block.parameters = values;
+    vocoder->process (block);
+    ticker.tickNow();
+    auto nearest = 0;
+
+    for (int band = 1; band < 24; ++band)
+        if (std::abs (std::log (Vocoder::getBandFrequency (values, band) / 1000.0))
+            < std::abs (std::log (Vocoder::getBandFrequency (values, nearest) / 1000.0)))
+            nearest = band;
+
+    CHECK (editor.getShownLevel (nearest) > 0.05f);
+    CHECK (editor.getShownLevel (0) < 0.1f * editor.getShownLevel (nearest));
+    CHECK (editor.getBandShapes().size() == 24); // drawn under the lights still
 }
 
 TEST_CASE ("The vocoder's carrier track is picked beside its carrier: the track chosen plays as its carrier, as one undo step")
@@ -1833,7 +2090,7 @@ TEST_CASE ("The vocoder's Main shows whole at 552 by 260, its bands first, takin
     CHECK (editor->doBandsSayTheirRange());
     const auto narrow = bands.getWidth();
 
-    // Wider: More beside Main, its range said by its own controls alone.
+    // Wider: More beside Main, the bands still saying their range, which fits beside the buzz's note.
     editor->setSize (1192, 398);
     check();
     CHECK (editor->areViewsSideBySide());
@@ -1845,7 +2102,7 @@ TEST_CASE ("The vocoder's Main shows whole at 552 by 260, its bands first, takin
         CHECK (shows (id));
     }
 
-    CHECK_FALSE (editor->doBandsSayTheirRange());
+    CHECK (editor->doBandsSayTheirRange());
     CHECK (bands.getWidth() > narrow);
 
     // At a third of the dock, the bands on a page of their own, and Pitch, Formant, Unvoiced and Output together on the next,

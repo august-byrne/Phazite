@@ -108,6 +108,12 @@ public:
         // column, and this part takes the column's height. None for a part that leaves none.
         std::function<EndRoom (int width, int height)> freeAtEnd = nullptr;
 
+        // Alone in its column in a row of setRows()' rows, the width it takes at the height its content has there (a square
+        // picture over its tools: the Multiband's curve), from its least (minimumWidth) up to what the row's columns that
+        // take width leave above their least, which take what it leaves and give what it takes; elsewhere, its width. None
+        // for one as wide at any height.
+        std::function<int (int height)> widthAt = nullptr;
+
         // The same part, untitled, named where it shows alone (name) in a word a producer knows for what it holds (a picture's
         // "Graph", a part of the main knobs' "Sweep"), never a word one of its controls shows there, as its first control's
         // name, which names it without one, would. Its content takes it as its title, for screen readers.
@@ -386,6 +392,7 @@ private:
     bool isWhole (const PagePiece&) const;
     Page getWholePieces (const std::vector<size_t>& row) const;
     RowPlan planRow (const Page& row, int width, int height, bool narrows = true) const; // narrows: a column's parts, to lie flat
+    void fitWidthsToHeight (const Page& row, RowPlan&, int height) const;                // in setRows()' rows: Part::widthAt
 
     // A column's parts in groups that each fit side by side in a page's room and height, in order, each at least its least
     // width, or where it narrows, the least it narrows to there; none where one doesn't fit even alone. How tall those groups

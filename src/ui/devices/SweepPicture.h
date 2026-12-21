@@ -4,12 +4,14 @@
 // response over the spectrum of what they play (lit) and of what comes in (faint), drawn where their LFO has swept each side
 // now, and under it a strip of the LFO, one cycle of its sweep with a dot for each side's copy (the right a part of a cycle
 // ahead), as Ableton's Phaser-Flanger shows its LFO, so that the sweep moves with the sound and a knob's turn shows at once
-// (the Rate's or the Note's knob, beside the picture, says how fast).
+// (the Rate's or the Note's knob, beside the picture, says how fast). The LFO's shape, Sine or Triangle, is picked on its
+// strip, at its left end inside its frame (GraphChoice), the strip's drawing after it, in every mode.
 // The device's own picture draws its response and its dot, which a drag from anywhere moves both ways, as far as the pointer
 // goes (GraphDot, which keeps every graph's grammar); a strip between the two may show more of it.
 #pragma once
 
 #include "DeviceGraph.h"
+#include "GraphChoice.h"
 #include "GraphDot.h"
 #include "model/devices/DeviceHandle.h"
 #include "ui/components/DisplayTicker.h"
@@ -28,6 +30,9 @@ public:
     // Motion's picture: its values by its enum (devices/motion/Motion.h).
     SweepPicture (const DeviceHandle&, int stripHeight = 0);
     ~SweepPicture() override;
+
+    // The LFO's shape, on its strip.
+    GraphChoice& getShapes() noexcept { return shapes; }
 
     // Where the response is drawn; the device's strip under it (empty if it has none); and the LFO's strip at the bottom.
     juce::Rectangle<float> getResponseArea() const;
@@ -50,6 +55,7 @@ public:
     virtual juce::Point<float> getDotPosition() const = 0;
 
     void paint (juce::Graphics&) override;
+    void resized() override;
     juce::String getTooltip() override { return dot.getDrag().getTooltip(); }
 
     static constexpr int lfoHeight = 30;
@@ -73,6 +79,7 @@ protected:
 private:
     const int stripHeight;
     float phase = 0.0f;
+    GraphChoice shapes; // at the LFO's strip's left end
     graph::SpectrumTrace input, output;
     DrawnNumbers drawn;
 

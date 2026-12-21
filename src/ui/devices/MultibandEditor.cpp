@@ -41,17 +41,21 @@ namespace
     constexpr int slopeWidth = 44, slopeHeight = 20; // a crossover's slope, in the picture's top corner
     constexpr int listenWidth = 64;
 
-    // The pictures' sizes: the bands' (as wide as the table under it, taking what width there is to spare), the band's curve
-    // over its tools and Monitor (beside the band's controls, in a column as narrow as a side by side Main and More leave it),
-    // and the least each goes.
-    // The bands' picture: as tall as it asks, and its least; where it is narrower than the table (a third of the dock), less,
-    // as a narrow picture keeps its shape lower, so that the band's strips under it have the lines for their names.
-    constexpr int bandsHeight = 160, lowestBands = 80, lowestNarrowBands = 64;
-    constexpr int curveColumnWidth = 200, narrowestCurveColumn = 140;
-    // More's band, in two rows: as low as the default dock, as narrow as fits beside its curve there and beside Main at 1192.
+    // The pictures' sizes, and the least each goes. Main's, the device's most important (the owner, 2026-12-20): the band's
+    // curve, square over its tools (as wide as the height its row has makes it), and Monitor beside it, taking the width to
+    // spare, both over the table and taking the height it leaves. More's: the bands' picture at its right end, as wide as its
+    // slopes and three bands read, taking none of the width to spare.
+    // Narrower than their own widths (a third of the dock), each takes a page of its own rather than squeezing the table's
+    // names: their least is then a curve 96 pixels square over its tools.
+    constexpr int curveWidth = 200, narrowestCurve = 120;
+    constexpr int curveHeight = 228, lowestCurve = 80, lowestNarrowCurve = 96 + rowHeight + Space::xs;
+    constexpr int monitorWidth = 300, narrowestMonitor = 140;
+    constexpr int smallestCurveOverTable = 150; // a side, under which Main shows the curve beside the table
+    // The bands' picture narrows below the other graphs' least (GraphTint::minimumWidth) to stand beside the band in the
+    // default dock.
+    constexpr int bandsWidth = 240, narrowestBands = 160, bandsHeight = 160, lowestBands = 80;
+    // More's band, in two rows: as low as the default dock, as narrow as fits beside the bands' picture there.
     constexpr int bandColumns = 5;
-    constexpr int curveHeight = 228, lowestCurve = 150;
-    constexpr int monitorHeight = 140, lowestMonitor = 90;
 
     // How far a band's reduction falls back at each refresh, as the compressor's meter does: 15 dB a second.
     constexpr float reductionFall = 0.5f;
@@ -91,7 +95,7 @@ namespace
                                              : texts::theBandIsOff };
     }
 
-    // A band's name as a button, in its colour's line, lit while its band is open in More: at the head of its row in Main's
+    // A band's name as a button, in its colour's line, lit while its band is selected: at the head of its row in Main's
     // table, and among More's tabs.
     void makeBandButton (juce::TextButton& button, int band)
     {
@@ -445,11 +449,49 @@ public:
         addAndMakeVisible (speedName);
     }
 
+    // Its title's row its own, its title's words then Traces and Speed, where it stands under the table beside the curve,
+    // so that the row its tools took goes to its plot; else its tools under its plot, the layout drawing its title.
+    void setOwnTitleRow (bool own)
+    {
+        if (ownTitleRow == own)
+            return;
+
+        ownTitleRow = own;
+        resized();
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        if (titleArea.isEmpty())
+            return;
+
+        g.setFont (DeviceLayout::getTitleFont());
+        g.setColour (getPalette (*this).text);
+        g.drawText (getTitle(), titleArea, juce::Justification::centredLeft, true);
+    }
+
     void resized() override
     {
         auto area = getLocalBounds();
-        auto tools = area.removeFromBottom (rowHeight);
-        area.removeFromBottom (Space::xs);
+        juce::Rectangle<int> tools;
+        titleArea = {};
+
+        if (ownTitleRow)
+        {
+            tools = area.removeFromTop (rowHeight);
+            const auto words =
+                juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (DeviceLayout::getTitleFont(), getTitle())));
+            titleArea = tools.removeFromLeft (words);
+            tools.removeFromLeft (Space::s);
+            area.removeFromTop (Space::xs);
+        }
+        else
+        {
+            tools = area.removeFromBottom (rowHeight);
+            area.removeFromBottom (Space::xs);
+        }
+
         editor.analysis->setBounds (area);
 
         tracesButton.setBounds (tools.removeFromLeft (std::min (tools.getWidth() / 2, tracesWidth)));
@@ -469,6 +511,8 @@ private:
     static constexpr int tracesWidth = 72, minimumSpeedWidth = 48;
 
     MultibandEditor& editor;
+    bool ownTitleRow = false;
+    juce::Rectangle<int> titleArea; // where it draws its title, in its own title's row
     juce::TextButton tracesButton { words::multibandEditor::texts::traces };
     // A base control, as every slider is: the wheel turns it only in a turn of the wheel begun on it (WheelLatch), never as
     // the view it is in scrolls it under the pointer, and a double-click puts the speed back.
@@ -690,8 +734,8 @@ public:
         const auto target = getDragged();
         drag.end();
 
-        // A click on a band selects it, in More and the table; the picture stays, so that a double-click's second press
-        // lands on it too and puts the band's level back.
+        // A click on a band selects it: its curve and Monitor, its row in the table and its controls in More; the picture
+        // stays, so that a double-click's second press lands on it too and puts the band's level back.
         if (target.has_value() && target->kind == Target::Kind::level && ! moved)
             editor.selectBand (target->index);
 
@@ -992,7 +1036,7 @@ private:
 };
 
 //==============================================================================
-// The band tabs: Low, Mid, High and Master, each as wide as its name, in its colour's line, the one open lit, a click picking
+// The band tabs: Low, Mid, High and Master, each as wide as its name, in its colour's line, the one selected lit, a click picking
 // its band: in More's band part's title row, and over Main's table where it shows a band at a time.
 class MultibandEditor::BandTabs : public juce::Component
 {
@@ -1056,7 +1100,7 @@ private:
 
 //==============================================================================
 // Main's table: a row for each of the low, mid and high bands, under its columns' names, each row headed by its band's name,
-// which a click opens in More; then the Master's row, its strips named on them, headed by its name likewise. The low, mid
+// which a click selects, in place; then the Master's row, its strips named on them, headed by its name likewise. The low, mid
 // and high bands' grid and the Master's are the frame's (ParameterControls' strips), their heads in one column. Narrower than
 // its columns (a third of the dock), it shows a band at a time, each strip named, under the band tabs, which pick the band
 // as More's do.
@@ -1094,9 +1138,8 @@ public:
                 if (band != Multiband::master && headMenus[(size_t) band]->isMenuClick())
                     return; // a right-click showed its key's Mute and Solo
 
-                editor.openBand (band, headPresses.press);
+                editor.selectBand (band);
             };
-            head.name.addMouseListener (&headPresses, false);
             nameWidth = std::max (nameWidth, head.name.getBestWidthForHeight (valueStripHeight));
 
             // The low, mid and high bands' keys, in their heads and, shown a band at a time, after the band tabs.
@@ -1148,7 +1191,17 @@ public:
     }
 
     int getPreferredWidth() const { return std::max (bands.getPreferredWidth(), master.getPreferredWidth()); }
+
+    // Showing a band at a time: as wide as its tabs and the band's key after them.
+    int getAloneWidth() { return tabs.getPreferredWidth() + Space::xs + BandHead::keyWidth; }
     int getPreferredHeight() const { return bands.getPreferredHeight() + Space::xs + master.getPreferredHeight(); }
+
+    // The same, never less than whole: the curve and Monitor, which share Main with it, give way first.
+    DeviceLayout::Part::Heights getWholeHeightsAt (int width) const
+    {
+        const auto heights = getHeightsAt (width);
+        return { .height = heights.height, .minimum = heights.height, .whole = heights.whole };
+    }
 
     // Its heights at a width: a band at a time where it is narrower than its columns, as tall as the tallest band's strips
     // with every name whole, and the least.
@@ -1164,7 +1217,7 @@ public:
         return { .height = whole, .minimum = least, .whole = whole };
     }
 
-    // The open band's name lit, and where it shows a band at a time, that band.
+    // The selected band's name lit, and where it shows a band at a time, that band.
     void showSelected (int band)
     {
         shown = band;
@@ -1226,18 +1279,6 @@ public:
     }
 
 private:
-    // Where the mouse or a touch pressed a band's name, while it is down: what made a click on it, which a key's doesn't.
-    struct HeadPresses : public juce::MouseListener
-    {
-        std::optional<DeviceEditorBase::ClickPress> press;
-
-        void mouseDown (const juce::MouseEvent& e) override
-        {
-            press = DeviceEditorBase::ClickPress { e.getScreenPosition(), e.source.isTouch() };
-        }
-        void mouseUp (const juce::MouseEvent&) override { press.reset(); }
-    };
-
     // A row's head: the band's key for mute and solo (none for the master, whose name lines up with theirs), then its name.
     struct BandHead : public juce::Component
     {
@@ -1262,7 +1303,6 @@ private:
     };
 
     ParameterControls &bands, &master;
-    HeadPresses headPresses; // before the heads, which it listens to
     std::array<BandHead, Multiband::numBands> heads;
     std::array<std::unique_ptr<ParameterMuteSolo>, Multiband::high + 1> aloneKeys;
     BandTabs tabs;
@@ -1272,7 +1312,7 @@ private:
 
 //==============================================================================
 // More's band, as its tabs pick it: its mode as three buttons (a list where they don't fit), over every one of its controls
-// in the order the sound goes, each band's the frame's own grids (ParameterControls), only the open band's showing.
+// in the order the sound goes, each band's the frame's own grids (ParameterControls), only the selected band's showing.
 class MultibandEditor::BandDetail : public juce::Component
 {
 public:
@@ -1352,8 +1392,8 @@ private:
 };
 
 //==============================================================================
-// The open band's curve, square, over its tools; where it is too narrow for them, the tools are the menu alone, with Freeze
-// and Snap in it.
+// The selected band's curve, square, over its tools, the two in the middle of its width; where it is too narrow for the tools,
+// they are the menu alone, with Freeze and Snap in it.
 class MultibandEditor::CurvePart : public juce::Component
 {
 public:
@@ -1367,16 +1407,19 @@ public:
         addAndMakeVisible (tools);
     }
 
+    // The width it takes at a height: its curve's side there, and no less than its tools whole.
+    static int getWidthAt (int height) { return std::max (DynamicsCurveTools::getWholeWidth(), height - rowHeight - Space::xs); }
+
     void resized() override
     {
-        tools.setCompact (false);
-        tools.setCompact (getWidth() < tools.getPreferredWidth());
+        tools.setCompact (getWidth() < DynamicsCurveTools::getWholeWidth());
         auto area = getLocalBounds();
         const auto side = std::max (0, std::min (area.getWidth(), area.getHeight() - rowHeight - Space::xs));
-        curve.setBounds (area.removeFromTop (side).withSizeKeepingCentre (side, side));
-        area.removeFromTop (Space::xs);
-        auto toolbar = area.removeFromTop (rowHeight).withSizeKeepingCentre (side, rowHeight);
-        tools.setBounds (toolbar.removeFromLeft (std::min (toolbar.getWidth(), tools.getPreferredWidth())));
+        const auto toolsWidth = std::min (area.getWidth(), tools.getPreferredWidth());
+        auto block = area.withSizeKeepingCentre (std::max (side, toolsWidth), area.getHeight());
+        curve.setBounds (block.removeFromTop (side).withSizeKeepingCentre (side, side));
+        block.removeFromTop (Space::xs);
+        tools.setBounds (block.removeFromTop (rowHeight).withWidth (toolsWidth));
     }
 
     DynamicsCurve curve;
@@ -1405,7 +1448,7 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         addToHeader (strip, strip.getPreferredWidth(), strip.getPreferredWidth());
     }
 
-    // Main: the bands' picture, the crossovers' slopes in its top corners, over the table of the bands.
+    // More: the bands' picture, the crossovers' slopes in its top corners.
     const auto makeSlope = [this] (Multiband::Global slopeParameter, const juce::String& gentler,
                                    const juce::String& steeper) -> ChoiceButtons&
     {
@@ -1522,40 +1565,49 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
 
     curvePart = &keep (std::make_unique<CurvePart> (*this, device, values));
     analysis = &keep (std::make_unique<Analysis> (*this));
-    auto& monitorPart = keep (std::make_unique<MonitorPart> (*this));
+    monitorPart = &keep (std::make_unique<MonitorPart> (*this));
     auto& cuts = makeControls ({ { Multiband::keyLowCut, texts::lowCut }, { Multiband::keyHighCut, texts::highCut } }, 2, Size::compact,
                                getSidechainLabel());
     // The master's Hears Mid, its compressor's other key, beside the key's: in More's band, the master's controls would be
-    // wider than fits beside its curve in the default dock.
+    // wider than fits beside the bands' picture in the default dock.
     auto& hearsMid = makeControls ({ ParameterEntry (Multiband::midDrivesMaster, texts::hearsMid, juce::String (texts::hearsMidTheMasters))
                                          .doingSomethingWhile (canMasterHearMid) },
                                    1, Size::compact);
     sidechain = &keep (std::make_unique<SidechainPart> (*this, cuts, hearsMid, context, id));
 
-    // Main: the picture over the table, the picture taking the width and the height there is to spare. More: the band beside
-    // its curve, the Sidechain part under the band, Monitor under the curve, in tabs where the height doesn't take both.
+    // Main: the band's curve and Monitor side by side, over the table, taking the height it leaves: the curve as wide as its
+    // height makes it, Monitor the width to spare (the owner, 2026-12-20: "Prioritize the compressor graph and the monitor
+    // graph"). More: the band over the Sidechain part (under tabs where the height doesn't take both), and the bands' picture
+    // at the right end, at its own width. Main then More where they show side by side: the curve and Monitor at the left, the
+    // bands' picture at the right end.
     const auto tableWidth = table->getPreferredWidth(), tableHeight = table->getPreferredHeight();
-    // Where the table shows a band at a time, the picture asks for no more than its least, so that the band's strips keep
-    // their names whole before it grows into what is left.
-    const DeviceLayout::Part picture { .content = bandsGraph,
-                                       .width = tableWidth,
-                                       .height = bandsHeight,
-                                       .minimumHeight = lowestBands,
+    const auto heightsOf = [] (int ownWidth, int titleHeight)
+    {
+        return [ownWidth, titleHeight] (int width) -> DeviceLayout::Part::Heights
+        { return { .height = curveHeight - titleHeight, .minimum = (width < ownWidth ? lowestNarrowCurve : lowestCurve) - titleHeight }; };
+    };
+    const DeviceLayout::Part curve { .content = curvePart,
+                                     .width = curveWidth,
+                                     .height = curveHeight,
+                                     .minimumHeight = lowestCurve,
+                                     .grows = true,
+                                     .minimumWidth = narrowestCurve,
+                                     .heightsAt = heightsOf (curveWidth, 0),
+                                     .widthAt = [] (int height) { return CurvePart::getWidthAt (height); } };
+    const DeviceLayout::Part monitor { .title = texts::monitor,
+                                       .content = monitorPart,
+                                       .width = monitorWidth,
+                                       .height = curveHeight - DeviceLayout::titleHeight,
+                                       .minimumHeight = lowestCurve - DeviceLayout::titleHeight,
                                        .grows = true,
-                                       .minimumWidth = GraphTint::minimumWidth,
-                                       .heightsAt = [tableWidth] (int width) -> DeviceLayout::Part::Heights
-                                       {
-                                           if (width < tableWidth)
-                                               return { .height = lowestNarrowBands, .minimum = lowestNarrowBands };
-
-                                           return { .height = bandsHeight, .minimum = lowestBands };
-                                       },
+                                       .minimumWidth = narrowestMonitor,
+                                       .heightsAt = heightsOf (monitorWidth, DeviceLayout::titleHeight),
                                        .takesWidth = true };
     const DeviceLayout::Part tablePart { .content = table,
                                          .width = tableWidth,
                                          .height = tableHeight,
                                          .minimumHeight = tableHeight,
-                                         .heightsAt = [kept = table] (int width) { return kept->getHeightsAt (width); } };
+                                         .heightsAt = [kept = table] (int width) { return kept->getWholeHeightsAt (width); } };
     const DeviceLayout::Part bandPart { .title = texts::band,
                                         .content = detail,
                                         .width = detail->getPreferredWidth(),
@@ -1569,28 +1621,47 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
                                              .width = sidechain->getPreferredWidth(),
                                              .height = sidechainHeight,
                                              .minimumHeight = sidechainHeight };
-    const DeviceLayout::Part curve { .content = curvePart,
-                                     .width = curveColumnWidth,
-                                     .height = curveHeight,
-                                     .minimumHeight = lowestCurve,
-                                     .grows = true,
-                                     .minimumWidth = narrowestCurveColumn };
-    const DeviceLayout::Part monitor { .title = texts::monitor,
-                                       .content = &monitorPart,
-                                       .width = curveColumnWidth,
-                                       .height = monitorHeight,
-                                       .minimumHeight = lowestMonitor,
+    const DeviceLayout::Part picture { .content = bandsGraph,
+                                       .width = bandsWidth,
+                                       .height = bandsHeight,
+                                       .minimumHeight = lowestBands,
                                        .grows = true,
-                                       .minimumWidth = narrowestCurveColumn };
-    setParts ({ { picture, tablePart } }, { { bandPart, sidechainPart }, { curve, monitor } });
-    // Where More's columns show their parts under tabs on pages (a third of the dock), the Dynamics and the Graphs name the
-    // pages, words none of their tabs says.
+                                       .minimumWidth = narrowestBands };
+    setParts ({ { curve }, { monitor }, { tablePart } }, { { bandPart, sidechainPart }, { picture } }, { 2 });
+
+    // Where the whole table under them leaves the curve less than smallestCurveOverTable square (the default dock), Main shows
+    // the curve beside the table instead, a band at a time, over Monitor: the curve as tall as Main, the table and Monitor
+    // the width it leaves, Monitor the height the band's row leaves.
+    const auto aloneWidth = table->getAloneWidth();
+    const DeviceLayout::Part tableBeside { .content = table,
+                                           .width = aloneWidth,
+                                           .height = table->getHeightsAt (aloneWidth).height,
+                                           .minimumHeight = table->getHeightsAt (aloneWidth).height,
+                                           .heightsAt = [kept = table] (int width) { return kept->getWholeHeightsAt (width); },
+                                           .takesWidth = true };
+    const DeviceLayout::Part monitorUnder { .name = texts::monitor,
+                                            .content = monitorPart,
+                                            .width = std::max (aloneWidth, narrowestMonitor),
+                                            .height = curveHeight,
+                                            .minimumHeight = lowestCurve,
+                                            .grows = true,
+                                            .minimumWidth = narrowestMonitor,
+                                            .takesWidth = true };
+    setOtherMain ({ { curve }, { tableBeside, monitorUnder } }, { 0 },
+                  [this] { return curvePart->isVisible() && getCurve().getWidth() < smallestCurveOverTable; });
+    // Where More's band and Sidechain show under tabs on a page (a third of the dock), the Dynamics names the page, a word
+    // none of their tabs says.
     nameColumnOf (*bandPart.content, words::multibandEditor::parts::dynamics);
-    nameColumnOf (*curve.content, words::multibandEditor::parts::graphs);
     selectBand (selectedBand);
 
     // The meters' first readings would show what played before the editor opened.
     shownAgain();
+}
+
+void MultibandEditor::mainFormChosen (bool other)
+{
+    if (monitorPart != nullptr)
+        monitorPart->setOwnTitleRow (other);
 }
 
 void MultibandEditor::shownAgain()
@@ -1660,21 +1731,6 @@ void MultibandEditor::selectBand (int band)
     curvePart->curve.setCurve (Multiband::getBandParameter (selectedBand, Multiband::points), getBandColour (selectedBand));
     analysis->repaint();
     bandsGraph->repaint();
-}
-
-void MultibandEditor::openBand (int band, std::optional<ClickPress> press)
-{
-    // The keyboard's focus, where its name had it, goes to its tab, which stays in view as More shows in Main's place.
-    const auto hadFocus = table->getHead (band).hasKeyboardFocus (false);
-    selectBand (band);
-
-    // More, where it doesn't show beside Main.
-    for (int view = 0; view < getNumViews(); ++view)
-        if (isMoreView (view) && ! isViewShown (view))
-            showViewOnClick (view, press);
-
-    if (hadFocus && ! table->getHead (band).isShowing() && bandTabs->getTab (band).isShowing())
-        bandTabs->getTab (band).grabKeyboardFocus();
 }
 
 juce::Button& MultibandEditor::getTableTab (int band)

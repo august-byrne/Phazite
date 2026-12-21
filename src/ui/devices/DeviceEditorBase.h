@@ -25,6 +25,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -49,8 +50,8 @@ public:
     juce::Component* findControlForTests (std::string_view parameterID) const;
 
     // How the parts of the view chosen are laid out: its Main's, or its More's while that is chosen, its mode's for a device
-    // with modes (setModes()), or the named view chosen.
-    DeviceLayout& getLayout() const noexcept { return *views[(size_t) shownView].layout; }
+    // with modes (setModes()), or the named view chosen; Main's other form where it shows that (setOtherMain()).
+    DeviceLayout& getLayout() const noexcept { return getShownLayout (views[(size_t) shownView]); }
 
     // Each mode's Main view's layout, shown or not: one, for a device without modes (for tests).
     int getNumLayouts() const noexcept;
@@ -64,7 +65,10 @@ public:
     // view, and its tab (nullptr but for named views); the view chosen, and whether a view shows now (with others beside it);
     // another chosen, as its tab's click or the More button chooses it.
     int getNumViews() const noexcept { return (int) views.size(); }
-    const DeviceLayout& getViewLayout (int view) const { return *views[(size_t) view].layout; }
+    const DeviceLayout& getViewLayout (int view) const { return getShownLayout (views[(size_t) view]); }
+
+    // Whether Main shows its other form now (setOtherMain()).
+    bool showsOtherMain() const noexcept;
     juce::String getViewName (int view) const { return views[(size_t) view].name; }
     int getViewMode (int view) const { return views[(size_t) view].mode; }
     bool isMoreView (int view) const { return views[(size_t) view].more; }
@@ -73,20 +77,6 @@ public:
     bool isViewShown (int view) const;
     bool areViewsSideBySide() const noexcept { return shownGroup.size() > 1; }
     void showView (int view);
-
-    // A view an editor shows on a click in a view (a band's name, which opens the band in More), and where the click's press
-    // was, on the screen, if a mouse or a touch made it (none for a key): for a double-click's time after, a press near it
-    // lands on nothing, as the second press of a double-click would, rather than on what shows in the place of what was
-    // clicked; any other press, the wheel and the keys go where they would. It goes as another view shows or the editor's
-    // size changes. And whether its views hold such a press off now (for tests).
-    struct ClickPress
-    {
-        juce::Point<int> onScreen;
-        bool byTouch = false;
-    };
-
-    void showViewOnClick (int view, std::optional<ClickPress> press);
-    bool areViewsHoldingPresses() const;
 
     // The header's row along its top (nullptr where it has none; hidden where nothing in it shows); its More button, a toggle
     // button to screen readers, on while the More shows (nullptr for a device without a More view); its corner (nullptr for
@@ -176,17 +166,15 @@ protected:
     DeviceLayout::Part makeHeroPart (const std::vector<ParameterEntry>& large, const std::vector<ParameterEntry>& compact);
 
     // What the whole device is set by, in the header's row after the modes or the views' tabs, in the order added: a choice as
-    // buttons across (ChoiceButtons), or as pictures (ChoiceButtons::Picture: a filter's types), a switch as a button with its
+    // buttons across (ChoiceButtons), a switch as a button with its
     // name (ParameterSwitch), or a component of the editor's own (a picker) so wide, narrowing to its least. findControl()
     // finds the choices and the switch by their parameters. For a device with modes, an item may show in one mode's header
     // alone (what that mode alone is set by: the compressor's characters, Duck's key), the next in its place in another's.
     // Where the items don't fit beside the modes, each at its least width, the header takes a row more (and a third if need
-    // be); a choice whose buttons don't fit a row by themselves shows as a list, with their pictures where its buttons are
-    // pictures (PictureList). A switch is as wide as its name, and never narrower than atLeastWidth (one to hit while the song
+    // be); a choice whose buttons don't fit a row by themselves shows as a list. A switch is as wide as its name, and never narrower than atLeastWidth (one to hit while the song
     // plays: the Delay's Freeze). Call before laying out the parts.
     static constexpr int allModes = -1;
     void addHeaderChoice (devices::DeviceParameter, const std::vector<juce::String>& tooltips = {}, int onlyInMode = allModes);
-    void addHeaderPictures (devices::DeviceParameter, ChoiceButtons::Picture, const std::vector<juce::String>& tooltips = {});
     void addHeaderSwitch (devices::DeviceParameter, const juce::String& shownName = {}, int atLeastWidth = 0);
     void addToHeader (juce::Component&, int width, int leastWidth, int onlyInMode = allModes);
 
@@ -210,10 +198,23 @@ protected:
     }
 
     // Lays the parts out: call once, at the end of the editor's constructor, with its Main view's columns, and its More
-    // view's where given. The editor's size is then as wide as its views side by side, where that is at most
-    // maximumSideBySideWidth, else its widest at the height it wants, at most maximumWindowWidth.
+    // view's where given, and where its Main's columns are in rows (DeviceLayout::setRows()), the columns that start them. The
+    // editor's size is then as wide as its views side by side, where that is at most maximumSideBySideWidth, else its widest
+    // at the height it wants, at most maximumWindowWidth.
     void setParts (std::vector<DeviceLayout::Column>);
-    void setParts (std::vector<DeviceLayout::Column> main, std::vector<DeviceLayout::Column> more);
+    void setParts (std::vector<DeviceLayout::Column> main, std::vector<DeviceLayout::Column> more, const std::vector<int>& mainRows = {});
+
+    // Main's other form, for an editor whose Main shows a part too small in some areas (the Multiband's curve over its whole
+    // table, in the default dock) and better in other columns there (the curve beside the table, a band at a time, over
+    // Monitor): the same parts' contents in columns of their own, in rows where they are given. Where Main shows alone, it is
+    // laid out in its own form first; where prefersOther() then says so of what that shows, and the other form shows every
+    // part on one page with no column under tabs in the same area, Main shows the other form there. The editor's sizes are
+    // its own form's. Call after setParts().
+    void setOtherMain (std::vector<DeviceLayout::Column>, const std::vector<int>& rows, std::function<bool()> prefersOther);
+
+    // Called before Main is laid out in its own form (false) or its other (true), for a part's content that shows itself
+    // otherwise in each (the Multiband's Monitor, its tools in its title's row beside its table). Only with setOtherMain().
+    virtual void mainFormChosen (bool /*other*/) {}
 
     // For a device whose parts are views of its own, named, under tabs in the header (a synth's Sound and Envelopes & LFOs), in
     // place of setParts(): as many show side by side as fit, from the one chosen; a click on a tab shows the views that hold it.
@@ -232,8 +233,13 @@ protected:
     // Called as a mode's parts show, after they are laid out (and once as setModes() shows the first).
     virtual void modeShown (int) {}
 
-    // A view's layout, to change what it shows of its parts (DeviceLayout::setPartNote()).
-    DeviceLayout& getLayoutOfView (int view) { return *views[(size_t) view].layout; }
+    // A view's layout, to change what it shows of its parts (DeviceLayout::setPartNote()): a view of one form alone, as what
+    // is set in one form would be missing from the other (setOtherMain()).
+    DeviceLayout& getLayoutOfView (int view)
+    {
+        jassert (views[(size_t) view].other == nullptr);
+        return *views[(size_t) view].layout;
+    }
 
     // Names the column that holds a part's content, in every view and mode that shows it, for its page
     // (DeviceLayout::setColumnName()): a word for all the column holds, where its parts show under tabs. Call after laying out
@@ -247,18 +253,21 @@ private:
         std::unique_ptr<DeviceLayout> layout;
         int mode = -1;
         bool more = false;
-        std::unique_ptr<juce::Button> tab; // a named view's
+        std::unique_ptr<juce::Button> tab;   // a named view's
+        std::unique_ptr<DeviceLayout> other; // Main's other form (setOtherMain()), and whether it shows
+        std::function<bool()> prefersOther;
+        bool showsOther = false;
     };
 
+    static DeviceLayout& getShownLayout (const View& view) noexcept { return view.showsOther ? *view.other : *view.layout; }
+
     class Header;
-    class PressGuard;
 
     std::vector<View> views; // every mode's Main and More, or the named views, in order
     std::vector<std::unique_ptr<juce::Component>> keptComponents;
     std::vector<ParameterControls*> controls;
     std::vector<std::pair<int, juce::Component*>> ownControls; // by their parameters' places
     std::unique_ptr<Header> header;
-    std::unique_ptr<PressGuard> pressGuard; // over the views while they hold presses off
     std::unique_ptr<DeviceLayout> cornerLayout;
     ChoiceTabs* modeTabs = nullptr;
     int shownMode = 0, shownView = 0;
@@ -271,7 +280,8 @@ private:
     void finishLayout();
     void showMode (int);
     void chooseView (int);
-    std::vector<int> getCandidates() const; // the views that may show now: the mode's, or all of them
+    void layOutView (size_t view, juce::Rectangle<int>); // alone: in its own form, or Main's other
+    std::vector<int> getCandidates() const;              // the views that may show now: the mode's, or all of them
     std::vector<int> getGroupAt (int width) const;
     Header& getOrMakeHeader();
     bool showsHeaderAt (int width) const;          // its header's row, at a width of the whole editor: not where nothing in it shows

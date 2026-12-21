@@ -439,7 +439,11 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   (and `PHAZITE_TEST_HEAP_KEEP_FREED=1`) in a Debug build on Windows (`tests/TestMain.cpp`), which names the test
   case and the stack of the first damage the debug heap finds; a run under page heap (`gflags`, which needs
   administrator rights) or CI's `windows-asan` nightly would name the write itself. If a test file ends with that
-  code again, keep its output and run that file alone with the check on.
+  code again, keep its output and run that file alone with the check on. Seen again on 2026-12-21, in `PackOfferTests`
+  (the whole ctest of the Debug build, four files at a time, with the device editors' round staged): a SIGSEGV 0.24 s
+  into "A preset whose pack isn't installed, dropped on the playlist...", before its first check, after ten cases had
+  passed, then this exit code. The case alone passed 15 times in a row and the file alone once. It drives no device
+  editor, and the round changed nothing it reaches.
 
 ## The build
 

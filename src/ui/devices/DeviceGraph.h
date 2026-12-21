@@ -55,9 +55,22 @@ void paintLevelGrid (juce::Graphics&, const Palette&, const LevelAxis&, float st
 // A curve across an area, y for each x, every step pixels.
 juce::Path makeCurve (juce::Rectangle<float> area, const std::function<float (float x)>& yAt, float step = 1.5f);
 
+// The band of a filter's graph above where Sample & Hold folds back what comes in (devices::dsp::getFoldFrequency()), from
+// the fold to the graph's right edge (empty for no fold, 0, or one past the axis's top); a filter's curve stops at its edge.
+// And that band painted as what it is rather than as a level that passes: washed and hatched faintly in the response's
+// colour, its lines slanting back toward the fold, its edge marked, and "Folds back" along its foot where it holds the words.
+juce::Rectangle<float> getFoldBand (const FrequencyAxis&, double fold);
+void paintFoldBand (juce::Graphics&, const Palette&, const FrequencyAxis&, double fold, juce::Colour tint);
+
+// Where a filter graph's handle sits: on its curve at the cutoff (x), as high as the curve is there (curveY), as FabFilter's
+// and Vital's filter displays place theirs and the EQ's band dots sit on its curve, so that it rises with the peak as the
+// Resonance grows; kept inside the area, its whole dot of that radius, where the curve leaves it (a notch's null, a peak off
+// the top).
+juce::Point<float> placeOnCurve (juce::Rectangle<float> area, float x, float curveY, float radius);
+
 // A filter type's response as a small curve in a box, by its number among the filter modes (devices::dsp::FilterMode: low-pass,
 // high-pass, band-pass, notch, comb +, comb -, vowel, phaser, sample and hold), the one picture of each wherever a device picks
-// its filter's type of those (the Filter's header, the synths' Filter parts, a drum pad's three): a choice's picture
+// its filter's type of those (the Filter's response, the synths' Filter parts, a drum pad's three): a choice's picture
 // (ChoiceButtons::Picture, PictureList).
 juce::Path makeFilterTypePicture (int type, juce::Rectangle<float> box);
 

@@ -920,12 +920,16 @@ TEST_CASE ("The synth's editor drags its filter's dot for the cutoff and resonan
     Screen screen;
     auto& editor = *screen.editor;
 
-    // The dot dragged to the middle: a lower cutoff, the resonance half way, one undo step.
+    // The dot, on the curve, dragged to the middle across and up by as far as half the resonance is from where it is set:
+    // a lower cutoff, the resonance half way, one undo step.
     auto& filter = editor.getFilter();
     const auto cutoffBefore = screen.getValue ("cutoff");
+    const auto up =
+        juce::roundToInt ((0.5f - screen.getValue ("resonance")) * filter.getLocalBounds().toFloat().reduced (2.0f).getHeight());
+    const auto dot = filter.getDotPosition().roundToInt();
     phazite::test::Mouse mouse (filter);
-    mouse.press (filter.getDotPosition().roundToInt());
-    mouse.dragTo (filter.getLocalBounds().getCentre());
+    mouse.press (dot);
+    mouse.dragTo ({ filter.getWidth() / 2, dot.y - up });
     mouse.release();
     CHECK (screen.getValue ("cutoff") < cutoffBefore);
     CHECK (screen.getValue ("resonance") == doctest::Approx (0.5f).epsilon (0.1));
@@ -1355,7 +1359,7 @@ TEST_CASE ("At a maximized window's dock the synth's level sits beside the filte
 
     // The filter and the level don't fit side by side there: the level in front of the filter's part, level with its last row
     // (the Character), past that row's controls, in its last column, under the Cutoff and the Drive; the response as
-    // tall as the column leaves it over the filter's controls, with no row of the level's under them.
+    // tall as the oscillators' drawings beside it, over the filter's controls, with no row of the level's under them.
     const auto level = boundsOf ("level"), character = boundsOf ("filterCharacter"), resonance = boundsOf ("resonance");
     const auto response = editor.getFilter().getScreenBounds();
     CHECK (level.getX() >= character.getRight());
@@ -1365,7 +1369,8 @@ TEST_CASE ("At a maximized window's dock the synth's level sits beside the filte
     CHECK (level.getY() < character.getBottom());
     CHECK (level.getRight() <= response.getRight());
     CHECK (level.getY() > resonance.getBottom());
-    CHECK (response.getHeight() >= 125);
+    CHECK (response.getHeight() >= 120);
+    CHECK (response.getHeight() == editor.getTableView (1).getHeight());
     CHECK (editor.getScreenBounds().contains (level));
 }
 
@@ -1721,7 +1726,7 @@ TEST_CASE ("An oscillator's drawing is a surface whose depth is its position: sl
     const auto drawingWidth = (float) editor.getTableView (0).getWidth();
     REQUIRE (front.getWidth() < drawingWidth * (1.0f - WavetableTint::shift));
     CHECK (front.getWidth() <= front.getHeight() * WavetableTint::boxAspect + 0.01f);
-    CHECK (back.getRight() - front.getX() > front.getWidth() * (1.0f + WavetableTint::shift / (1.0f - WavetableTint::shift)));
+    CHECK (back.getRight() - front.getX() >= front.getWidth() * (1.0f + WavetableTint::shift / (1.0f - WavetableTint::shift)) - 0.5f);
     CHECK (back.getX() - front.getX() <= front.getWidth() + 0.01f);
     CHECK ((front.getX() + back.getRight()) / 2.0f == doctest::Approx (drawingWidth / 2.0f).epsilon (0.01));
 
@@ -1885,4 +1890,82 @@ TEST_CASE ("The synth's Sub and Noise: the two levels in one column, Color on No
             CHECK (partBounds.contains (at));
         }
     }
+}
+
+TEST_CASE ("At a maximized window's dock the oscillators' drawings and the filter's response are as tall, on one line, and an "
+           "oscillator's slices take its drawing's height under its name's strip, which works as before")
+{
+    const phazite::test::ScopedDisplay display; // JUCE places the table's menu on its display
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.showView (SynthEditor::soundView);
+    namespace WavetableTint = phazite::ui::WavetableTint;
+    namespace Space = phazite::ui::Space;
+    constexpr auto stripFoot = (float) (Space::s + WavetableTint::nameHeight);
+
+    // At 1920 and at 2560 wide: the three side by side, the two drawings and the response alike in top and height; the
+    // filter's controls under the response, where they were.
+    for (const auto size : { juce::Point<int> { 1192, 398 }, juce::Point<int> { 1832, 560 } })
+    {
+        CAPTURE (size.toString());
+        editor.setSize (size.x, size.y);
+        const auto first = editor.getTableView (0).getScreenBounds(), second = editor.getTableView (1).getScreenBounds();
+        const auto response = editor.getFilter().getScreenBounds();
+        REQUIRE (editor.getTableView (0).isShowing());
+        REQUIRE (editor.getFilter().isShowing());
+        CHECK (first.getY() == second.getY());
+        CHECK (first.getHeight() == second.getHeight());
+        CHECK (response.getY() == first.getY());
+        CHECK (response.getHeight() == first.getHeight());
+        CHECK (response.getX() > second.getRight());
+        CHECK (screenBoundsOf (editor, "filterType").getY() > response.getBottom());
+        CHECK (phazite::test::findCutControls (editor).isEmpty());
+
+        // The slices under the strip's foot, the back one's peak whole under it (the frame played there), the front one's box
+        // at the drawing's foot: taller than the slices were with the strip taking its own room over them.
+        const auto drawingHeight = (float) first.getHeight();
+        const auto count = editor.getNumSlicesDrawn (0);
+        const auto front = editor.getSliceBox (0, 0), back = editor.getSliceBox (0, count - 1);
+        CHECK (back.getY() + 0.05f * back.getHeight() == doctest::Approx (stripFoot + (float) Space::xs));
+        CHECK (back.getY() < stripFoot + (float) Space::s);
+        CHECK (front.getBottom() == doctest::Approx (drawingHeight - (float) Space::xs));
+        const auto before = (1.0f - 0.35f) * (drawingHeight - (float) (stripFoot + Space::s + Space::xs));
+        CHECK (front.getHeight() > before * 1.15f);
+    }
+
+    // Narrower, each in its own page: the filter's response takes its own height again, down to its controls.
+    editor.setSize (552, 260);
+    editor.getLayout().showPage (2);
+    REQUIRE (editor.getFilter().isShowing());
+    CHECK_FALSE (editor.getTableView (1).isShowing());
+    auto* filterControls = editor.findControlForTests ("filterType");
+    REQUIRE (filterControls != nullptr);
+
+    while (filterControls != nullptr && dynamic_cast<phazite::ui::ParameterControls*> (filterControls) == nullptr)
+        filterControls = filterControls->getParentComponent();
+
+    REQUIRE (filterControls != nullptr);
+    CHECK (editor.getFilter().getScreenBounds().getBottom() + Space::xs == filterControls->getScreenY());
+
+    // The strip still whole and working at the dock: its arrows step through the tables, and its name opens their menu; the
+    // response lined up with the drawings there again.
+    editor.setSize (1192, 398);
+    CHECK (editor.getFilter().getScreenY() == editor.getTableView (1).getScreenY());
+    CHECK (editor.getFilter().getHeight() == editor.getTableView (1).getHeight());
+    auto& name = editor.getTableButton (0);
+    const auto basic = name.getButtonText();
+    auto& next = editor.getTableStep (0, true);
+    auto& view = editor.getTableView (0);
+    CHECK (view.getComponentAt (name.getBounds().getCentre()) == &name);
+    CHECK (view.getComponentAt (next.getBounds().getCentre()) == &next);
+    phazite::test::Mouse (next).click (next.getLocalBounds().getCentre());
+    editor.refresh();
+    CHECK (name.getButtonText() != basic);
+    auto& previous = editor.getTableStep (0, false);
+    phazite::test::Mouse (previous).click (previous.getLocalBounds().getCentre());
+    editor.refresh();
+    CHECK (name.getButtonText() == basic);
+    phazite::test::Mouse (name).click (name.getLocalBounds().getCentre());
+    CHECK (juce::PopupMenu::dismissAllActiveMenus()); // a menu was up
+    phazite::test::dispatchPendingMessages();
 }

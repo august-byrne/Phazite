@@ -52,12 +52,14 @@ protected:
     virtual void toggleMute() = 0;
     virtual void toggleSolo (bool alone) = 0; // alone: alone, or unsoloed where it was soloed alone; else along with others
 
+    // Button's other clicked(), which clicked (mods) would hide; protected, as Button has it, so that a switch below may name
+    // it too (ParameterMuteSolo): private here, it would be beyond their reach, which GCC refuses.
+    using juce::Button::clicked;
+
 private:
     std::optional<MuteSolo> shown;
     std::optional<juce::Colour> ground;
     TintedIcon symbol { Icon::power };
-
-    using juce::Button::clicked;
 };
 
 class TrackSwitch : public MuteSoloSwitch

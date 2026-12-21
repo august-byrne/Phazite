@@ -293,10 +293,10 @@ TEST_CASE ("Over the saturator's curve the pointer points up and down and the cu
     CHECK (curve.getMouseCursor() == Cursor (Cursor::UpDownResizeCursor));
     CHECK_FALSE (getChangedArea (before, snapshot (curve)).isEmpty());
 
-    // Off it, onto a shape's button: as it was.
+    // Off it, onto a shape's button on it: the curve as it was, the button alone lit.
     auto& button = editor.getShapeButton (0);
     phazite::test::Mouse (button).moveTo (button.getLocalBounds().getCentre());
-    CHECK (getChangedArea (before, snapshot (curve)).isEmpty());
+    CHECK (curve.getLocalArea (&button, button.getLocalBounds()).contains (getChangedArea (before, snapshot (curve))));
 }
 
 TEST_CASE ("Over the saturator's band the pointer moves sideways and the edge nearer it lights up, the other as it was")

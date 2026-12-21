@@ -148,24 +148,36 @@ types fall silent within a few milliseconds.
 ## Its editor
 
 Built on the frame every device editor shares ([devices.md](../devices.md)), one view, whole in the default dock with no
-pages or tabs. Its header holds the nine types as a row of small pictures (a list of their names, each with its picture, where the dock is too
-narrow for the row), each its type's response as a small curve
-(a low-pass's fall, a high-pass's rise, a band-pass's peak, a notch's dip), named in its tooltip and to screen readers,
-the one chosen lit (the Synth's, the FM synth's and the Sampler's filter types show the same pictures,
-`graph::makeFilterTypePicture()`): a click picks one, as one undo step.
+pages or tabs.
 
-- **Response**, first, taking the width there is: the filter's response drawn over the spectrum of what it plays, with what comes in fainter behind it,
-  so each type looks like itself: a slope, a peak, a notch, a comb's teeth, a vowel's formants or a phaser's notches.
-  The curve is what is heard, the Mix among it: with H the filter's response and m the Mix, |(1 - m) + m H|, as the dry
-  copy meets the filtered sound in phase (above), so that under 100 % what came in fills the cut in (at 50 %, a notch is
-  -6 dB deep). Sample & Hold, which is not a linear filter and has no single response, draws as a flat line, and its
-  readout says the Mix while it is under 100 %. Driven draws its response to a quiet sound, the curve straight, half the
-  drive (in decibels) louder as it plays one, whose peak goes off the top where it sings. A dot sits at the cutoff, as
-  high as the resonance: a drag from anywhere on the graph moves both, as one undo step, as far as the pointer goes (a
-  press beside the dot doesn't move it there), a fifth as far with Shift; a double-click puts back both, a right-click
-  shows both menus, and the wheel over the graph turns the drive, a decibel a notch (a fifth of one with Shift). The
-  graph names the type, "Driven" while it is, the cutoff and the resonance, and the drive while there is any or the
-  wheel turns it.
+- **Response**, first, taking the width there is: the filter's response drawn over the spectrum of what it plays, with
+  what comes in fainter behind it, as a legend says at the top right ("In" in the pale, "Out" in the device's colour, as
+  the Saturator's), so each type looks like itself: a slope, a peak, a notch, a comb's teeth, a vowel's formants or a
+  phaser's notches. The curve is what is heard, the Mix among it: with H the filter's response and m the Mix,
+  |(1 - m) + m H|, as the dry copy meets the filtered sound in phase (above), so that under 100 % what came in fills the
+  cut in (at 50 %, a notch is -6 dB deep). Driven draws its response to a quiet sound, the curve straight, half the drive
+  (in decibels) louder as it plays one, whose peak goes off the top where it sings.
+  - **Sample & Hold**, which is not a linear filter, draws what it does: below its cutoff, what a sine there comes out at,
+    the feedback's recursion at the hold's rate, its peak at the cutoff rising with the Resonance (12 dB at the most),
+    times the hold's own droop toward the cutoff (`dsp::getMagnitude()`, within a decibel of what it plays); above the
+    cutoff, the band that folds back below it, shaded and hatched faintly in the response's colour from an edge at the
+    cutoff, named "Folds back" where it has room. Its readout says the Mix while it is under 100 %, as no single response
+    mixes with a dry copy.
+  - **The types** sit on the response they change, inside its frame at its top left, `Space::xs` from its edges, as the
+    Multiband's slopes sit in its graph's corners: nine small pictures, each its type's response as a small curve (a
+    low-pass's fall, a high-pass's rise, a band-pass's peak, a notch's dip), named in its tooltip and to screen readers,
+    the one chosen lit (the Synth's, the FM synth's and the Sampler's filter types show the same pictures,
+    `graph::makeFilterTypePicture()`): a click picks one, as one undo step. Where the graph is too narrow for the nine
+    whole (the default dock's graph, a third of the dock), the type's list with the pictures in their place
+    (`GraphChoice`). The readout follows them on their row, or goes under it where the row has no room: the type,
+    "Driven" while it is, the cutoff and the resonance ("Sample & Hold 3.5 kHz Res 10%"), and the drive while there is
+    any or the wheel turns it. The curve is drawn under the types' row, so that nothing sits under the pictures.
+  - **The dot** sits on the curve at the cutoff, as high as the curve is there (at the bottom at a notch's foot, at
+    Sample & Hold's peak), kept inside the graph: a drag from anywhere on the graph moves the cutoff sideways and the
+    resonance up and down, from none at the curve's bottom to all at its top, as one undo step, as far as the pointer
+    goes (a press beside the dot doesn't move it there), a fifth as far with Shift, which Escape takes back; a
+    double-click puts back both, a right-click shows both menus, and the wheel over the graph turns the drive, a decibel
+    a notch (a fifth of one with Shift).
 - Cutoff and Resonance, large, over the Slope, 12 or 24 as two buttons.
 - The drive: Clean or Driven as two buttons, the Drive, and the Quality, 2x, 4x or 8x as three buttons.
 

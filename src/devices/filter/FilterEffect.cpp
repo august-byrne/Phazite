@@ -229,6 +229,11 @@ double FilterEffect::getHeardMagnitude (std::span<const float> values, double fr
     return std::abs ((1.0 - wet) + wet * *response);
 }
 
+double FilterEffect::getFoldFrequency (std::span<const float> values, double sampleRate)
+{
+    return dsp::getFoldFrequency (makeCoefficients (values, values[cutoff], sampleRate), sampleRate);
+}
+
 int FilterEffect::getLatency()
 {
     auto latest = 0;

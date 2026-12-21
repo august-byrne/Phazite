@@ -676,7 +676,7 @@ TEST_CASE ("Every editor's header shows each of its items whole at every width d
         editor = nullptr; // before its song
     }
 
-    // The Compressor's and the Filter's headers among them, which take rows more and show their choices as lists there.
+    // The Compressor's header among them, which takes rows more and shows its choices as lists there.
     CHECK (headersSeen > 0);
     CHECK (rowsMore > 0);
     CHECK (lists > 0);

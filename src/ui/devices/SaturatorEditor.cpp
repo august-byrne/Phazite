@@ -2,6 +2,7 @@
 #include "SaturatorEditor.h"
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "GraphChoice.h"
 #include "GraphDot.h"
 #include "devices/core/Values.h"
 #include "devices/saturation/Saturator.h"
@@ -50,7 +51,7 @@ namespace
         return (Saturator::Shape) juce::jlimit (0, (int) Saturator::Shape::crush, option);
     }
 
-    // Each shape's picture in the header: its curve, driven as far as shows what sets it apart at an icon's size (Tape's long
+    // Each shape's picture on the curve: its curve, driven as far as shows what sets it apart at an icon's size (Tape's long
     // rounding, Hard's corners, Fold's fold back, Crush's steps).
     juce::Path drawShape (int option, juce::Rectangle<float> box)
     {
@@ -129,8 +130,10 @@ public:
           inputs ((size_t) scopeLength, 0.0f),
           outputs ((size_t) scopeLength, 0.0f),
           lefts ((size_t) scopeLength),
-          rights ((size_t) scopeLength)
+          rights ((size_t) scopeLength),
+          shapes (device, Saturator::shape, drawShape, describeShapes())
     {
+        addAndMakeVisible (shapes);
         setTitle (words::saturatorEditor::titles::saturationCurve);
         setDescription (words::saturatorEditor::descriptions::theCurveTheSound);
         setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
@@ -155,28 +158,30 @@ public:
     }
 
     float getReach() const noexcept { return reach; }
+    GraphChoice& getShapes() noexcept { return shapes; }
 
-    // The curve, then the wave: side by side, the curve no wider than it is tall; one over the other where the picture is
-    // narrower than it is tall (a page of a third of the dock).
-    bool isStacked() const { return getWidth() < getHeight(); }
-
+    // The curve over the wave, at every size (the owner, 2026-12-20: the two stacked look better, and gain nothing by
+    // growing; the band's spectrum takes the width to spare).
     juce::Rectangle<float> getCurveArea() const
     {
         const auto area = getLocalBounds().toFloat();
-
-        if (isStacked())
-            return area.withHeight ((area.getHeight() - (float) Space::s) * 0.5f);
-
-        return area.withWidth (std::min (area.getHeight(), area.getWidth() * 0.5f));
+        return area.withHeight ((area.getHeight() - (float) Space::s) * 0.5f);
     }
 
     juce::Rectangle<float> getWaveArea() const
     {
-        const auto curve = getCurveArea();
-        const auto area = getLocalBounds().toFloat();
-        return isStacked() ? area.withTrimmedTop (curve.getHeight() + (float) Space::s)
-                           : area.withTrimmedLeft (curve.getWidth() + (float) Space::s);
+        return getLocalBounds().toFloat().withTrimmedTop (getCurveArea().getHeight() + (float) Space::s);
     }
+
+    // Where the curve is plotted: inside its frame, under the shapes' row, which spans past its middle (where its top is) at
+    // every size.
+    juce::Rectangle<float> getPlotArea() const
+    {
+        const auto inner = getCurveArea().reduced ((float) Space::xs);
+        return inner.withTop (std::min (inner.getBottom(), (float) (shapesRow.getBottom() + Space::xs)));
+    }
+
+    void resized() override { shapesRow = shapes.placeIn (getCurveArea().toNearestInt()); }
 
     void paint (juce::Graphics& g) override
     {
@@ -218,6 +223,8 @@ private:
     juce::String legendIn, legendOut;   // the wave's legend, made once, as its font, again with the look
     juce::Font legendFont { juce::FontOptions (TextSize::small) };
     float legendInWidth = 0.0f;
+    GraphChoice shapes;             // on the curve, at its top left
+    juce::Rectangle<int> shapesRow; // their row across the curve's frame
 
     void makeLegend()
     {
@@ -289,7 +296,7 @@ private:
     {
         const auto area = getCurveArea();
         graph::paintBackground (g, p, getLook (*this), area);
-        const auto inner = area.reduced ((float) Space::xs);
+        const auto inner = getPlotArea();
 
         // Its axes, and in equals out.
         g.setColour (p.text.withAlpha (GraphTint::grid * 2.0f));
@@ -313,8 +320,14 @@ private:
             g.restoreState();
         }
 
-        // The drive, while the pointer is over the curve or drags it: the Drive knob says it otherwise.
-        graph::paintReadout (g, p, area, drag.getReadout(), juce::Justification::topLeft);
+        // Its readout, after the shapes in their row: the drive while the pointer is over the curve or drags it (the Drive knob
+        // says it otherwise), else the shape's name where its pictures show (their list says it), where it fits whole there;
+        // the drive at the plot's top left where it doesn't.
+        const auto readout = drag.getReadout();
+        const auto named = readout.isNotEmpty() ? readout : shapes.showsButtons() ? shapes.getChosenName() : juce::String();
+
+        if (! shapes.paintReadoutBeside (g, p, named))
+            graph::paintReadout (g, p, inner.expanded ((float) Space::xs), readout, juce::Justification::topLeft);
     }
 
     void paintWave (juce::Graphics& g, const Palette& p, juce::Colour tint)
@@ -612,10 +625,10 @@ private:
 };
 
 //==============================================================================
-// The Band's part: its picture, as wide as what is under it and growing with what the column has to spare, over Low Cut and
-// High Cut and, at their right, Band over Listen, the band's two named lit options, a gap between. While Listen is on and
-// the editor shows, the saturator plays the band alone (Saturator::listenToBand(), which the editor asks for again at each
-// refresh); hidden, or with the editor gone, the sound comes back within half a second.
+// The Band's part: its picture, as wide as what is under it and growing with the width and height there is to spare, over
+// Low Cut and High Cut and, at their right, Band over Listen, the band's two named lit options, a gap between. While Listen
+// is on and the editor shows, the saturator plays the band alone (Saturator::listenToBand(), which the editor asks for again
+// at each refresh); hidden, or with the editor gone, the sound comes back within half a second.
 class SaturatorEditor::BandPart : public juce::Component
 {
 public:
@@ -651,9 +664,9 @@ public:
         controls.setBounds (row.removeFromLeft (controls.getPreferredWidth()).withHeight (controls.getPreferredHeight()));
         row.removeFromLeft (Space::xs);
 
-        // Band over Listen, the two centred on the row.
-        auto buttons =
-            row.withSizeKeepingCentre (std::min (row.getWidth(), getButtonsWidth()), band.getPreferredHeight() + Space::xs + controlHeight);
+        // Band over Listen, the two at the cuts' right, in the row's middle from top to bottom, wherever the picture is wider.
+        row = row.withWidth (std::min (row.getWidth(), getButtonsWidth()));
+        auto buttons = row.withSizeKeepingCentre (row.getWidth(), band.getPreferredHeight() + Space::xs + controlHeight);
         band.setBounds (buttons.removeFromTop (band.getPreferredHeight()));
         buttons.removeFromTop (Space::xs);
         listen.setBounds (buttons.removeFromTop (controlHeight));
@@ -674,23 +687,21 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
     : DeviceEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
-    // The header: the shapes, as pictures of their curves.
-    addHeaderPictures (Saturator::shape, drawShape, describeShapes());
-
-    // The curve and the wave first, taking the width there is; then the Drive, large, over Colour and Tone; then the Band, and
-    // under it, at the right edge, what goes out: Output and Auto Gain. More: the Quality. Where each shows alone (a third
-    // of the dock), the Curve, the Saturation and the Options name the pages; under tabs (a shorter dock), the Amount names
-    // the Drive and the Timbre the Colour and the Tone, as they do to a screen reader, and the Gain what goes out.
-    auto& shown = keep (std::make_unique<CurveView> (device));
-    display = &shown;
+    // The curve over the wave first, its shapes on it as pictures of their curves, no wider at a wide dock than at the default
+    // one; then the Drive, large, over Colour and Tone; then the Band, taking the width there is, and under it, at the right
+    // edge, what goes out: Output and Auto Gain. More: the Quality. Where each shows alone (a third of the dock), the Curve,
+    // the Saturation and the Options name the pages; under tabs (a shorter dock), the Amount names the Drive and the Timbre
+    // the Colour and the Tone, as they do to a screen reader, and the Gain what goes out.
+    auto& curveView = keep (std::make_unique<CurveView> (device));
+    display = &curveView;
+    addControl (Saturator::shape, curveView.getShapes());
     const DeviceLayout::Part curvePart { .name = words::saturatorEditor::parts::curve,
-                                         .content = &shown,
+                                         .content = &curveView,
                                          .width = 260,
                                          .height = 196,
                                          .minimumHeight = 80,
                                          .grows = true,
-                                         .minimumWidth = GraphTint::minimumWidth,
-                                         .takesWidth = true };
+                                         .minimumWidth = GraphTint::minimumWidth };
     const auto driveControl =
         makeControlsPart ({}, { Saturator::drive }, 1, ParameterControls::Size::large).withName (words::saturatorEditor::parts::amount);
     const auto colour = makeControlsPart ({}, { Saturator::colour, Saturator::tone }, 2).withName (words::saturatorEditor::parts::timbre);
@@ -715,7 +726,8 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
                                     .width = part.getPreferredWidth(),
                                     .height = pictureHeight + Space::xs + part.getControlsHeight(),
                                     .minimumHeight = pictureLeast + Space::xs + part.getControlsHeight(),
-                                    .grows = true };
+                                    .grows = true,
+                                    .takesWidth = true };
 
     auto output = makeControlsPart ({}, { Saturator::output, Saturator::autoGain }, 2).withName (words::saturatorEditor::parts::gain);
     output.standsAtEnd = true;
@@ -733,11 +745,24 @@ juce::Component& SaturatorEditor::getCurve() const noexcept
     return *display;
 }
 
+juce::Rectangle<float> SaturatorEditor::getCurveFrame() const
+{
+    return display->getCurveArea();
+}
+
+juce::Rectangle<float> SaturatorEditor::getWaveFrame() const
+{
+    return display->getWaveArea();
+}
+
+GraphChoice& SaturatorEditor::getShapes() const noexcept
+{
+    return display->getShapes();
+}
+
 juce::Button& SaturatorEditor::getShapeButton (int shape) const
 {
-    auto* buttons = dynamic_cast<ChoiceButtons*> (findControl (Saturator::shape));
-    jassert (buttons != nullptr); // the header's (addHeaderPictures())
-    return buttons->getButton (shape);
+    return display->getShapes().getButtons().getButton (shape);
 }
 
 float SaturatorEditor::getShownReach() const

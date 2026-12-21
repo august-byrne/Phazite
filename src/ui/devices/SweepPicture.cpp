@@ -2,20 +2,38 @@
 #include "SweepPicture.h"
 #include "DeviceTint.h"
 #include "ParameterControls.h"
+#include "WavePicture.h"
 #include "devices/core/Values.h"
 #include "devices/dsp/SyncedLfo.h"
 #include "devices/motion/Motion.h"
+#include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
+#include <PhaziteText/ui-devices.h>
+
+#include <algorithm>
+#include <vector>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     using devices::Motion;
     using Lfo = devices::dsp::SyncedLfo;
 
     constexpr float lfoDotRadius = 4.0f;
+
+    // Each of the LFO's shapes: its name and how it sweeps.
+    std::vector<juce::String> describeShapes()
+    {
+        const auto& names = Motion::info.parameters[Motion::shape].choices;
+        jassert (names.size() == 2); // sine, triangle
+        return { words::motionEditor::shapes::sine (phazite::toString (names[0])),
+                 words::motionEditor::shapes::triangle (phazite::toString (names[1])) };
+    }
 } // namespace
 
 SweepPicture::SweepPicture (const DeviceHandle& d, int strip)
@@ -23,8 +41,10 @@ SweepPicture::SweepPicture (const DeviceHandle& d, int strip)
       device (d),
       parameters (getAllParameters (d, Motion::info)),
       values (getDefaultValues (Motion::info)),
-      stripHeight (strip)
+      stripHeight (strip),
+      shapes (d, Motion::shape, getWavePictures (WaveSet::sweep), describeShapes())
 {
+    addAndMakeVisible (shapes);
     readValues();
 }
 
@@ -105,13 +125,19 @@ void SweepPicture::paint (juce::Graphics& g)
     paintLfo (g, p, tint);
 }
 
+void SweepPicture::resized()
+{
+    shapes.placeIn (getLfoArea().toNearestInt(), GraphChoice::Where::left);
+}
+
 void SweepPicture::paintLfo (juce::Graphics& g, const Palette& p, juce::Colour tint) const
 {
     const auto area = getLfoArea();
     graph::paintBackground (g, p, getLook (*this), area);
 
-    // One cycle of its sweep, the bottom of the sweep at the bottom.
-    const auto curveArea = area.reduced ((float) Space::s, lfoDotRadius + 2.0f);
+    // One cycle of its sweep, the bottom of the sweep at the bottom, after its shape's buttons.
+    const auto curveArea =
+        area.withLeft (std::min (area.getRight(), (float) shapes.getRight())).reduced ((float) Space::s, lfoDotRadius + 2.0f);
     const auto yFor = [&curveArea] (float value) { return curveArea.getCentreY() - value * curveArea.getHeight() * 0.5f; };
     const auto curve = graph::makeCurve (curveArea, [&] (float x)
                                          { return yFor (getSweepValue ((double) ((x - curveArea.getX()) / curveArea.getWidth()))); });

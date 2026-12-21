@@ -482,9 +482,9 @@ column 1
     Output | output | knob
     Phase | phase | buttons | own tooltip
 == Filter (phaziteFilter)
-header: Type | filterType | buttons | own tooltip
 column 1
   part: (untitled: Response)
+    Type | filterType | picture
 column 2 (named: Shape)
   part: (untitled: Sweep)
     Cutoff | cutoff | knob
@@ -553,9 +553,10 @@ header: Low Cut | lowCut | strip
 header: Low/Mid | lowFrequency | strip
 header: Mid/High | highFrequency | strip
 column 1
-  part: (untitled: Bands)
-    Low Slope | lowSlope | buttons | own tooltip
-    High Slope | highSlope | buttons | own tooltip
+  part: (untitled: Compression)
+column 2
+  part: Monitor
+column 3
   part: (untitled: Controls)
     Mode | lowMode | list
     Input | lowPre | strip
@@ -636,9 +637,10 @@ column 1 (named: Dynamics)
     Low Cut | keyLowCut | knob
     High Cut | keyHighCut | knob
     Hears Mid | midDrivesMaster | button | help here
-column 2 (named: Graphs)
-  part: (untitled: Compression)
-  part: Monitor
+column 2
+  part: (untitled: Bands)
+    Low Slope | lowSlope | buttons | own tooltip
+    High Slope | highSlope | buttons | own tooltip
 == Limiter (phaziteLimiter)
 column 1
   part: (untitled: History)
@@ -647,9 +649,9 @@ column 1
     Ceiling | ceiling | knob
     Release | release | knob
 == Saturator (phaziteSaturator)
-header: Shape | shape | buttons | own tooltip
 column 1
   part: (untitled: Curve)
+    Shape | shape | picture
 column 2 (named: Saturation)
   part: (untitled: Amount)
     Drive | drive | knob
@@ -805,10 +807,10 @@ column 2 (named: Controls)
     Slope | highCutSlope | buttons
 == Motion (phaziteMotion)
 modes: Mode | mode | tabs
-header: Shape | shape | buttons | own tooltip
 -- mode 1: Chorus
 column 1
   part: (untitled: Graph)
+    Shape | shape | picture
 column 2 (named: Controls)
   part: (untitled: Sweep)
     Rate | rate | knob

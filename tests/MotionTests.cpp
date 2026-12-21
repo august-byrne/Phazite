@@ -27,6 +27,7 @@
 #include "ui/components/DisplayTicker.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceGraph.h"
+#include "ui/devices/GraphChoice.h"
 #include "ui/devices/MotionEditor.h"
 #include "ui/devices/ParameterControls.h"
 #include "ui/devices/SweepPicture.h"
@@ -1100,11 +1101,11 @@ TEST_CASE ("Motion's Main shows whole at 552 by 260 in every mode: its picture f
         for (int column = 0; column < layout.getNumColumns(); ++column)
             CHECK_FALSE (layout.usesTabs (column));
 
-        // The picture first, untitled, at least a graph's least wide; the shape in the header.
+        // The picture first, untitled, at least a graph's least wide; the shape on its strip of the LFO.
         CHECK (picture.isShowing());
         CHECK (picture.getWidth() >= phazite::ui::GraphTint::minimumWidth);
         CHECK (layout.getTitle (0, 0).isEmpty());
-        CHECK (editor.getHeader()->isParentOf (editor.findControlForTests ("shape")));
+        CHECK (picture.isParentOf (editor.findControlForTests ("shape")));
         CHECK (phazite::test::findCutControls (editor).isEmpty());
         phazite::test::checkChildrenApart (editor);
 
@@ -1140,6 +1141,61 @@ TEST_CASE ("Motion's Main shows whole at 552 by 260 in every mode: its picture f
     }
 }
 
+TEST_CASE ("Motion's shape sits at the left end of its strip of the LFO in every mode and at every size, the strip drawn after it, "
+           "and none in the header")
+{
+    Song song;
+    phazite::ui::MotionEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 1832, 560);
+    auto value = 1.0f; // Triangle, as it starts
+
+    for (const auto mode : { Motion::Mode::chorus, Motion::Mode::flanger, Motion::Mode::phaser })
+    {
+        CAPTURE ((int) mode);
+        editor.setSize (552, 260);
+        clickMode (editor, mode);
+
+        // A third of the dock, the dock, a maximized window's dock at 1920 and at 2560 wide, and its own window.
+        for (const auto size : { juce::Point<int> { 184, 272 }, juce::Point<int> { 552, 260 }, juce::Point<int> { 1192, 398 },
+                                 juce::Point<int> { 1832, 560 }, juce::Point<int> { 802, 232 } })
+        {
+            CAPTURE (size.toString());
+            editor.setSize (size.x, size.y);
+            auto* picture = dynamic_cast<phazite::ui::SweepPicture*> (&editor.getPicture());
+            REQUIRE (picture != nullptr);
+            REQUIRE (picture->isShowing());
+            auto& shapes = picture->getShapes();
+            REQUIRE (shapes.isShowing());
+            CHECK (editor.findControlForTests ("shape") != nullptr);
+            CHECK (picture->isParentOf (editor.findControlForTests ("shape")));
+
+            auto* header = editor.getHeader();
+            REQUIRE (header != nullptr);
+            CHECK_FALSE (header->isParentOf (&shapes));
+
+            // Inside the strip's frame, Space::xs from its left edge and in its middle; its two pictures there at every
+            // size; nothing cut.
+            const auto strip = picture->getLfoArea();
+            CHECK (strip.reduced ((float) phazite::ui::Space::xs).contains (shapes.getBounds().toFloat()));
+            CHECK (shapes.getX() == juce::roundToInt (strip.getX()) + phazite::ui::Space::xs);
+            CHECK (std::abs (shapes.getBounds().toFloat().getCentreY() - strip.getCentreY()) <= 1.0f);
+            CHECK (shapes.showsButtons());
+            CHECK (phazite::test::findCutControls (editor).isEmpty());
+
+            // A click on the other shape picks it, as one undo step.
+            value = value < 0.5f ? 1.0f : 0.0f;
+            auto& button = editor.getShapeButton ((int) value);
+            CHECK (button.isShowing());
+            CHECK (button.getButtonText().isEmpty());
+            CHECK (button.getTitle().isNotEmpty());
+            CHECK (button.getTooltip().isNotEmpty());
+            phazite::test::Mouse mouse (button);
+            mouse.click (button.getLocalBounds().getCentre());
+            CHECK (song.valueOf ("shape") == doctest::Approx (value));
+            CHECK (song.describeUndo() == juce::String ("Undo Change Shape"));
+        }
+    }
+}
 TEST_CASE ("Motion's own knobs stand each under one of the sweep's, in the dock and at a 1920 by 1080 window's, in every mode")
 {
     Song song;

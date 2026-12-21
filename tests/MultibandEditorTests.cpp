@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The multiband's editor (src/ui/devices/MultibandEditor.h): a control for every parameter but its curves' points; Main whole
-// in the default dock, the bands' picture over their table of value strips, and Main and More side by side at 1192 by 398,
-// every name whole; at a third of the dock, the table a band at a time, every control reachable; a band's name opening it in
-// More, a double-click there changing nothing More shows; its Mode a list in Main and four buttons in More, one parameter; a
+// in the default dock, the band's curve and Monitor over their table of value strips, and Main and More side by side at 1192
+// by 398 and 1832 by 560, every name whole, the curve and Monitor at the left and the bands' picture at the right end, no
+// wider than its share; at a third of the dock, the curve and Monitor on Main's first pages and the table a band at a time,
+// every control reachable; a band's name selecting it in place, a double-click doing nothing more; its Mode a list in Main
+// and four buttons in More, one parameter; a
 // value strip dragged, typed, stepped with the keys, put back by a double-click, its menu and its modulation's drag, each one
 // undo step, and no fill drawn where it stands at its origin; a band's level dragged in the picture and on its strip, the
 // same parameter; the pointer and the hint over everything a drag moves; the curve (src/ui/devices/DynamicsCurve.h, the
@@ -55,6 +57,10 @@ constexpr int dockWidth = 552, dockHeight = 260, wideWidth = 1192, wideHeight = 
 
 // A third of the dock, as tall as a 1280 by 800 window's dock (the devices' pictures').
 constexpr int thirdHeight = 272;
+
+// A dock as wide as the default and tall enough that Main shows its whole table under the curve and Monitor, the rows' names
+// showing: where a click on a name is tried.
+constexpr int tallDockHeight = 400;
 
 // A multiband on a track of its own song, open in a context of its own whose session plays it.
 struct Song
@@ -114,7 +120,7 @@ juce::String idOf (int parameter)
 
 // What Main's table holds (besides the bands' keys, getBandKey()): the low, mid and high bands' Mode, Input, Attack,
 // Release and Output, then the Master's Input, Ceiling and Output and Band Mix; and the header's low cut and
-// crossovers, and the picture's slopes.
+// crossovers. The bands' picture's slopes are More's (getPictureIDs()).
 std::vector<juce::String> getTableIDs (int band)
 {
     std::vector<juce::String> ids;
@@ -135,7 +141,7 @@ std::vector<juce::String> getTableIDs (int band)
 
 std::vector<juce::String> getMainIDs()
 {
-    std::vector<juce::String> ids { "lowCut", "lowFrequency", "highFrequency", "lowSlope", "highSlope" };
+    std::vector<juce::String> ids { "lowCut", "lowFrequency", "highFrequency" };
 
     for (int band = Multiband::low; band <= Multiband::high; ++band)
     {
@@ -147,6 +153,12 @@ std::vector<juce::String> getMainIDs()
         ids.emplace_back (id);
 
     return ids;
+}
+
+// The slopes in the bands' picture's top corners, in More.
+std::vector<juce::String> getPictureIDs()
+{
+    return { "lowSlope", "highSlope" };
 }
 
 // What More shows of a band, and Main doesn't: its mode's buttons and Sidechain, its width, detection, hold, slow release,
@@ -286,10 +298,35 @@ std::vector<float> getValuesBut (const Song& song, std::string_view skipped)
     return held;
 }
 
-// Until the views take presses again, after the editor showed More on a click (DeviceEditorBase::showViewOnClick()).
-void waitForPresses (const MultibandEditor& editor)
+// Where a component shows in the editor.
+juce::Rectangle<int> boundsIn (MultibandEditor& editor, juce::Component& component)
 {
-    CHECK (phazite::test::runTimersUntil ([&editor] { return ! editor.areViewsHoldingPresses(); }));
+    return editor.getLocalArea (&component, component.getLocalBounds());
+}
+
+// Main's pictures, the curve and Monitor, side by side over the table: the curve square, at the left; Monitor beside it,
+// level with it, as tall as the curve's tools reach; both over the rows' names and every strip.
+void checkMainPictures (MultibandEditor& editor)
+{
+    auto& curve = editor.getCurve();
+    auto& monitor = editor.getMonitor();
+    REQUIRE (curve.isShowing());
+    REQUIRE (editor.isMonitorShowing());
+    const auto curveBounds = boundsIn (editor, *curve.getParentComponent()),
+               monitorBounds = boundsIn (editor, *monitor.getParentComponent());
+    CHECK (curve.getWidth() == curve.getHeight());
+    CHECK (curveBounds.getRight() + phazite::ui::DeviceLayout::columnGap <= monitorBounds.getX());
+    CHECK (monitorBounds.getY() < curveBounds.getBottom());
+    CHECK (curveBounds.getY() < monitorBounds.getBottom());
+
+    for (const auto& id : getMainIDs())
+    {
+        if (! editor.findControlForTests (id.toStdString())->isShowing() || id == "lowCut" || id.endsWith ("Frequency"))
+            continue;
+
+        CAPTURE (id);
+        CHECK (boundsOf (editor, id).getY() >= std::max (curveBounds.getBottom(), monitorBounds.getBottom()));
+    }
 }
 
 // The app's look in its font, Inter, as the window draws it, for a case that measures names; JUCE's cache of typefaces
@@ -320,11 +357,16 @@ TEST_CASE ("The multiband's editor has a control for every parameter but its cur
     CHECK (dynamic_cast<MultibandEditor*> (phazite::ui::createDeviceEditor (device).get()) != nullptr);
     CHECK (dynamic_cast<MultibandEditor*> (phazite::ui::createDeviceEditor (song.context, song.multiband).get()) != nullptr);
 
-    // In a window of its own, as wide as it wants: Main and More side by side, More open on the master, as Maximus opens.
+    // In a window of its own, as wide as it wants: Main and More side by side, on the master, as Maximus opens; the curve and
+    // Monitor at the left, the bands' picture at the right end, at its own width.
     MultibandEditor editor (device);
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
     CHECK (editor.getSelectedBand() == Multiband::master);
     CHECK (editor.areViewsSideBySide());
+    checkMainPictures (editor);
+    REQUIRE (editor.getBandsGraph().isShowing());
+    CHECK (boundsIn (editor, editor.getMonitor()).getRight() < boundsIn (editor, editor.getBandsGraph()).getX());
+    CHECK (editor.getBandsGraph().getWidth() <= 240);
 
     for (const auto& parameter : Multiband::info.parameters)
     {
@@ -348,59 +390,146 @@ TEST_CASE ("The multiband's editor has a control for every parameter but its cur
     CHECK (phazite::test::findMenuItem (after, { "Heard" })->isTicked != heard);
 }
 
-TEST_CASE ("In the default dock the multiband's Main shows whole: its bands' picture over their table, no pages and no tabs")
+TEST_CASE ("In the default dock the multiband's Main shows the curve large, beside the table a band at a time over Monitor, no "
+           "pages and no tabs, the band tabs setting the band for all three")
 {
     phazite::ui::LookAndFeel lookAndFeel; // the app's look, whose fonts set the widths
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
     const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
     Song song;
+
+    // The mid band's corner lower than the others', so that its curve shows which band it is.
+    const auto midCornerY = idOf (Multiband::getPointParameter (Multiband::mid, 1, curves::pointY));
+    song.getDevice().getParameter (midCornerY.toStdString()).setValue (0.5f);
+    song.song->getHistory().clear();
     MultibandEditor editor (song.getDevice());
-    REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
-    CHECK_FALSE (editor.areViewsSideBySide());
-    CHECK_FALSE (editor.isMoreView (editor.getShownView()));
-    CHECK_FALSE (editor.getLayout().usesPages());
 
-    for (int column = 0; column < editor.getLayout().getNumColumns(); ++column)
-        CHECK_FALSE (editor.getLayout().usesTabs (column));
+    // The default dock, and a 1280 by 800 window's, a little taller.
+    for (const auto height : { dockHeight, thirdHeight })
+    {
+        CAPTURE (height);
+        REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= height);
+        phazite::test::TestWindow window (editor, dockWidth, height);
+        CHECK_FALSE (editor.areViewsSideBySide());
+        CHECK_FALSE (editor.isMoreView (editor.getShownView()));
+        CHECK (editor.showsOtherMain());
+        CHECK_FALSE (editor.getLayout().usesPages());
 
-    // The picture, as wide as the table, over it.
-    auto& graph = editor.getBandsGraph();
-    CHECK (graph.isShowing());
-    CHECK (graph.getWidth() >= phazite::ui::GraphTint::minimumWidth);
-    CHECK (graph.getHeight() >= 80);
-    const auto graphBounds = editor.getLocalArea (&graph, graph.getLocalBounds());
+        for (int column = 0; column < editor.getLayout().getNumColumns(); ++column)
+            CHECK_FALSE (editor.getLayout().usesTabs (column));
 
-    // Every control of the table, the header's strips and the slopes, whole; More's own not shown.
+        // The curve at the left, square, as tall as Main less its tools' row, the tools whole under it; the table at its
+        // right, a band at a time under the band tabs; Monitor under the table, its Traces and Speed in its title's row,
+        // its plot the height the band's row leaves. The table's names and the bands' picture don't show.
+        auto& curve = editor.getCurve();
+        REQUIRE (curve.isShowing());
+        CHECK (curve.getWidth() == curve.getHeight());
+        CHECK (curve.getWidth() >= 180);
+        const auto curveBounds = boundsIn (editor, *curve.getParentComponent());
+        auto* tools = phazite::test::findAll<phazite::ui::DynamicsCurveTools> (editor).getFirst();
+        REQUIRE (tools != nullptr);
+        CHECK_FALSE (tools->isCompact());
+        CHECK (tools->getFreezeButton().isShowing());
+        CHECK (boundsIn (editor, *tools).getY() >= boundsIn (editor, curve).getBottom());
+
+        REQUIRE (editor.isMonitorShowing());
+        const auto monitor = boundsIn (editor, editor.getMonitor());
+        CHECK (monitor.getX() >= curveBounds.getRight() + phazite::ui::DeviceLayout::columnGap);
+        CHECK (monitor.getHeight() >= 80);
+        CHECK (monitor.getRight() <= editor.getWidth());
+        CHECK_FALSE (editor.getBandsGraph().isShowing());
+
+        for (int band = Multiband::low; band <= Multiband::high; ++band)
+            CHECK_FALSE (editor.getBandRowButton (band).isShowing());
+
+        // Each band by its tab: that band selected for the curve, Monitor and the row at once; the row's controls whole, at
+        // the curve's right, over Monitor; the tab lit, More's tab with it; nothing else of the table showing.
+        for (int band = Multiband::low; band <= Multiband::master; ++band)
+        {
+            CAPTURE (band);
+            auto& tab = editor.getTableTab (band);
+            REQUIRE (tab.isShowing());
+            CHECK (boundsIn (editor, tab).getX() >= curveBounds.getRight() + phazite::ui::DeviceLayout::columnGap);
+            click (tab);
+            CHECK (editor.getSelectedBand() == band);
+            CHECK (tab.getToggleState());
+            CHECK (editor.getBandButton (band).getToggleState());
+            CHECK ((editor.getCurve().getPoints()[1][(size_t) curves::pointY] == doctest::Approx (0.5f)) == (band == Multiband::mid));
+            CHECK_FALSE (editor.isMoreView (editor.getShownView()));
+
+            for (const auto& id : getTableIDs (band))
+            {
+                CAPTURE (id);
+                REQUIRE (isWhole (editor, id));
+                CHECK (boundsOf (editor, id).getX() >= curveBounds.getRight() + phazite::ui::DeviceLayout::columnGap);
+                CHECK (boundsOf (editor, id).getBottom() <= monitor.getY());
+            }
+
+            for (int other = Multiband::low; other <= Multiband::master; ++other)
+                if (other != band)
+                    for (const auto& id : getTableIDs (other))
+                        CHECK_FALSE (editor.findControlForTests (id.toStdString())->isShowing());
+
+            // Its key after the tabs, the master's none.
+            if (band != Multiband::master)
+            {
+                auto* key = editor.findControlForTests (std::array { "lowMute", "midMute", "highMute" }[(size_t) band]);
+                REQUIRE (key != nullptr);
+                CHECK (key->isShowing());
+                CHECK (boundsIn (editor, *key).getX() > boundsIn (editor, editor.getTableTab (Multiband::master)).getRight());
+            }
+
+            CHECK (findCut (editor).joinIntoString (", ") == juce::String());
+            phazite::test::checkChildrenApart (editor);
+        }
+
+        CHECK_FALSE (song.song->getHistory().canUndo());
+
+        // The header's strips whole; More's own controls not shown.
+        for (const auto* id : { "lowCut", "lowFrequency", "highFrequency" })
+            CHECK (isWhole (editor, id));
+
+        for (const auto& id : getMoreIDs (Multiband::mid))
+            CHECK_FALSE (editor.findControlForTests (id.toStdString())->isShowing());
+
+        for (const auto& id : getPictureIDs())
+            CHECK_FALSE (editor.findControlForTests (id.toStdString())->isShowing());
+    }
+}
+
+TEST_CASE ("Where the multiband's whole table leaves the curve a side of 150 or more, Main shows the curve and Monitor over it")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    Song song;
+    MultibandEditor editor (song.getDevice());
+
+    // A dock as wide as the default and taller: the whole table under the curve and Monitor, the rows' names showing.
+    phazite::test::TestWindow window (editor, dockWidth, tallDockHeight);
+    REQUIRE_FALSE (editor.areViewsSideBySide());
+    CHECK_FALSE (editor.showsOtherMain());
+    checkMainPictures (editor);
+    CHECK (editor.getCurve().getWidth() >= 150);
+
     for (const auto& id : getMainIDs())
     {
         CAPTURE (id);
         CHECK (isWhole (editor, id));
     }
 
-    for (const auto& id : getMoreIDs (Multiband::mid))
-    {
-        CAPTURE (id);
-        CHECK_FALSE (editor.findControlForTests (id.toStdString())->isShowing());
-    }
-
-    CHECK_FALSE (editor.getCurve().isShowing());
-
-    // A row for each band, in the order the sound goes, under the picture: low over mid over high over the Master, each row's
-    // controls left to right as the sound meets them, its name at its head.
+    // A row for each band, in the order the sound goes: low over mid over high over the Master, each row's controls left
+    // to right as the sound meets them, its name at its head, its key at the head's left.
     const std::array<const char*, 3> bandNames { "low", "mid", "high" };
 
     for (size_t row = 0; row < bandNames.size(); ++row)
     {
         const juce::String band (bandNames[row]);
         CAPTURE (band);
-        const auto head = editor.getLocalArea (&editor.getBandRowButton ((int) row), editor.getBandRowButton ((int) row).getLocalBounds());
-        CHECK (head.getY() >= graphBounds.getBottom());
+        const auto head = boundsIn (editor, editor.getBandRowButton ((int) row));
+        CHECK (head.getY() >= boundsIn (editor, editor.getMonitor()).getBottom());
         CHECK (head.getRight() <= boundsOf (editor, band + "Mode").getX());
-
-        // Its key at the head's left, Space::xs clear of its name.
-        auto& key = editor.getBandKey ((int) row);
-        const auto keyBounds = editor.getLocalArea (&key, key.getLocalBounds());
+        const auto keyBounds = boundsIn (editor, editor.getBandKey ((int) row));
         CHECK (keyBounds.getRight() + phazite::ui::Space::xs <= head.getX());
         CHECK (keyBounds.getCentreY() == head.getCentreY());
         const std::array<juce::String, 5> columns { band + "Mode", band + "Pre", band + "Attack", band + "Release", band + "Post" };
@@ -417,9 +546,6 @@ TEST_CASE ("In the default dock the multiband's Main shows whole: its bands' pic
         CHECK (boundsOf (editor, band + "Attack").getHeight() == phazite::ui::valueStripHeight);
     }
 
-    // The table keeps its columns' own widths, at the left; the width to spare is the picture's.
-    CHECK (boundsOf (editor, "highPost").getRight() < graphBounds.getRight());
-
     CHECK (boundsOf (editor, "masterPre").getY() >= boundsOf (editor, "highPre").getBottom());
     CHECK (boundsOf (editor, "masterPre").getRight() <= boundsOf (editor, "masterCeiling").getX());
     CHECK (boundsOf (editor, "masterPost").getRight() <= boundsOf (editor, "lmhMix").getX());
@@ -435,144 +561,189 @@ TEST_CASE ("In the default dock the multiband's Main shows whole: its bands' pic
         CHECK (strip->getCaption() == juce::String (caption));
     }
 
-    // Nothing cut or squeezed, nothing over anything else.
     CHECK (findCut (editor).joinIntoString (", ") == juce::String());
     phazite::test::checkChildrenApart (editor);
-    phazite::test::checkChildrenApart (graph);
+
+    // Shorter, as the default dock is, the curve beside the table: by the rule, not by the dock's size.
+    editor.setSize (dockWidth, dockHeight);
+    CHECK (editor.showsOtherMain());
 }
 
-TEST_CASE ("At 1192 by 398 the multiband's Main and More show side by side, every name whole")
+TEST_CASE ("At 1192 by 398 and 1832 by 560 the multiband's Main and More show side by side, the curve and Monitor at the left, "
+           "the bands' picture at the right end, every name whole")
 {
     phazite::ui::LookAndFeel lookAndFeel;
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
     const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
     Song song;
     MultibandEditor editor (song.getDevice());
-    phazite::test::TestWindow window (editor, wideWidth, std::max (wideHeight, editor.getMinimumHeightAtWidth (wideWidth)));
-    CHECK (editor.getHeight() == wideHeight);
-    CHECK (editor.areViewsSideBySide());
-    CHECK_FALSE (editor.getLayout().usesPages());
+    std::vector<int> curveSides, monitorWidths;
 
-    // Main whole beside the master's controls, its curve and Monitor.
-    for (const auto& id : getMainIDs())
+    // The docks of a 1920 by 1080 window and of a 2560 by 1440 one.
+    for (const auto& [width, height] : { std::pair { wideWidth, wideHeight }, std::pair { 1832, 560 } })
     {
-        CAPTURE (id);
-        CHECK (isWhole (editor, id));
-    }
+        CAPTURE (width);
+        phazite::test::TestWindow window (editor, width, std::max (height, editor.getMinimumHeightAtWidth (width)));
+        CHECK (editor.getHeight() == height);
+        CHECK (editor.areViewsSideBySide());
+        CHECK_FALSE (editor.getLayout().usesPages());
 
-    const auto checkBand = [&editor] (int band)
-    {
-        CAPTURE (band);
-        CHECK (editor.getSelectedBand() == band);
+        // Main then More: the curve and Monitor at the left, over the table; the bands' picture at the right end, no wider than
+        // its slopes and three bands read, the width to spare Monitor's.
+        checkMainPictures (editor);
+        auto& graph = editor.getBandsGraph();
+        REQUIRE (graph.isShowing());
+        const auto graphBounds = boundsIn (editor, graph);
+        CHECK (boundsIn (editor, editor.getMonitor()).getRight() < graphBounds.getX());
+        CHECK (graphBounds.getRight() >= editor.getWidth() - phazite::ui::DeviceEditorBase::margin - 1);
+        CHECK (graph.getWidth() >= phazite::ui::GraphTint::minimumWidth);
+        CHECK (graph.getWidth() <= 240);
+        CHECK (editor.getMonitor().getWidth() > graph.getWidth());
+        curveSides.push_back (editor.getCurve().getWidth());
+        monitorWidths.push_back (editor.getMonitor().getWidth());
 
-        for (const auto& id : getMoreIDs (band))
+        for (const auto& id : getMainIDs())
         {
             CAPTURE (id);
             CHECK (isWhole (editor, id));
         }
 
-        CHECK (editor.getCurve().isShowing());
-        CHECK (editor.getCurve().getWidth() >= 116);
-        CHECK (editor.getBandButton (band).getToggleState());
-        CHECK (editor.getBandRowButton (band).getToggleState());
-        CHECK (findCut (editor).joinIntoString (", ") == juce::String());
-        phazite::test::checkChildrenApart (editor);
-    };
+        for (const auto& id : getPictureIDs())
+        {
+            CAPTURE (id);
+            CHECK (isWhole (editor, id));
+            CHECK (graphBounds.contains (boundsOf (editor, id)));
+        }
 
-    checkBand (Multiband::master);
+        const auto checkBand = [&editor] (int band)
+        {
+            CAPTURE (band);
+            CHECK (editor.getSelectedBand() == band);
 
-    // Look-Ahead, the low, mid and high bands' one, is the master's in More, and says it is the three bands'; Curve and
-    // Release Curve say what their numbers do.
-    CHECK (getTooltipOf (*editor.findControlForTests ("lmhDelay")).contains ("low, mid and high bands"));
-    CHECK (getTooltipOf (*editor.findControlForTests ("masterCurve")).contains ("1 the sharpest, 8 the roundest"));
-    CHECK (getTooltipOf (*editor.findControlForTests ("masterReleaseCurve")).contains ("1 evenly"));
+            for (const auto& id : getMoreIDs (band))
+            {
+                CAPTURE (id);
+                CHECK (isWhole (editor, id));
+            }
 
-    // A band's tab opens it, and its name in the table, More staying beside Main.
-    click (editor.getBandButton (Multiband::low));
-    checkBand (Multiband::low);
-    click (editor.getBandRowButton (Multiband::high));
-    checkBand (Multiband::high);
-    CHECK (editor.areViewsSideBySide());
-    CHECK_FALSE (song.song->getHistory().canUndo()); // picking a band changes nothing of the song
+            CHECK (editor.getBandButton (band).getToggleState());
+            CHECK (editor.getBandRowButton (band).getToggleState());
+            CHECK (findCut (editor).joinIntoString (", ") == juce::String());
+            phazite::test::checkChildrenApart (editor);
+        };
 
-    // Monitor and the Sidechain part show, each in turn where they share a column under tabs.
-    auto monitorShown = false, sidechainShown = false;
+        editor.selectBand (Multiband::master);
+        checkBand (Multiband::master);
 
-    forEveryPageOfMore (editor,
-                        [&]
-                        {
-                            monitorShown = monitorShown || editor.isMonitorShowing();
-                            sidechainShown = sidechainShown || editor.isSidechainShowing();
-                            CHECK (findCut (editor).joinIntoString (", ") == juce::String());
-                        });
+        // Look-Ahead, the low, mid and high bands' one, is the master's in More, and says it is the three bands'; Curve and
+        // Release Curve say what their numbers do.
+        CHECK (getTooltipOf (*editor.findControlForTests ("lmhDelay")).contains ("low, mid and high bands"));
+        CHECK (getTooltipOf (*editor.findControlForTests ("masterCurve")).contains ("1 the sharpest, 8 the roundest"));
+        CHECK (getTooltipOf (*editor.findControlForTests ("masterReleaseCurve")).contains ("1 evenly"));
 
-    CHECK (monitorShown);
-    CHECK (sidechainShown);
+        // A band's tab selects it, and its name in the table, More staying beside Main.
+        click (editor.getBandButton (Multiband::low));
+        checkBand (Multiband::low);
+        click (editor.getBandRowButton (Multiband::high));
+        checkBand (Multiband::high);
+        CHECK (editor.areViewsSideBySide());
+        CHECK_FALSE (song.song->getHistory().canUndo()); // picking a band changes nothing of the song
+
+        // The Sidechain part shows, in turn where it shares a column with the band under tabs.
+        auto sidechainShown = false;
+
+        forEveryPageOfMore (editor,
+                            [&]
+                            {
+                                sidechainShown = sidechainShown || editor.isSidechainShowing();
+                                CHECK (findCut (editor).joinIntoString (", ") == juce::String());
+                            });
+
+        CHECK (sidechainShown);
+    }
+
+    // In the taller and wider dock, the curve and Monitor grow: they are the device's most important pictures.
+    REQUIRE (curveSides.size() == 2);
+    CHECK (curveSides[1] > curveSides[0]);
+    CHECK (monitorWidths[1] > monitorWidths[0]);
 }
 
-TEST_CASE ("In the default dock a click on a band's name in Main opens it in More, where every name shows whole")
+TEST_CASE ("A click on a band's name in Main's whole table selects it in place: its curve and Monitor show it, More a click away")
 {
     phazite::ui::LookAndFeel lookAndFeel;
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
     const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
     Song song;
-    MultibandEditor editor (song.getDevice());
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
-    REQUIRE_FALSE (editor.isMoreView (editor.getShownView()));
 
-    // The mid band's name: More, on the mid band, its controls showing, its tab lit.
+    // The mid band's corner lower than the others', so that its curve shows which band it is.
+    const auto midCornerY = idOf (Multiband::getPointParameter (Multiband::mid, 1, curves::pointY));
+    song.getDevice().getParameter (midCornerY.toStdString()).setValue (0.5f);
+    song.song->getHistory().clear();
+
+    MultibandEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, dockWidth, tallDockHeight);
+    REQUIRE_FALSE (editor.isMoreView (editor.getShownView()));
+    REQUIRE (editor.getCurve().getPoints().size() > 1);
+    CHECK (editor.getCurve().getPoints()[1][(size_t) curves::pointY] != doctest::Approx (0.5f));
+
+    // The mid band's name: the mid band selected, Main staying, its curve and Monitor showing it, its name and More's tab lit.
     auto& head = editor.getBandRowButton (Multiband::mid);
     CHECK (head.getButtonText() == juce::String ("Mid"));
     CHECK (head.getTooltip().contains ("Mid"));
     click (head);
-    CHECK (editor.isMoreView (editor.getShownView()));
     CHECK (editor.getSelectedBand() == Multiband::mid);
+    CHECK_FALSE (editor.isMoreView (editor.getShownView()));
+    checkMainPictures (editor);
+    CHECK (editor.getCurve().getPoints()[1][(size_t) curves::pointY] == doctest::Approx (0.5f));
+    CHECK (head.getToggleState());
+    CHECK_FALSE (editor.getBandRowButton (Multiband::master).getToggleState());
     CHECK (editor.getBandButton (Multiband::mid).getToggleState());
-    CHECK (editor.findControlForTests ("midStereo")->isShowing());
-    CHECK (editor.findControlForTests ("midRelease2")->isShowing());
-    CHECK_FALSE (editor.findControlForTests ("lowStereo")->isShowing());
+    CHECK_FALSE (song.song->getHistory().canUndo());
 
-    // Every page and part of More: nothing cut, each of the band's controls shown on one of them, its curve too.
+    // More, a click away on its button: the mid band there, every page and part of it with nothing cut, each of its controls
+    // shown on one of them.
+    auto* more = editor.getMoreButton();
+    REQUIRE (more != nullptr);
+    REQUIRE (more->isShowing());
+    click (*more);
+    CHECK (editor.isMoreView (editor.getShownView()));
+    CHECK (editor.findControlForTests ("midStereo")->isShowing());
+    CHECK_FALSE (editor.findControlForTests ("lowStereo")->isShowing());
     std::set<juce::String> shown;
-    auto curveShown = false;
 
     forEveryPageOfMore (editor,
                         [&]
                         {
                             CHECK (findCut (editor).joinIntoString (", ") == juce::String());
-                            curveShown = curveShown || editor.getCurve().isShowing();
 
                             for (const auto& id : getMoreIDs (Multiband::mid))
                                 if (isWhole (editor, id))
                                     shown.insert (id);
                         });
 
-    CHECK (curveShown);
     CHECK (shown.size() == getMoreIDs (Multiband::mid).size());
 
-    // The master's tab there, and Main again: the master's name lit in the table.
-    editor.showView (findView (editor, true));
-    waitForPresses (editor);
+    // The master's tab there, and Main again: the master's name lit in the table, its curve shown.
     click (editor.getBandButton (Multiband::master));
     CHECK (editor.getSelectedBand() == Multiband::master);
     editor.showView (findView (editor, false));
     CHECK (editor.getBandRowButton (Multiband::master).getToggleState());
     CHECK_FALSE (editor.getBandRowButton (Multiband::mid).getToggleState());
+    CHECK (editor.getCurve().getPoints()[1][(size_t) curves::pointY] != doctest::Approx (0.5f));
     CHECK_FALSE (song.song->getHistory().canUndo());
 
-    // Enter on a band's name opens it too, the keyboard's focus going to its tab, which shows in More.
+    // Enter on a band's name selects it too, the keyboard's focus staying on it.
     auto& high = editor.getBandRowButton (Multiband::high);
     high.grabKeyboardFocus();
     REQUIRE (high.hasKeyboardFocus (false));
     window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
     phazite::test::dispatchPendingMessages();
-    CHECK (editor.isMoreView (editor.getShownView()));
+    CHECK_FALSE (editor.isMoreView (editor.getShownView()));
     CHECK (editor.getSelectedBand() == Multiband::high);
-    CHECK (editor.getBandButton (Multiband::high).hasKeyboardFocus (false));
-    CHECK_FALSE (editor.areViewsHoldingPresses()); // a key's click has no second press to take
+    CHECK (high.hasKeyboardFocus (false));
 }
 
-TEST_CASE ("In the default dock the multiband's More shows on one page, each band beside its curve")
+TEST_CASE ("In the default dock the multiband's More shows on one page, each band beside the bands' picture")
 {
     const AppFontLook look;
     Song song;
@@ -580,15 +751,21 @@ TEST_CASE ("In the default dock the multiband's More shows on one page, each ban
     phazite::test::TestWindow window (editor, dockWidth, dockHeight);
     editor.showView (findView (editor, true));
 
-    // No pages: the band beside its curve, the Sidechain part under a tab beside the band's, Monitor beside the curve's; each
-    // of the band's controls whole under one of them.
+    // No pages: the band beside the bands' picture, the Sidechain part under a tab beside the band's; each of the band's
+    // controls whole under one of them, and the picture's slopes whole.
     for (int band = Multiband::low; band <= Multiband::master; ++band)
     {
         CAPTURE (band);
         editor.selectBand (band);
         CHECK (editor.getLayout().getNumPages() == 0);
         CHECK (editor.findControlForTests (idOf (Multiband::getBandParameter (band, Multiband::stereo)).toStdString())->isShowing());
-        CHECK (editor.getCurve().isShowing());
+        CHECK (editor.getBandsGraph().isShowing());
+        CHECK (editor.getBandsGraph().getWidth() >= 160); // its least (MultibandEditor.cpp: narrowestBands)
+        CHECK_FALSE (editor.getCurve().isShowing());
+
+        for (const auto& id : getPictureIDs())
+            CHECK (isWhole (editor, id));
+
         std::set<juce::String> shown;
 
         phazite::test::forEveryPage (editor.getLayout(),
@@ -628,15 +805,15 @@ TEST_CASE ("The multiband's two band choosers, the table's tabs and More's, neve
     }
 }
 
-TEST_CASE ("A double-click on a band's name in the default dock opens it in More, and its second click changes nothing there")
+TEST_CASE ("A double-click on a band's name in Main's whole table selects it in place and does nothing more")
 {
     Song song;
     MultibandEditor editor (song.getDevice());
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    phazite::test::TestWindow window (editor, dockWidth, tallDockHeight);
     REQUIRE_FALSE (editor.isMoreView (editor.getShownView()));
 
-    // Every value but the curves' points and the choices off its default, so that a second press landing on a control in More
-    // would change it (a knob's double-click puts it back to its default, a switch's press turns it).
+    // Every value but the curves' points and the choices off its default, so that a second press landing on a control would
+    // change it (a knob's double-click puts it back to its default, a switch's press turns it).
     for (const auto& parameter : Multiband::info.parameters)
     {
         if (isPoint (parameter.id) || ! parameter.choices.empty())
@@ -658,35 +835,28 @@ TEST_CASE ("A double-click on a band's name in the default dock opens it in More
     }
 
     song.song->getHistory().clear();
+    editor.refresh();
 
-    // Each band's name, double-clicked: More on that band, every value as it was, no value's field opened, no undo step.
+    // Each band's name, double-clicked: that band selected, Main staying, every value as it was, no value's field opened, no
+    // undo step.
     for (int band = Multiband::low; band <= Multiband::master; ++band)
     {
         CAPTURE (band);
-        editor.showView (findView (editor, false));
-        waitForPresses (editor);
         const auto before = getValuesBut (song, {});
         auto& head = editor.getBandRowButton (band);
         phazite::test::Mouse mouse (editor);
-        mouse.doubleClick (editor.getLocalArea (&head, head.getLocalBounds()).getCentre());
-        CHECK (editor.isMoreView (editor.getShownView()));
+        mouse.doubleClick (boundsIn (editor, head).getCentre());
+        mouse.pause();
+        CHECK_FALSE (editor.isMoreView (editor.getShownView()));
         CHECK (editor.getSelectedBand() == band);
+        CHECK (head.getToggleState());
+        CHECK (editor.getCurve().isShowing());
         CHECK (getValuesBut (song, {}) == before);
         CHECK_FALSE (song.song->getHistory().canUndo());
 
         for (auto* slider : phazite::test::findAll<phazite::ui::ValueSlider> (editor))
             CHECK (slider->getValueField() == nullptr);
     }
-
-    // For a double-click's time only: then More's controls take presses again.
-    CHECK (editor.areViewsHoldingPresses());
-    waitForPresses (editor);
-    auto* buttons = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("masterMode"));
-    REQUIRE (buttons != nullptr);
-    REQUIRE (buttons->isShowing());
-    click (buttons->getButton (2));
-    CHECK (song.valueOf ("masterMode") == doctest::Approx (2.0f));
-    CHECK (song.describeUndo() == juce::String ("Undo Change Master Mode"));
 }
 
 TEST_CASE ("At a third of the dock the multiband's table shows a band at a time under its tabs, every control reachable")
@@ -761,8 +931,9 @@ TEST_CASE ("At a third of the dock the multiband's table shows a band at a time 
     checkAt (thirdHeight, false);
     checkAt (wideHeight, true);
 
-    // Wide again: every row, the strips without their columns' names, which stand over the table.
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    // Wide again, and tall enough for the whole table: every row, the strips without their columns' names, which stand over
+    // the table.
+    phazite::test::TestWindow window (editor, dockWidth, tallDockHeight);
     auto* strip = dynamic_cast<phazite::ui::ValueStrip*> (editor.findControlForTests ("lowPre"));
     REQUIRE (strip != nullptr);
     CHECK (strip->getCaption().isEmpty());
@@ -774,6 +945,64 @@ TEST_CASE ("At a third of the dock the multiband's table shows a band at a time 
     }
 
     CHECK_FALSE (song.song->getHistory().canUndo());
+}
+
+TEST_CASE ("At a third of the dock the multiband's Main leads with the curve and Monitor, its pages and More's named by words none of "
+           "their tabs says")
+{
+    const AppFontLook look;
+    Song song;
+    MultibandEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, dockWidth / 3, thirdHeight);
+    editor.showView (findView (editor, false));
+    auto& layout = editor.getLayout();
+    REQUIRE (layout.usesPages());
+
+    // The first page the curve's, whole with its tools; Monitor's before the table's.
+    const auto firstShowing = [&] (const std::function<bool()>& shows)
+    {
+        for (int page = 0; page < layout.getNumPages(); ++page)
+        {
+            layout.showPage (page);
+
+            if (shows())
+                return page;
+        }
+
+        return -1;
+    };
+
+    const auto curvePage = firstShowing ([&] { return editor.getCurve().isShowing(); });
+    const auto monitorPage = firstShowing ([&] { return editor.isMonitorShowing(); });
+    const auto tablePage = firstShowing ([&] { return editor.getTableTab (Multiband::low).isShowing(); });
+    CHECK (curvePage == 0);
+    CHECK (monitorPage >= 0);
+    CHECK (monitorPage < tablePage);
+
+    layout.showPage (curvePage);
+    auto* tools = phazite::test::findAll<phazite::ui::DynamicsCurveTools> (editor).getFirst();
+    REQUIRE (tools != nullptr);
+    CHECK_FALSE (tools->isCompact());
+    CHECK (tools->getFreezeButton().isShowing());
+    CHECK (editor.getCurve().getWidth() >= 96);
+    CHECK (editor.getCurve().getWidth() == editor.getCurve().getHeight());
+
+    // Each page's name none of the tabs it shows says: not a band's name, nor More's parts' titles.
+    for (const auto more : { false, true })
+    {
+        CAPTURE (more);
+        editor.showView (findView (editor, more));
+
+        for (int page = 0; page < editor.getLayout().getNumPages(); ++page)
+        {
+            const auto name = editor.getLayout().getPageName (page);
+            CAPTURE (name);
+            CHECK (name.isNotEmpty());
+
+            for (const auto* tab : { "Low", "Mid", "High", "Master", "Band", "Sidechain" })
+                CHECK (name != juce::String (tab));
+        }
+    }
 }
 
 TEST_CASE ("A band's Mode is a list in the multiband's Main and four buttons in its More, the same parameter")
@@ -833,7 +1062,7 @@ TEST_CASE ("A value strip shows its value and title, drags, takes a value typed 
 {
     Song song;
     MultibandEditor editor (song.getDevice());
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    phazite::test::TestWindow window (editor, dockWidth, tallDockHeight); // the whole table
     auto* strip = dynamic_cast<phazite::ui::ValueStrip*> (editor.findControlForTests ("midAttack"));
     REQUIRE (strip != nullptr);
     REQUIRE (strip->isShowing());
@@ -953,7 +1182,7 @@ TEST_CASE ("A value strip draws no fill where its value stands at its origin, so
     const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
     Song song;
     MultibandEditor editor (song.getDevice());
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    phazite::test::TestWindow window (editor, dockWidth, tallDockHeight); // the whole table
     auto* strip = dynamic_cast<phazite::ui::ValueStrip*> (editor.findControlForTests ("midPost"));
     REQUIRE (strip != nullptr);
     REQUIRE (strip->isShowing());
@@ -982,7 +1211,9 @@ TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's lev
     Song song;
     MultibandEditor editor ((song.getDevice()));
     phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    editor.showView (findView (editor, true));
     auto& graph = editor.getBandsGraph();
+    REQUIRE (graph.isShowing());
     phazite::test::Mouse mouse (graph);
     const auto middle = juce::roundToInt (editor.getBandsY (-12.0f));
 
@@ -1007,7 +1238,10 @@ TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's lev
     CHECK (song.valueOf ("midPost") == doctest::Approx (0.0f));
     editor.refresh();
 
-    // Its strip, in the table under the picture, is the same parameter: dragged up, one undo step of the same name.
+    // Its strip, in Main's table (the mid band's row, beside the curve in the default dock), is the same parameter: dragged
+    // up, one undo step of the same name.
+    editor.selectBand (Multiband::mid);
+    editor.showView (findView (editor, false));
     auto* knob = dynamic_cast<phazite::ui::ValueStrip*> (editor.findControlForTests ("midPost"));
     REQUIRE (knob != nullptr);
     CHECK (knob->isShowing());
@@ -1022,6 +1256,7 @@ TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's lev
     CHECK (song.describeUndo() == juce::String ("Undo Change Mid Output"));
     phazite::undo (*song.song);
     CHECK (song.valueOf ("midPost") == doctest::Approx (0.0f));
+    editor.showView (findView (editor, true));
 
     // A level set on the strip is where the graph's band stands: dragged from there, it goes on from it.
     song.getDevice().getParameter ("midPost").setValue (-6.0f);
@@ -1038,15 +1273,15 @@ TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's lev
     CHECK (song.valueOf ("lowFrequency") == doctest::Approx (120.0f));
     CHECK (song.describeUndo() == juce::String ("Undo Change Low Frequency"));
 
-    // A click on a band, without a drag, selects it, Main staying, and changes nothing.
+    // A click on a band, without a drag, selects it, More staying, and changes nothing.
     mouse.pause();
     mouse.click ({ juce::roundToInt (editor.getBandsX (60.0)), middle });
     CHECK (editor.getSelectedBand() == Multiband::low);
-    CHECK_FALSE (editor.isMoreView (editor.getShownView()));
+    CHECK (editor.isMoreView (editor.getShownView()));
     CHECK (song.valueOf ("lowPost") == doctest::Approx (0.0f));
     CHECK (song.describeUndo() == juce::String ("Undo Change Low Frequency"));
 
-    // A double-click on a band's level puts it back at 0 dB, from above, at or under it, Main staying and nothing else
+    // A double-click on a band's level puts it back at 0 dB, from above, at or under it, More staying and nothing else
     // changing.
     for (const auto level : { 6.0f, 0.0f, -6.0f })
     {
@@ -1057,7 +1292,7 @@ TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's lev
         const auto steps = song.describeUndo();
         mouse.doubleClick ({ juce::roundToInt (editor.getBandsX (60.0)), juce::roundToInt (editor.getBandsY (level)) });
         CHECK (song.valueOf ("lowPost") == doctest::Approx (0.0f));
-        CHECK_FALSE (editor.isMoreView (editor.getShownView()));
+        CHECK (editor.isMoreView (editor.getShownView()));
         CHECK (getValuesBut (song, "lowPost") == others);
         CHECK (song.describeUndo() == (std::abs (level) > 0.0f ? juce::String ("Undo Change Low Output") : steps));
     }
@@ -1180,29 +1415,34 @@ TEST_CASE ("The multiband's curve has room for its toolbar's buttons wherever it
     auto* tools = phazite::test::findAll<phazite::ui::DynamicsCurveTools> (editor).getFirst();
     REQUIRE (tools != nullptr);
 
-    // In the dock, More on every width up to where it shows beside Main, its curve at its narrowest and wider.
-    editor.openBand (Multiband::low);
+    // Main, from a third of the dock to where it shows beside More, in the default dock's height and a 1920 by 1080 window's,
+    // its curve at its narrowest and wider.
+    editor.selectBand (Multiband::low);
 
-    for (int width = dockWidth; width <= wideWidth; width += 8)
+    for (int width = dockWidth / 3; width <= wideWidth; width += 8)
     {
-        CAPTURE (width);
-        editor.setSize (width, dockHeight);
-        editor.showView (findView (editor, true));
-        phazite::test::forEveryPage (editor.getLayout(),
-                                     [&]
-                                     {
-                                         if (editor.getCurve().isShowing())
+        for (const auto height : { dockHeight, wideHeight })
+        {
+            CAPTURE (width);
+            CAPTURE (height);
+            editor.setSize (width, height);
+            editor.showView (findView (editor, false));
+            phazite::test::forEveryPage (editor.getLayout(),
+                                         [&]
                                          {
-                                             CHECK_FALSE (tools->isCompact());
-                                             CHECK (tools->getFreezeButton().isShowing());
-                                         }
-                                     });
+                                             if (editor.getCurve().isShowing())
+                                             {
+                                                 CHECK_FALSE (tools->isCompact());
+                                                 CHECK (tools->getFreezeButton().isShowing());
+                                                 CHECK (editor.getCurve().getWidth() == editor.getCurve().getHeight());
+                                             }
+                                         });
+        }
     }
 
     // In the dock, Freeze by its button: the curve takes no edits until Freeze is off again.
     editor.setSize (dockWidth, dockHeight);
-    editor.showView (findView (editor, true));
-    waitForPresses (editor);
+    editor.showView (findView (editor, false));
     auto clicked = false;
 
     phazite::test::forEveryPage (editor.getLayout(),
@@ -1571,7 +1811,9 @@ TEST_CASE ("The multiband's picture draws how far each band's compressor turns i
     multiband->prepare (48000.0, 480);
     MultibandEditor editor (device);
     phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    editor.showView (findView (editor, true));
     auto& graph = editor.getBandsGraph();
+    REQUIRE (graph.isShowing());
     const auto pixelBelowLevel = [&] (juce::Image& image, double frequency)
     {
         const auto at =
@@ -1622,7 +1864,9 @@ TEST_CASE ("A multiband band's key, as a chain's: a click mutes the band, a righ
 {
     Song song;
     MultibandEditor editor (song.getDevice());
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    // Main's keys beside More's picture.
+    phazite::test::TestWindow window (editor, wideWidth, wideHeight);
+    REQUIRE (editor.areViewsSideBySide());
     const auto tick = [] { juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); };
 
     auto& low = editor.getBandKey (Multiband::low);
@@ -1700,6 +1944,9 @@ std::vector<std::pair<juce::String, juce::String>> getSubmenus (const juce::Popu
 TEST_CASE ("A right-click on a multiband band's name, in its head and in its tab at a third of the dock, shows its key's Mute "
            "and Solo menus; the master's has none")
 {
+    // The right-click shows the menu, which JUCE places on its display: without one (Linux CI's machine), it read a display
+    // that wasn't there and crashed. JUCE workaround T3 (docs/juce-workarounds.md).
+    const phazite::test::ScopedDisplay display;
     Song song;
     MultibandEditor editor (song.getDevice());
     phazite::test::TestWindow window (editor, dockWidth, dockHeight);
@@ -1725,7 +1972,13 @@ TEST_CASE ("A right-click on a multiband band's name, in its head and in its tab
     juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages(); // its window gone now, not as the program ends, when JUCE's singletons go
 
+    // At a third, the table's page comes after the curve's and Monitor's.
     editor.setSize (dockWidth / 3, thirdHeight);
+    auto& layout = editor.getLayout();
+
+    for (int page = 0; page < layout.getNumPages() && ! editor.getTableTab (Multiband::mid).isShowing(); ++page)
+        layout.showPage (page);
+
     REQUIRE (editor.getTableTab (Multiband::mid).isShowing());
     CHECK (getSubmenus (phazite::ui::ParameterMenuClicks::getMenuOf (editor.getTableTab (Multiband::mid)))
            == Submenus { { "Mute", "Mid Mute" }, { "Solo", "Mid Solo" } });
@@ -1736,7 +1989,9 @@ TEST_CASE ("A multiband band's key counts solos as they are heard: the mid band 
 {
     Song song;
     MultibandEditor editor (song.getDevice());
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    // Main's keys beside More's picture.
+    phazite::test::TestWindow window (editor, wideWidth, wideHeight);
+    REQUIRE (editor.areViewsSideBySide());
     auto device = song.getDevice();
     const auto tick = [] { juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); };
     const auto silenced = [&] (int band)

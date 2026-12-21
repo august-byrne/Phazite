@@ -532,25 +532,55 @@ FilterView::FilterView (const juce::String& title, ParameterHandle c, ParameterH
     setTitle (title);
     setDescription (words::synthParts::descriptions::theFiltersResponseAnd);
 
-    // A drag moves the dot, both values as one undo step.
-    const auto area = [this] { return getLocalBounds().toFloat().reduced (2.0f); };
+    shownValues = readValues();
+
+    // A drag moves the dot, both values as one undo step: sideways the cutoff, up and down the resonance, from none at the
+    // bottom to all at the top, as far as the pointer goes (the dot itself rides the curve, wherever the resonance puts it).
+    const auto area = [this] { return getCurveArea(); };
     dot.setDrag ({ &cutoff, [this] (float hertz) { return getFrequencies().xFor (hertz); },
                    [this] (float x) { return (float) getFrequencies().frequencyAt (x); } },
                  { &resonance, [area] (float amount) { return area().getBottom() - amount * area().getHeight(); },
                    [area] (float y) { return juce::jlimit (0.0f, 1.0f, (area().getBottom() - y) / std::max (1.0f, area().getHeight())); } },
-                 [this] { repaint(); });
+                 [this]
+                 {
+                     shownValues = readValues();
+                     repaint();
+                 });
+}
+
+void FilterView::setFold (Fold newFold)
+{
+    fold = std::move (newFold);
+    repaint();
+}
+
+juce::Rectangle<float> FilterView::getCurveArea() const
+{
+    return getLocalBounds().toFloat().reduced (2.0f);
 }
 
 graph::FrequencyAxis FilterView::getFrequencies() const
 {
-    return { getLocalBounds().toFloat().reduced (2.0f) };
+    return { getCurveArea() };
+}
+
+float FilterView::getDecibels (double cutoffHertz, double frequency) const
+{
+    const auto gain = magnitude (shownValues, cutoffHertz, frequency);
+    return (float) juce::Decibels::gainToDecibels (gain, (double) lowestGain - 1.0);
+}
+
+float FilterView::getCurveDecibels (double frequency) const
+{
+    return getDecibels (cutoff.getValue(), frequency);
 }
 
 juce::Point<float> FilterView::getDotPosition() const
 {
-    const auto area = getLocalBounds().toFloat().reduced (2.0f);
-    return { getFrequencies().xFor (cutoff.getValue()),
-             area.getBottom() - juce::jlimit (0.0f, 1.0f, resonance.getValue()) * area.getHeight() };
+    const auto area = getCurveArea();
+    const auto hertz = cutoff.getValue();
+    const graph::LevelAxis levels { area, lowestGain, highestGain };
+    return graph::placeOnCurve (area, getFrequencies().xFor (hertz), levels.yFor (getDecibels (hertz, hertz)), GraphTint::levelDotRadius);
 }
 
 void FilterView::setReadoutWord (std::function<juce::String (const std::vector<float>&)> word)
@@ -571,7 +601,8 @@ juce::String FilterView::getReadout() const
 void FilterView::tick()
 {
     shownPlaying = playing != nullptr ? playing() : 0.0f;
-    auto numbers = readValues();
+    shownValues = readValues();
+    auto numbers = shownValues;
     numbers.insert (numbers.end(), { cutoff.getValue(), resonance.getValue(), shownPlaying });
 
     if (drawn.changed (std::move (numbers)))
@@ -583,23 +614,25 @@ void FilterView::paint (juce::Graphics& g)
     paintFrame (g, *this);
     const auto& p = getPalette (*this);
     const auto tint = getDeviceTint (*this);
-    const auto area = getLocalBounds().toFloat().reduced (2.0f);
+    const auto area = getCurveArea();
     const auto frequencies = getFrequencies();
     const graph::LevelAxis levels { area, lowestGain, highestGain };
     graph::paintFrequencyGrid (g, p, frequencies, false);
 
-    const auto values = readValues();
+    shownValues = readValues();
+
+    // The curve with the cutoff at a frequency, up to where it folds back what comes in (Sample & Hold's cutoff), if it does.
+    const auto getFold = [&] (double at) { return fold != nullptr ? fold (shownValues, at) : 0.0; };
     const auto curveAt = [&] (double at)
     {
-        return graph::makeCurve (area,
-                                 [&] (float x)
-                                 {
-                                     const auto gain = magnitude (values, at, frequencies.frequencyAt (x));
-                                     return levels.yFor ((float) juce::Decibels::gainToDecibels (gain, (double) lowestGain - 1.0));
-                                 });
+        const auto band = graph::getFoldBand (frequencies, getFold (at));
+        return graph::makeCurve (band.isEmpty() ? area : area.withRight (band.getX()),
+                                 [&] (float x) { return levels.yFor (getDecibels (at, frequencies.frequencyAt (x))); });
     };
 
-    // Where the newest note plays it, faint, then as set.
+    // The band it folds back, as set; where the newest note plays it, faint; then the curve as set.
+    graph::paintFoldBand (g, p, frequencies, getFold (cutoff.getValue()), tint);
+
     if (shownPlaying > 0.0f)
     {
         g.setColour (p.text.withAlpha (GraphTint::marker));
@@ -609,7 +642,7 @@ void FilterView::paint (juce::Graphics& g)
     g.setColour (tint);
     g.strokePath (curveAt (cutoff.getValue()), juce::PathStrokeType (GraphTint::curveWidth));
 
-    // The dot, ringed under the pointer and while dragged.
+    // The dot on the curve, ringed under the pointer and while dragged.
     const auto at = getDotPosition();
     g.fillEllipse (juce::Rectangle<float> (2.0f * GraphTint::levelDotRadius, 2.0f * GraphTint::levelDotRadius).withCentre (at));
 
@@ -637,7 +670,7 @@ FilterView& SynthEditorBase::makeFilterView (const FilterParameters& filter, con
 
     auto read = std::make_shared<Values> (Values { getAllParameters (device, info), getDefaultValues (info) });
 
-    return keep (std::make_unique<FilterView> (
+    auto& view = keep (std::make_unique<FilterView> (
         words::synthParts::texts::filterResponse, getParameterOf (device, filter.cutoff), getParameterOf (device, filter.resonance),
         [read]
         {
@@ -650,6 +683,24 @@ FilterView& SynthEditorBase::makeFilterView (const FilterParameters& filter, con
             return magnitude (values, cutoffHertz, frequency, scope != nullptr ? scope->getSampleRate() : 48000.0);
         },
         std::move (playing)));
+
+    // Sample & Hold folds back what is above its cutoff (up to half the rate: whatever the rate the synth plays its filter at,
+    // above the graph's 20 kHz there).
+    view.setFold (
+        [this, type = (size_t) filter.type.getIndex()] (const std::vector<float>& values, double cutoffHertz)
+        {
+            using devices::dsp::FilterMode;
+
+            if (type >= values.size() || devices::dsp::toFilterMode (values[type]) != FilterMode::sampleAndHold)
+                return 0.0;
+
+            auto* scope = device.getScope();
+            const auto rate = scope != nullptr ? scope->getSampleRate() : 48000.0;
+            return devices::dsp::getFoldFrequency (
+                devices::dsp::makeMultimode ({ .mode = FilterMode::sampleAndHold, .frequency = cutoffHertz }, rate), rate);
+        });
+
+    return view;
 }
 
 namespace

@@ -1607,7 +1607,58 @@ bool DeviceLayout::placeFlowWhereFits (juce::Rectangle<int> area)
 void DeviceLayout::placeRow (const std::vector<size_t>& row, juce::Rectangle<int> area, bool underTitles)
 {
     const auto pieces = getWholePieces (row);
-    placePlanned (pieces, area, planRow (pieces, area.getWidth(), area.getHeight()), underTitles);
+    auto plan = planRow (pieces, area.getWidth(), area.getHeight());
+
+    if (underTitles)
+        fitWidthsToHeight (pieces, plan, area.getHeight());
+
+    placePlanned (pieces, area, plan, underTitles);
+}
+
+void DeviceLayout::fitWidthsToHeight (const Page& row, RowPlan& plan, int height) const
+{
+    // A part whose width follows its height (Part::widthAt), alone in its column: as wide as that, within its least and what
+    // the columns that take width have above theirs, the first of them first.
+    const auto taker = [&] (size_t n) { return ! plan.flat[n] && takesWidth (row[n].column); };
+
+    for (size_t n = 0; n < row.size(); ++n)
+    {
+        const auto& parts = columns[row[n].column];
+
+        if (plan.flat[n] || parts.size() != 1 || parts.front().widthAt == nullptr)
+            continue;
+
+        auto room = 0;
+        auto anyTaker = false;
+
+        for (size_t t = 0; t < row.size(); ++t)
+        {
+            if (t == n || ! taker (t))
+                continue;
+
+            anyTaker = true;
+            room += std::max (0, plan.widths[t] - getMinimumWidthOf (row[t].column));
+        }
+
+        if (! anyTaker)
+            continue;
+
+        const auto& part = parts.front();
+        const auto least = getLeastWidth (part);
+        const auto wanted = std::max (least, part.widthAt (std::max (0, height - getTitleHeight (part))));
+        auto change = std::min (wanted - plan.widths[n], room);
+        plan.widths[n] += change;
+
+        for (size_t t = 0; t < row.size() && change != 0; ++t)
+        {
+            if (t == n || ! taker (t))
+                continue;
+
+            const auto given = change > 0 ? std::min (change, std::max (0, plan.widths[t] - getMinimumWidthOf (row[t].column))) : change;
+            plan.widths[t] -= given;
+            change -= given;
+        }
+    }
 }
 
 void DeviceLayout::placePlanned (const Page& row, juce::Rectangle<int> area, const RowPlan& plan, bool underTitles)

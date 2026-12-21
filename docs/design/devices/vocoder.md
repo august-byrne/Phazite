@@ -76,16 +76,19 @@ Picking a track for the vocoder makes Track the carrier in the same undo step.
 
 ## Its editor
 
-A hardware vocoder's bank of lights: a column for each band, as high as the voice is in it, standing where the carrier
-plays that band, over a mark where the band listens to the voice, so the Formant shows as the columns leaning away
-from their marks. It shows how loud the carrier plays and has a light for the consonants it hears. Of the carrier,
-which the header names, it says only what the header doesn't: the buzz's note ("Buzz C3"), or, in the warning colour,
-"Track: pick one in the header" while Track has no track.
+A hardware vocoder's bank of lights over its bands. At rest the picture draws each band faintly, a bell where the
+carrier plays that band, as wide as Band Width makes it (its two band-pass sections, `Vocoder::getBandShape()`), so
+that Bands, Low, High, Band Width and Formant show before anything plays, and calmly, with no grid of unlit lights. While
+a voice sounds, a column of lights stands over each band, as high as the voice is in it, over a mark where the band
+listens to the voice, so the Formant shows as the columns leaning away from their marks. It shows how loud the carrier
+plays and has a light for the consonants it hears. Of the carrier, which the header names, it says only what the header
+doesn't: the buzz's note ("Buzz C3"), or, in the warning colour, "Track: pick one in the header" while Track has no
+track.
 
 A drag sideways over the picture moves the Formant, as one undo step: the pointer is a left-and-right arrow there, the
 lines from the marks to the columns light up, and the hint bar says what a drag does. The picture says how many bands
-there are and their range ("40 bands  80 Hz to 12 kHz") while More's controls, which set them, don't show beside it,
-and only where that fits beside what it says of the carrier.
+there are and their range ("40 bands  80 Hz to 12 kHz") wherever that fits beside what it says of the carrier, with
+More's controls beside it or not: the picture is where the bands are seen, and it says what they are.
 
 The Carrier is the header's, its four buttons (a list where the header is narrow), each with a tooltip of what it
 plays, and with them the picker of the carrier's track (after them, or under them where the header is narrow), faint while the carrier isn't Track: its tooltip and its menu

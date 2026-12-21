@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Displays that Phazite's synths share (docs/design.md, section 9): an envelope's shape, with how far the newest note has
 // got; an LFO's wave, with where it is in its cycle; and a filter's response, which moves with the note as its envelope and
-// LFO open and close it, with a dot at the cutoff (as high as the resonance) to drag. Their editors give them their
+// LFO open and close it, with a dot on the curve at the cutoff to drag. Their editors give them their
 // parameters' handles and what the synth plays (functions read once a refresh); each refreshes from the DisplayTicker. And
 // the parts the synths' editors build of them alike (SynthEditorBase).
 #pragma once
@@ -152,8 +152,10 @@ private:
 // values, and the random one as one level across the cycle, as it holds one value a cycle.
 float getDrawnLfoValue (int shape, float phase);
 
-// A filter's response: at its cutoff as set, and, fainter, where the newest note plays it now; a dot at the cutoff, as high
-// as the resonance, which a drag from anywhere moves (both, as one undo step, as far as the pointer goes: GraphDot, which keeps
+// A filter's response: at its cutoff as set, and, fainter, where the newest note plays it now; Sample & Hold's up to its
+// cutoff, and the band above it folded back (graph::paintFoldBand()). A dot on the curve at the cutoff, as high as the curve
+// is there (graph::placeOnCurve()), so that it rises with the peak as the resonance grows, which a drag from anywhere moves
+// (sideways the cutoff, up and down the resonance, both as one undo step, as far as the pointer goes: GraphDot, which keeps
 // every graph's grammar); the readout says the cutoff, and the resonance too while the pointer is over the picture.
 class FilterView : public juce::Component,
                    public juce::TooltipClient,
@@ -166,7 +168,15 @@ public:
     FilterView (const juce::String& title, ParameterHandle cutoff, ParameterHandle resonance,
                 std::function<std::vector<float>()> readValues, Response magnitude, std::function<float()> playing);
 
+    // Where the response folds back what comes in, for the values with the cutoff at a frequency (Sample & Hold's: its
+    // cutoff), 0 for none; unset, it folds nothing.
+    using Fold = std::function<double (const std::vector<float>& values, double cutoff)>;
+    void setFold (Fold);
+
+    // Where it draws its dot, in its own coordinates: on the curve at the cutoff. And the curve's level at a frequency, in
+    // decibels, as drawn (down to just under its bottom).
     juce::Point<float> getDotPosition() const;
+    float getCurveDecibels (double frequency) const;
 
     // A word its readout says before the cutoff, for the values (the Synth's "Driven"), or none.
     void setReadoutWord (std::function<juce::String (const std::vector<float>& values)>);
@@ -182,12 +192,16 @@ private:
     std::function<std::vector<float>()> readValues;
     Response magnitude;
     std::function<float()> playing;
+    Fold fold;
     std::function<juce::String (const std::vector<float>&)> readoutWord;
     float shownPlaying = 0.0f;
+    std::vector<float> shownValues; // read at each tick, drawing and drag, for the dot to sit on the curve drawn
     DrawnNumbers drawn;
     GraphDot dot { *this, [this] { return getDotPosition(); } }; // which drags the cutoff and the resonance
 
+    juce::Rectangle<float> getCurveArea() const;
     graph::FrequencyAxis getFrequencies() const;
+    float getDecibels (double cutoffHertz, double frequency) const;
     void tick() override;
 };
 

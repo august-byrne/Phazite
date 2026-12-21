@@ -23,6 +23,7 @@
 #include <array>
 #include <cmath>
 #include <initializer_list>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -40,14 +41,19 @@ namespace
     constexpr int pointsPerWave = 72;               // where each slice's wave is drawn through
     constexpr int playedPoints = 4 * pointsPerWave; // and the one it plays, through its warp (sync's repeats among them)
 
-    // A table's drawing: its name's strip a pill inset in its top, Space::s in from its sides and top, and the slices under
-    // it from as far again below it.
+    // A table's drawing: its name's strip a pill inset in its top, Space::s in from its sides and top, floating over the
+    // slices, which take the drawing's whole height under it: the back ones rise to the strip's foot, and every slice's wave,
+    // the one played at any depth among them, stays whole under it.
     juce::Rectangle<int> getNameStrip (juce::Rectangle<int> drawing)
     {
         return drawing.reduced (Space::s).removeFromTop (WavetableTint::nameHeight);
     }
 
-    constexpr int surfaceTop = Space::s + WavetableTint::nameHeight + Space::s;
+    constexpr int stripFoot = Space::s + WavetableTint::nameHeight;
+
+    // How far a slice's wave reaches from its box's middle, up and down, as a part of the box's height: the box's top a
+    // little above its highest peak.
+    constexpr float waveReach = 0.45f;
 
     juce::String getOscillatorName (int osc)
     {
@@ -357,8 +363,11 @@ namespace
     // maximized window's dock, where the filter's column is as narrow as the oscillators' rows let it be, and at a third of
     // the dock where it is tall enough), in as many columns as fit whole, in more rows, the response lower, down to its least,
     // so that no name or control is squeezed; where the height doesn't hold those rows (a third of the default dock), in as
-    // many columns as their knobs fit, narrowed.
-    class FilterContent : public juce::Component
+    // many columns as their knobs fit, narrowed. Beside an oscillator's drawing, its top on the same line (a maximized
+    // window's dock), the response is no taller than that drawing, so that the two end on one line too; the controls stay
+    // where they are, at its foot, the room it gives under the response.
+    class FilterContent : public juce::Component,
+                          private juce::ComponentListener
     {
     public:
         FilterContent (juce::Component& response, ParameterControls& filterControls)
@@ -368,6 +377,19 @@ namespace
             controls.wrapWhereNarrow();
             addAndMakeVisible (picture);
             addAndMakeVisible (controls);
+        }
+
+        ~FilterContent() override
+        {
+            if (beside != nullptr)
+                beside->removeComponentListener (this);
+        }
+
+        // The oscillator's drawing it lines its response up with, wherever the two stand side by side.
+        void lineUpWith (juce::Component& drawing)
+        {
+            beside = &drawing;
+            drawing.addComponentListener (this);
         }
 
         // The response's height, as the FM synth's and the Sampler's filters draw theirs (SynthEditorBase::makeFilterPart()),
@@ -394,12 +416,30 @@ namespace
             auto area = getLocalBounds();
             controls.setBounds (area.removeFromBottom (getControlsHeightAt (getWidth(), getHeight())));
             area.removeFromBottom (Space::xs);
-            picture.setBounds (area);
+            picture.setBounds (area.withHeight (std::min (area.getHeight(), getLinedUpHeight())));
         }
 
     private:
         juce::Component& picture;    // the editor's
         ParameterControls& controls; // the editor's
+        juce::Component::SafePointer<juce::Component> beside;
+
+        // The height of the oscillator's drawing beside it, where both show and their tops are on one line, and it is no
+        // shorter than the response's least; else no limit.
+        int getLinedUpHeight() const
+        {
+            constexpr int none = std::numeric_limits<int>::max();
+
+            if (beside == nullptr || ! beside->isShowing() || ! isShowing())
+                return none;
+
+            const auto drawing = getLocalArea (beside->getParentComponent(), beside->getBounds());
+            return drawing.getY() == 0 && drawing.getHeight() >= pictureMinimumHeight ? drawing.getHeight() : none;
+        }
+
+        // The drawing moved, grew or showed (laid out after it, or on another page): placed again.
+        void componentMovedOrResized (juce::Component&, bool, bool) override { resized(); }
+        void componentVisibilityChanged (juce::Component&) override { resized(); }
 
         // Its controls' rows at a width and height: in whole columns where the response keeps its least over them, else
         // narrowed.
@@ -433,12 +473,12 @@ public:
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
         drag.onCancelled = [this] { repaint(); };
 
-        // All of it under its name's strip: the position, by a drag alone (no double-click or menu of the grammar's, which its
+        // All of it under its name's strip's foot: the position, by a drag alone (no double-click or menu of the grammar's, which its
         // knob has). Under the pointer, what a drag moves lights up: the frame it plays.
         drag.makeHandles = []
         {
             return std::vector<graph::Handle> { { .shape = graph::Handle::Shape::area,
-                                                  .up = { (float) surfaceTop, graph::Handle::everywhere.getEnd() },
+                                                  .up = { (float) stripFoot, graph::Handle::everywhere.getEnd() },
                                                   .cursor = juce::MouseCursor::DraggingHandCursor,
                                                   .revertsOnDoubleClick = false } };
         };
@@ -543,7 +583,7 @@ public:
         g.setColour (dropping ? palette.accent : palette.border);
         g.drawRoundedRectangle (area.reduced (0.5f), getShapeCorner (*this, cornerRadius), 1.0f);
 
-        // Its name's strip, a pill a shade lighter than the inlay, inset in its top, over which no slice runs.
+        // Its name's strip, a pill a shade lighter than the inlay, inset in its top, over which no slice's wave runs.
         g.setColour (palette.text.withAlpha (WavetableTint::nameBand));
         g.fillRoundedRectangle (getNameStrip (getLocalBounds()).toFloat(), getShapeCorner (*this, WavetableTint::nameCorner));
 
@@ -581,8 +621,8 @@ public:
         }
 
         if (const auto readout = getReadout(); readout.isNotEmpty())
-            graph::paintReadout (g, getPalette (*this), area.withTrimmedTop ((float) surfaceTop).reduced ((float) Space::xs), readout,
-                                 juce::Justification::topLeft);
+            graph::paintReadout (g, getPalette (*this), area.withTrimmedTop ((float) (stripFoot + Space::xs)).reduced ((float) Space::xs),
+                                 readout, juce::Justification::topLeft);
 
         // Where a sound dropped on it would go: a wash over everything.
         if (dropping)
@@ -680,7 +720,8 @@ private:
         for (size_t i = 0; i < values.size(); ++i)
         {
             const auto along = values.size() > 1 ? (float) i / (float) (values.size() - 1) : 0.0f;
-            const juce::Point<float> point (box.getX() + along * box.getWidth(), box.getCentreY() - 0.45f * values[i] * box.getHeight());
+            const juce::Point<float> point (box.getX() + along * box.getWidth(),
+                                            box.getCentreY() - waveReach * values[i] * box.getHeight());
 
             if (i == 0)
                 wave.startNewSubPath (point);
@@ -705,20 +746,25 @@ private:
         repaint();
     }
 
-    // Where a slice at a position (0 to 1) is drawn, under its name's strip: the first at the front, at the bottom left, and
-    // the last at the back, at the top right, all of one size. Where the drawing is wider than its height keeps a wave's shape
-    // (the dock's page), the slices are no wider than WavetableTint::boxAspect times their height and the depth's step to the
-    // right takes the width left, up to a slice's own width, as if seen from lower down; the surface in the middle of what it
-    // doesn't fill. Where that would leave the surface less than WavetableTint::leastSurface of the width (a third of the
-    // dock), the slices take their usual share instead.
+    // Where a slice at a position (0 to 1) is drawn: the first at the front, at the bottom left, and the last at the back, at
+    // the top right, all of one size, the back one's highest peak Space::xs under its name's strip's foot, so that the one it
+    // plays is whole at any depth, and the front one's box Space::xs above the drawing's bottom; the back one standing
+    // WavetableTint::rise of that height higher than the front one. Where the drawing is wider than its height keeps a
+    // wave's shape (the dock's page), the slices are no wider than WavetableTint::boxAspect times their height and the
+    // depth's step to the right takes the width left, up to a slice's own width, as if seen from lower down; the surface in
+    // the middle of what it doesn't fill. Where that would leave the surface less than WavetableTint::leastSurface of the
+    // width (a third of the dock), the slices take their usual share instead.
     juce::Rectangle<float> placeSlice (float depth) const
     {
-        const auto area = getLocalBounds()
-                              .toFloat()
-                              .withTrimmedTop ((float) surfaceTop)
-                              .withTrimmedBottom ((float) Space::xs)
-                              .reduced ((float) Space::s, 0.0f);
-        const auto height = area.getHeight() * (1.0f - WavetableTint::rise);
+        const auto area = getLocalBounds().toFloat().withTrimmedBottom ((float) Space::xs).reduced ((float) Space::s, 0.0f);
+        const auto highestPeak = (float) (stripFoot + Space::xs);
+        const auto above = 0.5f - waveReach; // a box's height over its highest peak, as a part of it
+
+        // The box's height h, and the rise r h / (1 - r) above it: the back box's top (its peak less above h) and the front
+        // box's bottom span the room.
+        const auto height = std::max (1.0f, (area.getBottom() - highestPeak) / (1.0f / (1.0f - WavetableTint::rise) - above));
+        const auto rise = height * WavetableTint::rise / (1.0f - WavetableTint::rise);
+        const auto backTop = highestPeak - above * height;
         auto width = std::min (area.getWidth() * (1.0f - WavetableTint::shift), height * WavetableTint::boxAspect);
         auto shift = std::min (area.getWidth() - width, width);
 
@@ -729,7 +775,7 @@ private:
         }
 
         const auto left = area.getCentreX() - (width + shift) / 2.0f;
-        return { left + depth * shift, area.getY() + (1.0f - depth) * WavetableTint::rise * area.getHeight(), width, height };
+        return { left + depth * shift, backTop + (1.0f - depth) * rise, width, height };
     }
 
     // The wave the oscillator plays at a position in its table (0 to 1), at pointsPerWave + 1 places across its cycle: as
@@ -1018,6 +1064,7 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
                                     .freeAtEnd = [&filterContent] (int width, int height)
                                     { return filterContent.getRoomAtEnd (width, height); } };
     filterPart.titleSwitch = &makePartSwitch (Synth::filterOn, filterContent);
+    filterContent.lineUpWith (*views[1]);
 
     // Its level, last: a knob alone, untitled, as its name says what it is, at the right end of its column; under a tab (a
     // third of the dock), the Output names it.

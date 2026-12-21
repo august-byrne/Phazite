@@ -1106,7 +1106,12 @@ DynamicsCurveTools::DynamicsCurveTools (DynamicsCurve& c)
 
 int DynamicsCurveTools::getPreferredWidth() const
 {
-    return compact ? controlHeight + Space::s : 3 * (controlHeight + Space::s) + 2 * Space::xs;
+    return compact ? controlHeight + Space::s : getWholeWidth();
+}
+
+int DynamicsCurveTools::getWholeWidth()
+{
+    return 3 * (controlHeight + Space::s) + 2 * Space::xs;
 }
 
 void DynamicsCurveTools::setCompact (bool shouldBeCompact)

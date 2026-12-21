@@ -84,6 +84,10 @@ public:
     // which has none, as getMagnitude() gives it. For its editor's curve and tests.
     static double getHeardMagnitude (std::span<const float> parameters, double frequency, double sampleRate);
 
+    // Where Sample & Hold folds back what comes in, in hertz: its cutoff, up to half the rate (dsp::getFoldFrequency()); 0 for
+    // every other type. For its editor, which draws the band above it as folded back rather than as a level that passes.
+    static double getFoldFrequency (std::span<const float> parameters, double sampleRate);
+
     // Whether the values play the Driven filter: Character on Driven, and a type that has it. Whether their type has it (low-pass,
     // high-pass, band-pass and notch, which its Slope changes too: dsp::hasSlope()); the others play Clean at either Character.
     // And whether the Quality changes what they play: while Driven, or Clean with the drive turned up, which saturates what

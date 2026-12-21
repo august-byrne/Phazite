@@ -323,25 +323,23 @@ DeviceLayout::Part DeviceEditorBase::makeHeroPart (const std::vector<ParameterEn
 
 //==============================================================================
 // A choice of the header's as a list, where its buttons don't fit a row of the header by themselves: the same parameter, its
-// options by their names, each beside its picture where its buttons are pictures (PictureList), the one chosen brought in by
+// options by their names, the one chosen brought in by
 // the ticker as the buttons' is. The modes' too, where their tabs don't fit: then the tabs, hidden, are told of a change
 // (follow), as the editor follows them.
 namespace
 {
-    // A header's list's width: its longest option whole, beside its picture where it has one (PictureList::getWidthFor()).
-    int getHeaderListWidth (const std::vector<juce::String>& options, bool withPictures = false)
+    // A header's list's width: its longest option whole (PictureList::getWidthFor()).
+    int getHeaderListWidth (const std::vector<juce::String>& options)
     {
-        return PictureList::getWidthFor (options, withPictures);
+        return PictureList::getWidthFor (options, false);
     }
 
     class HeaderList : public PictureList,
                        private DisplayTicker::Display
     {
     public:
-        HeaderList (const DeviceHandle& device, devices::DeviceParameter parameter, const devices::ParameterInfo& info,
-                    OptionPicture pictures = nullptr)
-            : PictureList (pictures),
-              DisplayTicker::Display (static_cast<juce::Component&> (*this))
+        HeaderList (const DeviceHandle& device, devices::DeviceParameter parameter, const devices::ParameterInfo& info)
+            : DisplayTicker::Display (static_cast<juce::Component&> (*this))
         {
             setMouseClickGrabsKeyboardFocus (false); // a click leaves the keys where they were, as the tabs it stands for
             auto handle = getParameterOf (device, parameter);
@@ -354,7 +352,7 @@ namespace
             for (const auto& choice : info.choices)
                 options.push_back (phazite::toString (choice));
 
-            width = getHeaderListWidth (options, pictures != nullptr);
+            width = getHeaderListWidth (options);
 
             // A choice made here, then what follows it told at once.
             auto choose = std::move (onChange);
@@ -741,30 +739,6 @@ void DeviceEditorBase::addHeaderChoice (devices::DeviceParameter parameter, cons
     head.owned.push_back (std::move (list));
 }
 
-void DeviceEditorBase::addHeaderPictures (devices::DeviceParameter parameter, ChoiceButtons::Picture picture,
-                                          const std::vector<juce::String>& tooltips)
-{
-    const auto* info = findParameterInfo (device, parameter);
-
-    if (info == nullptr)
-    {
-        jassertfalse; // the device has no such parameter
-        return;
-    }
-
-    auto& head = getOrMakeHeader();
-    auto buttons = std::make_unique<ChoiceButtons> (device, parameter, ChoiceButtons::Direction::across, tooltips,
-                                                    std::vector<juce::String>(), picture);
-    auto& made = *buttons;
-    addControl (parameter, made);
-    auto list = std::make_unique<HeaderList> (device, parameter, *info, std::move (picture));
-    head.items.push_back ({ &made, made.getCompactWidth(), made.getCompactWidth(), allModes, list.get() });
-    head.addAndMakeVisible (made);
-    head.addChildComponent (*list);
-    head.owned.push_back (std::move (buttons));
-    head.owned.push_back (std::move (list));
-}
-
 void DeviceEditorBase::addHeaderSwitch (devices::DeviceParameter parameter, const juce::String& shownName, int atLeastWidth)
 {
     const auto* info = findParameterInfo (device, parameter);
@@ -808,14 +782,20 @@ void DeviceEditorBase::nameColumnOf (const juce::Component& content, const juce:
 
     for (auto& view : views)
     {
-        for (int column = 0; column < view.layout->getNumColumns(); ++column)
+        for (auto* layout : { view.layout.get(), view.other.get() })
         {
-            for (int part = 0; part < view.layout->getNumParts (column); ++part)
+            if (layout == nullptr)
+                continue;
+
+            for (int column = 0; column < layout->getNumColumns(); ++column)
             {
-                if (view.layout->getContent (column, part) == &content)
+                for (int part = 0; part < layout->getNumParts (column); ++part)
                 {
-                    view.layout->setColumnName (column, name);
-                    named = true;
+                    if (layout->getContent (column, part) == &content)
+                    {
+                        layout->setColumnName (column, name);
+                        named = true;
+                    }
                 }
             }
         }
@@ -853,11 +833,37 @@ void DeviceEditorBase::setParts (std::vector<DeviceLayout::Column> columns)
     finishLayout();
 }
 
-void DeviceEditorBase::setParts (std::vector<DeviceLayout::Column> main, std::vector<DeviceLayout::Column> more)
+void DeviceEditorBase::setParts (std::vector<DeviceLayout::Column> main, std::vector<DeviceLayout::Column> more,
+                                 const std::vector<int>& mainRows)
 {
     addView ({}, std::move (main), 0, false);
+
+    if (! mainRows.empty())
+        views.back().layout->setRows (mainRows);
+
     addView ({}, std::move (more), 0, true);
     finishLayout();
+}
+
+void DeviceEditorBase::setOtherMain (std::vector<DeviceLayout::Column> columns, const std::vector<int>& rows,
+                                     std::function<bool()> prefersOther)
+{
+    jassert (! views.empty() && ! views.front().more); // set the parts first
+
+    auto& main = views.front();
+    main.other = std::make_unique<DeviceLayout> (*this, std::move (columns));
+
+    if (! rows.empty())
+        main.other->setRows (rows);
+
+    main.other->hide();
+    main.prefersOther = std::move (prefersOther);
+    resized();
+}
+
+bool DeviceEditorBase::showsOtherMain() const noexcept
+{
+    return std::any_of (views.begin(), views.end(), [] (const View& view) { return view.showsOther; });
 }
 
 void DeviceEditorBase::setViews (std::vector<ViewParts> parts)
@@ -1008,97 +1014,57 @@ bool DeviceEditorBase::isViewShown (int view) const
     return std::find (shownGroup.begin(), shownGroup.end(), view) != shownGroup.end();
 }
 
-//==============================================================================
-// Where a double-click's second press could land for a double-click's time after an editor shows a view on a click, taking
-// that press; it draws nothing, no screen reader sees it, and it passes the wheel to what is under it. JUCE workaround W76
-// (docs/juce-workarounds.md).
-class DeviceEditorBase::PressGuard : public juce::Component,
-                                     private juce::Timer
-{
-public:
-    PressGuard()
-    {
-        setAccessible (false);
-        setWantsKeyboardFocus (false);
-        setMouseClickGrabsKeyboardFocus (false);
-    }
-
-    // Over a press's place, as far from it each way as a press JUCE counts with it as one double-click can be (less than
-    // 8 px for a mouse, 25 for a touch: MouseInputSource's tolerance), in an editor of the size it has. JUCE workaround W76
-    // (docs/juce-workarounds.md).
-    void hold (juce::Point<int> place, bool byTouch, juce::Rectangle<int> editorBounds)
-    {
-        const auto reach = byTouch ? 25 : 8;
-        setBounds (juce::Rectangle<int> (2 * reach - 1, 2 * reach - 1).withCentre (place));
-        heldIn = editorBounds;
-        setVisible (true);
-        toFront (false);
-        startTimer (juce::MouseEvent::getDoubleClickTimeout());
-    }
-
-    void release()
-    {
-        stopTimer();
-        setVisible (false);
-    }
-
-    bool isHeldIn (juce::Rectangle<int> editorBounds) const { return isVisible() && heldIn == editorBounds; }
-
-    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
-    {
-        auto* parent = getParentComponent();
-
-        if (parent == nullptr)
-            return;
-
-        setInterceptsMouseClicks (false, false);
-        auto* under = parent->getComponentAt (e.getEventRelativeTo (parent).getPosition());
-        setInterceptsMouseClicks (true, true);
-
-        if (under != nullptr && under != this)
-            under->mouseWheelMove (e.getEventRelativeTo (under), wheel);
-    }
-
-private:
-    juce::Rectangle<int> heldIn;
-
-    void timerCallback() override { release(); }
-};
-
 void DeviceEditorBase::showView (int view)
 {
     chooseView (view);
 }
 
-void DeviceEditorBase::showViewOnClick (int view, std::optional<ClickPress> press)
+void DeviceEditorBase::layOutView (size_t index, juce::Rectangle<int> area)
 {
-    const auto wasShown = isViewShown (view);
-    chooseView (view);
+    auto& view = views[index];
+    const auto showsWhole = [] (const DeviceLayout& layout)
+    {
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+            if (layout.usesTabs (column))
+                return false;
 
-    if (wasShown || ! isViewShown (view) || ! press.has_value())
+        return ! layout.usesPages();
+    };
+
+    // Its own form first, which the other is chosen over by what that shows there; the one not shown hidden before the
+    // other is laid out, as they show the same parts.
+    if (view.other != nullptr)
+        view.other->hide();
+
+    view.showsOther = false;
+
+    if (view.other != nullptr)
+        mainFormChosen (false);
+
+    view.layout->layOut (area);
+
+    if (view.other == nullptr || view.prefersOther == nullptr || ! view.prefersOther())
         return;
 
-    if (pressGuard == nullptr)
+    view.layout->hide();
+    mainFormChosen (true);
+    view.other->layOut (area);
+
+    if (showsWhole (*view.other))
     {
-        pressGuard = std::make_unique<PressGuard>();
-        addChildComponent (*pressGuard);
+        view.showsOther = true;
+        return;
     }
 
-    pressGuard->hold (getLocalPoint (nullptr, press->onScreen), press->byTouch, getLocalBounds());
-}
-
-bool DeviceEditorBase::areViewsHoldingPresses() const
-{
-    return pressGuard != nullptr && pressGuard->isVisible();
+    view.other->hide();
+    mainFormChosen (false);
+    view.layout->layOut (area);
 }
 
 void DeviceEditorBase::chooseView (int view)
 {
     if (! juce::isPositiveAndBelow (view, (int) views.size()) || views[(size_t) view].mode != shownMode)
         return;
-
-    if (pressGuard != nullptr)
-        pressGuard->release();
 
     shownView = view;
     resized();
@@ -1323,7 +1289,7 @@ void DeviceEditorBase::paint (juce::Graphics& g)
     g.fillAll (getPalette (*this).surface);
 
     for (const auto view : shownGroup)
-        views[(size_t) view].layout->paint (g);
+        getShownLayout (views[(size_t) view]).paint (g);
 
     if (cornerLayout != nullptr)
         cornerLayout->paint (g);
@@ -1336,9 +1302,6 @@ void DeviceEditorBase::lookAndFeelChanged()
 
 void DeviceEditorBase::resized()
 {
-    if (pressGuard != nullptr && ! pressGuard->isHeldIn (getLocalBounds()))
-        pressGuard->release();
-
     if (views.empty())
         return;
 
@@ -1353,12 +1316,21 @@ void DeviceEditorBase::resized()
     shownGroup = getGroupAt (area.getWidth());
 
     for (size_t i = 0; i < views.size(); ++i)
+    {
+        if (views[i].other != nullptr && (! isViewShown ((int) i) || shownGroup.size() > 1))
+        {
+            views[i].other->hide();
+            views[i].showsOther = false;
+            mainFormChosen (false);
+        }
+
         if (! isViewShown ((int) i))
             views[i].layout->hide();
+    }
 
     if (shownGroup.size() == 1)
     {
-        views[(size_t) shownGroup.front()].layout->layOut (area);
+        layOutView ((size_t) shownGroup.front(), area);
     }
     else
     {

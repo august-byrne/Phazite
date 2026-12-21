@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MotionEditor.h"
 #include "SweepPicture.h"
-#include "WavePicture.h"
 #include "devices/core/Values.h"
 #include "devices/motion/Motion.h"
-#include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
@@ -13,6 +11,7 @@
 
 #include <array>
 #include <cmath>
+#include <initializer_list>
 #include <span>
 #include <vector>
 
@@ -55,15 +54,6 @@ namespace
         words::motionEditor::texts::flangerOneCopyOf,
         words::motionEditor::texts::phaserTheSoundThrough,
     };
-
-    // Each of the LFO's shapes: its name and how it sweeps.
-    std::vector<juce::String> describeShapes()
-    {
-        const auto& names = Motion::info.parameters[Motion::shape].choices;
-        jassert (names.size() == 2); // sine, triangle
-        return { words::motionEditor::shapes::sine (phazite::toString (names[0])),
-                 words::motionEditor::shapes::triangle (phazite::toString (names[1])) };
-    }
 
     // What the dot moves, while the pointer is over the picture or drags it, at the response's top left: its knobs say it
     // otherwise.
@@ -614,8 +604,10 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
     flanger = &keep (std::make_unique<FlangerPicture> (device));
     phaser = &keep (std::make_unique<PhaserPicture> (device));
 
-    // The header: after the modes, the LFO's shape, as pictures of its two waves.
-    addHeaderPictures (Motion::shape, getWavePictures (WaveSet::sweep), describeShapes());
+    // The LFO's shape, as pictures of its two waves, on each picture's strip of the LFO, which draws it (findControl()
+    // finds the shown mode's).
+    for (auto* picture : std::initializer_list<SweepPicture*> { chorus, flanger, phaser })
+        addControl (Motion::shape, picture->getShapes());
 
     // Each mode's Main: its picture first, taking the width there is; beside it, large, the Rate (the Note while in time
     // with the song, in the same place), the Depth, the Delay or the Frequency, and Sync, the knobs for what the dot drags
@@ -625,7 +617,6 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
     // Voices and the Stereo name More's parts to a screen reader.
     const auto synced = [] (const std::vector<float>& shown) { return devices::isOn (shown, Motion::sync); };
     const auto severalVoices = [] (const std::vector<float>& shown) { return devices::choice<int> (shown, Motion::voices) > 0; };
-    using Shown = ParameterEntry::Shown;
     const auto rate = [&synced]
     { return ParameterEntry (Motion::rate).swapsWith (ParameterEntry (Motion::division, words::motionEditor::texts::note), synced); };
     const auto picturePart = [] (juce::Component* picture)
@@ -688,6 +679,11 @@ juce::Component& MotionEditor::getPicture() const noexcept
     }
 
     return *chorus;
+}
+
+juce::Button& MotionEditor::getShapeButton (int shape) const
+{
+    return dynamic_cast<SweepPicture&> (getPicture()).getShapes().getButtons().getButton (shape);
 }
 
 juce::Point<float> MotionEditor::getDotPosition() const

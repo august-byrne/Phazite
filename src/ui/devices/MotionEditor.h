@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Motion's editor (devices/motion/Motion.h): its three modes, Chorus, Flanger and Phaser, as tabs along its top, each with a
-// Main and a More of its own (DeviceEditorBase::setModes()), and after them in the header the LFO's shape, Sine or Triangle.
-// Each mode's Main starts with its picture (SweepPicture), which reads Motion's values through the mapping to its engine's
-// own, and has beside it, large, the Rate (the Note in its place while in time with the song), the Depth, the Delay or the
+// Main and a More of its own (DeviceEditorBase::setModes()). Each mode's Main starts with its picture (SweepPicture), which
+// reads Motion's values through the mapping to its engine's own, the LFO's shape, Sine or Triangle, picked on its strip of
+// the LFO, and has beside it, large, the Rate (the Note in its place while in time with the song), the Depth, the Delay or the
 // Frequency, and Sync, then under them the mode's own, each under one of theirs (the Feedback under the Rate in every mode):
 // - Chorus: the comb its copies make with the sound now, over the spectrum of what it plays, the left side's lit and the
 //   right side's fainter, sliding as the copies sweep; under it, a strip of the delay in milliseconds, as a tape's heads:
@@ -38,6 +38,9 @@ public:
     // The picture of the mode whose page shows (each mode has its own); and where it draws its dot, in its own coordinates.
     juce::Component& getPicture() const noexcept;
     juce::Point<float> getDotPosition() const;
+
+    // A button of the LFO's shape, on the shown mode's picture's strip of the LFO, where its buttons show.
+    juce::Button& getShapeButton (int shape) const;
 
     // The chorus's picture: how many copies it shows each side; how far it shows a side's copy lagging now, in milliseconds
     // (the flanger's picture's copy, while the Flanger's page shows); and where on its strip of the delay it draws that

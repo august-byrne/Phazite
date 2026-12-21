@@ -1200,6 +1200,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/FilterEditor.h
     src/ui/devices/FmEditor.cpp
     src/ui/devices/FmEditor.h
+    src/ui/devices/GraphChoice.cpp
+    src/ui/devices/GraphChoice.h
     src/ui/devices/GraphDot.cpp
     src/ui/devices/GraphDot.h
     src/ui/devices/LevelHistoryView.cpp

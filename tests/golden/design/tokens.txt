@@ -90,10 +90,15 @@ FrozenTint::frozenDevice float 0.45
 FrozenTint::stripeSpacing float 8
 FrozenTint::stripeWidth float 1.5
 FrozenTint::stripes float 0.35
+GraphTint::bandLine float 0.25
+GraphTint::bandWash float 0.08
 GraphTint::barThickness float 4
 GraphTint::curveWash float 0.15
 GraphTint::curveWidth float 2
 GraphTint::dotRadius float 8
+GraphTint::foldHatch float 0.22
+GraphTint::foldHatchStep float 7
+GraphTint::foldWash float 0.06
 GraphTint::grabDistance float 12
 GraphTint::grid float 0.1
 GraphTint::guideWidth float 1
@@ -655,7 +660,7 @@ WavetableTint::nameCorner float 3
 WavetableTint::nameHeight int 20
 WavetableTint::playedWash float 0.2
 WavetableTint::playedWidth float 2
-WavetableTint::rise float 0.35
+WavetableTint::rise float 0.25
 WavetableTint::shift float 0.3
 WavetableTint::sliceSpacing int 10
 attentionTint float 0.2

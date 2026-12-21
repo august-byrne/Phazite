@@ -206,7 +206,8 @@ than a view shows it in pages (see [Devices](../devices.md) for the frame every 
 **Voice & Pitch Envelope** shows the Pitch Envelope (Amount and Decay), then the Voice (Mode, Glide, Bend, Key Time,
 Phase and Spread; Key Time shortens every envelope up the keys), and the Level last, as every instrument has it.
 
-**Filter & LFO** shows the **Filter** with its response drawn, switched on at its title, its **Filter Envelope** beside it,
+**Filter & LFO** shows the **Filter** with its response drawn as the Synth's is, a dot on the curve at the cutoff that a
+drag moves (the cutoff sideways, the resonance up and down), switched on at its title, its **Filter Envelope** beside it,
 switched on at its own title as the [Sampler](sampler.md)'s is (faint while either is off), and the **LFO** with its
 wave drawn, switched on at its title. They are the blocks the Synth and the Sampler share, their controls in one order:
 the Filter's Type (a list with each type's response drawn, as the Synth's), Slope (faint for a type it doesn't shape), Cutoff, Resonance and Key, then Velocity; the

@@ -17,14 +17,19 @@
 #include "RealTimePlayback.h"
 #include "app/MainWindow.h"
 #include "devices/core/Clock.h"
+#include "devices/dsp/MultimodeFilter.h"
+#include "devices/filter/FilterEffect.h"
 #include "devices/sampler/Sampler.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TimelineModel.h"
+#include "model/commands/internal/Undo.h"
 #include "model/engine/EngineContext.h"
 #include "model/mixer/MixerModel.h"
 #include "model/modulation/ModulationModel.h"
+#include "model/notes/NotesModel.h"
 #include "model/presets/PresetModel.h"
+#include "model/project/internal/ProjectContext.h"
 #include "services/Library.h"
 #include "services/Settings.h"
 #include "ui/browser/Browser.h"
@@ -426,9 +431,9 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
 //==============================================================================
 // Every view of Phazite's own devices, for reviews of their design rather than for the site: each device's editor in each of
 // its modes, its Main and More, pages and tabs, and in the states its own choices and groups show (the sampler's modes, the
-// FM synth's views and another operator selected, the multiband's bands), as an example song plays through it, in the
-// Devices view with the window at three sizes and at a third of the default dock's width, and in a window of its own; and
-// each kind of modulator's editor, as its chip pops it out. In the dark theme, or the light where PHAZITE_DEVICE_PICTURES_MODE
+// FM synth's views and another operator selected, the multiband's bands, the Filter's types), as an example song plays through
+// it (the Vocoder, a voice: addVoice()), in the Devices view with the window at three sizes and at a third of the default
+// dock's width, and in a window of its own; and each kind of modulator's editor, as its chip pops it out. In the dark theme, or the light where PHAZITE_DEVICE_PICTURES_MODE
 // says light, in the look PHAZITE_SITE_PICTURES_LOOK names. Run them from a build in the repository with
 //   phazite_tests.exe --test-suite=device-pictures --no-skip
 // with PHAZITE_DEVICE_PICTURES naming the folder for them (a folder for each device, its pictures numbered, and views.txt
@@ -479,6 +484,9 @@ std::vector<Shown> getStatesOf (const juce::String& typeName)
     if (typeName == "Sampler")
         for (int mode = 0; mode < 4; ++mode)
             states.push_back (showChoice (phazite::devices::Sampler::mode, mode));
+    else if (typeName == "Filter")
+        for (int type = 0; type < (int) std::size (phazite::devices::dsp::filterModeIDs); ++type)
+            states.push_back (showChoice (phazite::devices::FilterEffect::filterType, type));
     else if (typeName == "FM")
     {
         for (int view = 0; view < 3; ++view)
@@ -718,6 +726,41 @@ void writeDeviceViews (Stage& stage, const juce::String& typeName, phazite::Devi
     stage.run ("transport.playStop");
 }
 
+// A voice for the Vocoder to hear, on a track of its own: a buzz (the Synth's saw) through its Vowel filter, whose three
+// formants stand as a sung vowel's do, singing a line of held notes from a beat on. The same each time: nothing random. The
+// example songs have no voice, and a vocoder on their chords lights only at their stabs.
+phazite::TrackID addVoice (Stage& stage, double beat)
+{
+    auto& context = stage.context();
+    const auto track = phazite::addTrackAtEnd (context, false);
+    const auto types = phazite::getDeviceTypes (context);
+    const auto synth = std::find_if (types.begin(), types.end(), [] (const auto& type) { return type.isBuiltIn && type.name == "Synth"; });
+    REQUIRE (synth != types.end());
+    phazite::chooseInstrument (context, track, *synth);
+    dispatchPendingMessages();
+    const auto instrument = phazite::getInstrument (context, track);
+    REQUIRE (instrument.has_value());
+    auto device = phazite::getDeviceHandle (context, instrument->id);
+    auto filterType = device.getParameter ("filterType");
+    filterType.setValue ((float) phazite::devices::dsp::FilterMode::vowel);
+    auto cutoff = device.getParameter ("cutoff");
+    cutoff.setValue (1200.0f); // "ah"
+    const auto clip = phazite::addMidiClipAt (context, track, phazite::BeatPosition::fromBeats (beat - 4.0));
+    REQUIRE (clip.isValid());
+
+    {
+        phazite::UndoStep step (*phazite::findSong (context), "Voice");
+        const int line[] = { 52, 55, 57, 55, 52, 50, 52, 55 };
+
+        for (int note = 0; note < 32; ++note)
+            phazite::addNote (context, clip, line[note % 8], phazite::BeatPosition::fromBeats (beat - 4.0 + note * 2.0),
+                              phazite::BeatDuration::fromBeats (1.9), 100);
+    }
+
+    dispatchPendingMessages();
+    return track;
+}
+
 // Where a track plays: a beat into its first clip; a track without clips (a bus, a return, the master) at the song's 17th bar.
 double getBeatWhereItPlays (Stage& stage, phazite::TrackID track)
 {
@@ -785,9 +828,10 @@ TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through
             if (! isWanted (type.name))
                 continue;
 
-            phazite::addEffect (stage.context(), track, type);
+            const auto on = type.name == "Vocoder" ? addVoice (stage, 64.0) : track;
+            phazite::addEffect (stage.context(), on, type);
             dispatchPendingMessages();
-            const auto device = phazite::getEffects (stage.context(), track).back().id;
+            const auto device = phazite::getEffects (stage.context(), on).back().id;
             auto presets = getFactoryPresetsFolder().getChildFile (type.name).findChildFiles (
                 juce::File::findFiles, true, juce::String ("*") + phazite::presetExtension);
             presets.sort();
@@ -796,7 +840,7 @@ TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through
                 REQUIRE (phazite::loadPresetInto (stage.context(), device, presets.getFirst()));
 
             dispatchPendingMessages();
-            writeDeviceViews (stage, type.name, device, track, 64.0);
+            writeDeviceViews (stage, type.name, device, on, 64.0);
         }
     }
 

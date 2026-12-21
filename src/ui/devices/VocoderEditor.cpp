@@ -16,6 +16,7 @@
 #include <array>
 #include <cmath>
 #include <utility>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -35,6 +36,7 @@ namespace
     constexpr float carrierBarWidth = 64.0f; // how loud the carrier plays, under its name
     constexpr float carrierBarHeight = 3.0f;
     constexpr int trackPickerWidth = 112; // the carrier track's picker, in the header after the carrier's buttons
+    constexpr float bandFloor = -30.0f;   // the foot of a band drawn at rest, in decibels below its centre
 } // namespace
 
 class VocoderEditor::Bands : public juce::Component,
@@ -94,14 +96,18 @@ public:
 
     graph::FrequencyAxis getFrequencies() const { return { getLocalBounds().toFloat().reduced (1.0f) }; }
 
-    // The control that sets the bands' count, in More: while it shows, the picture's corner leaves the range to it.
-    void setRangeControl (const juce::Component* control) noexcept { rangeControl = control; }
+    void resized() override
+    {
+        readTexts();
+        readBandShapes();
+    }
 
-    void resized() override { readTexts(); }
+    // Whether the corner says the bands and their range: wherever it fits beside what it says of the carrier.
+    bool saysRange() const { return rangeFits; }
 
-    // Whether the corner says the bands and their range: while More's controls don't show to say it, and where it fits
-    // beside what it says of the carrier.
-    bool saysRange() const { return rangeFits && (rangeControl == nullptr || ! rangeControl->isShowing()); }
+    // Each band as drawn at rest (for tests): its outline, where it plays the carrier, as wide as Band Width makes it.
+    const std::vector<juce::Path>& getBandShapes() const noexcept { return bandShapes; }
+    VocoderEditor::BandWork getBandWork() const noexcept { return bandWork; }
 
     juce::Point<float> getColumnPosition (int band) const
     {
@@ -123,6 +129,21 @@ public:
         const auto spacing = columns.getWidth() / (float) std::max (1, count);
         const auto columnWidth = juce::jlimit (3.0f, 12.0f, spacing * 0.6f);
         const auto numLights = std::max (1, (int) (columns.getHeight() / (lightHeight + lightGap)));
+
+        // The bands, at rest: under all of them one faint wash, as high as the highest there (so that where they overlap
+        // it stays as faint); over it each band's outline, where it plays the carrier and how wide, where the bands stand far
+        // enough apart for their outlines to read rather than fill; under its lights.
+        g.setColour (tint.withAlpha (GraphTint::bandWash));
+        g.fillPath (bandsWash);
+
+        if (spacing >= (float) Space::s)
+        {
+            g.setColour (tint.withAlpha (GraphTint::bandLine));
+
+            for (const auto& shape : bandShapes)
+                g.strokePath (shape, juce::PathStrokeType (GraphTint::guideWidth));
+        }
+
         for (int band = 0; band < count; ++band)
         {
             const auto x = getColumnPosition (band).x;
@@ -132,21 +153,22 @@ public:
             g.setColour (isLit() ? p.text : p.textMuted.withAlpha (GraphTint::marker));
             g.drawLine (listensAt, area.getBottom() - 1.0f, x, columns.getBottom() + 1.0f, isLit() ? 1.5f : 1.0f);
 
-            // Its column: every light, faint; those the voice reaches, lit.
+            // Its column: the lights the voice reaches, lit.
             const auto decibels = juce::Decibels::gainToDecibels (shown[(size_t) band], quietest);
             const auto lit =
                 roundToNearestInt ((decibels - quietest) / -quietest * (float) numLights); // a plug-in's sound may be no number
 
-            for (int light = 0; light < numLights; ++light)
+            g.setColour (tint);
+
+            for (int light = 0; light < std::min (lit, numLights); ++light)
             {
                 const auto y = columns.getBottom() - (float) (light + 1) * (lightHeight + lightGap) + lightGap;
-                g.setColour (light < lit ? tint : tint.withAlpha (GraphTint::grid * 1.2f));
                 g.fillRect (juce::Rectangle<float> (x - columnWidth * 0.5f, y, columnWidth, lightHeight));
             }
         }
 
         // What it says: of the carrier, at the right, in the warning colour when it needs a track; and at the left the bands
-        // and their range, which More sets (the Formant's knob is always beside it, which says that).
+        // and their range, which More sets, wherever it fits (the Formant's knob is always beside it, which says that).
         if (needsTrack())
         {
             g.setColour (p.warning);
@@ -218,8 +240,12 @@ private:
     DrawnNumbers drawn;
     graph::HandleDrag drag { *this }; // after the handle it moves
     double startHertz = 1000.0;
-    const juce::Component* rangeControl = nullptr;
-    std::array<float, 7> textsReadFor {}; // what the corner's texts were made for
+    std::array<float, 7> textsReadFor {};   // what the corner's texts were made for
+    std::array<float, 10> shapesReadFor {}; // and the bands' shapes
+    std::vector<juce::Path> bandShapes;
+    juce::Path bandsWash;
+    VocoderEditor::BandWork bandWork;           // done to make them last
+    std::vector<float> leftLevels, rightLevels; // a band's levels out from its centre, a pixel at a time
     juce::String cornerText, rangeText;
     bool rangeFits = false;
 
@@ -238,6 +264,104 @@ private:
     }
 
     void readValues() { ui::readValues (parameters, values); }
+
+    // The bands' shapes at rest, from Bands, Low, High, Band Width and Formant (Vocoder::getBandShape()), each from its foot
+    // to its foot over the columns' area, its centre at their top: made again only when those or the room changed, with
+    // each band's sections designed once and its level worked out once a pixel.
+    void readBandShapes()
+    {
+        const auto columns = getColumnArea();
+        const auto rate = getSampleRate();
+        const std::array<float, 10> now { values[Vocoder::bands],
+                                          values[Vocoder::lowFrequency],
+                                          values[Vocoder::highFrequency],
+                                          values[Vocoder::bandWidth],
+                                          values[Vocoder::formant],
+                                          (float) rate,
+                                          columns.getX(),
+                                          columns.getY(),
+                                          columns.getWidth(),
+                                          columns.getHeight() };
+
+        if (std::equal (now.begin(), now.end(), shapesReadFor.begin(), [] (float a, float b) { return juce::exactlyEqual (a, b); }))
+            return;
+
+        shapesReadFor = now;
+        bandShapes.clear();
+        bandsWash.clear();
+        bandWork = {};
+
+        if (columns.isEmpty())
+            return;
+
+        const auto frequencies = getFrequencies();
+        const graph::LevelAxis levels { columns, bandFloor, 0.0f };
+        const auto count = Vocoder::getNumBands (values);
+        const auto left = std::floor (columns.getX());
+        std::vector<float> highest ((size_t) std::ceil (columns.getWidth()) + 2, columns.getBottom()); // a pixel at a time
+
+        for (int band = 0; band < count; ++band)
+        {
+            const auto response = Vocoder::getBandShape (values, band, rate);
+            ++bandWork.sections;
+
+            const auto levelAt = [&] (float x)
+            {
+                ++bandWork.levels;
+                return (float) juce::Decibels::gainToDecibels (response.getMagnitude (frequencies.frequencyAt (x), rate),
+                                                               (double) bandFloor - 1.0);
+            };
+
+            // From the centre out each way to where it is under the foot, a pixel at a time, keeping each level: the
+            // left's from the centre down, the right's from the centre up.
+            const auto centre = frequencies.xFor (Vocoder::getCarrierBandFrequency (values, band, rate));
+            leftLevels.assign (1, levelAt (centre));
+            rightLevels.assign (1, leftLevels.front());
+            auto from = centre, to = centre;
+
+            while (from > columns.getX() && leftLevels.back() > bandFloor)
+            {
+                from -= 1.0f;
+                leftLevels.push_back (levelAt (from));
+            }
+
+            while (to < columns.getRight() && rightLevels.back() > bandFloor)
+            {
+                to += 1.0f;
+                rightLevels.push_back (levelAt (to));
+            }
+
+            juce::Path shape;
+            shape.startNewSubPath (from, columns.getBottom());
+            auto x = from; // a pixel's step from the foot goes back the way the walk came, to the same places
+
+            const auto drawTo = [&] (float level)
+            {
+                const auto y = std::min (columns.getBottom(), levels.yFor (level));
+                shape.lineTo (x, y);
+                auto& top = highest[(size_t) juce::jlimit (0, (int) highest.size() - 1, juce::roundToInt (x - left))];
+                top = std::min (top, y);
+                x += 1.0f;
+            };
+
+            for (auto step = leftLevels.size() - 1; step > 0; --step)
+                drawTo (leftLevels[step]);
+
+            for (const auto level : rightLevels)
+                drawTo (level);
+
+            shape.lineTo (to, columns.getBottom());
+            bandShapes.push_back (std::move (shape));
+        }
+
+        bandsWash.startNewSubPath (left, columns.getBottom());
+
+        for (size_t place = 0; place < highest.size(); ++place)
+            bandsWash.lineTo (left + (float) place, highest[place]);
+
+        bandsWash.lineTo (left + (float) (highest.size() - 1), columns.getBottom());
+        bandsWash.closeSubPath();
+    }
 
     // The corner's texts, and whether the range fits beside what it says of the carrier and its level's bar, made again only when what they say
     // or the room for them changed: never as it paints.
@@ -292,6 +416,7 @@ private:
         }
 
         readTexts();
+        readBandShapes();
         auto numbers = values;
         numbers.insert (numbers.end(), shown.begin(), shown.end());
         numbers.insert (numbers.end(),
@@ -495,7 +620,6 @@ VocoderEditor::VocoderEditor (const DeviceHandle& handle, ProjectContext* contex
                                               { Vocoder::stereo, texts::width } },
                                             4);
     setParts ({ { bandsPart }, { voice } }, { { range, response } });
-    shown.setRangeControl (findControl (Vocoder::bands));
 }
 
 VocoderEditor::~VocoderEditor() = default;
@@ -518,6 +642,16 @@ bool VocoderEditor::isTrackPickerFaint() const
 bool VocoderEditor::doBandsSayTheirRange() const
 {
     return bands->saysRange();
+}
+
+const std::vector<juce::Path>& VocoderEditor::getBandShapes() const
+{
+    return bands->getBandShapes();
+}
+
+VocoderEditor::BandWork VocoderEditor::getBandWork() const
+{
+    return bands->getBandWork();
 }
 
 bool VocoderEditor::isBandsLit() const

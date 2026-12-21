@@ -2,6 +2,7 @@
 #include "FilterEditor.h"
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "GraphChoice.h"
 #include "GraphDot.h"
 #include "devices/core/Values.h"
 #include "devices/dsp/MultimodeFilter.h"
@@ -33,35 +34,29 @@ namespace
         return FilterEffect::info.parameters[(size_t) index];
     }
 
-    // Each type's name, as its button's tooltip says.
-    std::vector<juce::String> getTypeNames()
-    {
-        std::vector<juce::String> names;
-
-        for (const auto& name : getInfo (FilterEffect::filterType).choices)
-            names.push_back (phazite::toString (name));
-
-        return names;
-    }
 } // namespace
 
-// The response, which shows the values its editor read last (FilterEditor::refresh()).
+// The response, which shows the values its editor read last (FilterEditor::refresh()), with the types on it at its top left.
 class FilterEditor::Graph : public juce::Component,
                             public juce::TooltipClient
 {
 public:
-    explicit Graph (FilterEditor& e)
+    Graph (FilterEditor& e, GraphChoice& typeChoice)
         : editor (e),
           device (e.device),
           values (e.values),
+          types (typeChoice),
           cutoff (getParameterOf (device, FilterEffect::cutoff)),
           resonance (getParameterOf (device, FilterEffect::resonance)),
           drive (getParameterOf (device, FilterEffect::drive))
     {
         setTitle (words::filterEditor::titles::filterResponse);
         setDescription (words::filterEditor::descriptions::howTheFilterShapes);
+        addAndMakeVisible (types);
+        makeLegend();
 
-        // A drag moves the dot, the cutoff with it sideways and the resonance up and down, as one undo step.
+        // A drag moves the dot, the cutoff with it sideways and the resonance up and down, as one undo step: the resonance from
+        // none at the curve's bottom to all at its top, as far as the pointer goes (the dot itself rides the curve).
         dot.setDrag ({ &cutoff, [this] (float hertz) { return getFrequencies().xFor (hertz); },
                        [this] (float x) { return (float) getFrequencies().frequencyAt (x); } },
                      { &resonance, [this] (float amount) { return getCurveArea().getBottom() - amount * getCurveArea().getHeight(); },
@@ -80,28 +75,38 @@ public:
             scope->setListening (false);
     }
 
-    juce::Rectangle<float> getCurveArea() const { return getLocalBounds().toFloat().reduced (1.0f); }
+    // Its frame; the area its curve is drawn in, under the types' row, so that no curve or dot goes under the pictures; and
+    // its frequencies, across the whole frame.
+    juce::Rectangle<float> getFrame() const { return getLocalBounds().toFloat().reduced (1.0f); }
+    juce::Rectangle<float> getCurveArea() const { return getFrame().withTrimmedTop ((float) (Space::xs + GraphChoice::rowHeight)); }
     graph::FrequencyAxis getFrequencies() const { return { getCurveArea() }; }
 
+    // The dot on the curve at the cutoff (Sample & Hold's at its peak there), as high as the curve is: kept inside the area.
     juce::Point<float> getDotPosition() const
     {
         const auto area = getCurveArea();
-        return { getFrequencies().xFor (values[FilterEffect::cutoff]),
-                 area.getBottom() - values[FilterEffect::resonance] * area.getHeight() };
+        const graph::LevelAxis levels { area, lowestGain, highestGain };
+        const auto hertz = (double) values[FilterEffect::cutoff];
+        return graph::placeOnCurve (area, getFrequencies().xFor (hertz), levels.yFor (getCurveDecibels (hertz)), GraphTint::dotRadius);
     }
+
+    void resized() override { typesRow = types.placeIn (getLocalBounds().reduced (1)); }
+
+    void lookAndFeelChanged() override { makeLegend(); }
 
     void paint (juce::Graphics& g) override
     {
         const auto& p = getPalette (*this);
         const auto tint = getDeviceTint (*this);
+        const auto frame = getFrame();
         const auto area = getCurveArea();
         const auto frequencies = getFrequencies();
         const graph::LevelAxis levels { area, lowestGain, highestGain };
-        graph::paintBackground (g, p, getLook (*this), area);
+        graph::paintBackground (g, p, getLook (*this), frame);
         graph::paintFrequencyGrid (g, p, frequencies, true);
 
         // What comes in, faint; what goes out, lit; then the response over them.
-        const auto spectrumLevels = graph::SpectrumTrace::getLevels (area);
+        const auto spectrumLevels = graph::SpectrumTrace::getLevels (frame);
         input.paint (g, frequencies, spectrumLevels, p.textMuted.withAlpha (GraphTint::spectrumFill),
                      p.textMuted.withAlpha (GraphTint::spectrumLine));
         output.paint (g, frequencies, spectrumLevels, tint.withAlpha (GraphTint::spectrumFill), tint.withAlpha (GraphTint::spectrumLine));
@@ -109,16 +114,26 @@ public:
         g.setColour (p.text.withAlpha (GraphTint::zeroLine));
         g.drawHorizontalLine (juce::roundToInt (levels.yFor (0.0f)), area.getX(), area.getRight());
 
+        // Sample & Hold's band above its cutoff, folded back, as what it is; the curve up to it.
+        const auto fold = FilterEffect::getFoldFrequency (values, getSampleRate());
+        graph::paintFoldBand (g, p, frequencies, fold, tint);
+        const auto band = graph::getFoldBand (frequencies, fold);
+
         // What is heard: the response with what came in mixed back in at the Mix (FilterEffect::getHeardMagnitude()).
-        const auto curve = graph::makeCurve (area, [&] (float x) { return levels.yFor (getCurveDecibels (frequencies.frequencyAt (x))); });
+        const auto curve = graph::makeCurve (band.isEmpty() ? area : area.withRight (band.getX()),
+                                             [&] (float x) { return levels.yFor (getCurveDecibels (frequencies.frequencyAt (x))); });
         g.setColour (tint);
         g.strokePath (curve, juce::PathStrokeType (GraphTint::curveWidth));
 
-        // The dot: the cutoff, as high as the resonance.
+        // The dot, on the curve at the cutoff.
         dot.paint (g, p, tint);
 
-        graph::paintReadouts (g, p, area, getReadout(), getRightReadout());
+        paintWords (g, p, tint);
     }
+
+    // Where the readout and the legend are drawn now (for tests): empty where one doesn't fit.
+    juce::Rectangle<float> getReadoutBox() const { return placeWords().readout; }
+    juce::Rectangle<float> getLegendBox() const { return placeWords().legend; }
 
     // The drive, which the curve doesn't draw: while it is up, and while the wheel turns it, at 0 dB too.
     juce::String getRightReadout() const
@@ -220,16 +235,91 @@ private:
     FilterEditor& editor;
     DeviceHandle device;
     const std::vector<float>& values; // the editor's
+    GraphChoice& types;               // the editor's
+    juce::Rectangle<int> typesRow;    // their row across the frame, as placed
     ParameterHandle cutoff, resonance, drive;
     graph::SpectrumTrace input, output;
     DrawnNumbers drawn;
     GraphDot dot { *this, [this] { return getDotPosition(); } }; // after the handles it drags
     graph::WheelGesture wheelGesture { dot.getDrag() };          // and the dot, whose press ends it
+    juce::String legendIn, legendOut;                            // the spectra's legend, made once, again with the look
+    juce::Font legendFont { juce::FontOptions (TextSize::small) };
+    float legendInWidth = 0.0f, legendWidth = 0.0f;
 
     double getSampleRate() const
     {
         auto* scope = device.getScope();
         return scope != nullptr ? scope->getSampleRate() : 48000.0;
+    }
+
+    void makeLegend()
+    {
+        legendIn = words::filterEditor::texts::spectrumIn;
+        legendOut = words::filterEditor::texts::spectrumOut;
+        legendFont = juce::Font (juce::FontOptions (TextSize::small));
+        legendInWidth = juce::GlyphArrangement::getStringWidth (legendFont, legendIn);
+        legendWidth = legendInWidth + (float) Space::s + juce::GlyphArrangement::getStringWidth (legendFont, legendOut);
+    }
+
+    float getTextWidth (const juce::String& text) const
+    {
+        return std::ceil (juce::GlyphArrangement::getStringWidth (legendFont, text)) + 1.0f;
+    }
+
+    // The words around the types, each where it fits, else not drawn: the readout (the type, its cutoff and resonance) right
+    // after them on their row, or under it where the row has no room; the spectra's legend, what comes in in its pale and what
+    // goes out in the device's colour, at the right end of the row it fits on; the drive, while it is up, at the right of the
+    // row under the types, beside what is there. None goes under the pictures.
+    struct Words
+    {
+        juce::Rectangle<float> readout, legend, right;
+    };
+
+    Words placeWords() const
+    {
+        // The rest of the types' row after them, and the row under it.
+        auto rest = typesRow.toFloat().withLeft ((float) (types.getRight() + Space::s));
+        auto under = typesRow.toFloat().withY ((float) (typesRow.getBottom() + Space::xs)).withHeight (TextSize::small);
+        const auto readoutWidth = getTextWidth (getReadout());
+        const auto readoutBeside = readoutWidth + (float) Space::s + legendWidth <= rest.getWidth();
+        Words words;
+
+        if (readoutBeside)
+            words.readout = rest.removeFromLeft (readoutWidth);
+        else if (readoutWidth <= under.getWidth())
+            words.readout = under.removeFromLeft (readoutWidth), under.removeFromLeft ((float) Space::m);
+
+        if (legendWidth <= rest.getWidth())
+            words.legend = rest.removeFromRight (legendWidth);
+        else if (legendWidth <= under.getWidth())
+            words.legend = under.removeFromRight (legendWidth), under.removeFromRight ((float) Space::m);
+
+        if (const auto right = getRightReadout(); right.isNotEmpty() && getTextWidth (right) <= under.getWidth())
+            words.right = under;
+
+        return words;
+    }
+
+    void paintWords (juce::Graphics& g, const Palette& p, juce::Colour tint) const
+    {
+        const auto words = placeWords();
+        g.setFont (legendFont);
+        g.setColour (p.textMuted);
+
+        if (! words.readout.isEmpty())
+            g.drawText (getReadout(), words.readout, juce::Justification::centredLeft, false);
+
+        if (! words.right.isEmpty())
+            g.drawText (getRightReadout(), words.right, juce::Justification::centredRight, false);
+
+        if (! words.legend.isEmpty())
+        {
+            auto legend = words.legend;
+            g.drawText (legendIn, legend.removeFromLeft (legendInWidth), juce::Justification::centredLeft, false);
+            legend.removeFromLeft ((float) Space::s);
+            g.setColour (tint);
+            g.drawText (legendOut, legend, juce::Justification::centredLeft, false);
+        }
     }
 };
 
@@ -242,10 +332,12 @@ FilterEditor::FilterEditor (const DeviceHandle& handle)
     values = getDefaultValues (FilterEffect::info);
     readValues();
 
-    // The header: the types, as pictures.
-    addHeaderPictures (FilterEffect::filterType, graph::makeFilterTypePicture, getTypeNames());
+    // The types, as pictures, on the response they change.
+    auto& types = keep (std::make_unique<GraphChoice> (device, FilterEffect::filterType, graph::makeFilterTypePicture));
+    typeChoice = &types;
+    addControl (FilterEffect::filterType, types);
 
-    auto& shown = keep (std::make_unique<Graph> (*this));
+    auto& shown = keep (std::make_unique<Graph> (*this, types));
     graph = &shown;
 
     // The response first, taking the width there is; then the Cutoff and the Resonance, large, over the Slope; then the drive:
@@ -300,9 +392,22 @@ juce::Component& FilterEditor::getGraph() const noexcept
 
 juce::Button& FilterEditor::getTypeButton (int type)
 {
-    auto* types = dynamic_cast<ChoiceButtons*> (findControl (FilterEffect::filterType));
-    jassert (types != nullptr);
-    return types->getButton (type);
+    return typeChoice->getButtons().getButton (type);
+}
+
+GraphChoice& FilterEditor::getTypeChoice() const noexcept
+{
+    return *typeChoice;
+}
+
+juce::Rectangle<float> FilterEditor::getReadoutBox() const
+{
+    return graph->getReadoutBox();
+}
+
+juce::Rectangle<float> FilterEditor::getLegendBox() const
+{
+    return graph->getLegendBox();
 }
 
 void FilterEditor::readValues()
