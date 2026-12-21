@@ -137,9 +137,24 @@ std::vector<float> getLevelSteps (const LevelAxis& axis, float step)
     return levels;
 }
 
+float getLevelLineStep (const LevelAxis& axis, float step)
+{
+    // A number's height, its gap from its line, the most it rises over the frequencies' row (its gap again), and the line above,
+    // a pixel tall, which may round half a pixel down.
+    const auto needed = getNumberFont().getHeight() + 2.0f * numberInset + 1.5f;
+    const auto range = axis.high - axis.low;
+    auto lineStep = step;
+
+    // Twice as far apart until a number fits, or until no more than 0 and one other level could have a line.
+    while (lineStep > 0.0f && lineStep < range && axis.area.getHeight() * lineStep / range < needed)
+        lineStep *= 2.0f;
+
+    return lineStep;
+}
+
 void paintLevelLines (juce::Graphics& g, const Palette& p, const LevelAxis& axis, float step, bool withZero)
 {
-    forEachLevelStep (axis, step,
+    forEachLevelStep (axis, getLevelLineStep (axis, step),
                       [&] (float level)
                       {
                           if (withZero || ! juce::approximatelyEqual (level, 0.0f))
@@ -179,27 +194,36 @@ std::vector<PlacedText> placeAxisLabels (const FrequencyAxis& frequencies, const
                                .decade = index < numDecades });
 
     // The levels up the left, each just above its line: 0, then the multiples of twice the step, then the rest, each group nearer
-    // 0 first, a gain before a cut as far.
-    auto steps = getLevelSteps (levels, step);
-    const auto rank = [step] (float level)
+    // 0 first, a gain before a cut as far; at the step the lines go at.
+    const auto lineStep = getLevelLineStep (levels, step);
+    auto steps = getLevelSteps (levels, lineStep);
+    const auto rank = [lineStep] (float level)
     {
-        const auto group = juce::approximatelyEqual (level, 0.0f)                                 ? 0
-                           : juce::approximatelyEqual (std::remainder (level, 2.0f * step), 0.0f) ? 1
-                                                                                                  : 2;
+        const auto group = juce::approximatelyEqual (level, 0.0f)                                     ? 0
+                           : juce::approximatelyEqual (std::remainder (level, 2.0f * lineStep), 0.0f) ? 1
+                                                                                                      : 2;
         return std::tuple (group, std::abs (level), level < 0.0f);
     };
     std::stable_sort (steps.begin(), steps.end(), [&rank] (float a, float b) { return rank (a) < rank (b); });
     std::vector<Number> decibels;
 
-    for (const auto level : steps)
-        decibels.push_back ({ .text = formatAxisLevel (level),
-                              .at = { within.getX() + (float) Space::xs, levels.yFor (level) - numberInset - font.getHeight() } });
-
     // The frequencies inside the area, left of "Hz" where it shows; the levels inside it, over the frequencies' row.
     auto alongBottom = within;
     const auto upLeft = within.withBottom (std::max (within.getY(), row.getY()));
 
-    // Each on its line or row, or nowhere: a number moved up would name another line.
+    // Each level's number just above its line, rising at most its gap from the line (numberInset) where that clears the
+    // frequencies' row: still by its line, the next a step away.
+    for (const auto level : steps)
+    {
+        auto top = levels.yFor (level) - numberInset - font.getHeight();
+
+        if (const auto over = top + font.getHeight() - upLeft.getBottom(); over > 0.0f && over <= numberInset)
+            top -= over;
+
+        decibels.push_back ({ .text = formatAxisLevel (level), .at = { within.getX() + (float) Space::xs, top } });
+    }
+
+    // Each on its line or row, or nowhere: placed, none moves up, which would name another line.
     const auto place = [&placed, &font] (const juce::String& text, juce::Point<float> at, juce::Rectangle<float> area)
     { return placeLabel (placed, font, text, at, area, MoveBack::acrossOnly); };
 
@@ -261,15 +285,24 @@ void AxisLabels::placeAxisLabels (const FrequencyAxis& frequencies, const LevelA
 {
     takenTop = taken;
     numberedLevels = levels;
+    numberedStep = getLevelLineStep (levels, step);
     axisLabels = graph::placeAxisLabels (frequencies, levels, step,
                                          taken.isEmpty() ? area : area.withTop (std::max (area.getY(), taken.getBottom())));
 }
 
-void AxisLabels::paintAxisLabels (juce::Graphics& g, const Palette& p) const
+bool AxisLabels::paintsBeside (const PlacedText& label, juce::Rectangle<float> shownOver)
+{
+    return shownOver.isEmpty() || ! label.box.intersects (shownOver.expanded ((float) Space::xs));
+}
+
+void AxisLabels::paintAxisLabels (juce::Graphics& g, const Palette& p, juce::Rectangle<float> shownOver) const
 {
     g.setColour (p.textMuted);
     g.setFont (getNumberFont());
-    paintLabels (g, axisLabels);
+
+    for (const auto& label : axisLabels)
+        if (paintsBeside (label, shownOver))
+            g.drawText (label.text, label.box, juce::Justification::centredLeft, false);
 }
 
 void paintLevelGrid (juce::Graphics& g, const Palette& p, const LevelAxis& axis, float step, bool withNumbers)
@@ -1421,7 +1454,11 @@ void HandleDrag::mouseDrag (const juce::MouseEvent& e)
 void HandleDrag::mouseUp (const juce::MouseEvent& e)
 {
     held = false;
-    pointAt (graph.getLocalBounds().toFloat().contains (e.position) ? std::optional (e.position) : std::nullopt);
+
+    // Let go under a menu the press showed (a right-click's), the graph is left: JUCE tells it of no exit while the menu blocks
+    // it, and of an enter as the menu goes if the pointer is over it then.
+    const auto over = ! graph.isCurrentlyBlockedByAnotherModalComponent() && graph.getLocalBounds().toFloat().contains (e.position);
+    pointAt (over ? std::optional (e.position) : std::nullopt);
 }
 
 void HandleDrag::mouseDoubleClick (const juce::MouseEvent& e)

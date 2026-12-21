@@ -389,16 +389,19 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   `src/ui/devices/DeviceGraph.h`): the EQ's, the Filter's, the synths' filter, Motion's three pictures, the Multiband's
   bands, the Saturator's band and the Vocoder's bands. Along the bottom, right of their lines, the 1-2-5 series written
   bare, 50, 100, 200, 500, 1k, 2k, 5k and 10k, those inside the axis (20 and 20k are its edges), and "Hz" once at the
-  row's right end; up the left, just above their lines, the levels every 6 dB on the EQ and every 12 dB on the others, a
-  gain with its plus ("+12"), 0 bare, and "dB" once, after the top one on its row ("+12 dB"), so that on a short graph
-  it takes no row of its own from a number. Where they don't all fit, "Hz" goes first with the first frequency that fits
-  (dropped where none does), then 0, the decades 100, 1k and 10k (10k moving back inside rather than give way), the
-  levels (the multiples of twice the step first, nearer 0 first), "dB" (nowhere without a level's number), then 50, 500
-  and 5k, then 200 and 2k; none meets another, nor sits in the readout's row or under the graph's controls along its
-  top, so a 0 whose line is within a number's height of that row isn't written (the synths' filter in the default dock,
-  60 px tall, and the Saturator's band, whose 0 is 6 dB under its top). A graph has one scale: where a response is drawn
-  over spectra, the numbers are the response's; the Vocoder's are its lights', -60 to 0 dB, on which its bands at rest
-  stand with their foot at -30 dB, half-way down. A spectrum's numbers (the Saturator's band) read true at 1 kHz, the
+  row's right end; up the left, just above their lines (each on its line or nowhere, rising at most its gap from the
+  line to clear the frequencies' row), the levels every 6 dB on the EQ and every 12 dB on the others (every second step,
+  its lines with it, where a step is shorter than a number with its gaps, as a line through a number reads as that
+  line's), a gain with its plus ("+12"), 0 bare, and "dB" once, after the top one on its row ("+12 dB"), so that on a
+  short graph it takes no row of its own from a number. Where they don't all fit, "Hz" goes first with the first
+  frequency that fits (dropped where none does), then 0, the decades 100, 1k and 10k (10k moving back inside rather than
+  give way), the levels (the multiples of twice the lines' step first, nearer 0 first), "dB" (nowhere without a level's
+  number), then 50, 500 and 5k, then 200 and 2k; none meets another, nor sits in the readout's row or under the graph's
+  controls along its top, so a 0 whose line is within a number's height of that row isn't written (the Saturator's band,
+  whose 0 is 6 dB under its top). The synths' filter keeps no such row: its readout shows only under the pointer, at its
+  top right, and a number it would meet gives way to it meanwhile. A graph has one scale: where a response is drawn over
+  spectra, the numbers are the response's; the Vocoder's are its lights', -60 to 0 dB, on which its bands at rest stand
+  with their foot at -30 dB, half-way down. A spectrum's numbers (the Saturator's band) read true at 1 kHz, the
   analyzer's levels tilted 4.5 dB an octave around it. Every such graph draws one grid: a line at each step of each
   decade, the decades brighter so that the numbered lines read, and one at each numbered level, 0 brighter (on the
   Filter's response and Motion's pictures drawn over the spectra, as the level their response is measured from). Why:

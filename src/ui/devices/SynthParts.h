@@ -156,8 +156,10 @@ float getDrawnLfoValue (int shape, float phase);
 // cutoff, and the band above it folded back (graph::paintFoldBand()). A dot on the curve at the cutoff, as high as the curve
 // is there (graph::placeOnCurve()), so that it rises with the peak as the resonance grows, which a drag from anywhere moves
 // (sideways the cutoff, up and down the resonance, both as one undo step, as far as the pointer goes: GraphDot, which keeps
-// every graph's grammar); the readout says the cutoff, and the resonance too while the pointer is over the picture; its
-// numbers every 12 dB under it (graph::AxisLabels).
+// every graph's grammar). Its readout, at its top right, shows only while the pointer is over the picture or a drag holds the
+// dot (at rest it would repeat the Cutoff knob under it): what the dot moves, by name, after the readout's word; its lines and
+// numbers every 12 dB, or 24 where the picture is too short for 12 (graph::getLevelLineStep()), over the whole picture
+// (graph::AxisLabels), those the readout would meet giving way while it shows.
 class FilterView : public juce::Component,
                    public juce::TooltipClient,
                    public graph::AxisLabels,
@@ -183,8 +185,11 @@ public:
     // A word its readout says before the cutoff, for the values (the Synth's "Driven"), or none.
     void setReadoutWord (std::function<juce::String (const std::vector<float>& values)>);
 
-    // What its readout says now.
+    // What its readout says, shown or not; whether it shows now (the pointer over the picture, or a drag holding the dot);
+    // and the box it is drawn in, at the picture's top right, in its own coordinates (empty while it doesn't show).
     juce::String getReadout() const;
+    bool isReadoutShown() const;
+    juce::Rectangle<float> getReadoutBox() const;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -207,6 +212,7 @@ private:
     graph::FrequencyAxis getFrequencies() const;
     graph::LevelAxis getLevels() const;
     void placeLabels();
+    juce::Rectangle<float> placeReadout (const juce::String&) const;
     float getDecibels (double cutoffHertz, double frequency) const;
     void tick() override;
 };

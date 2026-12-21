@@ -48,7 +48,8 @@ struct LevelAxis
 // A graph's background, rounded as a shape a device's editor paints in its look (getShapeCorner()); and its grid: a
 // line at 100 Hz, 1 kHz and 10 kHz (and the ones between, fainter), and one every step decibels, 0 brighter. A level
 // grid's lines from its bottom to its top, its ends too, with their numbers where asked (a history's: LevelHistoryView);
-// or a frequency graph's (paintLevelLines()), at its levels (getLevelSteps()), whose numbers placeAxisLabels() places:
+// or a frequency graph's (paintLevelLines()), at its levels (getLevelSteps() at getLevelLineStep()), whose numbers
+// placeAxisLabels() places:
 // without 0 where the graph draws that over its spectra (paintZeroLine()), the level its response is measured from.
 void paintBackground (juce::Graphics&, const Palette&, Look, juce::Rectangle<float> area);
 void paintFrequencyGrid (juce::Graphics&, const Palette&, const FrequencyAxis&);
@@ -130,6 +131,13 @@ juce::Rectangle<float> getReadoutRow (juce::Rectangle<float> area);
 // level axis (its ends are its edges, as 20 Hz and 20 kHz are), and 0 wherever it is in it (the top of the Vocoder's lights).
 std::vector<float> getLevelSteps (const LevelAxis&, float step);
 
+// The step a frequency graph's level lines and their numbers go at, from the step it asks for (paintLevelLines() and
+// placeAxisLabels() both take it from here, so that its lines and numbers agree): that step where a level's number fits between
+// its line and the one above (its height, its gap from its line, the most it rises over the frequencies' row, and the line
+// above's pixel); otherwise every second step (0 and the multiples of twice the step), or every fourth where that doesn't fit
+// either, and so on. A line through a number would read as that line's.
+float getLevelLineStep (const LevelAxis&, float step);
+
 // The numbers along the axes of a graph whose x is frequency in hertz and whose y is a level in decibels, and their units
 // (docs/design/devices.md, "A graph of frequency against level numbers both its axes"), each in its box, in the small text,
 // placed one after another where each is clear of those before it and inside the area given (placeLabel()), the graph's
@@ -137,12 +145,13 @@ std::vector<float> getLevelSteps (const LevelAxis&, float step);
 //   - the frequencies of the 1-2-5 series inside the axis, bare as the EQ writes them (50, 100, 200, 500, 1k, 2k, 5k, 10k),
 //     each right of its line along the bottom (getFrequencyNumbersRow()); "Hz" once at that row's right end, past 10k, which
 //     moves back inside, left of it, rather than give way;
-//   - the levels at the steps (getLevelSteps(); 6 dB on the EQ, 12 elsewhere), each just above its line at the left edge,
-//     clear of the frequencies' row, a gain with its plus ("+12") and 0 bare, on its line or nowhere (MoveBack::acrossOnly);
-//     "dB" once, after the top one on its row ("+12 dB"), so that the column's top takes no row of its own from the numbers
-//     on a short graph;
+//   - the levels at the steps (getLevelSteps() at getLevelLineStep(); 6 dB on the EQ, 12 elsewhere, every second where a
+//     number doesn't fit between two lines), each just above its line at the left edge,
+//     clear of the frequencies' row, a gain with its plus ("+12") and 0 bare, on its line or nowhere (MoveBack::acrossOnly),
+//     rising at most its gap from the line to clear that row; "dB" once, after the top one on its row ("+12 dB"), so that
+//     the column's top takes no row of its own from the numbers on a short graph;
 //   - in this order: "Hz" with the first of the frequencies that fits, taken back where none does; then 0; then the decades
-//     100, 1k and 10k; then the levels, the multiples of twice the step first (the EQ's ±12, everyone else's ±24), each
+//     100, 1k and 10k; then the levels, the multiples of twice the lines' step first (the EQ's ±12, everyone else's ±24), each
 //     nearer 0 before those further; then "dB" (nowhere without a level's number, so that no unit stands alone); then 50,
 //     500 and 5k; then 200 and 2k.
 // One scale on a graph: a response's levels where it draws one over a spectrum, whose own levels it numbers nowhere.
@@ -152,7 +161,7 @@ std::vector<PlacedText> placeAxisLabels (const FrequencyAxis&, const LevelAxis&,
 // could move, at its size and with another look's fonts (its resized() and lookAndFeelChanged() place them), never at a paint;
 // painted after its grid, under its curves, handles and readouts. For the tests: its labels, each in its box in its own
 // coordinates, the band along its top that its readouts and its controls there take (its readout's row, its types, its
-// slopes), which they stay under, and the level axis they number.
+// slopes), which they stay under, and the level axis they number with the step its lines and numbers go at.
 class AxisLabels
 {
 public:
@@ -161,16 +170,25 @@ public:
     const std::vector<PlacedText>& getAxisLabels() const noexcept { return axisLabels; }
     juce::Rectangle<float> getTakenTop() const noexcept { return takenTop; }
     const LevelAxis& getNumberedLevels() const noexcept { return numberedLevels; }
+    float getNumberedStep() const noexcept { return numberedStep; } // where its level lines and numbers go (getLevelLineStep())
+
+    // Whether a label paints beside a box shown over the graph for a while (a readout under the pointer, none for empty): not
+    // where it meets it, within the gap labels keep from one another (Space::xs). It gives way while the box shows, and paints
+    // again when it goes, without being placed again.
+    static bool paintsBeside (const PlacedText&, juce::Rectangle<float> shownOver);
 
 protected:
     // In the area its axes lie in, under the band along its top it takes (none for empty).
     void placeAxisLabels (const FrequencyAxis&, const LevelAxis&, float step, juce::Rectangle<float> area, juce::Rectangle<float> taken);
-    void paintAxisLabels (juce::Graphics&, const Palette&) const;
+
+    // Every label, or those that paint beside a box shown over the graph (paintsBeside()).
+    void paintAxisLabels (juce::Graphics&, const Palette&, juce::Rectangle<float> shownOver = {}) const;
 
 private:
     std::vector<PlacedText> axisLabels;
     juce::Rectangle<float> takenTop;
     LevelAxis numberedLevels;
+    float numberedStep = 0.0f;
 };
 
 // "1.2 kHz", "350 Hz"; "+3.0 dB", "-12 dB".

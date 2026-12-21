@@ -12,6 +12,7 @@
 
 #include <PhaziteText/ui-devices.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace phazite::ui
@@ -582,9 +583,8 @@ void FilterView::lookAndFeelChanged()
 
 void FilterView::placeLabels()
 {
-    // Under its readout's row, which always says the cutoff.
-    const auto area = getCurveArea();
-    placeAxisLabels (getFrequencies(), getLevels(), gainStep, area, area.withBottom (graph::getReadoutRow (area).getBottom()));
+    // Over the whole picture: its readout shows only under the pointer, and the numbers it meets then give way to it.
+    placeAxisLabels (getFrequencies(), getLevels(), gainStep, getCurveArea(), {});
 }
 
 float FilterView::getDecibels (double cutoffHertz, double frequency) const
@@ -621,6 +621,26 @@ juce::String FilterView::getReadout() const
     return (word.isEmpty() ? juce::String() : word + "  ") + (moved.isNotEmpty() ? moved : graph::formatFrequency (cutoff.getValue()));
 }
 
+bool FilterView::isReadoutShown() const
+{
+    // The dot's drag lights a handle wherever the pointer is over the picture (the rest of it moves the dot too) and while a
+    // drag holds it, and repaints the picture as that changes: as the pointer comes and goes, and as a drag starts and ends.
+    return dot.getDrag().getLit().has_value();
+}
+
+juce::Rectangle<float> FilterView::getReadoutBox() const
+{
+    return isReadoutShown() ? placeReadout (getReadout()) : juce::Rectangle<float>();
+}
+
+juce::Rectangle<float> FilterView::placeReadout (const juce::String& text) const
+{
+    // At the right end of the readout's row (graph::paintReadout() right-aligned), away from the levels' numbers at the left.
+    const auto row = graph::getReadoutRow (getCurveArea());
+    const auto width = std::ceil (juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (TextSize::small)), text)) + 1.0f;
+    return row.withLeft (std::max (row.getX(), row.getRight() - width));
+}
+
 void FilterView::tick()
 {
     shownPlaying = playing != nullptr ? playing() : 0.0f;
@@ -642,7 +662,10 @@ void FilterView::paint (juce::Graphics& g)
     const auto levels = getLevels();
     graph::paintFrequencyGrid (g, p, frequencies);
     graph::paintLevelLines (g, p, levels, gainStep);
-    paintAxisLabels (g, p);
+
+    // The readout only under the pointer or while dragged, the numbers it meets giving way to it meanwhile.
+    const auto readout = isReadoutShown() ? getReadout() : juce::String();
+    paintAxisLabels (g, p, readout.isEmpty() ? juce::Rectangle<float>() : placeReadout (readout));
 
     shownValues = readValues();
 
@@ -674,7 +697,7 @@ void FilterView::paint (juce::Graphics& g)
     if (dot.isLit())
         paintLitRing (g, p, at, GraphTint::levelDotRadius);
 
-    graph::paintReadout (g, p, area, getReadout(), juce::Justification::topLeft);
+    graph::paintReadout (g, p, area, readout, juce::Justification::topRight);
 }
 
 //==============================================================================

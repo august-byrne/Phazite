@@ -492,10 +492,14 @@ same order.
   once a block). FM and ring modulation, which depend on the other oscillator's sound, draw the frame as it is, with the
   warp's name in the corner. It repaints only when what it draws moved.
 - **Filter** draws the filter's response, which follows the newest note's cutoff as its slots move it, Driven's for a
-  quiet sound with the word "Driven" in its readout; Sample & Hold's as the Filter device draws it, the hold's response up
-  to its cutoff and the band that folds back above it shaded. A dot sits on the curve at the cutoff, as high as the curve
-  is there, kept inside the picture: a drag from anywhere on it moves the cutoff sideways and the resonance up and down,
-  as one undo step, with every graph's grammar (Shift, Escape, a double-click for both defaults). The Character's two buttons, Clean and Driven, follow the Drive.
+  quiet sound with the word "Driven" in its readout; Sample & Hold's as the Filter device draws it, the hold's response
+  up to its cutoff and the band that folds back above it shaded. A dot sits on the curve at the cutoff, as high as the
+  curve is there, kept inside the picture: a drag from anywhere on it moves the cutoff sideways and the resonance up and
+  down, as one undo step, with every graph's grammar (Shift, Escape, a double-click for both defaults). Its readout
+  shows only while the pointer is over the picture or a drag holds the dot, at the picture's top right: what the dot
+  moves, the Cutoff and the Resonance, after "Driven" where that applies. At rest it would only repeat the Cutoff knob
+  under the picture, so the picture's top is left to its numbers (0 dB among them in the default dock), and a number the
+  readout would meet gives way to it while it shows. The Character's two buttons, Clean and Driven, follow the Drive.
 - **The matrix on the knobs.** Each knob a slot can move (the oscillators' Position, Warp Amount, Pitch and Level, the
   sub's and the noise's levels, Noise Color, Cutoff, Resonance, Level, Unison Detune, and the slots' own amounts; Pitch
   moves both oscillators' Pitch knobs; Pan has no knob) shows a ring on its inner disc's rim, in the modulation colour,
