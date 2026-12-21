@@ -126,8 +126,9 @@ with everything a pad needs to be set on one screen, and a **More** view, side b
 (1192 by 398 pixels does). Main shows whole, with no pages or tabs, at the default dock (552 by 260); a narrower dock
 shows the pads on a page of their own and the pad's panel on another.
 
-- **The kit's name** in the header, at its right against More: the factory kit most pads play ("808 Kit"), or "Kit"
+- **The kit's name** in the header, at its left over the pads: the factory kit most pads play ("808 Kit"), or "Kit"
   where the pads play no factory kit. It names the pads on every page and while More shows, and takes no row from them.
+  At the header's right it would meet the track's name at the end of the Devices view's tab row and read as a part of it.
 - **Pads**, pinned at the left of Main. Sixteen at a time, in four rows of four, the lowest at the bottom left; at first
   the default kit's sixteen from note 36. Beside them is a map of all 128, four across with the lowest at the bottom:
   pads that play a sound are filled and light as they play, the selected pad is outlined and the sixteen shown are

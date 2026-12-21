@@ -427,8 +427,10 @@ private:
 };
 
 //==============================================================================
-// The kit's name in the header, against the More button, as a part's title is drawn: it names the pads on every page and
-// while More shows, and takes no row of the pads' own.
+// The kit's name in the header, at its left over the pads it names, as a part's title is drawn: it names the pads on every
+// page and while More shows, and takes no row of the pads' own. Its item takes the room the header has spare, and the name
+// keeps to that room's left: where the header is in the Devices view's tab row, at its right it would meet the track's name,
+// which the row puts there (ui/shell/Panels.h), and read as a part of it.
 class DrumSamplerEditor::KitName : public juce::Component
 {
 public:
@@ -462,7 +464,7 @@ public:
     {
         g.setFont (DeviceLayout::getTitleFont());
         g.setColour (getPalette (*this).text);
-        g.drawText (shown, getLocalBounds(), juce::Justification::centredRight, true);
+        g.drawText (shown, getLocalBounds(), juce::Justification::centredLeft, true);
     }
 
 private:

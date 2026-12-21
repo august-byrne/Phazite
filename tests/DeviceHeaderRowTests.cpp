@@ -16,7 +16,9 @@
 #include "ui/components/Controls.h"
 #include "ui/components/ToolRow.h"
 #include "ui/devices/DeviceEditorBase.h"
+#include "ui/devices/DeviceLayout.h"
 #include "ui/devices/DeviceWindowContent.h"
+#include "ui/devices/DrumSamplerEditor.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/shell/Panels.h"
 #include "ui/theme/DesignTokens.h"
@@ -506,6 +508,51 @@ TEST_CASE ("A device in a container has its header right of the container's macr
     REQUIRE_FALSE (mark.isEmpty());
     CHECK (mark.getY() >= containerLine.getY());
     CHECK (mark.getBottom() <= containerLine.getBottom());
+}
+
+TEST_CASE ("The Drum Sampler's kit's name stands at its header's left in the tab row, over the pads it names, not beside the "
+           "track's name at the row's end")
+{
+    Screen screen;
+    auto& lower = screen.lower();
+    screen.app.window.setSize (1920, 1080);
+    phazite::test::dispatchPendingMessages();
+    screen.show (screen.setInstrument ("phaziteDrums"));
+    auto* row = screen.devices().getHeaderRow();
+    auto* editor = dynamic_cast<phazite::ui::DrumSamplerEditor*> (screen.findEditor());
+    REQUIRE (row != nullptr);
+    REQUIRE (editor != nullptr);
+    REQUIRE (lower.getTrackTag().isVisible());
+    const auto name = editor->getShownKitName();
+    auto* kit = phazite::test::findComponentWithTitle (*row, name);
+    REQUIRE (kit != nullptr);
+    REQUIRE (kit->isShowing());
+
+    // Where its letters are: the columns its picture paints, on nothing (it paints no ground of its own).
+    const auto image = kit->createComponentSnapshot (kit->getLocalBounds(), true, 1.0f);
+    auto inkLeft = -1, inkRight = -1;
+
+    for (int x = 0; x < image.getWidth(); ++x)
+        for (int y = 0; y < image.getHeight(); ++y)
+            if (image.getPixelAt (x, y).getAlpha() > 0)
+            {
+                inkLeft = inkLeft < 0 ? x : inkLeft;
+                inkRight = x;
+                break;
+            }
+
+    REQUIRE (inkLeft >= 0);
+    const auto nameWidth =
+        juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (phazite::ui::DeviceLayout::getTitleFont(), name)));
+    CAPTURE (kit->getWidth());
+    CAPTURE (nameWidth);
+    CHECK (kit->getWidth() > 2 * nameWidth); // its item takes the room the header has spare
+    CHECK (inkLeft <= 2);
+    CHECK (inkRight <= nameWidth + 2);
+
+    // So it stands in the row's first half, far from the track's name at the row's end.
+    const auto inArea = lower.getLocalArea (kit, kit->getLocalBounds());
+    CHECK (inArea.getX() + inkRight < row->getX() + row->getWidth() / 2);
 }
 
 TEST_CASE ("A frozen track's device has its header off and faint, as its editor is, until the track is unfrozen")
