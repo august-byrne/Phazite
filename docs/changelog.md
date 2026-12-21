@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX69.
+hand checks DUX1 to DUX88.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -111,6 +111,15 @@ hand checks DUX1 to DUX69.
   with the power symbol, filled in the playing green while on, deep enough to read 3:1 from it off in brightness, and
   soloed in the solo colour with a ring round it; on a track as large as the arm's light beside it, `Space::xs` clear of
   what is round it everywhere, while the whole switch takes clicks.
+- **One rule for switches and choices:** the power key switches a thing that sounds in or out (a stage, or a source with
+  its own controls), and an option is a named lit button: the EQ's band and a drum pad's filter take keys, a drum pad's
+  and a Multiband band's Mute and Solo one key each (click mutes, right-click solos), a clip's or notes' Muted a key in
+  the inspector's title, the Saturator's Band a button over Listen, Export's Loudness a Normalize tick box. A choice
+  whose options each have a fixed picture of their sound shows the pictures, as buttons where they fit (the LFOs' shapes
+  in the dock, Motion's in its header, the EQ's types in a wider dock) and else as a list that draws each picture before
+  its name (the instruments' filter types, the modulator's waves, a clip's fade shapes); a scale of four or more steps
+  is a stepped knob (the LFO's Note, Time's Loop, Speed, Slice and Every, the Vocoder's Bands, the Sampler's slice
+  Division); the Drum Sampler's Sample Mode is Trigger and Gate.
 
 ## The UI round of 2026-12-16 and 17
 
