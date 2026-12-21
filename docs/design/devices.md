@@ -107,9 +107,10 @@ Time's loops and slices lie on the song's grid too while it plays.
   Instrument as the same submenu.
 - **Moving:** an effect's name dragged up or down the Devices view's column, or along a mixer strip's slots, moves it
   there as one undo step ("Move Device"), with a line where it would go.
-- **On and off:** every effect has a switch. An instrument has none: its track's mute silences it. In a list of devices
-  the switches stand in one column whatever the names' lengths: at a mixer slot's right edge, a reduction meter between
-  the name and the switch; at the start of a row in the Devices view's column and a container's chains.
+- **On and off:** every effect has a switch. An instrument has none: its track's mute silences it. The switch is the
+  last thing on a device's line, at its right end, as on every element ([window.md](window.md)), so in a list of devices
+  the switches stand in one column whatever the names' lengths; a mixer slot's reduction meter goes between the name and
+  the switch.
 - **Selecting:** a click on a device's name shows it; Ctrl-click or Shift-click selects devices together, to group
   them. Devices are selected on their own: selecting one deselects tracks and clips, and the other way round.
 - A device on a frozen track shows faint, with its controls off, until the track is unfrozen.
@@ -126,11 +127,11 @@ header in the playlist and its strip in the mixer are lit, and the column's edge
 Down the left, a narrow column holds the channel's whole chain, then its modulators and macros, and scrolls when it
 holds more than fits.
 
-- **The instrument** first, on a track: one line, its icon and its name. A track without one has a button there that
-  chooses one, in the warning colour while its notes make no sound. A folder, a return and the master hold none, and
-  their column starts with their effects.
+- **The instrument** first, on a track: one line, its name and, where an effect's switch is, its icon. A track without
+  one has a button there that chooses one, in the warning colour while its notes make no sound. A folder, a return and
+  the master hold none, and their column starts with their effects.
 - **The effects** under it, one under another, in the order the sound goes through them. Each is one line: its
-  switch, its name and its Mix. **+ Effect** comes after them.
+  name, its Mix and its switch. **+ Effect** comes after them.
 - A click on a name shows that device beside the column and lights its line, with its Presets and its window's
   button under it.
 - A container is one line, as an effect is.
@@ -616,9 +617,9 @@ notes in its keys and its velocities.
 ### In the Devices view
 
 A container clicked in the column shows its name over its macros, and beside them its chains side by side. Each chain
-is a card, as a mixer strip is: its switch, name and menu's button; what part of the sound it plays; its crossover (a
+is a card, as a mixer strip is: its name, menu's button and switch; what part of the sound it plays; its crossover (a
 band's), volume and pan; an instrument container's chain's keys and velocities; then its devices one under another,
-each with its switch, name and Mix, and its own + Effect. The split and + Chain are along the top. The chains scroll
+each with its name, Mix and switch, and its own + Effect. The split and + Chain are along the top. The chains scroll
 when the panel is smaller than they are; the macros stay.
 
 A device clicked in a chain shows in the chains' place, beside the macros, under a line that says where it is: the

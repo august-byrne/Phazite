@@ -474,12 +474,13 @@ struct DevicesView::DeviceList : public juce::Component,
 };
 
 //==============================================================================
-// A device's line in the column: an effect's switch, its name (click to show it beside the column and select it, right-click
-// for its menu, drag to move it) and its mix; while it shows, lit (a container's while it or a device of it shows), with its
-// Presets and its window's button under them. What its sidechain listens to is chosen inside it, in its editor or a plug-in's
-// window (ui/devices/SidechainMenus.h; the owner, 2026-11-10: a button here "takes up space and looks cluttered"). An
-// instrument's has no switch (its track's mutes it): the instrument's icon is where an effect's switch is, so that the names
-// stand in one column and the first line reads as what plays the notes.
+// A device's line in the column: its name (click to show it beside the column and select it, right-click for its menu, drag
+// to move an effect), its mix and, last, an effect's switch, at the line's right end as on every element; while it shows, lit
+// (a container's while it or a device of it shows), with its Presets and its window's button under them. What its sidechain
+// listens to is chosen inside it, in its editor or a plug-in's window (ui/devices/SidechainMenus.h; the owner, 2026-11-10: a
+// button here "takes up space and looks cluttered"). An instrument's has no switch (its track's mutes it): the instrument's
+// icon is where an effect's switch is, so that the mixes stand in one column, as the names do, and the first line reads as
+// what plays the notes.
 struct DevicesView::Slot : public juce::Component,
                            public juce::DragAndDropTarget,
                            public DropReadout
@@ -518,6 +519,16 @@ struct DevicesView::Slot : public juce::Component,
         // Every device's mix, in one place: its line, as FL Studio's mixer slots have it.
         if (device.hasMix)
             addMixKnob (*this, mixKnob, mixAttachment, view.context, device);
+
+        // The keyboard's focus and screen readers go through its line in the order it shows: the name, the mix, the switch.
+        // (They go by the children's tops, then from the left, and the switch, as tall as the line to be as large to click, has
+        // its top above the name's and the mix's, which stay inside the line's outline and keep their focus rings off it.)
+        nameButton.setExplicitFocusOrder (1);
+
+        for (auto* knob : mixKnob)
+            knob->setExplicitFocusOrder (2);
+
+        power.setExplicitFocusOrder (3);
 
         // Its presets, Phazite's and the user's, and Save Preset... (a container's load as new ones, from the browser).
         if (! device.isContainer)
@@ -683,11 +694,14 @@ struct DevicesView::Slot : public juce::Component,
         auto line = area.removeFromTop (slotHeight).reduced (Space::xs, 2);
         nameButton.setToggleState (isShownBeside(), juce::dontSendNotification);
 
-        // The switch as large to click as the slot is tall, its key in the middle (PowerSwitch.h: getSwitchKey()).
+        // The switch last, as large to click as the slot is tall, its key in the middle (PowerSwitch.h: getSwitchKey()); an
+        // instrument's icon in its place.
+        const auto end = line.removeFromRight (slotHeight);
+
         if (power.isVisible())
-            power.setBounds (line.removeFromLeft (slotHeight).withSizeKeepingCentre (slotHeight, slotHeight));
+            power.setBounds (end.withSizeKeepingCentre (slotHeight, slotHeight));
         else
-            kindIconArea = line.removeFromLeft (line.getHeight()).reduced (Space::xs / 2);
+            kindIconArea = end.withSizeKeepingCentre (line.getHeight(), line.getHeight()).reduced (Space::xs / 2);
 
         if (! mixKnob.isEmpty())
         {

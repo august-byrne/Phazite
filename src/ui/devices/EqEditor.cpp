@@ -1002,9 +1002,11 @@ private:
 };
 
 //==============================================================================
-// The selected band's title, at the head of its row: its key, which switches the band in or out of the sound as a part's
-// switch does its part (DeviceEditorBase::makePartSwitch(): the row's controls faint while it is off), Space::xs clear of the
-// band's name, drawn as a part's title is (DeviceLayout::getTitleFont()), faint while the band is off.
+// The selected band's title, at the head of its row: the band's name, drawn as a part's title is (DeviceLayout::getTitleFont()),
+// faint while the band is off, then, Space::xs clear of it at the title's right end, where every element's switch is, its key,
+// which switches the band in or out of the sound as a part's switch does its part (DeviceEditorBase::makePartSwitch(): the
+// row's controls faint while it is off). The title is as wide as the widest band's name, so that the key stays in one place
+// whichever band is selected.
 class EqEditor::BandTitle : public juce::Component
 {
 public:
@@ -1036,7 +1038,7 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        const auto nameArea = getLocalBounds().withTrimmedLeft (keyWidth + Space::xs);
+        const auto nameArea = getLocalBounds().withTrimmedRight (keyWidth + Space::xs);
 
         if (nameArea.isEmpty())
             return;
@@ -1045,7 +1047,7 @@ public:
         name.draw (g, nameArea, juce::Justification::centredLeft, true);
     }
 
-    void resized() override { key.setBounds (getLocalBounds().removeFromLeft (keyWidth)); }
+    void resized() override { key.setBounds (getLocalBounds().removeFromRight (keyWidth)); }
 
     juce::Button& key;
 

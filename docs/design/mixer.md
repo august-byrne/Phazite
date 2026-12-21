@@ -64,7 +64,7 @@ A strip reads as the sound goes.
    the effects. A track with notes and no instrument asks for one ("Choose instrument", tinted). Its menu lists
    instruments only. It has no on/off switch: the track's switch mutes it, and Freeze takes its CPU away while keeping
    its sound.
-3. **Effects,** each a slot of one line: its on/off switch and its name. The slots list the chain; the Devices view
+3. **Effects,** each a slot of one line: its name and its on/off switch. The slots list the chain; the Devices view
    has the controls.
 4. **Sends:** a knob for every return the track or bus can send to, under the return's name, off until first turned. Turning it makes the send, after
    the fader, in the same undo step; once it is there it has a Pre/Post switch.

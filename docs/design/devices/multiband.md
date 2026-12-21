@@ -133,7 +133,7 @@ square over its tools, as wide as that height makes it, and Monitor the rest of 
 wider they grow first. Where that leaves the curve less than 150 pixels square, as in the default dock, the table can't
 stand under them, nor beside them at its whole width (about 480): there the curve stands at the left, square, as tall as
 Main less its tools' row (about 200 pixels in the default dock), and at its right, in the width it leaves, the table a
-band at a time under the band tabs, with the band's key after them, over Monitor, whose Traces and Speed move into its
+band at a time under the band tabs, with the band's key at their row's end, over Monitor, whose Traces and Speed move into its
 title's row so that its plot takes the height the band's row leaves (about 90 to 100 pixels). One band shows in all
 three, the selected one, which the band tabs set as a band's name does. Why: with the whole table under them, the curve
 was 68 to 80 pixels, its axis labels on its line, and Monitor's plot 50 to 62, too small to come first as the owner
@@ -156,7 +156,7 @@ than the table (a third of it, say), Main shows in pages, the curve's and Monito
 The whole table has a row for each of the low, mid and high bands, in the order the sound goes: the band's name (a click selects
 the band in place: its curve and Monitor, its row and More's tab follow, so that the pictures shown first stay in view, and
 More stays a click away on its button) with
-its key at its left, which mutes the band with a click and solos it with a right-click (Ctrl+right-click with the bands soloed already), as
+its key at its right end, the keys in one column, which mutes the band with a click and solos it with a right-click (Ctrl+right-click with the bands soloed already), as
 a chain's key does, while a right-click on the band's name, here or on its tab at a third of the dock, shows Mute and
 Solo, each that parameter's menu (Automate, MIDI Learn, Modulate); its Mode as a
 list, and its Input, Attack, Release and Output as value strips, each column named once above the rows. Under them the
@@ -164,7 +164,7 @@ Master's row: its Input, Ceiling and Output, and Band Mix, each strip with its n
 bands' picture and its Output strip are the same parameter. The table is as wide as its columns, at the left. A band's
 Drive is in More, beside the Ceiling it drives into: with it, the table is wider
 than the default dock. Where the dock is narrower than the table (beside the curve in the default dock, or a third of
-it), the table shows one band at a time, picked by tabs over it (Low, Mid, High, Master) with the shown band's key after them, its controls each named and wrapping into as many lines as they
+it), the table shows one band at a time, picked by tabs over it (Low, Mid, High, Master) with the shown band's key at their row's end, its controls each named and wrapping into as many lines as they
 need. Where the dock is too low even for those lines, they take more
 controls each, and a strip whose name no longer fits shows its value alone (its tooltip names it).
 

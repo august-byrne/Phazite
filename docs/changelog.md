@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX99.
+hand checks DUX1 to DUX101.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -132,6 +132,12 @@ hand checks DUX1 to DUX99.
   bands, the Saturator's band and the Vocoder number their frequencies (50 to 10k in the 1-2-5 series, "Hz" at the end)
   and their levels (0 first, every 6 dB on the EQ and 12 dB elsewhere, "dB" after the top number), one scale each; the
   Vocoder's bands at rest stand on its lights' scale, its columns above the numbers.
+- **The synths' filter shows its readout under the pointer** (2026-12-21), at its top right, while the pointer is over
+  it or its dot is dragged, the numbers it meets giving way meanwhile; where a level number wouldn't fit between two
+  lines, the lines and numbers come every second step.
+- **Every on/off switch at its row's right end** (2026-12-21), after the name, a list's switches in one column: the
+  Devices view's effects (an instrument's icon in that place), a container's devices and chain cards, a modulator's
+  title, an EQ band's, a drum pad's name row, the Multiband's bands, the FM's operators and the inspector's track row.
 
 ## The UI round of 2026-12-16 and 17
 

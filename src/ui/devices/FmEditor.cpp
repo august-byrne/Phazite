@@ -753,9 +753,10 @@ private:
 };
 
 //==============================================================================
-// An operator's head in the overview, at its row's left: its switch, which shows the head faint while it is off, then a button
-// that selects it, its number on a badge in its role's colour and, where there is room, what it does in the algorithm ("Heard",
-// "→ 1"); on the selection's wash while it is selected, its badge ringed while the pointer is over it, its row or its box.
+// An operator's head in the overview, at its row's left: a button that selects it, its number on a badge in its role's colour
+// and, where there is room, what it does in the algorithm ("Heard", "→ 1"), on the selection's wash while it is selected, its
+// badge ringed while the pointer is over it, its row or its box; then, at the head's right end, where every element's switch
+// is, its switch, which shows the head faint while it is off, the heads' switches in one column.
 class FmEditor::OperatorHead : public juce::Component
 {
 public:
@@ -775,7 +776,7 @@ public:
     // Its switch, as wide as its smallest key with Space::xs round it, as every switch's key has; and its badge.
     static constexpr int switchWidth = SwitchTint::leastKey + 2 * Space::xs;
 
-    // Its switch and its badge alone; and with what it does beside them, as wide as the longest that says in any algorithm.
+    // Its badge and its switch alone; and with what it does beside the badge, as wide as the longest that says in any algorithm.
     static int getNarrowWidth() { return switchWidth + badgeWidth + Space::xs; }
 
     static int getWideWidth()
@@ -816,9 +817,9 @@ public:
     void resized() override
     {
         auto area = getLocalBounds();
-        // Square, as tall as its row takes, its key Space::xs from the row's edge and from the badge.
+        // Square, as tall as its row takes, its key Space::xs from the button and from the head's end.
         const auto side = std::min (switchWidth, area.getHeight());
-        powerSwitch->setBounds (area.removeFromLeft (switchWidth).withSizeKeepingCentre (side, side));
+        powerSwitch->setBounds (area.removeFromRight (switchWidth).withSizeKeepingCentre (side, side));
         button.setBounds (area);
     }
 
@@ -896,7 +897,7 @@ private:
 
 //==============================================================================
 // The overview: a table of value strips, an operator to a row, each headed by its head. Where it has its own width, the heads
-// say what each operator does; narrower, they show their switches and badges alone, so that the strips keep their room.
+// say what each operator does; narrower, they show their badges and switches alone, so that the strips keep their room.
 class FmEditor::OverviewPart : public juce::Component
 {
 public:

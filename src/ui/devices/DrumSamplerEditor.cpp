@@ -963,7 +963,7 @@ private:
 };
 
 //==============================================================================
-// The selected pad's note and name with Reverse, Swap and Reset, and its sound drawn under them.
+// The selected pad's note and name with Reverse, Swap and Reset and its key, and its sound drawn under them.
 class DrumSamplerEditor::SoundPart : public juce::Component
 {
 public:
@@ -1004,7 +1004,7 @@ public:
         addAndMakeVisible (waveform);
     }
 
-    // As wide as its name's row needs at the least: the pad's key, the buttons, and a name beside them.
+    // As wide as its name's row needs at the least: a name, the buttons and the pad's key.
     int getLeastWidth()
     {
         auto width = keyWidth + Space::xs + soundNameLeastWidth - 2 * Space::l; // the name, cut short where it must
@@ -1071,10 +1071,11 @@ public:
             if (button->isVisible())
                 buttonsWidth += button->getBestWidthForHeight (controlHeight) + Space::xs;
 
-        // The pad's key at the left of its name's row, the state it shows beside what the pad is called. The name beside the
-        // buttons, or, where not even its sound's name fits there (a third of the dock), over them.
-        padKey.setBounds (top.removeFromLeft (keyWidth));
-        top.removeFromLeft (Space::xs);
+        // The pad's key last, at its name's row's right end, where every element's switch is: what the pad is called reads
+        // first, its state after it. The name before the buttons, or, where not even its sound's name fits there (a third of
+        // the dock), alone before the key, over them.
+        padKey.setBounds (top.removeFromRight (keyWidth));
+        top.removeFromRight (Space::xs);
         const auto nameOver = top.getWidth() - buttonsWidth - Space::xs < getWordsWidth (shortName);
 
         if (nameOver)

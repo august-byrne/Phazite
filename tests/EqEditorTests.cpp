@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -1052,6 +1053,37 @@ TEST_CASE ("An EQ band's key heads its row: a click takes the band out of the so
     CHECK (keyBounds.getY() >= editor.getLocalArea (&editor.getGraph(), editor.getGraph().getLocalBounds()).getBottom());
     CHECK (phazite::test::findCutControls (editor).isEmpty());
     phazite::test::checkChildrenApart (editor);
+
+    // At its title's right end, after the band's name (the owner, 2026-12-21: every switch at its element's right end), in
+    // one place whichever band is selected.
+    auto& title = *key.getParentComponent();
+    CHECK (key.getRight() == title.getWidth());
+    CHECK (key.getX() > phazite::ui::Space::xs);
+    const auto nameInk = [&title, &key]
+    {
+        juce::Image image (juce::Image::ARGB, title.getWidth(), title.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        title.paint (g); // the name alone, not the key
+        auto left = 0, right = 0;
+
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < image.getWidth(); ++x)
+                if (image.getPixelAt (x, y).getAlpha() > 0)
+                    ++(x < key.getX() ? left : right);
+
+        return std::pair (left, right);
+    };
+    CHECK (nameInk().first > 0);
+    CHECK (nameInk().second == 0);
+
+    for (int band = 0; band < Eq::numBands; ++band)
+    {
+        CAPTURE (band);
+        editor.selectBand (band);
+        CHECK (editor.getLocalArea (&key, key.getLocalBounds()) == keyBounds);
+    }
+
+    editor.selectBand (2);
 
     // How faint a control is drawn: its alpha and every parent's up to the editor.
     const auto shownAlpha = [&editor] (juce::Component& control)

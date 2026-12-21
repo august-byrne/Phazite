@@ -470,13 +470,14 @@ TEST_CASE ("In the default dock the multiband's Main shows the curve large, besi
                     for (const auto& id : getTableIDs (other))
                         CHECK_FALSE (editor.findControlForTests (id.toStdString())->isShowing());
 
-            // Its key after the tabs, the master's none.
+            // Its key after the tabs, at their row's right end, as a part's switch under tabs is; the master's none.
             if (band != Multiband::master)
             {
                 auto* key = editor.findControlForTests (std::array { "lowMute", "midMute", "highMute" }[(size_t) band]);
                 REQUIRE (key != nullptr);
                 CHECK (key->isShowing());
                 CHECK (boundsIn (editor, *key).getX() > boundsIn (editor, editor.getTableTab (Multiband::master)).getRight());
+                CHECK (boundsIn (editor, *key).getRight() == boundsIn (editor, *key->getParentComponent()).getRight());
             }
 
             CHECK (findCut (editor).joinIntoString (", ") == juce::String());
@@ -519,8 +520,9 @@ TEST_CASE ("Where the multiband's whole table leaves the curve a side of 150 or 
     }
 
     // A row for each band, in the order the sound goes: low over mid over high over the Master, each row's controls left
-    // to right as the sound meets them, its name at its head, its key at the head's left.
+    // to right as the sound meets them, its name at its head, its key at the head's right end, the keys in one column.
     const std::array<const char*, 3> bandNames { "low", "mid", "high" };
+    const auto keysX = boundsIn (editor, editor.getBandKey (0)).getX();
 
     for (size_t row = 0; row < bandNames.size(); ++row)
     {
@@ -530,7 +532,9 @@ TEST_CASE ("Where the multiband's whole table leaves the curve a side of 150 or 
         CHECK (head.getY() >= boundsIn (editor, editor.getMonitor()).getBottom());
         CHECK (head.getRight() <= boundsOf (editor, band + "Mode").getX());
         const auto keyBounds = boundsIn (editor, editor.getBandKey ((int) row));
-        CHECK (keyBounds.getRight() + phazite::ui::Space::xs <= head.getX());
+        CHECK (head.getRight() + phazite::ui::Space::xs <= keyBounds.getX());
+        CHECK (keyBounds.getRight() <= boundsOf (editor, band + "Mode").getX());
+        CHECK (keyBounds.getX() == keysX);
         CHECK (keyBounds.getCentreY() == head.getCentreY());
         const std::array<juce::String, 5> columns { band + "Mode", band + "Pre", band + "Attack", band + "Release", band + "Post" };
 

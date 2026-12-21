@@ -1204,7 +1204,7 @@ public:
 
     int getPreferredWidth() const { return std::max (bands.getPreferredWidth(), master.getPreferredWidth()); }
 
-    // Showing a band at a time: as wide as its tabs and the band's key after them.
+    // Showing a band at a time: as wide as its tabs and the band's key at their row's end.
     int getAloneWidth() { return tabs.getPreferredWidth() + Space::xs + BandHead::keyWidth; }
     int getPreferredHeight() const { return bands.getPreferredHeight() + Space::xs + master.getPreferredHeight(); }
 
@@ -1258,17 +1258,17 @@ public:
 
         if (alone)
         {
-            // The tabs, and after them the shown band's key, a gap between.
+            // The tabs, and the shown band's key at their row's right end, as a part's switch under tabs is
+            // (DeviceLayout::placeTabs()), a gap at least between.
             auto tabRow = area.removeFromTop (DeviceLayout::titleHeight);
-            const auto hasKey = shown != Multiband::master;
-            const auto keyRoom = hasKey ? BandHead::keyWidth + Space::xs : 0;
-            tabs.setBounds (tabRow.removeFromLeft (std::min (tabRow.getWidth() - keyRoom, tabs.getPreferredWidth())));
 
-            if (hasKey)
+            if (shown != Multiband::master)
             {
-                tabRow.removeFromLeft (Space::xs);
-                aloneKeys[(size_t) shown]->setBounds (tabRow.removeFromLeft (BandHead::keyWidth));
+                aloneKeys[(size_t) shown]->setBounds (tabRow.removeFromRight (BandHead::keyWidth));
+                tabRow.removeFromRight (Space::xs);
             }
+
+            tabs.setBounds (tabRow.removeFromLeft (std::min (tabRow.getWidth(), tabs.getPreferredWidth())));
 
             area.removeFromTop (Space::xs);
             const auto isMaster = shown == Multiband::master;
@@ -1291,7 +1291,8 @@ public:
     }
 
 private:
-    // A row's head: the band's key for mute and solo (none for the master, whose name lines up with theirs), then its name.
+    // A row's head: the band's name, then its key for mute and solo at the head's right end, where every element's switch is,
+    // the heads' keys in one column (none for the master, whose name is as wide as theirs).
     struct BandHead : public juce::Component
     {
         static constexpr int keyWidth = SwitchTint::trackHitSize;
@@ -1301,12 +1302,12 @@ private:
         void resized() override
         {
             auto area = getLocalBounds();
-            const auto keyArea = area.removeFromLeft (keyWidth);
+            const auto keyArea = area.removeFromRight (keyWidth);
 
             if (key != nullptr)
                 key->setBounds (keyArea);
 
-            area.removeFromLeft (Space::xs);
+            area.removeFromRight (Space::xs);
             name.setBounds (area);
         }
 

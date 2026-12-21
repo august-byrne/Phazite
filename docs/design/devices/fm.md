@@ -186,12 +186,12 @@ than a view shows it in pages (see [Devices](../devices.md) for the frame every 
   algorithms, each with what it is good for; a click on one plays it, as one undo step. Under the picture, the
   harmonics: a bar for each half harmonic up to the 16th of what the operators make together, as a note strikes or as
   the newest note plays. Under them, Timbre.
-- **The overview**, a table of value strips, an operator to a row: its switch, its number in its role's colour and what
-  it does in this algorithm ("Heard", or what it modulates, "→ 1"), then its Level, its Ratio (its frequency in the
+- **The overview**, a table of value strips, an operator to a row: its number in its role's colour, what it does in
+  this algorithm ("Heard", or what it modulates, "→ 1") and its switch at the head's end, then its Level, its Ratio (its frequency in the
   same column while it is fixed, the column still named Ratio) and its Fine (still while it is fixed), each column
   named once over it. An operator switched off shows faint, its strips still. A click on a row, its head or one of its
   strips, selects the operator; the operator under the pointer lights its box in the picture. Narrower than the table
-  wants, the heads show the switch and the number alone.
+  wants, the heads show the number and the switch alone.
 - **The selected operator**, beside the overview: its envelope as one picture, whose points drag and whose stages bend,
   over Attack, Decay, Sustain and Release; its tone (the wave's four pictures, each named in its tooltip, over Feedback
   and Start Phase, still while the phases run free); its pitch (Fixed and Detune) over its scaling (Velocity and Key

@@ -427,13 +427,13 @@ TEST_CASE ("Pictures of the on/off switch in every place it shows" * doctest::te
     manifest.add ("    title's right), all its Sound page's parts on one page at this window's size (1920 x 1080).");
     manifest.add (
         "  part-off: the Stereo's editor round its Bass part, switched off (its controls faint), the parts beside it without switches.");
-    manifest.add ("  fm-operators: the FM's editor's Overview, its four operators' rows, each with its switch at its head's left, all on.");
+    manifest.add ("  fm-operators: the FM's editor's Overview, its four operators' rows, each with its switch at its head's end, all on.");
     manifest.add ("  modulator: two LFOs' editors' title rows side by side, the first on, the second off.");
-    manifest.add ("  eq-band: the EQ's editor, its selected band's row with its key at the head (Band 3, on), then Band 3 off: its");
+    manifest.add ("  eq-band: the EQ's editor, its selected band's row with its key at its title's end (Band 3, on), then Band 3 off: its");
     manifest.add ("    tab, dot, name and controls faint.");
-    manifest.add ("  drum-pad-key: the Drum Sampler's editor, the selected pad's (36) key for mute and solo at its name row's left:");
+    manifest.add ("  drum-pad-key: the Drum Sampler's editor, the selected pad's (36) key for mute and solo at its name row's end:");
     manifest.add ("    playing, muted, then soloed.");
-    manifest.add ("  multiband-band-key: the Multiband's editor, each band's key for mute and solo at its head's left: all playing,");
+    manifest.add ("  multiband-band-key: the Multiband's editor, each band's key for mute and solo at its head's end: all playing,");
     manifest.add ("    then Mid muted and High soloed (so Low and Mid are silenced by the solo).");
     manifest.add ("  inspector-clip: the inspector with a MIDI clip selected, its Plays key in the title: playing, then muted.");
     manifest.add ("  inspector-notes: the inspector with two notes selected, its Plays key in the title: playing, then muted.");
@@ -862,9 +862,10 @@ TEST_CASE ("Pictures of the on/off switch in every place it shows" * doctest::te
             // The modulators' title rows, and the states sheet.
             auto* firstPower = findSwitches (modulators.first).getFirst();
             REQUIRE (firstPower != nullptr);
-            // Each editor's title row's start: its switch and its name.
+            // Each editor's title row: its name, and its switch at its right end.
             const auto rowHeight = modulatorWindow.getLocalArea (firstPower, firstPower->getLocalBounds()).getBottom() + margin;
-            const auto titleRow = [&] (juce::Component& editor) { return juce::Rectangle<int> (editor.getX(), 0, 160, rowHeight); };
+            const auto titleRow = [&] (juce::Component& editor)
+            { return juce::Rectangle<int> (editor.getX(), 0, editor.getWidth(), rowHeight); };
             modulatorWindow.repaint();
             sheetWindow.repaint();
 

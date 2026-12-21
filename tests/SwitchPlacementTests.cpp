@@ -23,6 +23,7 @@
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/Inspector.h"
 #include "ui/mixer/MixerView.h"
+#include "ui/mixer/StripParts.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/playlist/TrackHeader.h"
 #include "ui/theme/DesignTokens.h"
@@ -34,6 +35,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -120,6 +122,41 @@ int checkSwitchKeys (juce::Component& window, juce::Component* root = nullptr, j
     }
 
     return checked;
+}
+
+// The switch the last thing in its row, at its right end (the owner, 2026-12-21: "if we are putting the on/off switch at the
+// right end of elements, it should be at the right end for all such elements"): every other control showing in the row on
+// the switch's line ends left of it, and the switch ends no further than Space::m from the row's right edge, in its right
+// half. Returns the switch's left edge in the window, for a list's switches to be compared.
+int checkLastInRow (juce::Component& window, juce::Component& key, juce::Component& row)
+{
+    CAPTURE (key.getTitle().toStdString());
+    REQUIRE (key.isShowing());
+    REQUIRE (row.isParentOf (&key));
+    const auto keyArea = window.getLocalArea (&key, key.getLocalBounds());
+    const auto rowArea = window.getLocalArea (&row, row.getLocalBounds());
+    CAPTURE (keyArea.toString());
+    CAPTURE (rowArea.toString());
+    CHECK (keyArea.getRight() <= rowArea.getRight());
+    CHECK (rowArea.getRight() - keyArea.getRight() <= ui::Space::m);
+    CHECK (keyArea.getCentreX() > rowArea.getCentreX());
+
+    for (auto* c : findAll<juce::Component> (row))
+    {
+        if (c == &key || c->isParentOf (&key) || key.isParentOf (c) || ! c->isShowing() || ! isControl (*c))
+            continue;
+
+        const auto area = window.getLocalArea (c, c->getLocalBounds());
+
+        if (area.isEmpty() || area.getBottom() <= keyArea.getY() || area.getY() >= keyArea.getBottom())
+            continue; // not on its line
+
+        CAPTURE (c->getTitle().toStdString());
+        CAPTURE (area.toString());
+        CHECK (area.getRight() <= keyArea.getX());
+    }
+
+    return keyArea.getX();
 }
 } // namespace
 
@@ -285,7 +322,7 @@ TEST_CASE ("Every switch's key lies inside its row with Space::xs round it, clea
     REQUIRE (findAll<ui::ContainerEditor> (screen.shell).getFirst() != nullptr);
     CHECK (checkSwitchKeys (screen.window) >= 1 + 2);
 
-    // An EQ's band's row, its key at its head; a drum pad's key at its name row's left; each Multiband band's at its head's.
+    // An EQ's band's row, its key at its head; a drum pad's key at its name row's end; each Multiband band's at its head's.
     context.getSongSelection().selectOnly (tone);
     dispatchPendingMessages();
     screen.showInDevicesView (toneEq);
@@ -315,9 +352,9 @@ TEST_CASE ("Every switch's key lies inside its row with Space::xs round it, clea
         CHECK (checkSwitchKeys (screen.window, &multibandEditor->getBandKey (band)) == 1);
     }
 
-    // At a third of the dock: the Multiband's shown band's key after the band tabs over its table, each band in turn; the
-    // EQ's title shrunk to its key, its band's name left out. And the drum Filter part's switch, after another pad is
-    // selected, whose filter it switches then.
+    // At a third of the dock: the Multiband's shown band's key at the end of the band tabs' row over its table, each band in
+    // turn; the EQ's title shrunk to its key, its band's name left out. And the drum Filter part's switch, after another pad
+    // is selected, whose filter it switches then.
     constexpr int thirdWidth = 552 / 3, thirdHeight = 272;
     {
         ui::MultibandEditor narrow (phazite::makeDeviceHandle (song, multiband));
@@ -370,6 +407,215 @@ TEST_CASE ("Every switch's key lies inside its row with Space::xs round it, clea
     ui::ModulatorEditor editor (context, lfo);
     TestWindow window (editor, editor.getWidth(), editor.getHeight());
     CHECK (checkSwitchKeys (window) == 1);
+}
+
+TEST_CASE ("Every on/off switch is the last thing at its element's right end, after the name, a list's switches in one column")
+{
+    AppScreen screen;
+    screen.window.setSize (1920, 1080);
+    screen.session.openAtStartup();
+    dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto& song = *phazite::findSong (context);
+
+    const auto lead = phazite::addTrackAtEnd (song, false, nullptr);
+    const auto synth = addDevice (song, lead, "Synth", context);
+    const auto delay = addDevice (song, lead, "Delay", context);
+    const auto reverb = addDevice (song, lead, "Reverb", context);
+    const auto bus = phazite::addTrackAtEnd (song, false, nullptr);
+    const auto eq = addDevice (song, bus, "EQ", context);
+    const auto compressor = addDevice (song, bus, "Compressor", context);
+    const auto keys = phazite::addTrackAtEnd (song, false, nullptr);
+    const auto fm = addDevice (song, keys, "FM", context);
+    const auto toneEq = addDevice (song, keys, "EQ", context);
+    const auto multiband = addDevice (song, keys, "Multiband", context);
+    const auto drumSampler = addDevice (song, phazite::addTrackAtEnd (song, false, nullptr), "Drum Sampler", context);
+    dispatchPendingMessages();
+    const auto container = phazite::groupIntoContainer (context, { eq, compressor });
+    REQUIRE (container.isValid());
+    const auto lfo = phazite::addModulator (context, lead, phazite::ModulatorType::lfo);
+    context.getSongSelection().selectOnly (lead);
+    dispatchPendingMessages();
+
+    // The inspector's track: what its switch shows in words, then the switch.
+    {
+        auto& inspector = screen.showView<ui::Inspector> ("view.toggleInspector");
+        auto* trackSwitch = findAll<ui::TrackSwitch> (inspector).getFirst();
+        REQUIRE (trackSwitch != nullptr);
+        checkLastInRow (screen.window, *trackSwitch, *trackSwitch->getParentComponent());
+        REQUIRE (screen.registry.invoke ("view.toggleInspector"));
+        dispatchPendingMessages();
+    }
+
+    // The Devices view's column: each effect's line its name, its mix and its switch, the switches in one column.
+    {
+        auto& view = screen.showInDevicesView (synth);
+        std::optional<int> column;
+
+        for (const auto effect : { delay, reverb })
+        {
+            auto* slot = view.findPanel (effect);
+            REQUIRE (slot != nullptr);
+            auto* power = findAll<ui::PowerSwitch> (*slot).getFirst();
+            REQUIRE (power != nullptr);
+            const auto x = checkLastInRow (screen.window, *power, *slot);
+            CHECK (x == column.value_or (x));
+            column = x;
+        }
+    }
+
+    // A container's chains: each card's header its name, its menu's button and its switch; each device's line its name, its
+    // mix and its switch, the lines' switches in one column under the card's, the card's name where theirs start. The keys'
+    // focus, and a screen reader, go through each in the order it shows.
+    {
+        context.getSongSelection().selectOnly (bus);
+        dispatchPendingMessages();
+        screen.showInDevicesView (container);
+        auto* chains = findAll<ui::ContainerEditor> (screen.shell).getFirst();
+        REQUIRE (chains != nullptr);
+        auto cards = 0, lines = 0;
+
+        for (auto* chainSwitch : findAll<ui::ChainSwitch> (*chains))
+        {
+            if (! chainSwitch->isShowing())
+                continue;
+
+            auto& card = *chainSwitch->getParentComponent();
+            checkLastInRow (screen.window, *chainSwitch, card);
+            ++cards;
+            std::optional<int> column;
+
+            const auto order = juce::KeyboardFocusTraverser().getAllComponents (&card);
+            const auto indexOf = [&order] (const juce::Component* component)
+            { return (int) (std::find (order.begin(), order.end(), component) - order.begin()); };
+            auto* cardName = findComponentWithTitle (card, "Name");     // the name's title, as the card gives it
+            auto* menu = findComponentWithTitle (card, "Chain's menu"); // the menu's button's title
+            REQUIRE (cardName != nullptr);
+            REQUIRE (menu != nullptr);
+            CHECK (indexOf (cardName) < indexOf (menu));
+            CHECK (indexOf (menu) < indexOf (chainSwitch));
+            CHECK (indexOf (chainSwitch) < (int) order.size());
+
+            for (auto* power : findAll<ui::PowerSwitch> (card))
+            {
+                if (! power->isShowing())
+                    continue;
+
+                const auto x = checkLastInRow (screen.window, *power, *power->getParentComponent());
+                CHECK (x == column.value_or (x));
+                column = x;
+                ++lines;
+
+                const auto keyCentre = [&screen] (juce::Component& s)
+                { return screen.window.getLocalArea (&s, ui::getSwitchKey (s.getLocalBounds())).toFloat().getCentreX(); };
+                CHECK (std::abs (keyCentre (*power) - keyCentre (*chainSwitch)) <= 1.0f);
+
+                // Its name, its mix and its switch in that order for the keys' focus too; its name where the card's starts.
+                auto& line = *power->getParentComponent();
+                auto* lineName = findAll<ui::strip::FlatName> (line).getFirst();
+                auto* lineMix = findComponentWithTitle (line, "Mix");
+                REQUIRE (lineName != nullptr);
+                REQUIRE (lineMix != nullptr);
+                const auto lineOrder = juce::KeyboardFocusTraverser().getAllComponents (&line);
+                const auto lineIndexOf = [&lineOrder] (const juce::Component* component)
+                { return (int) (std::find (lineOrder.begin(), lineOrder.end(), component) - lineOrder.begin()); };
+                CHECK (lineIndexOf (lineName) < lineIndexOf (lineMix));
+                CHECK (lineIndexOf (lineMix) < lineIndexOf (power));
+                CHECK (lineIndexOf (power) < (int) lineOrder.size());
+                CHECK (screen.window.getLocalArea (lineName, lineName->getLocalBounds()).getX()
+                       == screen.window.getLocalArea (cardName, cardName->getLocalBounds()).getX());
+            }
+        }
+
+        CHECK (cards >= 1);
+        CHECK (lines >= 2);
+    }
+
+    // The FM's operators' heads: each its button that selects it, then its switch, the switches in one column.
+    {
+        ui::FmEditor editor (phazite::makeDeviceHandle (song, fm));
+        TestWindow window (editor, 1192, 398);
+        std::optional<int> column;
+
+        for (int op = 0; op < phazite::devices::FmSynth::numOperators; ++op)
+        {
+            CAPTURE (op);
+            auto* power = editor.findControlForTests ("op" + std::to_string (op + 1) + "On");
+            REQUIRE (power != nullptr);
+            auto& head = *editor.getOperatorHead (op).getParentComponent();
+            REQUIRE (power->getParentComponent() == &head);
+            const auto x = checkLastInRow (window, *power, head);
+            CHECK (x == column.value_or (x));
+            column = x;
+        }
+    }
+
+    // An EQ's band's title: the band's name, then its key.
+    {
+        ui::EqEditor editor (phazite::makeDeviceHandle (song, toneEq));
+        TestWindow window (editor, 552, 268);
+        auto& key = editor.getBandSwitch();
+        checkLastInRow (window, key, *key.getParentComponent());
+    }
+
+    // A drum pad's name row: its name, Reverse, Swap and Reset, then its key; at a third of the dock, where the name goes
+    // over the buttons, its name then its key.
+    for (const auto& [width, height] : { std::pair { 1192, 398 }, std::pair { 552 / 3, 272 } })
+    {
+        CAPTURE (width);
+        ui::DrumSamplerEditor editor (phazite::makeDeviceHandle (song, drumSampler));
+        TestWindow window (editor, width, height);
+
+        for (int page = 0; page < editor.getLayout().getNumPages() && ! editor.getPadSwitch().isShowing(); ++page)
+            editor.getLayout().showPage (page);
+
+        auto& key = editor.getPadSwitch();
+        checkLastInRow (window, key, *key.getParentComponent());
+        CHECK (window.getLocalArea (&editor.getPadName(), editor.getPadName().getLocalBounds()).getRight()
+               <= window.getLocalArea (&key, key.getLocalBounds()).getX());
+    }
+
+    // The Multiband's bands' heads: each band's name, then its key, the keys in one column; shown a band at a time, the key
+    // at the band tabs' row's right end.
+    {
+        ui::MultibandEditor editor (phazite::makeDeviceHandle (song, multiband));
+        TestWindow window (editor, 1192, 398);
+        std::optional<int> column;
+
+        for (int band = 0; band < 3; ++band)
+        {
+            CAPTURE (band);
+            auto& key = editor.getBandKey (band);
+            const auto x = checkLastInRow (window, key, *key.getParentComponent());
+            CHECK (x == column.value_or (x));
+            column = x;
+        }
+    }
+    {
+        ui::MultibandEditor narrow (phazite::makeDeviceHandle (song, multiband));
+        TestWindow window (narrow, 552 / 3, 272);
+
+        for (int page = 0; page < narrow.getLayout().getNumPages() && ! narrow.getTableTab (0).isShowing(); ++page)
+            narrow.getLayout().showPage (page);
+
+        for (int band = 0; band < 3; ++band)
+        {
+            CAPTURE (band);
+            narrow.selectBand (band);
+            auto* aloneKey = narrow.findControlForTests (std::array { "lowMute", "midMute", "highMute" }[(size_t) band]);
+            REQUIRE (aloneKey != nullptr);
+            checkLastInRow (window, *aloneKey, *aloneKey->getParentComponent());
+        }
+    }
+
+    // A modulator's title: its name, then its switch.
+    {
+        ui::ModulatorEditor editor (context, lfo);
+        TestWindow window (editor, editor.getWidth(), editor.getHeight());
+        auto* power = findAll<ui::PowerSwitch> (editor).getFirst();
+        REQUIRE (power != nullptr);
+        checkLastInRow (window, *power, editor);
+    }
 }
 
 TEST_CASE ("A switch's key lit differs from it out by 3:1 in brightness, and its symbol reads 4.5:1 on it, in every look, dark and "

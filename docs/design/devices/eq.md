@@ -248,8 +248,9 @@ Lin (their titles Minimum and Linear, each saying what it does), and under them 
 plays Linear ("85 ms"), as the EQ reports it: the EQ keeps these beside its graph rather than in the frame's corner down
 the whole height, so that the band's row has the whole width; where the part is too narrow for the graph at its least
 and these side by side (a third of the dock), the graph takes the whole width and these are a row under it. Under both,
-the selected band's row: at its head its title, the band's key (lit, the band is in the sound; its row's controls faint
-while it is off, as its tab is) `Space::xs` from its name ("Band 3"); its Type, a list with pictures (each type's curve,
+the selected band's row: at its head its title, the band's name ("Band 3") and `Space::xs` after it, at the title's end, the
+band's key (lit, the band is in the sound; its row's controls faint while it is off, as its tab is), in one place
+whichever band is selected; its Type, a list with pictures (each type's curve,
 the band's response as the graph draws it, a bell or a shelf at +15 dB, before its name in the list as it opens; in the
 closed list before the chosen type's name where the list is wide enough for both, alone where it isn't, as the
 [Synth](synth.md)'s filter Type; six picture buttons instead where the row has the room for them to spare, as at a

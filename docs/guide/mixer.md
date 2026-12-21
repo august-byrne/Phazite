@@ -18,7 +18,7 @@ A strip reads in the order the sound goes:
    for mute and solo and, while it records, its arm switch. A folder has its **Bus** switch here, lit while it is a bus.
 2. **The instrument** (tracks only), in a slot of its own above the effects. A track with notes and no instrument says
    **Choose instrument**, tinted, so you can see why it makes no sound.
-3. **The effects,** each one line: its on/off switch and its name. **+ Effect** adds one. Drag an effect's name up or
+3. **The effects,** each one line: its name and its on/off switch. **+ Effect** adds one. Drag an effect's name up or
    down to move it in the chain.
 4. **The sends:** a knob for every return the track or bus can send to, under the return's name. **+ Send** makes a new return with a send to it.
 5. **Out:** where the sound goes, "Out: Master", the bus the channel is in, or the track it plays into.
@@ -157,7 +157,7 @@ instead.
 
 - **A column down the left** holds the track's whole chain. First its instrument, or **+ Instrument** (**Choose
   instrument** while the track's notes make no sound); a folder, a return and the master have none. Then the effects
-  one under another, in the order the sound goes through them, each with its switch, its name and its **Mix**, then
+  one under another, in the order the sound goes through them, each with its name, its **Mix** and its switch, then
   **+ Effect**.
 - **Beside the column** the device you clicked takes the rest of the panel: one of Phazite's own devices shows its
   editor; a plug-in shows knobs for its main parameters, and its own interface opens in its window. Its **Presets**

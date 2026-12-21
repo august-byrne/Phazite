@@ -145,9 +145,10 @@ shows the pads on a page of their own and the pad's panel on another.
   at its top; Enter on a pad that has the keys plays it at 80 %, and a right-click as the button goes up. Either selects
   it; the panel beside the pads and More show the selected pad. A sound dropped on a pad from the browser or the
   system's file manager plays there.
-- **The pad's panel**: its key, its note and name with Reverse, Swap and Reset. The key is the pad's mute and solo,
-  as a track's: a click mutes the pad, a right-click solos it alone, Ctrl+right-click adds it to the pads soloed; a
-  right-click on the pad's name beside it shows Mute and Solo, each that parameter's menu (Automate, MIDI Learn,
+- **The pad's panel**: its note and name with Reverse, Swap and Reset, then its key, last in the row (where the name
+  doesn't fit beside the buttons, a third of the dock, the name and the key over them). The key is the pad's mute and
+  solo, as a track's: a click mutes the pad, a right-click solos it alone, Ctrl+right-click adds it to the pads soloed; a
+  right-click on the pad's name shows Mute and Solo, each that parameter's menu (Automate, MIDI Learn,
   Modulate), as the key's own right-click solos. It is on the selected pad's row, not on each pad: the pads are small, a click and a right-click on one already play and
   select it, and each shows M and S in its corner; its sound drawn as it plays (reversed, from its
   end) with its envelope over it and a line where it is as it plays. Its start, and the ends of its attack, hold and

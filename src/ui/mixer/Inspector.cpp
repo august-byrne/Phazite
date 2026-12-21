@@ -128,7 +128,8 @@ namespace
         label.setMinimumHorizontalScale (1.0f);
     }
 
-    // A track's switch for mute and solo, with what it shows in words beside it ("Playing", "Soloed").
+    // What a track's switch for mute and solo shows, in words ("Playing", "Soloed"), and the switch, at the row's right end,
+    // where every element's switch is.
     struct SwitchRow : public juce::Component
     {
         explicit SwitchRow (ProjectContext& context)
@@ -158,7 +159,7 @@ namespace
             auto area = getLocalBounds();
             // As large to click as a track header's where the row is as tall, its key in the middle (getSwitchKey()).
             const auto switchSize = juce::jmin (SwitchTint::trackHitSize, area.getHeight());
-            trackSwitch.setBounds (area.removeFromLeft (switchSize).withSizeKeepingCentre (switchSize, switchSize));
+            trackSwitch.setBounds (area.removeFromRight (switchSize).withSizeKeepingCentre (switchSize, switchSize));
             state.setBounds (area);
         }
 

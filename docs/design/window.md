@@ -507,9 +507,12 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   on a knob, a fader, a graph's handle, a tab or a device's name alike; a menu a button drops (a menu button, More, a
   picker, Record's arrow) hangs from its button. A choice that leads to more choices is a submenu that opens under the
   pointer, as Automate and Replace are in a device's menu, never an item that opens a second menu.
-- **Switches in a column:** in a list of devices each switch is in the same place, whatever the name's length and
-  whatever else the row shows (a mixer slot's reduction meter goes between its name and its switch); in a title, the
-  switch comes first, before the name (a modulator's editor).
+- **Every on/off switch at its element's right end** (the owner, 2026-12-21): the switch (a track's, a device's, a
+  chain's, a part's, a band's, a drum pad's, an FM operator's, a modulator's) is the last thing in its element's title,
+  line or row head, after the name and whatever else is there; in a list the switches stand in one column at that end,
+  whatever the names' lengths (a mixer slot's reduction meter goes between its name and its switch). Where a row
+  narrows, the name gives way, cut short with dots, never the switch. Why the right end: the switches seen most (a
+  track's, a mixer slot's, every part's title's) were there already, and a name reads first and its state after it.
 - **Tabs, choices and knobs: what a click changes says how its control looks** (2026-12-12), so that a control's look
   tells what a click will do before it is clicked:
   - A **tab** changes what you see, and switches nothing on. Every tab is one drawing in three sizes (the activity

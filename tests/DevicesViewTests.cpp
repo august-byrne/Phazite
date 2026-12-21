@@ -489,7 +489,7 @@ TEST_CASE ("Effects Ctrl- or Shift-clicked are selected together and drawn so, i
     CHECK (inside == effects);
 }
 
-TEST_CASE ("An effect's slot has what every effect has along its line, its switch, name and mix; the one that shows, its Presets under it")
+TEST_CASE ("An effect's slot has what every effect has along its line, its name, mix and switch; the one that shows, its Presets under it")
 {
     // The owner (2026-11-06): stacked as FL Studio's mixer slots, in place of a row of cards that grew narrower as it grew.
     Screen screen;
@@ -497,6 +497,7 @@ TEST_CASE ("An effect's slot has what every effect has along its line, its switc
     const auto effects = screen.effects (0);
     REQUIRE (effects.size() == 3);
     REQUIRE (view.isOpen (effects[1])); // the compressor, added last but the plug-in
+    std::optional<int> switchesX;
 
     for (const auto& effect : effects)
     {
@@ -509,17 +510,29 @@ TEST_CASE ("An effect's slot has what every effect has along its line, its switc
         CHECK (countEditors<phazite::ui::CompressorEditor> (*slot) == 0);
         CHECK (showingKnobs (*slot) == juce::StringArray { "Mix" });
 
-        // Along one line: the switch, the name, the mix.
+        // Along one line: the name, the mix, and the switch last, at the line's right end (the owner, 2026-12-21: at the
+        // right end of every element), in one column down the list.
         auto* power = phazite::test::findComponentWithTitle (*slot, "On");
         auto* name = findNameButton (*slot, slot->getTitle());
         auto* mix = phazite::test::findComponentWithTitle (*slot, "Mix");
         REQUIRE (power != nullptr);
         REQUIRE (name != nullptr);
         REQUIRE (mix != nullptr);
-        CHECK (power->getRight() <= name->getX());
         CHECK (name->getRight() <= mix->getX());
+        CHECK (mix->getRight() <= power->getX());
+        CHECK (power->getRight() >= slot->getWidth() - phazite::ui::Space::xs);
         CHECK (std::abs (power->getBounds().getCentreY() - name->getBounds().getCentreY()) <= 1);
+        CHECK (power->getX() == switchesX.value_or (power->getX()));
+        switchesX = power->getX();
         phazite::test::checkChildrenApart (*slot);
+
+        // The keys' focus, and a screen reader, in the same order: the name, the mix, the switch.
+        const auto order = juce::KeyboardFocusTraverser().getAllComponents (slot);
+        const auto indexOf = [&order] (const juce::Component* component)
+        { return (int) (std::find (order.begin(), order.end(), component) - order.begin()); };
+        CHECK (indexOf (name) < indexOf (mix));
+        CHECK (indexOf (mix) < indexOf (power));
+        CHECK (indexOf (power) < (int) order.size());
 
         // Its Presets under its line, while it shows only.
         auto* presets = phazite::test::findComponentWithTitle (*slot, "Presets");
@@ -534,6 +547,27 @@ TEST_CASE ("An effect's slot has what every effect has along its line, its switc
     // its sidechain (the owner, 2026-11-10: a button here "takes up space and looks cluttered").
     auto* compressor = view.findPanel (effects[1]);
     CHECK (phazite::test::findComponentWithTitle (*compressor, "Sidechain") == nullptr);
+
+    // In a column too narrow for its name, the name gives way, never the switch: the switch keeps its size at the line's right
+    // end, the name ends before the mix.
+    {
+        auto* power = phazite::test::findComponentWithTitle (*compressor, "On");
+        auto* name = findNameButton (*compressor, compressor->getTitle());
+        auto* mix = phazite::test::findComponentWithTitle (*compressor, "Mix");
+        REQUIRE (power != nullptr);
+        REQUIRE (name != nullptr);
+        REQUIRE (mix != nullptr);
+        const auto wide = power->getBounds();
+        compressor->setSize (wide.getWidth() * 3, compressor->getHeight());
+        CHECK (power->getWidth() == wide.getWidth());
+        CHECK (power->getHeight() == wide.getHeight());
+        CHECK (power->getRight() == compressor->getWidth() - phazite::ui::Space::xs);
+        CHECK (mix->getRight() <= power->getX());
+        CHECK (name->getRight() <= mix->getX());
+        CHECK (name->getWidth() > 0);
+        CHECK (name->getWidth()
+               < juce::GlyphArrangement::getStringWidthInt (juce::Font (juce::FontOptions (phazite::ui::TextSize::body)), "Compressor"));
+    }
 }
 
 TEST_CASE ("A modulator dragged by its grip lights every knob it can modulate as the drag starts, until it is let go")
@@ -709,9 +743,36 @@ TEST_CASE (
     REQUIRE (presets != nullptr);
     CHECK_FALSE (presets->isShowing());
 
-    // A click on its name shows its editor alone beside the column, as wide as the rest of the view, and selects it.
+    // Its name where an effect's starts, and its icon where an effect's switch is, at the line's right end: drawn there, and
+    // nothing left of the name.
     auto* name = findNameButton (*panel, "Synth");
     REQUIRE (name != nullptr);
+    {
+        auto* effectSlot = view.findPanel (effects[0]);
+        auto* effectName = findNameButton (*effectSlot, effectSlot->getTitle());
+        auto* effectSwitch = phazite::test::findComponentWithTitle (*effectSlot, "On");
+        REQUIRE (effectName != nullptr);
+        REQUIRE (effectSwitch != nullptr);
+        CHECK (name->getX() == effectName->getX());
+        CHECK (name->getRight() <= effectSwitch->getX());
+
+        const auto picture = panel->createComponentSnapshot (panel->getLocalBounds());
+        const auto inkIn = [&picture] (int left, int right)
+        {
+            auto count = 0;
+
+            for (auto y = 0; y < picture.getHeight(); ++y)
+                for (auto x = left; x < right; ++x)
+                    count += picture.getPixelAt (x, y).getAlpha() > 0 ? 1 : 0;
+
+            return count;
+        };
+
+        CHECK (inkIn (effectSwitch->getX(), effectSwitch->getRight()) > 0);
+        CHECK (inkIn (0, name->getX()) == 0);
+    }
+
+    // A click on its name shows its editor alone beside the column, as wide as the rest of the view, and selects it.
     phazite::test::Mouse nameMouse (*name);
     nameMouse.click (name->getLocalBounds().getCentre());
     CHECK (view.isOpen (instrument->id));
@@ -1758,6 +1819,31 @@ TEST_CASE (
     CHECK (phazite::test::findComponentWithTitle (*card, "Keys") != nullptr);
     CHECK (phazite::test::findComponentWithTitle (*card, "Velocities") != nullptr);
     phazite::test::checkChildrenApart (*card);
+
+    // With an effect under it, the chain's instrument's line keeps the place of an effect's switch empty: its name starts
+    // where the effect's does and ends before the effect's switch. (An instrument has no mix.)
+    {
+        phazite::addEffectToChain (context, second, screen.find ("phaziteEq"));
+        const auto findCard = [&]() -> juce::Component*
+        {
+            auto* chains = findChains (view);
+            return chains != nullptr ? chains->findChain (second) : nullptr;
+        };
+        REQUIRE (
+            phazite::test::dispatchMessagesUntil ([&] { return findCard() != nullptr && findNameButton (*findCard(), "EQ") != nullptr; }));
+        auto* withEffect = findCard();
+        auto* eqName = findNameButton (*withEffect, "EQ");
+        auto* synthName = findNameButton (*withEffect, "Synth");
+        REQUIRE (eqName != nullptr);
+        REQUIRE (synthName != nullptr);
+        auto* eqLine = eqName->getParentComponent();
+        auto* eqSwitch = phazite::test::findComponentWithTitle (*eqLine, "On");
+        REQUIRE (eqSwitch != nullptr);
+        const auto inCard = [withEffect] (juce::Component& c) { return withEffect->getLocalArea (&c, c.getLocalBounds()); };
+        CHECK (inCard (*synthName).getX() == inCard (*eqName).getX());
+        CHECK (inCard (*synthName).getRight() <= inCard (*eqSwitch).getX());
+        CHECK (phazite::test::findComponentWithTitle (*synthName->getParentComponent(), "On") == nullptr);
+    }
 
     // The first synth clicked: its editor beside the container's macros.
     clickDeviceInChains (view, synth, "Synth");

@@ -963,13 +963,14 @@ void ModulatorEditor::resized()
 {
     auto area = getLocalBounds().reduced (Space::m);
 
-    // Its switch at the title's start, before its name, as a device's title bar has it in Ableton Live.
+    // Its name, then its switch at the title's right end, where every element's switch is: a name reads first and its state
+    // after it.
     if (title.isVisible())
     {
         auto top = area.removeFromTop (titleHeight);
 
         if (power.isVisible())
-            power.setBounds (top.removeFromLeft (titleHeight));
+            power.setBounds (top.removeFromRight (titleHeight));
 
         title.setBounds (top);
         area.removeFromTop (Space::s);

@@ -72,11 +72,11 @@ public:
     // sampler's), which a click gives it, or takes away, bringing the pad back to the sampler's track, each as one undo step.
     juce::Button& getOwnTrackButton() noexcept;
 
-    // The selected pad's key for mute and solo, at the left of its name's row (ParameterMuteSolo.h): a click mutes the pad, a
-    // right-click solos it alone, Ctrl+right-click along with the pads soloed already.
+    // The selected pad's key for mute and solo, last in its name's row, at its right end (ParameterMuteSolo.h): a click mutes
+    // the pad, a right-click solos it alone, Ctrl+right-click along with the pads soloed already.
     juce::Button& getPadSwitch() noexcept;
 
-    // The selected pad's name, beside its key: a right-click shows its mute's and its solo's parameter menus (Mute and Solo),
+    // The selected pad's name, first in its row: a right-click shows its mute's and its solo's parameter menus (Mute and Solo),
     // to automate them or MIDI-learn them, as the key's own right-click solos.
     juce::Component& getPadName() noexcept;
 
