@@ -76,7 +76,7 @@ void ParameterMuteSolo::setParameters (devices::DeviceParameter muteParameter, d
     solos.clear();
     soloIDs.clear();
     own = 0;
-    auto found = false;
+    [[maybe_unused]] auto found = false; // read by the assertion alone, which a release build leaves out
 
     for (const auto each : kindSolos)
     {
