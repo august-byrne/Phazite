@@ -27,6 +27,7 @@ namespace
     using devices::FilterEffect;
 
     constexpr float lowestGain = -48.0f, highestGain = 24.0f; // the curve's levels, in decibels
+    constexpr float gainStep = 12.0f;                         // its grid's lines and numbers, every so many: a 12 dB slope's octave
     constexpr float driveStep = 1.0f;                         // decibels a notch of the wheel turns the drive
 
     const devices::ParameterInfo& getInfo (int index)
@@ -38,7 +39,8 @@ namespace
 
 // The response, which shows the values its editor read last (FilterEditor::refresh()), with the types on it at its top left.
 class FilterEditor::Graph : public juce::Component,
-                            public juce::TooltipClient
+                            public juce::TooltipClient,
+                            public graph::AxisLabels
 {
 public:
     Graph (FilterEditor& e, GraphChoice& typeChoice)
@@ -80,19 +82,36 @@ public:
     juce::Rectangle<float> getFrame() const { return getLocalBounds().toFloat().reduced (1.0f); }
     juce::Rectangle<float> getCurveArea() const { return getFrame().withTrimmedTop ((float) (Space::xs + GraphChoice::rowHeight)); }
     graph::FrequencyAxis getFrequencies() const { return { getCurveArea() }; }
+    graph::LevelAxis getLevels() const { return { getCurveArea(), lowestGain, highestGain }; }
 
     // The dot on the curve at the cutoff (Sample & Hold's at its peak there), as high as the curve is: kept inside the area.
     juce::Point<float> getDotPosition() const
     {
-        const auto area = getCurveArea();
-        const graph::LevelAxis levels { area, lowestGain, highestGain };
         const auto hertz = (double) values[FilterEffect::cutoff];
-        return graph::placeOnCurve (area, getFrequencies().xFor (hertz), levels.yFor (getCurveDecibels (hertz)), GraphTint::dotRadius);
+        return graph::placeOnCurve (getCurveArea(), getFrequencies().xFor (hertz), getLevels().yFor (getCurveDecibels (hertz)),
+                                    GraphTint::dotRadius);
     }
 
-    void resized() override { typesRow = types.placeIn (getLocalBounds().reduced (1)); }
+    // The band along its top that the types' row and the row under it take: the readout, the legend and the drive's words,
+    // which go there where the types' row has no room for them, as the values set them.
+    juce::Rectangle<float> getTopRows() const
+    {
+        return getFrame().withBottom ((float) (typesRow.getBottom() + Space::xs) + TextSize::small);
+    }
 
-    void lookAndFeelChanged() override { makeLegend(); }
+    // Its numbers, placed again only where they could move: at a new size (under the types placed again), and with another
+    // look's fonts.
+    void resized() override
+    {
+        typesRow = types.placeIn (getLocalBounds().reduced (1));
+        placeLabels();
+    }
+
+    void lookAndFeelChanged() override
+    {
+        makeLegend();
+        placeLabels();
+    }
 
     void paint (juce::Graphics& g) override
     {
@@ -101,22 +120,22 @@ public:
         const auto frame = getFrame();
         const auto area = getCurveArea();
         const auto frequencies = getFrequencies();
-        const graph::LevelAxis levels { area, lowestGain, highestGain };
+        const auto levels = getLevels();
         graph::paintBackground (g, p, getLook (*this), frame);
-        graph::paintFrequencyGrid (g, p, frequencies, true);
+        graph::paintFrequencyGrid (g, p, frequencies);
+        graph::paintLevelLines (g, p, levels, gainStep, false);
+        paintAxisLabels (g, p);
 
-        // What comes in, faint; what goes out, lit; then the response over them.
+        // What comes in, faint; what goes out, lit; then 0, which the response is measured from, and the response, over them.
         const auto spectrumLevels = graph::SpectrumTrace::getLevels (frame);
         input.paint (g, frequencies, spectrumLevels, p.textMuted.withAlpha (GraphTint::spectrumFill),
                      p.textMuted.withAlpha (GraphTint::spectrumLine));
         output.paint (g, frequencies, spectrumLevels, tint.withAlpha (GraphTint::spectrumFill), tint.withAlpha (GraphTint::spectrumLine));
-
-        g.setColour (p.text.withAlpha (GraphTint::zeroLine));
-        g.drawHorizontalLine (juce::roundToInt (levels.yFor (0.0f)), area.getX(), area.getRight());
+        graph::paintZeroLine (g, p, levels);
 
         // Sample & Hold's band above its cutoff, folded back, as what it is; the curve up to it.
         const auto fold = FilterEffect::getFoldFrequency (values, getSampleRate());
-        graph::paintFoldBand (g, p, frequencies, fold, tint);
+        graph::paintFoldBand (g, p, frequencies, fold, tint, getAxisLabels());
         const auto band = graph::getFoldBand (frequencies, fold);
 
         // What is heard: the response with what came in mixed back in at the Mix (FilterEffect::getHeardMagnitude()).
@@ -251,6 +270,9 @@ private:
         auto* scope = device.getScope();
         return scope != nullptr ? scope->getSampleRate() : 48000.0;
     }
+
+    // The response's numbers, every 12 dB (graph::placeAxisLabels()), under the types' rows.
+    void placeLabels() { placeAxisLabels (getFrequencies(), getLevels(), gainStep, getCurveArea(), getTopRows()); }
 
     void makeLegend()
     {

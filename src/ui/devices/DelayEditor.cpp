@@ -562,7 +562,7 @@ private:
         const auto area = getBandArea().toFloat();
         const auto axis = getBandAxis();
         graph::paintBackground (g, p, getLook (*this), area);
-        graph::paintFrequencyGrid (g, p, axis, false);
+        graph::paintFrequencyGrid (g, p, axis);
 
         const auto lowX = axis.xFor (parameters[Delay::lowCut].getValue()), highX = axis.xFor (parameters[Delay::highCut].getValue());
         const auto kept = area.withX (lowX).withRight (std::max (lowX + 1.0f, highX)).reduced (0.0f, 6.0f);

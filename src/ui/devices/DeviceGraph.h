@@ -46,21 +46,38 @@ struct LevelAxis
 };
 
 // A graph's background, rounded as a shape a device's editor paints in its look (getShapeCorner()); and its grid: a
-// line at 100 Hz, 1 kHz and 10 kHz (and the ones between, fainter), and one every step decibels, with their numbers
-// where asked.
+// line at 100 Hz, 1 kHz and 10 kHz (and the ones between, fainter), and one every step decibels, 0 brighter. A level
+// grid's lines from its bottom to its top, its ends too, with their numbers where asked (a history's: LevelHistoryView);
+// or a frequency graph's (paintLevelLines()), at its levels (getLevelSteps()), whose numbers placeAxisLabels() places:
+// without 0 where the graph draws that over its spectra (paintZeroLine()), the level its response is measured from.
 void paintBackground (juce::Graphics&, const Palette&, Look, juce::Rectangle<float> area);
-void paintFrequencyGrid (juce::Graphics&, const Palette&, const FrequencyAxis&, bool withNumbers);
+void paintFrequencyGrid (juce::Graphics&, const Palette&, const FrequencyAxis&);
 void paintLevelGrid (juce::Graphics&, const Palette&, const LevelAxis&, float step, bool withNumbers);
+void paintLevelLines (juce::Graphics&, const Palette&, const LevelAxis&, float step, bool withZero = true);
+void paintZeroLine (juce::Graphics&, const Palette&, const LevelAxis&);
 
 // A curve across an area, y for each x, every step pixels.
 juce::Path makeCurve (juce::Rectangle<float> area, const std::function<float (float x)>& yAt, float step = 1.5f);
 
+// A graph's label, such as a number of its grid or an axis's name, in the box it is drawn in (in the graph's coordinates).
+struct PlacedText
+{
+    juce::String text;
+    juce::Rectangle<float> box;
+};
+
 // The band of a filter's graph above where Sample & Hold folds back what comes in (devices::dsp::getFoldFrequency()), from
 // the fold to the graph's right edge (empty for no fold, 0, or one past the axis's top); a filter's curve stops at its edge.
 // And that band painted as what it is rather than as a level that passes: washed and hatched faintly in the response's
-// colour, its lines slanting back toward the fold, its edge marked, and "Folds back" along its foot where it holds the words.
+// colour, its lines slanting back toward the fold, its edge marked, and "Folds back" along its foot (getFoldWordsBox()).
 juce::Rectangle<float> getFoldBand (const FrequencyAxis&, double fold);
-void paintFoldBand (juce::Graphics&, const Palette&, const FrequencyAxis&, double fold, juce::Colour tint);
+void paintFoldBand (juce::Graphics&, const Palette&, const FrequencyAxis&, double fold, juce::Colour tint,
+                    const std::vector<PlacedText>& labels);
+
+// Where "Folds back" stands in that band: at its right end, on the row over the frequencies' numbers, away from the levels'
+// numbers up the graph's left; none where the band doesn't hold the words, or where they would meet one of the graph's
+// labels.
+std::optional<juce::Rectangle<float>> getFoldWordsBox (const FrequencyAxis&, double fold, const std::vector<PlacedText>& labels);
 
 // Where a filter graph's handle sits: on its curve at the cutoff (x), as high as the curve is there (curveY), as FabFilter's
 // and Vital's filter displays place theirs and the EQ's band dots sit on its curve, so that it rises with the peak as the
@@ -81,28 +98,80 @@ void paintReadout (juce::Graphics&, const Palette&, juce::Rectangle<float> area,
 // its least they never overlap.
 void paintReadouts (juce::Graphics&, const Palette&, juce::Rectangle<float> area, const juce::String& left, const juce::String& right);
 
-// A graph's label, such as a number of its grid or an axis's name, in the box it is drawn in (in the graph's coordinates).
-struct PlacedText
+// How a label that runs past its area's right or bottom edge moves back inside: across and up, or across alone, for a
+// number that names the line it stands by (an axis's), which moved up would stand by another.
+enum class MoveBack
 {
-    juce::String text;
-    juce::Rectangle<float> box;
+    acrossAndUp,
+    acrossOnly
 };
 
 // Adds a label, its box as wide as its text in the font given, where the box lies inside the area and a gap (Space::xs) clear
 // of the labels placed before it; false where it gives way. A box that runs past the area's right or bottom edge moves back
-// inside first, as near its place as it fits. A graph places what matters most first (an axis's name before its numbers),
-// so that where it is narrow the numbers give way rather than meet one another or run past its edge.
+// inside first, as near its place as it fits, as the last argument lets it. A graph places what matters most first (an
+// axis's name before its numbers), so that where it is narrow the numbers give way rather than meet one another or run past
+// its edge.
 bool placeLabel (std::vector<PlacedText>&, const juce::Font&, const juce::String& text, juce::Point<float> topLeft,
-                 juce::Rectangle<float> within);
+                 juce::Rectangle<float> within, MoveBack = MoveBack::acrossAndUp);
 
 // The labels, each in its box, in the colour and font set.
 void paintLabels (juce::Graphics&, const std::vector<PlacedText>&);
 
-// The numbers a frequency grid shows (paintFrequencyGrid()): each decade's from 100 Hz, beside its line, where all of it fits
-// in the area; and the row along the area's bottom they are drawn in, which what a graph draws along its bottom keeps clear
-// of (the phaser's sweep's reach).
-std::vector<PlacedText> getFrequencyNumbers (const FrequencyAxis&);
+// The row along a frequency axis's bottom its numbers are drawn in (placeAxisLabels()), which what a graph draws along its
+// bottom keeps clear of (the phaser's sweep's reach, Sample & Hold's words, the Vocoder's columns and the marks of where
+// each band listens).
 juce::Rectangle<float> getFrequencyNumbersRow (const FrequencyAxis&);
+
+// The row along an area's top a readout is drawn in (paintReadout()), which a graph's numbers keep clear of wherever the
+// graph draws one: it shows under the pointer.
+juce::Rectangle<float> getReadoutRow (juce::Rectangle<float> area);
+
+// The levels a frequency graph's grid draws a line at and numbers, every step decibels from its bottom up: those inside its
+// level axis (its ends are its edges, as 20 Hz and 20 kHz are), and 0 wherever it is in it (the top of the Vocoder's lights).
+std::vector<float> getLevelSteps (const LevelAxis&, float step);
+
+// The numbers along the axes of a graph whose x is frequency in hertz and whose y is a level in decibels, and their units
+// (docs/design/devices.md, "A graph of frequency against level numbers both its axes"), each in its box, in the small text,
+// placed one after another where each is clear of those before it and inside the area given (placeLabel()), the graph's
+// under what it draws along its top:
+//   - the frequencies of the 1-2-5 series inside the axis, bare as the EQ writes them (50, 100, 200, 500, 1k, 2k, 5k, 10k),
+//     each right of its line along the bottom (getFrequencyNumbersRow()); "Hz" once at that row's right end, past 10k, which
+//     moves back inside, left of it, rather than give way;
+//   - the levels at the steps (getLevelSteps(); 6 dB on the EQ, 12 elsewhere), each just above its line at the left edge,
+//     clear of the frequencies' row, a gain with its plus ("+12") and 0 bare, on its line or nowhere (MoveBack::acrossOnly);
+//     "dB" once, after the top one on its row ("+12 dB"), so that the column's top takes no row of its own from the numbers
+//     on a short graph;
+//   - in this order: "Hz" with the first of the frequencies that fits, taken back where none does; then 0; then the decades
+//     100, 1k and 10k; then the levels, the multiples of twice the step first (the EQ's ±12, everyone else's ±24), each
+//     nearer 0 before those further; then "dB" (nowhere without a level's number, so that no unit stands alone); then 50,
+//     500 and 5k; then 200 and 2k.
+// One scale on a graph: a response's levels where it draws one over a spectrum, whose own levels it numbers nowhere.
+std::vector<PlacedText> placeAxisLabels (const FrequencyAxis&, const LevelAxis&, float step, juce::Rectangle<float> within);
+
+// What a graph whose x is frequency and whose y a level numbers (placeAxisLabels()), kept by the graph: placed again where they
+// could move, at its size and with another look's fonts (its resized() and lookAndFeelChanged() place them), never at a paint;
+// painted after its grid, under its curves, handles and readouts. For the tests: its labels, each in its box in its own
+// coordinates, the band along its top that its readouts and its controls there take (its readout's row, its types, its
+// slopes), which they stay under, and the level axis they number.
+class AxisLabels
+{
+public:
+    virtual ~AxisLabels() = default;
+
+    const std::vector<PlacedText>& getAxisLabels() const noexcept { return axisLabels; }
+    juce::Rectangle<float> getTakenTop() const noexcept { return takenTop; }
+    const LevelAxis& getNumberedLevels() const noexcept { return numberedLevels; }
+
+protected:
+    // In the area its axes lie in, under the band along its top it takes (none for empty).
+    void placeAxisLabels (const FrequencyAxis&, const LevelAxis&, float step, juce::Rectangle<float> area, juce::Rectangle<float> taken);
+    void paintAxisLabels (juce::Graphics&, const Palette&) const;
+
+private:
+    std::vector<PlacedText> axisLabels;
+    juce::Rectangle<float> takenTop;
+    LevelAxis numberedLevels;
+};
 
 // "1.2 kHz", "350 Hz"; "+3.0 dB", "-12 dB".
 juce::String formatFrequency (double hertz);

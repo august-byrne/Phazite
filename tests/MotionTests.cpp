@@ -1260,8 +1260,15 @@ TEST_CASE ("Motion's Phaser picture draws how far the sweep reaches over the fre
         if (! picture->isShowing())
             continue; // on its page of its own, at a third of the dock, which the frame shows first
 
+        // The numbers along the bottom: the picture's labels in the frequencies' row ("Hz" too).
         const auto reach = editor.getShownReach();
-        const auto numbers = phazite::ui::graph::getFrequencyNumbers (picture->getFrequencies());
+        const auto row = phazite::ui::graph::getFrequencyNumbersRow (picture->getFrequencies());
+        std::vector<phazite::ui::graph::PlacedText> numbers;
+
+        for (const auto& label : picture->getAxisLabels())
+            if (label.box.intersects (row))
+                numbers.push_back (label);
+
         REQUIRE_FALSE (reach.isEmpty());
         REQUIRE_FALSE (numbers.empty());
         CHECK (picture->getResponseArea().contains (reach));

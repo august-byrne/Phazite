@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX98.
+hand checks DUX1 to DUX99.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -128,6 +128,10 @@ hand checks DUX1 to DUX98.
   filter graph's dot sits on its curve at the cutoff, Sample & Hold draws the hold's response up to its cutoff and the
   band above it that folds back, and the Filter's spectra are named In and Out; the Vocoder draws its bands at rest; the
   Synth's wavetable name floats over its drawing, which the filter's response lines up with.
+- **Both axes on every frequency graph** (2026-12-21): the EQ, the Filter, the synths' filter, Motion, the Multiband's
+  bands, the Saturator's band and the Vocoder number their frequencies (50 to 10k in the 1-2-5 series, "Hz" at the end)
+  and their levels (0 first, every 6 dB on the EQ and 12 dB elsewhere, "dB" after the top number), one scale each; the
+  Vocoder's bands at rest stand on its lights' scale, its columns above the numbers.
 
 ## The UI round of 2026-12-16 and 17
 

@@ -17,6 +17,7 @@
 #include <cmath>
 #include <iterator>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 namespace phazite::ui::graph
@@ -55,29 +56,51 @@ void paintBackground (juce::Graphics& g, const Palette& p, Look look, juce::Rect
 
 namespace
 {
-    constexpr float numberInset = 2.0f; // a frequency's number from its line, and from the graph's bottom
+    constexpr float numberInset = 2.0f; // a number from its line, and a frequency's from the graph's bottom
 
     juce::Font getNumberFont()
     {
         return juce::Font (juce::FontOptions (TextSize::small));
     }
 
-    // A decade's number beside its line, at the graph's bottom, where all of it fits in the graph: in a narrow one, the last
-    // decade's would run past its edge ("10 k" half drawn).
-    std::optional<PlacedText> placeFrequencyNumber (const FrequencyAxis& axis, double frequency)
+    // The frequencies a graph numbers, in the order they are placed: the decades (the first three), then 50, 500 and 5k, then
+    // 200 and 2k.
+    constexpr double numberedFrequencies[] = { 100.0, 1000.0, 10000.0, 50.0, 500.0, 5000.0, 200.0, 2000.0 };
+    constexpr size_t numDecades = 3;
+
+    // "50", "1k": bare, as the EQ writes them.
+    juce::String formatAxisFrequency (double hertz)
     {
-        const auto x = axis.xFor (frequency);
-        const auto text = formatFrequency (frequency);
-        const auto width = juce::GlyphArrangement::getStringWidth (getNumberFont(), text);
+        if (hertz >= 1000.0)
+            return units::kilohertzShort (juce::roundToInt (hertz / 1000.0));
 
-        if (x + numberInset + width > axis.area.getRight())
-            return std::nullopt;
+        return juce::String (juce::roundToInt (hertz));
+    }
 
-        return PlacedText { text, { x + numberInset, getFrequencyNumbersRow (axis).getY(), width + 1.0f, TextSize::small } };
+    // "+12", "0", "-24".
+    juce::String formatAxisLevel (float decibels)
+    {
+        const auto whole = juce::roundToInt (decibels);
+        return whole > 0 ? juce::String (units::raised (whole)) : juce::String (whole);
+    }
+
+    void paintLevelLine (juce::Graphics& g, const Palette& p, const LevelAxis& axis, float level)
+    {
+        g.setColour (p.text.withAlpha (juce::approximatelyEqual (level, 0.0f) ? GraphTint::zeroLine : GraphTint::grid));
+        g.drawHorizontalLine (juce::roundToInt (axis.yFor (level)), axis.area.getX(), axis.area.getRight());
+    }
+
+    // Each of a frequency graph's levels (getLevelSteps()), from the bottom up, without making a list: a paint calls it.
+    template <typename Function>
+    void forEachLevelStep (const LevelAxis& axis, float step, Function&& function)
+    {
+        for (auto at = (int) std::ceil (axis.low / step); (float) at * step <= axis.high; ++at)
+            if (const auto level = (float) at * step; (level > axis.low && level < axis.high) || at == 0)
+                function (level);
     }
 } // namespace
 
-void paintFrequencyGrid (juce::Graphics& g, const Palette& p, const FrequencyAxis& axis, bool withNumbers)
+void paintFrequencyGrid (juce::Graphics& g, const Palette& p, const FrequencyAxis& axis)
 {
     const auto& area = axis.area;
 
@@ -93,36 +116,160 @@ void paintFrequencyGrid (juce::Graphics& g, const Palette& p, const FrequencyAxi
             const auto x = axis.xFor (frequency);
             g.setColour (p.text.withAlpha (step == 1 ? GraphTint::grid * 2.0f : GraphTint::grid));
             g.drawVerticalLine (juce::roundToInt (x), area.getY(), area.getBottom());
-
-            // Its number beside it, where all of it fits in the graph.
-            if (withNumbers && step == 1 && frequency >= 100.0)
-            {
-                if (const auto number = placeFrequencyNumber (axis, frequency))
-                {
-                    g.setColour (p.textMuted);
-                    g.setFont (getNumberFont());
-                    g.drawText (number->text, number->box, juce::Justification::centredLeft, false);
-                }
-            }
         }
     }
-}
-
-std::vector<PlacedText> getFrequencyNumbers (const FrequencyAxis& axis)
-{
-    std::vector<PlacedText> numbers;
-
-    for (double decade = 100.0; decade < axis.high; decade *= 10.0)
-        if (decade > axis.low)
-            if (const auto number = placeFrequencyNumber (axis, decade))
-                numbers.push_back (*number);
-
-    return numbers;
 }
 
 juce::Rectangle<float> getFrequencyNumbersRow (const FrequencyAxis& axis)
 {
     return axis.area.withTop (axis.area.getBottom() - TextSize::small - numberInset).withHeight (TextSize::small);
+}
+
+juce::Rectangle<float> getReadoutRow (juce::Rectangle<float> area)
+{
+    return area.reduced ((float) Space::xs).withHeight (TextSize::small);
+}
+
+std::vector<float> getLevelSteps (const LevelAxis& axis, float step)
+{
+    std::vector<float> levels;
+    forEachLevelStep (axis, step, [&levels] (float level) { levels.push_back (level); });
+    return levels;
+}
+
+void paintLevelLines (juce::Graphics& g, const Palette& p, const LevelAxis& axis, float step, bool withZero)
+{
+    forEachLevelStep (axis, step,
+                      [&] (float level)
+                      {
+                          if (withZero || ! juce::approximatelyEqual (level, 0.0f))
+                              paintLevelLine (g, p, axis, level);
+                      });
+}
+
+void paintZeroLine (juce::Graphics& g, const Palette& p, const LevelAxis& axis)
+{
+    if (axis.low <= 0.0f && axis.high >= 0.0f)
+        paintLevelLine (g, p, axis, 0.0f);
+}
+
+std::vector<PlacedText> placeAxisLabels (const FrequencyAxis& frequencies, const LevelAxis& levels, float step,
+                                         juce::Rectangle<float> within)
+{
+    const auto font = getNumberFont();
+    std::vector<PlacedText> placed;
+
+    // Each number where it would stand, in its axis's order, and whether it is placed yet.
+    struct Number
+    {
+        juce::String text;
+        juce::Point<float> at;
+        bool decade = false;
+        bool placed = false;
+    };
+
+    // The frequencies along the bottom, right of their lines.
+    const auto row = getFrequencyNumbersRow (frequencies);
+    std::vector<Number> hertz;
+
+    for (size_t index = 0; index < std::size (numberedFrequencies); ++index)
+        if (const auto frequency = numberedFrequencies[index]; frequency > frequencies.low && frequency < frequencies.high)
+            hertz.push_back ({ .text = formatAxisFrequency (frequency),
+                               .at = { frequencies.xFor (frequency) + numberInset, row.getY() },
+                               .decade = index < numDecades });
+
+    // The levels up the left, each just above its line: 0, then the multiples of twice the step, then the rest, each group nearer
+    // 0 first, a gain before a cut as far.
+    auto steps = getLevelSteps (levels, step);
+    const auto rank = [step] (float level)
+    {
+        const auto group = juce::approximatelyEqual (level, 0.0f)                                 ? 0
+                           : juce::approximatelyEqual (std::remainder (level, 2.0f * step), 0.0f) ? 1
+                                                                                                  : 2;
+        return std::tuple (group, std::abs (level), level < 0.0f);
+    };
+    std::stable_sort (steps.begin(), steps.end(), [&rank] (float a, float b) { return rank (a) < rank (b); });
+    std::vector<Number> decibels;
+
+    for (const auto level : steps)
+        decibels.push_back ({ .text = formatAxisLevel (level),
+                              .at = { within.getX() + (float) Space::xs, levels.yFor (level) - numberInset - font.getHeight() } });
+
+    // The frequencies inside the area, left of "Hz" where it shows; the levels inside it, over the frequencies' row.
+    auto alongBottom = within;
+    const auto upLeft = within.withBottom (std::max (within.getY(), row.getY()));
+
+    // Each on its line or row, or nowhere: a number moved up would name another line.
+    const auto place = [&placed, &font] (const juce::String& text, juce::Point<float> at, juce::Rectangle<float> area)
+    { return placeLabel (placed, font, text, at, area, MoveBack::acrossOnly); };
+
+    const auto placeNumber = [&place] (Number& number, juce::Rectangle<float> area)
+    {
+        if (! number.placed)
+            number.placed = place (number.text, number.at, area);
+
+        return number.placed;
+    };
+
+    // "Hz" at the frequencies' row's right end, past 10k, which moves back inside left of it rather than give way; with the
+    // first of the frequencies that fits beside it, or taken back where none does.
+    const juce::String hertzUnit (units::axis::hertz);
+    const auto hertzWidth = std::ceil (juce::GlyphArrangement::getStringWidth (font, hertzUnit)) + 1.0f;
+    const auto hertzX = std::min (within.getRight(), frequencies.area.getRight()) - (float) Space::xs - hertzWidth;
+    const auto leftOfHertz = within.withRight (std::max (within.getX(), hertzX - (float) Space::xs));
+
+    if (place (hertzUnit, { hertzX, row.getY() }, within))
+    {
+        if (std::any_of (hertz.begin(), hertz.end(), [&] (Number& number) { return placeNumber (number, leftOfHertz); }))
+            alongBottom = leftOfHertz;
+        else
+            placed.pop_back();
+    }
+
+    // Then 0 (first of the levels), the decades, and the levels.
+    if (! decibels.empty() && juce::approximatelyEqual (steps.front(), 0.0f))
+        placeNumber (decibels.front(), upLeft);
+
+    for (auto& number : hertz)
+        if (number.decade)
+            placeNumber (number, alongBottom);
+
+    for (auto& number : decibels)
+        placeNumber (number, upLeft);
+
+    // "dB" after the top level's number placed, on its row ("+12 dB"), a space from it: at the column's top, taking no row of
+    // its own from the numbers; after the next one down where it doesn't fit there, and nowhere without a number.
+    auto shown = placed;
+    std::sort (shown.begin(), shown.end(), [] (const PlacedText& a, const PlacedText& b) { return a.box.getY() < b.box.getY(); });
+    const juce::String decibelsUnit (units::axis::decibels);
+
+    for (const auto& label : shown)
+        if (std::any_of (decibels.begin(), decibels.end(),
+                         [&label] (const Number& number) { return number.placed && number.text == label.text; })
+            && place (decibelsUnit, { label.box.getRight() + (float) Space::xs + 1.0f, label.box.getY() }, upLeft))
+            break;
+
+    // Then 50, 500 and 5k, then 200 and 2k (in the frequencies' order).
+    for (auto& number : hertz)
+        placeNumber (number, alongBottom);
+
+    return placed;
+}
+
+void AxisLabels::placeAxisLabels (const FrequencyAxis& frequencies, const LevelAxis& levels, float step, juce::Rectangle<float> area,
+                                  juce::Rectangle<float> taken)
+{
+    takenTop = taken;
+    numberedLevels = levels;
+    axisLabels = graph::placeAxisLabels (frequencies, levels, step,
+                                         taken.isEmpty() ? area : area.withTop (std::max (area.getY(), taken.getBottom())));
+}
+
+void AxisLabels::paintAxisLabels (juce::Graphics& g, const Palette& p) const
+{
+    g.setColour (p.textMuted);
+    g.setFont (getNumberFont());
+    paintLabels (g, axisLabels);
 }
 
 void paintLevelGrid (juce::Graphics& g, const Palette& p, const LevelAxis& axis, float step, bool withNumbers)
@@ -179,7 +326,26 @@ juce::Point<float> placeOnCurve (juce::Rectangle<float> area, float x, float cur
     return { x, juce::jlimit (top, bottom, std::isfinite (curveY) ? curveY : bottom) };
 }
 
-void paintFoldBand (juce::Graphics& g, const Palette& p, const FrequencyAxis& axis, double fold, juce::Colour tint)
+std::optional<juce::Rectangle<float>> getFoldWordsBox (const FrequencyAxis& axis, double fold, const std::vector<PlacedText>& labels)
+{
+    const auto band = getFoldBand (axis, fold);
+    const auto font = getNumberFont();
+    const auto width = std::ceil (juce::GlyphArrangement::getStringWidth (font, juce::String (words::deviceGraph::foldsBack))) + 1.0f;
+    const auto row = getFrequencyNumbersRow (axis).translated (0.0f, -(TextSize::small + numberInset));
+    const auto box = row.withLeft (band.getRight() - (float) Space::xs - width).withWidth (width);
+
+    if (band.isEmpty() || box.getX() < band.getX() + (float) Space::xs || row.getY() <= band.getY())
+        return std::nullopt;
+
+    for (const auto& label : labels)
+        if (label.box.intersects (box))
+            return std::nullopt;
+
+    return box;
+}
+
+void paintFoldBand (juce::Graphics& g, const Palette& p, const FrequencyAxis& axis, double fold, juce::Colour tint,
+                    const std::vector<PlacedText>& labels)
 {
     const auto band = getFoldBand (axis, fold);
 
@@ -203,16 +369,11 @@ void paintFoldBand (juce::Graphics& g, const Palette& p, const FrequencyAxis& ax
     g.setColour (tint.withAlpha (GraphTint::marker));
     g.drawVerticalLine (juce::roundToInt (band.getX()), band.getY(), band.getBottom());
 
-    const juce::String said (words::deviceGraph::foldsBack);
-    const auto font = juce::Font (juce::FontOptions (TextSize::small));
-    const auto width = juce::GlyphArrangement::getStringWidth (font, said);
-    const auto row = getFrequencyNumbersRow (axis).translated (0.0f, -(TextSize::small + numberInset));
-
-    if (width + 2.0f * (float) Space::xs <= band.getWidth() && row.getY() > band.getY())
+    if (const auto box = getFoldWordsBox (axis, fold, labels))
     {
         g.setColour (p.textMuted);
-        g.setFont (font);
-        g.drawText (said, row.withLeft (band.getX() + (float) Space::xs).withWidth (width + 1.0f), juce::Justification::centredLeft, false);
+        g.setFont (getNumberFont());
+        g.drawText (juce::String (words::deviceGraph::foldsBack), *box, juce::Justification::centredLeft, false);
     }
 }
 
@@ -354,15 +515,15 @@ void paintReadouts (juce::Graphics& g, const Palette& p, juce::Rectangle<float> 
 }
 
 bool placeLabel (std::vector<PlacedText>& placed, const juce::Font& font, const juce::String& text, juce::Point<float> topLeft,
-                 juce::Rectangle<float> within)
+                 juce::Rectangle<float> within, MoveBack moveBack)
 {
     auto box = juce::Rectangle<float> (topLeft.x, topLeft.y, std::ceil (juce::GlyphArrangement::getStringWidth (font, text)) + 1.0f,
                                        font.getHeight());
 
-    // One that runs past the right or the bottom edge moves back inside, as near its place as it fits (the top decade's
-    // number, 10k, whose line is near the right edge); one that doesn't fit even so is refused.
+    // One that runs past the right edge, or past the bottom where it may move up, moves back inside, as near its place as it
+    // fits (the top decade's number, 10k, whose line is near the right edge); one that doesn't fit even so is refused.
     box.setPosition (std::min (box.getX(), within.getRight() - box.getWidth()),
-                     std::min (box.getY(), within.getBottom() - box.getHeight()));
+                     moveBack == MoveBack::acrossAndUp ? std::min (box.getY(), within.getBottom() - box.getHeight()) : box.getY());
 
     if (! within.contains (box))
         return false;

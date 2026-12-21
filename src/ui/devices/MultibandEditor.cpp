@@ -39,6 +39,7 @@ namespace
 
     constexpr int rowHeight = controlHeight - 6;     // 22: Monitor's tools
     constexpr int slopeWidth = 44, slopeHeight = 20; // a crossover's slope, in the picture's top corner
+    constexpr float levelStep = 12.0f;               // the bands' levels' lines and numbers, every so many decibels
     constexpr int listenWidth = 64;
 
     // The pictures' sizes, and the least each goes. Main's, the device's most important (the owner, 2026-12-20): the band's
@@ -529,7 +530,8 @@ private:
 // where it started. Under the pointer, what a drag moves lights up, the pointer shows which way it goes, and the tooltip,
 // which the hint bar shows, says what it does (the owner, 2026-11-10: "it should be obvious that you are able to do this gesture").
 class MultibandEditor::BandsGraph : public juce::Component,
-                                    public juce::TooltipClient
+                                    public juce::TooltipClient,
+                                    public graph::AxisLabels
 {
 public:
     BandsGraph (MultibandEditor& e, ChoiceButtons& low, ChoiceButtons& high)
@@ -580,6 +582,7 @@ public:
 
     juce::Rectangle<float> getArea() const { return getLocalBounds().toFloat().reduced (1.0f); }
     graph::FrequencyAxis getFrequencies() const { return { getArea() }; }
+    graph::LevelAxis getLevels() const { return { getArea(), lowestLevel, highestLevel }; }
 
     // A band's level, from the lowest at the bottom to the highest at the top, 0 dB in the middle.
     float yForLevel (float decibels) const
@@ -596,7 +599,10 @@ public:
         const auto area = getArea().toNearestInt().reduced (Space::xs);
         lowSlope.setBounds (area.getX(), area.getY(), getSlopeWidth(), slopeHeight);
         highSlope.setBounds (area.getRight() - getSlopeWidth(), area.getY(), getSlopeWidth(), slopeHeight);
+        placeLabels();
     }
+
+    void lookAndFeelChanged() override { placeLabels(); }
 
     void paint (juce::Graphics& g) override
     {
@@ -605,14 +611,11 @@ public:
         const auto axis = getFrequencies();
         graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
 
-        // The levels' lines: 0 dB, and every 12 dB.
-        for (auto level = lowestLevel + 12.0f; level < highestLevel; level += 12.0f)
-        {
-            g.setColour (p.text.withAlpha (juce::approximatelyEqual (level, 0.0f) ? GraphTint::zeroLine : GraphTint::grid));
-            g.drawHorizontalLine (juce::roundToInt (yForLevel (level)), area.getX(), area.getRight());
-        }
-
-        graph::paintFrequencyGrid (g, p, axis, true);
+        // The levels' lines, every 12 dB, 0 brighter, and the frequencies', with their numbers: the bands' levels (one scale:
+        // the spectrum over them has none).
+        graph::paintLevelLines (g, p, getLevels(), levelStep);
+        graph::paintFrequencyGrid (g, p, axis);
+        paintAxisLabels (g, p);
 
         // What the low cut takes away, faint, from the left.
         const auto cutX = getLowCutX();
@@ -771,6 +774,15 @@ private:
     ChoiceButtons &lowSlope, &highSlope;
 
     int getSlopeWidth() const { return std::max ({ slopeWidth, lowSlope.getCompactWidth(), highSlope.getCompactWidth() }); }
+
+    // Its numbers under the slopes' row and the readout's between them (graph::placeAxisLabels()).
+    void placeLabels()
+    {
+        const auto area = getArea();
+        const auto top = std::max ((float) lowSlope.getBottom(), graph::getReadoutRow (area).getBottom());
+        placeAxisLabels (getFrequencies(), getLevels(), levelStep, area, area.withBottom (top));
+    }
+
     float lowestLevel = -24.0f, highestLevel = 24.0f;
     std::array<ParameterHandle, allTargets.size()> handles; // what each target moves, by indexOf()
     graph::HandleDrag drag { *this };                       // after them

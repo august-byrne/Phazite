@@ -50,6 +50,8 @@ using phazite::devices::DrumSampler;
 using phazite::devices::Equalizer;
 using phazite::devices::Motion;
 using phazite::devices::Synth;
+using phazite::test::forEveryView;
+using phazite::test::SongWithDevice;
 using phazite::ui::ChoiceButtons;
 using phazite::ui::DeviceEditorBase;
 using phazite::ui::DeviceLayout;
@@ -68,33 +70,6 @@ juce::StringArray describeMenu (const juce::PopupMenu& menu)
 
     return items;
 }
-
-// A song outside a project with a device of a type on its track, open in a context of its own, whose session plays it.
-struct SongWithDevice
-{
-    explicit SongWithDevice (const char* type)
-    {
-        phazite::setSong (context, song.get());
-        id = phazite::test::addOwnDevice (*song, phazite::getTrackIDs (*song)[0], type);
-        REQUIRE (id.isValid());
-        phazite::getSession (context)->update();
-    }
-
-    ~SongWithDevice() { phazite::setSong (context, nullptr); }
-
-    phazite::DeviceHandle getDevice() { return phazite::makeDeviceHandle (*song, id); }
-
-    void set (const char* parameter, float value)
-    {
-        phazite::test::setValueAsControl (*song, phazite::ParameterRef { id, parameter }, value);
-    }
-
-    float valueOf (const char* parameter) const { return phazite::getValueSetByHand (*song, phazite::ParameterRef { id, parameter }); }
-
-    phazite::Song::Ptr song = phazite::createSong();
-    phazite::ProjectContext context { phazite::test::getEngineContext() };
-    phazite::DeviceID id;
-};
 
 // Whether a button's words fit it unsqueezed, inside the margins the look gives them (LookAndFeel::drawButtonText()).
 bool fitsButton (juce::TextButton& button)
@@ -187,44 +162,6 @@ juce::StringArray findSqueezed (juce::Component& editor)
     }
 
     return squeezed;
-}
-
-// Calls look with each of an editor's views shown in turn, in each of its modes (each shown by its tab, as a click shows it),
-// and in each its pages and its parts under tabs; then shows the mode and the view it showed again.
-void forEveryView (DeviceEditorBase& editor, const std::function<void()>& look)
-{
-    auto* modes = editor.getModeTabs();
-    const auto modeShown = editor.getShownMode();
-    const auto shown = editor.getShownView();
-
-    const auto showMode = [&editor, modes] (int mode)
-    {
-        auto& tab = modes->getTab (mode);
-        REQUIRE (tab.onClick != nullptr);
-        tab.onClick();
-        phazite::test::dispatchPendingMessages();
-        REQUIRE (editor.getShownMode() == mode);
-    };
-
-    for (int mode = 0; mode < (modes != nullptr ? modes->getNumTabs() : 1); ++mode)
-    {
-        if (modes != nullptr)
-            showMode (mode);
-
-        // The views of the mode shown: a view of another mode doesn't show.
-        for (int view = 0; view < editor.getNumViews(); ++view)
-        {
-            editor.showView (view);
-
-            if (editor.getShownView() == view)
-                phazite::test::forEveryPage (editor.getLayout(), look);
-        }
-    }
-
-    if (modes != nullptr)
-        showMode (modeShown);
-
-    editor.showView (shown);
 }
 
 // Parts of one of the EQ's bands' controls (its first five: on, type, frequency, gain and Q), for editors made here.

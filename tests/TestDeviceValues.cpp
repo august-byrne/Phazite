@@ -9,12 +9,16 @@
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/WholeState.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/DeviceStore.h"
+#include "model/project/internal/Project.h"
+#include "model/project/internal/ProjectContext.h"
 
 namespace phazite::test
 {
@@ -205,6 +209,35 @@ void setValueAsControl (Song& song, const ParameterRef& parameter, float value)
 {
     const UndoStep step (song, getChangeName (song, parameter));
     setValueSetByHand (song, parameter, value);
+}
+
+SongWithDevice::SongWithDevice (std::string_view typeID)
+    : song (createSong()),
+      context (getEngineContext())
+{
+    setSong (context, song.get());
+    id = addOwnDevice (*song, getTrackIDs (*song)[0], typeID);
+    getSession (context)->update();
+}
+
+SongWithDevice::~SongWithDevice()
+{
+    setSong (context, nullptr);
+}
+
+DeviceHandle SongWithDevice::getDevice() const
+{
+    return makeDeviceHandle (*song, id);
+}
+
+void SongWithDevice::set (const char* parameter, float value)
+{
+    setValueAsControl (*song, ParameterRef { id, parameter }, value);
+}
+
+float SongWithDevice::valueOf (const char* parameter) const
+{
+    return getValueSetByHand (*song, ParameterRef { id, parameter });
 }
 
 juce::String getHugeNumbersPreset()

@@ -1307,8 +1307,8 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     // The labels of the graphs showing in an editor that meet one another or reach past their graph's edge, by their words:
     // the dynamics curves' (the Compressor's, the Multiband's), which always show their axes' names and a number, the
     // dynamics histories' (the Compressor's, the Limiter's: a line's reading and the dips' numbers), and the EQ's
-    // (graph::placeLabel() lets a number give way). Each must show something; at the default dock the EQ shows its
-    // decades' numbers, 100, 1k and 10k (a high shelf is set by the top one), and its gains' every 12 dB.
+    // (graph::placeAxisLabels() lets a number give way). Each must show something; at the default dock the EQ names both its
+    // axes, "Hz" and "dB", and numbers 0, 1k and its gains of ±12 dB (tests/GraphAxesTests.cpp checks every such graph).
     const auto findMeetingLabels = [] (juce::Component& editor, bool atDefault)
     {
         juce::StringArray meeting;
@@ -1358,7 +1358,7 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
 
             CAPTURE (texts.joinIntoString (" "));
 
-            for (const auto* mustShow : { "100", "1k", "10k", "-18", "-6", "+6", "+18" })
+            for (const auto* mustShow : { "Hz", "dB", "0", "100", "1k", "10k", "+12", "-12" })
             {
                 CAPTURE (std::string (mustShow));
                 CHECK (texts.contains (mustShow));

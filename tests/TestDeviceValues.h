@@ -8,8 +8,10 @@
 #include "devices/core/DeviceInfo.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/devices/DeviceHandle.h"
 #include "model/devices/ParameterRef.h"
 #include "model/mixer/DeviceType.h"
+#include "model/project/ProjectContext.h"
 
 #include <functional>
 #include <string_view>
@@ -99,6 +101,26 @@ void writeDeviceSoundByHand (Song&, DeviceID, const juce::Identifier& property, 
 // in the caller's step where one is in progress, which it joins. The model's setValueSetByHand() begins none and asserts
 // that its caller has.
 void setValueAsControl (Song&, const ParameterRef&, float value);
+
+//==============================================================================
+// A song outside a project with a device of a type (one of Phazite's own, or a type the tests registered) on its first track,
+// open in a context of its own, whose session plays it: for the device's editor, made from its handle (getDevice()) or from
+// the context and its ID. Its values set as a control sets them (setValueAsControl()), and read as set by hand.
+struct SongWithDevice
+{
+    explicit SongWithDevice (std::string_view typeID);
+    ~SongWithDevice();
+
+    DeviceHandle getDevice() const;
+    void set (const char* parameter, float value);
+    float valueOf (const char* parameter) const;
+
+    Song::Ptr song; // before the context, which shows it until it goes
+    ProjectContext context;
+    DeviceID id;
+
+    JUCE_DECLARE_NON_COPYABLE (SongWithDevice)
+};
 
 //==============================================================================
 // A track preset's text with a number past every type's range (1e300, -1e300, 1e19, -1e19) in each field Phazite reads as a

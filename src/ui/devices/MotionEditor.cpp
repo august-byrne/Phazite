@@ -100,7 +100,7 @@ class MotionEditor::ChorusPicture : public SweepPicture
 {
 public:
     explicit ChorusPicture (const DeviceHandle& d)
-        : SweepPicture (d, tapeHeight),
+        : SweepPicture (d, { lowestGain, highestGain }, tapeHeight),
           delay (getParameterOf (device, Motion::delay)),
           depth (getParameterOf (device, Motion::depth)),
           sync (getParameterOf (device, Motion::sync)),
@@ -182,12 +182,10 @@ protected:
     {
         const auto area = getResponseArea();
         const auto frequencies = getFrequencies();
-        const graph::LevelAxis levels { area, lowestGain, highestGain };
+        const auto levels = getLevels();
         const auto sampleRate = getSampleRate();
         const auto engine = getEngineValues();
         const auto numVoices = Chorus::getNumVoices (engine);
-        g.setColour (p.text.withAlpha (GraphTint::zeroLine));
-        g.drawHorizontalLine (juce::roundToInt (levels.yFor (0.0f)), area.getX(), area.getRight());
 
         // Each side's response, with its copies where they are now: the right's faint, then the left's.
         for (int channel = 1; channel >= 0; --channel)
@@ -315,7 +313,7 @@ class MotionEditor::FlangerPicture : public SweepPicture
 {
 public:
     explicit FlangerPicture (const DeviceHandle& d)
-        : SweepPicture (d, tapeHeight),
+        : SweepPicture (d, { lowestGain, highestGain }, tapeHeight),
           delay (getParameterOf (device, Motion::delay)),
           feedback (getParameterOf (device, Motion::feedback)),
           depth (getParameterOf (device, Motion::depth))
@@ -363,11 +361,9 @@ protected:
     {
         const auto area = getResponseArea();
         const auto frequencies = getFrequencies();
-        const graph::LevelAxis levels { area, lowestGain, highestGain };
+        const auto levels = getLevels();
         const auto rate = getSampleRate();
         const auto engine = Motion::getFlangerValues (values);
-        g.setColour (p.text.withAlpha (GraphTint::zeroLine));
-        g.drawHorizontalLine (juce::roundToInt (levels.yFor (0.0f)), area.getX(), area.getRight());
 
         // The comb's teeth, where the left side has them now: a line down at each notch, as strong as the notches are deep as
         // heard at the Mix (none at 100 %, the copy alone).
@@ -477,7 +473,7 @@ class MotionEditor::PhaserPicture : public SweepPicture
 {
 public:
     explicit PhaserPicture (const DeviceHandle& d)
-        : SweepPicture (d),
+        : SweepPicture (d, { lowestGain, highestGain }),
           frequency (getParameterOf (device, Motion::frequency)),
           feedback (getParameterOf (device, Motion::feedback)),
           depth (getParameterOf (device, Motion::depth))
@@ -537,10 +533,8 @@ protected:
     {
         const auto area = getResponseArea();
         const auto frequencies = getFrequencies();
-        const graph::LevelAxis levels { area, lowestGain, highestGain };
+        const auto levels = getLevels();
         const auto rate = getSampleRate();
-        g.setColour (p.text.withAlpha (GraphTint::zeroLine));
-        g.drawHorizontalLine (juce::roundToInt (levels.yFor (0.0f)), area.getX(), area.getRight());
 
         // How far the sweep reaches.
         g.setColour (tint.withAlpha (GraphTint::partCurve));

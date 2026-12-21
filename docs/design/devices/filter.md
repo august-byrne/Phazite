@@ -161,8 +161,9 @@ pages or tabs.
     the feedback's recursion at the hold's rate, its peak at the cutoff rising with the Resonance (12 dB at the most),
     times the hold's own droop toward the cutoff (`dsp::getMagnitude()`, within a decibel of what it plays); above the
     cutoff, the band that folds back below it, shaded and hatched faintly in the response's colour from an edge at the
-    cutoff, named "Folds back" where it has room. Its readout says the Mix while it is under 100 %, as no single response
-    mixes with a dry copy.
+    cutoff, named "Folds back" at its right end where it has room, away from the levels' numbers up the left, and left
+    out where a number stands there. Its readout says the Mix while it is under 100 %, as no single response mixes with a
+    dry copy.
   - **The types** sit on the response they change, inside its frame at its top left, `Space::xs` from its edges, as the
     Multiband's slopes sit in its graph's corners: nine small pictures, each its type's response as a small curve (a
     low-pass's fall, a high-pass's rise, a band-pass's peak, a notch's dip), named in its tooltip and to screen readers,

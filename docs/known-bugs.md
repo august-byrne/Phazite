@@ -443,7 +443,9 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   (the whole ctest of the Debug build, four files at a time, with the device editors' round staged): a SIGSEGV 0.24 s
   into "A preset whose pack isn't installed, dropped on the playlist...", before its first check, after ten cases had
   passed, then this exit code. The case alone passed 15 times in a row and the file alone once. It drives no device
-  editor, and the round changed nothing it reaches.
+  editor, and the round changed nothing it reaches. The file run with the heap checked every 512 allocations
+  (`PHAZITE_TEST_HEAP_CHECK=512`, keeping what is freed) found nothing in 40 minutes, then hit the shell's time limit
+  before its end.
 
 ## The build
 

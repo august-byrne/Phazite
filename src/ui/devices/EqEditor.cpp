@@ -38,6 +38,7 @@ namespace
 
     constexpr double lowestFrequency = 20.0, highestFrequency = 20000.0;
     constexpr double gainRange = 24.0; // the graph shows the bands' whole range, -24 to +24 dB
+    constexpr float gainStep = 6.0f;   // its grid's lines and numbers, every so many decibels
     constexpr double defaultSampleRate = 48000.0;
     constexpr int bandsGroup = 1;              // the band tabs' radio group
     constexpr int graphWidth = 400;            // as wide at any height
@@ -211,7 +212,8 @@ namespace
 
 //==============================================================================
 class EqEditor::Graph : public juce::Component,
-                        public juce::TooltipClient
+                        public juce::TooltipClient,
+                        public graph::AxisLabels
 {
 public:
     explicit Graph (EqEditor& e)
@@ -255,8 +257,9 @@ public:
         return lowestFrequency * std::pow (highestFrequency / lowestFrequency, juce::jlimit (0.0, 1.0, (double) x / getWidth()));
     }
 
-    float yForGain (double decibels) const { return (float) ((0.5 - decibels / (2.0 * gainRange)) * getHeight()); }
-    double gainFor (float y) const { return (0.5 - (double) y / getHeight()) * 2.0 * gainRange; }
+    // Gains up the graph, by its level axis, which its grid and numbers are drawn on too.
+    float yForGain (double decibels) const { return getGains().yFor ((float) decibels); }
+    double gainFor (float y) const { return (double) getGains().levelAt (y); }
 
     // A shelf's or bell's dot is at its gain; a cut's or notch's on the line at 0 dB.
     juce::Point<float> getDot (int band) const
@@ -305,7 +308,7 @@ public:
         // Behind its curve, what comes in, faint, then what the EQ plays, in its colour, each tilted alike: one trace while it
         // draws one curve, or a trace for each way whose curve it draws, the middle's and the side's, or the left's and the
         // right's, each in its curve's colour.
-        const graph::FrequencyAxis frequencies { getLocalBounds().toFloat(), lowestFrequency, highestFrequency };
+        const auto frequencies = getFrequencies();
         const auto levels = graph::SpectrumTrace::getLevels (getLocalBounds().toFloat());
         editor.input.paint (g, frequencies, levels, palette.textMuted.withAlpha (GraphTint::spectrumFill),
                             palette.textMuted.withAlpha (GraphTint::spectrumLine * 0.5f));
@@ -474,7 +477,6 @@ private:
     std::vector<std::pair<Placement, juce::Path>> curves; // each way's, as the bands play now
     std::vector<float> curvesFor;                         // what they were worked out for
     int curvesWorkedOut = 0;
-    std::vector<graph::PlacedText> shownLabels; // its grid's numbers, as placeLabels() placed them at its size
 
     // What a drag of a band's dot moves: its frequency and, for a shelf or a bell, its gain.
     std::vector<ParameterHandle*> getDotParameters (int band)
@@ -610,61 +612,29 @@ private:
         }
     }
 
+    // Its frequencies and gains, across all of it.
+    graph::FrequencyAxis getFrequencies() const { return { getLocalBounds().toFloat(), lowestFrequency, highestFrequency }; }
+    graph::LevelAxis getGains() const { return { getLocalBounds().toFloat(), (float) -gainRange, (float) gainRange }; }
+
+    // The band along its top its readout (at the left, under the pointer) and its curves' key (at the right) are drawn in.
+    juce::Rectangle<float> getTopRow() const { return getLocalBounds().toFloat().withHeight ((float) (Space::xs + labelHeight)); }
+
+    // Its grid, a line every 6 dB, with its numbers (graph::placeAxisLabels()): the gains' every 6 dB, as EQ moves are small
+    // and the size of a boost reads off them, 0 first, then ±12, then ±6 and ±18.
     void paintGrid (juce::Graphics& g, const Palette& palette)
     {
-        const auto width = (float) getWidth(), height = (float) getHeight();
-
-        for (const auto frequency : { 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0 })
-        {
-            g.setColour (palette.text.withAlpha (GraphTint::grid));
-            g.drawVerticalLine (juce::roundToInt (xFor (frequency)), 0.0f, height);
-        }
-
-        for (const auto gain : { -18.0, -12.0, -6.0, 6.0, 12.0, 18.0 })
-        {
-            g.setColour (palette.text.withAlpha (GraphTint::grid));
-            g.drawHorizontalLine (juce::roundToInt (yForGain (gain)), 0.0f, width);
-        }
-
-        g.setColour (palette.text.withAlpha (GraphTint::zeroLine));
-        g.drawHorizontalLine (juce::roundToInt (yForGain (0.0)), 0.0f, width);
-        g.setColour (palette.textMuted);
-        g.setFont (juce::FontOptions (TextSize::small));
-        graph::paintLabels (g, shownLabels);
+        graph::paintFrequencyGrid (g, palette, getFrequencies());
+        graph::paintLevelLines (g, palette, getGains(), gainStep);
+        paintAxisLabels (g, palette);
     }
 
 public:
-    // Its grid's numbers, each in its box: the gains up the left, then the frequencies along the bottom, each right of its
-    // line, where it is clear (Space::xs) of those placed before it (graph::placeLabel()). The decades go first, 100, 1k and
-    // 10k, which a high shelf is set by: 10k, near the right edge, moves back inside rather than give way. Then 50, 500, 5k,
-    // 200 and 2k, each only where it fits: at the default dock 500 would meet 1k, 5k the 10k moved inside, and 200 the 100
-    // (the text and its gap wider than the room between their lines), so those three give way; on a narrower graph more
-    // follow, the decades last.
-    const std::vector<graph::PlacedText>& getLabels() const { return shownLabels; }
-
     // They are placed again only where they could move: at a new size, and with another look's fonts; not at each paint.
     void resized() override { placeLabels(); }
     void lookAndFeelChanged() override { placeLabels(); }
 
 private:
-    void placeLabels()
-    {
-        const juce::Font font { juce::FontOptions (TextSize::small) };
-        const auto within = getLocalBounds().toFloat();
-        const auto raise = 0.5f * ((float) labelHeight - font.getHeight()); // as centred in a label's height
-        std::vector<graph::PlacedText> numbers;
-
-        for (const auto gain : { -18.0, -12.0, -6.0, 6.0, 12.0, 18.0 })
-            graph::placeLabel (numbers, font, (gain > 0.0 ? "+" : "") + juce::String ((int) gain),
-                               { (float) Space::xs, yForGain (gain) - (float) labelHeight + raise }, within);
-
-        for (const auto frequency : { 100.0, 1000.0, 10000.0, 50.0, 500.0, 5000.0, 200.0, 2000.0 })
-            graph::placeLabel (numbers, font,
-                               frequency >= 1000.0 ? juce::String ((int) (frequency / 1000.0)) + "k" : juce::String ((int) frequency),
-                               { xFor (frequency) + (float) Space::xs, within.getBottom() - (float) labelHeight + raise }, within);
-
-        shownLabels = std::move (numbers);
-    }
+    void placeLabels() { placeAxisLabels (getFrequencies(), getGains(), gainStep, getLocalBounds().toFloat(), getTopRow()); }
 
     // Each dynamic band's line from its dot to where its gain goes at its whole Dynamic, in its colour, with a hollow handle at
     // its end (ringed in the text colour under the pointer) and a mark across it where its gain is now.
@@ -1387,7 +1357,7 @@ juce::Component& EqEditor::getGraph()
 
 std::vector<graph::PlacedText> EqEditor::getGraphLabels() const
 {
-    return graph->getLabels();
+    return graph->getAxisLabels();
 }
 
 juce::Point<float> EqEditor::getDotPosition (int band) const

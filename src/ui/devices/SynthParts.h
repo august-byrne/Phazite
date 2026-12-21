@@ -156,9 +156,11 @@ float getDrawnLfoValue (int shape, float phase);
 // cutoff, and the band above it folded back (graph::paintFoldBand()). A dot on the curve at the cutoff, as high as the curve
 // is there (graph::placeOnCurve()), so that it rises with the peak as the resonance grows, which a drag from anywhere moves
 // (sideways the cutoff, up and down the resonance, both as one undo step, as far as the pointer goes: GraphDot, which keeps
-// every graph's grammar); the readout says the cutoff, and the resonance too while the pointer is over the picture.
+// every graph's grammar); the readout says the cutoff, and the resonance too while the pointer is over the picture; its
+// numbers every 12 dB under it (graph::AxisLabels).
 class FilterView : public juce::Component,
                    public juce::TooltipClient,
+                   public graph::AxisLabels,
                    private DisplayTicker::Display
 {
 public:
@@ -185,6 +187,8 @@ public:
     juce::String getReadout() const;
 
     void paint (juce::Graphics&) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
     juce::String getTooltip() override { return dot.getDrag().getTooltip(); }
 
 private:
@@ -201,6 +205,8 @@ private:
 
     juce::Rectangle<float> getCurveArea() const;
     graph::FrequencyAxis getFrequencies() const;
+    graph::LevelAxis getLevels() const;
+    void placeLabels();
     float getDecibels (double cutoffHertz, double frequency) const;
     void tick() override;
 };

@@ -11,13 +11,16 @@
 
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <memory>
 #include <set>
 #include <thread>
 #include <vector>
 
 namespace phazite::ui
 {
+class DeviceEditorBase;
 class DeviceLayout;
+class LookAndFeel;
 } // namespace phazite::ui
 
 namespace phazite::test
@@ -159,6 +162,24 @@ juce::StringArray findCutOnEveryPage (juce::Component& editor, ui::DeviceLayout&
 // Calls look with each of a device's layout's pages shown in turn and, on each, each part of a column under tabs; the page
 // and the parts shown before show again after.
 void forEveryPage (ui::DeviceLayout&, const std::function<void()>& look);
+
+// Calls look with each of a device's editor's views shown in turn, in each of its modes (each shown by its tab, as a click
+// shows it; a view of another mode doesn't show), and in each its pages and its parts under tabs (forEveryPage()); then shows
+// the mode and the view it showed again.
+void forEveryView (ui::DeviceEditorBase&, const std::function<void()>& look);
+
+// The app's look, every component's while it lives, as the app sets it.
+class AppLook
+{
+public:
+    AppLook();
+    ~AppLook();
+
+private:
+    std::unique_ptr<ui::LookAndFeel> look;
+
+    JUCE_DECLARE_NON_COPYABLE (AppLook)
+};
 
 // The heights of the fonts a component draws its letters in, painted whole (with its children) into an image, as
 // juce::Font::getHeight() gives them: a font that took its size from its box shows here where it falls between the steps.

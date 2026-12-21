@@ -77,13 +77,15 @@ Picking a track for the vocoder makes Track the carrier in the same undo step.
 ## Its editor
 
 A hardware vocoder's bank of lights over its bands. At rest the picture draws each band faintly, a bell where the
-carrier plays that band, as wide as Band Width makes it (its two band-pass sections, `Vocoder::getBandShape()`), so
-that Bands, Low, High, Band Width and Formant show before anything plays, and calmly, with no grid of unlit lights. While
-a voice sounds, a column of lights stands over each band, as high as the voice is in it, over a mark where the band
-listens to the voice, so the Formant shows as the columns leaning away from their marks. It shows how loud the carrier
-plays and has a light for the consonants it hears. Of the carrier, which the header names, it says only what the header
-doesn't: the buzz's note ("Buzz C3"), or, in the warning colour, "Track: pick one in the header" while Track has no
-track.
+carrier plays that band, as wide as Band Width makes it (its two band-pass sections, `Vocoder::getBandShape()`), so that
+Bands, Low, High, Band Width and Formant show before anything plays, and calmly, with no grid of unlit lights. While a
+voice sounds, a column of lights stands over each band, as high as the voice is in it, over a mark where the band
+listens to the voice, so the Formant shows as the columns leaning away from their marks. The columns and the marks stand
+over the frequencies' numbers along the bottom, which read while the lights are lit; the lights' scale, -60 dB at a
+column's foot to 0 dB at its top, is numbered every 12 dB up the left, and the bands at rest are drawn on it, from 0 dB
+down to -30 dB, half-way. It shows how loud the carrier plays and has a light for the consonants it hears. Of the
+carrier, which the header names, it says only what the header doesn't: the buzz's note ("Buzz C3"), or, in the warning
+colour, "Track: pick one in the header" while Track has no track.
 
 A drag sideways over the picture moves the Formant, as one undo step: the pointer is a left-and-right arrow there, the
 lines from the marks to the columns light up, and the hint bar says what a drag does. The picture says how many bands

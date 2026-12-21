@@ -204,7 +204,10 @@ to the other.
 ## Its editor
 
 A graph from 20 Hz to 20 kHz and from -24 to +24 dB (the analyzer behind it from -90 to +6 dB) shows the EQ's curve, the selected band's own curve filled in its
-colour, the spectrum of what the EQ plays and, fainter behind it, the spectrum of what comes in. Each band has a dot:
+colour, the spectrum of what the EQ plays and, fainter behind it, the spectrum of what comes in. Its gains are numbered
+every 6 dB up the left ("+12 dB" at the top in the default dock), as EQ moves are small, and its frequencies along the
+bottom, on the grid every graph of frequency against level draws (`docs/design/devices.md`): one grid on every such
+graph, its decades brighter so that the numbered lines read. Each band has a dot:
 
 - drag a dot to move the band's frequency and, for a bell or a shelf, its gain, as one undo step: it moves as far as
   the pointer, from where it is set (a click changes nothing), and Escape takes the drag back;

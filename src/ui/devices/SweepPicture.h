@@ -7,7 +7,8 @@
 // (the Rate's or the Note's knob, beside the picture, says how fast). The LFO's shape, Sine or Triangle, is picked on its
 // strip, at its left end inside its frame (GraphChoice), the strip's drawing after it, in every mode.
 // The device's own picture draws its response and its dot, which a drag from anywhere moves both ways, as far as the pointer
-// goes (GraphDot, which keeps every graph's grammar); a strip between the two may show more of it.
+// goes (GraphDot, which keeps every graph's grammar); a strip between the two may show more of it. The response's numbers
+// every 12 dB, by its levels, and its frequencies' (graph::AxisLabels), under its readout's row.
 #pragma once
 
 #include "DeviceGraph.h"
@@ -24,11 +25,12 @@ namespace phazite::ui
 {
 class SweepPicture : public juce::Component,
                      public juce::TooltipClient,
+                     public graph::AxisLabels,
                      private DisplayTicker::Display
 {
 public:
-    // Motion's picture: its values by its enum (devices/motion/Motion.h).
-    SweepPicture (const DeviceHandle&, int stripHeight = 0);
+    // Motion's picture: its values by its enum (devices/motion/Motion.h), and its response's levels, in decibels.
+    SweepPicture (const DeviceHandle&, juce::Range<float> levels, int stripHeight = 0);
     ~SweepPicture() override;
 
     // The LFO's shape, on its strip.
@@ -39,6 +41,7 @@ public:
     juce::Rectangle<float> getStripArea() const;
     juce::Rectangle<float> getLfoArea() const;
     graph::FrequencyAxis getFrequencies() const { return { getResponseArea() }; }
+    graph::LevelAxis getLevels() const { return { getResponseArea(), levelRange.getStart(), levelRange.getEnd() }; }
 
     // Where the LFO has a side now, from -1 (the bottom of the sweep) to 1 (the top): from the phase the device last played
     // at, and the shape and stereo offset set now, so that a turn of those shows even while nothing plays.
@@ -56,6 +59,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void lookAndFeelChanged() override;
     juce::String getTooltip() override { return dot.getDrag().getTooltip(); }
 
     static constexpr int lfoHeight = 30;
@@ -77,6 +81,7 @@ protected:
     virtual float readPhase() const = 0;
 
 private:
+    const juce::Range<float> levelRange;
     const int stripHeight;
     float phase = 0.0f;
     GraphChoice shapes; // at the LFO's strip's left end
@@ -84,6 +89,7 @@ private:
     DrawnNumbers drawn;
 
     void paintLfo (juce::Graphics&, const Palette&, juce::Colour tint) const;
+    void placeLabels();
     void tick() override;
     void shownAgain() override;
 };

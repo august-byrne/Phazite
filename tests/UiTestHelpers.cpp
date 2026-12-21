@@ -3,6 +3,7 @@
 #include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceLayout.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
 #include <algorithm>
@@ -508,6 +509,53 @@ void forEveryPage (ui::DeviceLayout& layout, const std::function<void()>& look)
     }
 
     layout.showPage (shownPage);
+}
+
+void forEveryView (ui::DeviceEditorBase& editor, const std::function<void()>& look)
+{
+    auto* modes = editor.getModeTabs();
+    const auto modeShown = editor.getShownMode();
+    const auto shown = editor.getShownView();
+
+    const auto showMode = [&editor, modes] (int mode)
+    {
+        auto& tab = modes->getTab (mode);
+        REQUIRE (tab.onClick != nullptr);
+        tab.onClick();
+        dispatchPendingMessages();
+        REQUIRE (editor.getShownMode() == mode);
+    };
+
+    for (int mode = 0; mode < (modes != nullptr ? modes->getNumTabs() : 1); ++mode)
+    {
+        if (modes != nullptr)
+            showMode (mode);
+
+        // The views of the mode shown: a view of another mode doesn't show.
+        for (int view = 0; view < editor.getNumViews(); ++view)
+        {
+            editor.showView (view);
+
+            if (editor.getShownView() == view)
+                forEveryPage (editor.getLayout(), look);
+        }
+    }
+
+    if (modes != nullptr)
+        showMode (modeShown);
+
+    editor.showView (shown);
+}
+
+AppLook::AppLook()
+    : look (std::make_unique<ui::LookAndFeel>())
+{
+    juce::LookAndFeel::setDefaultLookAndFeel (look.get());
+}
+
+AppLook::~AppLook()
+{
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
 juce::StringArray findCutWords (juce::Component& within)

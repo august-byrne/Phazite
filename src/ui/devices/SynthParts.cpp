@@ -21,6 +21,7 @@ namespace words = ::phazite::text::ui::devices;
 namespace
 {
     constexpr float lowestGain = -36.0f, highestGain = 24.0f; // a filter's response, in decibels
+    constexpr float gainStep = 12.0f;                         // its grid's lines and numbers, every so many: a 12 dB slope's octave
     constexpr float heldRandomLevel = 0.6f;                   // the random LFO's picture: one value it might hold
 
     void paintFrame (juce::Graphics& g, const juce::Component& c)
@@ -564,6 +565,28 @@ graph::FrequencyAxis FilterView::getFrequencies() const
     return { getCurveArea() };
 }
 
+graph::LevelAxis FilterView::getLevels() const
+{
+    return { getCurveArea(), lowestGain, highestGain };
+}
+
+void FilterView::resized()
+{
+    placeLabels();
+}
+
+void FilterView::lookAndFeelChanged()
+{
+    placeLabels();
+}
+
+void FilterView::placeLabels()
+{
+    // Under its readout's row, which always says the cutoff.
+    const auto area = getCurveArea();
+    placeAxisLabels (getFrequencies(), getLevels(), gainStep, area, area.withBottom (graph::getReadoutRow (area).getBottom()));
+}
+
 float FilterView::getDecibels (double cutoffHertz, double frequency) const
 {
     const auto gain = magnitude (shownValues, cutoffHertz, frequency);
@@ -579,7 +602,7 @@ juce::Point<float> FilterView::getDotPosition() const
 {
     const auto area = getCurveArea();
     const auto hertz = cutoff.getValue();
-    const graph::LevelAxis levels { area, lowestGain, highestGain };
+    const auto levels = getLevels();
     return graph::placeOnCurve (area, getFrequencies().xFor (hertz), levels.yFor (getDecibels (hertz, hertz)), GraphTint::levelDotRadius);
 }
 
@@ -616,8 +639,10 @@ void FilterView::paint (juce::Graphics& g)
     const auto tint = getDeviceTint (*this);
     const auto area = getCurveArea();
     const auto frequencies = getFrequencies();
-    const graph::LevelAxis levels { area, lowestGain, highestGain };
-    graph::paintFrequencyGrid (g, p, frequencies, false);
+    const auto levels = getLevels();
+    graph::paintFrequencyGrid (g, p, frequencies);
+    graph::paintLevelLines (g, p, levels, gainStep);
+    paintAxisLabels (g, p);
 
     shownValues = readValues();
 
@@ -631,7 +656,7 @@ void FilterView::paint (juce::Graphics& g)
     };
 
     // The band it folds back, as set; where the newest note plays it, faint; then the curve as set.
-    graph::paintFoldBand (g, p, frequencies, getFold (cutoff.getValue()), tint);
+    graph::paintFoldBand (g, p, frequencies, getFold (cutoff.getValue()), tint, getAxisLabels());
 
     if (shownPlaying > 0.0f)
     {

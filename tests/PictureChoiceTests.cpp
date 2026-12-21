@@ -52,21 +52,15 @@
 
 namespace
 {
+using phazite::test::AppLook;
+using phazite::test::forEveryView;
+using phazite::test::SongWithDevice;
 using phazite::ui::OptionPicture;
 using phazite::ui::PictureList;
 using phazite::ui::WaveSet;
 
 // The LFO's shapes, as the Synth's LFOs name them, by their places in WaveSet::lfo.
 const juce::StringArray lfoShapes { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random" };
-
-// The look, the app's, while it lives.
-struct AppLook
-{
-    AppLook() { juce::LookAndFeel::setDefaultLookAndFeel (&look); }
-    ~AppLook() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); }
-
-    phazite::ui::LookAndFeel look;
-};
 
 // A list with pictures in a window, as wide as it needs, in a holder that counts the wheel's turns passed up to it.
 struct ListScreen : juce::Component
@@ -134,43 +128,6 @@ juce::Image paintMenuItem (juce::ComboBox& list, int option, int& idealWidth)
     return image;
 }
 
-// A song with one of Phazite's own devices on its first track.
-struct SongWithDevice
-{
-    explicit SongWithDevice (const char* typeID)
-        : device (phazite::test::addOwnDevice (*song, phazite::getTrackIDs (*song)[0], typeID))
-    {
-    }
-
-    phazite::DeviceHandle getDevice() const { return phazite::makeDeviceHandle (*song, device); }
-
-    phazite::Song::Ptr song = phazite::createSong(); // before the device, which is added to it
-    phazite::DeviceID device;
-};
-
-// Calls look with each of an editor's modes shown in turn (by its tab, as a click shows it), each of its views in each, and
-// in each its pages and its parts under tabs.
-void forEveryViewOf (phazite::ui::DeviceEditorBase& editor, const std::function<void()>& look)
-{
-    auto* modes = editor.getModeTabs();
-
-    for (int mode = 0; mode < (modes != nullptr ? modes->getNumTabs() : 1); ++mode)
-    {
-        if (modes != nullptr)
-        {
-            auto& tab = modes->getTab (mode);
-            REQUIRE (tab.onClick != nullptr);
-            tab.onClick();
-            phazite::test::dispatchPendingMessages();
-        }
-
-        for (int view = 0; view < editor.getNumViews(); ++view)
-        {
-            editor.showView (view);
-            phazite::test::forEveryPage (editor.getLayout(), look);
-        }
-    }
-}
 } // namespace
 
 TEST_CASE ("A list with pictures shows the option chosen, by its picture and its name, takes the keys as any list does, and is "
@@ -429,40 +386,40 @@ TEST_CASE ("Every choice of a device's editor shown by pictures shows its button
             CAPTURE (width);
             phazite::test::TestWindow window (*editor, width, std::max (height, base->getMinimumHeightAtWidth (width)));
 
-            forEveryViewOf (*base,
-                            [&]
-                            {
-                                for (auto* choice : phazite::test::findAll<phazite::ui::PictureChoice> (*base))
-                                {
-                                    if (! choice->isShowing())
-                                        continue;
+            forEveryView (*base,
+                          [&]
+                          {
+                              for (auto* choice : phazite::test::findAll<phazite::ui::PictureChoice> (*base))
+                              {
+                                  if (! choice->isShowing())
+                                      continue;
 
-                                    CAPTURE (choice->getTitle());
-                                    CHECK_FALSE (expected.empty()); // only where this test expects it
-                                    CHECK (choice->showsButtons() == (choice->getWidth() >= choice->getButtonsWidth()));
-                                    listsSeen += choice->showsButtons() ? 0 : 1;
+                                  CAPTURE (choice->getTitle());
+                                  CHECK_FALSE (expected.empty()); // only where this test expects it
+                                  CHECK (choice->showsButtons() == (choice->getWidth() >= choice->getButtonsWidth()));
+                                  listsSeen += choice->showsButtons() ? 0 : 1;
 
-                                    if (choice->showsButtons())
-                                        withButtons.insert (typeID + " at " + std::to_string (width) + ": "
-                                                            + choice->getTitle().toStdString());
+                                  if (choice->showsButtons())
+                                      withButtons.insert (typeID + " at " + std::to_string (width) + ": "
+                                                          + choice->getTitle().toStdString());
 
-                                    // In the dock and at a 1920 by 1080 window's, its list at least as wide as a list of its
-                                    // names (at a third of the dock, a grid's cells narrow, every list's with them), the
-                                    // option chosen's name beside its picture where it has the room.
-                                    std::vector<juce::String> names;
+                                  // In the dock and at a 1920 by 1080 window's, its list at least as wide as a list of its
+                                  // names (at a third of the dock, a grid's cells narrow, every list's with them), the
+                                  // option chosen's name beside its picture where it has the room.
+                                  std::vector<juce::String> names;
 
-                                    for (int item = 0; item < choice->getList().getNumItems(); ++item)
-                                        names.push_back (choice->getList().getItemText (item));
+                                  for (int item = 0; item < choice->getList().getNumItems(); ++item)
+                                      names.push_back (choice->getList().getItemText (item));
 
-                                    if (width > 184)
-                                        CHECK (choice->getWidth() >= PictureList::getWidthFor (names, false));
+                                  if (width > 184)
+                                      CHECK (choice->getWidth() >= PictureList::getWidthFor (names, false));
 
-                                    listsWithPictures += choice->getWidth() >= choice->getListWidth() ? 1 : 0;
-                                }
+                                  listsWithPictures += choice->getWidth() >= choice->getListWidth() ? 1 : 0;
+                              }
 
-                                if (width > 184)
-                                    CHECK (phazite::test::findCutControls (*base).joinIntoString (", ") == juce::String());
-                            });
+                              if (width > 184)
+                                  CHECK (phazite::test::findCutControls (*base).joinIntoString (", ") == juce::String());
+                          });
         }
 
         // A choice on the display that draws what it changes (the Filter's types, the Saturator's shapes, Motion's waves): at a
@@ -472,30 +429,30 @@ TEST_CASE ("Every choice of a device's editor shown by pictures shows its button
             phazite::test::TestWindow window (*editor, 184, base->getMinimumHeightAtWidth (184));
             auto shownChoices = 0;
 
-            forEveryViewOf (*base,
-                            [&]
-                            {
-                                for (auto* choice : phazite::test::findAll<phazite::ui::GraphChoice> (*base))
-                                {
-                                    if (! choice->isShowing())
-                                        continue;
+            forEveryView (*base,
+                          [&]
+                          {
+                              for (auto* choice : phazite::test::findAll<phazite::ui::GraphChoice> (*base))
+                              {
+                                  if (! choice->isShowing())
+                                      continue;
 
-                                    ++shownChoices;
-                                    CAPTURE (choice->getTitle());
-                                    auto& list = dynamic_cast<PictureList&> (choice->getList());
+                                  ++shownChoices;
+                                  CAPTURE (choice->getTitle());
+                                  auto& list = dynamic_cast<PictureList&> (choice->getList());
 
-                                    if (choice->showsButtons())
-                                        CHECK (choice->getButtons().isShowing());
-                                    else
-                                        CHECK ((list.isShowing() && list.getOptionPictures() != nullptr));
+                                  if (choice->showsButtons())
+                                      CHECK (choice->getButtons().isShowing());
+                                  else
+                                      CHECK ((list.isShowing() && list.getOptionPictures() != nullptr));
 
-                                    if (typeID == phazite::devices::FilterEffect::typeID)
-                                    {
-                                        CHECK_FALSE (choice->showsButtons());
-                                        CHECK (list.getWidth() >= PictureList::getWidthFor ({ list.getText() }, true));
-                                    }
-                                }
-                            });
+                                  if (typeID == phazite::devices::FilterEffect::typeID)
+                                  {
+                                      CHECK_FALSE (choice->showsButtons());
+                                      CHECK (list.getWidth() >= PictureList::getWidthFor ({ list.getText() }, true));
+                                  }
+                              }
+                          });
 
             if (typeID == phazite::devices::FilterEffect::typeID || typeID == phazite::devices::Motion::typeID
                 || typeID == phazite::devices::Saturator::typeID)

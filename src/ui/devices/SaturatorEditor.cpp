@@ -28,6 +28,7 @@ namespace
     constexpr int scopeLength = 2048;   // samples kept for the wave
     constexpr float reachFall = 0.05f;  // of the reach, per refresh, as it falls back
     constexpr float driveRange = 36.0f; // decibels a drag the curve's height turns the drive
+    constexpr float levelStep = 12.0f;  // the band's spectra's lines and numbers, every so many decibels
 
     const devices::ParameterInfo& getInfo (int index)
     {
@@ -400,6 +401,7 @@ private:
 // back. Low Cut pushes High Cut up ahead of it, so that the knobs show what plays.
 class SaturatorEditor::BandView : public juce::Component,
                                   public juce::TooltipClient,
+                                  public graph::AxisLabels,
                                   private DisplayTicker::Display
 {
 public:
@@ -445,6 +447,18 @@ public:
     }
 
     graph::FrequencyAxis getAxis() const { return { getLocalBounds().toFloat().reduced (1.0f) }; }
+    graph::LevelAxis getLevels() const { return graph::SpectrumTrace::getLevels (getLocalBounds().toFloat().reduced (1.0f)); }
+
+    // Its numbers, the spectra's levels every 12 dB and the frequencies' (graph::placeAxisLabels()), under the readout's row
+    // where the edge under the pointer is named: placed again only at a new size and with another look's fonts.
+    void resized() override { placeLabels(); }
+    void lookAndFeelChanged() override { placeLabels(); }
+
+    void placeLabels()
+    {
+        const auto area = getLocalBounds().toFloat().reduced (1.0f);
+        placeAxisLabels (getAxis(), getLevels(), levelStep, area, area.withBottom (graph::getReadoutRow (area).getBottom()));
+    }
 
     float getEdgeX (bool high) const
     {
@@ -459,7 +473,9 @@ public:
         const auto area = getLocalBounds().toFloat().reduced (1.0f);
         const auto axis = getAxis();
         graph::paintBackground (g, p, getLook (*this), area);
-        graph::paintFrequencyGrid (g, p, axis, true);
+        graph::paintFrequencyGrid (g, p, axis);
+        graph::paintLevelLines (g, p, getLevels(), levelStep);
+        paintAxisLabels (g, p);
 
         // The band, lit, under the spectra.
         const auto lowX = getEdgeX (false), highX = getEdgeX (true);
@@ -467,7 +483,7 @@ public:
         g.fillRect (area.withX (lowX).withRight (std::max (lowX + 1.0f, highX)));
 
         // What comes in, faint; what goes out, in its colour.
-        const auto levels = graph::SpectrumTrace::getLevels (area);
+        const auto levels = getLevels();
         input.paint (g, axis, levels, p.textMuted.withAlpha (GraphTint::spectrumFill), p.textMuted.withAlpha (GraphTint::spectrumLine));
         output.paint (g, axis, levels, tint.withAlpha (GraphTint::spectrumFill), tint.withAlpha (GraphTint::spectrumLine));
 

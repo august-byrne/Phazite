@@ -305,6 +305,18 @@ TEST_CASE ("The Filter's types sit on its response at its top left, its readout 
 
         CHECK_FALSE (editor.getReadoutBox().intersects (editor.getLegendBox()));
         CHECK (editor.getDotPosition().y - phazite::ui::GraphTint::dotRadius >= (float) shown.getBottom());
+
+        // Its axes' numbers clear of the readout and the legend, on the types' row or under it.
+        const auto* axes = dynamic_cast<const phazite::ui::graph::AxisLabels*> (&graph);
+        REQUIRE (axes != nullptr);
+        CHECK_FALSE (axes->getAxisLabels().empty());
+
+        for (const auto& label : axes->getAxisLabels())
+        {
+            CAPTURE (label.text);
+            CHECK_FALSE (label.box.intersects (editor.getReadoutBox()));
+            CHECK_FALSE (label.box.intersects (editor.getLegendBox()));
+        }
     };
 
     // Wide, the nine buttons, each named in its tooltip and its title, drawn rather than written; Low Pass lit at first.
@@ -362,8 +374,12 @@ TEST_CASE ("The Filter's types sit on its response at its top left, its readout 
         REQUIRE (graph.isShowing());
         checkPlaced();
 
+        // At the default dock the readout drops to the row under the types (checkPlaced() kept the numbers clear of it there).
         if (size.x == 552)
-            CHECK_FALSE (editor.getReadoutBox().isEmpty()); // under the list, at least
+        {
+            CHECK_FALSE (editor.getReadoutBox().isEmpty());
+            CHECK (editor.getReadoutBox().getY() >= (float) graph.getLocalArea (&types, types.getLocalBounds()).getBottom());
+        }
 
         const auto room = graph.getWidth() - 2 - 2 * phazite::ui::Space::xs;
         CHECK (types.showsButtons() == (room >= types.getLeastButtonsWidth()));
@@ -1896,7 +1912,8 @@ TEST_CASE ("The vocoder's bands show at rest where Bands, Low, High and Band Wid
     for (const auto& parameter : Vocoder::info.parameters)
         values.push_back (parameter.defaultValue);
 
-    // Each band drawn, under where its column stands, its peak at the band's centre; none lit, in silence.
+    // Each band drawn, under where its column stands, its peak at the band's centre, its foot at -30 dB on the lights' scale;
+    // none lit, in silence.
     const auto checkBands = [&]
     {
         ticker.tickNow();
@@ -1911,7 +1928,8 @@ TEST_CASE ("The vocoder's bands show at rest where Bands, Low, High and Band Wid
             const auto column = editor.getColumnPosition (band);
             CHECK (shape.getX() < column.x);
             CHECK (shape.getRight() > column.x);
-            CHECK (std::abs (shape.getBottom() - column.y) < 1.0f);
+            CHECK (std::abs (shape.getBottom() - editor.getLevels().yFor (-30.0f)) < 1.0f);
+            CHECK (shape.getBottom() < column.y);
             CHECK (std::abs (Vocoder::getBandShape (values, band, 48000.0)
                                  .getMagnitude (Vocoder::getCarrierBandFrequency (values, band, 48000.0), 48000.0)
                              - 1.0)
@@ -1971,6 +1989,89 @@ TEST_CASE ("The vocoder's bands show at rest where Bands, Low, High and Band Wid
     CHECK (editor.getShownLevel (nearest) > 0.05f);
     CHECK (editor.getShownLevel (0) < 0.1f * editor.getShownLevel (nearest));
     CHECK (editor.getBandShapes().size() == 24); // drawn under the lights still
+}
+
+TEST_CASE ("The vocoder's columns and bands stand over the frequencies' numbers, clear of them, lit or at rest")
+{
+    using phazite::devices::Vocoder;
+    Song song (Vocoder::typeID);
+    const auto device = song.getDevice();
+    auto* vocoder = device.getProcessor<Vocoder>();
+    REQUIRE (vocoder != nullptr);
+    vocoder->prepare (48000.0, 4800);
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker; // held while the editors live, which share it
+
+    // A voice at 1 kHz, which lights the bands near it.
+    std::vector<float> values;
+
+    for (const auto& parameter : Vocoder::info.parameters)
+        values.push_back (parameter.defaultValue);
+
+    juce::AudioBuffer<float> buffer (2, 4800);
+    float* channels[] = { buffer.getWritePointer (0), buffer.getWritePointer (1) };
+    phazite::devices::ProcessContext block;
+    block.channels = channels;
+    block.numChannels = 2;
+    block.numSamples = 4800;
+    block.parameters = values;
+
+    for (const auto& [width, height] : { std::pair { 552, 260 }, std::pair { 1192, 398 }, std::pair { 184, 272 } })
+    {
+        CAPTURE (width);
+        phazite::ui::VocoderEditor editor (device);
+        phazite::test::TestWindow window (editor, width, height);
+        auto* bands = phazite::test::findAll<phazite::ui::graph::AxisLabels> (editor).getFirst();
+        REQUIRE (bands != nullptr);
+        auto* bandsComponent = dynamic_cast<juce::Component*> (bands);
+        REQUIRE (bandsComponent != nullptr);
+
+        if (! bandsComponent->isShowing())
+            continue; // on a page of their own, at a third of the dock, which the frame shows first
+
+        ticker->tickNow(); // its meters drained, as an editor shown starts afresh
+
+        for (int i = 0; i < 4800; ++i)
+            for (int channel = 0; channel < 2; ++channel)
+                buffer.setSample (channel, i, 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 1000.0 * i / 48000.0));
+
+        vocoder->process (block);
+        ticker->tickNow();
+
+        // The numbers along the bottom: its labels in the frequencies' row ("Hz" too).
+        const auto row = phazite::ui::graph::getFrequencyNumbersRow (editor.getFrequencies());
+        std::vector<phazite::ui::graph::PlacedText> numbers;
+
+        for (const auto& label : bands->getAxisLabels())
+            if (label.box.intersects (row))
+                numbers.push_back (label);
+
+        REQUIRE (numbers.size() >= 2);
+
+        // Each band's column, every light it can light, and its outline at rest, over the row; the lights' scale running from
+        // their foot, over the row, to their top light.
+        const auto count = Vocoder::getNumBands (values);
+        REQUIRE ((int) editor.getBandShapes().size() == count);
+        CHECK (editor.getLevels().area.getBottom() <= row.getY());
+        auto lit = 0.0f;
+
+        for (int band = 0; band < count; ++band)
+        {
+            CAPTURE (band);
+            lit = std::max (lit, editor.getShownLevel (band));
+            CHECK (editor.getBandShapes()[(size_t) band].getBounds().getBottom() <= row.getY());
+            CHECK (editor.getColumnPosition (band).y <= row.getY());
+
+            for (int light = 0; light < editor.getNumLights(); ++light)
+            {
+                const auto box = editor.getLight (band, light);
+                CAPTURE (light);
+                CHECK_FALSE (box.intersects (row));
+                CHECK (box.getY() >= editor.getLevels().area.getY() - 1.0f);
+            }
+        }
+
+        CHECK (lit > 0.05f); // lit, over the numbers still
+    }
 }
 
 TEST_CASE ("The vocoder's carrier track is picked beside its carrier: the track chosen plays as its carrier, as one undo step")

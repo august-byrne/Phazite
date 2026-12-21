@@ -57,6 +57,7 @@
 namespace
 {
 using phazite::devices::Equalizer;
+using phazite::test::SongWithDevice;
 
 // A device of a type at the end of a song's first track's devices (in place of its instrument, for an instrument).
 phazite::DeviceID addDevice (phazite::Song& song, const char* type)
@@ -65,23 +66,6 @@ phazite::DeviceID addDevice (phazite::Song& song, const char* type)
     REQUIRE (id.isValid());
     return id;
 }
-
-// A song outside a project with a device of a type on its track, open in a context of its own, whose session plays it.
-struct SongWithDevice
-{
-    explicit SongWithDevice (const char* type)
-    {
-        phazite::setSong (context, song.get());
-        id = addDevice (*song, type);
-        phazite::getSession (context)->update();
-    }
-
-    ~SongWithDevice() { phazite::setSong (context, nullptr); }
-
-    phazite::Song::Ptr song = phazite::createSong();
-    phazite::ProjectContext context { phazite::test::getEngineContext() };
-    phazite::DeviceID id;
-};
 
 // A menu's items as text, without its header (the parameter's name): a separator as "-", a submenu's items after its name
 // and ">".

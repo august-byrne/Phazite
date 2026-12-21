@@ -29,18 +29,20 @@ namespace
     constexpr float quietest = -60.0f;  // the bottom of a column, in decibels
     constexpr float lightHeight = 4.0f; // each light in a column, and the gap above it
     constexpr float lightGap = 2.0f;
-    constexpr float markHeight = 8.0f; // where a band listens, along the bottom
+    constexpr float markHeight = 8.0f; // where a band listens, along the bottom over the frequencies' numbers
     constexpr float lightFall = 0.8f;  // of a column's height, kept per refresh, so that it falls smoothly
     constexpr int buzzNote = 48;       // C3 (middle C is C4, as the piano roll names it): the buzz at no pitch
     constexpr float consonantRadius = 5.0f;
     constexpr float carrierBarWidth = 64.0f; // how loud the carrier plays, under its name
     constexpr float carrierBarHeight = 3.0f;
     constexpr int trackPickerWidth = 112; // the carrier track's picker, in the header after the carrier's buttons
-    constexpr float bandFloor = -30.0f;   // the foot of a band drawn at rest, in decibels below its centre
+    constexpr float bandFloor = -30.0f;   // the foot of a band drawn at rest, in decibels below its centre, on the lights' scale
+    constexpr float levelStep = 12.0f;    // the lights' scale's lines and numbers, every so many decibels
 } // namespace
 
 class VocoderEditor::Bands : public juce::Component,
                              public juce::SettableTooltipClient,
+                             public graph::AxisLabels,
                              private DisplayTicker::Display
 {
 public:
@@ -96,11 +98,22 @@ public:
 
     graph::FrequencyAxis getFrequencies() const { return { getLocalBounds().toFloat().reduced (1.0f) }; }
 
+    // The lights' scale, the graph's one: from the quietest at the columns' foot to 0 dB at the top of their lights, every
+    // light lit. The bands at rest are drawn on it too.
+    graph::LevelAxis getLevels() const
+    {
+        const auto columns = getColumnArea();
+        return { columns.withTop (columns.getBottom() - (float) getNumLights() * (lightHeight + lightGap)), quietest, 0.0f };
+    }
+
     void resized() override
     {
         readTexts();
         readBandShapes();
+        placeLabels();
     }
+
+    void lookAndFeelChanged() override { placeLabels(); }
 
     // Whether the corner says the bands and their range: wherever it fits beside what it says of the carrier.
     bool saysRange() const { return rangeFits; }
@@ -115,6 +128,15 @@ public:
         return { getFrequencies().xFor (Vocoder::getCarrierBandFrequency (values, band, getSampleRate())), area.getBottom() };
     }
 
+    // Where a band's light is drawn, counted from its column's foot (for tests: paint() places each so).
+    juce::Rectangle<float> getLight (int band, int light) const
+    {
+        const auto columns = getColumnArea();
+        return placeLight (columns, getColumnPosition (band).x, getColumnWidth (columns), light);
+    }
+
+    int getNumLights() const { return std::max (1, (int) (getColumnArea().getHeight() / (lightHeight + lightGap))); }
+
     void paint (juce::Graphics& g) override
     {
         const auto& p = getPalette (*this);
@@ -122,13 +144,16 @@ public:
         const auto area = getLocalBounds().toFloat().reduced (1.0f);
         const auto frequencies = getFrequencies();
         graph::paintBackground (g, p, getLook (*this), area);
-        graph::paintFrequencyGrid (g, p, frequencies, true);
+        graph::paintFrequencyGrid (g, p, frequencies);
+        graph::paintLevelLines (g, p, getLevels(), levelStep);
+        paintAxisLabels (g, p);
 
         const auto count = Vocoder::getNumBands (values);
         const auto columns = getColumnArea();
+        const auto marks = getMarkArea();
         const auto spacing = columns.getWidth() / (float) std::max (1, count);
-        const auto columnWidth = juce::jlimit (3.0f, 12.0f, spacing * 0.6f);
-        const auto numLights = std::max (1, (int) (columns.getHeight() / (lightHeight + lightGap)));
+        const auto columnWidth = getColumnWidth (columns);
+        const auto numLights = getNumLights();
 
         // The bands, at rest: under all of them one faint wash, as high as the highest there (so that where they overlap
         // it stays as faint); over it each band's outline, where it plays the carrier and how wide, where the bands stand far
@@ -151,7 +176,7 @@ public:
 
             // Where it listens, and the lean from there to where it plays: lit while a drag would lean it.
             g.setColour (isLit() ? p.text : p.textMuted.withAlpha (GraphTint::marker));
-            g.drawLine (listensAt, area.getBottom() - 1.0f, x, columns.getBottom() + 1.0f, isLit() ? 1.5f : 1.0f);
+            g.drawLine (listensAt, marks.getBottom() - 1.0f, x, columns.getBottom() + 1.0f, isLit() ? 1.5f : 1.0f);
 
             // Its column: the lights the voice reaches, lit.
             const auto decibels = juce::Decibels::gainToDecibels (shown[(size_t) band], quietest);
@@ -161,10 +186,7 @@ public:
             g.setColour (tint);
 
             for (int light = 0; light < std::min (lit, numLights); ++light)
-            {
-                const auto y = columns.getBottom() - (float) (light + 1) * (lightHeight + lightGap) + lightGap;
-                g.fillRect (juce::Rectangle<float> (x - columnWidth * 0.5f, y, columnWidth, lightHeight));
-            }
+                g.fillRect (placeLight (columns, x, columnWidth, light));
         }
 
         // What it says: of the carrier, at the right, in the warning colour when it needs a track; and at the left the bands
@@ -249,12 +271,41 @@ private:
     juce::String cornerText, rangeText;
     bool rangeFits = false;
 
+    // The columns, under the corner's words and the consonant's mark and over the marks' strip, which stands over the
+    // frequencies' numbers, clear of them (as Motion's reach does), so that lit lights and the bands' outlines leave the
+    // numbers to read.
     juce::Rectangle<float> getColumnArea() const
     {
         auto area = getLocalBounds().toFloat().reduced (1.0f);
         area.removeFromTop (TextSize::small + 2.0f * (float) Space::xs + 2.0f * consonantRadius + (float) Space::s + 4.0f);
-        area.removeFromBottom (markHeight);
-        return area;
+        return area.withBottom (std::max (area.getY(), getMarkArea().getY()));
+    }
+
+    // Where each band listens, a strip along the bottom just over the frequencies' numbers.
+    juce::Rectangle<float> getMarkArea() const
+    {
+        const auto bottom = graph::getFrequencyNumbersRow (getFrequencies()).getY() - (float) Space::xs;
+        return getFrequencies().area.withBottom (bottom).withTop (bottom - markHeight);
+    }
+
+    // A column as wide as its bands' spacing leaves room for, within bounds; and a light in it, counted from its foot.
+    float getColumnWidth (juce::Rectangle<float> columns) const
+    {
+        return juce::jlimit (3.0f, 12.0f, columns.getWidth() / (float) std::max (1, Vocoder::getNumBands (values)) * 0.6f);
+    }
+
+    static juce::Rectangle<float> placeLight (juce::Rectangle<float> columns, float x, float columnWidth, int light)
+    {
+        const auto y = columns.getBottom() - (float) (light + 1) * (lightHeight + lightGap) + lightGap;
+        return { x - columnWidth * 0.5f, y, columnWidth, lightHeight };
+    }
+
+    // Its numbers, the lights' every 12 dB and the frequencies' (graph::placeAxisLabels()), under the row its bands' range is
+    // said in at its left (and what it says of the carrier at its right).
+    void placeLabels()
+    {
+        const auto area = getLocalBounds().toFloat().reduced (1.0f);
+        placeAxisLabels (getFrequencies(), getLevels(), levelStep, area, area.withBottom (graph::getReadoutRow (area).getBottom()));
     }
 
     double getSampleRate() const
@@ -266,8 +317,9 @@ private:
     void readValues() { ui::readValues (parameters, values); }
 
     // The bands' shapes at rest, from Bands, Low, High, Band Width and Formant (Vocoder::getBandShape()), each from its foot
-    // to its foot over the columns' area, its centre at their top: made again only when those or the room changed, with
-    // each band's sections designed once and its level worked out once a pixel.
+    // to its foot on the lights' scale (getLevels()), its centre at 0 dB, at their top, and its foot at bandFloor, half-way
+    // down, so that nothing on the graph reads against a scale it isn't drawn to: made again only when those or the room
+    // changed, with each band's sections designed once and its level worked out once a pixel.
     void readBandShapes()
     {
         const auto columns = getColumnArea();
@@ -295,10 +347,11 @@ private:
             return;
 
         const auto frequencies = getFrequencies();
-        const graph::LevelAxis levels { columns, bandFloor, 0.0f };
+        const auto levels = getLevels();
+        const auto foot = levels.yFor (bandFloor);
         const auto count = Vocoder::getNumBands (values);
         const auto left = std::floor (columns.getX());
-        std::vector<float> highest ((size_t) std::ceil (columns.getWidth()) + 2, columns.getBottom()); // a pixel at a time
+        std::vector<float> highest ((size_t) std::ceil (columns.getWidth()) + 2, foot); // a pixel at a time
 
         for (int band = 0; band < count; ++band)
         {
@@ -332,12 +385,12 @@ private:
             }
 
             juce::Path shape;
-            shape.startNewSubPath (from, columns.getBottom());
+            shape.startNewSubPath (from, foot);
             auto x = from; // a pixel's step from the foot goes back the way the walk came, to the same places
 
             const auto drawTo = [&] (float level)
             {
-                const auto y = std::min (columns.getBottom(), levels.yFor (level));
+                const auto y = std::min (foot, levels.yFor (level));
                 shape.lineTo (x, y);
                 auto& top = highest[(size_t) juce::jlimit (0, (int) highest.size() - 1, juce::roundToInt (x - left))];
                 top = std::min (top, y);
@@ -350,16 +403,16 @@ private:
             for (const auto level : rightLevels)
                 drawTo (level);
 
-            shape.lineTo (to, columns.getBottom());
+            shape.lineTo (to, foot);
             bandShapes.push_back (std::move (shape));
         }
 
-        bandsWash.startNewSubPath (left, columns.getBottom());
+        bandsWash.startNewSubPath (left, foot);
 
         for (size_t place = 0; place < highest.size(); ++place)
             bandsWash.lineTo (left + (float) place, highest[place]);
 
-        bandsWash.lineTo (left + (float) (highest.size() - 1), columns.getBottom());
+        bandsWash.lineTo (left + (float) (highest.size() - 1), foot);
         bandsWash.closeSubPath();
     }
 
@@ -677,5 +730,25 @@ juce::String VocoderEditor::getCornerText() const
 juce::Point<float> VocoderEditor::getColumnPosition (int band) const
 {
     return bands->getColumnPosition (band);
+}
+
+graph::LevelAxis VocoderEditor::getLevels() const
+{
+    return bands->getLevels();
+}
+
+graph::FrequencyAxis VocoderEditor::getFrequencies() const
+{
+    return bands->getFrequencies();
+}
+
+juce::Rectangle<float> VocoderEditor::getLight (int band, int light) const
+{
+    return bands->getLight (band, light);
+}
+
+int VocoderEditor::getNumLights() const
+{
+    return bands->getNumLights();
 }
 } // namespace phazite::ui

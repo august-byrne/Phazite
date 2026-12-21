@@ -14,6 +14,7 @@
 #pragma once
 
 #include "DeviceEditorBase.h"
+#include "DeviceGraph.h"
 
 #include <vector>
 
@@ -56,8 +57,17 @@ public:
     float getShownConsonant() const;
     juce::String getCornerText() const;
 
-    // Where the picture draws a band's column (its centre at the bottom), in its own coordinates.
+    // Where the picture draws a band's column (its centre at the bottom), in its own coordinates; and its one scale, the
+    // lights', from the quietest at the columns' foot to 0 dB at the top of their lights, which its numbers and its bands
+    // at rest are drawn to.
     juce::Point<float> getColumnPosition (int band) const;
+    graph::LevelAxis getLevels() const;
+
+    // Its frequencies, along whose bottom their numbers stand under the columns (graph::getFrequencyNumbersRow()); and where
+    // a band's light is drawn, counted from its column's foot, of the lights a column has.
+    graph::FrequencyAxis getFrequencies() const;
+    juce::Rectangle<float> getLight (int band, int light) const;
+    int getNumLights() const;
 
 private:
     class Bands;
